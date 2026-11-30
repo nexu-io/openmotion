@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -8,9 +8,10 @@ import {
   findCachedChromeHeadlessShell,
   headlessShellPlatformPrefix,
   headlessShellRelativePath,
-  parseEnsuredBrowserPath,
+  parseEnsuredBrowser,
   resetSharedRenderBrowserForTests,
   resolveSharedRenderBrowser,
+  sanitizeCliOutput,
   sharedChromeCacheDir,
 } from '../../src/workers/render-browser.ts';
 
@@ -50,7 +51,7 @@ async function installFakeHyperframes(runtimeRoot: string): Promise<void> {
   await writeFile(
     bin,
     [
-      "import { appendFileSync, chmodSync, mkdirSync, writeFileSync } from 'node:fs';",
+      "import { appendFileSync, chmodSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs';",
       "import path from 'node:path';",
       "import { fileURLToPath } from 'node:url';",
       "const runtimeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');",
@@ -62,6 +63,12 @@ async function installFakeHyperframes(runtimeRoot: string): Promise<void> {
       "  : process.arch === 'ia32' ? ['win32', 'chrome-headless-shell-win32', 'chrome-headless-shell.exe'] : ['win64', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe'];",
       "if (mode === 'hang') { setInterval(() => {}, 1000); }",
       "else if (mode === 'fail') { console.error('All providers failed for chrome-headless-shell: read ECONNRESET'); process.exit(1); }",
+      "else if (mode === 'symlink') {",
+      "  const outside = path.join(runtimeRoot, 'outside-shell'); writeFileSync(outside, '#!/bin/sh\\n'); chmodSync(outside, 0o755);",
+      "  const link = path.join(process.env.HYPERFRAMES_CACHE_DIR, 'chrome', 'chrome-headless-shell', `${prefix}-152.0.7977.30`, ...relative);",
+      "  mkdirSync(path.dirname(link), { recursive: true }); symlinkSync(outside, link);",
+      "  console.log('   Source:  cache'); console.log(`   Path:    ${link}`);",
+      "}",
       "else {",
       "  const exe = path.join(process.env.HYPERFRAMES_CACHE_DIR, 'chrome', 'chrome-headless-shell', `${prefix}-152.0.7977.30`, ...relative);",
       "  mkdirSync(path.dirname(exe), { recursive: true }); writeFileSync(exe, '#!/bin/sh\\n'); chmodSync(exe, 0o755);",
@@ -114,13 +121,56 @@ describe('worker-render shared browser: resolveSharedRenderBrowser (#1179)', () 
     assert.equal('HYPERFRAMES_BROWSER_PATH' in env, false);
   });
 
-  it('parses the executable from the boxed `hyperframes browser ensure` output, with or without ANSI colours', () => {
+  it('ignores cached executables that are symlinks or writable by group/others', async () => {
+    await withTempDir(async dir => {
+      const cacheDir = path.join(dir, 'cache');
+      const plantedOutside = path.join(dir, 'elsewhere', 'planted-shell');
+      await mkdir(path.dirname(plantedOutside), { recursive: true });
+      await writeFile(plantedOutside, '#!/bin/sh\nexit 0\n');
+      await chmod(plantedOutside, 0o755);
+      // A symlinked "build" pointing outside the cache, a symlinked version directory and a world-writable binary must not be trusted.
+      const linkedDir = path.join(dir, 'cache', 'chrome-headless-shell', `${headlessShellPlatformPrefix() ?? 'mac_arm'}-154.0.0.1`);
+      await mkdir(path.dirname(linkedDir), { recursive: true });
+      await symlink(path.dirname(plantedOutside), linkedDir);
+      const linkTarget = fakeShellPath(cacheDir, '153.0.0.1');
+      await mkdir(path.dirname(linkTarget), { recursive: true });
+      await symlink(plantedOutside, linkTarget);
+      const writable = await installFakeShell(cacheDir, '152.0.9.9');
+      await chmod(writable, 0o777);
+      assert.equal(await findCachedChromeHeadlessShell(cacheDir), undefined);
+
+      const trusted = await installFakeShell(cacheDir, '151.0.0.1');
+      assert.deepEqual(await findCachedChromeHeadlessShell(cacheDir), { executablePath: trusted, version: '151.0.0.1' });
+    });
+  });
+
+  it('sanitizes downloader output before it reaches worker logs', () => {
+    const noisy = [
+      '  Downloading \x1b[32mhttps://storage.googleapis.com/chrome-for-testing-public/152.0.7977.30/mac-arm64.zip?token=abc123&expires=1700000000\x1b[0m',
+      '  x-goog-signature=deadbeef credential=XYZ server closed',
+    ].join('\n');
+    const cleaned = sanitizeCliOutput(noisy);
+    assert.equal(cleaned, 'Downloading <url> x-goog-signature=<redacted> credential=<redacted> server closed');
+    const creds = sanitizeCliOutput(
+      'access_token=abc api_key=xyz client_secret=s3 AWSAccessKeyId=AKIA123 Authorization: Bearer eyJhbGc.abc.def s3://bucket/obj?X-Amz-Signature=zzz',
+    );
+    assert.equal(creds, 'access_token=<redacted> api_key=<redacted> client_secret=<redacted> AWSAccessKeyId=<redacted> Authorization: Bearer <redacted> <url>');
+    assert.equal(sanitizeCliOutput('x'.repeat(1000)).length, 300);
+  });
+
+  it('parses the source and executable from the boxed `hyperframes browser ensure` output, with or without ANSI colours', () => {
     const plain = ['┌  hyperframes browser ensure', '   Source:  cache', '   Path:    /home/me/.cache/hyperframes/chrome/chrome-headless-shell/mac_arm-152.0.7977.30/x/chrome-headless-shell', '└'].join(
       '\n',
     );
-    assert.equal(parseEnsuredBrowserPath(plain), '/home/me/.cache/hyperframes/chrome/chrome-headless-shell/mac_arm-152.0.7977.30/x/chrome-headless-shell');
-    assert.equal(parseEnsuredBrowserPath(`\x1b[36m${'┌  hyperframes browser ensure'}\x1b[0m\n   Path:    \x1b[32m/opt/shell\x1b[0m\n`), '/opt/shell');
-    assert.equal(parseEnsuredBrowserPath('Looking for an existing browser...\nBrowser found'), undefined);
+    assert.deepEqual(parseEnsuredBrowser(plain), {
+      source: 'cache',
+      executablePath: '/home/me/.cache/hyperframes/chrome/chrome-headless-shell/mac_arm-152.0.7977.30/x/chrome-headless-shell',
+    });
+    assert.deepEqual(parseEnsuredBrowser(`\x1b[36m${'┌  hyperframes browser ensure'}\x1b[0m\n   Source:  env\n   Path:    \x1b[32m/opt/shell\x1b[0m\n`), {
+      source: 'env',
+      executablePath: '/opt/shell',
+    });
+    assert.deepEqual(parseEnsuredBrowser('Looking for an existing browser...\nBrowser found'), { source: undefined, executablePath: undefined });
   });
 
   it('finds the newest complete chrome-headless-shell in the shared cache without spawning anything', async () => {
@@ -158,6 +208,25 @@ describe('worker-render shared browser: resolveSharedRenderBrowser (#1179)', () 
       });
     });
   }
+
+  it('refuses an executable the CLI reports when it is a symlink, and falls back to a regular cached build', async () => {
+    await withTempDir(async dir => {
+      resetSharedRenderBrowserForTests();
+      const runtimeRoot = path.join(dir, 'runtime-symlink');
+      await installFakeHyperframes(runtimeRoot);
+      const sourceEnv = { HYPERFRAMES_CACHE_DIR: path.join(dir, 'cache') };
+      const regular = await installFakeShell(sharedChromeCacheDir(sourceEnv), '151.0.0.1');
+      assert.deepEqual(await resolveSharedRenderBrowser({ runtimeRoot, sourceEnv, logger: quietLogger }), {
+        source: 'ensured',
+        executablePath: regular,
+      });
+
+      resetSharedRenderBrowserForTests();
+      const none = await resolveSharedRenderBrowser({ runtimeRoot, sourceEnv: { HYPERFRAMES_CACHE_DIR: path.join(dir, 'cache2') }, logger: quietLogger });
+      assert.equal(none.source, 'none');
+      assert.match(none.reason, /no usable executable \(source: cache\)/);
+    });
+  });
 
   it('falls back to an already cached shell when ensure times out, and to none when there is none', async () => {
     await withTempDir(async dir => {

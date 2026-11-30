@@ -1,8 +1,8 @@
 import { constants as fsConstants } from 'node:fs';
-import { access, readdir, stat } from 'node:fs/promises';
+import { access, lstat, readdir, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 import { cliPath } from '../../hyperframes.ts';
 import type { Logger } from '../infra/logger.ts';
@@ -100,8 +100,88 @@ async function isExecutableFile(filePath: string): Promise<boolean> {
 }
 
 /**
+ * Check for an executable that was not handed to us by the worker's own configuration: it must be a regular
+ * file (so no symlink planted elsewhere), owned by the worker user (or root) and not writable by group/others;
+ * when `cacheDir` is given it must also resolve inside that cache. The cache is the same worker-user-owned
+ * location hyperframes trusts for its own lookups; these checks only refuse anything that does not look like a
+ * hyperframes-installed build.
+ */
+async function isTrustedExecutable(filePath: string, cacheDir?: string): Promise<boolean> {
+  try {
+    const target = path.resolve(filePath);
+    if (cacheDir) {
+      const [realTarget, realRoot] = await Promise.all([realpath(target), realpath(cacheDir)]);
+      if (!realTarget.startsWith(`${realRoot}${path.sep}`)) return false;
+    }
+    const info = await lstat(target);
+    if (!info.isFile() || (info.mode & 0o022) !== 0) return false;
+    if (process.platform !== 'win32' && typeof process.getuid === 'function') {
+      const uid = process.getuid();
+      if (info.uid !== uid && info.uid !== 0) return false;
+    }
+    await access(target, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** One sanitized line from downloader output: no URLs, credentials or control characters, bounded length. */
+export function sanitizeCliOutput(text: string, maxLength = 300): string {
+  const cleaned = stripVTControlCharacters(text)
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '<url>')
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer <redacted>')
+    .replace(/([\w-]*(?:token|signature|sig|credential|password|passwd|secret|key|expires)[\w-]*)\s*=\s*[^\s|&]+/gi, '$1=<redacted>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > maxLength ? `${cleaned.slice(0, maxLength - 1)}…` : cleaned;
+}
+
+/** Detached CLI processes whose whole process group must die with the worker (hyperframes' downloader runs in a child). */
+const inFlight = new Set<ChildProcess>();
+let shutdownHooksInstalled = false;
+
+function installShutdownHooks(): void {
+  if (shutdownHooksInstalled) return;
+  shutdownHooksInstalled = true;
+  const killAll = () => {
+    for (const child of inFlight) terminateTree(child);
+  };
+  process.on('exit', killAll);
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+    // Re-raise when nothing else handles the signal, so the worker keeps its default termination behaviour.
+    if (process.listenerCount(signal) > 0) continue;
+    process.once(signal, () => {
+      killAll();
+      inFlight.clear();
+      process.kill(process.pid, signal);
+    });
+  }
+}
+
+/** Kill the CLI and every process it spawned (hyperframes runs its downloader in a child process). */
+function terminateTree(child: ChildProcess): void {
+  try {
+    if (process.platform === 'win32') {
+      if (child.pid) {
+        spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill('SIGKILL'));
+      } else {
+        child.kill('SIGKILL');
+      }
+    } else if (child.pid) {
+      process.kill(-child.pid, 'SIGKILL');
+    } else {
+      child.kill('SIGKILL');
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') child.kill('SIGKILL');
+  }
+}
+
+/**
  * Find an already-installed managed `chrome-headless-shell` in the shared hyperframes cache without
  * touching the network. Newest version wins; folders for other platforms or without the executable are ignored.
+ * Only regular, worker-owned, non-group/other-writable files inside the cache are accepted (see `isTrustedExecutable`).
  */
 export async function findCachedChromeHeadlessShell(
   cacheDir: string,
@@ -125,15 +205,16 @@ export async function findCachedChromeHeadlessShell(
     .sort(compareVersionsDesc);
   for (const version of versions) {
     const executablePath = path.join(root, `${prefix}-${version}`, ...relative);
-    if (await isExecutableFile(executablePath)) return { executablePath, version };
+    if (await isTrustedExecutable(executablePath, cacheDir)) return { executablePath, version };
   }
   return undefined;
 }
 
-/** The executable `hyperframes browser ensure` reports (`   Path:    /abs/...` inside its boxed output). */
-export function parseEnsuredBrowserPath(stdout: string): string | undefined {
-  const match = stripVTControlCharacters(stdout).match(/^\s*Path:\s+(\S.*?)\s*$/m);
-  return match?.[1];
+/** The source and executable `hyperframes browser ensure` reports (`   Source:  cache` / `   Path:    /abs/...`). */
+export function parseEnsuredBrowser(stdout: string): { source?: string; executablePath?: string } {
+  const plain = stripVTControlCharacters(stdout);
+  const field = (name: string) => plain.match(new RegExp(`^\\s*${name}:\\s+(\\S.*?)\\s*$`, 'm'))?.[1];
+  return { source: field('Source'), executablePath: field('Path') };
 }
 
 /**
@@ -167,6 +248,7 @@ export function runHyperframesBrowserEnsure(options: {
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
+      detached: process.platform !== 'win32',
     });
     let stdout = '';
     let stderr = '';
@@ -176,24 +258,27 @@ export function runHyperframesBrowserEnsure(options: {
       if (target === 'stdout') stdout = (stdout + text).slice(-MAX_CAPTURED_OUTPUT_BYTES);
       else stderr = (stderr + text).slice(-MAX_CAPTURED_OUTPUT_BYTES);
     };
+    installShutdownHooks();
+    inFlight.add(child);
     child.stdout.on('data', capture('stdout'));
     child.stderr.on('data', capture('stderr'));
     const finish = (error?: Error) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      inFlight.delete(child);
       if (error) reject(error);
       else resolve(stdout);
     };
     const timer = setTimeout(() => {
-      child.kill('SIGKILL');
+      terminateTree(child);
       finish(new Error(`hyperframes browser ensure timed out after ${options.timeoutMs} ms`));
     }, options.timeoutMs);
     child.on('error', error => finish(new Error(`hyperframes browser ensure failed to start: ${error.message}`)));
     child.on('close', code => {
       if (code === 0) finish();
       else {
-        const detail = (stderr || stdout).trim().split(/\r?\n/).slice(-5).join(' | ');
+        const detail = sanitizeCliOutput((stderr || stdout).trim().split(/\r?\n/).slice(-5).join(' | '));
         finish(new Error(`hyperframes browser ensure exited with code ${code ?? 'null'}: ${detail || 'no output'}`));
       }
     });
@@ -251,12 +336,13 @@ async function resolveSharedRenderBrowserUncached(
       sourceEnv: options.sourceEnv,
       timeoutMs: options.ensureTimeoutMs ?? DEFAULT_ENSURE_TIMEOUT_MS,
     });
-    // hyperframes prints the build it settled on; fall back to the cache it manages when the line is missing.
-    const reported = parseEnsuredBrowserPath(stdout);
-    const executablePath =
-      reported && (await isExecutableFile(reported)) ? reported : (await findCachedChromeHeadlessShell(options.cacheDir))?.executablePath;
+    // hyperframes prints the build it settled on. Only a worker-owned regular file inside the shared cache is
+    // accepted from that report; anything else falls back to a lookup in the cache hyperframes manages.
+    const reported = parseEnsuredBrowser(stdout);
+    const fromReport = reported.executablePath && (await isTrustedExecutable(reported.executablePath, options.cacheDir)) ? reported.executablePath : undefined;
+    const executablePath = fromReport ?? (await findCachedChromeHeadlessShell(options.cacheDir))?.executablePath;
     if (!executablePath) {
-      throw new Error('hyperframes browser ensure succeeded but reported no usable executable');
+      throw new Error(`hyperframes browser ensure succeeded but reported no usable executable${reported.source ? ` (source: ${sanitizeCliOutput(reported.source)})}` : ''}`);
     }
     logger?.info('Provisioned the shared chrome-headless-shell for render jobs', { executablePath, cacheDir: options.cacheDir });
     return { source: 'ensured', executablePath };
