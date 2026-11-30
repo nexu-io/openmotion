@@ -901,7 +901,23 @@ export function TemplateLibraryDialog(props: Props) {
           {handoffPreview && <div ref={reviewFooter} className={styles.reviewFooter} role="group" aria-label={t('Template actions')}>
               {copiedHandoff && <TemplateCopiedHandoffCard mode={cloudWeb ? 'cloud' : 'local'} onOpenConnections={chrome ? () => { closeDetail(); chrome.openConnections('home_composer'); } : undefined} onDismiss={() => setCopiedHandoff(false)} />}
               <div className={styles.handoffActions}>
-                {isEditableTemplate(preview) && <><p>{t('A separate project keeps your current work intact. Replace the sample content after opening.')}</p><Button variant="ghost" className="om-button h-auto" data-primary disabled={props.busy || props.openingDisabled || ['creating', 'opening', 'unknown'].includes(projectProgress[preview.id]?.state)} onClick={() => { const prepared = projectProgress[preview.id]?.result; if (prepared) { void revealProject(preview, prepared); return; } if (props.guestMode && props.onGuestTemplateSignIn) { props.onGuestTemplateSignIn(preview.id, crypto.randomUUID()); return; } if (cloudWeb && account?.state === 'signed-out') { openEntitlementModal({ mode: 'guest', hookId: 'template_use' }); return; } void prepareProject(preview); }}>{t(projectProgress[preview.id]?.state === 'creating' ? 'Creating project…' : projectProgress[preview.id]?.state === 'opening' ? 'Opening project…' : projectProgress[preview.id]?.result ? 'Continue editing this project' : cloudWeb ? 'Open and edit in cloud' : 'Open and edit')}<MotionIcon name="arrow-up-right" size={16} /></Button></>}
+                {isEditableTemplate(preview) && <><p>{t('A separate project keeps your current work intact. Replace the sample content after opening.')}</p><Button variant="ghost" className="om-button h-auto" data-primary disabled={props.busy || props.openingDisabled || ['creating', 'opening', 'unknown'].includes(projectProgress[preview.id]?.state)} onClick={() => {
+                  const prepared = projectProgress[preview.id]?.result;
+                  if (prepared) {
+                    tracking.reportUseClicked(preview, 'open_edit', detailView.current, undefined, prepared.requestId);
+                    void revealProject(preview, prepared);
+                    return;
+                  }
+                  if (props.guestMode && props.onGuestTemplateSignIn) {
+                    props.onGuestTemplateSignIn(preview.id, crypto.randomUUID());
+                    return;
+                  }
+                  if (cloudWeb && account?.state === 'signed-out') {
+                    openEntitlementModal({ mode: 'guest', hookId: 'template_use' });
+                    return;
+                  }
+                  void prepareProject(preview);
+                 }}>{t(projectProgress[preview.id]?.state === 'creating' ? 'Creating project…' : projectProgress[preview.id]?.state === 'opening' ? 'Opening project…' : projectProgress[preview.id]?.result ? 'Continue editing this project' : cloudWeb ? 'Open and edit in cloud' : 'Open and edit')}<MotionIcon name="arrow-up-right" size={16} /></Button></>}
                 <div className={styles.recreateActions}>
                   <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate this template')}<MotionIcon name="sparkles" size={16} /></Button>
                   <Tooltip withinDialog wrap label={t('Contribute a template')} description={t('Copy contribution instructions for source, a preview and credits.')}>

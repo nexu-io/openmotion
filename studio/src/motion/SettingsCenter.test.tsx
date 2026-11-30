@@ -436,6 +436,8 @@ it.each([
       expect(modelChoice).not.toBeNull();
       await act(async () => modelChoice!.click());
       expect(triggers[0]!.textContent?.trim()).toBe(previewModel.label);
+      expect(triggers[0]!.getAttribute('aria-label')).toBe(previewModel.label);
+      expect(triggers[1]!.getAttribute('aria-label')).toBe('选择模型');
       expect(triggers[1]!.textContent?.trim()).toBe('选择模型');
     }
   } finally {
