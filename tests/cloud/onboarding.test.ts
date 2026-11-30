@@ -50,12 +50,29 @@ describe('Cloud install guide and stateless onboarding endpoints', () => {
     const body = await res.text();
 
     const rawTemplate = await readFile(path.join(REPO_ROOT, 'docs/install.md'), 'utf8');
+    const bootstrapConfigUrl = 'https://releases.open-design.ai/open-motion/desktop/config/stable.json';
     assert.ok(rawTemplate.includes(CLOUD_ORIGIN_PLACEHOLDER), 'docs/install.md must use the origin placeholder');
+    assert.ok(
+      rawTemplate.includes(bootstrapConfigUrl) && rawTemplate.includes('payload.studioUrl'),
+      'Unrendered GitHub docs/install.md must document bootstrap origin discovery via stable signed config',
+    );
     assert.doesNotMatch(
       rawTemplate,
-      /https?:\/\/[a-z0-9-]+\.open-design\.ai/i,
+      /https?:\/\/(?!releases\.open-design\.ai\b)[a-z0-9-]+\.open-design\.ai/i,
       'docs/install.md must not hardcode a Studio production subdomain',
     );
+    for (const skillRelPath of ['skills/openmotion/SKILL.md', '.codex-plugin/onboarding/SKILL.md']) {
+      const skillRaw = await readFile(path.join(REPO_ROOT, skillRelPath), 'utf8');
+      assert.ok(
+        skillRaw.includes(bootstrapConfigUrl) && skillRaw.includes('payload.studioUrl'),
+        `${skillRelPath} must document bootstrap origin discovery via stable signed config`,
+      );
+      assert.doesNotMatch(
+        skillRaw,
+        /https?:\/\/(?!releases\.open-design\.ai\b)[a-z0-9-]+\.open-design\.ai/i,
+        `${skillRelPath} must not hardcode a Studio production subdomain`,
+      );
+    }
     assert.ok(body.includes(`${customOrigin}/mcp`), 'MCP endpoint must bind to APP_PUBLIC_ORIGIN');
     assert.ok(body.includes(`${customOrigin}/api/onboarding/prepare`), 'Onboarding API must bind to APP_PUBLIC_ORIGIN');
     assert.ok(body.includes(`${customOrigin}/?templates=1`), 'Template library URL must bind to APP_PUBLIC_ORIGIN');
