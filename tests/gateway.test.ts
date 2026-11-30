@@ -113,7 +113,7 @@ test('generation telemetry separates intent, committed jobs and saved assets acr
     assert.deepEqual(fields('media_generation_result').map(stripDuration), [
       { job_id: job.id, modality: 'image', job_state: 'completed', asset_count: 1, route_channel: 'byok_agent', provider_kind: 'agent', model_provider: 'codex', model_id: 'image-generation' },
       { job_id: cancelled.id, modality: 'image', job_state: 'cancelled', asset_count: 0, route_channel: 'byok_agent', provider_kind: 'agent', model_provider: 'codex', model_id: 'image-generation', error_code: 'CANCELLED' },
-      { job_id: failed.id, modality: 'image', job_state: 'failed', asset_count: 0, route_channel: 'byok_agent', provider_kind: 'agent', model_provider: 'codex', model_id: 'image-generation', error_code: 'EMPTY_OUTPUT' },
+      { job_id: failed.id, modality: 'image', job_state: 'failed', asset_count: 0, route_channel: 'byok_agent', provider_kind: 'agent', model_provider: 'codex', model_id: 'image-generation', error_code: 'PROVIDER_ERROR' },
     ]);
     assert.ok(events.every(e => e.entrypoint === 'worker'));
     assert.doesNotMatch(JSON.stringify(events), /private prompt|private-request-id|assets\/generated/);
