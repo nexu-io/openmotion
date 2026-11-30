@@ -597,6 +597,8 @@ describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR 
       'cursor://anysphere.cursor-mcp/oauth/callback',
       'vscode://openmotion.client/auth',
       'openmotion://auth/callback',
+      'workbuddy://oauth/callback',
+      'workbuddy://callback',
       'com.example.agent:/oauth/cb',
       'io.nexu.openmotion://auth/callback',
       'https://claude.ai/api/mcp/auth_callback',
@@ -682,6 +684,16 @@ describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR 
       }),
     });
     assert.equal(cursorDcr.status, 201);
+
+    const workbuddyDcr = await app.request('/oauth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.55' },
+      body: JSON.stringify({
+        client_name: 'WorkBuddy',
+        redirect_uris: ['workbuddy://oauth/callback'],
+      }),
+    });
+    assert.equal(workbuddyDcr.status, 201);
 
     const jsDcr = await app.request('/oauth/register', {
       method: 'POST',

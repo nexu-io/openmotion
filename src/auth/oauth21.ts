@@ -63,6 +63,7 @@ const ALLOWED_NATIVE_APP_SCHEMES = new Set([
   'zed:',
   'raycast:',
   'claude:',
+  'workbuddy:',
   'tauri:',
   'capacitor:',
 ]);
