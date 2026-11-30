@@ -256,24 +256,6 @@ export function useScenarioRun({
           applyRun(res.run, false);
           setLoading(false);
           onRunCreatedRef.current(res.run.id, true);
-          onToastRef.current(
-            tRef.current('Resumed your latest draft'),
-            'info',
-            'feedback',
-            {
-              key: `scenario-resumed-${res.run.id}`,
-              label: tRef.current('New draft'),
-              onClick: async () => {
-                try {
-                  await startNewRunRef.current();
-                } catch (error) {
-                  if (!(error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT')) {
-                    onToastRef.current(tRef.current('Could not start a new draft'), 'error', 'feedback');
-                  }
-                }
-              },
-            },
-          );
           return;
         }
 

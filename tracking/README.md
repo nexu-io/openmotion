@@ -658,3 +658,17 @@ copying. No titles, material names, instructions, color values, URLs or raw erro
 are admitted. Existing consent, browser admission and product=openmotion filtering
 remain in force. UI tests use fake senders; live readback requires env=test and an
 isolated test-run UUID.
+
+## Ads Studio discovery, recreate modal and workbench coverage
+
+Ads Studio (`/studios/ads`, `/scenarios`, and `/scenarios/:id`) reuses the existing
+cloud-allowlisted events (`page_view`, `surface_view`, `ui_click`, `studio_asset_import_result`)
+with `page_name=creative_studio` and `studio_id=ads` so both PostHog and Tracert dual-reporting
+stay aligned without introducing a new event family or bypassing consent controls.
+
+| Question | Event and trigger | Fields and limits |
+| --- | --- | --- |
+| How often is Ads Studio entered from nav and viewed? | Nav click (`ui_click` `creative_nav/nav_studio`, `studio_id=ads`, `in_overflow=true`) followed by `page_view` once per hub or workbench activation | `studio_id=ads`, plus `scene_id` (scenario slug) on the 3-step workbench. |
+| Which hero actions, kits, and templates drive engagement? | `ui_click` on `ads_hero` (`start_use`, `scroll_to_section`, `open_template`, `try_prompt`), `ads_kits` (`category_select`, `open_scene`), and `ads_templates` (`category_select`, `open_template`, `load_more`) | Catalogue slugs (`scene_id`, `template_id`), `filter_value`, `position`, `modality`, and boolean `prompt_edited` only. Prompts, product URLs, brand names, and copy never leave the browser. |
+| Does the "Recreate this template" modal convert to single generation or full kit? | `surface_view` (`ads_recreate/modal`, deduplicated per template open), `ui_click` (`ads_recreate/start_use` with `template_action=recreate_submit` or `ads_recreate/open_studio`), and `studio_asset_import_result` (`entry_point=template_reference`) on reference upload | Upload counts only (`requested_count`, `added_count`, `failed_count`); file names and raw upload errors are never reported. |
+| How far do users progress in the 3-step workbench? | `ui_click` on `ads_workbench` (`select_chapter` with `chapter_index`, `create_asset` on confirmed brief save/handoff, `open_editor` when opening a generated output) and `studio_asset_import_result` on reference uploads | Measures intent/handoff and observed upload results; downstream media generation completion remains owned by the backend worker events. |

@@ -207,17 +207,11 @@ describe('useScenarioRun', () => {
 
     expect(latest.run?.id).toBe(RUN_ID_1);
     expect(onRunCreated).toHaveBeenCalledWith(RUN_ID_1, true);
-    expect(onToast).toHaveBeenCalledWith(
-      'Resumed your latest draft',
-      'info',
-      'feedback',
-      expect.objectContaining({ label: 'New draft' }),
-    );
+    expect(onToast).not.toHaveBeenCalled();
 
-    // Invoking the toast action starts a brand new run.
-    const toastAction = onToast.mock.calls[0][3] as { onClick: () => Promise<void> };
+    // Starting a new run manually creates a fresh draft.
     await act(async () => {
-      await toastAction.onClick();
+      await latest.startNewRun();
     });
     expect(latest.run?.id).toBe(RUN_ID_2);
     expect(onRunCreated).toHaveBeenLastCalledWith(RUN_ID_2, false);

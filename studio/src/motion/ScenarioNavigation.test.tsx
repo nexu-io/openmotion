@@ -88,117 +88,54 @@ async function renderNav(overrides: Partial<CreativeNavigationProps> = {}) {
   return props;
 }
 
-it('places Workflows with a New badge directly after Explore, opens a 3-column mega menu with all 5 scenarios and recent runs', async () => {
-  const props = await renderNav();
+it('omits the Workflows top-nav tab and places Image directly after Explore', async () => {
+  await renderNav();
   const slots = [...container.querySelectorAll<HTMLElement>('.om-creative-strip > [data-nav-slot]')];
   const labels = slots.map(slot => {
     const btn = slot.querySelector<HTMLButtonElement>('button:not([aria-expanded])');
     return btn?.getAttribute('aria-label') ?? btn?.textContent?.trim();
   });
   expect(labels[0]).toBe('Explore');
-  expect(labels[1]).toBe('Workflows');
-  expect(labels[2]).toBe('Image');
-
-  const workflowsBtn = slots[1].querySelector<HTMLButtonElement>('button[aria-label="Workflows"]')!;
-  expect(workflowsBtn.querySelector('[data-nav-badge="New"]')?.textContent).toBe('New');
-  expect(workflowsBtn.getAttribute('aria-current')).toBeNull();
-
-  // Open mega menu via trigger button.
-  const trigger = slots[1].querySelector<HTMLButtonElement>('button[aria-label="Workflows · Topics, campaigns and roles"]')!;
-  await act(async () => {
-    trigger.click();
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
-
-  const menu = document.querySelector<HTMLElement>('.om-creative-menu-workflows')!;
-  expect(menu).not.toBeNull();
-  const columns = [...menu.querySelectorAll<HTMLElement>('.om-scenario-mega-column')];
-  expect(columns).toHaveLength(3);
-  expect(columns.map(col => col.dataset.scenarioCategory)).toEqual(scenarioCategories.map(c => c.id));
-  expect(columns.map(col => col.querySelector('h2')?.textContent)).toEqual(['Topics', 'Campaigns', 'Roles']);
-
-  const tiles = [...menu.querySelectorAll<HTMLButtonElement>('[data-scenario-tile]')];
-  expect(tiles).toHaveLength(scenarioDefinitions.length);
-  expect(tiles.map(tile => tile.dataset.scenarioTile)).toEqual(scenarioDefinitions.map(s => s.id));
-
-  // Lazy recent run appears in footer and opens with runId.
-  const runBtn = menu.querySelector<HTMLButtonElement>('.om-scenario-mega-run')!;
-  expect(runBtn).not.toBeNull();
-  expect(runBtn.textContent).toContain('Holiday Tote Campaign');
-  await act(async () => runBtn.click());
-  expect(props.onOpenScenario).toHaveBeenCalledWith('black-friday', '11111111-1111-1111-1111-111111111111');
-
-  // Reopen and click a scenario tile directly.
-  await act(async () => trigger.click());
-  const designTile = document.querySelector<HTMLButtonElement>('[data-scenario-tile="design-full-chain"]')!;
-  await act(async () => designTile.click());
-  expect(props.onOpenScenario).toHaveBeenLastCalledWith('design-full-chain', undefined);
-
-  // Reopen and click All workflows footer button.
-  await act(async () => trigger.click());
-  const allBtn = document.querySelector<HTMLButtonElement>('.om-scenario-mega-all')!;
-  expect(allBtn.textContent).toContain('All workflows');
-  await act(async () => allBtn.click());
-  expect(props.onOpenScenarioHub).toHaveBeenCalledOnce();
+  expect(labels[1]).toBe('Image');
+  expect(labels).not.toContain('Workflows');
 });
 
-it('sets aria-current="page" on Workflows for hub and active scenario routes, and highlights the active tile', async () => {
+it('sets aria-current="page" on Ads Studio for hub and active scenario routes', async () => {
   await renderNav({ currentPage: null, scenarioActive: 'hub' });
-  const workflowsBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Workflows"]')!;
-  expect(workflowsBtn.getAttribute('aria-current')).toBe('page');
+  const adsBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Ads Studio"]')!;
+  expect(adsBtn.getAttribute('aria-current')).toBe('page');
 
   await renderNav({ currentPage: null, scenarioActive: 'ai-influencer' as ScenarioId });
-  expect(container.querySelector<HTMLButtonElement>('button[aria-label="Workflows"]')?.getAttribute('aria-current')).toBe('page');
-  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="Workflows · Topics, campaigns and roles"]')!;
-  await act(async () => trigger.click());
-  expect(document.querySelector('[data-scenario-tile="ai-influencer"]')?.getAttribute('aria-current')).toBe('page');
-  expect(document.querySelector('[data-scenario-tile="black-friday"]')?.getAttribute('aria-current')).toBeNull();
+  expect(container.querySelector<HTMLButtonElement>('button[aria-label="Ads Studio"]')?.getAttribute('aria-current')).toBe('page');
 });
 
-it('moves Workflows into the More Studio overflow panel on narrow widths and keeps hub navigation working', async () => {
-  const resizeCallbacks: ResizeObserverCallback[] = [];
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(cb: ResizeObserverCallback) {
-        resizeCallbacks.push(cb);
-      }
-      observe() {}
-      disconnect() {}
-    },
-  );
-  const originalRect = HTMLElement.prototype.getBoundingClientRect;
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.hasAttribute('data-nav-slot') || this.querySelector?.('button')?.textContent === 'More Studio') {
-      return { width: 120, height: 32, top: 0, left: 0, right: 120, bottom: 32, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
-    }
-    return originalRect.call(this);
-  });
+it('renders Ads Studio with its dedicated icon first under More Studio and hides Marketing Studio from nav', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() =>
+    ({ width: 100, height: 32, top: 0, left: 0, right: 100, bottom: 32, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect);
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
     configurable: true,
-    get() {
-      if (this.classList?.contains('om-creative-navigation')) return 245;
-      return 0;
-    },
+    get() { return this.classList?.contains('om-creative-navigation') ? 5000 : 0; },
   });
-
-  const props = await renderNav();
-  const slots = [...container.querySelectorAll<HTMLElement>('.om-creative-strip > [data-nav-slot]')];
-  // With 245px available and 120px per slot + 120px More trigger, only slot 0 (Explore) stays visible; slot 1 (Workflows) overflows.
-  expect(slots[0].hasAttribute('data-stowed')).toBe(false);
-  expect(slots[1].hasAttribute('data-stowed')).toBe(true);
-
-  const moreBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.trim() === 'More Studio')!;
-  await act(async () => moreBtn.click());
-  const overflowTools = document.querySelector<HTMLElement>('.om-nav-more-tools')!;
-  expect(overflowTools).not.toBeNull();
-  const overflowWorkflows = overflowTools.querySelector<HTMLButtonElement>('button[aria-label="Workflows"]')!;
-  expect(overflowWorkflows).not.toBeNull();
-  await act(async () => overflowWorkflows.click());
-  expect(props.onOpenScenarioHub).toHaveBeenCalledOnce();
+  try {
+    const props = await renderNav();
+    const moreBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.trim() === 'More Studio')!;
+    await act(async () => moreBtn.click());
+    const moreStudios = document.querySelector<HTMLElement>('.om-nav-more-studios')!;
+    expect(moreStudios).not.toBeNull();
+    const studioButtons = [...moreStudios.querySelectorAll<HTMLButtonElement>('button')];
+    const studioLabels = studioButtons.map(btn => btn.getAttribute('aria-label'));
+    expect(studioLabels[0]).toBe('Ads Studio');
+    expect(studioLabels).not.toContain('Marketing Studio');
+    expect(studioButtons[0].querySelector('svg')?.dataset.remixIcon).toBe('ads-studio-line');
+    await act(async () => studioButtons[0].click());
+    expect(props.onChooseStudio).toHaveBeenCalledWith(expect.objectContaining({ id: 'ads', title: 'Ads Studio' }));
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');
+  }
 });
 
-it('deduplicates recent runs per sub-workflow and caps the mega-menu recent strip to 3 items with overflow count', () => {
+it('deduplicates recent runs per sub-workflow and caps the mega-menu recent strip to 2 items with overflow count', () => {
   const mk = (id: string, scenarioId: ScenarioId, title: string, updatedAt: number, archivedAt: number | null = null) => ({
     id,
     scenarioId,
@@ -222,8 +159,8 @@ it('deduplicates recent runs per sub-workflow and caps the mega-menu recent stri
     mk('r6', 'gemini-4-neon', 'Archived Neon', 2500, 2600),
   ]);
 
-  expect(visible.map(r => r.id)).toEqual(['r1', 'r3', 'r4']);
-  expect(hiddenCount).toBe(2);
+  expect(visible.map(r => r.id)).toEqual(['r1', 'r3']);
+  expect(hiddenCount).toBe(3);
 });
 
 function studioSlotLabels() {
@@ -269,6 +206,7 @@ it('keeps Game, Motion and Design in the wide primary row and moves Cinema Studi
     // Every non-studio destination fits; the studio group is capped at three in the primary row.
     expect(slots.slice(0, start).every(slot => !slot.hasAttribute('data-stowed'))).toBe(true);
     expect(studios.filter(slot => !slot.hasAttribute('data-stowed')).map(label)).toEqual(['Game Studio', 'Motion Studio', 'Design Studio']);
+    expect(studios.filter(slot => slot.hasAttribute('data-stowed')).map(label)[0]).toBe('Ads Studio');
     expect(studios.find(slot => label(slot) === 'Cinema Studio')?.hasAttribute('data-stowed')).toBe(true);
   } finally {
     Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth');

@@ -8,6 +8,7 @@ import type { ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../sh
 import { findScenario, scenarioDefinitions, scenarioSkills } from '../../../shared/scenarios';
 import { studioScenes } from '../../../shared/studio-catalog';
 import { I18nProvider } from '../i18n/I18n';
+import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { IterationHistory } from './IterationHistory';
 import { ScenarioHub } from './ScenarioHub';
 import { buildShowcaseSlides } from './ScenarioStage';
@@ -172,9 +173,14 @@ describe('ScenarioWorkspace', () => {
     expect(commands).toContain('export');
     expect(document.querySelector('.motion-feedback-layer [role="status"]')?.textContent).toContain('Export ready');
 
-    // MCP copies the prompt and renders a floating toast in .motion-feedback-layer.
-    const copyButton = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
-      btn.textContent?.trim() === 'MCP',
+    // MCP lives in the header overflow menu, copies the prompt, and renders a floating toast in .motion-feedback-layer.
+    const moreBtn = container.querySelector<HTMLButtonElement>('button[aria-label="More workflow actions"]')!;
+    await act(async () => {
+      moreBtn.click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const copyButton = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(el =>
+      el.textContent?.trim() === 'MCP',
     )!;
     await act(async () => {
       copyButton.click();
@@ -341,28 +347,16 @@ describe('ScenarioWorkspace', () => {
       await Promise.resolve();
     });
 
-    // All 5 scenarios render when category is null.
-    expect(container.querySelectorAll('[data-scenario-card]')).toHaveLength(5);
+    // 4 flagship commercial campaign kits render in the main symmetrical row when category is null.
+    expect(container.querySelectorAll('[data-scenario-card]')).toHaveLength(4);
 
-    // Recent run renders and Resume opens it.
-    const row = container.querySelector(`[data-run-row="${RUN_ID}"]`)!;
-    expect(row.textContent).toContain('Holiday tote campaign');
-    const resumeBtn = Array.from(row.querySelectorAll<HTMLButtonElement>('button')).find(btn =>
-      btn.textContent?.includes('Resume'),
-    )!;
+    // Clicking a flagship kit card opens that scenario.
+    const bfCard = container.querySelector<HTMLElement>('[data-scenario-card="black-friday"]')!;
+    expect(bfCard).toBeTruthy();
     act(() => {
-      resumeBtn.click();
+      bfCard.click();
     });
-    expect(onOpenScenario).toHaveBeenCalledWith('black-friday', RUN_ID);
-
-    // Archive button archives the draft and removes it from the list.
-    const archiveBtn = row.querySelector<HTMLButtonElement>('button[aria-label="Archive draft"]')!;
-    await act(async () => {
-      archiveBtn.click();
-      await Promise.resolve();
-    });
-    expect(commands).toContain('update_run');
-    expect(container.querySelector(`[data-run-row="${RUN_ID}"]`)).toBeNull();
+    expect(onOpenScenario).toHaveBeenCalledWith('black-friday');
   });
 
   it('supports newest-first rendering, side-by-side compare, promote, use settings, notes, and retry in IterationHistory', async () => {
@@ -749,21 +743,7 @@ describe('ScenarioWorkspace', () => {
     expect(poolAside.hidden).toBe(true);
     expect(localStorage.getItem('opendesign.scenario.poolCollapsed')).toBe('true');
 
-    // Reopen via header toggle button.
-    const showBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Show assets (0)"]')!;
-    expect(showBtn).toBeTruthy();
-    await act(async () => { showBtn.click(); });
-    expect(bodyEl.getAttribute('data-pool-collapsed')).toBe('false');
-    expect(poolAside.getAttribute('data-collapsed')).toBe('false');
-    expect(poolAside.getAttribute('aria-hidden')).toBeNull();
-    expect(poolAside.hidden).toBe(false);
-    expect(localStorage.getItem('opendesign.scenario.poolCollapsed')).toBe('false');
-
-    // Collapse again, then trigger requestPick via BindingSlot's Choose assets button -> auto-expands.
-    await act(async () => {
-      container.querySelector<HTMLButtonElement>('button[aria-label="Collapse assets"]')!.click();
-    });
-    expect(poolAside.hidden).toBe(true);
+    // Trigger requestPick via BindingSlot's Choose assets button -> auto-expands from collapsed state.
 
     const chooseAssetsBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-step-binding-slot button')).find(
       btn => btn.textContent?.includes('Choose assets'),
@@ -868,7 +848,6 @@ describe('ScenarioWorkspace', () => {
     const panel = document.querySelector<HTMLElement>('[data-menu-panel][aria-label="Switch draft"]')!;
     expect(panel).toBeTruthy();
     expect(panel.textContent).toContain('Saved drafts');
-    expect(panel.textContent).toContain('Draft actions');
     expect(panel.textContent).toContain('Winter Flash Sale');
     expect(panel.textContent).toContain('New draft');
     expect(panel.textContent).toContain('Rename draft');
@@ -877,7 +856,7 @@ describe('ScenarioWorkspace', () => {
     const activeRow = panel.querySelector<HTMLElement>('[data-current="true"]')!;
     expect(activeRow).toBeTruthy();
     expect(activeRow.textContent).toContain(run.title);
-    expect(activeRow.textContent).toContain('Current draft');
+    expect(activeRow.getAttribute('aria-current')).toBe('true');
   });
 
   it('renders the immersive visual preview stage with filmstrip navigation and switches to real workflow assets', async () => {
@@ -1005,8 +984,8 @@ describe('ScenarioWorkspace', () => {
           <ScenarioWorkspace
             scenarioId="black-friday"
             runId={RUN_ID}
-            stepId="brief"
-            mode="manual"
+            stepId={null}
+            mode="agent"
             active
             onRoute={onRoute}
             onExplore={vi.fn()}
@@ -1026,25 +1005,8 @@ describe('ScenarioWorkspace', () => {
       await Promise.resolve();
     });
 
-    const manualTab = container.querySelector<HTMLButtonElement>('[data-scenario-mode-tab="manual"]')!;
-    const agentTab = container.querySelector<HTMLButtonElement>('[data-scenario-mode-tab="agent"]')!;
-    expect(manualTab.getAttribute('aria-pressed')).toBe('true');
-    expect(agentTab.getAttribute('aria-pressed')).toBe('false');
-    expect(container.querySelector('.om-scenario-workspace')?.getAttribute('data-scenario-mode')).toBe('manual');
-    expect(container.querySelector('[role="group"][aria-label="Workflow mode"]')).toBeTruthy();
-    expect(container.querySelector('button[aria-label="More workflow actions"]')).toBeTruthy();
-    expect(container.querySelector('.om-scenario-desktop-action')).toBeTruthy();
-
-    await act(async () => {
-      agentTab.click();
-    });
-
-    expect(onRoute).toHaveBeenCalledWith({ run: RUN_ID, step: null, mode: 'agent' }, false);
     expect(container.querySelector('.om-scenario-workspace')?.getAttribute('data-scenario-mode')).toBe('agent');
-    expect(agentTab.getAttribute('aria-pressed')).toBe('true');
-    // Header Assets toggles and duplicate desktop Copy for Agent CTA are omitted in Agent mode.
-    expect(container.querySelector('.om-scenario-pool-desktop-toggle')).toBeNull();
-    expect(container.querySelector('.om-scenario-desktop-action')).toBeNull();
+    expect(container.querySelector('button[aria-label="More workflow actions"]')).toBeTruthy();
 
     // Manual stage/stepper/sidebar disappear; inline Assets, composer, Copy CTA, and Skills workflow appear.
     expect(container.querySelector('.om-scenario-stage')).toBeNull();
@@ -1323,7 +1285,7 @@ describe('ScenarioWorkspace', () => {
     expect(container.querySelector('.om-scenario-workspace')?.getAttribute('data-scenario-mode')).toBe('manual');
   });
 
-  it('displays Workflows wording on ScenarioHub and ScenarioCard', async () => {
+  it('displays Ads Studio hero, category tabs, and flagship kits in English', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       jsonResponse({ runs: [], nextOffset: null }),
     );
@@ -1344,16 +1306,14 @@ describe('ScenarioWorkspace', () => {
       await Promise.resolve();
     });
 
-    expect(container.querySelector('.om-scenario-hub-title')?.textContent).toBe('Workflows');
-    expect(container.querySelector('[role="tablist"][aria-label="Workflow categories"]')).toBeTruthy();
+    expect(container.querySelector('[data-scenario-hub]')?.getAttribute('aria-label')).toBe('Ads Studio');
+    expect(container.querySelector('.om-fr-hero-title')?.textContent).toContain('full-stack ad campaigns');
+    expect(container.querySelector('[aria-label="Workflow categories"]')).toBeTruthy();
     const firstCard = container.querySelector<HTMLElement>('[data-scenario-card]')!;
-    expect(firstCard.textContent).toContain('Start workflow');
-    expect(firstCard.textContent).toMatch(/\d+ steps · \d+ skills/);
-    const topBadge = container.querySelector<HTMLElement>('[data-nav-badge="Top"]')!;
-    expect(topBadge.textContent).toBe('Featured');
+    expect(firstCard.textContent).toContain('E-commerce Promo Kit');
   });
 
-  it('localizes the Top workflow badge as 精选 instead of 顶部 in zh-CN', async () => {
+  it('localizes Ads Studio hub copy in zh-CN', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       jsonResponse({ runs: [], nextOffset: null }),
     );
@@ -1374,8 +1334,8 @@ describe('ScenarioWorkspace', () => {
       await Promise.resolve();
     });
 
-    const topBadge = container.querySelector<HTMLElement>('[data-nav-badge="Top"]')!;
-    expect(topBadge.textContent).toBe('精选');
+    expect(container.querySelector('.om-fr-hero-title')?.textContent).toContain('整套广告投放物料');
+    expect(container.querySelector<HTMLElement>('[data-scenario-card="black-friday"]')?.textContent).toContain('电商卖货全案');
   });
 
   it('caps Draft Switcher to 5 recent runs per workflow and manages active/archived history via ScenarioRunHistoryDialog', async () => {
@@ -1484,24 +1444,6 @@ describe('ScenarioWorkspace', () => {
       await Promise.resolve();
     });
 
-    // Top-level History button is directly accessible in the header (both modes) and opens the dialog in one click.
-    const historyBtn = container.querySelector<HTMLButtonElement>('[data-scenario-history-trigger]')!;
-    expect(historyBtn).toBeTruthy();
-    expect(historyBtn.textContent).toContain('History');
-    await act(async () => {
-      historyBtn.click();
-      await new Promise(resolve => setTimeout(resolve, 0));
-      await Promise.resolve();
-    });
-    expect(document.querySelector<HTMLElement>('[data-scenario-run-history="black-friday"]')).toBeTruthy();
-    const closeHistoryBtn = document.querySelector<HTMLButtonElement>(
-      '[data-scenario-run-history="black-friday"] button[aria-label="Close"]',
-    )!;
-    await act(async () => {
-      closeHistoryBtn.click();
-      await Promise.resolve();
-    });
-
     // Open Draft Switcher -> capped strictly at 5 inline run items + overflow entry.
     const switcher = container.querySelector<HTMLButtonElement>('[data-scenario-run-switcher]')!;
     await act(async () => {
@@ -1512,9 +1454,9 @@ describe('ScenarioWorkspace', () => {
     expect(panel.querySelectorAll('.om-scenario-run-item')).toHaveLength(5);
     expect(panel.textContent).toContain('View all run history (+2)');
 
-    // Click Manage run history to open the per-sub-workflow history dialog.
+    // Click View all run history to open the per-sub-workflow history dialog.
     const manageItem = Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(el =>
-      el.textContent?.includes('Manage run history'),
+      el.textContent?.includes('View all run history'),
     )!;
     await act(async () => {
       manageItem.click();
@@ -1710,5 +1652,59 @@ describe('ScenarioWorkspace', () => {
 
     expect(totalSteps).toBe(27);
     expect(seenPosters.size).toBe(27);
+  });
+
+  it('routes Ads Studio CTAs to media creation instead of gated /scenarios/* when Cloud P1 disables workflows', async () => {
+    setCloudFeatureOverridesForTest({ workflows: false });
+    const onOpenScenario = vi.fn();
+    const onCreate = vi.fn();
+    try {
+      await act(async () => {
+        root.render(
+          <I18nProvider initialLocale="zh-CN">
+            <ScenarioHub
+              category={null}
+              active
+              isMarketingRoute
+              onCategory={vi.fn()}
+              onOpenScenario={onOpenScenario}
+              onExplore={vi.fn()}
+              onCreate={onCreate}
+            />
+          </I18nProvider>,
+        );
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      const heroPrimary = container.querySelector<HTMLButtonElement>('.om-fr-hero-actions .om-fr-primary-cta');
+      expect(heroPrimary).toBeTruthy();
+      await act(async () => {
+        heroPrimary!.click();
+      });
+      expect(onOpenScenario).not.toHaveBeenCalled();
+      expect(onCreate).toHaveBeenCalledTimes(1);
+      expect(onCreate.mock.calls[0][0].scene.id).toBe('text-to-image');
+
+      const kitCard = container.querySelector<HTMLElement>('[data-scenario-card="motion-full-chain"]');
+      expect(kitCard).toBeTruthy();
+      await act(async () => {
+        kitCard!.click();
+      });
+      expect(onOpenScenario).not.toHaveBeenCalled();
+      expect(onCreate).toHaveBeenCalledTimes(2);
+      expect(onCreate.mock.calls[1][0].scene.id).toBe('text-to-video');
+
+      // Opening a template recreate dialog in Cloud P1 hides the workflow upsell button.
+      const showcaseCard = container.querySelector<HTMLButtonElement>('.om-fr-showcase-card');
+      expect(showcaseCard).toBeTruthy();
+      await act(async () => {
+        showcaseCard!.click();
+      });
+      expect(document.querySelector('.om-ads-recreate-dialog')).toBeTruthy();
+      expect(document.querySelector('.om-ads-recreate-upsell')).toBeNull();
+    } finally {
+      setCloudFeatureOverridesForTest(null);
+    }
   });
 });

@@ -15,7 +15,7 @@ import type { ScenarioId } from '../../../shared/scenarios';
 import { preloadStudioRoute, preloadWorkspacePage } from '../router/lazyPages';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 
-import { AudioNavMenu, ImageMegaMenu, VideoMegaMenu, ScenarioMegaMenu, preloadOnIntent, workspaceMenuImports } from './workspaceFeatureImports';
+import { AudioNavMenu, ImageMegaMenu, VideoMegaMenu, preloadOnIntent, workspaceMenuImports } from './workspaceFeatureImports';
 import { Skeleton } from '../components/ui/Skeleton';
 
 // The top navigation leads with Game Studio, then Motion Studio; the shared catalog order used by Explore, search and MCP is unchanged.
@@ -44,13 +44,13 @@ export type CreativeNavigationProps = {
   trackingPage: CreativePage;
 };
 
-export function CreativeNavigation({ specialty, onChooseStudio, destination, soundTab, motionActive, designActive, cinemaActive, scenarioActive, onOpenScenario, onOpenScenarioHub, onNavigate, onNavigateSound, currentPage, onOpenPage, overflowActions, trackingPage }: CreativeNavigationProps & { overflowActions?: (close: () => void) => ReactNode }) {
+export function CreativeNavigation({ specialty, onChooseStudio, destination, soundTab, motionActive, designActive, cinemaActive, scenarioActive, onNavigate, onNavigateSound, currentPage, onOpenPage, overflowActions, trackingPage }: CreativeNavigationProps & { overflowActions?: (close: () => void) => ReactNode }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState<Modality | 'mcp' | 'workflows' | null>(null);
+  const [open, setOpen] = useState<Modality | 'mcp' | null>(null);
   const [popupHost, setPopupHost] = useState<HTMLElement>();
   const navId = useId();
   const rail = useRef<HTMLElement>(null);
-  const catalog = useMediaCatalog(open !== null && open !== 'mcp' && open !== 'workflows');
+  const catalog = useMediaCatalog(open !== null && open !== 'mcp');
   const trackPage = trackingPage;
   const track = (element: Parameters<typeof reportCreativeClick>[2], target: CreativeTarget) => reportCreativeClick(trackPage, 'creative_nav', element, target);
 
@@ -58,12 +58,19 @@ export function CreativeNavigation({ specialty, onChooseStudio, destination, sou
   const [moreOpen, setMoreOpen] = useState(false);
   const strip = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
-  const hasWorkflows = Boolean(onOpenScenario && onOpenScenarioHub);
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
   const designStudioEnabled = useCloudFeatureEnabled('designStudio');
-  const visibleStudios = navStudios.filter(studio =>
-    (gameStudioEnabled || studio.id !== 'game') && (designStudioEnabled || studio.id !== 'design'),
+  const baseVisibleStudios = navStudios.filter(studio =>
+    studio.id !== 'marketing' &&
+    (gameStudioEnabled || studio.id !== 'game') &&
+    (designStudioEnabled || studio.id !== 'design'),
   );
+  // Keep the first 3 studios in the primary row, and place Ads Studio ('ads') first inside "More Studio".
+  const adsStudioEntry = baseVisibleStudios.find(studio => studio.id === 'ads');
+  const withoutAds = baseVisibleStudios.filter(studio => studio.id !== 'ads');
+  const visibleStudios = adsStudioEntry
+    ? [...withoutAds.slice(0, 3), adsStudioEntry, ...withoutAds.slice(3)]
+    : baseVisibleStudios;
 
   const choose = (action: () => void) => {
     const navigation = rail.current;
@@ -76,14 +83,6 @@ export function CreativeNavigation({ specialty, onChooseStudio, destination, sou
     action();
   };
   const menuDestinations = [
-    ...(hasWorkflows ? [{
-      id: 'workflows' as const,
-      studio: null,
-      label: t('Workflows'),
-      current: scenarioActive ? 'page' as const : undefined,
-      menuLabel: t('Workflows') + ' · ' + t('Topics, campaigns and roles'),
-      onActivate: () => onOpenScenarioHub!(),
-    }] : []),
     ...creativeStudios.filter((studio): studio is MediaStudio => studio.surface === 'media').map(studio => {
       const kind = studio.primaryModality;
       const label = t(mediaLabels[kind]);
@@ -159,7 +158,6 @@ export function CreativeNavigation({ specialty, onChooseStudio, destination, sou
       warmMenu();
       preloadStudioRoute(id);
     };
-    const workflowsBadgeId = id === 'workflows' ? navId + '-workflows' + (inPanel ? '-more' : '') : undefined;
     const selectScene = (next: StudioDestination) => {
       track('select_scene', { ...where, ...destinationTarget(next) });
       choose(() => onNavigate(next));
@@ -172,7 +170,7 @@ export function CreativeNavigation({ specialty, onChooseStudio, destination, sou
               setOpen(previous => value ? id : previous === id ? null : previous);
             }}
             aria-label={menuLabel} align="start" className={id === 'mcp' ? 'om-selection-panel om-creative-client-menu' : `om-selection-panel om-creative-menu om-creative-mega om-creative-menu-${id}`}
-            primaryAction={<Button variant="plain" className="om-nav-item om-nav-row-link" aria-label={id === 'workflows' ? label : undefined} aria-describedby={workflowsBadgeId} aria-current={current} onPointerEnter={warmDestination} onFocus={warmDestination} onClick={() => { track(id === 'mcp' ? 'nav_mcp' : id === 'workflows' ? 'nav_studio' : 'nav_media', where); choose(onActivate); }}>{label}{workflowsBadgeId && <span className="om-badge" data-nav-badge="New" id={workflowsBadgeId} lang="en">New</span>}</Button>}
+            primaryAction={<Button variant="plain" className="om-nav-item om-nav-row-link" aria-current={current} onPointerEnter={warmDestination} onFocus={warmDestination} onClick={() => { track(id === 'mcp' ? 'nav_mcp' : 'nav_media', where); choose(onActivate); }}>{label}</Button>}
             trigger={<Button variant="plain" className="om-nav-item om-nav-row-action" aria-label={menuLabel} aria-expanded={expanded} onPointerEnter={warmMenu} onFocus={warmMenu}><RemixIcon name="arrow-down-s-line" size={12} /></Button>}>
             {expanded && <Suspense fallback={<Skeleton className="om-creative-model-skeleton" />}>
             {id === 'mcp' ? <>
@@ -182,19 +180,7 @@ export function CreativeNavigation({ specialty, onChooseStudio, destination, sou
                   <McpClientAvatar client={client} /><span>{t(client.name)}</span>
                 </Button>)}
               </div>
-            </> : id === 'workflows' ? (onOpenScenario && onOpenScenarioHub && (
-              <ScenarioMegaMenu
-                activeScenarioId={scenarioActive ?? null}
-                onSelect={(scenarioId, runId) => {
-                  track('select_scene', { ...where, studio: scenarioId });
-                  choose(() => onOpenScenario(scenarioId, runId));
-                }}
-                onOpenHub={() => {
-                  track('nav_studio', where);
-                  choose(() => onOpenScenarioHub());
-                }}
-              />
-            )) : studio && (id === 'audio'
+            </> : studio && (id === 'audio'
               ? <AudioNavMenu destination={destination} activeSoundTab={soundTab} catalog={catalog.catalog} failed={catalog.failed}
                   onSelect={(next, nextSoundTab, source) => {
                     track(source === 'model' ? 'select_model' : 'select_scene', { ...where, ...destinationTarget(next) });
@@ -217,6 +203,7 @@ export function CreativeNavigation({ specialty, onChooseStudio, destination, sou
     const studio = visibleStudios[index - studioStart];
     const isCurrent = studio.surface === 'editor' ? motionActive
       : (studio.id === 'design' && Boolean(designActive)) || (studio.id === 'cinema' && Boolean(cinemaActive))
+        || (studio.id === 'ads' && Boolean(scenarioActive))
         || (studio.id === destination?.studio.id && !destination?.landing && !destination?.mediaTab) || studio.id === specialty?.id;
     const badge = 'navBadge' in studio ? studio.navBadge : undefined;
     const badgeId = badge && studio.id !== '3d' ? navId + '-' + studio.id + (inPanel ? '-more' : '') : undefined;
