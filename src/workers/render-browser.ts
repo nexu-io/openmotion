@@ -1,0 +1,285 @@
+import { constants as fsConstants } from 'node:fs';
+import { access, readdir, stat } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { stripVTControlCharacters } from 'node:util';
+import { cliPath } from '../../hyperframes.ts';
+import type { Logger } from '../infra/logger.ts';
+
+/**
+ * Worker-scoped shared browser for render subprocesses.
+ *
+ * `buildRenderSubprocessEnv` gives every render job a fresh ephemeral `HOME` / `HYPERFRAMES_CACHE_DIR`
+ * (isolation: nothing from the worker leaks into Chromium). hyperframes' render path prefers its managed
+ * `chrome-headless-shell` and looks for it in exactly that per-job cache, so without an explicit browser
+ * path each job treats itself as a "first use" and downloads ~200 MB again (#1179). This module resolves
+ * the browser once per worker process — in the worker's real, shared cache — and hands render jobs only
+ * the absolute executable path, so the ephemeral environment stays untouched.
+ */
+
+export type SharedRenderBrowser =
+  /** The worker env already names a browser; `buildRenderSubprocessEnv` forwards it as before. */
+  | { source: 'env'; executablePath: undefined; configuredPath: string }
+  | { source: 'shared-cache' | 'ensured'; executablePath: string; version?: string }
+  | { source: 'none'; executablePath: undefined; reason: string };
+
+export interface SharedRenderBrowserOptions {
+  runtimeRoot: string;
+  sourceEnv?: NodeJS.ProcessEnv;
+  logger?: Pick<Logger, 'info' | 'warn'>;
+  /** Timeout for the one-time `hyperframes browser ensure` download. Default 15 minutes. */
+  ensureTimeoutMs?: number;
+  /** How long a failed provisioning is remembered before the next job may retry. Default 60 seconds. */
+  failureRetryMs?: number;
+}
+
+const DEFAULT_ENSURE_TIMEOUT_MS = 15 * 60_000;
+const DEFAULT_FAILURE_RETRY_MS = 60_000;
+const MAX_CAPTURED_OUTPUT_BYTES = 256 * 1024;
+
+/** Mirrors hyperframes' own layout: `<HYPERFRAMES_CACHE_DIR | ~/.cache/hyperframes>/chrome`. */
+export function sharedChromeCacheDir(sourceEnv: NodeJS.ProcessEnv = process.env): string {
+  const named = nonEmpty(sourceEnv.HYPERFRAMES_CACHE_DIR);
+  return path.join(named ? path.resolve(named) : path.join(os.homedir(), '.cache', 'hyperframes'), 'chrome');
+}
+
+/** `@puppeteer/browsers` platform folder prefix for the current platform, or undefined when unsupported. */
+export function headlessShellPlatformPrefix(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): string | undefined {
+  if (platform === 'darwin') return arch === 'arm64' ? 'mac_arm' : arch === 'x64' ? 'mac_x64' : undefined;
+  if (platform === 'linux') return arch === 'x64' ? 'linux_x64' : undefined;
+  if (platform === 'win32') return arch === 'ia32' ? 'win32' : 'win64';
+  return undefined;
+}
+
+/** Relative location of the `chrome-headless-shell` executable inside a platform+version folder. */
+export function headlessShellRelativePath(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): string[] | undefined {
+  if (platform === 'darwin') {
+    return arch === 'arm64'
+      ? ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell']
+      : ['chrome-headless-shell-mac-x64', 'chrome-headless-shell'];
+  }
+  if (platform === 'linux') return arch === 'x64' ? ['chrome-headless-shell-linux64', 'chrome-headless-shell'] : undefined;
+  if (platform === 'win32') {
+    return arch === 'ia32' ? ['chrome-headless-shell-win32', 'chrome-headless-shell.exe'] : ['chrome-headless-shell-win64', 'chrome-headless-shell.exe'];
+  }
+  return undefined;
+}
+
+function nonEmpty(value: string | undefined): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function compareVersionsDesc(a: string, b: string): number {
+  const pa = a.split('.').map(part => Number.parseInt(part, 10) || 0);
+  const pb = b.split('.').map(part => Number.parseInt(part, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i += 1) {
+    const diff = (pb[i] ?? 0) - (pa[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+async function isExecutableFile(filePath: string): Promise<boolean> {
+  try {
+    const info = await stat(filePath);
+    if (!info.isFile()) return false;
+    await access(filePath, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Find an already-installed managed `chrome-headless-shell` in the shared hyperframes cache without
+ * touching the network. Newest version wins; folders for other platforms or without the executable are ignored.
+ */
+export async function findCachedChromeHeadlessShell(
+  cacheDir: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+): Promise<{ executablePath: string; version: string } | undefined> {
+  const prefix = headlessShellPlatformPrefix(platform, arch);
+  const relative = headlessShellRelativePath(platform, arch);
+  if (!prefix || !relative) return undefined;
+  const root = path.join(cacheDir, 'chrome-headless-shell');
+  let entries: string[];
+  try {
+    entries = await readdir(root);
+  } catch {
+    return undefined;
+  }
+  const versions = entries
+    .filter(entry => entry.startsWith(`${prefix}-`))
+    .map(entry => entry.slice(prefix.length + 1))
+    .filter(version => /^\d+(\.\d+)*$/.test(version))
+    .sort(compareVersionsDesc);
+  for (const version of versions) {
+    const executablePath = path.join(root, `${prefix}-${version}`, ...relative);
+    if (await isExecutableFile(executablePath)) return { executablePath, version };
+  }
+  return undefined;
+}
+
+/** The executable `hyperframes browser ensure` reports (`   Path:    /abs/...` inside its boxed output). */
+export function parseEnsuredBrowserPath(stdout: string): string | undefined {
+  const match = stripVTControlCharacters(stdout).match(/^\s*Path:\s+(\S.*?)\s*$/m);
+  return match?.[1];
+}
+
+/**
+ * Run `hyperframes browser ensure` once in the worker's real HOME so the managed browser lands in the
+ * shared cache. hyperframes decides which build it needs and only downloads when that build is missing.
+ * Resolves with the CLI's stdout when it exits 0; never inherits worker secrets.
+ */
+export function runHyperframesBrowserEnsure(options: {
+  runtimeRoot: string;
+  sourceEnv?: NodeJS.ProcessEnv;
+  timeoutMs: number;
+}): Promise<string> {
+  const sourceEnv = options.sourceEnv ?? process.env;
+  const env: Record<string, string> = {
+    PATH: nonEmpty(sourceEnv.PATH) ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: nonEmpty(sourceEnv.HOME) ?? os.homedir(),
+    HYPERFRAMES_NO_TELEMETRY: '1',
+    HYPERFRAMES_NO_UPDATE_CHECK: '1',
+    HYPERFRAMES_NO_AUTO_INSTALL: '1',
+  };
+  const cacheDir = nonEmpty(sourceEnv.HYPERFRAMES_CACHE_DIR);
+  if (cacheDir) env.HYPERFRAMES_CACHE_DIR = path.resolve(cacheDir);
+  if (process.platform === 'win32') {
+    for (const key of ['SystemRoot', 'SYSTEMROOT', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA']) {
+      const value = nonEmpty(sourceEnv[key]);
+      if (value) env[key] = value;
+    }
+  }
+  return new Promise<string>((resolve, reject) => {
+    const child = spawn(process.execPath, [cliPath(options.runtimeRoot), 'browser', 'ensure'], {
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const capture = (target: 'stdout' | 'stderr') => (chunk: Buffer) => {
+      const text = chunk.toString('utf8');
+      if (target === 'stdout') stdout = (stdout + text).slice(-MAX_CAPTURED_OUTPUT_BYTES);
+      else stderr = (stderr + text).slice(-MAX_CAPTURED_OUTPUT_BYTES);
+    };
+    child.stdout.on('data', capture('stdout'));
+    child.stderr.on('data', capture('stderr'));
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(stdout);
+    };
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish(new Error(`hyperframes browser ensure timed out after ${options.timeoutMs} ms`));
+    }, options.timeoutMs);
+    child.on('error', error => finish(new Error(`hyperframes browser ensure failed to start: ${error.message}`)));
+    child.on('close', code => {
+      if (code === 0) finish();
+      else {
+        const detail = (stderr || stdout).trim().split(/\r?\n/).slice(-5).join(' | ');
+        finish(new Error(`hyperframes browser ensure exited with code ${code ?? 'null'}: ${detail || 'no output'}`));
+      }
+    });
+  });
+}
+
+interface MemoizedResolution {
+  promise: Promise<SharedRenderBrowser>;
+  /** Set when the resolution ended in `none`; the failure is forgotten after `failureRetryMs`. */
+  failedAt?: number;
+}
+
+const resolutions = new Map<string, MemoizedResolution>();
+
+/**
+ * Resolve the browser render jobs should use, once per worker process:
+ * explicit `HYPERFRAMES_BROWSER_PATH` / `PRODUCER_HEADLESS_SHELL_PATH` → one-time `hyperframes browser ensure`
+ * (hyperframes picks and, if needed, downloads its managed build into the shared cache) → best-effort lookup of
+ * any cached build. The result is shared by every job, so it is never tied to a single job's cancellation.
+ * A failure never fails a job: it is remembered briefly, hyperframes keeps its own per-job resolution
+ * meanwhile, and the worker logs a warning.
+ */
+export function resolveSharedRenderBrowser(options: SharedRenderBrowserOptions): Promise<SharedRenderBrowser> {
+  const sourceEnv = options.sourceEnv ?? process.env;
+  const cacheDir = sharedChromeCacheDir(sourceEnv);
+  const configuredPath =
+    nonEmpty(sourceEnv.HYPERFRAMES_BROWSER_PATH) ?? nonEmpty(sourceEnv.PRODUCER_HEADLESS_SHELL_PATH) ?? '';
+  const key = `${options.runtimeRoot}\0${cacheDir}\0${configuredPath}`;
+  const existing = resolutions.get(key);
+  if (existing) {
+    if (existing.failedAt === undefined || Date.now() - existing.failedAt < (options.failureRetryMs ?? DEFAULT_FAILURE_RETRY_MS)) {
+      return existing.promise;
+    }
+    resolutions.delete(key);
+  }
+  const entry: MemoizedResolution = { promise: Promise.resolve({ source: 'none', executablePath: undefined, reason: 'pending' }) };
+  entry.promise = resolveSharedRenderBrowserUncached({ ...options, sourceEnv, cacheDir }).then(result => {
+    if (result.source === 'none') entry.failedAt = Date.now();
+    return result;
+  });
+  resolutions.set(key, entry);
+  return entry.promise;
+}
+
+async function resolveSharedRenderBrowserUncached(
+  options: SharedRenderBrowserOptions & { sourceEnv: NodeJS.ProcessEnv; cacheDir: string },
+): Promise<SharedRenderBrowser> {
+  const logger = options.logger;
+  const configuredPath = nonEmpty(options.sourceEnv.HYPERFRAMES_BROWSER_PATH) ?? nonEmpty(options.sourceEnv.PRODUCER_HEADLESS_SHELL_PATH);
+  if (configuredPath) return { source: 'env', executablePath: undefined, configuredPath };
+
+  try {
+    const stdout = await runHyperframesBrowserEnsure({
+      runtimeRoot: options.runtimeRoot,
+      sourceEnv: options.sourceEnv,
+      timeoutMs: options.ensureTimeoutMs ?? DEFAULT_ENSURE_TIMEOUT_MS,
+    });
+    // hyperframes prints the build it settled on; fall back to the cache it manages when the line is missing.
+    const reported = parseEnsuredBrowserPath(stdout);
+    const executablePath =
+      reported && (await isExecutableFile(reported)) ? reported : (await findCachedChromeHeadlessShell(options.cacheDir))?.executablePath;
+    if (!executablePath) {
+      throw new Error('hyperframes browser ensure succeeded but reported no usable executable');
+    }
+    logger?.info('Provisioned the shared chrome-headless-shell for render jobs', { executablePath, cacheDir: options.cacheDir });
+    return { source: 'ensured', executablePath };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const cached = await findCachedChromeHeadlessShell(options.cacheDir);
+    if (cached) {
+      logger?.warn('Could not run hyperframes browser ensure; using a chrome-headless-shell already in the shared worker cache', {
+        reason,
+        version: cached.version,
+        cacheDir: options.cacheDir,
+      });
+      return { source: 'shared-cache', executablePath: cached.executablePath, version: cached.version };
+    }
+    logger?.warn(
+      'Could not provision a shared render browser; hyperframes will resolve a browser per render job (set HYPERFRAMES_BROWSER_PATH to avoid per-job downloads)',
+      { reason, cacheDir: options.cacheDir },
+    );
+    return { source: 'none', executablePath: undefined, reason };
+  }
+}
+
+/** Test helper: forget memoized resolutions. */
+export function resetSharedRenderBrowserForTests(): void {
+  resolutions.clear();
+}

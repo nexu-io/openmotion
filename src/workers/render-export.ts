@@ -58,6 +58,7 @@ import {
   buildRenderSubprocessEnv,
   injectStudioRenderParityIntoHydratedDir,
 } from './render-env.ts';
+import { resolveSharedRenderBrowser } from './render-browser.ts';
 import {
   processBakeCatalogFilmstripsJob,
   type BakeCatalogFilmstripsDeps,
@@ -1261,10 +1262,20 @@ export async function processExportRenderJob(
     failureCode = 'EXPORT_RENDER_FAILED';
     await checkpointStage('rendering', 15);
 
+    // The ephemeral HOME below is empty on every job, so hyperframes would re-download its managed browser
+    // each time. Hand it the worker-scoped shared browser path instead (#1179); the env stays stripped.
+    // Deliberately not tied to this job's abort signal: the resolution is shared by every job of the worker.
+    const sharedBrowser = await resolveSharedRenderBrowser({
+      runtimeRoot,
+      sourceEnv: deps.sourceEnv,
+      logger: deps.logger,
+    });
+
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
       ephemeralTmpDir,
       sourceEnv: deps.sourceEnv,
+      sharedBrowserPath: sharedBrowser.executablePath,
     });
     assertRenderSubprocessEnvClean(renderEnv);
 
@@ -1745,10 +1756,16 @@ export async function processRenderThumbnailJob(
       onlyReferencedMedia: true,
     });
 
+    const sharedBrowser = await resolveSharedRenderBrowser({
+      runtimeRoot,
+      sourceEnv: deps.sourceEnv,
+      logger: deps.logger,
+    });
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
       ephemeralTmpDir,
       sourceEnv: deps.sourceEnv,
+      sharedBrowserPath: sharedBrowser.executablePath,
     });
     assertRenderSubprocessEnvClean(renderEnv);
 
