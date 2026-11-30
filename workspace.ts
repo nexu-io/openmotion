@@ -576,7 +576,11 @@ export class WorkspaceStore {
       if (current.revision !== expectedRevision) throw new Conflict();
       if (!current.project) throw new Error('还没有 Hyperframes 工程');
       const previous = await this.job();
-      if (previous && ['pending', 'running', 'cancelling'].includes(previous.state) && previous.expiresAt > Date.now() && (previous.state === 'pending' || alive(previous.workerPid))) throw new Error('EXPORT_BUSY: 已有导出任务正在等待或运行');
+      if (previous && interruptedExport(previous)) {
+        await this.reconcileInterruptedExportLocked(previous, this.tracking);
+      } else if (previous && ['pending', 'running', 'cancelling'].includes(previous.state) && previous.expiresAt > Date.now() && (previous.state === 'pending' || alive(previous.workerPid))) {
+        throw new Error(`EXPORT_BUSY: Export job ${previous.id} (project=${previous.projectId ?? this.projectId}, state=${previous.state}, stage=${previous.stage ?? 'queued'}) is already in progress. Poll openmotion_get_project with exportJobId "${previous.id}" until it finishes, or call openmotion_export_cancel before starting another export.`);
+      }
       const { audio, ...identity } = options;
       if (identity.compositionPath !== undefined) {
         identity.compositionPath = projectPath(identity.compositionPath);
@@ -620,22 +624,43 @@ export class WorkspaceStore {
   }
   /** Close an export whose worker vanished or whose deadline passed; exactly one caller owns the transition. */
   async reconcileInterruptedExport(seen: ExportJob, tracking = this.tracking): Promise<{ job: ExportJob | null; reconciled: boolean }> {
-    return this.lock(async () => {
-      const job = await this.job(seen.id);
-      if (!job || !interruptedExport(job)) return { job, reconciled: false };
-      job.failureStage = Object.hasOwn(exportStages, job.stage ?? '') ? exportStages[job.stage as keyof typeof exportStages] : 'unknown';
-      job.failureCode = job.expiresAt < Date.now() ? 'EXPORT_DEADLINE_EXCEEDED' : 'EXPORT_WORKER_INTERRUPTED';
-      job.state = 'failed'; job.error = '后台渲染已中断或超时，请重新导出'; job.terminalAt = Date.now(); job.observedOutcome = 'unknown';
-      await this.saveJob(job);
-      const ledger = await this.reconcileTask(job);
-      trackExportResult(tracking, job);
-      // Whichever caller owns this transition states the terminal evidence once, so a read never closes a task silently.
-      tracking?.track('task_terminal', { task_id: job.id, task_type: 'export', ...(job.projectId ? { project_id: job.projectId } : {}),
-        ...(job.workId ? { run_id: job.workId } : {}), outcome: 'unknown', applied: 'unknown', error_code: job.failureCode,
-        terminal_at: ledger?.terminal_at ?? new Date(job.terminalAt ?? Date.now()).toISOString() }, undefined, 'worker',
-        validHostContext(job.trackingHost) ? job.trackingHost : undefined);
-      return { job, reconciled: true };
+    return this.lock(() => this.reconcileInterruptedExportLocked(seen, tracking));
+  }
+  private async reconcileInterruptedExportLocked(seen: ExportJob, tracking = this.tracking): Promise<{ job: ExportJob | null; reconciled: boolean }> {
+    const job = await this.job(seen.id);
+    if (!job || !interruptedExport(job)) return { job, reconciled: false };
+    job.failureStage = Object.hasOwn(exportStages, job.stage ?? '') ? exportStages[job.stage as keyof typeof exportStages] : 'unknown';
+    job.failureCode = job.expiresAt < Date.now() ? 'EXPORT_DEADLINE_EXCEEDED' : 'EXPORT_WORKER_INTERRUPTED';
+    job.state = 'failed'; job.error = '后台渲染已中断或超时，请重新导出'; job.terminalAt = Date.now(); job.observedOutcome = 'unknown';
+    await this.saveJob(job);
+    const ledger = await this.reconcileTask(job);
+    trackExportResult(tracking, job);
+    // Whichever caller owns this transition states the terminal evidence once, so a read never closes a task silently.
+    tracking?.track('task_terminal', { task_id: job.id, task_type: 'export', ...(job.projectId ? { project_id: job.projectId } : {}),
+      ...(job.workId ? { run_id: job.workId } : {}), outcome: 'unknown', applied: 'unknown', error_code: job.failureCode,
+      terminal_at: ledger?.terminal_at ?? new Date(job.terminalAt ?? Date.now()).toISOString() }, undefined, 'worker',
+      validHostContext(job.trackingHost) ? job.trackingHost : undefined);
+    await rm(this.snapshotDirectory(job.id), { recursive: true, force: true }).catch(() => {});
+    return { job, reconciled: true };
+  }
+  /** Proactively scan every persisted job record on startup/shutdown so orphaned accepted tasks never go silent. */
+  async reconcileInterruptedExports(tracking = this.tracking): Promise<ExportJob[]> {
+    const ids = new Set<string>();
+    const latest = await this.job().catch(() => null);
+    if (latest?.id) ids.add(latest.id);
+    const entries = await readdir(path.join(this.directory, 'jobs')).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
     });
+    for (const id of entries) if (/^[a-f0-9-]{36}$/.test(id)) ids.add(id);
+    const reconciled: ExportJob[] = [];
+    for (const id of ids) {
+      const seen = await this.job(id).catch(() => null);
+      if (!seen || !interruptedExport(seen)) continue;
+      const result = await this.reconcileInterruptedExport(seen, tracking);
+      if (result.reconciled && result.job) reconciled.push(result.job);
+    }
+    return reconciled;
   }
   // An interrupted export is reconciled here, so its accepted task still gets a terminal outcome.
   private async reconcileTask(job: ExportJob) {

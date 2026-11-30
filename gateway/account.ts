@@ -136,7 +136,7 @@ function failureCode(attempt: AccountAttempt, cancelled: boolean): AccountErrorC
   if (cancelled || (stage === 'device_authorization_result' && errorKind !== 'network_error')) return 'authorization_expired';
   // Approved in the browser, then stopped before reporting a later stage (for example incomplete issued credentials).
   if (!stage && attempt.stages.includes('device_authorization_result:success')) return 'credentials_rejected';
-  return attempt.exitCode === 130 ? 'interrupted' : 'setup_failed';
+  return attempt.interruption === 'process_signal' || attempt.exitCode === 130 ? 'interrupted' : 'setup_failed';
 }
 
 const productionApi = 'https://amr-api.open-design.ai';
@@ -190,6 +190,8 @@ export class OpenDesignAccount {
   /** Stops a connector installation still running when the service shuts down. */
   private closing = new AbortController();
   private runtime?: string;
+  /** Tracks recent sub-2s non-persisted failures to prevent automated 0s retry storms. */
+  private fastFailures: number[] = [];
   readonly directory: string;
   /** Account state shared by every workspace of this user (see account-directory.ts). */
   readonly root: string;
@@ -316,7 +318,7 @@ export class OpenDesignAccount {
     // Whether the browser opened is its own field; the error kind belongs to the stage that stopped the attempt.
     const errorKind = attempt.stages.findLast(entry => entry.split(':')[1] === 'failed' && !entry.startsWith('browser_open_result'))?.split(':')[2];
     const browser = attempt.stages.find(entry => entry.startsWith('browser_open_result:'))?.split(':')[1];
-    const record = { attempt_id: attempt.id, outcome, error_code: errorCode, connector_problem: connector?.problem, connector_cause: connector?.causeCode, http_status: attempt.httpStatus, connector_version: connectorVersion, resumed: Boolean(attempt.resumed),
+    const record = { attempt_id: attempt.id, outcome, error_code: errorCode, interruption: attempt.interruption, network_reason: attempt.networkReason, connector_problem: connector?.problem, connector_cause: connector?.causeCode, http_status: attempt.httpStatus, connector_version: connectorVersion, resumed: Boolean(attempt.resumed),
       source_product: 'openmotion', source_detail: 'openmotion_editor_login', entry_id: this.clock.entryId, entry_occurred_at: this.clock.occurredAt,
       ...(outcome === 'success' && validField('code', amrUserId) ? { amr_user_id: amrUserId } : {}),
       last_stage: lastStage, last_result: lastResult, browser_opened: browser === undefined ? undefined : browser === 'success', receipt: attempt.receipt,
@@ -351,7 +353,7 @@ export class OpenDesignAccount {
   async run(args: string[], signal?: AbortSignal) {
     if (this.options.run) return this.options.run(args, signal);
     // A workspace can be signed in through the shared account before its own connector is prepared.
-    try { const { stdout } = await execute(await this.resolveRuntime().catch(() => this.prepare()), args, { env: this.env(), timeout: 120_000, signal, maxBuffer: 2 * 1024 * 1024 }); return stdout; }
+    try { const { stdout } = await execute(await this.resolveRuntime().catch(() => this.prepare()), args, { env: this.env(), timeout: 120_000, signal, maxBuffer: 2 * 1024 * 1024, windowsHide: true }); return stdout; }
     catch (error) { throw new AccountRequestError(String((error as { stderr?: unknown }).stderr ?? '')); }
   }
   async summary(refresh = false): Promise<AccountSummary> {
@@ -465,8 +467,32 @@ export class OpenDesignAccount {
     this.clock!.prepared = performance.now();
     await this.revoking;
     if (generation !== this.generation) return;
+    // Back off briefly if repeated sub-2s failures occur within 30s so retry loops do not hammer the connector.
+    const now = Date.now();
+    this.fastFailures = this.fastFailures.filter(stamp => now - stamp < 30_000);
+    if (this.fastFailures.length >= 3) {
+      const backoffMs = Math.min(8000, 1000 * (this.fastFailures.length - 2));
+      await delay(backoffMs, undefined, { signal: this.closing.signal }).catch(() => {});
+      if (generation !== this.generation) return;
+    }
     let attempt = this.attempt!, result = await this.connect(binary, generation, attempt);
     if (generation !== this.generation) return;
+    // Retry transient failures before an activation link was issued (5xx or network blips).
+    // Keep the user's attempt ID and never reopen a browser or replay an interrupted authorization.
+    for (let retry = 0; retry < 2
+      && result.exitCode === 1 && !result.cancelled && !attempt.resumed && !attempt.persisted && this.clock?.link === undefined
+      && attempt.stages.every(stage => /^(attempt_started|device_auth_create_result):/.test(stage))
+      && attempt.stages.includes('device_auth_create_result:failed:network_error')
+      && (attempt.httpStatus === undefined || [502, 503, 504].includes(attempt.httpStatus)); retry++) {
+      await delay(this.options.pollMs !== undefined ? Math.min(50, this.options.pollMs) : 1000 * (retry + 1), undefined, { signal: this.closing.signal }).catch(() => {});
+      if (generation !== this.generation) return;
+      attempt.stages = [];
+      delete attempt.httpStatus;
+      delete attempt.networkReason;
+      delete attempt.interruption;
+      result = await this.connect(binary, generation, attempt);
+      if (generation !== this.generation) return;
+    }
     const rolledBack = result.exitCode !== 0 && attempt.resumed && !(await this.profile())?.pendingLogin;
     if (generation !== this.generation) return;
     if (rolledBack) {
@@ -478,7 +504,13 @@ export class OpenDesignAccount {
     }
     // The connector keeps saved credentials unconfirmed only when the service could not be reached (5xx, 408, 429,
     // network). The next sign-in confirms them, so this is reported as a connection failure, not a rejection.
-    if (result.exitCode !== 0) throw new SignInFailure((await this.profile())?.pendingLogin ? 'setup_failed' : failureCode(attempt, result.cancelled));
+    if (result.exitCode !== 0) {
+      if (!attempt.persisted && !result.cancelled && this.clock && performance.now() - this.clock.start < 2000) {
+        this.fastFailures.push(Date.now());
+      }
+      throw new SignInFailure((await this.profile())?.pendingLogin ? 'setup_failed' : failureCode(attempt, result.cancelled));
+    }
+    this.fastFailures = [];
     const profile = await this.profile();
     if (!signedInProfile(profile)) throw new SignInFailure('credentials_rejected');
     if (generation !== this.generation) return;
@@ -500,7 +532,11 @@ export class OpenDesignAccount {
     const clock = this.clock!;
     clock.link = clock.approved = undefined;
     const env = { ...this.env(), OPEN_DESIGN_AMR_AUTH_STAGE_FORMAT: 'jsonl-v1', OPEN_DESIGN_AMR_AUTH_ATTEMPT_ID: attempt.id };
-    const child = (this.options.spawn ?? spawn)(binary, ['login', '--completion-receipt=stdin-v1'], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    // Hide the console window and isolate from parent console Ctrl-C propagation on Windows (prevents spurious exit 130).
+    const child = (this.options.spawn ?? spawn)(binary, ['login', '--completion-receipt=stdin-v1'], {
+      env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+      ...(process.platform === 'win32' ? { detached: true } : {}),
+    });
     this.child = child;
     let output = '', partial = '', protocol = false, cancelled = false;
     const record = (line: string) => {
@@ -548,16 +584,29 @@ export class OpenDesignAccount {
     attempt.exitCode = await new Promise<number | null>((resolve, reject) => {
       // The connector waits until the service's own authorization expiry (15 minutes) and exits; this is only a backstop.
       // A shorter limit here would cancel authorizations the user is still completing in the browser.
-      const timer = setTimeout(() => { child.kill(); reject(new SignInFailure(attempt.persisted ? 'credentials_rejected' : 'authorization_expired')); }, this.options.authorizationMs ?? 16 * 60_000);
+      const timer = setTimeout(() => { attempt.interruption = 'client_deadline'; child.kill(); reject(new SignInFailure(attempt.persisted ? 'credentials_rejected' : 'authorization_expired')); }, this.options.authorizationMs ?? 16 * 60_000);
       child.once('error', error => { clearTimeout(timer); reject(child.pid === undefined ? new SignInFailure('connector_unavailable', new ConnectorUnavailable('start_failed', error)) : new SignInFailure(failureCode(attempt, cancelled))); });
-      child.once('close', code => { clearTimeout(timer); resolve(code); });
+      child.once('close', (code, signal) => {
+        clearTimeout(timer);
+        if (generation === this.generation && !cancelled && !attempt.interruption) {
+          if (signal) attempt.interruption = 'process_signal';
+          else if (code === 130) attempt.interruption = 'connector_exit_130';
+        }
+        resolve(code);
+      });
     });
+    if (generation === this.generation && partial) record(partial);
     if (attempt.exitCode && stderrTail) {
+      if (attempt.stages.some(entry => entry.endsWith(':failed:network_error'))) {
+        if (/no such host|temporary failure in name resolution|ENOTFOUND|EAI_AGAIN/i.test(stderrTail)) attempt.networkReason = 'dns';
+        else if (/connection refused|ECONNREFUSED/i.test(stderrTail)) attempt.networkReason = 'connection_refused';
+        else if (/connection reset by peer|ECONNRESET/i.test(stderrTail)) attempt.networkReason = 'connection_reset';
+        else if (/i\/o timeout|deadline exceeded|ETIMEDOUT/i.test(stderrTail)) attempt.networkReason = 'timeout';
+      }
       const status = /API request failed with status ([45]\d{2})\b/.exec(stderrTail);
       if (status) attempt.httpStatus = Number(status[1]);
     }
     if (generation === this.generation) {
-      if (partial) record(partial);
       this.child = undefined; this.authorizationUrl = undefined; this.userCode = undefined;
     }
     return { exitCode: attempt.exitCode, cancelled };

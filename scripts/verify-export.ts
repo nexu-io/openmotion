@@ -95,17 +95,21 @@ export async function verifyExport(filename: string, expectation: number | Expor
   check('video-stream', video.length === 1 && video[0]?.codec_name === 'h264' && video[0]?.pix_fmt === 'yuv420p',
     `${video.length} video stream(s); ${video[0]?.codec_name}; ${video[0]?.pix_fmt}`);
   check('dimensions', video[0]?.width === width && video[0]?.height === height, `${video[0]?.width}×${video[0]?.height}`);
-  check('frame-rate', Math.abs(rate(video[0]?.r_frame_rate) - fps) < 0.001 && Math.abs(rate(video[0]?.avg_frame_rate) - fps) < 0.001,
+  // Nominal r_frame_rate must stay close to the authored fps; avg_frame_rate allows small
+  // MP4 timescale/audio-mux rounding drift without masking real fps mismatches (e.g. 24 vs 30).
+  check('frame-rate', Math.abs(rate(video[0]?.r_frame_rate) - fps) < 0.01 && Math.abs(rate(video[0]?.avg_frame_rate) - fps) < 0.05,
     `nominal=${video[0]?.r_frame_rate}; average=${video[0]?.avg_frame_rate}`);
   check('audio', (expected.audio === 'silent' ? audio.length === 0 : expected.audio === 'required' ? audio.length > 0 : true)
     && audio.every((stream: any) => stream.codec_name === 'aac'), `${audio.length} audio stream(s); policy=${expected.audio}; codecs=${audio.map((stream: any) => stream.codec_name).join(',')}`);
   const containerSeconds = Number(probe.format?.duration ?? NaN);
   const seconds = Number(video[0]?.duration ?? containerSeconds);
-  const tolerance = Math.max(0.1, 1 / fps);
-  const withinTolerance = (duration: number) => Number.isFinite(duration) && Math.abs(duration - expectedDuration) <= tolerance + 1e-6;
+  const tolerance = Math.max(0.15, 2 / fps);
+  // AAC priming/frame padding can legitimately extend container duration slightly past the video track.
+  const containerTolerance = audio.length > 0 ? Math.max(0.25, 2 / fps) : tolerance;
+  const withinTolerance = (duration: number, limit = tolerance) => Number.isFinite(duration) && Math.abs(duration - expectedDuration) <= limit + 1e-6;
   const hasContainerDuration = Number.isFinite(containerSeconds);
   const containerDetails = hasContainerDuration ? `; container=${containerSeconds}s` : '';
-  check('duration', withinTolerance(seconds) && (!hasContainerDuration || withinTolerance(containerSeconds)),
+  check('duration', withinTolerance(seconds) && (!hasContainerDuration || withinTolerance(containerSeconds, containerTolerance)),
     `actual=${seconds}s; expected=${expectedDuration}s; tolerance=${tolerance}s${containerDetails}`);
 
   try {

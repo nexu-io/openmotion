@@ -20,10 +20,13 @@ export class ConnectorUnavailable extends Error {
   constructor(problem: ConnectorProblem, detail: unknown) {
     super('OpenDesign connector unavailable: ' + problem);
     this.problem = problem;
+    const cause = detail as (NodeJS.ErrnoException & { killed?: boolean; code?: string | number }) | undefined;
     const output = (detail as { stderr?: unknown })?.stderr;
-    const code = (detail as NodeJS.ErrnoException | undefined)?.code;
+    const code = cause?.code;
     const npmCode = typeof output === 'string' ? /^npm (?:error|ERR!) code ([A-Z0-9_]+)$/mi.exec(output)?.[1] : undefined;
-    this.causeCode = [code, npmCode].find(value => typeof value === 'string' && connectorCauseCodes.includes(value));
+    this.causeCode = [code, npmCode].find(value => typeof value === 'string' && connectorCauseCodes.includes(value)) as string | undefined;
+    if (!this.causeCode && cause?.killed) this.causeCode = 'PROCESS_KILLED';
+    if (!this.causeCode && typeof code === 'number') this.causeCode = 'NONZERO_EXIT';
     this.detail = String(typeof output === 'string' && output.trim() ? output : (detail as Error)?.message ?? detail).trim().slice(-600);
   }
 }
@@ -65,7 +68,7 @@ export async function findNpmCli(execPath = process.execPath, platform = process
 /** The connector binary installed under `from` (a module or package.json path), checked to be the locked version. */
 export async function verifyConnector(from: string) {
   const binary = createRequire(from)(connectorPackage).resolveVelaCliBin({ strict: true }) as string;
-  const { stdout } = await execute(binary, ['--version'], { timeout: 5000 });
+  const { stdout } = await execute(binary, ['--version'], { timeout: 5000, windowsHide: true });
   if (stdout.trim() !== connectorVersion) throw Object.assign(new Error('The installed account connector version is not supported'), { code: 'VERSION_MISMATCH' });
   return binary;
 }

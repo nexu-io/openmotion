@@ -645,9 +645,27 @@ export class Phase1Service {
         }
         changes.push({ path: assetIndexPath, content: JSON.stringify(records) });
       }
-      return versions.withHistory(async history => ({ projectId: args.projectId,
-        ...await versions.transaction(history, args.expectedRevision, args.expectedVersionId, args.requestId, changes, { label: args.summary ?? 'Agent source edit' }),
-        ...(canvas ? { canvas } : {}), ...await readProjectAssetNames(scoped, undefined, undefined, this.runtimeRoot), changedFiles: changes.map(file => file.path), previewSync: this.context.nativeUrl(args.projectId) ? 'file_watcher_notified' : 'not_open' }));
+      return versions.withHistory(async history => {
+        const saved = await versions.transaction(history, args.expectedRevision, args.expectedVersionId, args.requestId, changes, { label: args.summary ?? 'Agent source edit' });
+        const compositionEdited = changes.some(file => /\.(html|css|js|mjs|json)$/i.test(file.path) && ![metadataPath, assetIndexPath].includes(file.path));
+        let lint: { ok: boolean; errorCount: number; warningCount: number; findings: unknown[]; actionRequired?: string } | undefined;
+        if (compositionEdited) {
+          try {
+            const checked = await inspectProject(this.runtimeRoot, scoped.projectDirectory, 'lint');
+            const findings = Array.isArray(checked.result?.findings) ? checked.result.findings.slice(0, 10) : [];
+            const ok = checked.exitCode === 0;
+            lint = {
+              ok,
+              errorCount: Number(checked.result?.errorCount ?? (ok ? 0 : findings.length || 1)),
+              warningCount: Number(checked.result?.warningCount ?? 0),
+              findings,
+              ...(!ok ? { actionRequired: 'Fix these Hyperframes lint errors with openmotion_edit_project before calling openmotion_export_request, otherwise export will fail with EXPORT_LINT_FAILED.' } : {}),
+            };
+          } catch { /* Best-effort feedback must never fail a committed edit. */ }
+        }
+        return { projectId: args.projectId, ...saved, ...(lint ? { lint } : {}),
+          ...(canvas ? { canvas } : {}), ...await readProjectAssetNames(scoped, undefined, undefined, this.runtimeRoot), changedFiles: changes.map(file => file.path), previewSync: this.context.nativeUrl(args.projectId) ? 'file_watcher_notified' : 'not_open' };
+      });
     })));
     if (name === 'motion_restore_version') return this.writeRequest(name, args, () => this.context.mutation(() => this.store.lock(async () => {
       const versions = this.versions(args.projectId);

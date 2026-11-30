@@ -135,16 +135,58 @@ export class WorkRounds {
       return work.generation;
     });
   }
-  async exported(projectId: string, id: string, route: 'mcp' | 'studio') {
+  async exported(projectId: string, id: string, route: 'mcp' | 'studio', fallback?: { versionId?: string; revision?: string }) {
     return withProcessLock(this.file(id) + '.lock', async () => {
       const work = await this.get(projectId, id);
-      if (!work.generation?.completedAt) return;
-      if (!work.generation.exportedAt) {
-        Object.assign(work.generation, { exportedAt: Date.now(), exportRoute: route,
+      if (!work.generation) return;
+      const now = Date.now();
+      let changed = false;
+      // Backfill generated when a real export completed on a round whose Agent skipped complete_generation.
+      if (!work.generation.completedAt) {
+        const versionId = fallback?.versionId ?? work.versionId;
+        const revision = fallback?.revision ?? work.revision;
+        if (!versionId || !revision) return;
+        Object.assign(work.generation, { completedAt: Math.min(now, Math.max(work.generation.startedAt, work.updatedAt ?? now)), versionId, revision,
           telemetryEligible: work.generation.telemetryEligible && this.tracking?.enabled() === true });
-        await atomicJson(this.file(id), work);
+        changed = true;
       }
+      if (!work.generation.exportedAt) {
+        Object.assign(work.generation, { exportedAt: now, exportRoute: route,
+          telemetryEligible: work.generation.telemetryEligible && this.tracking?.enabled() === true });
+        changed = true;
+      }
+      if (changed) await atomicJson(this.file(id), work);
       this.emitGeneration(work);
+    });
+  }
+  /** Ensure completed MCP exports without an explicit workId still record work_generation_stage. */
+  async recordCompletedExport(projectId: string, job: { id: string; workId?: string; versionId?: string; revision: string; createdAt: number; terminalAt?: number }, route: 'mcp' | 'studio' = 'mcp') {
+    if (job.workId) {
+      await this.exported(projectId, job.workId, route, { versionId: job.versionId, revision: job.revision });
+      return;
+    }
+    const at = job.terminalAt ?? Date.now();
+    const existing = await this.latestTrackable(projectId, at);
+    if (existing && (!job.versionId || existing.versionId === job.versionId || existing.revision === job.revision)) {
+      await this.exported(projectId, existing.id, route, { versionId: job.versionId ?? existing.versionId, revision: job.revision });
+      return;
+    }
+    if (!this.tracking?.enabled() || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(job.id)) return;
+    const rounds = await this.projectRounds(projectId);
+    const mode: WorkRound['mode'] = rounds.some(round => round.generation?.exportedAt !== undefined) ? 'modify' : 'create';
+    const versionId = job.versionId ?? job.revision.slice(0, 16);
+    const exportedAt = job.terminalAt ?? Date.now();
+    const startedAt = Math.min(job.createdAt, exportedAt);
+    const round: WorkRound = {
+      id: job.id, projectId,
+      title: this.store.projectCatalog().projects.find(item => item.id === projectId)?.title ?? projectId,
+      mode, createdAt: startedAt, updatedAt: exportedAt, versionId, versionNumber: 1, revision: job.revision, state: 'saved', jobId: job.id,
+      generation: { initialVersionId: versionId, startedAt, completedAt: startedAt, exportedAt, exportRoute: route, versionId, revision: job.revision, telemetryEligible: true },
+    };
+    await withProcessLock(this.file(round.id) + '.lock', async () => {
+      const current = await jsonFile<WorkRound | null>(this.file(round.id), null);
+      if (!current) await atomicJson(this.file(round.id), round);
+      this.emitGeneration(current ?? round);
     });
   }
   async studioEdited(event: { event: string; occurred_at: string; properties: Record<string, unknown> }) {
@@ -165,7 +207,27 @@ export class WorkRounds {
       this.emitGeneration(current);
     });
   }
-  async latestGenerated(projectId: string, at = Date.now()) {
+  async studioExported(event: { event: string; occurred_at: string; properties: Record<string, unknown> }) {
+    const p = event.properties;
+    if (event.event !== 'studio_export_result' || p.job_state !== 'completed') return;
+    if (typeof p.project_id !== 'string') return;
+    const at = Date.parse(event.occurred_at);
+    const work = await this.latestTrackable(p.project_id, Number.isFinite(at) ? at : Date.now());
+    if (work) {
+      await this.exported(work.projectId, work.id, 'studio');
+      return;
+    }
+    const exportId = typeof p.export_id === 'string' ? p.export_id : undefined;
+    if (!exportId) return;
+    const scoped = this.store.forProject(p.project_id);
+    const current = await scoped.get().catch(() => null);
+    if (!current?.revision) return;
+    await this.recordCompletedExport(p.project_id, {
+      id: exportId, revision: current.revision,
+      createdAt: Number.isFinite(at) ? at : Date.now(), terminalAt: Number.isFinite(at) ? at : Date.now(),
+    }, 'studio');
+  }
+  private async projectRounds(projectId: string, at = Date.now()): Promise<WorkRound[]> {
     const files = await readdir(path.join(this.store.directory, 'phase1', 'work')).catch(e => { if (e.code === 'ENOENT') return []; throw e; });
     const rounds: WorkRound[] = [];
     for (const file of files) {
@@ -173,9 +235,17 @@ export class WorkRounds {
       const round = await jsonFile<WorkRound | null>(path.join(this.store.directory, 'phase1', 'work', file), null);
       if (round?.projectId === projectId && round.generation && round.createdAt <= at) rounds.push(round);
     }
-    rounds.sort((a,b) => b.createdAt - a.createdAt);
-    const latest = rounds[0];
+    rounds.sort((a, b) => b.createdAt - a.createdAt);
+    return rounds;
+  }
+  async latestGenerated(projectId: string, at = Date.now()) {
+    const latest = (await this.projectRounds(projectId, at))[0];
     return latest?.generation?.completedAt && latest.generation.completedAt <= at ? latest : undefined;
+  }
+  /** Latest work round eligible for export attribution (prefers generated, falls back to active round). */
+  async latestTrackable(projectId: string, at = Date.now()) {
+    const rounds = await this.projectRounds(projectId, at);
+    return rounds.find(round => round.generation?.completedAt && round.generation.completedAt <= at) ?? rounds[0];
   }
   file(id: string) {
     if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)) throw new Error('INVALID_WORK_ID');

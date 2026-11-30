@@ -142,7 +142,16 @@ export function assetImportError(error: unknown) {
   return assetImportErrorCodes.find(value => value === code) ?? trackingError(error);
 }
 
-export const connectorCauseCodes: readonly string[] = ['ENOENT', 'MODULE_NOT_FOUND', 'EACCES', 'EPERM', 'ENOEXEC', 'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENOSPC', 'EINTEGRITY', 'VERSION_MISMATCH'];
+export const connectorCauseCodes: readonly string[] = ['ENOENT', 'MODULE_NOT_FOUND', 'EACCES', 'EPERM', 'ENOEXEC', 'ETIMEDOUT', 'ECONNRESET', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENOSPC', 'EINTEGRITY', 'VERSION_MISMATCH', 'PROCESS_KILLED', 'NONZERO_EXIT'];
+export const accountInterruptions = ['client_deadline', 'process_signal', 'connector_exit_130'] as const;
+export const accountNetworkReasons = ['dns', 'connection_refused', 'connection_reset', 'timeout'] as const;
+export const mediaRouteChannels = ['amr_account', 'amr_opendesign', 'byok_agent', 'byok_builtin', 'byok_custom'] as const;
+export const mediaProviderKinds = ['account', 'agent', 'builtin', 'custom'] as const;
+export const mediaErrorCodes = [
+  'BALANCE_LOW', 'RATE_LIMITED', 'AUTH_REJECTED', 'CONTENT_BLOCKED', 'INVALID_REQUEST',
+  'TIMEOUT', 'PROVIDER_UNAVAILABLE', 'PROVIDER_ERROR', 'REMOTE_FAILED', 'EMPTY_OUTPUT',
+  'SAVE_FAILED', 'WORKER_INTERRUPTED', 'CANCELLED', 'UNKNOWN',
+] as const;
 export const renderFailureReasons = ['browser_start', 'local_port_denied', 'encoder', 'process_signalled', 'unclassified'] as const;
 export const exportFailureStages = ['queued', 'lint', 'render', 'output', 'verification', 'finalize', 'unknown'] as const;
 export const exportFailureCodes = ['EXPORT_LINT_FAILED', 'EXPORT_RENDER_FAILED', 'EXPORT_RENDER_TIMEOUT',

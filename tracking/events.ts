@@ -1,4 +1,4 @@
-import { connectorCauseCodes, renderFailureReasons, assetImportErrorCodes, exportFailureCodes, exportFailureStages, toolDimensions, toolFailureDimensions } from './tool-fields.ts';
+import { accountInterruptions, accountNetworkReasons, connectorCauseCodes, mediaErrorCodes, mediaProviderKinds, mediaRouteChannels, renderFailureReasons, assetImportErrorCodes, exportFailureCodes, exportFailureStages, toolDimensions, toolFailureDimensions } from './tool-fields.ts';
 import type { Entry, Registry } from './core.ts';
 import { studioUsageEvents } from './studio-events.ts';
 import { providerSetupEntries, type ProviderSetupEntry } from '../shared/workspace-url.ts';
@@ -112,7 +112,9 @@ export const omEvents = {
   media_generation_requested: { producers: ['worker'], fields: generation, required: ['modality'] },
   media_generation_submitted: { producers: ['worker'], fields: { ...generation, job_id: 'uuid' }, required: ['modality', 'job_id'] },
   media_generation_result: { producers: ['worker'], fields: { ...generation, job_id: 'uuid',
-    job_state: ['completed', 'failed', 'cancelled'], asset_count: 'integer' }, required: ['modality', 'job_id', 'job_state', 'asset_count'] },
+    job_state: ['completed', 'failed', 'cancelled'], asset_count: 'integer',
+    route_channel: mediaRouteChannels, provider_kind: mediaProviderKinds, model_provider: 'slug', model_id: 'code',
+    error_code: mediaErrorCodes, duration_ms: 'integer' }, required: ['modality', 'job_id', 'job_state', 'asset_count'] },
   export_result: { producers: ['worker'], fields: { job_id: 'uuid', job_state: ['completed', 'failed', 'cancelled'], duration_ms: 'integer', technical_check: ['passed', 'failed', 'unknown'], check_code: 'code', render_reason: renderFailureReasons, renderer_exit_code: 'integer', failure_stage: exportFailureStages, error_code: exportFailureCodes }, required: ['job_id', 'job_state', 'duration_ms', 'technical_check'] },
   // One per finished OpenDesign sign-in attempt. `replaced` is an interrupted attempt the service refused; the same
   // sign-in continues with a new attempt. Times are milliseconds since the click. Stage values come from the connector
@@ -120,6 +122,7 @@ export const omEvents = {
   account_sign_in_result: { producers: ['mcp'], fields: { attempt_id: 'uuid', outcome: ['success', 'failure', 'cancelled', 'replaced'],
     source_product: ['openmotion'], source_detail: ['openmotion_editor_login'], entry_id: 'uuid', entry_occurred_at: 'timestamp', amr_user_id: 'code',
     error_code: ['connector_unavailable', 'setup_failed', 'interrupted', 'authorization_expired', 'credentials_rejected'],
+    interruption: accountInterruptions, network_reason: accountNetworkReasons,
     connector_problem: ['npm_missing', 'install_failed', 'install_timeout', 'start_failed'], connector_cause: connectorCauseCodes, http_status: 'integer', connector_version: 'code', resumed: 'boolean',
     last_stage: accountStages, last_result: ['started', 'success', 'failed'], error_kind: accountErrorKinds, browser_opened: 'boolean',
     receipt: ['accepted', 'rejected'], exit_code: 'integer', duration_ms: 'integer', prepare_ms: 'integer', link_ms: 'integer', approved_ms: 'integer' },

@@ -17,7 +17,12 @@ const commands = new Set<ChildProcess>();
 function terminate(child: ChildProcess, signal: NodeJS.Signals = 'SIGTERM') {
   try {
     if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, signal);
-    else if (child.pid && process.platform === 'win32') spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill(signal));
+    else if (child.pid && process.platform === 'win32') {
+      const killer = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, stdio: 'ignore' });
+      const fallback = () => { try { child.kill(signal); } catch { /* Already exited. */ } };
+      killer.once('error', fallback);
+      killer.once('exit', code => { if (code && code !== 128) fallback(); });
+    }
     else child.kill(signal);
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error; }
 }
@@ -39,21 +44,53 @@ export function execute(command: string, args: string[], cwd: string, timeout = 
     if (signal?.aborted) { reject(new Error('COMMAND_CANCELLED')); return; }
     const child = spawn(command, args, { cwd, env: { ...runtimeEnv(), ...environment }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, detached: process.platform !== 'win32' });
     commands.add(child);
-    let stdout = '', stderr = '', timedOut = false;
+    let stdout = '', stderr = '', timedOut = false, settled = false;
+    let cancellationKiller: ReturnType<typeof setTimeout> | undefined;
+    let hardTimeout: ReturnType<typeof setTimeout> | undefined;
+    let exitDrain: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
+      commands.delete(child);
+      clearTimeout(timer); clearTimeout(killer); clearTimeout(cancellationKiller);
+      clearTimeout(hardTimeout); clearTimeout(exitDrain);
+      signal?.removeEventListener('abort', cancel);
+    };
+    const finishResolve = (value: CommandResult) => { if (settled) return; settled = true; cleanup(); resolve(value); };
+    const finishReject = (error: Error) => { if (settled) return; settled = true; cleanup(); reject(error); };
     const timer = setTimeout(() => { timedOut = true; terminate(child); }, timeout);
     const killer = setTimeout(() => terminate(child, 'SIGKILL'), timeout + 5000);
-    let cancellationKiller: ReturnType<typeof setTimeout> | undefined;
-    const cancel = () => { terminate(child); cancellationKiller = setTimeout(() => terminate(child, 'SIGKILL'), 5000); };
+    // Guard against leaked grandchild handles on Windows keeping stdout/stderr pipes open after SIGKILL.
+    hardTimeout = setTimeout(() => {
+      child.stdout?.destroy(); child.stderr?.destroy();
+      finishReject(Object.assign(new Error('Hyperframes 执行超时：' + stderr.slice(-1000)), { code: 'COMMAND_TIMEOUT' }));
+    }, timeout + 10_000);
+    hardTimeout.unref?.();
+    const cancel = () => {
+      terminate(child);
+      cancellationKiller = setTimeout(() => {
+        terminate(child, 'SIGKILL');
+        child.stdout?.destroy(); child.stderr?.destroy();
+        finishReject(new Error('COMMAND_CANCELLED'));
+      }, 5000);
+      cancellationKiller.unref?.();
+    };
     signal?.addEventListener('abort', cancel, { once: true });
-    const cleanup = () => { commands.delete(child); clearTimeout(timer); clearTimeout(killer); clearTimeout(cancellationKiller); signal?.removeEventListener('abort', cancel); };
     child.stdout.on('data', data => { stdout = (stdout + data).slice(-4 * 1024 * 1024); });
     child.stderr.on('data', data => { stderr = (stderr + data).slice(-32 * 1024); });
-    child.on('error', error => { cleanup(); reject(error); });
+    child.on('error', error => { finishReject(error); });
+    child.once('exit', (code, signalName) => {
+      exitDrain = setTimeout(() => {
+        if (settled) return;
+        child.stdout?.destroy(); child.stderr?.destroy();
+        if (signal?.aborted) finishReject(new Error('COMMAND_CANCELLED'));
+        else if (timedOut) finishReject(Object.assign(new Error('Hyperframes 执行超时：' + stderr.slice(-1000)), { code: 'COMMAND_TIMEOUT' }));
+        else finishResolve({ code: code ?? 1, ...(signalName ? { signal: signalName } : {}), stdout, stderr });
+      }, 2000);
+      exitDrain.unref?.();
+    });
     child.on('close', (code, signalName) => {
-      cleanup();
-      if (signal?.aborted) reject(new Error('COMMAND_CANCELLED'));
-      else if (timedOut) reject(Object.assign(new Error('Hyperframes 执行超时：' + stderr.slice(-1000)), { code: 'COMMAND_TIMEOUT' }));
-      else resolve({ code: code ?? 1, ...(signalName ? { signal: signalName } : {}), stdout, stderr });
+      if (signal?.aborted) finishReject(new Error('COMMAND_CANCELLED'));
+      else if (timedOut) finishReject(Object.assign(new Error('Hyperframes 执行超时：' + stderr.slice(-1000)), { code: 'COMMAND_TIMEOUT' }));
+      else finishResolve({ code: code ?? 1, ...(signalName ? { signal: signalName } : {}), stdout, stderr });
     });
   });
 }

@@ -48,6 +48,8 @@ export type AccountErrorCode = 'connector_unavailable' | 'setup_failed' | 'inter
 /** Non-secret progress of one connector sign-in: stages are `stage:result[:errorKind]`. */
 export type AccountAttempt = {
   id: string; stages: string[]; persisted: boolean; receipt?: 'accepted' | 'rejected'; exitCode?: number | null; httpStatus?: number;
+  interruption?: 'client_deadline' | 'process_signal' | 'connector_exit_130';
+  networkReason?: 'dns' | 'connection_refused' | 'connection_reset' | 'timeout';
   /** Confirms credentials an interrupted attempt had already saved; the connector shows no activation link for it. */
   resumed?: boolean;
 };

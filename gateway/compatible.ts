@@ -18,7 +18,7 @@ export const compatibleProvider: ProviderAdapter = {
     }
     if (job.modality !== 'image') throw new Error('This compatible provider supports image generation and speech only');
     const result = await apiJson(fetcher, context.baseUrl + '/images/generations', { method: 'POST', headers, signal: context.signal,
-      body: JSON.stringify({ ...parameters, model: job.model.modelId, prompt: job.prompt }) });
+      body: JSON.stringify({ ...parameters, model: job.model.modelId, prompt: job.prompt }) }, { timeoutMs: 180_000 });
     if (!Array.isArray(result.data) || !result.data.length) throw new Error('Provider returned no images');
     return result.data.slice(0, 8).map((image: { b64_json?: string; url?: string }) => {
       if (typeof image.b64_json === 'string') return Buffer.from(image.b64_json, 'base64');

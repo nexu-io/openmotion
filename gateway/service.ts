@@ -20,6 +20,73 @@ import { requireLibraryMediaRuntime } from './asset-probe.ts';
 import { generationOptions, resolveGenerationParameters, validateGenerationOptions } from '../shared/generation-options.ts';
 import { audioAssetTitle, classifyAudioKind } from '../shared/audio-kind.ts';
 import { MAX_ASSET_BYTES } from '../shared/asset-limits.ts';
+import { validField } from '../tracking/core.ts';
+import type { mediaErrorCodes, mediaProviderKinds, mediaRouteChannels } from '../tracking/tool-fields.ts';
+
+type MediaRouteChannel = (typeof mediaRouteChannels)[number];
+type MediaProviderKind = (typeof mediaProviderKinds)[number];
+type MediaErrorCode = (typeof mediaErrorCodes)[number];
+
+export function mediaRouteInfo(provider: string, modelId?: string): {
+  route_channel: MediaRouteChannel;
+  provider_kind: MediaProviderKind;
+  model_provider?: string;
+  model_id?: string;
+} {
+  if (provider === 'account') {
+    return {
+      route_channel: 'amr_account',
+      provider_kind: 'account',
+      model_provider: 'account',
+      ...(modelId && validField('code', modelId) ? { model_id: modelId } : {}),
+    };
+  }
+  if (provider === 'opendesign') {
+    return {
+      route_channel: 'amr_opendesign',
+      provider_kind: 'builtin',
+      model_provider: 'opendesign',
+      ...(modelId && validField('code', modelId) ? { model_id: modelId } : {}),
+    };
+  }
+  if (provider === 'codex') {
+    return {
+      route_channel: 'byok_agent',
+      provider_kind: 'agent',
+      model_provider: 'codex',
+      ...(modelId && validField('code', modelId) ? { model_id: modelId } : {}),
+    };
+  }
+  if (isMediaProvider(provider)) {
+    return {
+      route_channel: 'byok_builtin',
+      provider_kind: 'builtin',
+      ...(validField('slug', provider) ? { model_provider: provider } : {}),
+      ...(modelId && validField('code', modelId) ? { model_id: modelId } : {}),
+    };
+  }
+  // Custom providers omit provider/model identifiers to avoid leaking user-defined names.
+  return { route_channel: 'byok_custom', provider_kind: 'custom' };
+}
+
+export function classifyMediaError(job: Pick<GenerationJob, 'state' | 'phase' | 'error' | 'remoteTerminal'>, cause?: unknown): MediaErrorCode {
+  if (job.state === 'cancelled' || job.phase === 'cancelled') return 'CANCELLED';
+  if (job.phase === 'interrupted') return 'WORKER_INTERRUPTED';
+  if (job.phase === 'save_failed' || job.phase === 'save_unavailable') return 'SAVE_FAILED';
+  const status = (cause as { status?: number } | undefined)?.status;
+  const msg = String(job.error ?? (cause instanceof Error ? cause.message : cause ?? ''));
+  if (status === 402 || /balance is too low|insufficient[_ ]balance|insufficient credits|quota exceeded/i.test(msg)) return 'BALANCE_LOW';
+  if (status === 429 || /rate or concurrency limit|rate[_ ]limit|too many requests/i.test(msg)) return 'RATE_LIMITED';
+  if (status === 401 || status === 403 || /sign-in is no longer accepted|sign-in was rejected|unauthorized|authentication|invalid api key|permission denied/i.test(msg)) return 'AUTH_REJECTED';
+  if (/content[_ ]blocked|safety|moderation|policy violation|nsfw/i.test(msg)) return 'CONTENT_BLOCKED';
+  if (status === 400 || status === 413 || status === 415 || status === 422 || /rejected this request|unsupported|invalid .*parameter|larger than|does not accept|does not support/i.test(msg)) return 'INVALID_REQUEST';
+  if (/timed out|timeout|ETIMEDOUT|aborted/i.test(msg)) return 'TIMEOUT';
+  if (/no longer available|is unavailable|account changed|origin changed|configuration changed|not detected|not authenticated/i.test(msg)) return 'PROVIDER_UNAVAILABLE';
+  if (/returned no media|empty output|no image|invalid image/i.test(msg)) return 'EMPTY_OUTPUT';
+  if (job.remoteTerminal || /account media task failed|remote task failed|remote_failed/i.test(msg)) return 'REMOTE_FAILED';
+  if (cause instanceof ProviderError || (typeof status === 'number' && status >= 500) || /provider|request failed|could not complete/i.test(msg)) return 'PROVIDER_ERROR';
+  return 'UNKNOWN';
+}
 
 /** Queued input-image snapshot; the first keeps its historical name for older jobs. */
 const referenceFile = (index: number, mimeType: string) => (index ? `reference-${index}.` : 'reference.') + (mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1]);
@@ -242,12 +309,17 @@ export class ModelGateway {
     return jobs.filter(job => !projectId || job.projectId === projectId).sort((a, b) => b.createdAt - a.createdAt);
   }
   private saveJob(job: GenerationJob) { return atomic(path.join(this.root, 'jobs', job.id + '.json'), job); }
-  private async saveResult(job: GenerationJob) {
+  private async saveResult(job: GenerationJob, cause?: unknown) {
     if (job.state === 'queued' || job.state === 'running') throw new Error('Expected a terminal generation job');
     await this.saveJob(job);
+    const route = mediaRouteInfo(job.model.provider, job.model.modelId);
+    const durationMs = Math.min(86_400_000, Math.max(0, Math.round((job.updatedAt ?? Date.now()) - (job.startedAt ?? job.createdAt))));
     this.options.tracking?.track('media_generation_result', {
       modality: job.modality, job_id: job.id, job_state: job.state,
       asset_count: Math.max(job.assets.length, job.libraryAssets?.length ?? 0),
+      ...route,
+      duration_ms: durationMs,
+      ...(job.state === 'failed' || job.state === 'cancelled' ? { error_code: classifyMediaError(job, cause) } : {}),
     }, undefined, 'worker');
   }
   async submit(input: GenerateInput): Promise<GenerationJob> {
@@ -590,7 +662,7 @@ export class ModelGateway {
         let message = controller.signal.aborted ? 'Generation stopped or timed out; no automatic retry was made' : error instanceof Error ? error.message : 'Generation failed';
         if (key) message = message.replaceAll(key, '[redacted]');
         if (resumableJob(current) && current.model.provider === 'opendesign') message += ' Check the original Cloud task with action=resume without paying again.';
-        current.error = message.slice(0, 500); await this.saveResult(current);
+        current.error = message.slice(0, 500); await this.saveResult(current, error);
       });
     } finally {
       clearTimeout(timeout); clearInterval(cancelPoll);

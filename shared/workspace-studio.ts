@@ -115,7 +115,7 @@ export async function startWorkspaceStudio(runtimeRoot: string, dataDirectory: s
             // Bind to the authored work at request time. Completion retains this
             // identity even when another work round starts while rendering.
             if (body?.telemetryOptOut !== true && tracking.enabled())
-              result.workId = (await workRounds.latestGenerated(id).catch(() => undefined))?.id;
+              result.workId = (await workRounds.latestTrackable(id).catch(() => undefined))?.id;
             return renderRequest.run(result, async () => {
               const response = await nativeApp.fetch(c.req.raw);
               // Native handlers may turn adapter errors into a 500 response.

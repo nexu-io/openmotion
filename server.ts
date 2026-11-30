@@ -198,10 +198,12 @@ export async function renderNext(store: WorkspaceStore, runtimeRoot: string, tra
       const report = await verifyExport(output, job.expected!, undefined, control.signal);
       await stage('verified', report);
       if (report.status !== 'passed') {
+        const failedChecks = report.checks.filter(check => check.status === 'failed' || check.status === 'not_run');
         failure.checkCode = report.checks.find(check => check.status === 'failed')?.name
           ?? report.checks.find(check => check.status === 'not_run')?.name;
         if (report.status === 'blocked') failure.failureCode = 'EXPORT_VERIFICATION_BLOCKED';
-        throw new Error('EXPORT_VERIFICATION_FAILED: ' + JSON.stringify(report.checks));
+        const summary = failedChecks.map(check => `${check.name}: ${check.details}`).join('; ');
+        throw new Error(`EXPORT_VERIFICATION_FAILED (${failedChecks.map(check => check.name).join(', ') || 'unknown'}): ${summary || JSON.stringify(report.checks)}`);
       }
     }
     failure = { failureStage: 'finalize', failureCode: 'EXPORT_FINALIZE_FAILED' };
@@ -235,8 +237,8 @@ export async function renderNext(store: WorkspaceStore, runtimeRoot: string, tra
       if (final && final.observedOutcome !== 'unknown' && ['completed', 'failed', 'cancelled'].includes(final.state)) {
         trackExportResult(tracking, final);
         await trackExportTerminal(store, final, tracking);
-        if (final.state === 'completed' && final.projectId && final.workId)
-          await new WorkRounds(store, tracking).exported(final.projectId, final.workId, 'mcp').catch(() => {});
+        if (final.state === 'completed' && final.projectId)
+          await new WorkRounds(store, tracking).recordCompletedExport(final.projectId, final, 'mcp').catch(() => {});
         const host = validHostContext(final.trackingHost) ? final.trackingHost : undefined;
         if (final.projectId && final.versionId) tracking.track('check_completed', { check_id: final.id, check_type: 'technical_export', project_id: final.projectId,
           version_id: final.versionId, subject_id: final.id, checklist_version: 'export-v1', checker_type: 'automated',
@@ -500,7 +502,9 @@ export async function handler(req: IncomingMessage, res: ServerResponse, store =
       const statuses = data.events.map((event: object) => context.tracking!.ingest({ ...event, host_context: host }));
       const workRounds = new WorkRounds(store.workspaceStore ?? store, context.tracking);
       await Promise.allSettled(data.events.map((event: any, i: number) =>
-        ['queued', 'duplicate'].includes(statuses[i]) ? workRounds.studioEdited(event) : undefined));
+        ['queued', 'duplicate'].includes(statuses[i])
+          ? Promise.allSettled([workRounds.studioEdited(event), workRounds.studioExported(event)])
+          : undefined));
       return json(res, statuses.includes('full') ? 429 : 200, { accepted: statuses.filter((status: string) => status === 'queued').length });
     }
     if (motionRequest && url.pathname === '/api/phase1/call' && req.method === 'POST') {
@@ -859,6 +863,8 @@ export async function startServer(store = sharedStore, port = Number(process.env
   const context: Service = { runtimeRoot, nativeRoot: pluginRoot, ffmpeg, studioPort: !port || port === 65535 ? 4174 : port + 1, editorToken: options.editorToken,
     tracking: await createAppTracking(store.directory, 'mcp') };
   store.tracking = context.tracking;
+  // Proactively close any interrupted/expired exports left behind by an earlier process exit.
+  await store.reconcileInterruptedExports(context.tracking).catch(() => {});
   context.launchStudio = async (directory, chosenPort) => {
     if (!process.env.OPENMOTION_EDITOR_LOCK_FD) return startStudio(runtimeRoot, directory, path.join(store.directory, 'studio.log'), chosenPort, store.directory);
     const probe = createServer();
@@ -903,15 +909,23 @@ export async function startServer(store = sharedStore, port = Number(process.env
   gateway.account.options.track = record => context.tracking?.track('account_sign_in_result', record);
   // `node --test` runs use synthetic connectors; skip the real installation there. Closing the service stops an unfinished one.
   if (!process.env.NODE_TEST_CONTEXT) gateway.account.prefetch();
+  let activeRender: Promise<void> | undefined;
   const tick = () => {
-    void renderNext(store, runtimeRoot, context.tracking).catch(error => console.error(error.message));
+    activeRender = renderNext(store, runtimeRoot, context.tracking).catch(error => console.error(error.message));
     void gateway.tick().catch(() => console.error('Model gateway queue could not be processed'));
     void transcriptsFor(store).tick().catch(() => console.error('Transcription queue could not be processed'));
   };
   const timer = setInterval(tick, 500); tick();
   return { server, get activeToolCalls() { return (context.phase1?.pending ?? 0) + assetConversations(store).pending; }, openProject: async (projectId: string) => openProject(store, context, origin, (await store.get()).revision, { projectId }, store.projectId), get studio() { return context.studio!; }, ensureStudio: context.ensureStudio,
     info: async () => ({ previewUrl: origin, studioUrl: context.studio?.alive() ? `${origin}/#project/${store.projectId}` : undefined, engine: 'hyperframes', ready: true, editorReady: Boolean(context.studio?.alive()), ffmpeg, revision: (await store.get()).revision, dataDirectory: store.directory, browserOpened: false, nativeRuntime: await nativeRuntimeStatus(pluginRoot), authoringGuide: path.join(runtimeRoot, 'node_modules/hyperframes/dist/skills/hyperframes/SKILL.md'), hyperframesCli: cliPath(runtimeRoot) }),
-    close: async () => { clearInterval(timer); await closeTranscripts(store); await context.browser?.close(); await brandKitsFor(store.directory).close(); await gateway.close(); await assetConversations(store).close(); server.closeAllConnections(); server.close(); await context.studio?.close(); await closeTracking(context.tracking); } };
+    close: async () => {
+      clearInterval(timer);
+      for (const control of runningExports.values()) control.abort();
+      stopCommands();
+      if (activeRender) await Promise.race([activeRender, new Promise<void>(resolve => setTimeout(resolve, 3000))]);
+      await store.reconcileInterruptedExports(context.tracking).catch(() => {});
+      await closeTranscripts(store); await context.browser?.close(); await brandKitsFor(store.directory).close(); await gateway.close(); await assetConversations(store).close(); server.closeAllConnections(); server.close(); await context.studio?.close(); await closeTracking(context.tracking);
+    } };
 }
 if (isMain(import.meta.url)) {
   try {

@@ -32,11 +32,14 @@ export async function retryRead<T>(read: () => Promise<T>, signal: AbortSignal, 
 }
 export async function apiJson(fetcher: Fetcher, url: string, init: RequestInit = {}, limits: { timeoutMs?: number; maxBytes?: number } = {}) {
   const maxBytes = limits.maxBytes ?? MAX_JSON_BYTES;
-  // The production transport buffers before resolving, so enforce the same cap there.
+  // Signalled generation requests (e.g. synchronous BYOK image generation) routinely take 30-120s;
+  // keep un-signalled catalog reads fast at 15s while giving signalled requests a 120s default.
+  const timeoutMs = limits.timeoutMs ?? (init.signal ? 120_000 : 15_000);
+  // The production transport buffers before resolving, so enforce the same cap and at least the request timeout there.
   const bounded: Fetcher = fetcher === publicProviderFetch
-    ? (input, requestInit) => publicProviderFetch(input, requestInit ?? {}, 60_000, maxBytes)
+    ? (input, requestInit) => publicProviderFetch(input, requestInit ?? {}, Math.max(60_000, timeoutMs), maxBytes)
     : fetcher;
-  const response = await bounded(url, { ...init, redirect: 'error', signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(limits.timeoutMs ?? 30_000)]) : AbortSignal.timeout(limits.timeoutMs ?? 15_000) });
+  const response = await bounded(url, { ...init, redirect: 'error', signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) });
   // Do not forward provider response text: it may echo a key or user input.
   if (!response.ok) throw new ProviderError(`Provider HTTP ${response.status}${response.status === 401 || response.status === 403 ? ': credentials or permissions rejected' : ''}`, response.status);
   const body = await readCappedText(response, maxBytes);
