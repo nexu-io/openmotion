@@ -40,16 +40,27 @@ async function renderSlideToBlob(slide: DeckSlide, scale = 2): Promise<Blob> {
     "body { margin:0; padding:0; }",
   );
   wrap.appendChild(iframe);
-  document.body.appendChild(wrap);
-
   try {
-    // Wait for the iframe to commit srcdoc and load.
-    await new Promise<void>((res) => {
-      const done = () => res();
-      if (iframe.contentDocument?.readyState === "complete") return done();
-      iframe.addEventListener("load", done, { once: true });
-      setTimeout(done, 4000);
+    await new Promise<void>((resolve, reject) => {
+      // A newly attached iframe can report "complete" for its initial about:blank.
+      const finish = () => {
+        clearTimeout(timeout);
+        iframe.removeEventListener("load", onLoad);
+        if (iframe.contentDocument?.URL === "about:srcdoc") resolve();
+        else reject(new Error("Slide document did not load"));
+      };
+      const onLoad = () => {
+        if (iframe.contentDocument?.URL === "about:srcdoc") finish();
+      };
+      const timeout = setTimeout(finish, 4000);
+      iframe.addEventListener("load", onLoad);
+      document.body.appendChild(wrap);
     });
+    // Off-screen slides never intersect the viewport to trigger their reveal animation.
+    const doc = iframe.contentDocument!;
+    const style = doc.createElement("style");
+    style.textContent = ".slide .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }";
+    doc.head.appendChild(style);
     return await iframeToBlob(iframe, { scale });
   } finally {
     wrap.remove();

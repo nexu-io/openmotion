@@ -230,6 +230,27 @@ test.describe("Export menu", () => {
     expect(writeStartedAt - clickStartedAt).toBeLessThan(1000);
   });
 
+  test("exports each deck slide to PowerPoint", async ({ page }) => {
+    await seedStore(page, {
+      html: `<!doctype html><html><head><style>.reveal { opacity: 0 }</style></head><body>
+        <section class="slide" data-slide-id="1"><p class="reveal">First</p></section>
+        <section class="slide" data-slide-id="2"><p class="reveal">Second</p></section>
+      </body></html>`,
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: /export/i }).click();
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: /PowerPoint/ }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.pptx$/);
+    const pptx = await JSZip.loadAsync(await readFile((await download.path())!));
+    expect(pptx.file(/^ppt\/slides\/slide\d+\.xml$/)).toHaveLength(2);
+    const images = pptx.file(/^ppt\/media\/.*\.png$/);
+    expect(images).toHaveLength(2);
+    const [first, second] = await Promise.all(images.map((image) => image.async("nodebuffer")));
+    expect(first).not.toEqual(second);
+  });
+
   test("exports a Hyperframes Remotion project zip from the UI", async ({ page }) => {
     await seedStore(page, { html: hyperframesHtml });
 
