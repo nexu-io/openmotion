@@ -61,7 +61,7 @@ const sharedStore = new WorkspaceStore();
 export type Service = { trackingHosts?: Map<string, { host: HostContext; createdAt: number }>; diagnostics?: { running: boolean; lastExport: number; events: number; window: number }; studio?: Studio; runtimeRoot?: string; nativeRoot?: string; ffmpeg?: boolean; switching?: boolean; studioPort?: number; browser?: WorkspaceBrowser; editorToken?: string; ensureStudio?: (projectId?: string) => Promise<Studio>; launchStudio?: (directory: string, port: number) => Promise<Studio>; phase1?: Phase1Service; phase1Mutation?: Promise<void>; tracking?: OmTracking };
 const service: Service = {};
 const working = new Set<string>();
-const runningExports = new Map<string, AbortController>();
+const runningExports = new Map<string, { directory: string; control: AbortController }>();
 const workerInstanceId = crypto.randomUUID();
 const collectorId = crypto.randomUUID();
 let lastQueueTelemetry = 0;
@@ -90,7 +90,7 @@ export async function cancelExport(store: WorkspaceStore, projectId: string, job
       await store.saveJob(job);
     }
     if (job.state === 'cancelled') await rm(store.snapshotDirectory(job.id), { recursive: true, force: true });
-    if (job.state === 'cancelling') runningExports.get(job.id)?.abort();
+    if (job.state === 'cancelling') runningExports.get(job.id)?.control.abort();
     const { token, workerPid, trackingHost, ...safe } = job; return safe;
   });
 }
@@ -106,7 +106,7 @@ async function trackInterruptedExport(store: WorkspaceStore, seen: ExportJob, tr
   const { job, reconciled } = await store.reconcileInterruptedExport(seen, tracking);
   if (!reconciled || !job) return;
   // Nothing else may keep rendering a job this tick just closed.
-  runningExports.get(job.id)?.abort();
+  runningExports.get(job.id)?.control.abort();
 }
 
 // The worker that claimed a job states its terminal result once; a reconciled job was already closed by its tick.
@@ -156,7 +156,7 @@ export async function renderNext(store: WorkspaceStore, runtimeRoot: string, tra
     }
     job = await store.claimExport();
     if (!job) return;
-    control = new AbortController(); runningExports.set(job.id, control);
+    control = new AbortController(); runningExports.set(job.id, { directory: key, control });
     const stage = async (value: string, verification?: unknown) => store.lock(async () => {
       const current = await store.job(job!.id);
       if (!current || current.state !== 'running') throw new Error('COMMAND_CANCELLED');
@@ -212,6 +212,7 @@ export async function renderNext(store: WorkspaceStore, runtimeRoot: string, tra
   } catch (error) {
     if (!job) throw error;
     const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    if (control?.signal.aborted && control.signal.reason === 'SERVER_SHUTDOWN') failure.failureCode = 'EXPORT_WORKER_INTERRUPTED';
     if (failure.failureStage === 'render' && code === 'COMMAND_TIMEOUT') failure.failureCode = 'EXPORT_RENDER_TIMEOUT';
     if (failure.failureStage === 'output' && code === 'ENOENT') failure.failureCode = 'EXPORT_OUTPUT_MISSING';
     await recordDiagnostic(store.directory, { kind: 'export_failed', jobId: job.id, projectId: job.projectId,
@@ -910,8 +911,14 @@ export async function startServer(store = sharedStore, port = Number(process.env
   // `node --test` runs use synthetic connectors; skip the real installation there. Closing the service stops an unfinished one.
   if (!process.env.NODE_TEST_CONTEXT) gateway.account.prefetch();
   let activeRender: Promise<void> | undefined;
+  let closing = false;
   const tick = () => {
-    activeRender = renderNext(store, runtimeRoot, context.tracking).catch(error => console.error(error.message));
+    if (closing) return;
+    if (!activeRender) {
+      activeRender = renderNext(store, runtimeRoot, context.tracking)
+        .catch(error => console.error(error.message))
+        .finally(() => { activeRender = undefined; });
+    }
     void gateway.tick().catch(() => console.error('Model gateway queue could not be processed'));
     void transcriptsFor(store).tick().catch(() => console.error('Transcription queue could not be processed'));
   };
@@ -919,9 +926,11 @@ export async function startServer(store = sharedStore, port = Number(process.env
   return { server, get activeToolCalls() { return (context.phase1?.pending ?? 0) + assetConversations(store).pending; }, openProject: async (projectId: string) => openProject(store, context, origin, (await store.get()).revision, { projectId }, store.projectId), get studio() { return context.studio!; }, ensureStudio: context.ensureStudio,
     info: async () => ({ previewUrl: origin, studioUrl: context.studio?.alive() ? `${origin}/#project/${store.projectId}` : undefined, engine: 'hyperframes', ready: true, editorReady: Boolean(context.studio?.alive()), ffmpeg, revision: (await store.get()).revision, dataDirectory: store.directory, browserOpened: false, nativeRuntime: await nativeRuntimeStatus(pluginRoot), authoringGuide: path.join(runtimeRoot, 'node_modules/hyperframes/dist/skills/hyperframes/SKILL.md'), hyperframesCli: cliPath(runtimeRoot) }),
     close: async () => {
+      closing = true;
       clearInterval(timer);
-      for (const control of runningExports.values()) control.abort();
-      stopCommands();
+      for (const entry of runningExports.values()) {
+        if (entry.directory === store.directory) entry.control.abort('SERVER_SHUTDOWN');
+      }
       if (activeRender) await Promise.race([activeRender, new Promise<void>(resolve => setTimeout(resolve, 3000))]);
       await store.reconcileInterruptedExports(context.tracking).catch(() => {});
       await closeTranscripts(store); await context.browser?.close(); await brandKitsFor(store.directory).close(); await gateway.close(); await assetConversations(store).close(); server.closeAllConnections(); server.close(); await context.studio?.close(); await closeTracking(context.tracking);

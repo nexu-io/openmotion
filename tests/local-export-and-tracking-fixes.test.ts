@@ -402,3 +402,55 @@ test('apiJson gives signalled media requests a >=120s timeout and compatible ima
   assert.deepEqual(urls, ['https://cdn.example/out.png']);
   assert.deepEqual(timeouts, [15_000, 120_000, 180_000]);
 });
+
+test('startServer.close() waits for an in-flight render across multiple 500ms ticks and isolates per-workspace abort', t => fixture(async store1 => {
+  await fixture(async store2 => {
+    const current = await store1.get();
+    const job = await store1.requestExport(current.revision);
+
+    let enteredChecking!: () => void;
+    const checkingStarted = new Promise<void>(resolve => { enteredChecking = resolve; });
+    let releaseChecking!: () => void;
+    const checkingGate = new Promise<void>(resolve => { releaseChecking = resolve; });
+    let finishCompleted = false;
+
+    const origSaveJob = store1.saveJob.bind(store1);
+    t.mock.method(store1, 'saveJob', async (updated: typeof job) => {
+      await origSaveJob(updated);
+      if (updated.id === job.id && updated.stage === 'checking') {
+        enteredChecking();
+        await checkingGate;
+      }
+    });
+    const origFinishExport = store1.finishExport.bind(store1);
+    t.mock.method(store1, 'finishExport', async (...args: Parameters<typeof store1.finishExport>) => {
+      await new Promise(resolve => setTimeout(resolve, 150));
+      const res = await origFinishExport(...args);
+      finishCompleted = true;
+      return res;
+    });
+
+    const running1 = await startServer(store1, 0, { editor: false });
+    const running2 = await startServer(store2, 0, { editor: false });
+    try {
+      await checkingStarted;
+      // Wait past one 500ms interval tick so tick() fires while renderNext is still active;
+      // activeRender must NOT be overwritten by the no-op tick promise.
+      await new Promise(resolve => setTimeout(resolve, 650));
+
+      // Closing an unrelated server instance must NOT abort store1's in-flight export.
+      await running2.close();
+      assert.equal(finishCompleted, false);
+
+      // Now close running1 while renderNext is still in flight; release the gate shortly after.
+      setTimeout(() => releaseChecking(), 100);
+      await running1.close();
+      assert.equal(finishCompleted, true, 'close() must wait for in-flight renderNext to finish persisting terminal state');
+      const final = await store1.job(job.id);
+      assert.equal(final?.state, 'failed');
+      assert.equal(final?.failureCode, 'EXPORT_WORKER_INTERRUPTED');
+    } finally {
+      releaseChecking();
+    }
+  });
+}));
