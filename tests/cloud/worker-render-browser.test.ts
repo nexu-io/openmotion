@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import { assertRenderSubprocessEnvClean, buildRenderSubprocessEnv } from '../../src/workers/render-env.ts';
 import {
+  awaitWithAbortSignal,
   findCachedChromeHeadlessShell,
   headlessShellPlatformPrefix,
+  isTrustedExecutable,
   headlessShellRelativePath,
   parseEnsuredBrowser,
   resetSharedRenderBrowserForTests,
@@ -57,9 +60,10 @@ async function installFakeHyperframes(runtimeRoot: string): Promise<void> {
       "const runtimeRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');",
       "const mode = path.basename(runtimeRoot).split('-').at(-1);",
       "appendFileSync(path.join(runtimeRoot, 'invocations'), 'x');",
+      // Real layout of `@puppeteer/browsers` (what hyperframes installs through): `mac`/`mac_arm`/`linux`/`win32`/`win64`.
       "const [prefix, ...relative] = process.platform === 'darwin'",
-      "  ? (process.arch === 'arm64' ? ['mac_arm', 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell'] : ['mac_x64', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell'])",
-      "  : process.platform === 'linux' ? ['linux_x64', 'chrome-headless-shell-linux64', 'chrome-headless-shell']",
+      "  ? (process.arch === 'arm64' ? ['mac_arm', 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell'] : ['mac', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell'])",
+      "  : process.platform === 'linux' ? ['linux', 'chrome-headless-shell-linux64', 'chrome-headless-shell']",
       "  : process.arch === 'ia32' ? ['win32', 'chrome-headless-shell-win32', 'chrome-headless-shell.exe'] : ['win64', 'chrome-headless-shell-win64', 'chrome-headless-shell.exe'];",
       "if (mode === 'hang') { setInterval(() => {}, 1000); }",
       "else if (mode === 'fail') { console.error('All providers failed for chrome-headless-shell: read ECONNRESET'); process.exit(1); }",
@@ -173,12 +177,81 @@ describe('worker-render shared browser: resolveSharedRenderBrowser (#1179)', () 
     assert.deepEqual(parseEnsuredBrowser('Looking for an existing browser...\nBrowser found'), { source: undefined, executablePath: undefined });
   });
 
+  it('matches the cache layout of the @puppeteer/browsers that hyperframes installs through', () => {
+    // Resolve the package relative to hyperframes (it is hyperframes' dependency, not ours).
+    const fromHyperframes = createRequire(createRequire(import.meta.url).resolve('hyperframes/package.json'));
+    const puppeteerBrowsers = fromHyperframes('@puppeteer/browsers') as {
+      BrowserPlatform: Record<string, string>;
+      Browser: Record<string, string>;
+      detectBrowserPlatform: () => string;
+      computeExecutablePath: (options: Record<string, unknown>) => string;
+    };
+    // hyperframes points puppeteer at `<HYPERFRAMES_CACHE_DIR | ~/.cache/hyperframes>/chrome`, which our scan calls `cacheDir`.
+    const cacheDir = path.join(os.tmpdir(), 'om-layout-probe', 'chrome');
+    const buildId = '152.0.7977.30';
+    for (const token of Object.values(puppeteerBrowsers.BrowserPlatform)) {
+      const expected = puppeteerBrowsers.computeExecutablePath({
+        browser: puppeteerBrowsers.Browser.CHROMEHEADLESSSHELL,
+        buildId,
+        platform: token,
+        cacheDir,
+      });
+      // `<cache>/chrome-headless-shell/<token>-<build>/<binary dir>/<binary>` is what findCachedChromeHeadlessShell walks.
+      const segments = path.relative(cacheDir, expected).split(path.sep);
+      assert.deepEqual(segments.slice(0, 2), ['chrome-headless-shell', `${token}-${buildId}`]);
+    }
+    // On this machine our mapping must agree with puppeteer's platform token and executable location.
+    const token = puppeteerBrowsers.detectBrowserPlatform();
+    assert.equal(headlessShellPlatformPrefix(), token);
+    const expected = puppeteerBrowsers.computeExecutablePath({
+      browser: puppeteerBrowsers.Browser.CHROMEHEADLESSSHELL,
+      buildId,
+      platform: token,
+      cacheDir,
+    });
+    assert.equal(fakeShellPath(cacheDir, buildId), expected);
+  });
+
+  it('stops waiting for the shared resolution when the job is aborted, without cancelling the shared work', async () => {
+    let finishShared: (value: string) => void = () => {};
+    const shared = new Promise<string>(resolve => {
+      finishShared = resolve;
+    });
+    const controller = new AbortController();
+    const waiting = awaitWithAbortSignal(shared, controller.signal);
+    controller.abort(new Error('COMMAND_CANCELLED'));
+    await assert.rejects(waiting, /COMMAND_CANCELLED/);
+    finishShared('done');
+    assert.equal(await shared, 'done');
+
+    const alreadyAborted = new AbortController();
+    alreadyAborted.abort(new Error('COMMAND_CANCELLED'));
+    await assert.rejects(awaitWithAbortSignal(Promise.resolve('x'), alreadyAborted.signal), /COMMAND_CANCELLED/);
+    assert.equal(await awaitWithAbortSignal(Promise.resolve('y'), new AbortController().signal), 'y');
+  });
+
+  it('refuses executables writable by group/others on POSIX and keeps the check usable on Windows', async () => {
+    await withTempDir(async dir => {
+      const cacheDir = path.join(dir, 'cache');
+      const file = await installFakeShell(cacheDir, '150.0.0.1');
+      if (process.platform === 'win32') {
+        // chmod is advisory on Windows; the trust check must not depend on the synthetic mode bits there.
+        assert.equal(await isTrustedExecutable(file, cacheDir), true);
+      } else {
+        assert.equal(await isTrustedExecutable(file, cacheDir), true);
+        await chmod(file, 0o775);
+        assert.equal(await isTrustedExecutable(file, cacheDir), false, 'group-writable builds are refused');
+        assert.equal(await isTrustedExecutable(file, path.join(dir, 'other-cache')), false, 'outside the given cache');
+      }
+    });
+  });
+
   it('finds the newest complete chrome-headless-shell in the shared cache without spawning anything', async () => {
     await withTempDir(async dir => {
       await installFakeShell(dir, '151.0.1.2');
       const newest = await installFakeShell(dir, PINNED);
       const currentPrefix = headlessShellPlatformPrefix() ?? 'mac_arm';
-      const otherPlatform = currentPrefix === 'linux_x64' ? 'mac_arm' : 'linux_x64';
+      const otherPlatform = currentPrefix === 'mac_arm' ? 'linux' : 'mac_arm';
       // A newer folder for another platform, and an incomplete folder for this one, must be ignored.
       await mkdir(path.join(dir, 'chrome-headless-shell', `${otherPlatform}-999.0.0.1`), { recursive: true });
       await mkdir(path.join(dir, 'chrome-headless-shell', `${currentPrefix}-999.0.0.1`), { recursive: true });

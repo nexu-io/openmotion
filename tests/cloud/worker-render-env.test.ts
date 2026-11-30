@@ -213,6 +213,10 @@ it('classifies renderer output without retaining private log text', () => {
   for (const [log, expected] of cases) assert.equal(classifyRenderFailure(log), expected);
 });
 
+/** Keeps lifecycle tests offline: never runs `hyperframes browser ensure` (see render-browser.ts). */
+const SHARED_BROWSER_PATH = '/test/shared/chrome-headless-shell-mac-arm64/chrome-headless-shell';
+const resolveBrowserFn = async () => ({ source: 'shared-cache' as const, executablePath: SHARED_BROWSER_PATH, version: '152.0.0.1' });
+
 describe('worker-render Security Boundary: buildRenderSubprocessEnv & Isolated Spawn', () => {
   it('explicitly strips ALL secrets and injects every required HYPERFRAMES_* & runtime flag', () => {
     const pollutedSourceEnv: NodeJS.ProcessEnv = {
@@ -794,6 +798,7 @@ describe('worker-render: End-to-End Export Lifecycle, Failure & Cancel /tmp Clea
 
       const okRes = await processExportRenderJob(
         {
+          resolveBrowserFn,
           db: dbOk,
           storage,
           eventBus,
@@ -809,6 +814,8 @@ describe('worker-render: End-to-End Export Lifecycle, Failure & Cancel /tmp Clea
           runRenderCommand: async (_rt, _dir, args, opts) => {
             // Confirm render command received strictly stripped env and non-quiet multi-worker CLI args.
             assert.equal(opts.env.DATABASE_URL, undefined);
+            // The worker-scoped shared browser reaches the stripped env; the env is otherwise unchanged (#1179).
+            assert.equal(opts.env.HYPERFRAMES_BROWSER_PATH, SHARED_BROWSER_PATH);
             assert.equal(opts.env.OPENDESIGN_S2S_API_KEY, undefined);
             assert.equal(opts.env.HYPERFRAMES_GSAP_WRITER, 'acorn');
             assert.equal(args.includes('--json'), false);
@@ -895,6 +902,7 @@ describe('worker-render: End-to-End Export Lifecycle, Failure & Cancel /tmp Clea
       await assert.rejects(() =>
         processExportRenderJob(
           {
+            resolveBrowserFn,
             db: dbFail,
             storage,
             eventBus,
@@ -934,6 +942,7 @@ describe('worker-render: End-to-End Export Lifecycle, Failure & Cancel /tmp Clea
       await assert.rejects(() =>
         processExportRenderJob(
           {
+            resolveBrowserFn,
             db: dbCancel,
             storage,
             eventBus,
@@ -972,6 +981,7 @@ describe('worker-render: End-to-End Export Lifecycle, Failure & Cancel /tmp Clea
       const fakePng = Buffer.from('89504e470d0a1a0a0000000d', 'hex');
       const thumbRes = await processRenderThumbnailJob(
         {
+          resolveBrowserFn,
           db: dbOk,
           storage,
           eventBus,
@@ -1429,6 +1439,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
 
       const res = await processExportRenderJob(
         {
+          resolveBrowserFn,
           db,
           storage,
           eventBus,
@@ -1526,6 +1537,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
         const db = createFakeRenderDb(snapshotRows, () => [{ id: JID_OK }]);
         const res = await processExportRenderJob(
           {
+            resolveBrowserFn,
             db,
             storage,
             eventBus,
@@ -1614,6 +1626,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
       ]);
       const optedOutOk = await processExportRenderJob(
         {
+          resolveBrowserFn,
           db: optedOutOkDb,
           storage,
           eventBus,
@@ -1660,6 +1673,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
         () =>
           processExportRenderJob(
             {
+              resolveBrowserFn,
               db: optedOutFailDb,
               storage,
               eventBus,
@@ -1692,6 +1706,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
       ]);
       const normalOk = await processExportRenderJob(
         {
+          resolveBrowserFn,
           db: normalDb,
           storage,
           eventBus,

@@ -44,18 +44,22 @@ export function sharedChromeCacheDir(sourceEnv: NodeJS.ProcessEnv = process.env)
   return path.join(named ? path.resolve(named) : path.join(os.homedir(), '.cache', 'hyperframes'), 'chrome');
 }
 
-/** `@puppeteer/browsers` platform folder prefix for the current platform, or undefined when unsupported. */
+/**
+ * Folder token `@puppeteer/browsers` (and therefore hyperframes) uses for this platform inside
+ * `chrome-headless-shell/`, i.e. `linux`, `linux_arm`, `mac`, `mac_arm`, `win32` or `win64` — or undefined where
+ * hyperframes does not install a managed shell (Linux ARM uses a system Chromium instead).
+ */
 export function headlessShellPlatformPrefix(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
 ): string | undefined {
-  if (platform === 'darwin') return arch === 'arm64' ? 'mac_arm' : arch === 'x64' ? 'mac_x64' : undefined;
-  if (platform === 'linux') return arch === 'x64' ? 'linux_x64' : undefined;
+  if (platform === 'darwin') return arch === 'arm64' ? 'mac_arm' : arch === 'x64' ? 'mac' : undefined;
+  if (platform === 'linux') return arch === 'x64' ? 'linux' : undefined;
   if (platform === 'win32') return arch === 'ia32' ? 'win32' : 'win64';
   return undefined;
 }
 
-/** Relative location of the `chrome-headless-shell` executable inside a platform+version folder. */
+/** Relative location of the `chrome-headless-shell` executable inside a platform+version folder (as puppeteer lays it out). */
 export function headlessShellRelativePath(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
@@ -63,13 +67,40 @@ export function headlessShellRelativePath(
   if (platform === 'darwin') {
     return arch === 'arm64'
       ? ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell']
-      : ['chrome-headless-shell-mac-x64', 'chrome-headless-shell'];
+      : arch === 'x64'
+        ? ['chrome-headless-shell-mac-x64', 'chrome-headless-shell']
+        : undefined;
   }
   if (platform === 'linux') return arch === 'x64' ? ['chrome-headless-shell-linux64', 'chrome-headless-shell'] : undefined;
   if (platform === 'win32') {
     return arch === 'ia32' ? ['chrome-headless-shell-win32', 'chrome-headless-shell.exe'] : ['chrome-headless-shell-win64', 'chrome-headless-shell.exe'];
   }
   return undefined;
+}
+
+/**
+ * Wait for a shared resolution, but stop waiting when the calling job is aborted. The shared promise keeps
+ * running for the other jobs of the worker; it is only this job that stops (with the signal's reason).
+ */
+export function awaitWithAbortSignal<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new Error('COMMAND_CANCELLED'));
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      value => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      error => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
 }
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -106,7 +137,7 @@ async function isExecutableFile(filePath: string): Promise<boolean> {
  * location hyperframes trusts for its own lookups; these checks only refuse anything that does not look like a
  * hyperframes-installed build.
  */
-async function isTrustedExecutable(filePath: string, cacheDir?: string): Promise<boolean> {
+export async function isTrustedExecutable(filePath: string, cacheDir?: string): Promise<boolean> {
   try {
     const target = path.resolve(filePath);
     if (cacheDir) {
@@ -114,7 +145,9 @@ async function isTrustedExecutable(filePath: string, cacheDir?: string): Promise
       if (!realTarget.startsWith(`${realRoot}${path.sep}`)) return false;
     }
     const info = await lstat(target);
-    if (!info.isFile() || (info.mode & 0o022) !== 0) return false;
+    if (!info.isFile()) return false;
+    // Windows reports a synthetic mode (0o100666) for every regular file, so ownership/writability only apply on POSIX.
+    if (process.platform !== 'win32' && (info.mode & 0o022) !== 0) return false;
     if (process.platform !== 'win32' && typeof process.getuid === 'function') {
       const uid = process.getuid();
       if (info.uid !== uid && info.uid !== 0) return false;
