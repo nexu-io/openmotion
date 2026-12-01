@@ -1009,15 +1009,14 @@ it('keeps discovery available while project status prevents editable opening', a
 });
 
 const events = (event: string, match: Record<string, unknown> = {}) => tracked.filter(item => item.event === event && Object.entries(match).every(([key, value]) => item.properties[key] === value)).map(item => item.properties);
-const impressions = () => Observer.instances.filter(item => !item.disconnected && item.options?.threshold === 0.5).at(-1)!;
+const impressions = (target?: Element) => Observer.instances.filter(item => !item.disconnected && item.options?.threshold === 0.5 && (!target || item.elements.includes(target))).at(-1)!;
 const uuid = /^[0-9a-f-]{36}$/;
 it('distinguishes brand-filtered impressions even when all templates have a brand', async () => {
   vi.useFakeTimers();
   try {
     await mount();
     const card = host.querySelector('[data-template-id="two"]')!;
-    const cardObserver = Observer.instances.find(item => !item.disconnected && item.elements.includes(card))!;
-    await act(async () => cardObserver.emit(1, [card]));
+    await act(async () => impressions(card).emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(events('surface_view', { area: 'template_card' })).toEqual([
       expect.objectContaining({ template_id: 'two', applied_filter_count: 0 }),
@@ -1026,8 +1025,7 @@ it('distinguishes brand-filtered impressions even when all templates have a bran
     await act(async () => button('TOP 100 brands').click());
     const seriesCard = host.querySelector('[data-brand-series="Figma"]')!;
     expect(seriesCard).not.toBeNull();
-    const seriesObserver = Observer.instances.find(item => !item.disconnected && item.elements.includes(seriesCard))!;
-    await act(async () => seriesObserver.emit(1, [seriesCard]));
+    await act(async () => impressions(seriesCard).emit(1, [seriesCard]));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(events('surface_view', { area: 'template_series_card' })).toEqual([
       expect.objectContaining({ series_placement: 'top100', applied_filter_count: 1 }),
@@ -1104,19 +1102,19 @@ it('counts a card impression after an unbroken visible second, once per result s
     await mount();
     const seen = () => events('surface_view', { area: 'template_card' });
     const card = (id: string) => [host.querySelector(`[data-template-id="${id}"]`)!];
-    await act(async () => impressions().emit(1, card('two')));
+    await act(async () => impressions(card('two')[0]).emit(1, card('two')));
     await act(async () => { vi.advanceTimersByTime(900); });
-    await act(async () => impressions().emit(0.3, card('two')));
+    await act(async () => impressions(card('two')[0]).emit(0.3, card('two')));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(seen()).toHaveLength(0);
-    await act(async () => impressions().emit(1, card('two')));
+    await act(async () => impressions(card('two')[0]).emit(1, card('two')));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(seen()).toEqual([{ page_name: 'studio', area: 'template_card', element: 'card', template_id: 'two', resource_kind: 'reference', placement: 'catalog', position: 1, sort: 'recommended', applied_filter_count: 0, library_view_id: expect.any(String), result_set_id: expect.any(String) }]);
     await act(async () => { vi.advanceTimersByTime(3000); });
     expect(seen()).toHaveLength(1);
     await act(async () => button('Sort').click());
     await act(async () => [...host.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Name Z–A')!.click());
-    await act(async () => impressions().emit(1, card('two')));
+    await act(async () => impressions(card('two')[0]).emit(1, card('two')));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(seen()).toHaveLength(2);
     expect(seen()[1]).toMatchObject({ template_id: 'two', sort: 'reverse', position: 2 });
@@ -1709,12 +1707,12 @@ it('counts only qualified series impressions, retains their source on direct cop
     await mount();
     await act(async () => button('TOP 100 brands').click());
     const card = host.querySelector('[data-brand-series="Figma"]')!;
-    await act(async () => impressions().emit(1, [card]));
+    await act(async () => impressions(card).emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(700); });
-    await act(async () => impressions().emit(.4, [card]));
+    await act(async () => impressions(card).emit(.4, [card]));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(events('surface_view', { area: 'template_series_card' })).toHaveLength(0);
-    await act(async () => impressions().emit(1, [card]));
+    await act(async () => impressions(card).emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(1000); });
     const [seen] = events('surface_view', { area: 'template_series_card' });
     expect(seen).toMatchObject({ series_placement: 'top100', series_rank: 1, series_position: 1 });
@@ -1734,7 +1732,7 @@ it('counts only qualified series impressions, retains their source on direct cop
     const [download] = events('ui_click', { element: 'download_guide' });
     expect(events('resource_download_result')[0]).toMatchObject({ download_attempt_id: download.download_attempt_id, series_view_id: result.series_view_id, delivery_status: 'fetch_failed' });
     await act(async () => button('Close brand story', brand).click());
-    await act(async () => impressions().emit(1, [card]));
+    await act(async () => impressions(card).emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(events('surface_view', { area: 'template_series_card' })).toHaveLength(1);
     for (const row of tracked) expect(validProperties(studioEvents, row.event, row.properties), JSON.stringify(row)).toBe(true);
@@ -1777,7 +1775,7 @@ it('sends discovery ranking and actual interleaved card position on exposure and
     const card = host.querySelector('[data-series-id]')!;
     const position = all.indexOf(card) + 1;
     expect(position).toBeGreaterThanOrEqual(7); expect(position).toBeLessThanOrEqual(9);
-    await act(async () => impressions().emit(1, [card]));
+    await act(async () => impressions(card).emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(1000); });
     const [seen] = events('surface_view', { area: 'template_series_card' });
     expect(seen).toMatchObject({ series_placement: 'discovery', series_rank: 1, series_position: position, ranking_policy: 'works59-ctr41-v1', ranking_snapshot: 'ctr-20261118-v2' });

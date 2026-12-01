@@ -449,7 +449,7 @@ export function TemplateLibraryDialog(props: Props) {
   const visibleBrandGroups = useMemo(() => groupBrandSeries(visible), [visible]);
   const insertions = useMemo(() => discoveryInsertions(visible, brandGroups, complete && !hasFilters, discoverySeed), [visible, brandGroups, complete, hasFilters, discoverySeed]);
   const seriesCards = brandsOnly
-    ? visibleBrandGroups.map((series, index) => ({ series, placement: 'top100' as const, position: index + 1, rank: index + 1 }))
+    ? (complete ? visibleBrandGroups.map((series, index) => ({ series, placement: 'top100' as const, position: index + 1, rank: index + 1 })) : [])
     : [...insertions].map(([index, series], rank) => ({ series, placement: 'discovery' as const, position: index + rank + 1, rank: rank + 1 }));
   const seriesCardsLatest = useRef(seriesCards); seriesCardsLatest.current = seriesCards;
   const seriesSeen = (id: string) => {
@@ -462,7 +462,7 @@ export function TemplateLibraryDialog(props: Props) {
     reportSeriesCard(seriesContext(row.series, row.placement, row.position, row.rank, seriesListId, listContext()));
     return true;
   };
-  useTemplateImpressions(dialog, seriesCards.map(row => seriesId(row.series.name)).join(','), props.open && !blackFriday && !preview && !brandStory, seriesListId, seriesSeen, 'data-series-id');
+  useTemplateImpressions(dialog, seriesCards.map(row => seriesId(row.series.name)).join(','), props.open && complete && !blackFriday && !preview && !brandStory, seriesListId, seriesSeen, 'data-series-id');
   const openBrand = (series: BrandSeries, element: HTMLButtonElement, placement: 'top100' | 'discovery') => {
     const row = seriesCards.find(row => row.series.name === series.name && row.placement === placement);
     if (!row) return;
@@ -777,8 +777,8 @@ export function TemplateLibraryDialog(props: Props) {
               <span>{t('Paste a video link to make your own')}</span><MotionIcon name="arrow-right" size={16} />
             </Button>
           </div>} />}
-        {loading && !catalog.length && Array.from({ length: 12 }, (_, index) => <div key={index} className={styles.skeletonCard} aria-hidden="true"><Skeleton style={{ aspectRatio: [1.35, 1.78, 1, 1.78][index % 4] }} /><div><Skeleton style={{ width: 28, height: 28, borderRadius: '50%' }} /><Skeleton style={{ width: '55%', height: 9 }} /></div></div>)}
-        {brandsOnly ? visibleBrandGroups.map(series => <BrandSeriesCard key={series.name} series={series} onOpen={(group, element) => openBrand(group, element, 'top100')} />) : mountedItems.map((item, index) => <Fragment key={item.id}>{insertions.get(index) && <BrandSeriesCard series={insertions.get(index)!} discovery onOpen={(group, element) => openBrand(group, element, 'discovery')} />}<TemplateCard template={item} onSelect={openCard} active={active.has(item.id)} onPriority={setPriority} /></Fragment>)}
+        {((loading && !catalog.length) || (brandsOnly && !complete)) && Array.from({ length: 12 }, (_, index) => <div key={index} className={styles.skeletonCard} aria-hidden="true"><Skeleton style={{ aspectRatio: [1.35, 1.78, 1, 1.78][index % 4] }} /><div><Skeleton style={{ width: 28, height: 28, borderRadius: '50%' }} /><Skeleton style={{ width: '55%', height: 9 }} /></div></div>)}
+        {brandsOnly ? (complete ? visibleBrandGroups.map(series => <BrandSeriesCard key={series.name} series={series} onOpen={(group, element) => openBrand(group, element, 'top100')} />) : null) : mountedItems.map((item, index) => <Fragment key={item.id}>{insertions.get(index) && <BrandSeriesCard series={insertions.get(index)!} discovery onOpen={(group, element) => openBrand(group, element, 'discovery')} />}<TemplateCard template={item} onSelect={openCard} active={active.has(item.id)} onPriority={setPriority} /></Fragment>)}
       </div>
       {hasMore && <div ref={sentinel} className="om-shelf-sentinel" aria-hidden="true" />}
       {loading && !catalog.length && <span className={styles.visuallyHidden} role="status">{t('Loading templates…')}</span>}
