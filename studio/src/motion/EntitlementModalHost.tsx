@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useAccountSummary } from './AccountSettings';
 import { cancelAuthPendingIntent } from './authRecoveryStore';
 import {
@@ -10,8 +10,13 @@ import {
 import { gatewayRequest } from './gatewayClient';
 import { notifyProvidersChanged } from './useProviderDirectory';
 import { clearUpgradeIntent, decideUpgradeResume, peekUpgradeIntent } from './upgradeResume';
-import { canResumeToPlans, openResumePlans, resumePlansHref, SIGNIN_RESUME_INTERVAL, type ResumePlansDelivery } from './upgradeResumePlans';
+import { canResumeToPlans, isSameTabPlansOpen, openResumePlans, resumePlansHref, SIGNIN_RESUME_INTERVAL, type ResumePlansDelivery } from './upgradeResumePlans';
 import { markExternalCheckoutPending } from './entitlementModalBus';
+import { clearResumeReturnCheck, hasSameTabResumeReturn, rememberResumeReturnCheck, resumeReturnRequest, takeResumeReturnCheck } from './upgradeResumeReturn';
+
+// One shared load: a checkout return can report the refresh and the reopened upgrade step in the same tick.
+let trackingModule: Promise<typeof import('./tracking')> | undefined;
+const loadTracking = () => (trackingModule ??= import('./tracking'));
 
 const LazyEntitlementPromoModal = lazy(() =>
   import('./EntitlementPromoModal').then(mod => ({ default: mod.EntitlementPromoModal })),
@@ -25,9 +30,15 @@ const LazyEntitlementPromoModal = lazy(() =>
  */
 export function EntitlementModalHost() {
   const [request, setRequest] = useState<EntitlementModalRequest | null>(null);
+  // Updated together with the state so a request made in the same tick (before React renders) is already visible.
+  const requestRef = useRef<EntitlementModalRequest | null>(null);
+  const showRequest = (next: EntitlementModalRequest | null) => {
+    requestRef.current = next;
+    setRequest(next);
+  };
 
   useEffect(() => {
-    return subscribeEntitlementModal(next => setRequest(next));
+    return subscribeEntitlementModal(next => showRequest(next));
   }, []);
 
   // A guest who started signing in from an upgrade surface gets that upgrade step back once the account is known:
@@ -46,17 +57,22 @@ export function EntitlementModalHost() {
       const toModal = delivery === 'popup_blocked' || delivery === 'unavailable';
       reportUpgradeResume(resumed, toModal ? 'upgrade_modal' : 'plans_dialog', delivery);
       if (toModal) {
-        setRequest(current => current ?? resumed);
+        clearResumeReturnCheck();
+        if (!requestRef.current) showRequest(resumed);
         return;
       }
       // Only a plans dialog that actually opened elsewhere can bring the guest back from checkout; a blocked or
       // unavailable open stays in the app, so it must not leave a checkout-return marker for the next focus.
       markExternalCheckoutPending(resumed.hookId, resumed.entryId, resumed.attribution);
+      if (delivery === 'external' || delivery === 'new_tab') rememberResumeReturnCheck(resumed, delivery);
     };
     if (!canResumeToPlans(account)) {
       finish('unavailable');
       return;
     }
+    // Coming back still on Free or Go reopens the upgrade step in-app once (upgradeResumeReturn.ts). Saved before
+    // opening because a same-tab visit unloads this page; a desktop or new-tab open re-saves it with its delivery.
+    if (isSameTabPlansOpen()) rememberResumeReturnCheck(resumed, 'same_tab');
     void openResumePlans(resumePlansHref(account, resumed)).then(finish, () => finish('popup_blocked'));
   }, [account]);
 
@@ -64,12 +80,22 @@ export function EntitlementModalHost() {
     const onReturn = () => {
       if (document.visibilityState !== 'visible') return;
       const pending = consumeExternalCheckoutPending();
-      if (!pending) return;
+      const returnCheck = takeResumeReturnCheck();
+      if (!pending && !returnCheck) return;
       void (async () => {
+        // A guest sent to the plans dialog after sign-in who comes back still on Free or Go gets the in-app upgrade
+        // modal once. A failed refresh, an unknown plan, or Plus and above show nothing.
+        const resumeAfterReturn = (plan: string | undefined) => {
+          const next = returnCheck ? resumeReturnRequest(returnCheck, plan) : null;
+          // Another modal opened while the refresh was in flight: it stays, and this one is neither shown nor reported.
+          if (!next || requestRef.current) return;
+          showRequest(next);
+          reportUpgradeResume(next, 'upgrade_modal', 'return_no_upgrade');
+        };
         const reportRefresh = (outcome: 'success' | 'failure', planAfter?: string) => {
-          if (typeof window === 'undefined') return;
+          if (typeof window === 'undefined' || !pending) return;
           const attr = entitlementAttributionFields(pending.attribution);
-          void import('./tracking').then(({ trackMotion }) => trackMotion('entitlement_refresh_result', {
+          void loadTracking().then(({ trackMotion }) => trackMotion('entitlement_refresh_result', {
             outcome,
             ...(pending.hookId ? { hook_id: pending.hookId } : {}),
             ...(pending.entryId ? { entry_id: pending.entryId } : {}),
@@ -94,19 +120,27 @@ export function EntitlementModalHost() {
           const isPlaceholder = !normalized || normalized === 'cloud' || normalized === 'unknown';
           if (unavailable || isPlaceholder) {
             reportRefresh('failure');
+            resumeAfterReturn(undefined);
           } else {
             reportRefresh('success', normalized);
+            resumeAfterReturn(normalized);
           }
         } catch {
           reportRefresh('failure');
+          resumeAfterReturn(undefined);
         }
       })();
     };
+    // A same-tab plans visit unloads this page, so the return is the next page load (or a back-forward cache restore).
+    if (hasSameTabResumeReturn()) onReturn();
+    const onPageShow = (event: PageTransitionEvent) => { if (event.persisted) onReturn(); };
     window.addEventListener('focus', onReturn);
     document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       window.removeEventListener('focus', onReturn);
       document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener('pageshow', onPageShow);
     };
   }, []);
 
@@ -127,16 +161,20 @@ export function EntitlementModalHost() {
             cancelAuthPendingIntent();
             clearUpgradeIntent();
           }
-          setRequest(null);
+          showRequest(null);
         }}
       />
     </Suspense>
   );
 }
 
-function reportUpgradeResume(request: EntitlementModalRequest, destination: 'plans_dialog' | 'upgrade_modal', delivery: ResumePlansDelivery) {
+function reportUpgradeResume(
+  request: EntitlementModalRequest,
+  destination: 'plans_dialog' | 'upgrade_modal',
+  delivery: ResumePlansDelivery | 'return_no_upgrade',
+) {
   const attr = entitlementAttributionFields(request.attribution);
-  void import('./tracking').then(({ trackMotion }) => trackMotion('upgrade_resume_open', {
+  void loadTracking().then(({ trackMotion }) => trackMotion('upgrade_resume_open', {
     page_name: 'studio',
     hook_id: request.hookId,
     ...(request.entryId ? { entry_id: request.entryId } : {}),

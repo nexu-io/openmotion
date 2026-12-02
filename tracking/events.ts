@@ -144,8 +144,9 @@ export const omEvents = {
   // The upgrade step continued after a guest signed in from an upgrade surface on a Free or Go account: the OpenDesign
   // plans dialog opened directly (`plans_dialog`), or the in-app upgrade modal when the dialog could not open. entry_id
   // is the od_entry_id of the original upgrade click when known, so sign-in -> plans dialog -> checkout joins one entry.
+  // `return_no_upgrade`: the guest came back from that plans dialog still on Free or Go, so the upgrade modal opened once.
   upgrade_resume_open: { producers: ['studio'], fields: { page_name: ['studio'], hook_id: entitlementHookIds, entry_id: 'uuid',
-    destination: ['plans_dialog', 'upgrade_modal'], delivery: ['same_tab', 'external', 'new_tab', 'popup_blocked', 'unavailable'],
+    destination: ['plans_dialog', 'upgrade_modal'], delivery: ['same_tab', 'external', 'new_tab', 'popup_blocked', 'unavailable', 'return_no_upgrade'],
     billing_interval: ['monthly'], ...entitlementAttribution },
     required: ['hook_id', 'destination', 'delivery'] },
   entitlement_refresh_result: { producers: ['studio'], fields: { outcome: ['success', 'failure'], hook_id: entitlementHookIds, entry_id: 'uuid', plan_before: 'code', plan_after: 'code', ...entitlementAttribution },

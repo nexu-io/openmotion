@@ -49,6 +49,11 @@ export type ResumePlansDelivery = 'same_tab' | 'external' | 'new_tab' | 'popup_b
  * - Top-level browser tab: navigate this tab, as Pricing links do, so Back returns to OpenMotion.
  * - Embedded iframe: a new tab; when the browser blocks it the caller falls back to the in-app upgrade modal.
  */
+/** Whether `openResumePlans` will navigate this tab (a top-level browser tab, not the desktop app or an iframe). */
+export function isSameTabPlansOpen(): boolean {
+  return !isDesktopApp() && window.parent === window;
+}
+
 export async function openResumePlans(url: string): Promise<ResumePlansDelivery> {
   if (isDesktopApp()) {
     try {
@@ -59,7 +64,7 @@ export async function openResumePlans(url: string): Promise<ResumePlansDelivery>
       return 'popup_blocked';
     }
   }
-  if (window.parent === window) {
+  if (isSameTabPlansOpen()) {
     window.location.assign(url);
     return 'same_tab';
   }
