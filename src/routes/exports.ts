@@ -5,6 +5,7 @@ import { hasMinRole, hasScope, type AuthContext, type PatScope } from '../contra
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { JobProgressEvent } from '../contracts/events.ts';
 import type { ExportFormat, ExportJobRecord, ExportService } from '../services/export-service.ts';
+import { parseJsonObjectText } from './json-body.ts';
 
 export interface ExportRoutesDeps {
   readonly exportService: ExportService;
@@ -44,16 +45,7 @@ async function readOptionalJsonBody(c: Context): Promise<Record<string, unknown>
   if (contentLength === '0') return {};
   const contentType = c.req.header('content-type') ?? '';
   if (!contentType.includes('application/json')) return {};
-  try {
-    const body = await c.req.json();
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Request body must be a JSON object', { status: 400 });
-    }
-    return body as Record<string, unknown>;
-  } catch (error) {
-    if (isCloudError(error)) throw error;
-    throw new CloudError('INVALID_ARGUMENT', 'Invalid JSON request body', { status: 400 });
-  }
+  return parseJsonObjectText(await c.req.text());
 }
 
 function mapStudioProgressStatus(state: string): string {

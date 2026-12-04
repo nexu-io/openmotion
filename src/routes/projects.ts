@@ -1,4 +1,5 @@
 import { etag } from 'hono/etag';
+import { readJsonObject } from './json-body.ts';
 import { projectArtifact } from '../../shared/session.ts';
 import { Hono, type Context } from 'hono';
 import { formatRedirectHostLabel } from '../auth/oauth21.ts';
@@ -104,7 +105,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
   // POST /motion-api/projects — Create a new project in the workspace.
   app.post('/motion-api/projects', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       title?: string;
       templateId?: string;
       locale?: string;
@@ -141,7 +142,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
   // POST /motion-api/preview/open — Verify target project before mounting Studio ArtifactViewer.
   app.post('/motion-api/preview/open', async (c) => {
     const auth = await requireAuth(c, deps, READ_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as { projectId?: string };
+    const body = (await readJsonObject(c)) as { projectId?: string };
     let targetId = c.req.query('projectId') || body.projectId || '';
     if (!targetId) {
       const catalog = await deps.workspace.getCatalog(auth);
@@ -255,7 +256,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
   app.patch('/motion-api/projects/:id', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
     const projectId = c.req.param('id');
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       title?: string;
       expectedTitle?: string;
       requestId?: string;
@@ -294,14 +295,14 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
   // POST /motion-api/projects/:id/trash — Move project to trash.
   app.post('/motion-api/projects/:id/trash', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as { requestId?: string };
+    const body = (await readJsonObject(c)) as { requestId?: string };
     return c.json(await deps.workspace.trashProject(auth, c.req.param('id'), { requestId: body.requestId }));
   });
 
   // POST /motion-api/projects/:id/restore — Restore project from trash.
   app.post('/motion-api/projects/:id/restore', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as { requestId?: string };
+    const body = (await readJsonObject(c)) as { requestId?: string };
     return c.json(await deps.workspace.restoreProject(auth, c.req.param('id'), { requestId: body.requestId }));
   });
 
@@ -314,7 +315,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
         applied: false,
       });
     }
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       title?: string;
       requestId?: string;
       selectActive?: boolean;
@@ -339,7 +340,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
   app.post('/motion-api/projects/:id/conversation', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
     const project = await deps.workspace.getProject(auth, c.req.param('id'), { allowTrashed: false });
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       id?: string;
       role?: 'user' | 'assistant';
       content?: string;
@@ -360,7 +361,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
 
   const handleUpdateAssetNames = async (c: Context<{ Variables: ProductRouteVariables }>) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       assetNames?: Array<{ path: string; name: string; nameSource?: 'user' | 'agent' | 'source' }>;
       namingLanguage?: string;
       expectedRevision?: string;
@@ -392,7 +393,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
 
   app.post('/motion-api/projects/:id/versions/:versionId/restore', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       expectedRevision?: string;
       expectedVersionId?: string;
       requestId?: string;
@@ -424,7 +425,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
 
   app.post('/motion-api/projects/:id/work-rounds', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       title?: string;
       mode?: 'create' | 'modify';
       versionId?: string;
@@ -457,7 +458,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
     const auth = await requireAuth(c, deps, WRITE_REQ);
     const projectId = c.req.param('id');
     const workId = c.req.param('workId');
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       action?: 'saved' | 'failed' | 'exported' | 'studio_edited';
       versionId?: string;
       versionNumber?: number;
@@ -496,13 +497,13 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
   // POST /motion-api/projects/:id/preview-display & /reviews
   app.post('/motion-api/projects/:id/preview-display', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonObject(c)) as Record<string, unknown>;
     return c.json(await deps.workspace.recordPreviewDisplay(auth, c.req.param('id'), body));
   });
 
   app.post('/motion-api/projects/:id/reviews', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+    const body = (await readJsonObject(c)) as Record<string, unknown>;
     return c.json(await deps.workspace.recordReview(auth, c.req.param('id'), body), 201);
   });
 
@@ -563,7 +564,7 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
     }
     const projectId = c.req.param('id');
     const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: false });
-    const body = (await c.req.json().catch(() => ({}))) as { clientId?: unknown };
+    const body = (await readJsonObject(c)) as { clientId?: unknown };
     const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
     if (!clientId) {
       throw new CloudError('INVALID_ARGUMENT', 'clientId is required', { status: 400, applied: false });
