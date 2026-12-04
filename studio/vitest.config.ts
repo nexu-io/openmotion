@@ -7,7 +7,7 @@ import { openmotionI18nPlugin } from './vite-i18n-plugin.ts';
 // or React Fast Refresh. Vite's automatic JSX transform still compiles the same JSX.
 export default mergeConfig({ ...viteConfig, plugins: [openmotionI18nPlugin()] }, defineConfig({
   resolve: { alias: [{ find: /^@hyperframes\/studio$/, replacement: fileURLToPath(new URL('./src/index.ts', import.meta.url)) }] },
-  // Vite 8 transforms with Oxc. Vitest 4 on Vite 8 always sets `oxc: { target }`, and when both
+  // Vite 8 transforms with Oxc. Vitest (4 and 5) on Vite 8 always sets `oxc: { target }`, and when both
   // `esbuild` and `oxc` are present Vite ignores `esbuild`, which silently dropped this define.
   oxc: { jsx: { runtime: 'automatic' }, define: { 'import.meta.hot': 'undefined' } },
   test: {
