@@ -6,6 +6,7 @@ import type { AuthStore } from '../auth/store.ts';
 import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
+import type { Logger } from '../infra/logger.ts';
 import type { ProjectType } from '../db/schema/projects.ts';
 import type { AssetNamesService } from '../services/asset-names-service.ts';
 import type { CatalogPort } from '../services/catalog-service.ts';
@@ -41,6 +42,7 @@ export interface ProjectsRouterDeps {
   readonly authStore?: AuthStore;
   readonly cloudTracking?: Pick<CloudTrackingHandle, 'trackProjectCreateResult'>;
   readonly resolveAuth?: (c: Context<{ Variables: ProductRouteVariables }>) => AuthContext | Promise<AuthContext>;
+  readonly logger?: Logger;
 }
 
 async function resolveActiveExportJob(
@@ -76,14 +78,12 @@ async function requireAuth(
   return auth;
 }
 
-function handleError(c: Context, error: unknown): Response {
+function handleError(c: Context, error: unknown, logger?: Logger): Response {
   if (isCloudError(error)) {
     return c.json(error.toJSON(), error.status as 400);
   }
-  return c.json(
-    { code: 'INTERNAL_ERROR', error: error instanceof Error ? error.message : 'Internal server error' },
-    500,
-  );
+  logger?.error('Unhandled project route error', { error, path: c.req.path });
+  return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
 }
 
 const READ_REQ = { scope: 'projects:read' } as const;
@@ -91,7 +91,7 @@ const WRITE_REQ = { scope: 'projects:write', minRole: 'editor' } as const;
 
 export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
-  app.onError((err, c) => handleError(c, err));
+  app.onError((err, c) => handleError(c, err, deps.logger));
 
   // GET /motion-api/projects — List workspace projects & sessions.
   app.get('/motion-api/projects', etag(), async (c) => {

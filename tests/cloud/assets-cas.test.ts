@@ -19,6 +19,7 @@ import {
   projectVersions,
 } from '../../src/db/schema/project-files.ts';
 import { projects } from '../../src/db/schema/projects.ts';
+import type { Logger } from '../../src/infra/logger.ts';
 import { cancelChannel, jobChannel, projectChannel } from '../../src/infra/redis.ts';
 import {
   exportKey,
@@ -676,6 +677,32 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     const music = await list('audioKind=music');
     assert.deepEqual(music.assets.map(asset => asset.id), ['music']);
     assert.equal((await app.request('http://localhost/?audioKind=unknown')).status, 400);
+  });
+
+  it('redacts unhandled asset route errors instead of returning the exception message', async () => {
+    const assetService = {
+      listAssets: async () => {
+        throw new Error('/srv/openmotion/private-path exploded');
+      },
+    } as unknown as AssetLibraryService;
+    const logged: Array<{ message: string; fields?: Record<string, unknown> }> = [];
+    const logger: Logger = {
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: (message: string, fields?: Record<string, unknown>) => logged.push({ message, fields }),
+      child: () => logger,
+    };
+    const app = createAssetRoutes({ assetService, getAuth: () => authFor(), logger });
+    const response = await app.request('http://localhost/');
+    assert.equal(response.status, 500);
+    const body = await response.json() as { code?: string; error?: string };
+    assert.equal(body.code, 'INTERNAL_ERROR');
+    assert.equal(body.error, 'Internal server error');
+    assert.ok(!JSON.stringify(body).includes('private-path'));
+    assert.equal(logged.length, 1);
+    assert.equal(logged[0].message, 'Unhandled asset route error');
+    assert.equal((logged[0].fields?.error as Error).message, '/srv/openmotion/private-path exploded');
   });
 
   it('answers HEAD directly from PG metadata (no S3 redirect) and GET with 302 + Cache-Control/Vary headers', async () => {
