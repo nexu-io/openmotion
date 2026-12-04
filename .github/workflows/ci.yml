@@ -225,6 +225,12 @@ jobs:
           npm run build:studio
           npm run build:tracking
           npm run build:observability
+      - name: Check built CSS keeps native light-dark()
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          npm run build:open-design-ui
+          npm run components:build
+          node scripts/check-built-css.mjs
       - name: Install FFmpeg for cloud media worker tests
         if: steps.scope.outputs.full == 'true'
         run: |

@@ -104,9 +104,14 @@ test('parallel CI preserves common gates and runs container-first cloud checks',
   assert(!stepBody(cloud, 'Scan tracked source without publication credentials').includes('        if:'),
     'Source scan must run for presentation docs too');
   for (const name of ['Install locked Motion dependencies', 'Build Studio and tracking bundles',
+    'Check built CSS keeps native light-dark()',
     'Run cloud backend and integration test suite', 'Validate container and Compose definitions']) {
     assert(stepBody(cloud, name).includes("steps.scope.outputs.full == 'true'"), name);
   }
+  const builtCss = stepBody(cloud, 'Check built CSS keeps native light-dark()');
+  assert(builtCss.includes('node scripts/check-built-css.mjs'));
+  assert(cloud.indexOf('npm run build:studio') < cloud.indexOf('node scripts/check-built-css.mjs'),
+    'The built CSS check reads the Studio build output');
   assert(stepBody(cloud, 'Run cloud backend and integration test suite').includes('tests/cloud/*.test.ts'));
   assert(stepBody(cloud, 'Check presentation documentation').includes('ci-scope.mjs --check-docs'));
 

@@ -70,6 +70,9 @@ export async function buildTemplateCards() {
   const sdk = JSON.parse(await readFile(path.join(applicationRoot, 'node_modules/@modelcontextprotocol/ext-apps/package.json'), 'utf8'));
   assert.equal(sdk.version, '2.0.4', 'Build with the reviewed browser SDK version');
   const { build } = await import('vite');
+  // Rollup (Vite 6) emitted "use strict" in IIFE output by default; Rolldown (Vite 8) only keeps
+  // source directives, so request it explicitly. Library IIFE builds never split code.
+  const rolldownOptions = { output: { strict: true } };
   await build({
     configFile: false,
     root: applicationRoot,
@@ -86,7 +89,7 @@ export async function buildTemplateCards() {
       minify: 'esbuild',
       sourcemap: false,
       cssCodeSplit: false,
-      rollupOptions: { output: { inlineDynamicImports: true } },
+      rolldownOptions,
     },
   });
   await build({
@@ -94,7 +97,7 @@ export async function buildTemplateCards() {
     build: {
       lib: { entry: path.join(directory, 'app.ts'), name: 'OpenMotionTemplateCards', formats: ['iife'], fileName: () => 'inline.js' },
       outDir: path.join(directory, 'build'), emptyOutDir: false,
-      minify: 'esbuild', sourcemap: false, cssCodeSplit: false,
+      minify: 'esbuild', sourcemap: false, cssCodeSplit: false, rolldownOptions,
     },
   });
   const styles = await Promise.all(['packages/design-system/tokens.css', 'packages/design-system/studio/feedback.css',

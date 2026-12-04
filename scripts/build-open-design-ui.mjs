@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import tailwindcss from '@tailwindcss/vite';
+import { Features } from 'lightningcss';
 import { build as viteBuild } from 'vite';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -112,10 +113,13 @@ await viteBuild({
   configFile: false,
   publicDir: false,
   plugins: [tailwindcss()],
+  // Keep light-dark() native: Vite 8's Lightning CSS minifier would otherwise lower it into
+  // --lightningcss-* variables that ignore `color-scheme: inherit` (see studio/vite.config.ts).
+  css: { lightningcss: { exclude: Features.LightDark } },
   build: {
     outDir: packageDist,
     emptyOutDir: false,
-    rollupOptions: {
+    rolldownOptions: {
       input: path.join(source, 'styles.css'),
       output: { assetFileNames: '[name][extname]' },
     },
