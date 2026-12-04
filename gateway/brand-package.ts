@@ -134,6 +134,8 @@ export async function packageBrandKit(
 ) {
   const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
   const style = capture.sample.style;
+  // The spread sample used to overwrite `name: kit.name` in place; keep its position and value.
+  const { name: sampleName, ...sample } = capture.sample;
   const sourceDescription = capture.sourceKind === 'catalog'
     ? 'The full design system is preserved in [source/DESIGN.md](source/DESIGN.md) and [source/tokens.css](source/tokens.css), with upstream metadata and license notices in source/. The archived upstream manifest describes files in the upstream repository; only its canonical design, token and manifest files are included here. The fixed preview maps representative token roles and available system fonts, not every upstream component. Read the complete source design when applying the style.'
     : 'The screenshot in [website.png](website.png) is capture evidence. The logo is a raster observation when available. Font files retain source URLs in the data file; uncaptured fonts use system fallbacks.';
@@ -155,7 +157,7 @@ export async function packageBrandKit(
       schema: "openmotion.brand-kit@1",
       kind: "brand-kit",
       referenceScope: "style-only",
-      name: kit.name,
+      name: sampleName,
       source: capture.url,
       sourceKind: capture.sourceKind || 'website',
       catalogId: kit.catalogId,
@@ -163,7 +165,7 @@ export async function packageBrandKit(
       capturedAt: capture.capturedAt || kit.createdAt,
       updatedAt: kit.updatedAt,
       showcase: brandKitShowcase,
-      ...capture.sample,
+      ...sample,
       fonts: capture.fonts,
       warnings: capture.warnings,
       context: kit.context || { rules: [], files: [] },
