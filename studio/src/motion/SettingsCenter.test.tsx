@@ -19,7 +19,6 @@ import { SettingsCenter } from './SettingsCenter';
 import { resetAccountSummaryCacheForTest } from './AccountSettings';
 import { subscribeEntitlementModal } from './entitlementModalBus';
 import { RecoveryScreen } from '../components/RecoveryScreen';
-import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
