@@ -1,4 +1,6 @@
+import { afterAll } from "vitest";
 import { preloadAllLocales } from "./i18n/messages";
+import { getModelContext, isPolyfilledModelContext } from "./webmcp/types";
 
 if (typeof globalThis.CSS === "undefined") {
   (globalThis as Record<string, unknown>).CSS = {};
@@ -18,3 +20,14 @@ if (typeof globalThis.confirm !== "function") {
 // Preload all lazy per-locale dictionaries once per Vitest worker so existing
 // synchronous UI and i18n suites keep working without mocking dynamic imports.
 await preloadAllLocales();
+
+// Components that register agent tools load the real `@mcp-b/global` polyfill. Its in-page MCP
+// server dispatches a `toolchange` event on a timer after each tool change, so the last unmount in
+// a file can leave one queued. If it fires after happy-dom is torn down, `new Event()` resolves to
+// Node's Event and dispatchEvent throws; Vitest 5 reports that as an unhandled error. Close the
+// server Studio's loader installed while the DOM environment is still in place.
+afterAll(async () => {
+  if (typeof document === "undefined" || !isPolyfilledModelContext(getModelContext())) return;
+  const { cleanupWebModelContext } = await import("@mcp-b/global");
+  cleanupWebModelContext?.();
+});
