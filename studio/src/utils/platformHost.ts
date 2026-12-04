@@ -772,6 +772,15 @@ export function useDesktopUpdateState() {
   };
 }
 
+function isSafeExternalUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export async function openExternalUrl(url: string): Promise<void> {
   const bridge = getDesktopHostBridge();
   if (bridge && (await hasHostCapability(HOST_CAPABILITIES.WINDOW, '1.0.0', bridge))) {
@@ -782,6 +791,9 @@ export async function openExternalUrl(url: string): Promise<void> {
       // Fall through to standard browser open behavior.
     }
   }
+  // The desktop capability has its own allowlist (https, http, mailto). The browser
+  // fallback only knows how to open web links, so reject other schemes here.
+  if (!isSafeExternalUrl(url)) return;
   if (typeof window !== 'undefined' && typeof window.open === 'function') {
     window.open(url, '_blank', 'noopener,noreferrer');
   }
