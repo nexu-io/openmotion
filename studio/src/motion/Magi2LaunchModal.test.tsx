@@ -173,7 +173,7 @@ describe('Magi2LaunchModal logic & assets', () => {
 
   it('computes 12-hour rolling countdown with centiseconds', () => {
     expect(readMagi2CountdownParts(Date.parse('2026-11-21T18:00:00.250+08:00'), false)).toEqual([11, 59, 59, 75]);
-    expect(readMagi2CountdownParts(Date.parse('2026-12-05T00:00:00+08:00'), false)).toEqual([0, 0, 0, 0]);
+    expect(readMagi2CountdownParts(Date.parse('2026-12-12T00:00:00+08:00'), false)).toEqual([0, 0, 0, 0]);
   });
 
   it('routes CTA directly to Cloud Console /cloud/dashboard?billing=plan while preserving UTMs and stripping control keys', () => {
@@ -306,7 +306,7 @@ describe('Magi2LaunchModal runtime behavior', () => {
   });
 
   it('respects the Black Friday campaign window unless bf_modal_preview=1 is set', () => {
-    vi.setSystemTime(new Date('2026-12-06T12:00:00+08:00'));
+    vi.setSystemTime(new Date('2026-12-13T12:00:00+08:00'));
     mockAccountState.account = { state: 'signed-out' };
     renderWithI18n(<Magi2LaunchModal trackingPage="explore" />);
     expect(document.querySelector('[data-testid="magi2-launch-modal"]')).toBeNull();
