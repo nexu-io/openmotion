@@ -80,6 +80,12 @@ export interface RenderSubprocessEnvOptions {
   fontCacheDir?: string;
   captureFixUrl?: string;
   sourceEnv?: NodeJS.ProcessEnv;
+  /**
+   * Absolute executable of the worker-scoped shared browser (see `resolveSharedRenderBrowser`). Forwarded as
+   * `HYPERFRAMES_BROWSER_PATH` only when the worker env does not already name a browser, so the per-job
+   * ephemeral cache never triggers a fresh chrome-headless-shell download (#1179).
+   */
+  sharedBrowserPath?: string;
   extraSafeEnv?: {
     lang?: string;
     tz?: string;
@@ -133,6 +139,11 @@ export function buildRenderSubprocessEnv(options: RenderSubprocessEnvOptions): R
   const browserPath = nonEmpty(sourceEnv.HYPERFRAMES_BROWSER_PATH);
   if (browserPath) {
     env.HYPERFRAMES_BROWSER_PATH = browserPath;
+  } else {
+    const sharedBrowserPath = nonEmpty(options.sharedBrowserPath);
+    if (sharedBrowserPath) {
+      env.HYPERFRAMES_BROWSER_PATH = sharedBrowserPath;
+    }
   }
 
   const headlessShellPath = nonEmpty(sourceEnv.PRODUCER_HEADLESS_SHELL_PATH);

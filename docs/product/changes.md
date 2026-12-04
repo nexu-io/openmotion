@@ -1,5 +1,10 @@
 # 公开变更记录
 
+## 2026-11-30 · Share one Chrome across render worker jobs
+
+- Render workers started from source without `HYPERFRAMES_BROWSER_PATH` now resolve the managed `chrome-headless-shell` once per worker process — from the worker's own `~/.cache/hyperframes` cache, downloading it only if it is missing — and pass that absolute executable path into each job's stripped, ephemeral render environment. Previously every export job received an empty per-job cache and re-downloaded about 200 MB, which added minutes per render and stalled or failed outright when the download host was slow or unreachable (#1179).
+- An explicitly configured `HYPERFRAMES_BROWSER_PATH` / `PRODUCER_HEADLESS_SHELL_PATH` keeps taking precedence, so the Docker image and existing deployments are unaffected. If the one-time provisioning fails, the worker logs a warning and render jobs keep hyperframes' own per-job browser resolution.
+
 ## 2026-11-25 · Keep hosted project file reads current
 
 - A second Studio can read the latest saved source through a private, revalidated API response even when the filename has a cacheable asset extension.

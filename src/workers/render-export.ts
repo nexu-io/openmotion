@@ -59,6 +59,12 @@ import {
   injectStudioRenderParityIntoHydratedDir,
 } from './render-env.ts';
 import {
+  awaitWithAbortSignal,
+  resolveSharedRenderBrowser,
+  type SharedRenderBrowser,
+  type SharedRenderBrowserOptions,
+} from './render-browser.ts';
+import {
   processBakeCatalogFilmstripsJob,
   type BakeCatalogFilmstripsDeps,
 } from './catalog-filmstrip-bake.ts';
@@ -230,6 +236,8 @@ export interface RenderExportDeps {
     projectDir: string,
     compositionPath: string,
   ) => Promise<ExportExpectation>;
+  /** Worker-scoped browser resolution; injectable so lifecycle tests never spawn `hyperframes browser ensure`. */
+  readonly resolveBrowserFn?: (options: SharedRenderBrowserOptions) => Promise<SharedRenderBrowser>;
   readonly renderThumbnailFn?: (params: {
     projectDir: string;
     compositionPath: string;
@@ -993,6 +1001,24 @@ async function verifyContainerHeader(filePath: string, format: string): Promise<
 }
 
 /**
+ * Resolve the worker-scoped shared browser for one job (see `render-browser.ts`). The resolution is shared by
+ * every job of the worker and keeps running when this job is cancelled; only this job stops waiting, with the
+ * cancellation reason the job's own error handling already recognises.
+ */
+async function resolveBrowserForJob(
+  deps: RenderExportDeps,
+  options: SharedRenderBrowserOptions,
+  signal?: AbortSignal,
+): Promise<SharedRenderBrowser> {
+  const resolution = (deps.resolveBrowserFn ?? resolveSharedRenderBrowser)(options);
+  // A late failure of the shared resolution must not surface as an unhandled rejection in the worker.
+  void resolution.catch(() => {});
+  const sharedBrowser = signal ? await awaitWithAbortSignal(resolution, signal) : await resolution;
+  signal?.throwIfAborted();
+  return sharedBrowser;
+}
+
+/**
  * Execute an `export_render` job on `worker-render` (`attempts: 1`):
  * 1. Acquire fencing `claim_token` on `jobs` (`state = 'queued' -> 'running'`).
  * 2. Subscribe to `om:cancel:{jobId}` for immediate subprocess tree termination.
@@ -1263,10 +1289,20 @@ export async function processExportRenderJob(
     failureCode = 'EXPORT_RENDER_FAILED';
     await checkpointStage('rendering', 15);
 
+    // The ephemeral HOME below is empty on every job, so hyperframes would re-download its managed browser
+    // each time. Hand it the worker-scoped shared browser path instead (#1179); the env stays stripped. A
+    // cancelled job stops waiting immediately while the shared resolution continues for the other jobs.
+    const sharedBrowser = await resolveBrowserForJob(
+      deps,
+      { runtimeRoot, sourceEnv: deps.sourceEnv, logger: deps.logger },
+      abortController.signal,
+    );
+
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
       ephemeralTmpDir,
       sourceEnv: deps.sourceEnv,
+      sharedBrowserPath: sharedBrowser.executablePath,
     });
     assertRenderSubprocessEnvClean(renderEnv);
 
@@ -1749,10 +1785,12 @@ export async function processRenderThumbnailJob(
       onlyReferencedMedia: true,
     });
 
+    const sharedBrowser = await resolveBrowserForJob(deps, { runtimeRoot, sourceEnv: deps.sourceEnv, logger: deps.logger });
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
       ephemeralTmpDir,
       sourceEnv: deps.sourceEnv,
+      sharedBrowserPath: sharedBrowser.executablePath,
     });
     assertRenderSubprocessEnvClean(renderEnv);
 
