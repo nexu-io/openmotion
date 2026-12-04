@@ -7,6 +7,9 @@ import surreal3dPosterHd from './model-hubs/gpt-image-2-6/surreal-3d-poster.avif
 
 declare const __STUDIO_PREVIEW_BASE__: string;
 declare const __MODEL_HUB_PREVIEW_HASHES__: Record<string, string>;
+// Read the define once: Vite 8 (Oxc) inlines the whole hash table at every reference, and Rolldown
+// does not drop the unused entries, so each direct lookup would embed another full copy.
+const modelHubPreviewHashes: Record<string, string> = __MODEL_HUB_PREVIEW_HASHES__;
 
 const hubPosterUrl = (hash: string | undefined): string =>
   hash ? `${__STUDIO_PREVIEW_BASE__}${hash}.webp` : '';
@@ -22,25 +25,25 @@ export const BLACK_FRIDAY_CORRIDOR_ARTWORKS: readonly string[] = [
   gptHeroHd,
   seedanceHeroHd,
   glassSculptureHd,
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-1.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-1.webp']),
   lightShadowProductHd,
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-2.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-2.webp']),
   surreal3dPosterHd,
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-3.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-3.webp']),
   retroPrintPosterHd,
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-6.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-2.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-7.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-3.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-10.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-4.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-14.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-5.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-17.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-8.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-20.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-11.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-22.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-gi-15.webp']),
-  hubPosterUrl(__MODEL_HUB_PREVIEW_HASHES__['hub-sd-23.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-6.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-2.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-7.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-3.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-10.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-4.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-14.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-5.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-17.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-8.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-20.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-11.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-22.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-gi-15.webp']),
+  hubPosterUrl(modelHubPreviewHashes['hub-sd-23.webp']),
 ].filter(Boolean);
