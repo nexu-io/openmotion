@@ -368,6 +368,10 @@ it.each(['deleted project', 'empty session'])('keeps the project drawer reachabl
 });
 
 it('shows the brand while opening and exposes failures instead of leaving the splash stuck', async () => {
+  // `fail` rejects the newest request, which has to be the route's project lookup. Pin the native
+  // runtime that earlier tests happened to cache; with an empty cache the route first probes the
+  // cloud config, so `fail` rejected that probe and the lookup after it kept the splash open.
+  setCachedCloudDisklessMode(false);
   let fail!: (error: Error) => void;
   vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((_resolve, reject) => { fail = reject; })));
   history.replaceState(null, '', '/?project=project');
