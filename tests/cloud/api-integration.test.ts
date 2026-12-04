@@ -5098,3 +5098,48 @@ describe('Cloud API Entrypoint — OpenDesign Console URL', () => {
     assert.ok(afterRedoListing.files.includes(expectedPath));
   });
 });
+describe('Cloud API Entrypoint — Product route request body limits', () => {
+  it('rejects oversized JSON bodies on asset and model mutation routes with 413', async () => {
+    const { app, config } = createApiFixture({ config: { AUTH_MODE: 'dev' } });
+    for (const path of ['/motion-api/models/generate', '/motion-api/assets/uploads/tickets']) {
+      const response = await app.request(path, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.DEV_PAT}`,
+          'Content-Type': 'application/json',
+          'Content-Length': String(3 * 1024 * 1024),
+        },
+        body: '{}',
+      });
+      assert.equal(response.status, 413, `${path} should reject an oversized body`);
+      const body = await response.json() as { code?: string };
+      assert.equal(body.code, 'INVALID_ARGUMENT');
+    }
+  });
+});describe('Cloud API Entrypoint — Product body limit scoping', () => {
+  it('caps product JSON routes without capping the archive import limit', async () => {
+    const { app, config } = createApiFixture({ config: { AUTH_MODE: 'dev' } });
+    const headers = {
+      Authorization: `Bearer ${config.DEV_PAT}`,
+      'Content-Type': 'application/json',
+    };
+
+    const product = await app.request('/motion-api/projects', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Length': String(3 * 1024 * 1024) },
+      body: '{}',
+    });
+    assert.equal(product.status, 413);
+
+    const archive = await app.request('/motion-api/project-archives/import', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.DEV_PAT}`,
+        'Content-Type': 'application/zip',
+        'Content-Length': String(3 * 1024 * 1024),
+      },
+      body: 'x'.repeat(3 * 1024 * 1024),
+    });
+    assert.notEqual(archive.status, 413);
+  });
+});

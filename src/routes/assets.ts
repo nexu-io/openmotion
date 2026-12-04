@@ -5,6 +5,7 @@ import { hasMinRole, hasScope, type AuthContext, type PatScope } from '../contra
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { AssetModality, UploadTicketPurpose } from '../db/schema/blobs-assets.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import { jsonBodyLimit } from './body-limits.ts';
 
 export interface AssetRoutesDeps {
   readonly assetService: AssetLibraryService;
@@ -52,6 +53,8 @@ async function readJsonBody(c: Context): Promise<Record<string, unknown>> {
 export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   const app = new Hono();
   const { assetService } = deps;
+
+  app.use('*', jsonBodyLimit());
 
   app.onError((error, c) => {
     if (isCloudError(error)) {

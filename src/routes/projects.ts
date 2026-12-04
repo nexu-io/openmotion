@@ -18,6 +18,7 @@ import type { WorkRoundsService } from '../services/work-rounds-service.ts';
 import type { WorkspaceService } from '../services/workspace-service.ts';
 import { assertAuthAccess } from '../studio/context.ts';
 import { infoInMemory } from '../studio/engine/inspect.ts';
+import { jsonBodyLimit } from './body-limits.ts';
 
 export interface ProductRouteVariables {
   auth: AuthContext;
@@ -91,6 +92,12 @@ const WRITE_REQ = { scope: 'projects:write', minRole: 'editor' } as const;
 
 export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
+
+  // This router is mounted at "/", so limit only its own prefixes. A bare app.use("*")
+  // would be copied into the parent app and cap the archive import and Studio routes too.
+  app.use('/motion-api/projects/*', jsonBodyLimit());
+  app.use('/motion-api/project/*', jsonBodyLimit());
+  app.use('/motion-api/preview/*', jsonBodyLimit());
   app.onError((err, c) => handleError(c, err));
 
   // GET /motion-api/projects — List workspace projects & sessions.
