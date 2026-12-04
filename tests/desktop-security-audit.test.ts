@@ -1396,7 +1396,10 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
     assertRejectedOutOfBounds('component URL outside domain scope', 9, badComponentUrlPayload, '.url');
   });
 
-  it('blocks symlink escape outside homeDir inside atom.config as defense-in-depth', async () => {
+  it('blocks symlink escape outside homeDir inside atom.config as defense-in-depth', {
+    // Creating symlinks on Windows requires Developer Mode or elevation; CI covers this on Linux.
+    skip: process.platform === 'win32' ? 'symlink creation requires privileges on Windows' : false,
+  }, async () => {
     const dataDir = makeTempDir('audit-s2-symlink-data-');
     const homeDir = makeTempDir('audit-s2-symlink-home-');
     const outsideDir = makeTempDir('audit-s2-symlink-outside-');
