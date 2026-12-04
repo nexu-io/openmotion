@@ -763,12 +763,14 @@ export class AssetLibraryService {
 
     const [uploadUrl, licenseUploadUrl] = await Promise.all([
       this.storage.presignPut(s3StagingKey, {
+        workspaceId: ctx.workspaceId,
         contentType: mimeType,
         contentLength: input.sizeBytes,
         expiresInSec: this.presignPutTtlSec,
       }),
       licenseS3StagingKey && licenseMaxBytes !== null
         ? this.storage.presignPut(licenseS3StagingKey, {
+            workspaceId: ctx.workspaceId,
             contentType: 'text/plain; charset=utf-8',
             contentLength: licenseMaxBytes,
             expiresInSec: this.presignPutTtlSec,

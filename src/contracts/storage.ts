@@ -93,6 +93,8 @@ export interface PresignGetOptions {
 }
 
 export interface PresignPutOptions {
+  /** Tenant that owns the key; enforced by `assertTenantScopedKey` before signing. */
+  workspaceId: string;
   contentType: string;
   contentLength?: number;
   expiresInSec?: number;

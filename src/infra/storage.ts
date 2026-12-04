@@ -594,6 +594,7 @@ export class StorageService implements StoragePort {
   }
 
   async presignPut(key: string, options: PresignPutOptions): Promise<string> {
+    assertTenantScopedKey(options.workspaceId, key);
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
