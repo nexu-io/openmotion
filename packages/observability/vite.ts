@@ -44,6 +44,21 @@ export function buildDebugIdFooter(debugId: string): string {
 }
 
 /**
+ * Valid sourcemap without mappings, in the shape Rollup emitted for chunks that
+ * have no mappable source (for example generated locale dictionaries).
+ */
+export function buildEmptySourceMap(chunkFileName: string): string {
+  return JSON.stringify({
+    version: 3,
+    file: path.posix.basename(chunkFileName),
+    sources: [],
+    sourcesContent: [],
+    names: [],
+    mappings: '',
+  });
+}
+
+/**
  * Computes Vite `build.sourcemap` from `STUDIO_SOURCEMAP` and `SENTRY_DEBUG_IDS`:
  * - `SENTRY_DEBUG_IDS=true` forces `'hidden'` so Debug IDs and private `.map` files are always emitted.
  * - `STUDIO_SOURCEMAP=hidden` emits hidden sourcemaps without `//# sourceMappingURL=`.
@@ -99,11 +114,26 @@ export function createSentryVitePlugins(
       name: 'openmotion-observability-debug-ids',
       apply: 'build',
       enforce: 'post',
+      // Rolldown (Vite 8) attaches no sourcemap to a chunk without rendered code from a
+      // non-virtual module: its runtime chunk, chunks built only from `\0` virtual modules
+      // (the openmotion-i18n locales), re-export facade chunks and chunks whose code was
+      // tree-shaken away. Emit an empty map for them so every JS chunk keeps a `.js.map`
+      // and a Debug ID, as it did with Rollup.
+      generateBundle(outputOptions, bundle) {
+        if (!outputOptions.sourcemap) return;
+        for (const item of Object.values(bundle)) {
+          if (item.type !== 'chunk' || !item.fileName.endsWith('.js') || item.map) continue;
+          const mapFileName = `${item.fileName}.map`;
+          if (mapFileName in bundle) continue;
+          this.emitFile({ type: 'asset', fileName: mapFileName, source: buildEmptySourceMap(item.fileName) });
+        }
+      },
       async writeBundle(outputOptions, bundle) {
         const outDir =
           outputOptions.dir ?? (outputOptions.file ? path.dirname(outputOptions.file) : undefined);
         if (!outDir) return;
 
+        const skipped: string[] = [];
         for (const item of Object.values(bundle)) {
           if (item.type !== 'chunk' || !item.fileName.endsWith('.js')) continue;
 
@@ -118,6 +148,7 @@ export function createSentryVitePlugins(
               readFile(mapPath, 'utf8'),
             ]);
           } catch {
+            skipped.push(item.fileName);
             continue;
           }
 
@@ -125,6 +156,7 @@ export function createSentryVitePlugins(
           try {
             parsedMap = JSON.parse(mapText) as Record<string, unknown>;
           } catch {
+            skipped.push(item.fileName);
             continue;
           }
 
@@ -142,6 +174,9 @@ export function createSentryVitePlugins(
             writeFile(mapPath, JSON.stringify(parsedMap), 'utf8'),
             nextJsCode === jsCode ? Promise.resolve() : writeFile(jsPath, nextJsCode, 'utf8'),
           ]);
+        }
+        if (skipped.length > 0) {
+          this.warn(`Debug IDs were not injected into ${skipped.length} JS chunk(s) without a readable sourcemap: ${skipped.join(', ')}`);
         }
       },
     },

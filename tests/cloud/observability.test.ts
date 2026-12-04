@@ -347,6 +347,45 @@ describe('@openmotion/observability Vite sourcemap & zero-dependency Debug ID pl
     assert.ok(updatedCode.includes('_sentryDebugIds'));
     assert.ok(!updatedCode.includes('sourceMappingURL='));
   });
+
+  it('emits an empty sourcemap for JS chunks the bundler left without one, so they still get Debug IDs', async (t) => {
+    type Bundle = Record<string, Record<string, unknown>>;
+    const plugin = createSentryVitePlugins({ SENTRY_DEBUG_IDS: 'true' })[0] as unknown as {
+      generateBundle: (this: { emitFile: (file: Record<string, unknown>) => void }, options: { sourcemap?: unknown }, bundle: Bundle) => void;
+      writeBundle: (options: { dir?: string }, bundle: Bundle) => Promise<void>;
+    };
+    const chunk = (fileName: string, code: string, map: unknown): Record<string, unknown> => ({ type: 'chunk', fileName, code, map });
+    const bundle: Bundle = {
+      // Rolldown leaves `map` null for its runtime chunk, `\0` virtual-module chunks and re-export facades.
+      'editor-assets/locale-de-abc.js': chunk('editor-assets/locale-de-abc.js', 'var e={};export{e as default};', null),
+      'editor-assets/app-abc.js': chunk('editor-assets/app-abc.js', 'console.log(1);', { version: 3, sources: ['src/app.ts'], mappings: 'AAAA' }),
+      'editor-assets/app-abc.js.map': { type: 'asset', fileName: 'editor-assets/app-abc.js.map', source: '{}' },
+      'editor-assets/main-abc.css': { type: 'asset', fileName: 'editor-assets/main-abc.css', source: 'a{}' },
+    };
+    const emitted: Record<string, unknown>[] = [];
+    const context = { emitFile: (file: Record<string, unknown>) => { emitted.push(file); } };
+
+    plugin.generateBundle.call(context, { sourcemap: false }, bundle);
+    assert.equal(emitted.length, 0, 'builds without sourcemaps emit nothing');
+
+    plugin.generateBundle.call(context, { sourcemap: 'hidden' }, bundle);
+    assert.deepEqual(emitted.map(file => [file.type, file.fileName]), [['asset', 'editor-assets/locale-de-abc.js.map']]);
+    assert.deepEqual(JSON.parse(String(emitted[0].source)), {
+      version: 3, file: 'locale-de-abc.js', sources: [], sourcesContent: [], names: [], mappings: '',
+    });
+
+    const outDir = await mkdtemp(path.join(tmpdir(), 'om-obs-vite-'));
+    t.after(() => rm(outDir, { recursive: true, force: true }));
+    await mkdir(path.join(outDir, 'editor-assets'), { recursive: true });
+    const jsPath = path.join(outDir, 'editor-assets/locale-de-abc.js');
+    await writeFile(jsPath, 'var e={};export{e as default};', 'utf8');
+    await writeFile(`${jsPath}.map`, String(emitted[0].source), 'utf8');
+    await plugin.writeBundle({ dir: outDir }, { 'editor-assets/locale-de-abc.js': bundle['editor-assets/locale-de-abc.js'] });
+
+    const map = JSON.parse(await readFile(`${jsPath}.map`, 'utf8')) as { debugId?: string };
+    assert.match(map.debugId ?? '', /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.ok((await readFile(jsPath, 'utf8')).endsWith(`//# debugId=${map.debugId}\n`));
+  });
 });
 
 describe('Cloud infra config & API runtime injection + production sourcemap guard', () => {
