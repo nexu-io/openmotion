@@ -565,6 +565,8 @@ class MockStorage implements StoragePort {
 }
 
 function createStudioTestEnv(options?: {
+  lambdaProjects?: ReadonlySet<string>;
+  onLambdaQueued?: () => void;
   renderProgressKeepaliveMs?: number;
   programmatic?: boolean;
   fontCatalog?: Parameters<typeof createDisklessStudioApp>[0]['fontCatalog'];
@@ -603,6 +605,8 @@ function createStudioTestEnv(options?: {
   };
   const enqueued: Array<{ queue: string; name: string; payload: unknown }> = [];
   const queues: StudioQueuesPort = {
+    lambdaProjects: options?.lambdaProjects,
+    onLambdaQueued: options?.onLambdaQueued,
     enqueueMediaIngest: async (name, payload) => { enqueued.push({ queue: 'media-ingest', name, payload }); return { id: 'q1' }; },
     enqueueRenderExport: async (name, payload) => { enqueued.push({ queue: 'render-export', name, payload }); return { id: 'q2' }; },
   };
@@ -1797,6 +1801,27 @@ describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSA
     );
     assert.equal(rbOk.status, 200);
     assert.equal(((await rbOk.json()) as { restored: boolean }).restored, true);
+  });
+
+  it('persists a canary export before waking Lambda and preserves the existing job ID on replay', async () => {
+    const projects = new Set<string>();
+    let wakes = 0;
+    const env = createStudioTestEnv({ lambdaProjects: projects, onLambdaQueued: () => { wakes++; } });
+    const { projectId } = await env.workspace.createProject(env.auth, { title: 'Canary render' });
+    projects.add(projectId);
+    const render = () => env.studioApp.request(`/api/projects/${projectId}/render`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format: 'mp4', requestId: 'lambda-canary', telemetryOptOut: true }),
+    });
+    const response = await render();
+    assert.equal(response.status, 200);
+    const { jobId } = await response.json() as { jobId: string };
+    const row = env.pgClient.rows('jobs').find(job => job.id === jobId);
+    assert.equal(row?.state, 'queued');
+    assert.equal((row?.input_payload as Record<string, unknown>).lambdaDispatchPending, true);
+    assert.equal(((await (await render()).json()) as { jobId: string }).jobId, jobId);
+    assert.equal(wakes, 1);
+    assert.equal(env.enqueued.filter(job => job.name === 'export_render').length, 0);
   });
 
   it('handles /thumbnail (?cached=1 -> 204 miss, 302 hit), /remove-background (501), /environment/ffmpeg (Redis), and product routes', async () => {

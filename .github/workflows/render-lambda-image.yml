@@ -1,0 +1,62 @@
+name: OpenMotion test render Lambda image
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: openmotion-test-render-lambda-image
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'nexu-io/openmotion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-1
+      IMAGE_REPOSITORY: refly-test-openmotion-render
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          ref: ${{ github.sha }}
+      - name: Require successful main CI for this commit
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push" \
+            | jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success")'
+      - name: Build and verify Lambda entrypoint
+        run: |
+          docker buildx build --load --provenance=false --sbom=false --platform linux/amd64 --target worker-render-lambda -f deploy/Dockerfile -t "render:$GITHUB_SHA" .
+          docker run --rm --entrypoint node "render:$GITHUB_SHA" --input-type=module -e "import {handler} from './handler.mjs'; if (typeof handler !== 'function') process.exit(1)"
+          docker run --rm --entrypoint node "render:$GITHUB_SHA" -e "require('/var/runtime/rapid-client.node')"
+      - name: Verify one invocation on the built image
+        run: |
+          docker run -d --name render-smoke-redis -p 127.0.0.1::6379 redis:7-alpine
+          docker run --rm --network host --read-only --tmpfs /tmp:exec,size=1g \
+            -e "LOCAL_TEST_REDIS=redis://$(docker port render-smoke-redis 6379)" \
+            -i --entrypoint node "render:$GITHUB_SHA" --input-type=module < tests/render-lambda-runtime-smoke.mjs
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.OPENMOTION_RENDER_IMAGE_PUBLISH_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Publish immutable image and record digest
+        run: |
+          set -euo pipefail
+          registry="$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login "$registry" -u AWS --password-stdin
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          if ! aws ecr describe-images --repository-name "$IMAGE_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" >/dev/null; then
+            docker tag "render:$GITHUB_SHA" "$registry/$IMAGE_REPOSITORY:$GITHUB_SHA"
+            docker push "$registry/$IMAGE_REPOSITORY:$GITHUB_SHA"
+          fi
+          media_type=$(aws ecr describe-images --repository-name "$IMAGE_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageManifestMediaType' --output text)
+          case "$media_type" in
+            application/vnd.docker.distribution.manifest.v2+json|application/vnd.oci.image.manifest.v1+json) ;;
+            *) echo "Unexpected Lambda image manifest: $media_type" >&2; exit 1 ;;
+          esac
+          digest=$(aws ecr describe-images --repository-name "$IMAGE_REPOSITORY" --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
+          echo "Source $GITHUB_SHA, run $GITHUB_RUN_ID, image $registry/$IMAGE_REPOSITORY@$digest" >> "$GITHUB_STEP_SUMMARY"

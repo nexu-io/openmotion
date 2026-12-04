@@ -1,3 +1,4 @@
+import { LAMBDA_RENDER_QUEUE, routesToLambda } from './render-lambda-queue.ts';
 import { Queue, QueueEvents, type JobsOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
 import {
@@ -174,7 +175,12 @@ export class QueueService {
   private readonly redisUrl: string;
   private readonly connection: Redis;
 
-  constructor(redisUrl: string) {
+  readonly lambdaRender?: Queue;
+  readonly lambdaProjects?: ReadonlySet<string>;
+  onLambdaQueued?: (exportJobId?: string) => void;
+
+  constructor(redisUrl: string, lambdaProjects?: string, enableLambdaQueue = false) {
+    this.lambdaProjects = new Set(lambdaProjects?.split(',').map(id => id.trim()).filter(Boolean));
     this.redisUrl = redisUrl;
     this.connection = createRedisClient(redisUrl, 'bullmq');
 
@@ -190,6 +196,11 @@ export class QueueService {
       connection: this.connection,
       defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.renderExport],
     });
+    if (enableLambdaQueue) {
+      this.lambdaRender = new Queue(LAMBDA_RENDER_QUEUE, {
+        connection: this.connection, defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.renderExport],
+      });
+    }
     this.blobGc = new Queue(QUEUE_NAMES.blobGc, {
       connection: this.connection,
       defaultJobOptions: QUEUE_DEFAULT_JOB_OPTIONS[QUEUE_NAMES.blobGc],
@@ -303,10 +314,11 @@ export class QueueService {
     const defaultPriority =
       name === 'export_render' ? 1 : name === 'render_thumbnail' ? 5 : 10;
     const jobId = options?.jobId ?? defaultJobId;
+    const queue = this.lambdaRender && this.lambdaProjects && routesToLambda(this.lambdaProjects, validated) ? this.lambdaRender : this.renderExport;
     // Allow explicit re-enqueue after a completed/failed catalog filmstrip job expires cooldown,
     // while preserving active/waiting deduplication.
     if (name === 'bake_catalog_filmstrips') {
-      const existing = await this.renderExport.getJob(jobId).catch(() => undefined);
+      const existing = await queue.getJob(jobId).catch(() => undefined);
       if (existing) {
         const state = await existing.getState().catch(() => null);
         if (state === 'completed' || state === 'failed') {
@@ -314,12 +326,14 @@ export class QueueService {
         }
       }
     }
-    return this.renderExport.add(name, validated, {
+    const job = await queue.add(name, validated, {
       priority: defaultPriority,
       ...options,
       jobId,
       attempts: 1,
     });
+    if (queue === this.lambdaRender) this.onLambdaQueued?.();
+    return job;
   }
 
   async enqueueBlobGc<K extends BlobGcJobName>(
@@ -379,6 +393,7 @@ export class QueueService {
       this.mediaIngest.close(),
       this.mediaGenerate.close(),
       this.renderExport.close(),
+      this.lambdaRender?.close(),
       this.blobGc.close(),
     ]);
     await this.connection.quit();
