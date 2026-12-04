@@ -3,7 +3,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+// TypeScript 7.0 ships no compiler API, so source parsing uses TypeScript 5 through the
+// `typescript-5` npm alias. Import `typescript` again and drop the alias once TypeScript 7.1
+// provides the programmatic API.
+import ts from 'typescript-5';
 import { isMain } from '../shared/entry.ts';
 import {
   RESERVED_BACKEND_PREFIXES,

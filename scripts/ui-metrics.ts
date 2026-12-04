@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import postcss from 'postcss';
-import ts from 'typescript';
+// TypeScript 7.0 ships no compiler API, so source parsing uses TypeScript 5 through the
+// `typescript-5` npm alias. Import `typescript` again and drop the alias once TypeScript 7.1
+// provides the programmatic API.
+import ts from 'typescript-5';
 import { extractClassCandidates } from '../studio/src/styles/classCandidates.ts';
 import { nativeControl } from './check-component-imports.ts';
 import { classifyStyle, styleFamily, styleRules } from './ui-style-metrics.ts';

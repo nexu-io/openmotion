@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { posix, sep } from 'node:path';
-import ts from 'typescript';
+// TypeScript 7.0 ships no compiler API, so source parsing uses TypeScript 5 through the
+// `typescript-5` npm alias. Import `typescript` again and drop the alias once TypeScript 7.1
+// provides the programmatic API.
+import ts from 'typescript-5';
 
 const root = new URL('../', import.meta.url);
 const designSystem = 'packages/design-system/';

@@ -1,6 +1,9 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
-import ts from "typescript";
+// TypeScript 7.0 ships no compiler API, so source parsing uses TypeScript 5 through the
+// `typescript-5` npm alias. Import `typescript` again and drop the alias once TypeScript 7.1
+// provides the programmatic API.
+import ts from "typescript-5";
 import { describe, expect, it } from "vitest";
 import { escapeRegex } from "./utils/regex";
 import { getHistoryShortcutLabel } from "./utils/historyShortcuts";
