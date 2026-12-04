@@ -279,6 +279,10 @@ describe("TopologyLens", () => {
 
   it("cleans its timer and iframe listener on unmount", () => {
     mount();
+    // Vitest 5 forwards fake timers to the happy-dom window, so the animation frame
+    // happy-dom schedules when the iframe connects is now counted as well. Run it
+    // first so the counts below only include the lens's own timers.
+    act(() => vi.advanceTimersToNextFrame());
     const removeListener = vi.spyOn(iframe!, "removeEventListener");
     begin();
     expect(vi.getTimerCount()).toBe(1);
