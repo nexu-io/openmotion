@@ -1,7 +1,7 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
-import viteConfig from './vite.config';
-import { openmotionI18nPlugin } from './vite-i18n-plugin';
+import viteConfig from './vite.config.ts';
+import { openmotionI18nPlugin } from './vite-i18n-plugin.ts';
 
 // Unit/DOM tests need the production aliases and defines, but not CSS generation
 // or React Fast Refresh. Vite's automatic JSX transform still compiles the same JSX.

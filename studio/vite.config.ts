@@ -60,7 +60,7 @@ export default defineConfig({
     // the color-scheme declarations it processed. Dockview pins color-scheme: dark on .dv-shell and
     // dock.css resets it with `inherit`, but the generated variables do not follow `inherit`, so the
     // light theme would render dock panels with dark values. Keep light-dark() native by excluding
-    // that lowering; whether to raise the browser floor (cssTarget) is decided separately in pilot B4.
+    // that lowering; whether to raise the browser floor (cssTarget) is decided separately.
     // scripts/check-built-css.mjs checks the built CSS for this.
     lightningcss: { exclude: Features.LightDark },
   },

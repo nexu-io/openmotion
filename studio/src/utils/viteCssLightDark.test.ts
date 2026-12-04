@@ -18,7 +18,7 @@ const configs = [
 describe("Vite CSS minification keeps light-dark() native", () => {
   it.each(configs)("%s excludes Lightning CSS light-dark() lowering", (file) => {
     const config = readFileSync(resolve(import.meta.dirname, "../../..", file), "utf8");
-    expect(config).toMatch(/^import \{ Features \} from 'lightningcss';$/m);
+    expect(config).toMatch(/^import \{ Features \} from ['"]lightningcss['"];?$/m);
     expect(config).toMatch(/\bcss:\s*\{[\s\S]*?\blightningcss:\s*\{\s*exclude:\s*Features\.LightDark\s*\}/);
   });
 });
