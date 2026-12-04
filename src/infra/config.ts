@@ -141,6 +141,11 @@ const rawConfigSchema = z.object({
   // Cloud web analytics (Tracert spmA injected into Studio HTML at runtime; empty = disabled)
   OPENMOTION_TRACERT_SPM_A: optionalNonEmptyString,
   OPENMOTION_TRACERT_ENDPOINT: optionalNonEmptyString,
+
+  // Local embedded CLI Agent bridge (opt-in for local dev only; strictly disabled in production)
+  LOCAL_AGENT_BRIDGE_ENABLED: booleanEnv.default(false),
+  LOCAL_AGENT_DEFAULT_PROVIDER: z.enum(['claude', 'codex']).default('claude'),
+  LOCAL_AGENT_TURN_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(1_800_000).default(600_000),
 });
 
 export type AppConfig = Omit<z.infer<typeof rawConfigSchema>, 'OPENDESIGN_CONSOLE_URL'> & {
@@ -167,6 +172,13 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (config.NODE_ENV === 'production' && config.AUTH_MODE === 'dev' && !config.ALLOW_INSECURE_DEV_AUTH) {
     throw new Error(
       'INSECURE_CONFIG: Refusing startup with NODE_ENV=production and AUTH_MODE=dev. Set AUTH_MODE=oidc, or explicitly set ALLOW_INSECURE_DEV_AUTH=true only for non-production sandboxes.',
+    );
+  }
+
+  // Hard production safety latch: never allow host CLI execution bridge in production.
+  if (config.NODE_ENV === 'production' && config.LOCAL_AGENT_BRIDGE_ENABLED) {
+    throw new Error(
+      'INSECURE_CONFIG: Refusing startup with NODE_ENV=production and LOCAL_AGENT_BRIDGE_ENABLED=true. The local CLI agent bridge is restricted to local development hosts.',
     );
   }
 

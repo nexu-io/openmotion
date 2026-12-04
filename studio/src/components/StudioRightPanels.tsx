@@ -33,6 +33,7 @@ import { useApplyColorGradingScope } from "../hooks/useApplyColorGradingScope";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 
 const SelectedPropertyPanel = lazyWithChunkReload(() => import("./editor/PropertyPanel").then(m => ({ default: m.PropertyPanel })));
+const AgentSidebarPanel = lazyWithChunkReload(() => import("./agent/AgentSidebarPanel").then(m => ({ default: m.AgentSidebarPanel })));
 const SlideshowPanel = lazyWithChunkReload(() => import("./panels/SlideshowPanel").then(m => ({ default: m.SlideshowPanel })));
 const VariablesPanel = lazyWithChunkReload(() => import("./panels/VariablesPanel").then(m => ({ default: m.VariablesPanel })));
 const MotionBlurPanel = lazyWithChunkReload(() => import("./panels/MotionBlurPanel").then(m => ({ default: m.MotionBlurPanel })));
@@ -311,6 +312,31 @@ export const StudioRightPanels = memo(function StudioRightPanels({
       )}
       <Dock.Panel id="design">
         <div className="motion-inspector-surface h-full min-h-0">{designBody}</div>
+      </Dock.Panel>
+      <Dock.Panel id="agent">
+        <div className="motion-inspector-surface h-full min-h-0">
+          <AgentSidebarPanel
+            projectId={projectId}
+            compositionPath={activeCompPath}
+            selectedElementIds={
+              domEditGroupSelections.length > 0
+                ? domEditGroupSelections.map((el) => el.id).filter((id): id is string => Boolean(id))
+                : domEditSelection?.id
+                  ? [domEditSelection.id]
+                  : undefined
+            }
+            selectedSummary={
+              domEditSelection
+                ? `${domEditSelection.label || domEditSelection.tagName}${domEditSelection.id ? ` (#${domEditSelection.id})` : ''}`
+                : undefined
+            }
+            onRefreshProject={() => {
+              void refreshFileTree();
+              reloadPreview();
+            }}
+            showToast={showToast}
+          />
+        </div>
       </Dock.Panel>
       <Dock.Panel id="layers">
         <div className="motion-inspector-surface h-full min-h-0"><LayersPanel /></div>

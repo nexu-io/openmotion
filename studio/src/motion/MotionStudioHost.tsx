@@ -15,6 +15,8 @@ import { MotionHistoryProvider, useMotionHistoryOperation } from './MotionHistor
 import { MediaGatewayProvider } from './MediaGatewayContext';
 import { usePlayerStore } from '../player/store/playerStore';
 import { workspacePresentation } from '../../../shared/workspace-url';
+import { isVideoStudioOnlyMode } from '../../../shared/product-profile';
+import { EditorAgentToggleButton } from '../components/agent/EditorAgentToggleButton';
 import { WorkspaceProject } from './WorkspaceProject';
 import { ProjectAgentAction } from './ProjectAgentAction';
 import { WorkspaceSaveStatus } from './WorkspaceSaveStatus';
@@ -126,6 +128,10 @@ function WorkspaceHeaderActions() {
   return <>{chrome?.projectNavigation}<WorkspaceSaveStatus /></>;
 }
 
+function MotionProjectHeaderAction() {
+  return isVideoStudioOnlyMode() ? <EditorAgentToggleButton /> : <ProjectAgentAction />;
+}
+
 const host: StudioHost = {
   mvpEditor: true,
   headerActions: <WorkspaceHeaderActions />,
@@ -134,7 +140,7 @@ const host: StudioHost = {
   historyActions: <WorkspaceHistoryActions />,
   previewAction: <></>,
   windowMenu: <EditorLayoutMenu />,
-  projectAction: <ProjectAgentAction />,
+  projectAction: <MotionProjectHeaderAction />,
   themeToggle: false,
 
   AppFrame: MotionEditorFrame,

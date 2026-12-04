@@ -132,6 +132,7 @@ import { createAssetRoutes } from '../routes/assets.ts';
 import { createCatalogRoutes } from '../routes/catalog.ts';
 import { createExportRoutes } from '../routes/exports.ts';
 import { createGameCatalogRoutes } from '../routes/games.ts';
+import { createLocalAgentRoutes } from '../routes/local-agent.ts';
 import { createModelRoutes, type MediaJobPort } from '../routes/models.ts';
 import { createOnboardingRoutes } from '../routes/onboarding.ts';
 import { renderCloudInstallGuide } from '../services/cloud-onboarding.ts';
@@ -143,6 +144,7 @@ import { CatalogService } from '../services/catalog-service.ts';
 import { ExportService } from '../services/export-service.ts';
 import { GameAssetSearchService } from '../services/game-asset-search-service.ts';
 import { GameCatalogService } from '../services/game-catalog-service.ts';
+import { LocalAgentRunnerService } from '../services/local-agent/index.ts';
 import { createPlatformModelGateway, GATEWAY_ERROR_MESSAGES, type PlatformModelGateway } from '../services/model-gateway.ts';
 import { ProjectArchiveService } from '../services/project-archive-service.ts';
 import { createOrCloneProject } from '../services/project-creation.ts';
@@ -369,6 +371,7 @@ export interface CreateApiAppDeps {
   readonly gameCatalog?: GameCatalogService;
   readonly gameAssetSearch?: GameAssetSearchService;
   readonly gameAssetSearchFetcher?: typeof fetch;
+  readonly localAgentRunner?: LocalAgentRunnerService;
   readonly checkDbHealth?: () => Promise<boolean>;
   readonly checkRedisHealth?: () => Promise<boolean>;
   readonly checkStorageHealth?: () => Promise<boolean>;
@@ -392,6 +395,7 @@ export interface ApiAppServices {
   readonly importAssets: CloudImportAssetsService;
   readonly mediaJobs: MediaJobPort;
   readonly mcpDispatcher: McpToolDispatcher;
+  readonly localAgentRunner: LocalAgentRunnerService;
 }
 
 export interface ApiServerHandle {
@@ -2421,6 +2425,15 @@ export function createApiApp(deps: CreateApiAppDeps): {
     { cloudTracking },
   );
 
+  const localAgentRunner =
+    deps.localAgentRunner ??
+    new LocalAgentRunnerService({
+      config,
+      db: deps.db,
+      workspace,
+      logger,
+    });
+
   const services: ApiAppServices = {
     authStore,
     gateway,
@@ -2439,6 +2452,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     importAssets,
     mediaJobs,
     mcpDispatcher,
+    localAgentRunner,
   };
 
   const amrIdentity =
@@ -3258,6 +3272,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     return authWithWelcome(c, next);
   });
   app.use('/motion-api/account/*', authWithWelcome);
+  app.use('/motion-api/local-agent/*', authWithWelcome);
 
   app.route(
     '/',
@@ -3294,6 +3309,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       ),
     }),
   );
+  app.route('/motion-api/local-agent', createLocalAgentRoutes({ runner: localAgentRunner }));
 
   // -------------------------------------------------------------------------
   // 8. Explicit P2 Deferred Routes (`501 FEATURE_DEFERRED_P2`)
@@ -3757,6 +3773,9 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
     checkRedisHealth: async () => (await redisCmd.ping()) === 'PONG',
   });
   shutdown.register('cloud-tracking', () => cloudTracking.shutdown({ timeoutMs: 3000 }));
+  shutdown.register('local-agent-runner', () => {
+    services.localAgentRunner.abortAll();
+  });
 
   // In AUTH_MODE=dev, eagerly provision the dev tenant & welcome project (non-fatal if catalog isn't synced yet).
   if (config.AUTH_MODE === 'dev') {

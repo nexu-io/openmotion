@@ -41,6 +41,7 @@ import { GITHUB_REPOSITORY } from './githubRepository';
 import { setObservabilityContext } from '@openmotion/observability/browser';
 import { trackMotion } from './tracking';
 import { ApplicationHeader, WorkspaceUtilityActions } from './ApplicationChrome';
+import { isVideoStudioOnlyMode } from '../../../shared/product-profile';
 import { MotionGoogleOneTap, type RegisteredLoginErrorCode } from './googleOneTap';
 import { BlackFridayTopBanner } from './BlackFridayTopBanner';
 import { DesktopUpdatePrompt } from './DesktopUpdatePrompt';
@@ -284,8 +285,9 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   // Shown inside the campaign window unless dismissed today or superseded by the active Explore takeover hero.
   const [bfBannerShown, setBfBannerShown] = useMinuteCondition(shouldShowBlackFridayBanner);
   const exploreCampaign = useExploreCampaign(lastExplore.current);
+  const videoStudioOnly = isVideoStudioOnlyMode();
   const exploreShowsHero = exploreCampaign.showHero && page.explore && !templatesPage && !settings;
-  const bfBannerVisible = !hostChrome && bfBannerShown && !exploreShowsHero;
+  const bfBannerVisible = !videoStudioOnly && !hostChrome && bfBannerShown && !exploreShowsHero;
   const closeBfBanner = useCallback(() => { dismissBannerToday(); setBfBannerShown(false); }, [setBfBannerShown]);
   const expireBfBanner = useCallback(() => setBfBannerShown(false), [setBfBannerShown]);
   const [projectQuery, setProjectQuery] = useState('');
@@ -356,9 +358,36 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [navigatePage]);
   const applicationRef = useRef<HTMLDivElement>(null);
   const openHome = useCallback(() => {
-    navigatePage({ explore: true, community: null, medium: null, templates: false });
+    if (videoStudioOnly) {
+      navigatePage({ motion: true, assets: false, skills: false, settings: null, templates: false });
+    } else {
+      navigatePage({ explore: true, community: null, medium: null, templates: false });
+    }
     requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-brand')?.focus());
-  }, [navigatePage]);
+  }, [navigatePage, videoStudioOnly]);
+  const isHiddenNonVideoRoute =
+    videoStudioOnly &&
+    !templatesPage &&
+    !settings &&
+    !assetsOpen &&
+    !page.notFound &&
+    Boolean(
+      page.explore ||
+      page.superAgent ||
+      page.studio ||
+      page.cinemaLanding ||
+      page.designScene ||
+      page.scenario ||
+      page.scenarioHub ||
+      page.specialty ||
+      page.skills ||
+      page.modelOverview ||
+      page.modelHub,
+    );
+  useEffect(() => {
+    if (!isHiddenNonVideoRoute) return;
+    navigatePage({ motion: true, assets: false, skills: false, settings: null, templates: false }, true);
+  }, [isHiddenNonVideoRoute, navigatePage]);
   const closeSettings = () => {
     const settingsSource = workspaceSettingsSource();
     if (!settingsSource || !restoreWorkspaceSource(settingsSource)) openHome();
@@ -798,8 +827,11 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     <Dialog.Root open={sidebarOpen && narrow && editorActive && !mobileEditorGate} onOpenChange={setSidebarOpen}>
     <div ref={applicationRef} className="om-application" data-embedded={presentation.embedded} data-host-chrome={hostChrome} data-has-bf-banner={bfBannerVisible || undefined} data-navigation-collapsed={navigationCollapsed}>
       {bfBannerVisible && <BlackFridayTopBanner trackingPage={navTrackingPage} onClose={closeBfBanner} onExpire={expireBfBanner} />}
-      <ApplicationHeader atExploreHome={page.explore && !page.community && !page.medium && !connectionsOpen}
+      <ApplicationHeader atExploreHome={videoStudioOnly ? Boolean(page.motion && !templatesPage && !settings && !assetsOpen) : (page.explore && !page.community && !page.medium && !connectionsOpen)}
         specialty={page.specialty} onChooseStudio={chooseStudio} openSettings={openSettings}
+        openMotion={() => navigatePage({ motion: true, assets: false, skills: false, settings: null, templates: false })}
+        openTemplates={trigger => openLibrary(trigger)}
+        templatesOpen={Boolean(templatesPage && !settings)}
         openAsset={(assetId, assetVersion) => navigatePage({ assets: true, assetId, assetVersion, templates: false })}
         onCommunity={feed => navigatePage({ explore: true, community: feed.id, medium: null, templates: false })} onSkill={openSkill} currentPage={currentPage} trackingPage={navTrackingPage} onOpenPage={openPage} settings={visibleSettings} destination={templatesPage ? null : page.studio} soundTab={templatesPage ? null : page.soundTab ?? null} motionActive={!templatesPage && (page.motion || editorActive)}
         designActive={designStudioEnabled && !templatesPage && Boolean(page.designScene)} cinemaActive={!templatesPage && page.cinemaLanding}

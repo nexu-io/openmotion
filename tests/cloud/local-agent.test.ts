@@ -1,0 +1,498 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import type { AgentStreamEvent, LocalAgentProviderStatus } from '../../shared/local-agent-chat.ts';
+import type { AuthContext } from '../../src/contracts/auth.ts';
+import { parseConfig } from '../../src/infra/config.ts';
+import { createLocalAgentRoutes } from '../../src/routes/local-agent.ts';
+import {
+  LocalAgentRunnerService,
+  buildCodexArgs,
+  buildEmbeddedAgentPrompt,
+  createClaudeStreamParser,
+  createCodexStreamParser,
+  parseCodexDebugModels,
+  type LocalAgentAdapter,
+  type LocalAgentAdapterRunInput,
+  type LocalAgentAdapterRunResult,
+} from '../../src/services/local-agent/index.ts';
+
+const WORKSPACE_ID = '00000000-0000-4000-8000-000000000001';
+const USER_ID = '00000000-0000-4000-8000-000000000002';
+const PROJECT_ID = '00000000-0000-4000-8000-000000000010';
+const SESSION_ID = '00000000-0000-4000-8000-000000000020';
+
+const TEST_AUTH: AuthContext = {
+  workspaceId: WORKSPACE_ID,
+  userId: USER_ID,
+  role: 'owner',
+  scopes: ['projects:read', 'projects:write', 'mcp:tools'],
+  authMode: 'dev',
+  authMethod: 'dev_bypass',
+};
+
+function baseEnv(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+  return {
+    NODE_ENV: 'development',
+    AUTH_MODE: 'dev',
+    MODEL_GATEWAY_MODE: 'mock',
+    DATABASE_URL: 'postgres://openmotion:test@127.0.0.1:5432/openmotion',
+    REDIS_URL: 'redis://127.0.0.1:6379',
+    ...extra,
+  };
+}
+
+function makeFakeDb(initialProject: {
+  id: string;
+  workspaceId: string;
+  sessionId: string;
+  title: string;
+  sourceMeta: Record<string, unknown> | null;
+}) {
+  const projectState = { ...initialProject, trashed: false };
+  const fakeDb = {
+    select() {
+      return {
+        from() {
+          return {
+            where() {
+              const result = Promise.resolve([projectState]);
+              return Object.assign(result, {
+                limit() {
+                  return Promise.resolve([projectState]);
+                },
+              });
+            },
+          };
+        },
+      };
+    },
+    update() {
+      return {
+        set(patch: Record<string, unknown>) {
+          return {
+            where() {
+              if ('sourceMeta' in patch) {
+                projectState.sourceMeta = (patch.sourceMeta as Record<string, unknown> | null) ?? null;
+              }
+              return Promise.resolve([]);
+            },
+          };
+        },
+      };
+    },
+  };
+  return { db: fakeDb as unknown as import('../../src/db/client.ts').Database, projectState };
+}
+
+function makeFakeWorkspace() {
+  const messages: Array<{ id: string; role: 'user' | 'assistant'; content: string; createdAt: number }> = [];
+  let seq = 0;
+  return {
+    messages,
+    workspace: {
+      async listProjectConversation(_auth: AuthContext, projectId: string) {
+        return { projectId, messages: [...messages] };
+      },
+      async appendMessage(_auth: AuthContext, _sessionId: string, input: { role?: 'user' | 'assistant'; content: string }) {
+        seq += 1;
+        const msg = {
+          id: `00000000-0000-4000-8000-0000000001${String(seq).padStart(2, '0')}`,
+          role: input.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+          content: input.content,
+          createdAt: 1_700_000_000_000 + seq * 1000,
+        };
+        messages.push(msg);
+        return { message: msg, messages: [...messages], replayed: false };
+      },
+    },
+  };
+}
+
+describe('local-agent config guardrails', () => {
+  it('defaults LOCAL_AGENT_BRIDGE_ENABLED to false and rejects enabling in production', () => {
+    const devCfg = parseConfig(baseEnv());
+    assert.equal(devCfg.LOCAL_AGENT_BRIDGE_ENABLED, false);
+    assert.equal(devCfg.LOCAL_AGENT_DEFAULT_PROVIDER, 'claude');
+
+    assert.throws(
+      () =>
+        parseConfig(
+          baseEnv({
+            NODE_ENV: 'production',
+            AUTH_MODE: 'oidc',
+            OIDC_ISSUER: 'https://auth.example.com',
+            OIDC_CLIENT_ID: 'client-id',
+            SESSION_SECRET: '0123456789abcdef0123456789abcdef',
+            LOCAL_AGENT_BRIDGE_ENABLED: 'true',
+          }),
+        ),
+      /INSECURE_CONFIG.*LOCAL_AGENT_BRIDGE_ENABLED/,
+    );
+  });
+});
+
+describe('buildEmbeddedAgentPrompt', () => {
+  it('includes workflow guidance and live editor context', () => {
+    const prompt = buildEmbeddedAgentPrompt({
+      projectId: PROJECT_ID,
+      projectTitle: 'Launch Film',
+      mode: 'director',
+      isFirstTurnInThread: true,
+      editorContext: {
+        compositionPath: 'compositions/intro.html',
+        currentTime: 2.345,
+        selectedElementIds: ['hero-title'],
+        selectedSummary: 'Headline (#hero-title)',
+      },
+      userPrompt: 'Plan an energetic opening reveal.',
+    });
+
+    assert.match(prompt, /Active projectId: 00000000-0000-4000-8000-000000000010/);
+    assert.match(prompt, /Active composition: compositions\/intro\.html/);
+    assert.match(prompt, /Playhead time: 2\.35s/);
+    assert.match(prompt, /Selected elements: hero-title/);
+    assert.match(prompt, /openmotion:\/\/workflow\/director\/start/);
+    assert.match(prompt, /User request:\nPlan an energetic opening reveal\./);
+  });
+});
+
+describe('ClaudeCliAdapter stream parser', () => {
+  it('normalizes session_id, streaming text/thinking deltas, and MCP tool calls', () => {
+    const events: AgentStreamEvent[] = [];
+    const parser = createClaudeStreamParser('run-1', (ev) => events.push(ev));
+
+    const lines = [
+      JSON.stringify({ type: 'system', subtype: 'init', session_id: 'claude-sess-123' }),
+      JSON.stringify({
+        type: 'stream_event',
+        event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'Checking project...' } },
+      }),
+      JSON.stringify({
+        type: 'assistant',
+        message: {
+          content: [
+            {
+              type: 'tool_use',
+              id: 'toolu_1',
+              name: 'mcp__openmotion__openmotion_get_project',
+              input: { projectId: PROJECT_ID },
+            },
+          ],
+        },
+      }),
+      JSON.stringify({
+        type: 'user',
+        message: {
+          content: [{ type: 'tool_result', tool_use_id: 'toolu_1', is_error: false, content: 'Loaded index.html' }],
+        },
+      }),
+      JSON.stringify({
+        type: 'stream_event',
+        event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Updated the title.' } },
+      }),
+      JSON.stringify({ type: 'result', subtype: 'success', session_id: 'claude-sess-123', result: 'Updated the title.' }),
+    ];
+
+    for (const line of lines) parser.feedLine(line);
+
+    assert.equal(parser.getState().cliSessionId, 'claude-sess-123');
+    assert.equal(parser.getState().streamedText, 'Updated the title.');
+    assert.equal(parser.getState().streamedThinking, 'Checking project...');
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ['thinking_delta', 'tool_call', 'tool_result', 'text_delta'],
+    );
+    const toolCall = events[1];
+    assert.equal(toolCall?.type, 'tool_call');
+    if (toolCall?.type === 'tool_call') {
+      assert.equal(toolCall.name, 'openmotion_get_project');
+    }
+    const toolResult = events[2];
+    assert.equal(toolResult?.type, 'tool_result');
+    if (toolResult?.type === 'tool_result') {
+      assert.equal(toolResult.ok, true);
+      assert.equal(toolResult.name, 'openmotion_get_project');
+    }
+  });
+});
+
+describe('CodexCliAdapter stream parser and args', () => {
+  it('builds isolated MCP arguments for initial and resumed turns', () => {
+    const firstArgs = buildCodexArgs({
+      mcpUrl: 'http://127.0.0.1:4173/mcp',
+      bearerToken: 'om_pat_test',
+      model: 'gpt-5',
+      effort: 'medium',
+    });
+    assert.equal(firstArgs[0], 'exec');
+    assert.ok(firstArgs.includes('--json'));
+    assert.ok(firstArgs.includes('--ignore-user-config'));
+    assert.ok(firstArgs.includes('sandbox_mode="read-only"'));
+    assert.ok(firstArgs.includes('mcp_servers.openmotion.url="http://127.0.0.1:4173/mcp"'));
+    assert.equal(firstArgs.at(-1), '-');
+
+    const resumeArgs = buildCodexArgs({
+      mcpUrl: 'http://127.0.0.1:4173/mcp',
+      bearerToken: 'om_pat_test',
+      cliSessionId: 'thread-abc',
+    });
+    assert.equal(resumeArgs[0], 'exec');
+    assert.equal(resumeArgs[1], 'resume');
+    assert.equal(resumeArgs.at(-2), 'thread-abc');
+    assert.equal(resumeArgs.at(-1), '-');
+  });
+
+  it('parses codex debug models JSON, skipping hidden entries and sorting by priority', () => {
+    const models = parseCodexDebugModels(
+      JSON.stringify({
+        models: [
+          { slug: 'hidden-model', display_name: 'Hidden', visibility: 'hide', priority: 0 },
+          { slug: 'gpt-second', display_name: 'GPT Second', visibility: 'list', priority: 2 },
+          { slug: 'gpt-first', display_name: 'GPT First', description: 'Fast default', visibility: 'list', priority: 1 },
+        ],
+      }),
+    );
+    assert.deepEqual(models, [
+      { id: 'gpt-first', label: 'GPT First', description: 'Fast default' },
+      { id: 'gpt-second', label: 'GPT Second' },
+    ]);
+  });
+
+  it('parses Codex JSONL thread, reasoning, MCP tool call, and agent message events', () => {
+    const events: AgentStreamEvent[] = [];
+    const parser = createCodexStreamParser('run-2', (ev) => events.push(ev));
+
+    const lines = [
+      JSON.stringify({ type: 'thread.started', thread_id: 'codex-thread-99' }),
+      JSON.stringify({ type: 'item.updated', item: { id: 'r1', type: 'reasoning', text: 'Plan: ' } }),
+      JSON.stringify({ type: 'item.completed', item: { id: 'r1', type: 'reasoning', text: 'Plan: edit headline' } }),
+      JSON.stringify({
+        type: 'item.started',
+        item: {
+          id: 'tc1',
+          type: 'mcp_tool_call',
+          tool: 'openmotion_edit_project',
+          arguments: { projectId: PROJECT_ID },
+        },
+      }),
+      JSON.stringify({
+        type: 'item.completed',
+        item: {
+          id: 'tc1',
+          type: 'mcp_tool_call',
+          tool: 'openmotion_edit_project',
+          status: 'completed',
+          result: { saved: true },
+        },
+      }),
+      JSON.stringify({ type: 'item.updated', item: { id: 'm1', type: 'agent_message', text: 'Done' } }),
+      JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: 'Done!' } }),
+    ];
+
+    for (const line of lines) parser.feedLine(line);
+
+    assert.equal(parser.getState().cliSessionId, 'codex-thread-99');
+    assert.equal(parser.getState().streamedText, 'Done!');
+    assert.equal(parser.getState().streamedThinking, 'Plan: edit headline');
+    assert.deepEqual(
+      events.map((e) => e.type),
+      ['thinking_delta', 'thinking_delta', 'tool_call', 'tool_result', 'text_delta', 'text_delta'],
+    );
+  });
+});
+
+describe('createLocalAgentRoutes and LocalAgentRunnerService', () => {
+  it('blocks history and turns with 403 when LOCAL_AGENT_BRIDGE_ENABLED=false', async () => {
+    const { db } = makeFakeDb({
+      id: PROJECT_ID,
+      workspaceId: WORKSPACE_ID,
+      sessionId: SESSION_ID,
+      title: 'Demo',
+      sourceMeta: null,
+    });
+    const { workspace } = makeFakeWorkspace();
+    const runner = new LocalAgentRunnerService({
+      config: parseConfig(baseEnv({ LOCAL_AGENT_BRIDGE_ENABLED: 'false' })),
+      db,
+      workspace,
+    });
+    const routes = createLocalAgentRoutes({ runner, resolveAuth: () => TEST_AUTH });
+
+    const statusRes = await routes.request('/status');
+    assert.equal(statusRes.status, 200);
+    const statusJson = (await statusRes.json()) as { enabled: boolean };
+    assert.equal(statusJson.enabled, false);
+
+    const historyRes = await routes.request(`/projects/${PROJECT_ID}/history`);
+    assert.equal(historyRes.status, 403);
+
+    const turnRes = await routes.request(`/projects/${PROJECT_ID}/turns`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'claude', prompt: 'Hi' }),
+    });
+    assert.equal(turnRes.status, 403);
+  });
+
+  it('streams SSE events, persists messages & CLI thread ID, and resets thread', async () => {
+    const { db, projectState } = makeFakeDb({
+      id: PROJECT_ID,
+      workspaceId: WORKSPACE_ID,
+      sessionId: SESSION_ID,
+      title: 'Demo',
+      sourceMeta: null,
+    });
+    const { workspace, messages } = makeFakeWorkspace();
+    const seenSessionIds: Array<string | undefined> = [];
+
+    const mockAdapter: LocalAgentAdapter = {
+      id: 'claude',
+      label: 'Claude Code',
+      bin: 'claude',
+      async detect(): Promise<LocalAgentProviderStatus> {
+        return {
+          id: 'claude',
+          label: 'Claude Code',
+          bin: 'claude',
+          installed: true,
+          version: '2.1.303',
+          models: [{ id: 'sonnet', label: 'Sonnet' }],
+        };
+      },
+      async runTurn(input: LocalAgentAdapterRunInput): Promise<LocalAgentAdapterRunResult> {
+        seenSessionIds.push(input.cliSessionId);
+        input.onEvent({
+          type: 'tool_call',
+          runId: input.runId,
+          callId: 'c1',
+          name: 'openmotion_get_project',
+        });
+        input.onEvent({
+          type: 'tool_result',
+          runId: input.runId,
+          callId: 'c1',
+          name: 'openmotion_get_project',
+          ok: true,
+          summary: 'ok',
+        });
+        input.onEvent({ type: 'text_delta', runId: input.runId, delta: 'All set!' });
+        return {
+          text: 'All set!',
+          thinking: '',
+          cliSessionId: 'cli-sess-001',
+          aborted: false,
+        };
+      },
+    };
+
+    const runner = new LocalAgentRunnerService({
+      config: parseConfig(baseEnv({ LOCAL_AGENT_BRIDGE_ENABLED: 'true' })),
+      db,
+      workspace,
+      adapters: [mockAdapter],
+    });
+    const routes = createLocalAgentRoutes({ runner, resolveAuth: () => TEST_AUTH });
+
+    const res = await routes.request(`/projects/${PROJECT_ID}/turns`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'claude', mode: 'edit', prompt: 'Update title' }),
+    });
+    assert.equal(res.status, 200);
+    const sseBody = await res.text();
+    assert.match(sseBody, /event: run_started/);
+    assert.match(sseBody, /event: tool_call/);
+    assert.match(sseBody, /event: tool_result/);
+    assert.match(sseBody, /event: text_delta/);
+    assert.match(sseBody, /event: run_completed/);
+
+    assert.equal(messages.length, 2);
+    assert.equal(messages[0]?.role, 'user');
+    assert.equal(messages[1]?.content, 'All set!');
+    assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {
+      claude: 'cli-sess-001',
+    });
+
+    // Second turn should resume the persisted CLI session ID
+    const res2 = await routes.request(`/projects/${PROJECT_ID}/turns`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'claude', prompt: 'Make it brighter' }),
+    });
+    assert.equal(res2.status, 200);
+    await res2.text();
+    assert.deepEqual(seenSessionIds, [undefined, 'cli-sess-001']);
+
+    // Resetting thread clears the stored CLI session ID
+    const resetRes = await routes.request(`/projects/${PROJECT_ID}/thread?provider=claude`, {
+      method: 'DELETE',
+    });
+    assert.equal(resetRes.status, 200);
+    assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {});
+  });
+
+  it('enforces single-flight per project and supports aborting an active run', async () => {
+    const { db } = makeFakeDb({
+      id: PROJECT_ID,
+      workspaceId: WORKSPACE_ID,
+      sessionId: SESSION_ID,
+      title: 'Demo',
+      sourceMeta: null,
+    });
+    const { workspace } = makeFakeWorkspace();
+    let startedResolve!: () => void;
+    const startedPromise = new Promise<void>((r) => {
+      startedResolve = r;
+    });
+
+    const slowAdapter: LocalAgentAdapter = {
+      id: 'codex',
+      label: 'Codex CLI',
+      bin: 'codex',
+      async detect() {
+        return { id: 'codex', label: 'Codex CLI', bin: 'codex', installed: true, models: [] };
+      },
+      async runTurn(input) {
+        startedResolve();
+        await new Promise<void>((resolve) => {
+          if (input.signal.aborted) return resolve();
+          input.signal.addEventListener('abort', () => resolve(), { once: true });
+        });
+        return { text: 'partial', thinking: '', aborted: true };
+      },
+    };
+
+    const runner = new LocalAgentRunnerService({
+      config: parseConfig(baseEnv({ LOCAL_AGENT_BRIDGE_ENABLED: 'true' })),
+      db,
+      workspace,
+      adapters: [slowAdapter],
+    });
+    const routes = createLocalAgentRoutes({ runner, resolveAuth: () => TEST_AUTH });
+
+    const events: AgentStreamEvent[] = [];
+    const runningPromise = runner.runTurn(TEST_AUTH, PROJECT_ID, { provider: 'codex', prompt: 'Long task' }, (ev) =>
+      events.push(ev),
+    );
+    await startedPromise;
+
+    // Second concurrent turn on same project must fail with 409
+    const conflictRes = await routes.request(`/projects/${PROJECT_ID}/turns`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'codex', prompt: 'Another task' }),
+    });
+    assert.equal(conflictRes.status, 409);
+
+    const startedEvent = events.find((e) => e.type === 'run_started');
+    assert.ok(startedEvent && startedEvent.type === 'run_started');
+
+    const abortRes = await routes.request(`/runs/${startedEvent.runId}/abort`, { method: 'POST' });
+    assert.equal(abortRes.status, 200);
+    const abortJson = (await abortRes.json()) as { aborted: boolean };
+    assert.equal(abortJson.aborted, true);
+
+    await runningPromise;
+    assert.ok(events.some((e) => e.type === 'run_aborted'));
+  });
+});
