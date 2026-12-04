@@ -660,7 +660,7 @@ BYOA 连接已有 Agent 客户端；素材工作区支持直接用模型生成�
 
 | 层次 | 技术 | 阅读入口 |
 | --- | --- | --- |
-| **Studio 与编辑器界面** | React 19、TypeScript 5.9、Vite 6、Tailwind CSS 4、Zustand、CodeMirror、Dockview | [Studio 源码](studio/src) · [Motion 应用](studio/src/motion/MotionApp.tsx) · [编辑器开发](docs/editor-fork.md) |
+| **Studio 与编辑器界面** | React 19、TypeScript 5.9、Vite 8、Tailwind CSS 4、Zustand、CodeMirror、Dockview | [Studio 源码](studio/src) · [Motion 应用](studio/src/motion/MotionApp.tsx) · [编辑器开发](docs/editor-fork.md) |
 | **应用运行时** | CI 固定 Node.js 26.11.1，原生 HTTP、TypeScript 执行和本地文件/JSON | [server.ts](server.ts) · [工作区服务](src/services/workspace-service.ts) · [会话架构](docs/session-architecture.md) |
 | **Agent 接入** | 本地 stdio MCP、五个核心 Skills 和生成的宿主适配器 | [MCP HTTP](src/mcp/http-transport.ts) · [工具分发](src/mcp/tool-dispatcher.ts) · [适配器生成](scripts/export-adapters.ts) |
 | **多模态生成** | Codex 媒体适配器、Atlas Cloud predictions、fal.ai 队列集成与持久化生成任务 | [Gateway 服务](src/services/model-gateway.ts) · [供应商适配器](src/services/opendesign-adapter.ts) · [模型目录](src/services/model-gateway.ts) |

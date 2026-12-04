@@ -660,7 +660,7 @@ BYOA は既存の Agent クライアントを使い、素材ワークスペー�
 
 | 層 | 技術 | ソースの入口 |
 | --- | --- | --- |
-| **Studio と編集 UI** | React 19、TypeScript 5.9、Vite 6、Tailwind CSS 4、Zustand、CodeMirror、Dockview | [Studio ソース](../studio/src) · [Motion アプリ](../studio/src/motion/MotionApp.tsx) · [エディター開発](editor-fork.md) |
+| **Studio と編集 UI** | React 19、TypeScript 5.9、Vite 8、Tailwind CSS 4、Zustand、CodeMirror、Dockview | [Studio ソース](../studio/src) · [Motion アプリ](../studio/src/motion/MotionApp.tsx) · [エディター開発](editor-fork.md) |
 | **アプリ実行環境** | CI で Node.js 26.11.1、ネイティブ HTTP、TypeScript 実行、ローカルファイル/JSON | [server.ts](../server.ts) · [ワークスペース](../src/services/workspace-service.ts) · [セッション設計](session-architecture.md) |
 | **エージェント接続** | ローカル stdio MCP、5 つの基本 Skills、生成したホストアダプター | [MCP HTTP](../src/mcp/http-transport.ts) · [ツールディスパッチャ](../src/mcp/tool-dispatcher.ts) · [アダプター生成](../scripts/export-adapters.ts) |
 | **マルチモーダル生成** | Codex メディアアダプター、Atlas Cloud predictions、fal.ai キュー連携、永続化した生成ジョブ | [Gateway サービス](../src/services/model-gateway.ts) · [提供元アダプター](../src/services/opendesign-adapter.ts) · [モデルカタログ](../src/services/model-gateway.ts) |

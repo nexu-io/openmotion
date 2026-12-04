@@ -775,7 +775,7 @@ The diagrams follow the cover’s painterly visual language. [Artwork, source re
 
 | Layer | Technology | Start reading |
 | --- | --- | --- |
-| **Studio and editor UI** | React 19, TypeScript 5.9, Vite 6, Tailwind CSS 4, Zustand, CodeMirror and Dockview | [Studio source](studio/src/) · [Motion app](studio/src/motion/MotionApp.tsx) · [Editor development](docs/editor-fork.md) |
+| **Studio and editor UI** | React 19, TypeScript 5.9, Vite 8, Tailwind CSS 4, Zustand, CodeMirror and Dockview | [Studio source](studio/src/) · [Motion app](studio/src/motion/MotionApp.tsx) · [Editor development](docs/editor-fork.md) |
 | **Application runtime** | Node.js 26.11.1 in CI, native HTTP, TypeScript execution and local files/JSON | [server.ts](server.ts) · [workspace service](src/services/workspace-service.ts) · [Session architecture](docs/session-architecture.md) |
 | **Agent integration** | Local stdio MCP, five core Skills and generated host adapters | [MCP HTTP](src/mcp/http-transport.ts) · [Tool dispatcher](src/mcp/tool-dispatcher.ts) · [Adapter generation](scripts/export-adapters.ts) |
 | **Multimodal generation** | Codex media adapter, Atlas Cloud predictions, fal.ai queue integration and persisted generation jobs | [Gateway service](src/services/model-gateway.ts) · [Provider adapters](src/services/opendesign-adapter.ts) · [Model catalog](src/services/model-gateway.ts) |
