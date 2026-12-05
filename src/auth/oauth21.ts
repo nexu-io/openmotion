@@ -556,7 +556,7 @@ export interface OAuthTokenResponse {
   scope: string;
 }
 
-function authenticateOAuthClient(
+export function authenticateOAuthClient(
   client: OAuthClientRecord,
   suppliedSecret?: string,
 ): void {
@@ -711,9 +711,24 @@ async function mintOAuthTokenPair(
   };
 }
 
-export async function revokeOAuthToken(store: AuthStore, token: string): Promise<void> {
+export async function revokeOAuthToken(
+  store: AuthStore,
+  token: string,
+  expectedClientId?: string,
+): Promise<void> {
   if (!token) return;
-  await store.revokeOAuthTokenByHash(sha256Hex(token));
+  const hash = sha256Hex(token);
+  if (expectedClientId) {
+    // RFC 7009: a client may only revoke tokens it was issued. Look the token up
+    // first and skip revocation when it belongs to another client, without
+    // leaking whether the token exists (the caller still returns 200).
+    const row =
+      (await store.findActiveOAuthTokenByAccessHash(hash)) ??
+      (await store.findActiveOAuthTokenByRefreshHash(hash)) ??
+      (await store.findOAuthTokenByRefreshHash(hash));
+    if (!row || row.clientId !== expectedClientId) return;
+  }
+  await store.revokeOAuthTokenByHash(hash);
 }
 
 /**

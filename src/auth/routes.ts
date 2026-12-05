@@ -19,6 +19,7 @@ import {
   buildAuthorizationServerMetadata,
   buildOAuth21Config,
   buildProtectedResourceMetadata,
+  authenticateOAuthClient,
   exchangeOAuthToken,
   formatRedirectHostLabel,
   httpsRedirectHostname,
@@ -1963,15 +1964,31 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
   app.post('/oauth/revoke', async (c) => {
     const contentType = c.req.header('content-type') ?? '';
-    let token = '';
+    let fields: Record<string, unknown> = {};
     if (contentType.includes('application/json')) {
-      const raw = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-      if (typeof raw.token === 'string') token = raw.token;
+      fields = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
     } else {
-      const params = new URLSearchParams(await c.req.text());
-      token = params.get('token') ?? '';
+      fields = Object.fromEntries(new URLSearchParams(await c.req.text()).entries());
     }
-    await revokeOAuthToken(deps.store, token);
+    const basic = parseBasicClientAuth(c.req.header('authorization'));
+    const clientId =
+      basic?.clientId ?? (typeof fields.client_id === 'string' ? fields.client_id : '');
+    const clientSecret =
+      basic?.clientSecret ?? (typeof fields.client_secret === 'string' ? fields.client_secret : undefined);
+    const token = typeof fields.token === 'string' ? fields.token : '';
+
+    // RFC 7009 requires the client to authenticate (confidential clients) or at
+    // least identify itself (public clients) before a token is revoked.
+    const client = clientId ? await deps.store.findOAuthClient(clientId) : null;
+    if (!client) {
+      return c.json({ error: 'invalid_client', error_description: 'Client authentication required' }, 401);
+    }
+    try {
+      authenticateOAuthClient(client, clientSecret);
+    } catch {
+      return c.json({ error: 'invalid_client', error_description: 'Client authentication failed' }, 401);
+    }
+    await revokeOAuthToken(deps.store, token, client.clientId);
     return c.json({ ok: true }, 200);
   });
 
