@@ -1,3 +1,17 @@
+# The last matching pattern wins.
+
+# Backend
+/*.ts @mrcfps @luogao @lefarcen
+/src/ @mrcfps @luogao @lefarcen
+/gateway/ @mrcfps @luogao @lefarcen
+/shared/ @mrcfps @luogao @lefarcen
+/tracking/ @mrcfps @luogao @lefarcen
+/tsconfig.backend.json @mrcfps @luogao @lefarcen
+
+# Database schema and migrations
+/src/db/ @mrcfps
+/drizzle.config.ts @mrcfps
+
 # Protect CI/CD workflows, container build/deploy definitions, release tooling,
 # and dependency/runtime lockfiles that control automated releases.
 /.github/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao
@@ -14,3 +28,21 @@
 
 # Agent instructions shipped to users inside the local adapter plugins.
 /integrations/adapters/ @heggria
+
+# Platform lint, size budgets, contracts, design system and agent configuration
+/.oxlintrc.json @heggria
+/oxlint-suppressions.json @heggria
+/.harness/ @heggria
+/.node-version @heggria
+/.github/workflows/harness.yml @heggria
+/open-design.json @heggria
+/scripts/boundary/ @heggria
+/packages/design-system/ @heggria
+/scripts/export-adapters.ts @heggria
+/AGENTS.md @heggria
+/CLAUDE.md @heggria
+/.claude/ @heggria
+/.codex/ @heggria
+/.agents/ @heggria
+
+/.github/CODEOWNERS @heggria @mrcfps
