@@ -1,0 +1,16 @@
+name: harness
+
+on:
+  pull_request:
+    branches: [pilot/mfe]
+
+permissions:
+  contents: read
+
+jobs:
+  harness-gates:
+    uses: nexu-io/od-harness/.github/workflows/gates.yml@v1
+    with:
+      # Already the v1 defaults; spelled out so that turning either on is a reviewed edit here.
+      clones: false
+      unused: false
