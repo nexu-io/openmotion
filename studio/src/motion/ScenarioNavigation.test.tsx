@@ -338,7 +338,6 @@ it("keeps Motion and Design in the wide primary row and moves Cinema Studio unde
     const label = (slot: HTMLElement) =>
       slot.querySelector<HTMLButtonElement>("button")?.getAttribute("aria-label");
     const studios = slots.slice(start);
-    // Every non-studio destination fits; the studio group is capped at two in the primary row.
     expect(slots.slice(0, start).every((slot) => !slot.hasAttribute("data-stowed"))).toBe(true);
     expect(studios.filter((slot) => !slot.hasAttribute("data-stowed")).map(label)).toEqual([
       "Motion Studio",

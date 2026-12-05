@@ -259,7 +259,6 @@ describe("Cloud Phase 1 feature gates", () => {
     expect(headerButtons).not.toContain("Design Studio");
     expect(headerButtons).not.toContain("Brand Kit");
 
-    // Explore body hides deferred sections while retaining Image creation
     expect(container.querySelector('[data-studio="image"]')).not.toBeNull();
     expect(container.querySelector('[data-studio="design"]')).toBeNull();
     expect(container.querySelector('[data-scene="ai-influencer"]')).toBeNull();
