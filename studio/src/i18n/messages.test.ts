@@ -14,6 +14,22 @@ import { errorNoticeMessage } from "../components/ui/errorNoticeMessage";
 import { historyEntryLabel } from "./historyMessages";
 
 describe("editor language resources", () => {
+  it.each([
+    ["zh-CN", "最新", "复制指令"],
+    ["ja", "最新", "指示をコピー"],
+    ["ko", "최신", "지시 복사"],
+    ["de", "Neueste", "Anweisung kopieren"],
+    ["fr", "Plus récents", "Copier l’instruction"],
+    ["ru", "Новые", "Скопировать инструкцию"],
+    ["es", "Más recientes", "Copiar instrucción"],
+    ["pt-BR", "Mais recentes", "Copiar instrução"],
+    ["it", "Più recenti", "Copia istruzione"],
+    ["tr", "En yeni", "Talimatı kopyala"],
+  ] as const)("preserves Assets sorting and shared copy labels in %s", (locale, newest, copy) => {
+    expect.soft(translate(locale, "Newest")).toBe(newest);
+    expect.soft(translate(locale, "Copy instruction")).toBe(copy);
+  });
+
   it("uses the generation offer upgrade label only in locales that need different copy", () => {
     for (const { locale } of languages) {
       const upgrade = translate(locale, "Upgrade");

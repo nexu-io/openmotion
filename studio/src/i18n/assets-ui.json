@@ -368,6 +368,7 @@
     "Requires upgrade to Plus": "需升级到 Plus"
   },
   "ja": {
+    "Newest": "最新",
     "Retry saving without generating again.": "再生成せずに保存をやり直せます。",
     "Follows first frame": "最初のフレームに合わせる",
     "Aspect ratio follows the first frame.": "縦横比は最初のフレームに合わせます。",
@@ -423,6 +424,7 @@
     "Requires upgrade to Plus": "Plus へのアップグレードが必要"
   },
   "ko": {
+    "Newest": "최신",
     "Retry saving without generating again.": "다시 생성하지 않고 저장을 재시도할 수 있습니다.",
     "Follows first frame": "첫 프레임에 맞춤",
     "Aspect ratio follows the first frame.": "화면 비율은 첫 프레임을 따릅니다.",
@@ -478,6 +480,7 @@
     "Requires upgrade to Plus": "Plus 업그레이드 필요"
   },
   "de": {
+    "Newest": "Neueste",
     "Retry saving without generating again.": "Erneut speichern, ohne neu zu generieren.",
     "Follows first frame": "Wie das erste Bild",
     "Aspect ratio follows the first frame.": "Das Seitenverhältnis richtet sich nach dem ersten Bild.",
@@ -533,6 +536,7 @@
     "Requires upgrade to Plus": "Upgrade auf Plus erforderlich"
   },
   "fr": {
+    "Newest": "Plus récents",
     "Retry saving without generating again.": "Réessayez d’enregistrer sans relancer la génération.",
     "Follows first frame": "Selon la première image",
     "Aspect ratio follows the first frame.": "Le format suit celui de la première image.",
@@ -588,6 +592,7 @@
     "Requires upgrade to Plus": "Passage à Plus requis"
   },
   "ru": {
+    "Newest": "Новые",
     "Retry saving without generating again.": "Повторите попытку сохранения без повторной генерации.",
     "Follows first frame": "По первому кадру",
     "Aspect ratio follows the first frame.": "Соотношение сторон определяется первым кадром.",
@@ -643,6 +648,7 @@
     "Requires upgrade to Plus": "Требуется переход на Plus"
   },
   "es": {
+    "Newest": "Más recientes",
     "Retry saving without generating again.": "Vuelve a intentar guardar sin generar de nuevo.",
     "Follows first frame": "Según el primer fotograma",
     "Aspect ratio follows the first frame.": "La relación de aspecto sigue al primer fotograma.",
@@ -698,6 +704,7 @@
     "Requires upgrade to Plus": "Requiere el plan Plus"
   },
   "pt-BR": {
+    "Newest": "Mais recentes",
     "Retry saving without generating again.": "Tente salvar novamente sem gerar de novo.",
     "Follows first frame": "Conforme o primeiro quadro",
     "Aspect ratio follows the first frame.": "A proporção segue o primeiro quadro.",
@@ -753,6 +760,7 @@
     "Requires upgrade to Plus": "Requer upgrade para Plus"
   },
   "it": {
+    "Newest": "Più recenti",
     "Retry saving without generating again.": "Riprova a salvare senza generare di nuovo.",
     "Follows first frame": "Come il primo fotogramma",
     "Aspect ratio follows the first frame.": "Le proporzioni seguono il primo fotogramma.",
@@ -808,6 +816,7 @@
     "Requires upgrade to Plus": "Richiede il passaggio a Plus"
   },
   "tr": {
+    "Newest": "En yeni",
     "Retry saving without generating again.": "Yeniden oluşturmadan kaydetmeyi tekrar deneyin.",
     "Follows first frame": "İlk kareye göre",
     "Aspect ratio follows the first frame.": "En boy oranı ilk kareyi izler.",
