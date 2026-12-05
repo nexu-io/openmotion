@@ -396,6 +396,50 @@ it("explains unavailable remote connections for existing ChatGPT links", async (
   expect(document.querySelector("a[download]")).toBeNull();
 });
 
+it.each([
+  [
+    "en",
+    "to connect WorkBuddy",
+    "a new WorkBuddy chat",
+    "MCP Server Management → openmotion → Trust",
+  ],
+  ["zh-CN", "将 WorkBuddy 接入", "新的 WorkBuddy 聊天", "MCP 服务管理 → openmotion → 信任"],
+] as const)(
+  "copies WorkBuddy setup and first-time trust instructions in %s",
+  async (locale, connect, chat, trust) => {
+    const cloud = buildCloudIntegrationInfo({
+      publicOrigin: "https://studio.example.test",
+      version: "1",
+      workspaceId: "fixture",
+      authMode: "oidc",
+      oauth2Enabled: true,
+      patEnabled: true,
+      tools: [],
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        Response.json(url.includes("template-catalog") ? { items: [] } : cloud),
+      ),
+    );
+    const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await mount(locale);
+    await act(async () => tab("WorkBuddy").click());
+    const cta = button(
+      translate(locale, "Copy setup instructions for {agent}", { agent: "WorkBuddy" }),
+    );
+    await act(async () => cta.click());
+    expect(copy).toHaveBeenCalledOnce();
+    const [[prompt]] = copy.mock.calls;
+    expect(prompt).toContain(connect);
+    expect.soft(prompt).toContain(chat);
+    expect.soft(prompt).not.toContain("MCP / CLI");
+    expect.soft(prompt).toContain(trust);
+    expect.soft(prompt).toContain("~/.workbuddy-ai/mcp.json");
+    expect.soft(prompt).toContain("PAT");
+  },
+);
+
 it("preserves cloud connection, manual download and project-file guidance on the redesigned page", async () => {
   const cloud = buildCloudIntegrationInfo({
     publicOrigin: "https://motion.example.com",

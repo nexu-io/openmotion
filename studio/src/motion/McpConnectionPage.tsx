@@ -21,7 +21,7 @@ import { Tabs, TabsIndicator, TabsList, Tab } from "../components/ui/Tabs";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { copyTextToClipboard } from "../utils/clipboard";
 import { useToast } from "../hooks/useToast";
-import { useI18n, useRouteDocumentTitle } from "@/shell/i18n";
+import { translate, useI18n, useRouteDocumentTitle } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 import { useCommunityLink } from "./CommunityLink";
@@ -50,6 +50,7 @@ import {
   mcpClients as clients,
   supportsConnection,
   supportsLocalConnection,
+  workbuddyTrustNote,
   type McpClient,
 } from "./mcpClients";
 import { readMcpGalleryPosition } from "./mcpGallery";
@@ -253,16 +254,16 @@ export function McpConnectionPage({
   const language = locale === "zh-CN" ? "zh-CN" : "en";
   const isWorkbuddy = client.id === "workbuddy";
   const isDoubao = client.id === "doubao";
-  const prompt = setupPrompt(info, client.host, language, t).replace("MCP / CLI", agent);
-  const taskSetupPrompt = setupPrompt(info, client.host, language, t, {
-    waitForBrief: false,
-  }).replace("MCP / CLI", agent);
+  const setupOptions = {
+    clientName: client.host === "mcp" ? agent : undefined,
+    cloudSetupNote: isWorkbuddy
+      ? workbuddyTrustNote((message, values) => translate(language, message, values))
+      : undefined,
+  };
+  const prompt = setupPrompt(info, client.host, language, t, setupOptions);
   const examplePrompt = supported
-    ? taskSetupPrompt
-    : setupPrompt(info, "mcp", language, t, { waitForBrief: false }).replace(
-        "MCP / CLI",
-        t("your Agent"),
-      );
+    ? setupPrompt(info, client.host, language, t, { ...setupOptions, waitForBrief: false })
+    : setupPrompt(info, "mcp", language, t, { clientName: t("your Agent"), waitForBrief: false });
   const manual = info
     ? httpTransport && (isWorkbuddy || isDoubao)
       ? cloudClientManualConnection(client.id, httpTransport.url)
@@ -640,12 +641,7 @@ export function McpConnectionPage({
                 {httpTransport && isWorkbuddy && (
                   <p className="om-mcp-hero-note" data-testid="mcp-workbuddy-trust-note">
                     <RemixIcon name="information-line" size={14} aria-hidden="true" />
-                    <span>
-                      {t(
-                        "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.",
-                        { path: "~/.workbuddy-ai/mcp.json" },
-                      )}
-                    </span>
+                    <span>{workbuddyTrustNote(t)}</span>
                   </p>
                 )}
 

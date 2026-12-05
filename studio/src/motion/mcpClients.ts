@@ -4,6 +4,7 @@ import {
   type IntegrationHost,
   type IntegrationInfo,
 } from "../../../shared/integration";
+import type { Translate } from "@/shell/i18n";
 
 export const mcpClients = [
   { id: "codex", name: "Codex", brand: "codex", host: "codex" },
@@ -35,6 +36,13 @@ export const cloudSetupClients = cloudSetupClientOrder.map((id) =>
     (client): client is Exclude<(typeof mcpClients)[number], { id: "chatgpt" }> => client.id === id,
   )!,
 );
+
+export function workbuddyTrustNote(t: Translate): string {
+  return t(
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.",
+    { path: "~/.workbuddy-ai/mcp.json" },
+  );
+}
 
 export function cloudClientManualConnection(client: "workbuddy" | "doubao", url: string): string {
   const headers = { Authorization: "Bearer ${OPENMOTION_TOKEN}" };

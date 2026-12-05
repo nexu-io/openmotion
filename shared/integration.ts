@@ -499,14 +499,14 @@ export function cloudMcpPostAuthorizationInstructions(
   publicOrigin: string,
   host?: IntegrationHost,
   locale: "zh-CN" | "en" = "en",
+  clientName = host ? hostNames[host] : undefined,
 ) {
   const helpUrl = new URL("/mcp-setup", publicOrigin).href;
-  const hostName = host ? hostNames[host] : null;
   if (locale === "zh-CN") {
-    const newChatTarget = hostName ? `新的 ${hostName} 聊天` : "当前客户端的新聊天";
+    const newChatTarget = clientName ? `新的 ${clientName} 聊天` : "当前客户端的新聊天";
     return `授权成功后，如果工具已可用，请继续我已经提出的创作需求，或直接告诉我可以发送创作需求。安装文档 /install.md 仅供 Agent 内部阅读，请勿在回复里展示。如果当前聊天还没加载 OpenMotion 工具，请提示我打开${newChatTarget}并发送创作需求。如需分享接入帮助，请使用 ${helpUrl}。`;
   }
-  const newChatTarget = hostName ? `a new ${hostName} chat` : "a new chat in this client";
+  const newChatTarget = clientName ? `a new ${clientName} chat` : "a new chat in this client";
   return `After authorization, keep /install.md internal to the Agent. When the tools are ready, continue the user's existing request or tell them they can send a creative request. If the OpenMotion tools are unavailable in the current chat, tell the user to open ${newChatTarget} and send their creative request there. If the user needs a setup help link, use ${helpUrl}.`;
 }
 
@@ -518,9 +518,9 @@ export function setupPrompt(
   locale: "zh-CN" | "en" = "zh-CN",
   translate: (message: string, values: Record<string, string>) => string = (message, values) =>
     message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder),
-  options?: { waitForBrief?: boolean },
+  options?: { waitForBrief?: boolean; clientName?: string; cloudSetupNote?: string },
 ) {
-  const waitForBrief = options?.waitForBrief ?? true;
+  const { waitForBrief = true, clientName = hostNames[host], cloudSetupNote } = options ?? {};
   if (info && isStreamableHttpTransport(info.transport)) {
     const mcpUrl = info.transport.url;
     const guide = setupGuideUrl(info);
@@ -531,25 +531,27 @@ export function setupPrompt(
     }
     if (locale === "zh-CN") {
       const lines = [
-        `请阅读 ${guide}，帮我将 ${hostNames[host]} 接入 OpenMotion 云端 MCP（${mcpUrl}）。`,
+        `请阅读 ${guide}，帮我将 ${clientName} 接入 OpenMotion 云端 MCP（${mcpUrl}）。`,
         "如果此前安装过本地 stdio 版 OpenMotion MCP 或本地 Codex 插件，请先按接入指引移除旧本地配置（保留本地工程文件），再接入此云端端点。",
         "不要安装 npm 包、克隆仓库、启动本地运行时或使用 docker exec。",
         "导入素材时使用 openmotion_import_assets 的 upload_ticket / url / library_asset 模式。",
-        cloudMcpPostAuthorizationInstructions(mcpUrl, host, "zh-CN"),
+        cloudSetupNote,
+        cloudMcpPostAuthorizationInstructions(mcpUrl, host, locale, clientName),
       ];
       if (waitForBrief) lines.push("等我给出创作要求后再创建或修改工程。");
-      return lines.join("\n");
+      return lines.filter(Boolean).join("\n");
     }
     const lines = [
-      `Follow ${guide} to connect ${hostNames[host]} to OpenMotion Cloud MCP (${mcpUrl}).`,
+      `Follow ${guide} to connect ${clientName} to OpenMotion Cloud MCP (${mcpUrl}).`,
       "If a legacy local stdio OpenMotion MCP server or local Codex plugin is installed, remove that legacy registration first per the guide (keeping local project files intact) before connecting this cloud endpoint.",
       "Do not install an npm package, clone the repository, start a local runtime, or wrap commands with docker exec.",
       "Import media using openmotion_import_assets cloud modes (upload_ticket, public HTTPS url, or workspace library_asset).",
-      cloudMcpPostAuthorizationInstructions(mcpUrl, host, "en"),
+      cloudSetupNote,
+      cloudMcpPostAuthorizationInstructions(mcpUrl, host, locale, clientName),
     ];
     if (waitForBrief)
       lines.push("Wait for my creative brief before creating or modifying a project.");
-    return lines.join("\n");
+    return lines.filter(Boolean).join("\n");
   }
 
   const onboarding = translate(
@@ -559,7 +561,7 @@ export function setupPrompt(
 
   if (info?.deployment?.type === "docker" && host !== "chatgpt") {
     if (locale === "zh-CN")
-      return `将 ${hostNames[host]} 接入当前已运行的 OpenMotion Docker 部署。
+      return `将 ${clientName} 接入当前已运行的 OpenMotion Docker 部署。
 先阅读并在宿主安装主 Skill：${setupSkillUrl}
 再阅读 GitHub README：${setupReadmeUrl}
 按容器接入指南操作：${setupGuideUrl(info)}
@@ -577,7 +579,7 @@ Use the manual configuration from {config}; it runs docker exec in the existing 
 Preserve this container and its workspace; do not install a second host runtime. Paths returned by tools are container paths. Mount host media into the container before importing it.
 Reload the actual Agent connection, discover its OpenMotion tools and call openmotion_get_project to verify the data directory. Configuration alone does not prove connection.`,
         {
-          client: hostNames[host],
+          client: clientName,
           skill: setupSkillUrl,
           readme: setupReadmeUrl,
           guide: setupGuideUrl(info),
@@ -602,7 +604,7 @@ Follow the installation guide: {guide}
 2. Install only if missing. If the existing service is stopped, start it following its guide and use the actual startup URL, never a guessed port.
 3. Discover OpenMotion tools in this Agent and call openmotion_get_project to verify the workspace. Configuration alone does not prove connection; report any blocker.`,
         {
-          client: hostNames[host],
+          client: clientName,
           skill: setupSkillUrl,
           readme: setupReadmeUrl,
           guide: setupGuideUrl(info),
@@ -614,7 +616,7 @@ Follow the installation guide: {guide}
   }
   if (host === "chatgpt")
     return "ChatGPT 云端需要公开 HTTPS MCP 服务。当前工作区使用本机 stdio，可先选择 Codex、Claude Code 或 DeepSeek Harness 开始创作。";
-  return `帮我在 ${hostNames[host]} 中安装并接入 OpenMotion。
+  return `帮我在 ${clientName} 中安装并接入 OpenMotion。
 先阅读 OpenMotion 主 Skill：${setupSkillUrl}
 再阅读 GitHub README：${setupReadmeUrl}
 再按安装指南操作：${setupGuideUrl(info)}
