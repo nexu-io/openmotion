@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { connectWorkspaceRouter, createAppRouter } from "../router/createAppRouter";
 import { resolveUrlSelections, useStudioUrlState } from "./useStudioUrlState";
 
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
 it.each([
   ["p1", "#project/p1?v=1&comp=index.html&tab=layers&rc=0"],
   ["p2", "#project/p1"],
