@@ -126,7 +126,7 @@ describe('Magi2LaunchModal logic & assets', () => {
 
     // Ensure the modal countdown context does not clobber BlackFridayTopBanner's "Ends in".
     expect(translate('zh-CN', 'Ends in')).toBe('距结束');
-    expect(translate('zh-CN', 'Ends in', undefined, MAGI2_MODAL_COUNTDOWN_CONTEXT)).toBe('黑五限时');
+    expect(translate('zh-CN', 'Ends in', undefined, MAGI2_MODAL_COUNTDOWN_CONTEXT)).toBe('年终活动限时');
 
     const armSpecs = [
       { arm: 'image_unlimited' as const, messages: OPENGAME_IMAGE_MODAL_COPY_MESSAGES, en: enDefault },

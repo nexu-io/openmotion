@@ -115,7 +115,7 @@ describe('FreePlanGenerationGate Black Friday offer card', () => {
       expect(imageCard).not.toBeNull();
       expect(imageCard?.classList.contains('om-entitlement-gate')).toBe(true);
       expect(imageCard?.textContent).toContain('旗舰生图7天无限用');
-      expect(imageCard?.textContent).toContain('年度 Pro / Max 专享 · 黑五低至 5 折');
+      expect(imageCard?.textContent).toContain('年度 Pro / Max 专享 · 年终活动低至 5 折');
       const upgradeButton = imageCard?.querySelector<HTMLButtonElement>('button')!;
       expect(upgradeButton.textContent).toContain('立即升级');
 
@@ -137,7 +137,7 @@ describe('FreePlanGenerationGate Black Friday offer card', () => {
           </I18nProvider>,
         );
       });
-      expect(host.textContent).toContain('黑五首年最低5折');
+      expect(host.textContent).toContain('年终活动首年最低5折');
       expect(host.textContent).toContain('Plus 及以上即可享受');
     } finally {
       unsubscribe();

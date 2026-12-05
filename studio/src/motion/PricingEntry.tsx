@@ -38,7 +38,7 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
   const href = resolvePricingHref(locale, entryId, useUpgradeHandoff, signedInBinding);
   // Outside the campaign window the entry stays as plain Pricing: no badge, campaign label or campaign fields.
   const campaign = useBlackFridayActive();
-  const aria = campaign ? t('Pricing · Black Friday up to 50% off') : 'Pricing';
+  const aria = campaign ? t('Pricing · Year-End Sale up to 50% off') : 'Pricing';
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     markExternalCheckoutPending('header_pricing', entryId);

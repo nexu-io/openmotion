@@ -232,7 +232,7 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
     return () => window.cancelAnimationFrame(rafId);
   }, [playing]);
 
-  const countdownAria = t('Black Friday round ends in {hours} hours {minutes} minutes {seconds} seconds', {
+  const countdownAria = t('Year-End Sale round ends in {hours} hours {minutes} minutes {seconds} seconds', {
     hours: time.hours,
     minutes: time.minutes,
     seconds: time.seconds,
@@ -869,8 +869,8 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   };
 
   const copy = {
-    sectionLabel: t('Black Friday flagship image 7 days unlimited hero'),
-    campaign: 'Black Friday',
+    sectionLabel: t('Year-End Sale flagship image 7 days unlimited hero'),
+    campaign: 'Year-End Sale',
     serifLead: 'Create',
     serifItalic: 'Unlimited',
     cnHeadline: t('Flagship Image · 7 Days Unlimited'),

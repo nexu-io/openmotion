@@ -207,8 +207,8 @@ it('localizes the banner and the Pricing label in every supported language', () 
     act(() => root.render(<I18nProvider key={locale} initialLocale={locale}><BlackFridayTopBanner trackingPage="explore" onClose={() => {}} /><PricingEntry trackingPage="studio" /></I18nProvider>));
     expect(container.textContent).toContain(messages['Claim offer']);
     expect(container.textContent).toContain(messages['Unlimited Magi-2, Seedream 5.5, DeepSeek v4.1 Flash & more']);
-    expect(container.querySelector('aside')!.getAttribute('aria-label')).toBe(messages['Black Friday campaign banner']);
-    expect(container.querySelector('a[aria-label^="Pricing"]')!.getAttribute('aria-label')).toBe(messages['Pricing · Black Friday up to 50% off']);
+    expect(container.querySelector('aside')!.getAttribute('aria-label')).toBe(messages['Year-End Sale campaign banner']);
+    expect(container.querySelector('a[aria-label^="Pricing"]')!.getAttribute('aria-label')).toBe(messages['Pricing · Year-End Sale up to 50% off']);
   }
 });
 
@@ -319,7 +319,7 @@ it('localizes the Explore Black Friday hero across all 10 non-English locales wi
     const messages = campaignUi[locale];
     act(() => root.render(<I18nProvider key={locale} initialLocale={locale}><ExploreBlackFridayHero /></I18nProvider>));
     const section = container.querySelector('section[data-bf-hero]')!;
-    expect(section.getAttribute('aria-label')).toBe(messages['Black Friday flagship image 7 days unlimited hero']);
+    expect(section.getAttribute('aria-label')).toBe(messages['Year-End Sale flagship image 7 days unlimited hero']);
     expect(section.getAttribute('data-script')).toBe(locale === 'zh-CN' ? 'zh' : (locale === 'ja' || locale === 'ko') ? 'cjk' : 'latin');
     expect(container.textContent).toContain(messages['Flagship Image · 7 Days Unlimited']);
     expect(container.textContent).toContain(messages['Claim 50% Off']);

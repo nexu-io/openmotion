@@ -88,7 +88,7 @@ export const modelHubs: ModelHub[] = [
     modelName: 'Seedance 2.5',
     latestModel: MODEL_HUB_LATEST_MODELS['seedance-2-5'],
     vendor: 'ByteDance',
-    eyebrow: 'Black Friday 50% Off',
+    eyebrow: 'Year-End Sale 50% Off',
 
     summary: 'Multi-shot cinema video generation · Unlock with Plus or above.',
 
@@ -99,7 +99,7 @@ export const modelHubs: ModelHub[] = [
     primaryDestination: cinemaTextToVideo,
     primaryCta: 'Start Creating',
 
-    promoBadge: 'Black Friday 50% Off',
+    promoBadge: 'Year-End Sale 50% Off',
 
     casesHeading: '1-Click Cinema Templates',
 
@@ -112,7 +112,7 @@ export const modelHubs: ModelHub[] = [
     modelName: 'GPT Image 2.0',
     latestModel: MODEL_HUB_LATEST_MODELS['gpt-image-2-6'],
     vendor: 'OpenAI',
-    eyebrow: 'Black Friday Unlimited',
+    eyebrow: 'Year-End Unlimited',
 
     summary: 'Annual Pro & Max 7-day unlimited · Includes Nano Banana 2, Seedream 5.0 & 5.5 (API supported on first 3).',
 

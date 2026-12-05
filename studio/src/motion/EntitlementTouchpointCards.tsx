@@ -88,7 +88,7 @@ export function FreePlanGenerationGate({
 
   if (blackFriday) {
     const isImage = resolvedAttr.modality === 'image';
-    const title = t(isImage ? '7 days of unlimited flagship image generation' : 'Black Friday: up to 50% off your first year');
+    const title = t(isImage ? '7 days of unlimited flagship image generation' : 'Year-End Sale: up to 50% off your first year');
     const details = t(isImage ? 'Annual Pro & Max · Up to 50% off' : 'Enjoy this offer with Plus or higher');
     return (
       <section

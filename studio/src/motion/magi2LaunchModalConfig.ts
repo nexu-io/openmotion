@@ -27,36 +27,36 @@ const CLOUD_QUERY_CONTROL_KEYS = new Set([
 export const MAGI2_MODAL_COUNTDOWN_CONTEXT = 'magi2 launch modal';
 
 export const MAGI2_MODAL_COPY_MESSAGES = {
-  dialogLabel: 'MAGI-2 first launch 7 days unlimited Black Friday offer',
+  dialogLabel: 'MAGI-2 first launch 7 days unlimited Year-End Sale offer',
   eyebrow: '7 Days Unlimited!',
   headline: 'First Launch · MAGI-2',
   description:
-    '1080p cinema video with native audio is live on OpenDesign. Unlock **7 days unlimited** on **any annual plan**, with Black Friday plans **up to 50% OFF**.',
+    '1080p cinema video with native audio is live on OpenDesign. Unlock **7 days unlimited** on **any annual plan**, with Year-End Sale plans **up to 50% OFF**.',
   cta: 'Start Unlimited',
   countdownPrefix: 'Ends in',
   closeLabel: 'Close MAGI-2 launch popup',
 } as const;
 
 export const OPENGAME_IMAGE_MODAL_COPY_MESSAGES = {
-  dialogLabel: 'Black Friday: 7 days unlimited image generation for game assets',
+  dialogLabel: 'Year-End Sale: 7 days unlimited image generation for game assets',
   eyebrow: '7 Days Unlimited!',
   headline: 'Game Assets · 7 Days Unlimited Images',
   description:
     'Draw characters, scenes and props for your game: an annual **Go Pro or Go Max** plan unlocks **7×24h unlimited GPT Image 2.0, Nano Banana 2 and Seedream 5.5 / 5.0** from purchase, with annual plans **up to 50% OFF** in year one.',
   cta: 'Start Unlimited',
   countdownPrefix: 'Ends in',
-  closeLabel: 'Close Black Friday popup',
+  closeLabel: 'Close Year-End Sale popup',
 } as const;
 
 export const OPENGAME_DISCOUNT_MODAL_COPY_MESSAGES = {
-  dialogLabel: 'Black Friday: up to 50% off plans for game creators',
+  dialogLabel: 'Year-End Sale: up to 50% off plans for game creators',
   eyebrow: 'Lowest Price of the Year',
   headline: 'Keep Building Without Running Out of Quota',
   description:
     '**7 days unlimited DeepSeek V4.1 Flash**. Annual plans add **7 days unlimited GPT Image 2.0, Nano Banana 2 and Seedream 5.5 / 5.0**, **up to 50% OFF** in year one. Go Pro & Max only.',
   cta: 'Claim 50% Off',
   countdownPrefix: 'Ends in',
-  closeLabel: 'Close Black Friday popup',
+  closeLabel: 'Close Year-End Sale popup',
 } as const;
 
 /**

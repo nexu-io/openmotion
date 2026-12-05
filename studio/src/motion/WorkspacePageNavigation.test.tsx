@@ -2332,7 +2332,7 @@ it.each([
   try {
     history.replaceState(null, '', '/?page=explore');
     await mount();
-    const banner = () => container.querySelector('aside[aria-label="Black Friday campaign banner"]');
+    const banner = () => container.querySelector('aside[aria-label="Year-End Sale campaign banner"]');
     expect(Boolean(banner())).toBe(exploreBannerVisible);
     expect(Boolean(container.querySelector('.om-explore-host:not([hidden]) [data-bf-hero]'))).toBe(!exploreBannerVisible);
 

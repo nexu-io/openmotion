@@ -361,8 +361,8 @@
     "Remove 1 character to stay within the {limit}-character limit.": "请删减 1 个字符，以不超过当前上限（{limit} 字符）。",
     "Remove {count} characters to stay within the {limit}-character limit.": "请删减 {count} 个字符，以不超过当前上限（{limit} 字符）。",
     "7 days of unlimited flagship image generation": "旗舰生图7天无限用",
-    "Annual Pro & Max · Up to 50% off": "年度 Pro / Max 专享 · 黑五低至 5 折",
-    "Black Friday: up to 50% off your first year": "黑五首年最低5折",
+    "Annual Pro & Max · Up to 50% off": "年度 Pro / Max 专享 · 年终活动低至 5 折",
+    "Year-End Sale: up to 50% off your first year": "年终活动首年最低5折",
     "Enjoy this offer with Plus or higher": "Plus 及以上即可享受",
     "Upgrade (generation offer)": "立即升级",
     "Requires upgrade to Plus": "需升级到 Plus"
@@ -417,7 +417,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "上限（{limit} 文字）以内に収めるには {count} 文字削除してください。",
     "7 days of unlimited flagship image generation": "主力モデルで7日間、画像を生成し放題",
     "Annual Pro & Max · Up to 50% off": "年間 Pro / Max 限定 · 最大50%オフ",
-    "Black Friday: up to 50% off your first year": "ブラックフライデー：初年度最大50%オフ",
+    "Year-End Sale: up to 50% off your first year": "年末セール：初年度最大50%オフ",
     "Enjoy this offer with Plus or higher": "Plus 以上でこの特典を利用できます",
     "Upgrade (generation offer)": "アップグレード",
     "Requires upgrade to Plus": "Plus へのアップグレードが必要"
@@ -472,7 +472,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "{limit}자 제한에 맞추려면 {count}자를 줄여 주세요.",
     "7 days of unlimited flagship image generation": "플래그십 모델로 7일간 무제한 이미지 생성",
     "Annual Pro & Max · Up to 50% off": "연간 Pro / Max 전용 · 최대 50% 할인",
-    "Black Friday: up to 50% off your first year": "블랙 프라이데이 첫해 최대 50% 할인",
+    "Year-End Sale: up to 50% off your first year": "연말 세일 첫해 최대 50% 할인",
     "Enjoy this offer with Plus or higher": "Plus 이상 요금제에서 이 혜택을 누리세요",
     "Upgrade (generation offer)": "업그레이드",
     "Requires upgrade to Plus": "Plus 업그레이드 필요"
@@ -527,7 +527,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "Entferne {count} Zeichen, um das Limit von {limit} Zeichen einzuhalten.",
     "7 days of unlimited flagship image generation": "7 Tage unbegrenzte Bildgenerierung mit Spitzenmodellen",
     "Annual Pro & Max · Up to 50% off": "Jahres-Pro & Max · Bis zu 50 % Rabatt",
-    "Black Friday: up to 50% off your first year": "Black Friday: bis zu 50 % Rabatt im ersten Jahr",
+    "Year-End Sale: up to 50% off your first year": "Jahresend-Sale: bis zu 50 % Rabatt im ersten Jahr",
     "Enjoy this offer with Plus or higher": "Dieses Angebot gilt ab Plus",
     "Upgrade (generation offer)": "Upgrade",
     "Requires upgrade to Plus": "Upgrade auf Plus erforderlich"
@@ -582,7 +582,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "Supprimez {count} caractères pour respecter la limite de {limit} caractères.",
     "7 days of unlimited flagship image generation": "7 jours de génération d’images illimitée avec les modèles phares",
     "Annual Pro & Max · Up to 50% off": "Pro & Max annuel · Jusqu’à -50 %",
-    "Black Friday: up to 50% off your first year": "Black Friday : jusqu’à 50 % de réduction la première année",
+    "Year-End Sale: up to 50% off your first year": "Offres de fin d’année : jusqu’à 50 % de réduction la première année",
     "Enjoy this offer with Plus or higher": "Offre accessible dès la formule Plus",
     "Upgrade (generation offer)": "Améliorer",
     "Requires upgrade to Plus": "Passage à Plus requis"
@@ -637,7 +637,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "Удалите {count} симв., чтобы уложиться в лимит {limit} символов.",
     "7 days of unlimited flagship image generation": "7 дней безлимитной генерации изображений с флагманскими моделями",
     "Annual Pro & Max · Up to 50% off": "Годовой Pro и Max · Скидка до 50%",
-    "Black Friday: up to 50% off your first year": "Чёрная пятница: скидка до 50% на первый год",
+    "Year-End Sale: up to 50% off your first year": "Новогодняя распродажа: скидка до 50% на первый год",
     "Enjoy this offer with Plus or higher": "Предложение доступно с тарифа Plus",
     "Upgrade (generation offer)": "Улучшить тариф",
     "Requires upgrade to Plus": "Требуется переход на Plus"
@@ -692,7 +692,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "Elimina {count} caracteres para no superar el límite de {limit} caracteres.",
     "7 days of unlimited flagship image generation": "7 días de imágenes ilimitadas con modelos de primera línea",
     "Annual Pro & Max · Up to 50% off": "Pro y Max anual · Hasta 50% dto.",
-    "Black Friday: up to 50% off your first year": "Black Friday: hasta un 50 % de descuento el primer año",
+    "Year-End Sale: up to 50% off your first year": "Ofertas de fin de año: hasta un 50 % de descuento el primer año",
     "Enjoy this offer with Plus or higher": "Disfruta de esta oferta con Plus o un plan superior",
     "Upgrade (generation offer)": "Mejorar plan",
     "Requires upgrade to Plus": "Requiere el plan Plus"
@@ -747,7 +747,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "Remova {count} caracteres para ficar dentro do limite de {limit} caracteres.",
     "7 days of unlimited flagship image generation": "7 dias de geração ilimitada de imagens com modelos de ponta",
     "Annual Pro & Max · Up to 50% off": "Pro e Max anual · Até 50% off",
-    "Black Friday: up to 50% off your first year": "Black Friday: até 50% de desconto no primeiro ano",
+    "Year-End Sale: up to 50% off your first year": "Ofertas de fim de ano: até 50% de desconto no primeiro ano",
     "Enjoy this offer with Plus or higher": "Aproveite a oferta com o plano Plus ou superior",
     "Upgrade (generation offer)": "Fazer upgrade",
     "Requires upgrade to Plus": "Requer upgrade para Plus"
@@ -802,7 +802,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "Rimuovi {count} caratteri per restare entro il limite di {limit} caratteri.",
     "7 days of unlimited flagship image generation": "7 giorni di immagini illimitate con i modelli di punta",
     "Annual Pro & Max · Up to 50% off": "Pro e Max annuale · Fino al 50% off",
-    "Black Friday: up to 50% off your first year": "Black Friday: fino al 50% di sconto sul primo anno",
+    "Year-End Sale: up to 50% off your first year": "Offerte di fine anno: fino al 50% di sconto sul primo anno",
     "Enjoy this offer with Plus or higher": "Approfitta dell’offerta con Plus o un piano superiore",
     "Upgrade (generation offer)": "Fai l’upgrade",
     "Requires upgrade to Plus": "Richiede il passaggio a Plus"
@@ -857,7 +857,7 @@
     "Remove {count} characters to stay within the {limit}-character limit.": "{limit} karakter sınırında kalmak için {count} karakter silin.",
     "7 days of unlimited flagship image generation": "En gelişmiş modellerle 7 gün sınırsız görsel üretimi",
     "Annual Pro & Max · Up to 50% off": "Yıllık Pro ve Max · %50’ye varan indirim",
-    "Black Friday: up to 50% off your first year": "Black Friday: ilk yıl %50’ye varan indirim",
+    "Year-End Sale: up to 50% off your first year": "Yıl Sonu Kampanyası: ilk yıl %50’ye varan indirim",
     "Enjoy this offer with Plus or higher": "Plus ve üstü planlarla bu fırsattan yararlanın",
     "Upgrade (generation offer)": "Yükselt",
     "Requires upgrade to Plus": "Plus’a yükseltme gerekli"
