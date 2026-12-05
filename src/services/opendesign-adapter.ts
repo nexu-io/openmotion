@@ -31,6 +31,7 @@ import {
 const VALID_MODEL_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 const VALID_REMOTE_ID_REGEX = /^[a-zA-Z0-9_-]{1,180}$/;
 const MAX_JSON_BYTES = 16 * 1024 * 1024;
+const MAX_ASR_JSON_BYTES = 4 * 1024 * 1024;
 const MAX_METADATA_BYTES = 2_000_000;
 const MODEL_CACHE_TTL_SEC = 300;
 const DEFAULT_MAX_REF_IMAGE_BYTES = 20 * 1024 * 1024;
@@ -973,7 +974,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         status: response.status,
       });
     }
-    const json = (await response.json()) as {
+    const json = JSON.parse(await readCappedText(response, MAX_ASR_JSON_BYTES)) as {
       segments?: Array<{ start?: number; end?: number; text?: string }>;
       text?: string;
     };
