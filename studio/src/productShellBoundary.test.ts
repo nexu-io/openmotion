@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, type TestContext } from "vitest";
+import { describe, expect, it, type TestContext, vi } from "vitest";
 import { collectModuleReferences, createStudioModuleResolver } from "./shellBoundaryTestHelpers";
 
 const studioDir = path.resolve(import.meta.dirname, "..");
@@ -34,11 +34,8 @@ const interfaces = new Set(
   Object.values(shellEntries).map((entry) => `studio/src/motion/shell/${entry}.ts`),
 );
 
-function runGit(args: string[], cwd = repository, indexFile?: string) {
-  const [command, ...argv] = indexFile
-    ? ["env", `GIT_INDEX_FILE=${indexFile}`, "git", ...args]
-    : ["git", ...args];
-  return execFileSync(command, argv, {
+function runGit(args: string[], cwd = repository) {
+  return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
@@ -78,11 +75,11 @@ function renamedShellPaths(
   if (!missing.length) return [];
 
   const temporary = mkdtempSync(path.join(os.tmpdir(), "studio-shell-inventory-"));
-  const indexFile = path.join(temporary, "index");
+  vi.stubEnv("GIT_INDEX_FILE", path.join(temporary, "index"));
   try {
-    runGit(["read-tree", "HEAD"], checkout, indexFile);
+    runGit(["read-tree", "HEAD"], checkout);
     // Git's rename detection needs untracked destinations in the index.
-    runGit(["add", "--intent-to-add", "--all", "--", "studio/src/"], checkout, indexFile);
+    runGit(["add", "--intent-to-add", "--all", "--", "studio/src/"], checkout);
     const moves = new Set<string>();
     for (const { ref, removed } of missing) {
       const records = runGit(
@@ -98,7 +95,6 @@ function renamedShellPaths(
           "studio/src/",
         ],
         checkout,
-        indexFile,
       ).split("\0");
       for (let index = 0; index + 2 < records.length; index += 3) {
         const [, from, to] = records.slice(index, index + 3);
@@ -107,6 +103,7 @@ function renamedShellPaths(
     }
     return [...moves];
   } finally {
+    vi.unstubAllEnvs();
     rmSync(temporary, { recursive: true, force: true });
   }
 }
@@ -261,31 +258,41 @@ function fixtureCheckout({ onTestFinished }: TestContext) {
 }
 
 describe("Studio product shell boundary regressions", () => {
-  it("uses Studio aliases, extension resolution, and the actual asset path", async (context) => {
+  it("uses Studio aliases, extensions, and filesystem casing", async () => {
     const resolve = await getStudioResolver();
     const from = path.join(studioDir, "src/motion/MotionStudioHost.tsx");
-    const checkout = fixtureCheckout(context);
-    const asset = realpathSync.native(path.join(studioDir, "src/motion/community-discord.svg"));
-    symlinkSync(asset, path.join(checkout, "studio/src/link.svg"));
     const cases = [
-      [from, "../i18n/settings-ui", "src/i18n/settings-ui.json"],
-      [from, "../i18n/messages.js", "src/i18n/messages.ts"],
-      [from, "open-design-ui/../../studio/src/i18n/messages", "src/i18n/messages.ts"],
-      [from, "@/shell/i18n", "src/motion/shell/i18n.ts"],
-      [
-        path.join(checkout, "studio/src/main.ts"),
-        "./link.svg?raw",
-        "src/motion/community-discord.svg",
-      ],
+      ["../i18n/settings-ui", "src/i18n/settings-ui.json"],
+      ["../i18n/messages.js", "src/i18n/messages.ts"],
+      ["open-design-ui/../../studio/src/i18n/messages", "src/i18n/messages.ts"],
+      ["@/shell/i18n", "src/motion/shell/i18n.ts"],
     ];
     if (existsSync(path.join(studioDir, "src/motion/COMMUNITY-DISCORD.svg"))) {
-      cases.push([from, "./COMMUNITY-DISCORD.svg?raw", "src/motion/community-discord.svg"]);
+      cases.push(["./COMMUNITY-DISCORD.svg?raw", "src/motion/community-discord.svg"]);
     }
-    for (const [importer, specifier, target] of cases) {
-      expect(await resolve(importer, { kind: "module", specifier, line: 1 }), specifier).toEqual([
+    for (const [specifier, target] of cases) {
+      expect(await resolve(from, { kind: "module", specifier, line: 1 }), specifier).toEqual([
         realpathSync.native(path.join(studioDir, target)),
       ]);
     }
+  });
+
+  it("matches a symlink to the asset's inventory path", async (context) => {
+    const checkout = fixtureCheckout(context);
+    const asset = realpathSync.native(path.join(studioDir, "src/motion/community-discord.svg"));
+    try {
+      symlinkSync(asset, path.join(checkout, "studio/src/link.svg"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EPERM") {
+        context.skip("The filesystem does not permit creating symlinks");
+      }
+      throw error;
+    }
+    const resolve = await getStudioResolver();
+    const from = path.join(checkout, "studio/src/main.ts");
+    expect(await resolve(from, { kind: "module", specifier: "./link.svg?raw", line: 1 })).toEqual([
+      asset,
+    ]);
   });
 
   it("checks CSS declaration URLs alongside stylesheet imports", async (context) => {
