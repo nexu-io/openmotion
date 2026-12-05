@@ -4,10 +4,11 @@ import {
   RouterProvider,
   createBrowserRouter,
   createMemoryRouter,
+  parsePath,
   type RouteObject,
 } from "react-router";
 import { registerWorkspaceHistoryBridge } from "../utils/workspaceHistory";
-import { initializeMountedBookmark, LegacyQueryRedirect } from "./LegacyQueryRedirect";
+import { resolveMountedBookmark, LegacyQueryRedirect } from "./LegacyQueryRedirect";
 import { getRouteDefinition, type WorkspaceRouteId } from "./routeRegistry";
 
 export type AppRouteHandle = {
@@ -130,7 +131,16 @@ export function connectWorkspaceRouter(
   router: WorkspaceRouter,
   { memory = false, product = false }: Pick<AppRouterOptions, "memory" | "product"> = {},
 ): () => void {
-  const legacyRootKey = product ? initializeMountedBookmark(router) : undefined;
+  const target = product && resolveMountedBookmark(router);
+  if (target) {
+    const { pathname, search = "", hash = "" } = parsePath(target);
+    const landing = pathname === "/motion";
+    const state = router.state.location.state;
+    void router.navigate(landing ? "/" + search + hash : target, {
+      replace: true,
+      state: landing ? { ...state, motionLanding: true } : state,
+    });
+  }
   const memoryKeys: string[] = [router.state.location.key];
   let memoryIdx = 0;
   const unsubscribe = memory
@@ -153,7 +163,7 @@ export function connectWorkspaceRouter(
     product,
     navigate: (to, options) =>
       typeof to === "number" ? router.navigate(to) : router.navigate(to, options),
-    isLegacyRootEntry: () => router.state.location.key === legacyRootKey,
+    isLegacyRootEntry: () => product && resolveMountedBookmark(router) === null,
     getLocationState: () => router.state.location.state,
     getIndex: () => (memory ? memoryIdx : (history.state?.idx ?? 0)),
   });

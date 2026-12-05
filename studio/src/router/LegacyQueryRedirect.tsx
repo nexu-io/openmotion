@@ -73,10 +73,10 @@ export function resolveLegacyQueryRedirect(
   return canonical;
 }
 
-export function initializeMountedBookmark(
+export function resolveMountedBookmark(
   router: ReturnType<typeof createBrowserRouter>,
-): string | undefined {
-  const { pathname, search, hash, state, key } = router.state.location;
+): string | null | undefined {
+  const { pathname, search, hash, state } = router.state.location;
   const base = (router.basename ?? "/").replace(/\/$/, "");
   if (pathname !== base && pathname !== base + "/") return;
   if (!new URLSearchParams(search).has("page")) {
@@ -84,14 +84,7 @@ export function initializeMountedBookmark(
     if (!isEditorSpaPath("/", search, hash)) return;
   }
 
-  const target = resolveLegacyQueryRedirect("/", search, hash);
-  if (!target) return key;
-  const url = new URL(target, WORKSPACE_ORIGIN);
-  const landing = url.pathname === "/motion";
-  void router.navigate(landing ? "/" + url.search + url.hash : target, {
-    replace: true,
-    state: landing ? { ...state, motionLanding: true } : state,
-  });
+  return resolveLegacyQueryRedirect("/", search, hash);
 }
 
 export function LegacyQueryRedirect() {

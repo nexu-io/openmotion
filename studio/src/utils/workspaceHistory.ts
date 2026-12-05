@@ -183,7 +183,8 @@ export function navigateWorkspaceHistory(
     else location.assign(url);
     return Promise.resolve();
   }
-  const relativeTarget = `${workspacePathname(url.pathname)}${url.search}${url.hash}`;
+  const pathname = workspacePathname(url.pathname);
+  const relativeTarget = `${pathname}${url.search}${url.hash}`;
 
   if (activeBridge) {
     const existing = (activeBridge.getLocationState() as WorkspaceLocationState | null | undefined) ?? {};
@@ -195,8 +196,13 @@ export function navigateWorkspaceHistory(
       sources && (existing[sourceKey] !== sources.page || existing[settingsSourceKey] !== sources.settings),
     );
     if (url.href !== location.href || stateChanged) {
+      const landing = activeBridge.product && activeBridge.basename !== '/' &&
+        pathname === '/' && workspacePathname() !== '/' && url.hash.startsWith('#project/');
       return Promise.resolve(
-        activeBridge.navigate(relativeTarget, { replace: shouldReplace, state: nextState }),
+        activeBridge.navigate(relativeTarget, {
+          replace: shouldReplace,
+          state: landing ? { ...nextState, motionLanding: true } : nextState,
+        }),
       ).then(() => {
         window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
       });
