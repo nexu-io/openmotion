@@ -30,7 +30,7 @@ Explore, modality menus and Studio shortcuts use one [catalogue](../../shared/st
 | Studio shortcuts | Cinema or Sound | `/cinema` or `/sound` (and scene routes `/cinema/<scene>`, `/sound/<tab>`). Switch the scene, provider or model within the media workspace. |
 | 3D Studio | Coming soon with six creative Skills | `/studios/3d` opens the collection; `/studios/3d?skill=<registered-id>` opens an Agent brief. Copy the instruction or connection command to a connected Agent to build the editable scene. Direct `/studios/3d/text-to-video` and `/studios/3d/image-to-video` links show Coming soon, not a generator. |
 | Studio shortcuts | Shorts, Marketing or Explainer | `/studios/shorts`, `/studios/marketing` or `/studios/explainer`. Browse relevant catalogue templates, open a technique, or choose Create to open a supported scene directly, or add `?skill=<registered-id>` to open its brief. A case can seed a single shot or provide the Agent instruction for the editable project. Marketing offers both product images and ad clips. Shorts defaults to a vertical canvas. |
-| Workflows / Game Studio | Multi-step workflows or Game Studio | `/scenarios` (and `/scenarios/<id>`) opens Workflows; `/studios/game` opens Game Studio. |
+| Workflows | Multi-step workflows | `/scenarios` and `/scenarios/<id>` open Workflows. |
 | MCP | Click MCP for the connection handbook. Hover over MCP or open its arrow for client shortcuts. | `/mcp-setup?host=codex` opens installation-specific connection steps and examples. |
 
 Legacy `/?page=...` query bookmarks remain supported and redirect transparently in place to their canonical semantic paths via `LegacyQueryRedirect` (see [Studio routing architecture](../routing.md)).

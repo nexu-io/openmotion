@@ -90,7 +90,7 @@ The application shell uses React Router Data Router (`studio/src/router/createAp
 | --- | --- |
 | Current editor | `/editor/<projectId>?session=<sessionId>#project/<projectId>?…` or `/editor` to resume the active project |
 | Motion Studio | `/motion` opens the Motion Studio banner and template catalog. Open Motion Editor opens the first available project, New project starts a blank project, and Template library opens the global catalog with the selected collection. The project sidebar opens in the editor. |
-| Shorts, Marketing, Explainer and Game Studios | `/studios/shorts`, `/studios/marketing`, `/studios/explainer` or `/studios/game`. Add `/<scene>` to open a supported generator, `?skill=<id>` for a brief, or `?game=<id>` for a Game Studio project. |
+| Shorts, Marketing and Explainer Studios | `/studios/shorts`, `/studios/marketing`, or `/studios/explainer`. Add `/<scene>` to open a supported generator or `?skill=<id>` for a brief. |
 | Model overview | `/models/<provider-qualified-id>` lists compatible scenes and links to its provider and generation setup. |
 | Model hub | `/model-hub/<hub-id>`, for example `/model-hub/gemini-4`. Opens a model family's landing page from its Explore spotlight slide: community videos with their detail preview, plus sign-in and own-key paths. It is a standalone page, so a session's first artifact does not return the viewer to the editor. An unknown `hub` shows a page-unavailable notice. |
 | 3D Studio | `/studios/3d` shows Coming soon and six 3D creative Skills. `/studios/3d?skill=three-js` opens a brief to copy to a connected Agent, which builds the editable scene. Direct `/studios/3d/text-to-video` and `/studios/3d/image-to-video` links show the Coming soon fallback; in-Studio generation is unavailable. |
