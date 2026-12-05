@@ -32,7 +32,6 @@ type MenuLabels = {
   exportDiagnosticLogs: string;
   openLogsFolder: string;
   reportIssue: string;
-  joinFeishu: string;
   joinDiscord: string;
   openWorkspace: string;
   environment: string;
@@ -70,7 +69,6 @@ const EN_LABELS: MenuLabels = {
   exportDiagnosticLogs: 'Export Diagnostic Logs…',
   openLogsFolder: 'Open Logs Folder',
   reportIssue: 'Report an Issue…',
-  joinFeishu: 'Join Community (Feishu)',
   joinDiscord: 'Join Community (Discord)',
   openWorkspace: 'Open Workspace',
   environment: 'Environment',
@@ -108,7 +106,6 @@ const ZH_LABELS: MenuLabels = {
   exportDiagnosticLogs: '导出诊断日志…',
   openLogsFolder: '打开日志文件夹',
   reportIssue: '反馈问题…',
-  joinFeishu: '加入社群（飞书）',
   joinDiscord: '加入社群（Discord）',
   openWorkspace: '打开工作区',
   environment: '测试环境',
@@ -511,10 +508,6 @@ export function buildDesktopMenuTemplate(options: {
         click: () => onOpenUrl(REPORT_ISSUE_URL),
       },
       { type: 'separator' },
-      {
-        label: labels.joinFeishu,
-        click: () => onAction('join-community-feishu'),
-      },
       {
         label: labels.joinDiscord,
         click: () => onAction('join-community-discord'),

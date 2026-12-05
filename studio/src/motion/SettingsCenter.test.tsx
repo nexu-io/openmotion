@@ -86,9 +86,9 @@ it.each([
 });
 
 it.each([
-  { locale: 'zh-CN', heading: '社群', labels: ['飞书群', 'Discord'], document: chineseReadme, platforms: ['飞书群', 'Discord'] },
-  { locale: 'en', heading: 'Community', labels: ['Discord', 'Feishu group'], document: readme, platforms: ['Discord', 'Feishu'] },
-] as const)('offers both README invitations in locale order from Help in $locale', ({ locale, heading, labels, document, platforms }) => {
+  { locale: 'zh-CN', heading: '社群', labels: ['Discord'], document: chineseReadme, platforms: ['Discord'] },
+  { locale: 'en', heading: 'Community', labels: ['Discord'], document: readme, platforms: ['Discord'] },
+] as const)('offers the Discord invitation from Help in $locale', ({ locale, heading, labels, document, platforms }) => {
   const html = renderToStaticMarkup(
     <I18nProvider initialLocale={locale}>
       <SettingsCenter section="help" onSection={() => {}} openConnections={() => {}} />

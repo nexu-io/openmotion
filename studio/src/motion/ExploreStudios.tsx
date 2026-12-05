@@ -17,7 +17,7 @@ import { Select } from '../components/ui/Select';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
 import { ExploreCoverImage } from './ExploreCoverImage';
 import { RemixIcon } from '../icons/RemixIcons';
-import { discord, feishu } from './CommunityLink';
+import { discord } from './CommunityLink';
 import { GITHUB_REPOSITORY } from './githubRepository';
 import { clickOption, trackStudioClick } from './editorTracking';
 import { creativeStudios, mediaEditorDestination, mediaLabels, motionStudio, scenesForStudio, studioScenes, type StudioDestination, type StudioScene } from './creativeStudios';
@@ -363,9 +363,6 @@ function CapabilityIndex({ active, onModel, onNavigate, onChooseStudio, onBrandK
       {footerSocialLinks.map(link => (
         <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" lang="en">{link.label}</a>
       ))}
-      {locale === 'zh-CN' && (
-        <a href={feishu.href} target="_blank" rel="noopener noreferrer">{t('Feishu group')}</a>
-      )}
     </nav>
   </div>
   <div className="om-capability-legal">

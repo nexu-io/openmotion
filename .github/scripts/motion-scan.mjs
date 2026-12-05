@@ -79,13 +79,9 @@ export function privacyFindings(name, text, kind = 'source') {
     || /(?:^|\/)(?:\.npmrc|\.DS_Store|id_rsa|id_ed25519)$/.test(name)
     || /\.(?:log|pem|key|p12|pfx)$/.test(name)) add('private-file');
   if (/(?:^|\/)\.env(?:\.|$)/.test(name) && !(kind === 'source' && /(?:^|\/)\.env\.(?:example|development)$/.test(name))) add('environment-file');
-  // Only the owner-approved public Feishu invitation in the product READMEs, the shared community link and its
-  // bundled Studio asset is exempt. Pin the complete URL by digest so adjacent private URLs and changed invitations fail.
-  const publicCommunityFiles = ['README.md', 'README.zh-CN.md', 'docs/README.zh-CN.md', 'docs/README.ja.md', 'studio/src/motion/CommunityLink.tsx'];
   // The npm installer archive keeps the same files under its single `package/` root.
-  const publicCommunityFile = kind === 'package' ? name.replace(/^package\//, '') : name;
-  const isBundledStudioAsset = /^studio\/build\/editor-assets\/[^/]+\.js$/.test(publicCommunityFile);
-  const publicCommunity = publicCommunityFiles.includes(publicCommunityFile) || isBundledStudioAsset;
+  const normalizedName = kind === 'package' ? name.replace(/^package\//, '') : name;
+  const isBundledStudioAsset = /^studio\/build\/editor-assets\/[^/]+\.js$/.test(normalizedName);
   const urls = text.match(/https?:\/\/[^\s"'<>)]*/gi) || [];
   const approvedBundledCollectorDigests = new Set([
     // Owner-approved public Tracert browser collector endpoint embedded inside @powerformer/tracert.
@@ -94,7 +90,6 @@ export function privacyFindings(name, text, kind = 'source') {
   if (urls.some(url => {
     if (!/(?:powerformer\.(?:net|com)|feishu\.(?:cn|com)|larksuite\.com)/i.test(url)) return false;
     const digest = createHash('sha256').update(url).digest('hex');
-    if (publicCommunity && digest === 'd3337d48607e553372bf4a64d1fb41299487d510b1cc95d565698ff4540003b3') return false;
     if (isBundledStudioAsset && approvedBundledCollectorDigests.has(digest)) return false;
     return true;
   })) add('internal-link');
