@@ -19,6 +19,11 @@ vi.mock("../tracking", async (importOriginal) => ({
   trackMotion: vi.fn(async () => "queued"),
 }));
 
+vi.mock("../shell/applicationChrome", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/applicationChrome")>()),
+  WorkspaceUtilityActions: () => null,
+}));
+
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeAll(async () => {
@@ -151,4 +156,87 @@ it.each([
     await act(async () => unmount?.());
     host.remove();
   }
+});
+
+async function withMountedEditor(check: (target: HTMLDivElement) => Promise<void>) {
+  const projectId = "11111111-1111-1111-1111-111111111111";
+  const artifact = { id: projectId, projectId, kind: "motion-project", title: "First project" };
+  const session = { id: projectId, artifacts: [artifact] };
+  const fallback = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const { pathname } = new URL(String(input), location.origin);
+    if (pathname === "/motion-api/projects") {
+      return Response.json({ activeId: projectId, projects: [artifact], sessions: [session] });
+    }
+    if (pathname === `/motion-api/sessions/${projectId}`) return Response.json(session);
+    if (pathname === `/motion-api/projects/${projectId}/open`) {
+      return Response.json({ projectId, revision: "r" });
+    }
+    return fallback(input, init);
+  });
+  history.replaceState(null, "", `/motion/editor/${projectId}`);
+  const target = document.createElement("div");
+  target.dataset.odProduct = "motion";
+  document.body.append(target);
+  let unmount: (() => void) | undefined;
+  try {
+    await act(async () => {
+      unmount = mount(
+        target,
+        createFakeHost({ product: "motion", basePath: "/motion" }).context(),
+      ).unmount;
+    });
+    await check(target);
+  } finally {
+    await act(async () => unmount?.());
+    target.remove();
+  }
+}
+
+it.each([
+  ["Settings", "general"],
+  ["Model gateway", "providers"],
+  ["Help", "help"],
+])("opens %s from the Motion sidebar without standalone navigation", async (label, section) => {
+  await withMountedEditor(async (target) => {
+    const button = target.querySelector<HTMLButtonElement>(
+      `.motion-sidebar [aria-label="Application navigation"] button[aria-label="${label}"]`,
+    );
+    expect(button).not.toBeNull();
+    await act(async () => button!.click());
+    expect(location.pathname).toBe(`/motion/settings/${section}`);
+  });
+});
+
+it("opens the project row actions inside the Motion mount", async () => {
+  await withMountedEditor(async (target) => {
+    const actions = target.querySelector<HTMLButtonElement>(
+      '.motion-sidebar button[aria-label="Actions for First project"]',
+    );
+    expect(actions).not.toBeNull();
+    await act(async () => actions!.click());
+    const item = Array.from(document.querySelectorAll('[role="menuitem"]')).find(
+      (element) => element.textContent === "Export project",
+    );
+    expect(item).toBeDefined();
+    expect(target.contains(item!)).toBe(true);
+  });
+});
+
+it("opens the header resource and search tooltips inside the Motion mount", async () => {
+  await withMountedEditor(async (target) => {
+    for (const label of ["Workspace assets", "Search workspace"]) {
+      const trigger = target.querySelector<HTMLButtonElement>(
+        `.om-app-header button[aria-label="${label}"]`,
+      );
+      expect(trigger).not.toBeNull();
+      await act(async () => trigger!.focus());
+      const tooltip = Array.from(document.querySelectorAll('[role="tooltip"]')).find(
+        (element) => element.textContent === label,
+      );
+      expect(tooltip, label).toBeDefined();
+      expect.soft(target.contains(tooltip!), label).toBe(true);
+      await act(async () => trigger!.blur());
+    }
+  });
 });
