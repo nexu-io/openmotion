@@ -1,3 +1,5 @@
+import { motionLocalStorage, motionSessionStorage } from "./storage";
+import { sessionErrorKey } from "./storageKeys";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -57,10 +59,7 @@ function SessionBrowser({
   const { workspace, switchingDisabled, beforeViewChange } = useWorkspaceChrome();
   const presentation = workspacePresentation(location.search);
   const [state, setState] = useState(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(browserKey(sessionId));
-    } catch {}
+    const saved = motionLocalStorage.getItem(browserKey(sessionId));
     const url = new URL(location.href),
       forceOpen = url.searchParams.has("openArtifact");
     const initial = initialBrowser(
@@ -74,13 +73,9 @@ function SessionBrowser({
       : initial;
   });
   const [width, setWidth] = useState(window.innerWidth);
-  const [error, setError] = useState(() => {
-    try {
-      return sessionStorage.getItem(`opendesign.session-error:${sessionId}`) || "";
-    } catch {
-      return "";
-    }
-  });
+  const [error, setError] = useState(
+    () => motionSessionStorage.getItem(sessionErrorKey(sessionId)) ?? "",
+  );
   const element = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; width: number } | null>(null);
   const acting = useRef(false);
@@ -103,9 +98,7 @@ function SessionBrowser({
       setState((previous) => {
         const next = browserReducer(previous, action);
         if (!presentation.embedded) {
-          try {
-            localStorage.setItem(browserKey(sessionId), JSON.stringify(next));
-          } catch {}
+          void motionLocalStorage.setItem(browserKey(sessionId), JSON.stringify(next));
         }
         return next;
       }),
@@ -118,13 +111,9 @@ function SessionBrowser({
       history.replaceState(null, "", url);
     }
     if (!presentation.embedded) {
-      try {
-        localStorage.setItem(browserKey(sessionId), JSON.stringify(state));
-      } catch {}
+      void motionLocalStorage.setItem(browserKey(sessionId), JSON.stringify(state));
     }
-    try {
-      sessionStorage.removeItem(`opendesign.session-error:${sessionId}`);
-    } catch {}
+    void motionSessionStorage.removeItem(sessionErrorKey(sessionId));
     // Initial state is captured once per session; later actions persist before any navigation.
   }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -165,14 +154,10 @@ function SessionBrowser({
       const artifact =
         tab?.kind === "artifact" ? artifacts.find((item) => item.id === tab.artifactId) : undefined;
       if (next.browserOpen && artifact && artifact.projectId !== projectId) {
-        try {
-          localStorage.setItem(browserKey(sessionId), JSON.stringify(next));
-        } catch {}
+        void motionLocalStorage.setItem(browserKey(sessionId), JSON.stringify(next));
         const opened = await workspace.openSession(sessionId, artifact.projectId);
         if (!opened) {
-          try {
-            localStorage.setItem(browserKey(sessionId), JSON.stringify(state));
-          } catch {}
+          void motionLocalStorage.setItem(browserKey(sessionId), JSON.stringify(state));
         }
         return;
       }

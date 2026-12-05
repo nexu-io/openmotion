@@ -1,6 +1,8 @@
 import type { PreviewQuality } from "@hyperframes/core/preview-quality";
 import type { SerializedDockview } from "dockview-react";
 import { parseDockLayout } from "../components/dock/dockLayoutSchema";
+import { motionLocalStorage } from "../motion/storage";
+import { projectPreferencesKey, STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
 
 const PREVIEW_QUALITY_LEVELS: readonly PreviewQuality[] = [1, 0.5, 0.25, 0.125];
 
@@ -9,8 +11,6 @@ function isPreviewQuality(value: unknown): value is PreviewQuality {
 }
 
 export type TimelineTimeDisplayMode = "time" | "frame";
-export type StudioTheme = "light" | "dark";
-export type StudioThemePreference = StudioTheme | "system";
 
 export interface StudioUiPreferences {
   timelineVisible?: boolean;
@@ -53,9 +53,6 @@ export interface StudioUiPreferences {
    * intentionally scoped to one mount.
    */
   agentToolsEnabled?: boolean;
-  theme?: StudioThemePreference;
-  /** Theme choice inside an embedding host (`?embed=1`). Absent means System: follow the host. */
-  embeddedTheme?: StudioThemePreference;
   /** The dock's serialized panel tree; parsed by `parseDockLayout` on read. */
   dockLayout?: SerializedDockview;
   workspaceLayout?: { left: boolean; right: boolean; preview?: boolean; timeline: boolean; timelineHeight: number | null };
@@ -63,27 +60,16 @@ export interface StudioUiPreferences {
   syncIndicatorsVisible?: boolean;
 }
 
-const STUDIO_UI_PREFERENCES_KEY = "hf-studio-ui-preferences";
+type PreferencesStorage = Pick<Storage, "getItem"> & {
+  setItem(key: string, value: string): void | Promise<boolean>;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function getBrowserStorage(): Storage | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function storageKeyFor(projectId: string | null, key: string): string {
-  return projectId ? `${key}:${projectId}` : key;
-}
-
 // fallow-ignore-next-line complexity
-function readStorage(storage: Storage | null, key: string): StudioUiPreferences {
+function readStorage(storage: PreferencesStorage | null, key: string): StudioUiPreferences {
   if (!storage) return {};
   try {
     const raw = storage.getItem(key);
@@ -151,10 +137,6 @@ function readStorage(storage: Storage | null, key: string): StudioUiPreferences 
     if (typeof parsed.rippleEditEnabled === "boolean") {
       preferences.rippleEditEnabled = parsed.rippleEditEnabled;
     }
-    if (parsed.theme === "light" || parsed.theme === "dark" || parsed.theme === "system") preferences.theme = parsed.theme;
-    if (parsed.embeddedTheme === "light" || parsed.embeddedTheme === "dark" || parsed.embeddedTheme === "system") {
-      preferences.embeddedTheme = parsed.embeddedTheme;
-    }
     if (parsed.timeDisplayMode === "time" || parsed.timeDisplayMode === "frame") {
       preferences.timeDisplayMode = parsed.timeDisplayMode;
     }
@@ -194,18 +176,18 @@ function readStorage(storage: Storage | null, key: string): StudioUiPreferences 
  *  shared entry so a project's first read isn't blank). Defaults to `null`:
  *  most callers read once at mount, never on a live project switch. */
 export function readStudioUiPreferences(
-  storage: Storage | null = getBrowserStorage(),
+  storage: PreferencesStorage | null = motionLocalStorage,
   projectId: string | null = null,
   key: string = STUDIO_UI_PREFERENCES_KEY,
 ): StudioUiPreferences {
-  const scoped = readStorage(storage, storageKeyFor(projectId, key));
+  const scoped = readStorage(storage, projectPreferencesKey(projectId, key));
   if (!projectId || Object.keys(scoped).length > 0) return scoped;
   return readStorage(storage, key);
 }
 
 export function writeStudioUiPreferences(
   patch: StudioUiPreferences,
-  storage: Storage | null = getBrowserStorage(),
+  storage: PreferencesStorage | null = motionLocalStorage,
   projectId: string | null = null,
   key: string = STUDIO_UI_PREFERENCES_KEY,
 ) {
@@ -215,7 +197,9 @@ export function writeStudioUiPreferences(
       ...readStudioUiPreferences(storage, projectId, key),
       ...patch,
     };
-    storage.setItem(storageKeyFor(projectId, key), JSON.stringify(next));
+    Reflect.deleteProperty(next, "theme");
+    Reflect.deleteProperty(next, "embeddedTheme");
+    void storage.setItem(projectPreferencesKey(projectId, key), JSON.stringify(next));
   } catch {
     /* localStorage may be unavailable or full */
   }

@@ -1,3 +1,4 @@
+import { motionSessionStorage } from "./storage";
 import type { GalleryTemplate } from "../../../shared/catalog";
 import { discoveryPurposes } from "./templateDiscoveryTaxonomy";
 import insightData from "./brandStoryInsights.json";
@@ -209,8 +210,8 @@ export function discoveryInsertions(
 export function recordBrandReview(event: string, fields: Record<string, string | number> = {}) {
   try {
     const key = "openmotion-brand-story-review";
-    const previous = JSON.parse(sessionStorage.getItem(key) || "[]");
-    sessionStorage.setItem(
+    const previous = JSON.parse(motionSessionStorage.getItem(key) || "[]");
+    motionSessionStorage.setItem(
       key,
       JSON.stringify([...previous, { event, ...fields, at: new Date().toISOString() }].slice(-100)),
     );

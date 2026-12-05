@@ -1,3 +1,4 @@
+import { motionSessionStorage } from "../storage";
 import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
 import type { Locale, Translate } from "@/shell/i18n";
 import {
@@ -271,7 +272,7 @@ export function isMagi2SuppressedByFatigue(): boolean {
   if (fromParam) {
     writeMagi2SeenCookie();
     try {
-      window.sessionStorage.setItem(MAGI2_MODAL_DISMISSED_STORAGE_NAME, "1");
+      motionSessionStorage.setItem(MAGI2_MODAL_DISMISSED_STORAGE_NAME, "1");
     } catch {
       /* ignore */
     }
@@ -279,7 +280,7 @@ export function isMagi2SuppressedByFatigue(): boolean {
   }
   if (readMagi2SeenCookie()) return true;
   try {
-    if (window.sessionStorage.getItem(MAGI2_MODAL_DISMISSED_STORAGE_NAME) === "1") return true;
+    if (motionSessionStorage.getItem(MAGI2_MODAL_DISMISSED_STORAGE_NAME) === "1") return true;
   } catch {
     // Ignore storage unavailability.
   }
@@ -289,7 +290,7 @@ export function isMagi2SuppressedByFatigue(): boolean {
 export function markMagi2ModalSeen(): void {
   writeMagi2SeenCookie();
   try {
-    window.sessionStorage.setItem(MAGI2_MODAL_DISMISSED_STORAGE_NAME, "1");
+    motionSessionStorage.setItem(MAGI2_MODAL_DISMISSED_STORAGE_NAME, "1");
   } catch {
     /* ignore */
   }

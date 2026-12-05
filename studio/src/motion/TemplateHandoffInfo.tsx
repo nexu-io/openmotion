@@ -1,3 +1,4 @@
+import { motionLocalStorage } from "./storage";
 import { useEffect, useRef } from "react";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
@@ -12,21 +13,11 @@ import styles from "./TemplateLibraryDialog.module.css";
 const HANDOFF_DISMISSED_KEY = "openmotion.local-agent-handoff.dismissed";
 
 export function hasDismissedLocalAgentHandoff(): boolean {
-  try {
-    return (
-      typeof localStorage !== "undefined" && localStorage.getItem(HANDOFF_DISMISSED_KEY) === "1"
-    );
-  } catch {
-    return false;
-  }
+  return motionLocalStorage.getItem(HANDOFF_DISMISSED_KEY) === "1";
 }
 
 export function dismissLocalAgentHandoff(): void {
-  try {
-    if (typeof localStorage !== "undefined") localStorage.setItem(HANDOFF_DISMISSED_KEY, "1");
-  } catch {
-    /* ignore storage errors */
-  }
+  void motionLocalStorage.setItem(HANDOFF_DISMISSED_KEY, "1");
 }
 
 export type TemplateOpenProgress = {

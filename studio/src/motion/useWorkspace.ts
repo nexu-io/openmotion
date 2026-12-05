@@ -1,3 +1,5 @@
+import { motionLocalStorage, motionSessionStorage } from "./storage";
+import { HOME_DRAFT_STORAGE_KEY, sessionErrorKey } from "./storageKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/shell/i18n";
 import {
@@ -537,9 +539,7 @@ export function useWorkspace(
           }),
         });
         if (options?.instruction) {
-          try {
-            localStorage.removeItem("motion.home.draft.v1");
-          } catch {}
+          void motionLocalStorage.removeItem(HOME_DRAFT_STORAGE_KEY);
         }
         clearAuthPendingDraft();
         navigate(
@@ -636,9 +636,7 @@ export function useWorkspace(
           { method: "POST", ...jsonBody({ ...options, id: pendingSession.current.id }) },
         );
         createdId = created.sessionId;
-        try {
-          localStorage.removeItem("motion.home.draft.v1");
-        } catch {}
+        void motionLocalStorage.removeItem(HOME_DRAFT_STORAGE_KEY);
         clearAuthPendingDraft();
         const existing =
           created.session?.artifacts.find((item) => item.id === created.session.activeArtifactId) ??
@@ -679,9 +677,7 @@ export function useWorkspace(
           });
         }
         if (createdId) {
-          try {
-            sessionStorage.setItem(`opendesign.session-error:${createdId}`, (err as Error).message);
-          } catch {}
+          void motionSessionStorage.setItem(sessionErrorKey(createdId), (err as Error).message);
           navigate(sessionHref(createdId));
           return true;
         }

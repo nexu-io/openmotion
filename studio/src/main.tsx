@@ -33,6 +33,7 @@ import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
 import { warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
+import { mountMotionStorage, unmountMotionStorage } from "./motion/storage";
 
 setCampaignsEnabled(true);
 warmCloudDisklessMode();
@@ -51,12 +52,8 @@ import.meta.hot?.dispose(unbindDesktopHost);
 
 void bootstrapStudioPairingFromHash();
 
-const stopDiagnostics = initializeDiagnostics();
-import.meta.hot?.dispose(stopDiagnostics);
-
 prefetchPreviewForHash(window.location.hash);
 window.addEventListener("hashchange", () => prefetchPreviewForHash(window.location.hash));
-trackStudioEvent("session_start");
 
 const ERROR_CAP = 50;
 let errorCount = 0;
@@ -167,11 +164,16 @@ function mountStudio() {
   );
 }
 
-const initialLocale = readLocale();
-if (isLocaleLoaded(initialLocale)) {
+async function startStudio() {
+  const initialLocale = readLocale();
+  await Promise.all([
+    mountMotionStorage(),
+    isLocaleLoaded(initialLocale) ? undefined : ensureLocaleLoaded(initialLocale).catch(() => {}),
+  ]);
+  const stopDiagnostics = initializeDiagnostics();
+  import.meta.hot?.dispose(stopDiagnostics);
+  import.meta.hot?.dispose(unmountMotionStorage);
+  trackStudioEvent("session_start");
   mountStudio();
-} else {
-  // Keep index.html's native loading splash visible while the active locale's
-  // lazy dictionary downloads so first paint is localized without an English flash.
-  void ensureLocaleLoaded(initialLocale).catch(() => {}).finally(mountStudio);
 }
+void startStudio();

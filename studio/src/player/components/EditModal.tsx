@@ -1,6 +1,8 @@
+import { motionSessionStorage } from "../../motion/storage";
+import { editDraftKey } from "../../motion/storageKeys";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
-import { useState, useCallback, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useMountEffect } from "../../hooks/useMountEffect";
 import { usePlayerStore } from "../store/playerStore";
@@ -20,25 +22,9 @@ interface EditPopoverProps {
   selectedElementKey?: string;
 }
 
-function draftKey(start: number, end: number): string {
-  return `hf-edit-draft:${start.toFixed(2)}:${end.toFixed(2)}`;
-}
-
-function readDraft(key: string): string {
-  try {
-    return sessionStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-}
-
 function writeDraft(key: string, value: string): void {
-  try {
-    if (value) sessionStorage.setItem(key, value);
-    else sessionStorage.removeItem(key);
-  } catch {
-    /* storage unavailable — draft persistence degrades gracefully */
-  }
+  if (value) void motionSessionStorage.setItem(key, value);
+  else void motionSessionStorage.removeItem(key);
 }
 
 export function EditPopover({ rangeStart, rangeEnd, anchorX, anchorY, onClose, initialPrompt, selectedElementKey }: EditPopoverProps) {
@@ -47,9 +33,19 @@ export function EditPopover({ rangeStart, rangeEnd, anchorX, anchorY, onClose, i
   const start = Math.min(rangeStart, rangeEnd);
   const end = Math.max(rangeStart, rangeEnd);
   // Persist the typed prompt per range so Escape/outside-click doesn't destroy it.
-  const storageKey = draftKey(start, end);
-  const [prompt, setPromptState] = useState(() => initialPrompt || readDraft(storageKey));
+  const storageKey = editDraftKey(start, end);
+  const [prompt, setPromptState] = useState(() => initialPrompt || motionSessionStorage.getItem(storageKey) || "");
+  const edited = useRef(false);
+  useEffect(() => {
+    if (initialPrompt || motionSessionStorage.getItem(storageKey) !== null) return;
+    let active = true;
+    void motionSessionStorage.load(storageKey).then((draft) => {
+      if (active && !edited.current && draft) setPromptState(draft);
+    });
+    return () => { active = false; };
+  }, [initialPrompt, storageKey]);
   const setPrompt = (value: string) => {
+    edited.current = true;
     setPromptState(value);
     writeDraft(storageKey, value);
   };

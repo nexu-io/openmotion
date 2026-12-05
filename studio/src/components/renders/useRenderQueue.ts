@@ -1,3 +1,5 @@
+import { motionLocalStorage } from "../../motion/storage";
+import { hiddenRendersKey } from "../../motion/storageKeys";
 import { useEmptyPreview } from "../nle/useEmptyPreview";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useOptionalWorkspaceChrome } from "../../motion/WorkspaceChromeContext";
@@ -80,29 +82,15 @@ export interface StartRenderOptions {
 // "Hide" (formerly "Clear") is a view operation, not a delete: hidden ids are
 // remembered here so hidden renders don't resurrect from the on-disk history
 // on the next load. Per-project key so projects don't hide each other's rows.
-function hiddenIdsKey(projectId: string): string {
-  return `hf-studio-hidden-renders:${projectId}`;
-}
-
 function readHiddenIds(projectId: string): Set<string> {
   try {
-    const raw = window.localStorage.getItem(hiddenIdsKey(projectId));
+    const raw = motionLocalStorage.getItem(hiddenRendersKey(projectId));
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : []);
   } catch {
     return new Set();
   }
 }
-
-function writeHiddenIds(projectId: string, ids: Set<string>): void {
-  try {
-    // Cap the list so it doesn't grow unbounded across months of renders.
-    window.localStorage.setItem(hiddenIdsKey(projectId), JSON.stringify([...ids].slice(-200)));
-  } catch {
-    /* localStorage may be unavailable or full */
-  }
-}
-
 
 function sanitizeExportFilename(title: string | null | undefined): string {
   if (!title) return "";
@@ -723,7 +711,7 @@ export function useRenderQueue(
       if (projectId && finished.length > 0) {
         const hidden = readHiddenIds(projectId);
         for (const j of finished) hidden.add(j.id);
-        writeHiddenIds(projectId, hidden);
+        void motionLocalStorage.setItem(hiddenRendersKey(projectId), JSON.stringify([...hidden].slice(-200)));
       }
       return prev.filter(isPendingRender);
     });

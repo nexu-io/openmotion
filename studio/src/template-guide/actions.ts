@@ -1,3 +1,4 @@
+import { motionLocalStorage } from "../motion/storage";
 import {
   parseTemplateGuideDraft,
   templateGuideContinuationInstruction,
@@ -65,7 +66,7 @@ export async function handleGuideAction(
   }
   if (action === "load") {
     try {
-      const saved = localStorage.getItem(key);
+      const saved = await motionLocalStorage.load(key);
       return saved && saved.length <= 1000 ? parseTemplateGuideDraft(JSON.parse(saved)) : null;
     } catch {
       return null;
@@ -74,7 +75,9 @@ export async function handleGuideAction(
   const draft = value === undefined ? undefined : parseTemplateGuideDraft(value);
   if (action === "save") {
     if (!draft) throw new Error("INVALID_GUIDE_DRAFT");
-    localStorage.setItem(key, JSON.stringify(draft));
+    if (!(await motionLocalStorage.setItem(key, JSON.stringify(draft)))) {
+      throw new Error("GUIDE_DRAFT_STORAGE_UNAVAILABLE");
+    }
     return true;
   }
   const template = await guideTool("openmotion_get_template", { templateId: id });
@@ -104,7 +107,8 @@ export async function handleGuideAction(
   let attempt = attempts.get(id);
   if (!attempt) {
     try {
-      attempt = JSON.parse(localStorage.getItem(key + ":create") || "null");
+      const saved = await motionLocalStorage.load(key + ":create");
+      attempt = attempts.get(id) ?? JSON.parse(saved || "null");
     } catch {}
   }
   if (
@@ -131,11 +135,7 @@ export async function handleGuideAction(
     };
   }
   attempts.set(id, attempt);
-  try {
-    localStorage.setItem(key + ":create", JSON.stringify(attempt));
-  } catch {
-    /* In-memory retry protection still applies. */
-  }
+  void motionLocalStorage.setItem(key + ":create", JSON.stringify(attempt));
   let project;
   try {
     project = await guideTool("openmotion_create_project", attempt.payload);
@@ -144,11 +144,7 @@ export async function handleGuideAction(
     // Network loss and unknown receipts retain the exact original payload for replay.
     if ((error as { applied?: unknown })?.applied === false) {
       attempts.delete(id);
-      try {
-        localStorage.removeItem(key + ":create");
-      } catch {
-        /* The in-memory attempt is also cleared. */
-      }
+      void motionLocalStorage.removeItem(key + ":create");
     }
     if (error && typeof error === "object")
       (error as { guideErrorCode?: GuideOpenErrorCode }).guideErrorCode = "create_failed";

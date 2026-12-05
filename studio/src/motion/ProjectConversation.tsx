@@ -1,3 +1,5 @@
+import { motionLocalStorage } from "./storage";
+import { conversationDraftKey, HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -12,19 +14,11 @@ import { useWorkspaceChrome } from "./WorkspaceFrame";
 import { ModePicker } from "./ModePicker";
 
 function useDraft(key: string) {
-  const [draft, setDraft] = useState(() => {
-    try {
-      return localStorage.getItem(key) || "";
-    } catch {
-      return "";
-    }
-  });
+  const [draft, setDraft] = useState(() => motionLocalStorage.getItem(key) ?? "");
   function update(value: string) {
     setDraft(value);
-    try {
-      if (value) localStorage.setItem(key, value);
-      else localStorage.removeItem(key);
-    } catch {}
+    if (value) void motionLocalStorage.setItem(key, value);
+    else void motionLocalStorage.removeItem(key);
   }
   return [draft, update] as const;
 }
@@ -44,7 +38,7 @@ export function HomeComposer({
 }) {
   const { t } = useI18n();
   const { workspace, switchingDisabled, openConnections } = useWorkspaceChrome();
-  const [draft, setDraft] = useDraft("motion.home.draft.v1");
+  const [draft, setDraft] = useDraft(HOME_DRAFT_STORAGE_KEY);
   return (
     <div className="motion-home-composer">
       <form
@@ -126,7 +120,7 @@ export function ProjectConversation({
   const { t, formatDate } = useI18n();
   const { workspace, openConnections, switchingDisabled } = useWorkspaceChrome();
   const [conversation, setConversation] = useState<SessionDetail | null>(null);
-  const [draft, setDraft] = useDraft(`motion.conversation.draft.v1:${sessionId}`);
+  const [draft, setDraft] = useDraft(conversationDraftKey(sessionId));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);

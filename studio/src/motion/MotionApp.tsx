@@ -29,6 +29,7 @@ import { readWorkspacePage } from "./workspacePageRouting";
 import { buildLoginUrl } from "./AccountSettings";
 import type { AuthRecoveryDetail } from "./authRecoveryStore";
 import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
+import { prehydrateMotionRoute } from "./storage";
 
 const noPendingSaves = async () => {};
 
@@ -73,7 +74,11 @@ function MotionAppContent() {
   const { t } = useI18n();
   const host = useStudioHost();
   const routerLocation = useLocation();
-  const [route, setRoute] = useState(() => ({
+  const [route, setRoute] = useState<{
+    projectId: string | null;
+    sessionId: string | null;
+    opened?: WorkspaceRoute;
+  }>(() => ({
     projectId:
       editorProjectIdFromPath(routerLocation.pathname) ??
       requestedProject(routerLocation.search, routerLocation.hash),
@@ -109,13 +114,14 @@ function MotionAppContent() {
   const onNavigate = useCallback((targetHref?: string, opened?: WorkspaceRoute) => {
     const target = targetHref ? new URL(targetHref, location.origin) : new URL(location.href);
     const nextPage = readWorkspacePage(target.search, target.hash, target.pathname);
-    setReady(opened ?? null);
+    setReady(null);
     setRouteError(null);
     setLibraryOnly(nextPage.templates);
     setRoute({
       projectId:
         editorProjectIdFromPath(target.pathname) ?? requestedProject(target.search, target.hash),
       sessionId: target.searchParams.get("session"),
+      opened,
     });
   }, []);
   const view = useRef({ id: crypto.randomUUID(), started: performance.now(), sent: false });
@@ -141,6 +147,7 @@ function MotionAppContent() {
   }, [projectId, sessionId, ready, routeError, libraryOnly]);
   useEffect(() => {
     const onAccountChanged = () => {
+      setRoute((previous) => (previous.opened ? { ...previous, opened: undefined } : previous));
       setReady(null);
       setRouteError(null);
       retry((value) => value + 1);
@@ -154,14 +161,16 @@ function MotionAppContent() {
     let previewLease: PreparedPreviewLease | undefined;
     setRouteError(null);
     async function resolve() {
-      const resolved = await resolveWorkspaceRoute(
-        projectId,
-        sessionId,
-        libraryOnly,
-        controller.signal,
-      );
+      const resolved =
+        route.opened ??
+        (await resolveWorkspaceRoute(projectId, sessionId, libraryOnly, controller.signal));
       if (!resolved || controller.signal.aborted) return;
-      if (resolved.artifact) {
+      await prehydrateMotionRoute(
+        resolved.artifact?.projectId ?? projectId,
+        resolved.sessionId ?? sessionId,
+      );
+      if (controller.signal.aborted) return;
+      if (resolved.artifact && !route.opened) {
         const url = new URL(location.href);
         const encodedProject = encodeURIComponent(resolved.artifact.projectId);
         url.pathname = `/editor/${encodedProject}`;
@@ -180,6 +189,7 @@ function MotionAppContent() {
       setRouteError(classifyRouteError(err));
     });
     if (
+      !route.opened &&
       projectId &&
       validWorkspaceProject(projectId) &&
       (sessionId === null || validWorkspaceProject(sessionId)) &&
@@ -198,7 +208,9 @@ function MotionAppContent() {
   };
   const onInvalidProject = useCallback((staleId: string) => {
     setRoute((previous) =>
-      previous.projectId === staleId ? { ...previous, projectId: null } : previous,
+      previous.projectId === staleId
+        ? { ...previous, projectId: null, opened: undefined }
+        : previous,
     );
     setReady((previous) => (previous?.artifact?.projectId === staleId ? null : previous));
     if (typeof window === "undefined") return;

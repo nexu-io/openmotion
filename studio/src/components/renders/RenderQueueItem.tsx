@@ -1,3 +1,4 @@
+import { motionLocalStorage } from "../../motion/storage";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
 import { buildProjectApiPath } from "../../utils/projectRouting";
@@ -21,12 +22,10 @@ import { copyTextToClipboard } from "../../utils/clipboard";
 
 const EXPORT_UPSELL_DISMISSED_KEY = 'openmotion.export-upsell.dismissed';
 function isExportUpsellDismissed(): boolean {
-  try { return typeof localStorage !== 'undefined' && localStorage.getItem(EXPORT_UPSELL_DISMISSED_KEY) === '1'; }
-  catch { return false; }
+  return motionLocalStorage.getItem(EXPORT_UPSELL_DISMISSED_KEY) === '1';
 }
 function dismissExportUpsell(): void {
-  try { if (typeof localStorage !== 'undefined') localStorage.setItem(EXPORT_UPSELL_DISMISSED_KEY, '1'); }
-  catch { /* ignore storage errors */ }
+  void motionLocalStorage.setItem(EXPORT_UPSELL_DISMISSED_KEY, '1');
 }
 
 interface RenderQueueItemProps {

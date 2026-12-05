@@ -1,5 +1,7 @@
+import { motionLocalStorage } from "./storage";
+import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
 export const AUTH_PENDING_DRAFT_KEY = "openmotion.auth.pending-draft.v1";
-export const HOME_DRAFT_STORAGE_KEY = "motion.home.draft.v1";
+export { HOME_DRAFT_STORAGE_KEY };
 export const STUDIO_DRAFTS_STORAGE_KEY = "openmotion.studio.drafts.v1";
 export const HAD_AUTH_SESSION_KEY = "openmotion.auth.had-session.v1";
 export const AUTH_RECOVERY_EVENT = "motion:auth-recovery";
@@ -172,7 +174,7 @@ export function hasPreservedUnsavedDraft(
   if (pendingDraft?.homeDraftSnapshot?.trim()) return true;
   if (typeof window !== "undefined") {
     try {
-      if (window.localStorage.getItem(HOME_DRAFT_STORAGE_KEY)?.trim()) return true;
+      if (motionLocalStorage.getItem(HOME_DRAFT_STORAGE_KEY)?.trim()) return true;
     } catch {
       // Ignore storage failures.
     }
@@ -232,7 +234,7 @@ export function saveAuthPendingDraft(
   let homeDraftSnapshot = input.homeDraftSnapshot;
   if (homeDraftSnapshot === undefined && typeof window !== "undefined") {
     try {
-      homeDraftSnapshot = window.localStorage.getItem(HOME_DRAFT_STORAGE_KEY);
+      homeDraftSnapshot = motionLocalStorage.getItem(HOME_DRAFT_STORAGE_KEY);
     } catch {
       homeDraftSnapshot = null;
     }
@@ -304,8 +306,8 @@ export function readAuthPendingDraft(nowMs = Date.now()): AuthPendingDraft | nul
 export function restoreHomeDraftIfMissing(draft: AuthPendingDraft | null): void {
   if (!draft?.homeDraftSnapshot || typeof window === "undefined") return;
   try {
-    if (!window.localStorage.getItem(HOME_DRAFT_STORAGE_KEY)) {
-      window.localStorage.setItem(HOME_DRAFT_STORAGE_KEY, draft.homeDraftSnapshot);
+    if (!motionLocalStorage.getItem(HOME_DRAFT_STORAGE_KEY)) {
+      motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, draft.homeDraftSnapshot);
     }
   } catch {
     // Ignore storage failures.

@@ -1,3 +1,4 @@
+import { motionLocalStorage } from "../../motion/storage";
 import type { SourceInfo } from "./thumbnailSourcePool";
 
 /** A video as the server serves it now: its URL and the ETag of this version of its file. */
@@ -54,7 +55,7 @@ const cacheNameOf = async ({ source, etag }: StoredSource) =>
 
 function savedIndex(): Index | undefined {
   try {
-    const saved = JSON.parse(localStorage.getItem(INDEX_KEY) ?? "null") as Index | null;
+    const saved = JSON.parse(motionLocalStorage.getItem(INDEX_KEY) ?? "null") as Index | null;
     return saved?.etags && saved.caches ? saved : undefined;
   } catch {
     return undefined; // expected: no storage (a private window) or a value this version can't read
@@ -97,7 +98,7 @@ function saveIndexSoon(): void {
   saveTimer ??= setTimeout(() => {
     saveTimer = undefined;
     try {
-      localStorage.setItem(INDEX_KEY, JSON.stringify(mergedIndex()));
+      motionLocalStorage.setItem(INDEX_KEY, JSON.stringify(mergedIndex()));
     } catch {
       // expected: storage refused; the caches still hold the frames, only their order of use is lost
     }

@@ -1,5 +1,6 @@
 import { MAX_ASSET_BYTES } from "../../../shared/asset-limits";
-import { computeFileSha256 } from "../utils/streamingSha256";
+import { motionLocalStorage } from "../motion/storage";
+import { computeFileSha256, IncrementalSha256 } from "../utils/streamingSha256";
 import { studioApiFetch, studioProjectUrl } from "../utils/studioApiFetch";
 
 /** Binary media & font extensions that MUST use S3 Presigned PUT / Multipart direct upload in cloud-diskless mode. */
@@ -144,14 +145,15 @@ interface SavedMultipartSession {
   expiresAt: string;
 }
 
-function multipartStorageKey(projectId: string, file: File): string {
-  return `${MULTIPART_STORAGE_PREFIX}${projectId}:${file.name}:${file.size}:${file.lastModified}`;
+export function multipartStorageKey(projectId: string, file: File): string {
+  const identity = JSON.stringify([projectId, file.name, file.size, file.lastModified]);
+  const hash = new IncrementalSha256().update(new TextEncoder().encode(identity)).digestHex();
+  return `${MULTIPART_STORAGE_PREFIX}${hash}`;
 }
 
-function readSavedMultipartSession(key: string): SavedMultipartSession | null {
+async function readSavedMultipartSession(key: string): Promise<SavedMultipartSession | null> {
   try {
-    if (typeof window === "undefined" || !window.localStorage) return null;
-    const raw = window.localStorage.getItem(key);
+    const raw = await motionLocalStorage.load(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SavedMultipartSession>;
     if (
@@ -164,30 +166,12 @@ function readSavedMultipartSession(key: string): SavedMultipartSession | null {
       return null;
     }
     if (Date.parse(parsed.expiresAt) <= Date.now() + 30_000) {
-      window.localStorage.removeItem(key);
+      void motionLocalStorage.removeItem(key);
       return null;
     }
     return parsed as SavedMultipartSession;
   } catch {
     return null;
-  }
-}
-
-function writeSavedMultipartSession(key: string, session: SavedMultipartSession): void {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return;
-    window.localStorage.setItem(key, JSON.stringify(session));
-  } catch {
-    // Ignore storage quota / privacy mode errors.
-  }
-}
-
-function clearSavedMultipartSession(key: string): void {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return;
-    window.localStorage.removeItem(key);
-  } catch {
-    // Ignore storage errors.
   }
 }
 
@@ -661,7 +645,7 @@ export async function uploadCloudProjectFile(params: {
   let isMultipartMode = false;
 
   if (shouldUseMultipart) {
-    const saved = readSavedMultipartSession(storageKey);
+    const saved = await readSavedMultipartSession(storageKey);
     if (saved) {
       try {
         const resumeRes = await studioApiFetch(
@@ -681,10 +665,10 @@ export async function uploadCloudProjectFile(params: {
           multipartTotalParts = resumedSessionParts.totalParts ?? saved.totalParts;
           isMultipartMode = true;
         } else {
-          clearSavedMultipartSession(storageKey);
+          void motionLocalStorage.removeItem(storageKey);
         }
       } catch {
-        clearSavedMultipartSession(storageKey);
+        void motionLocalStorage.removeItem(storageKey);
       }
     }
   }
@@ -754,13 +738,13 @@ export async function uploadCloudProjectFile(params: {
       isMultipartMode = true;
       multipartPartSize = ticketData.partSize;
       multipartTotalParts = ticketData.totalParts;
-      writeSavedMultipartSession(storageKey, {
+      void motionLocalStorage.setItem(storageKey, JSON.stringify({
         uploadId,
         targetPath,
         partSize: multipartPartSize,
         totalParts: multipartTotalParts,
         expiresAt: ticketData.expiresAt ?? new Date(Date.now() + 900_000).toISOString(),
-      });
+      }));
     } else if (!uploadId || !ticketData.uploadUrl) {
       return {
         status: "failed",
@@ -786,7 +770,7 @@ export async function uploadCloudProjectFile(params: {
     });
     if (!mpOutcome.ok) {
       if (signal?.aborted) {
-        clearSavedMultipartSession(storageKey);
+        void motionLocalStorage.removeItem(storageKey);
         void studioApiFetch(`/motion-api/assets/uploads/${encodeURIComponent(uploadId)}`, {
           method: "DELETE",
         }).catch(() => {});
@@ -799,7 +783,7 @@ export async function uploadCloudProjectFile(params: {
       };
     }
     resumed = mpOutcome.resumed;
-    clearSavedMultipartSession(storageKey);
+    void motionLocalStorage.removeItem(storageKey);
   } else {
     const signedContentType =
       ticketData.headers?.["Content-Type"] ?? ticketData.headers?.["content-type"] ?? mimeType;

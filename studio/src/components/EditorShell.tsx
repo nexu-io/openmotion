@@ -1,3 +1,4 @@
+import { MVP_DOCK_PREFERENCES_KEY } from "../motion/storageKeys";
 import { MVP_PANEL_IDS, PANEL_IDS } from "./dock/panelRegistry";
 import { failPendingAssetPreviews } from "../player/store/pendingAssetDrops";
 import { useI18n } from "@/shell/i18n";
@@ -337,7 +338,7 @@ function EditorShellBody({
         projectId={projectId}
         dockWidth={dockWidth}
         panels={dockPanels}
-        storageKey={host?.mvpEditor ? "motion.mvp.dock.v1" : undefined}
+        storageKey={host?.mvpEditor ? MVP_DOCK_PREFERENCES_KEY : undefined}
         fixedLayout={host?.mvpEditor}
         initialCompactLayout={host?.mvpEditor}
       >

@@ -1,9 +1,10 @@
+import { motionLocalStorage } from "./storage";
 import "./assets.css";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 export function readPaneWidth(key: string, fallback: number, min: number, max: number) {
   try {
-    const value = Number(localStorage.getItem(key));
+    const value = Number(motionLocalStorage.getItem(key));
     return value > 0 && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback;
   } catch {
     return fallback;
@@ -72,7 +73,7 @@ export function ResizablePane({
   }, [min, max]);
   const commit = (value: number) => {
     try {
-      localStorage.setItem(storageKey, String(value));
+      motionLocalStorage.setItem(storageKey, String(value));
     } catch {
       /* Private browsing can disable storage. */
     }

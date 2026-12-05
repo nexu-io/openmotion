@@ -6,7 +6,8 @@ import {
 } from "../../../shared/template-guide";
 import labels from "../../../shared/template-guide-ui.json";
 import { classifyGuideOpenError, handleGuideAction, type GuideAction } from "./actions";
-import { readStudioUiPreferences } from "../utils/studioUiPreferences";
+import { motionLocalStorage, mountMotionStorage } from "../motion/storage";
+import { readStudioThemePreferences } from "../utils/studioThemePreferences";
 
 type Label = keyof typeof labels.en;
 declare const __OPENMOTION_GUIDE_ICONS__: Record<string, string>;
@@ -33,10 +34,6 @@ function report(
       .catch(() => {});
 }
 let locale = "zh-CN";
-try {
-  locale = localStorage.getItem("motion.studio.locale") || locale;
-} catch {}
-locale = document.documentElement.dataset.guideLocale || locale;
 const messages = labels as Record<string, Record<string, string>>;
 const t = (key: Label) => messages[locale]?.[key] || messages.en[key];
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = "") => {
@@ -119,11 +116,13 @@ function host(action: GuideAction, value?: TemplateGuideDraft): Promise<any> {
 }
 
 async function mount() {
+  await mountMotionStorage();
   const root = document.documentElement;
+  locale = root.dataset.guideLocale || motionLocalStorage.getItem("motion.studio.locale") || locale;
   root.dataset.motionUi = "";
   root.dataset.templateGuide = config.id;
   const syncTheme = () => {
-    const theme = readStudioUiPreferences().theme || "light";
+    const theme = readStudioThemePreferences().theme || "light";
     root.dataset.theme =
       root.dataset.openmotionGuide ||
       (theme === "system"

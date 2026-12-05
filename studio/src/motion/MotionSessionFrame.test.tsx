@@ -2,9 +2,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { safeLocalStorage, safeSessionStorage } from "../utils/safeStorage";
 import { I18nProvider } from "../i18n/I18n";
 import { MotionSessionFrame } from "./MotionSessionFrame";
 import { browserKey } from "./artifactBrowser";
+import { mountMotionStorage, prehydrateMotionRoute, unmountMotionStorage } from "./storage";
 
 const state = vi.hoisted(() => ({
   wait: vi.fn(async () => {}),
@@ -161,6 +163,29 @@ it("closing all tabs leaves the conversation available with a new browser entry"
   expect(container.querySelector<HTMLElement>(".motion-conversation")!.hidden).toBe(false);
   await click("Open browser");
   expect(container.querySelector(".motion-browser-new")).not.toBeNull();
+});
+it("reads prehydrated tabs and session errors synchronously on the first render", async () => {
+  safeLocalStorage()!.setItem(
+    browserKey("session"),
+    JSON.stringify({
+      tabs: [{ id: "one", kind: "artifact", artifactId: "one" }],
+      activeId: "one",
+      browserOpen: false,
+      conversationOpen: true,
+    }),
+  );
+  safeSessionStorage()!.setItem("opendesign.session-error:session", "Saved session error");
+  await mountMotionStorage();
+  try {
+    await prehydrateMotionRoute("project", "session");
+    safeLocalStorage()!.removeItem(browserKey("session"));
+    safeSessionStorage()!.removeItem("opendesign.session-error:session");
+    await mount();
+    expect(container.querySelector<HTMLElement>(".motion-artifact-browser")!.hidden).toBe(true);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain("Saved session error");
+  } finally {
+    unmountMotionStorage();
+  }
 });
 it("embed=1 shows only the viewer without changing the full-workspace browser preference", async () => {
   const preference = JSON.stringify({

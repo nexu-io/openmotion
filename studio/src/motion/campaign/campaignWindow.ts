@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { safeLocalStorage } from "../../utils/safeStorage";
+import { motionLocalStorage } from "../storage";
 import type { ExploreFilters } from "../workspacePageRouting";
 
 /**
@@ -81,7 +81,7 @@ export function bannerDismissedToday(now = new Date()) {
   const today = localDay(now);
   if (dismissedOnInPage === today) return true;
   try {
-    return safeLocalStorage()?.getItem(DISMISSED_ON_KEY) === today;
+    return motionLocalStorage.getItem(DISMISSED_ON_KEY) === today;
   } catch {
     return false;
   }
@@ -89,7 +89,7 @@ export function bannerDismissedToday(now = new Date()) {
 export function dismissBannerToday(now = new Date()) {
   dismissedOnInPage = localDay(now);
   try {
-    safeLocalStorage()?.setItem(DISMISSED_ON_KEY, dismissedOnInPage);
+    motionLocalStorage.setItem(DISMISSED_ON_KEY, dismissedOnInPage);
   } catch {
     // fail-open: The in-page dismissal still applies when storage is unavailable.
   }

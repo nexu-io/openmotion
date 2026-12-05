@@ -2,11 +2,11 @@
 // LocalStorage-backed config for studio telemetry.
 // Anonymous ID + opt-out flag are stored per-browser-profile.
 // Users opt out via DevTools:
-//   localStorage.setItem('hyperframes-studio:telemetryDisabled','1')
+//   localStorage.setItem('hyperframes-studio:telemetryDisabled','1') (then reload)
 // ---------------------------------------------------------------------------
 
 import { resolveStudioDistinctId } from "./distinctId";
-import { safeLocalStorage, safeSessionStorage } from "../utils/safeStorage";
+import { motionLocalStorage, motionSessionStorage } from "../motion/storage";
 
 const OPT_OUT_KEY = "hyperframes-studio:telemetryDisabled";
 const NOTICE_KEY = "hyperframes-studio:telemetryNoticeShown";
@@ -22,18 +22,8 @@ export function getAnonymousId(): string {
   return resolveStudioDistinctId();
 }
 
-// safeLocalStorage() guards the REFERENCE, not the access: in a partitioned
-// or sandboxed context the object resolves and `getItem` still throws (the
-// case distinctId.ts already documents). These are read from the telemetry
-// policy, which is called from event tracking that must never throw into a
-// caller — `trackStudioEvent` sits in a post-commit catch block, so a throw
-// there reported an already-committed edit as failed.
 function readStoredFlag(key: string): boolean {
-  try {
-    return safeLocalStorage()?.getItem(key) === "1";
-  } catch {
-    return false;
-  }
+  return motionLocalStorage.getItem(key) === "1";
 }
 
 export function isOptedOut(): boolean {
@@ -45,26 +35,17 @@ export function hasShownNotice(): boolean {
 }
 
 export function markNoticeShown(): void {
-  try {
-    safeLocalStorage()?.setItem(NOTICE_KEY, "1");
-  } catch {
-    /* ignore */
-  }
+  void motionLocalStorage.setItem(NOTICE_KEY, "1");
 }
 
 // Session-scoped (cleared when the tab closes) so HMR remounts and
 // route-level remounts within one tab don't refire `studio_session_start`.
-// Uses sessionStorage directly because the dedupe is per-tab, not per-browser.
 const SESSION_FIRED_KEY = "hyperframes-studio:sessionStartFired";
 
 export function hasFiredSessionStart(): boolean {
-  return safeSessionStorage()?.getItem(SESSION_FIRED_KEY) === "1";
+  return motionSessionStorage.getItem(SESSION_FIRED_KEY) === "1";
 }
 
 export function markSessionStartFired(): void {
-  try {
-    safeSessionStorage()?.setItem(SESSION_FIRED_KEY, "1");
-  } catch {
-    /* ignore */
-  }
+  void motionSessionStorage.setItem(SESSION_FIRED_KEY, "1");
 }

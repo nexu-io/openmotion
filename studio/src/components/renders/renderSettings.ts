@@ -1,3 +1,4 @@
+import { motionLocalStorage } from "../../motion/storage";
 import type { SelectOption } from "../ui/Select";
 import type { StartRenderHandler } from "./RenderQueue";
 import type { ResolutionPreset } from "./useRenderQueue";
@@ -7,7 +8,7 @@ const BROWSER_EXPORT_KEY = "hf-studio-browser-export";
 
 export function getBrowserExportEnabled(): boolean {
   try {
-    return localStorage.getItem(BROWSER_EXPORT_KEY) === "true";
+    return motionLocalStorage.getItem(BROWSER_EXPORT_KEY) === "true";
   } catch {
     return false;
   }
@@ -15,7 +16,7 @@ export function getBrowserExportEnabled(): boolean {
 
 export function setBrowserExportEnabled(enabled: boolean): void {
   try {
-    localStorage.setItem(BROWSER_EXPORT_KEY, enabled ? "true" : "false");
+    motionLocalStorage.setItem(BROWSER_EXPORT_KEY, enabled ? "true" : "false");
   } catch {
     /* ignore */
   }
@@ -30,7 +31,7 @@ export interface PersistedRenderSettings {
 
 export function getPersistedRenderSettings(): PersistedRenderSettings {
   try {
-    const raw = localStorage.getItem(RENDER_SETTINGS_KEY);
+    const raw = motionLocalStorage.getItem(RENDER_SETTINGS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -55,7 +56,7 @@ export function persistRenderSettings(
   gpu: boolean = getPersistedRenderSettings().gpu,
 ): void {
   try {
-    localStorage.setItem(RENDER_SETTINGS_KEY, JSON.stringify({ format, quality, fps, gpu }));
+    motionLocalStorage.setItem(RENDER_SETTINGS_KEY, JSON.stringify({ format, quality, fps, gpu }));
   } catch {
     /* ignore */
   }

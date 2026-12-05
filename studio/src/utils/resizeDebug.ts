@@ -1,5 +1,4 @@
-// Resize/gesture diagnostics — grep [hf-resize]. Off by default; opt in per
-// session with `localStorage.setItem("hf-resize-debug", "1")` (then reload).
+// Resize/gesture diagnostics — grep [hf-resize]. Enable the resize channel in hf-studio-debug.
 // Granular per-move/per-gesture tracing for resize investigation.
 import { makeStudioDebugLogger } from "./studioDebug";
 

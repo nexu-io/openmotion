@@ -10,6 +10,7 @@
 // lives here and nowhere else, so no caller has to know the cooldown rules.
 // ---------------------------------------------------------------------------
 
+import { motionLocalStorage, motionSessionStorage } from "../../motion/storage";
 import { browserTelemetryAllowed } from "../../telemetry/policy";
 
 export type FeedbackReason = "render_complete" | "render_failed" | "crash";
@@ -200,36 +201,19 @@ function isDisabled(): boolean {
 }
 
 function readTimestamp(key: string): number {
-  try {
-    return parseInt(window.localStorage.getItem(key) || "0", 10) || 0;
-  } catch {
-    return 0;
-  }
+  return parseInt(motionLocalStorage.getItem(key) || "0", 10) || 0;
 }
 
 function writeTimestamp(key: string, now: number): void {
-  try {
-    window.localStorage.setItem(key, String(now));
-  } catch {
-    /* localStorage may be unavailable or full */
-  }
+  void motionLocalStorage.setItem(key, String(now));
 }
 
 function askedThisSession(): boolean {
-  try {
-    return window.sessionStorage.getItem(SESSION_ASKED_KEY) === "1";
-  } catch {
-    // Without sessionStorage there is no way to bound the asks, so don't ask.
-    return true;
-  }
+  return motionSessionStorage.getItem(SESSION_ASKED_KEY, "1") === "1";
 }
 
 function markAskedThisSession(): void {
-  try {
-    window.sessionStorage.setItem(SESSION_ASKED_KEY, "1");
-  } catch {
-    /* sessionStorage may be unavailable */
-  }
+  void motionSessionStorage.setItem(SESSION_ASKED_KEY, "1");
 }
 
 function isEligible(now: number): boolean {

@@ -1,3 +1,4 @@
+import { motionSessionStorage } from "./storage";
 import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { motionApi, type ProjectCatalog, type WorkspaceStatus } from "./useWorkspace";
 import { isEditableTemplate, type GalleryTemplate } from "../../../shared/catalog";
@@ -9,8 +10,8 @@ const pendingKey = "motion.template-handoff.pending";
 export function templateHandoffEnabled() {
   try {
     const override = new URLSearchParams(location.search).get("templateHandoffPreview");
-    if (override === "0" || override === "1") sessionStorage.setItem(enabledKey, override);
-    return sessionStorage.getItem(enabledKey) !== "0";
+    if (override === "0" || override === "1") motionSessionStorage.setItem(enabledKey, override);
+    return motionSessionStorage.getItem(enabledKey) !== "0";
   } catch {
     return new URLSearchParams(location.search).get("templateHandoffPreview") !== "0";
   }
@@ -32,7 +33,7 @@ type TemplateProjectRequest = Pick<
 export class TemplatePreparationBlockedError extends Error {}
 export function pendingTemplateProjects(): TemplateProjectRequest[] {
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(pendingKey) || "[]");
+    const value: unknown = JSON.parse(motionSessionStorage.getItem(pendingKey) || "[]");
     if (!Array.isArray(value)) return [];
     return value
       .filter(
@@ -52,14 +53,14 @@ export function rememberTemplateRequest(request: TemplateProjectRequest) {
     const requests = pendingTemplateProjects().filter(
       (item) => item.requestId !== request.requestId,
     );
-    sessionStorage.setItem(pendingKey, JSON.stringify([...requests, request].slice(-20)));
+    motionSessionStorage.setItem(pendingKey, JSON.stringify([...requests, request].slice(-20)));
   } catch {
     /* The mounted view still retains the request identity. */
   }
 }
 export function forgetTemplateRequest(requestId: string) {
   try {
-    sessionStorage.setItem(
+    motionSessionStorage.setItem(
       pendingKey,
       JSON.stringify(pendingTemplateProjects().filter((item) => item.requestId !== requestId)),
     );
@@ -69,7 +70,7 @@ export function forgetTemplateRequest(requestId: string) {
 }
 export function preparedTemplateProjects(): PreparedTemplateProject[] {
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(resultKey) || "[]");
+    const value: unknown = JSON.parse(motionSessionStorage.getItem(resultKey) || "[]");
     if (!Array.isArray(value)) return [];
     return value
       .filter(
@@ -92,7 +93,7 @@ function remember(result: PreparedTemplateProject) {
     const records = preparedTemplateProjects().filter(
       (item) => item.requestId !== result.requestId,
     );
-    sessionStorage.setItem(resultKey, JSON.stringify([...records, result].slice(-20)));
+    motionSessionStorage.setItem(resultKey, JSON.stringify([...records, result].slice(-20)));
   } catch {
     /* The current view still retains the exact result. */
   }

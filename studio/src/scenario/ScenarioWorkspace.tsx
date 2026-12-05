@@ -1,3 +1,4 @@
+import { motionLocalStorage } from "../motion/storage";
 import {
   useCallback,
   useEffect,
@@ -85,14 +86,8 @@ function clampPoolWidth(width: number, maxWidth: number): number {
 }
 
 function readStoredPoolWidth(): number {
-  try {
-    const raw = localStorage.getItem(POOL_WIDTH_STORAGE_KEY);
-    if (!raw) return DEFAULT_POOL_WIDTH;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) ? clampPoolWidth(parsed, MAX_POOL_WIDTH) : DEFAULT_POOL_WIDTH;
-  } catch {
-    return DEFAULT_POOL_WIDTH;
-  }
+  const parsed = Number.parseInt(motionLocalStorage.getItem(POOL_WIDTH_STORAGE_KEY) ?? "", 10);
+  return Number.isFinite(parsed) ? clampPoolWidth(parsed, MAX_POOL_WIDTH) : DEFAULT_POOL_WIDTH;
 }
 
 function maxWorkbenchWidthFor(containerWidth: number, reservedPoolWidth: number): number {
@@ -109,24 +104,14 @@ function clampWorkbenchWidth(width: number, maxWidth: number): number {
 }
 
 function readStoredWorkbenchWidth(): number {
-  try {
-    const raw = localStorage.getItem(WORKBENCH_WIDTH_STORAGE_KEY);
-    if (!raw) return DEFAULT_WORKBENCH_WIDTH;
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed)
-      ? clampWorkbenchWidth(parsed, MAX_WORKBENCH_WIDTH)
-      : DEFAULT_WORKBENCH_WIDTH;
-  } catch {
-    return DEFAULT_WORKBENCH_WIDTH;
-  }
+  const parsed = Number.parseInt(motionLocalStorage.getItem(WORKBENCH_WIDTH_STORAGE_KEY) ?? "", 10);
+  return Number.isFinite(parsed)
+    ? clampWorkbenchWidth(parsed, MAX_WORKBENCH_WIDTH)
+    : DEFAULT_WORKBENCH_WIDTH;
 }
 
 function readStoredPoolCollapsed(): boolean {
-  try {
-    return localStorage.getItem(POOL_COLLAPSED_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
+  return motionLocalStorage.getItem(POOL_COLLAPSED_STORAGE_KEY) === "true";
 }
 
 function primarySlotForStep(step: ScenarioStepDefinition, kind: PoolKind): string {
@@ -320,11 +305,7 @@ export function ScenarioWorkspace({
   );
 
   const persistPoolWidth = useCallback((width: number) => {
-    try {
-      localStorage.setItem(POOL_WIDTH_STORAGE_KEY, String(width));
-    } catch {
-      // Ignore storage errors (e.g., private browsing or disabled storage).
-    }
+    void motionLocalStorage.setItem(POOL_WIDTH_STORAGE_KEY, String(width));
   }, []);
 
   const commitPoolWidth = useCallback(
@@ -338,11 +319,7 @@ export function ScenarioWorkspace({
   );
 
   const persistWorkbenchWidth = useCallback((width: number) => {
-    try {
-      localStorage.setItem(WORKBENCH_WIDTH_STORAGE_KEY, String(width));
-    } catch {
-      // Ignore storage errors.
-    }
+    void motionLocalStorage.setItem(WORKBENCH_WIDTH_STORAGE_KEY, String(width));
   }, []);
 
   const commitWorkbenchWidth = useCallback(
@@ -365,11 +342,7 @@ export function ScenarioWorkspace({
   const updatePoolCollapsed = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
     setPoolCollapsed((prev) => {
       const resolved = typeof next === "function" ? next(prev) : next;
-      try {
-        localStorage.setItem(POOL_COLLAPSED_STORAGE_KEY, resolved ? "true" : "false");
-      } catch {
-        // Ignore storage errors.
-      }
+      void motionLocalStorage.setItem(POOL_COLLAPSED_STORAGE_KEY, String(resolved));
       return resolved;
     });
   }, []);

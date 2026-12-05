@@ -1,12 +1,7 @@
-// Opt-in diagnostic channels — one per question worth tracing, all off by
-// default. Turn one on for the session with `localStorage.setItem("hf-<name>-debug",
-// "1")` and reload, then grep the console for `[hf-<name>]`.
-// Live channels: reload, select, drag, resize, commit.
-//
-// These exist because the interesting failures here are decisions, not crashes:
-// a preview that reloads when it should not, a shift-click that selects nothing.
-// Nothing is thrown and nothing is logged by default, so without a trace of the
-// decision the only way to find the cause is to guess.
+import { motionLocalStorage } from "../motion/storage";
+import { STUDIO_DEBUG_KEY } from "../motion/storageKeys";
+
+// Set hf-studio-debug to comma-separated channels (reload, select, drag, resize, commit) and reload.
 type DebugDetails = Record<string, unknown> | (() => Record<string, unknown> | null);
 type DebugLogger = (stage: string, data?: DebugDetails) => void;
 
@@ -14,11 +9,7 @@ export function makeStudioDebugLogger(name: string): DebugLogger {
   let enabled: boolean | null = null;
   return (stage, data = {}) => {
     if (enabled === null) {
-      try {
-        enabled = localStorage.getItem(`hf-${name}-debug`) === "1";
-      } catch {
-        enabled = false;
-      }
+      enabled = motionLocalStorage.getItem(STUDIO_DEBUG_KEY)?.split(",").includes(name) ?? false;
     }
     if (!enabled) return;
     const details = typeof data === "function" ? data() : data;

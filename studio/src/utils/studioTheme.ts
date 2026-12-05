@@ -3,11 +3,14 @@
 // its own saved choice. index.html mirrors this before first paint.
 import { useSyncExternalStore } from "react";
 import {
-  readStudioUiPreferences,
-  writeStudioUiPreferences,
+  migrateStudioThemePreferences,
+  readStudioThemePreferences,
+  STUDIO_THEME_PREFERENCES_KEY,
+  writeStudioThemePreferences,
   type StudioTheme,
   type StudioThemePreference,
-} from "./studioUiPreferences";
+} from "./studioThemePreferences";
+import { STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
 import { syncDesktopTheme } from "./platformHost";
 
 export function savedStudioTheme(): StudioTheme {
@@ -16,7 +19,7 @@ export function savedStudioTheme(): StudioTheme {
 }
 
 export function savedStudioThemePreference(): StudioThemePreference {
-  const preferences = readStudioUiPreferences();
+  const preferences = readStudioThemePreferences();
   return studioUsesHostTheme() ? preferences.embeddedTheme ?? 'system' : preferences.theme ?? 'dark';
 }
 const systemTheme = (): StudioTheme => window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
@@ -41,6 +44,7 @@ export function studioUsesHostTheme(): boolean {
 
 /** System mode (the embedded default) tracks the host's color-scheme media preference. */
 export function bindEmbeddedStudioTheme(): () => void {
+  migrateStudioThemePreferences();
   const root = document.documentElement;
   root.dataset.themePreference = savedStudioThemePreference();
   if (!window.matchMedia) return () => {};
@@ -49,7 +53,7 @@ export function bindEmbeddedStudioTheme(): () => void {
     if (root.dataset.themePreference === 'system') applyStudioTheme(preference.matches ? "dark" : "light");
   };
   const storage = (event: StorageEvent) => {
-    if (event.key !== 'hf-studio-ui-preferences' && event.key !== null) return;
+    if (event.key !== STUDIO_THEME_PREFERENCES_KEY && event.key !== STUDIO_UI_PREFERENCES_KEY && event.key !== null) return;
     const choice = savedStudioThemePreference(); root.dataset.themePreference = choice;
     applyStudioTheme(choice === 'system' ? systemTheme() : choice);
   };
@@ -60,7 +64,7 @@ export function bindEmbeddedStudioTheme(): () => void {
 }
 
 export function setStudioTheme(theme: StudioThemePreference): void {
-  writeStudioUiPreferences(studioUsesHostTheme() ? { embeddedTheme: theme } : { theme });
+  writeStudioThemePreferences(studioUsesHostTheme() ? { embeddedTheme: theme } : { theme });
   document.documentElement.dataset.themePreference = theme;
   applyStudioTheme(theme === 'system' ? systemTheme() : theme);
 }

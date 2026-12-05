@@ -18,7 +18,7 @@ export type BrowserAction =
   | { type: "browser" | "conversation"; open: boolean }
   | { type: "width"; value: number }
   | { type: "surface"; value: BrowserState["surface"] };
-export const browserKey = (id: string) => `opendesign.artifact-browser.v1:${id}`;
+export { artifactBrowserKey as browserKey } from "./storageKeys";
 
 export function initialBrowser(
   artifacts: SessionArtifact[],

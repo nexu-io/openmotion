@@ -38,11 +38,15 @@
       // the host until the user picks a theme. Resolve before paint; main.tsx binds live changes.
       const embedded = new URLSearchParams(location.search).get("embed") === "1";
       let preference = embedded ? "system" : "dark";
-      try {
-        const prefs = JSON.parse(localStorage.getItem("hf-studio-ui-preferences") || "{}");
-        const saved = embedded ? prefs?.embeddedTheme : prefs?.theme;
-        if (saved === "light" || saved === "dark" || saved === "system") preference = saved;
-      } catch (e) {}
+      const field = embedded ? "embeddedTheme" : "theme";
+      for (const key of ["hf-studio-theme-preferences", "hf-studio-ui-preferences"]) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(key) || "{}")?.[field];
+          if (saved !== "light" && saved !== "dark" && saved !== "system") continue;
+          preference = saved;
+          break;
+        } catch (e) {}
+      }
       document.documentElement.dataset.themePreference = preference;
       let theme = preference;
       if (preference === "system")
