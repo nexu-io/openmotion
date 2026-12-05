@@ -1,4 +1,5 @@
 import { Button } from "open-design-ui/button";
+import type { ComponentProps } from "react";
 import { Tooltip } from "../components/ui/Tooltip";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
@@ -9,10 +10,12 @@ export function WorkspaceResourceActions({
   onBrandKit,
   brandKitOpen = false,
   closeMenu,
+  portalContainer,
 }: {
   onBrandKit?: () => void;
   brandKitOpen?: boolean;
   closeMenu?: () => void;
+  portalContainer?: ComponentProps<typeof Tooltip>["portalContainer"];
 }) {
   const { t } = useI18n();
   const { openAssets, assetsOpen } = useWorkspaceChrome();
@@ -65,7 +68,12 @@ export function WorkspaceResourceActions({
     return closeMenu ? (
       button
     ) : (
-      <Tooltip key={label} label={label} side="bottom">
+      <Tooltip
+        key={label}
+        label={label}
+        side="bottom"
+        portalContainer={preload === "assets" ? portalContainer : undefined}
+      >
         {button}
       </Tooltip>
     );

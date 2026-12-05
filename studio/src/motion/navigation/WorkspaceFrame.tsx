@@ -118,7 +118,6 @@ import {
 import { isNotFoundSpaPath } from "../../../../shared/spa-routes";
 import { isCloudFeatureEnabled, useCloudFeatureEnabled } from "@/shell/features";
 import { parseProjectIdFromHash } from "../../utils/projectRouting";
-
 import {
   WorkspaceChromeContext,
   useWorkspaceChrome,
@@ -1217,6 +1216,7 @@ function WorkspaceFrameInner({
     setQuery: setProjectQuery,
     openSettings,
     openTemplates: openMotionTemplates,
+    portalContainer: mounted ? applicationRef : undefined,
   };
   const projectNavigation =
     !hostChrome && editorActive && !mobileEditorGate ? { applicationRef, narrow, sidebar } : null;

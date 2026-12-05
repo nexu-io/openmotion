@@ -1,5 +1,1 @@
-export {
-  StandaloneHeaderActions,
-  StandaloneHeaderBrand,
-  WorkspaceUtilityActions,
-} from "../ApplicationChrome";
+export { StandaloneHeaderActions, StandaloneHeaderBrand } from "../ApplicationChrome";

@@ -6,9 +6,9 @@ import { FieldInput } from "../../components/ui/FormField";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { Tooltip } from "../../components/ui/Tooltip";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { WorkspaceUtilityActions } from "@/shell/applicationChrome";
 import { useOptionalWorkspaceChrome, useWorkspaceChrome } from "@/shell/chrome";
 import { useI18n } from "@/shell/i18n";
+import { preloadWorkspacePage } from "@/shell/pageLoader";
 import { trackMotion } from "@/shell/tracking";
 import { searchStarted, trackStudioClick } from "../editorTracking";
 import { MotionIcon } from "../icons";
@@ -64,6 +64,7 @@ export function WorkspaceSidebar({
   onNavigate,
   openSettings,
   openTemplates,
+  portalContainer,
 }: {
   archives: ProjectArchiveActions;
   currentId?: string;
@@ -74,6 +75,7 @@ export function WorkspaceSidebar({
   onNavigate?: () => void;
   openSettings: (section: SettingsSection) => void;
   openTemplates: (trigger?: HTMLElement) => void;
+  portalContainer?: RefObject<HTMLDivElement | null>;
 }) {
   const { t } = useI18n();
   const { workspace, switchingDisabled, guestMode, startGuestSignIn } = useWorkspaceChrome();
@@ -83,6 +85,22 @@ export function WorkspaceSidebar({
   );
   const loadingProjects =
     !guestMode && !workspace.status && !workspace.error && projects.length === 0;
+  const renderUtilityAction = (label: string, icon: string, section: SettingsSection) => (
+    <Tooltip label={t(label)} side="top">
+      <IconButton
+        variant="ghost"
+        className="motion-icon-button"
+        aria-label={t(label)}
+        onPointerEnter={() => preloadWorkspacePage("settings")}
+        onFocus={() => preloadWorkspacePage("settings")}
+        onClick={() => {
+          close();
+          openSettings(section);
+        }}
+        icon={<RemixIcon name={icon} size={18} />}
+      />
+    </Tooltip>
+  );
   return (
     <aside className="motion-sidebar" aria-label={t("Workspace navigation")}>
       <div className="motion-sidebar-brand">
@@ -208,6 +226,7 @@ export function WorkspaceSidebar({
                 projectId={project.id}
                 title={project.title}
                 archives={archives}
+                container={portalContainer}
               />
             }
           >
@@ -265,12 +284,11 @@ export function WorkspaceSidebar({
             {t("All projects")}
           </Button>
         </div>
-        <WorkspaceUtilityActions
-          openSettings={(section) => {
-            close();
-            openSettings(section);
-          }}
-        />
+        <nav className="motion-sidebar-utilities" aria-label={t("Application navigation")}>
+          {renderUtilityAction("Settings", "settings-3-line", "general")}
+          {renderUtilityAction("Model gateway", "brain-line", "providers")}
+          {renderUtilityAction("Help", "question-line", "help")}
+        </nav>
       </div>
     </aside>
   );

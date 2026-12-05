@@ -165,11 +165,13 @@ async function withMountedEditor(check: (target: HTMLDivElement) => Promise<void
   const fallback = vi.mocked(fetch).getMockImplementation()!;
   vi.mocked(fetch).mockImplementation(async (input, init) => {
     const { pathname } = new URL(String(input), location.origin);
-    if (pathname === "/motion-api/projects") {
+    const [, prefix, resource, id, action] = pathname.split("/");
+    if (prefix !== "motion-api") return fallback(input, init);
+    if (resource === "projects" && !id) {
       return Response.json({ activeId: projectId, projects: [artifact], sessions: [session] });
     }
-    if (pathname === `/motion-api/sessions/${projectId}`) return Response.json(session);
-    if (pathname === `/motion-api/projects/${projectId}/open`) {
+    if (resource === "sessions" && id === projectId && !action) return Response.json(session);
+    if (resource === "projects" && id === projectId && action === "open") {
       return Response.json({ projectId, revision: "r" });
     }
     return fallback(input, init);

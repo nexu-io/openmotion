@@ -61,6 +61,7 @@ export function ApplicationHeader({
           onCommunity={onCommunity}
         />
         <WorkspaceResourceActions
+          portalContainer={portalContainer}
           onBrandKit={brandKitEnabled ? () => openSettings("brand-kit") : undefined}
           brandKitOpen={brandKitEnabled && settings === "brand-kit"}
           closeMenu={closeMenu}

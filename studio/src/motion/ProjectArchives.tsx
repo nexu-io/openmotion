@@ -4,7 +4,7 @@ import * as tracking from "./pageTracking";
 import { useRef, useState } from "react";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { Menu, MenuItem } from "../components/ui/Menu";
+import { Menu, MenuItem, type PortalContainer } from "../components/ui/Menu";
 import { Checkbox } from "../components/ui/Checkbox";
 import { Button } from "open-design-ui/button";
 import { Popover } from "../components/ui/Popover";
@@ -800,17 +800,14 @@ export function useProjectArchives(
 }
 
 export type ProjectArchiveActions = ReturnType<typeof useProjectArchives>;
-export function ProjectArchiveMenu({
-  projectId,
-  title,
-  trashed = false,
-  archives,
-}: {
-  projectId: string;
-  title: string;
-  trashed?: boolean;
-  archives: ProjectMenuActions;
-}) {
+export function ProjectArchiveMenu(
+  props: ProjectTarget & {
+    trashed?: boolean;
+    archives: ProjectMenuActions;
+    container?: PortalContainer;
+  },
+) {
+  const { projectId, title, trashed = false, archives, container } = props;
   const { t } = useI18n();
   const trigger = useRef<HTMLButtonElement>(null);
   const revealLabel = /Mac/i.test(navigator.platform)
@@ -820,6 +817,7 @@ export function ProjectArchiveMenu({
       : "Show in file manager";
   return (
     <Menu
+      container={container}
       modal={false}
       align="end"
       presentation="panel"

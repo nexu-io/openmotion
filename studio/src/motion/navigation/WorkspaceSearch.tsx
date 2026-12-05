@@ -41,6 +41,7 @@ export function WorkspaceSearch({
     <Popover
       container={container}
       tooltip={onChoose ? undefined : t("Search workspace")}
+      tooltipPortalContainer={container ?? undefined}
       modal={false}
       open={open}
       onOpenChange={setOpen}

@@ -146,34 +146,6 @@ export function StandaloneHeaderActions({
   );
 }
 
-export function WorkspaceUtilityActions({
-  openSettings,
-}: {
-  openSettings: (section: SettingsSection) => void;
-}) {
-  const { t } = useI18n();
-  const item = (label: string, icon: string, action: () => void) => (
-    <Tooltip label={t(label)} side="top">
-      <IconButton
-        variant="ghost"
-        className="motion-icon-button"
-        aria-label={t(label)}
-        onPointerEnter={() => preloadWorkspacePage("settings")}
-        onFocus={() => preloadWorkspacePage("settings")}
-        onClick={action}
-        icon={<RemixIcon name={icon} size={18} />}
-      />
-    </Tooltip>
-  );
-  return (
-    <nav className="motion-sidebar-utilities" aria-label={t("Application navigation")}>
-      {item("Settings", "settings-3-line", () => openSettings("general"))}
-      {item("Model gateway", "brain-line", () => openSettings("providers"))}
-      {item("Help", "question-line", () => openSettings("help"))}
-    </nav>
-  );
-}
-
 export function ApplicationAccountMenu({
   settings,
   openSettings,
