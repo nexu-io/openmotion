@@ -22,7 +22,7 @@ import {
   recordPerformanceMetric,
   setObservabilityContext,
 } from "@openmotion/observability/browser";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "@/shell/tracking";
 import {
   installEditorTracking,
   openTemplateFields,

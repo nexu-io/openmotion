@@ -6,7 +6,7 @@ import { MotionIcon } from "./icons";
 import { useWorkspaceChrome, WorkspaceMenuButton } from "./WorkspaceFrame";
 import { HomeComposer } from "./ProjectConversation";
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { trackMotion, flushMotionTracking } from "./tracking";
+import { trackMotion, flushMotionTracking } from "@/shell/tracking";
 
 export function MotionHome() {
   const { t, formatDate } = useI18n();

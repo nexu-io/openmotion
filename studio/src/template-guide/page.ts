@@ -22,7 +22,7 @@ function report(
   if (parent !== window)
     parent.postMessage({ type: "openmotion:guide-event", templateId: config.id, event }, "*");
   else
-    return import("../motion/tracking")
+    return import("@/shell/tracking")
       .then(({ trackMotion }) =>
         trackMotion("template_guide_interaction", {
           page_name: "studio",

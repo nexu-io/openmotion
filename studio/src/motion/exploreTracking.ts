@@ -12,7 +12,7 @@ import {
   send,
   slugField,
   type Fields,
-} from "./reporting";
+} from "@/shell/reporting";
 
 type Click = Fields<"ui_click">;
 export type CreativePage = NonNullable<Click["page_name"]>;

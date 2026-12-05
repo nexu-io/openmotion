@@ -74,7 +74,7 @@ import {
   type CreativeTarget,
 } from "./exploreTracking";
 import { skillCategoryId } from "./pageTracking";
-import { optionId, send, slugField } from "./reporting";
+import { optionId, send, slugField } from "@/shell/reporting";
 import { ExploreDesignSection } from "../design/scenes/ExploreDesignSection";
 import type { DesignTabId } from "../design/scenes/DesignSceneTabs";
 import { scenarioDefinitions, type ScenarioId } from "../../../shared/scenarios";

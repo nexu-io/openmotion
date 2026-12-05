@@ -17,7 +17,7 @@ import { useI18n } from "@/shell/i18n";
 import { MotionIcon } from "./icons";
 import { motionApi } from "./useWorkspace";
 import { useWorkspaceChrome } from "./WorkspaceFrame";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "@/shell/tracking";
 import { copyTextToClipboard } from "../utils/clipboard";
 
 const categories = [

@@ -17,7 +17,7 @@ import {
 } from "../campaignAttribution";
 import { markExternalCheckoutPending } from "../entitlementModalBus";
 import type { CreativePage } from "../exploreTracking";
-import { trackMotion } from "../tracking";
+import { trackMotion } from "@/shell/tracking";
 
 export { COUNTDOWN_CYCLE_SECONDS, readBlackFridayCountdown };
 

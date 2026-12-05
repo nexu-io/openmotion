@@ -17,7 +17,7 @@ import { ArtifactViewer } from "./ArtifactViewer";
 import { EditorOpeningGateHost } from "./editorOpeningGate";
 import { RecoveryScreen } from "../components/RecoveryScreen";
 import { RemixIcon } from "../icons/RemixIcons";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "@/shell/tracking";
 import { writeWorkspaceHistory } from "../utils/workspaceHistory";
 import {
   editorProjectIdFromPath,

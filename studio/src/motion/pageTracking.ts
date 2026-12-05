@@ -15,7 +15,7 @@ import {
   slugField,
   type Fields,
   modelFields,
-} from "./reporting";
+} from "@/shell/reporting";
 
 export { newTrackingId };
 type Click = Fields<"ui_click">;

@@ -1,7 +1,7 @@
 // Brand stories share the template transport, but never masquerade as template cards or Brand Kits.
 import type { GalleryTemplate } from "../../../shared/catalog";
 import type { BrandSeries } from "./brandStoryData";
-import { newTrackingId, optionId, send, slugField, type Fields } from "./reporting";
+import { newTrackingId, optionId, send, slugField, type Fields } from "@/shell/reporting";
 import type { ListContext } from "./templateLibraryTracking";
 
 type Click = Fields<"ui_click">;

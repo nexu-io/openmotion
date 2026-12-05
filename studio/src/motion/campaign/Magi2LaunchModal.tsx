@@ -24,7 +24,7 @@ import {
   setMagi2ModalOpenSignal,
 } from "./magi2LaunchModalConfig";
 import styles from "./Magi2LaunchModal.module.css";
-import { trackMotion } from "../tracking";
+import { trackMotion } from "@/shell/tracking";
 
 export const MAGI2_MODAL_EXIT_MS = 280;
 

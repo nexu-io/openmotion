@@ -8,7 +8,7 @@ export function trackStudioUsage(event: string, properties: Record<string, unkno
   try {
     const safe = studioUsageProperties(event, properties);
     if (!safe || pending.size >= 64) return;
-    const call = import("./tracking").then(({ trackMotion }) =>
+    const call = import("@/shell/tracking").then(({ trackMotion }) =>
       trackMotion(event as StudioEvent, safe as EventFields<(typeof studioEvents)[StudioEvent]>),
     );
     pending.add(call);
@@ -20,7 +20,7 @@ export function trackStudioUsage(event: string, properties: Record<string, unkno
 export async function flushStudioUsage(): Promise<void> {
   try {
     await Promise.allSettled([...pending]);
-    const { flushMotionTracking } = await import("./tracking");
+    const { flushMotionTracking } = await import("@/shell/tracking");
     await flushMotionTracking();
   } catch {
     /* A page-close flush is best effort. */

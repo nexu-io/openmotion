@@ -7,11 +7,11 @@ import type { ModelContextTool } from './types';
 type ToolName = typeof webMcpToolNames[number];
 type Outcome = 'success' | 'failure' | 'partial' | 'cancelled' | 'unknown';
 type WebMcpEvent = 'webmcp_tool_started' | 'webmcp_tool_finished' | 'webmcp_registration_result';
-let sender: Promise<typeof import('../motion/tracking')> | undefined;
+let sender: Promise<typeof import('@/shell/tracking')> | undefined;
 
 function report<E extends WebMcpEvent>(event: E, properties: EventFields<typeof studioEvents[E]>) {
   // Host exports can be imported in Node; initialize the browser sender only on an actual event.
-  sender ??= import('../motion/tracking');
+  sender ??= import('@/shell/tracking');
   void sender.then(({ trackMotion }) => trackMotion(event, properties)).catch(() => {});
 }
 

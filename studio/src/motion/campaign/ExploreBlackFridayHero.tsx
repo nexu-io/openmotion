@@ -28,7 +28,7 @@ import {
   isMagi2ModalOpen,
   shouldSkipExploreHeroIntro,
 } from "./magi2LaunchModalConfig";
-import { trackMotion } from "../tracking";
+import { trackMotion } from "@/shell/tracking";
 
 let heroImpressionReported = false;
 /** Test hook: clear the page-load impression guard between renders. */

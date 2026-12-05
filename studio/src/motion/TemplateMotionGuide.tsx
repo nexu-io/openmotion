@@ -8,7 +8,7 @@ import {
 } from "../template-guide/actions";
 import { useI18n } from "@/shell/i18n";
 import { isTemplateGuideEvent } from "../../../shared/template-guide";
-import { send } from "./reporting";
+import { send } from "@/shell/reporting";
 
 export function TemplateMotionGuide({
   url,
