@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { connectWorkspaceRouter, createAppRouter } from "../router/createAppRouter";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { useServerConnection } from "./useServerConnection";
 
@@ -427,6 +428,24 @@ describe("useServerConnection semantic /editor/:projectId synchronization", () =
   afterEach(() => {
     window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
+  });
+
+  it("opens a mounted editor deep link even when another project is first in the list", async () => {
+    stubFetchByProject({ requested: 200 });
+    history.replaceState(null, "", "/motion/editor/requested");
+    const router = createAppRouter(null, { basename: "/motion", product: true });
+    const disconnect = connectWorkspaceRouter(router);
+    const root = createRoot(document.createElement("div"));
+    try {
+      await act(async () => root.render(<Probe />));
+      await flush();
+
+      expect.soft(captured.projectId).toBe("requested");
+      expect(location.pathname + location.hash).toBe("/motion/editor/requested");
+    } finally {
+      await act(async () => root.unmount());
+      disconnect();
+    }
   });
 
   it("rewrites both /editor/:id pathname and hash on mount fallback while preserving query params", async () => {

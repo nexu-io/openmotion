@@ -4,7 +4,7 @@ import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRoutin
 import { useMountEffect } from "./useMountEffect";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { workspaceHref, workspacePathname, writeWorkspaceHistory } from "@/shell/history";
+import { workspaceEditorProjectId, workspaceHref, workspacePathname, writeWorkspaceHistory } from "@/shell/history";
 
 interface ServerConnectionState {
   projectId: string | null;
@@ -137,7 +137,7 @@ export function useServerConnection(resolvedProjectId?: string): ServerConnectio
   useMountEffect(() => {
     if (resolvedProjectId) return;
     const hashProjectId =
-      editorProjectIdFromPath(window.location.pathname) ??
+      workspaceEditorProjectId() ??
       (new URLSearchParams(window.location.search).get("project") || null) ??
       parseProjectIdFromHash(window.location.hash);
     let cancelled = false;

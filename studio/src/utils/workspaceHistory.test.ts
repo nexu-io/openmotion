@@ -1,8 +1,31 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
-import { initializeWorkspaceHistory, workspaceHistoryIndex, workspaceHistorySession, writeWorkspaceHistory } from './workspaceHistory';
+import { currentWorkspacePageHref } from '../motion/workspacePageRouting';
+import { initializeWorkspaceHistory, registerWorkspaceHistoryBridge, workspaceHistoryIndex, workspaceHistorySession, workspaceHref, writeWorkspaceHistory } from './workspaceHistory';
 
 afterEach(() => { vi.restoreAllMocks(); history.replaceState(null, '', '/'); });
+
+it.each([
+  ['/motion', '/motion?template=demo'],
+  ['/motion/?embed=1#project/p1', '/motion?embed=1#project/p1'],
+  ['/motion/explore', '/motion/explore'],
+  ['/motion/explore?q=demo#section', '/motion/explore?q=demo#section'],
+  ['/motion-extra', '/motion/motion-extra'],
+])('resolves %s at the mounted base', (href, expected) => {
+  history.replaceState(null, '', '/motion');
+  const unregister = registerWorkspaceHistoryBridge({
+    basename: '/motion',
+    navigate: vi.fn(),
+    getLocationState: () => null,
+    getIndex: () => 0,
+  });
+  try {
+    const target = href === '/motion' ? currentWorkspacePageHref({ template: 'demo' }) : href;
+    expect(workspaceHref(target)).toBe(expected);
+  } finally {
+    unregister();
+  }
+});
 
 it('retains history identity through editor hash writes and deduplicates the current destination', () => {
   history.replaceState({ integration: 'retained' }, '', '/mcp-setup?project=project#project/project');

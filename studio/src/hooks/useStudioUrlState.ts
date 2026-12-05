@@ -2,9 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePlayerStore } from "../player";
 import { findElementForSelection, type DomEditSelection } from "../components/editor/domEditing";
 import { clampNumber, type RightPanelTab } from "../utils/studioHelpers";
-import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 import { parseProjectIdFromHash } from "../utils/projectRouting";
-import { writeWorkspaceHistory } from '@/shell/history';
+import { workspaceEditorProjectId, writeWorkspaceHistory } from "@/shell/history";
 import {
   buildStudioHash,
   parseStudioUrlStateFromHash,
@@ -93,7 +92,7 @@ function replaceHash(nextHash: string) {
   // A browser project navigation can be waiting for saves. The departing
   // editor must not replace that destination with its previous project hash.
   if (parseProjectIdFromHash(window.location.hash) !== parseProjectIdFromHash(nextHash)) return;
-  const requested = editorProjectIdFromPath(window.location.pathname) ?? new URLSearchParams(window.location.search).get('project');
+  const requested = workspaceEditorProjectId() ?? new URLSearchParams(window.location.search).get("project");
   if (requested && requested !== parseProjectIdFromHash(nextHash)) return;
   writeWorkspaceHistory(nextHash, true);
 }

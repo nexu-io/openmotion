@@ -1,6 +1,57 @@
 // @vitest-environment happy-dom
+import { act, createElement, useRef } from "react";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { resolveUrlSelections } from "./useStudioUrlState";
+import { connectWorkspaceRouter, createAppRouter } from "../router/createAppRouter";
+import { resolveUrlSelections, useStudioUrlState } from "./useStudioUrlState";
+
+it.each([
+  ["p1", "#project/p1?v=1&comp=index.html&tab=layers&rc=0"],
+  ["p2", "#project/p1"],
+])("only writes the mounted editor hash for the active project at /editor/%s", async (id, hash) => {
+  function Probe() {
+    useStudioUrlState({
+      projectId: "p1",
+      activeCompPath: "index.html",
+      duration: 10,
+      isPlaying: true,
+      compositionLoading: false,
+      refreshKey: 0,
+      previewIframeRef: useRef(null),
+      rightPanelTab: "layers",
+      rightCollapsed: false,
+      activeCompPathHydrated: true,
+      domEditSelection: null,
+      domEditGroupSelections: [],
+      applyMarqueeSelection: vi.fn(),
+      buildDomSelectionFromTarget: async () => null,
+      applyDomSelection: vi.fn(),
+      setRightPanelTab: vi.fn(),
+      initialState: {
+        activeCompPath: null,
+        currentTime: null,
+        rightPanelTab: null,
+        rightCollapsed: null,
+        timelineVisible: null,
+        selection: null,
+      },
+    });
+    return null;
+  }
+
+  history.replaceState(null, "", `/motion/editor/${id}#project/p1`);
+  const router = createAppRouter(null, { basename: "/motion", product: true });
+  const disconnect = connectWorkspaceRouter(router);
+  const root = createRoot(document.createElement("div"));
+  try {
+    await act(async () => root.render(createElement(Probe)));
+    expect(location.pathname + location.hash).toBe(`/motion/editor/${id}${hash}`);
+  } finally {
+    await act(async () => root.unmount());
+    disconnect();
+    history.replaceState(null, "", "/");
+  }
+});
 
 describe("restoring a selection from the URL", () => {
   it("probes the source for the primary only, never for the group", async () => {

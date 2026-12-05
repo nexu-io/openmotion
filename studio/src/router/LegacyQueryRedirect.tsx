@@ -1,6 +1,9 @@
 import { Navigate, useLocation } from "react-router";
 import { findLandingScene } from "../../../shared/studio-catalog";
 import { workspacePageHref } from "../motion/workspacePageRouting";
+import { isMotionLandingRoot } from "../utils/workspaceHistory";
+
+const WORKSPACE_ORIGIN = "http://workspace.local";
 
 /**
  * Legacy `/?page=...` pages migrated to canonical semantic paths across
@@ -63,10 +66,9 @@ export function resolveLegacyQueryRedirect(
     return null;
   }
 
-  const origin = "http://workspace.local";
   const current = `${normalizedPath}${search}${hash}`;
-  const canonical = workspacePageHref(`${origin}${current}`, {});
-  const parsedCanonical = new URL(canonical, origin);
+  const canonical = workspacePageHref(`${WORKSPACE_ORIGIN}${current}`, {});
+  const parsedCanonical = new URL(canonical, WORKSPACE_ORIGIN);
   if (parsedCanonical.pathname === "/" || canonical === current) return null;
   return canonical;
 }
@@ -78,18 +80,22 @@ export function resolveLegacyQueryRedirect(
  */
 export function LegacyQueryRedirect({ mounted = false }: { mounted?: boolean }) {
   const routerLocation = useLocation();
-  if (mounted && !routerLocation.search && !routerLocation.hash) return null;
+  if (mounted && isMotionLandingRoot(routerLocation)) return null;
   const target = resolveLegacyQueryRedirect(
     routerLocation.pathname,
     routerLocation.search,
     routerLocation.hash,
   );
   if (!target) return null;
-  return (
-    <Navigate
-      to={mounted && target === "/motion" ? "/" : target}
-      replace
-      state={routerLocation.state}
-    />
-  );
+  if (mounted) {
+    const { pathname, search, hash } = new URL(target, WORKSPACE_ORIGIN);
+    if (pathname === "/motion" || pathname === "/motion/") {
+      const suffix = search + hash;
+      const state = isMotionLandingRoot({ pathname: "/", search, hash })
+        ? routerLocation.state
+        : { ...routerLocation.state, motionLandingHref: suffix };
+      return <Navigate to={"/" + suffix} replace state={state} />;
+    }
+  }
+  return <Navigate to={target} replace state={routerLocation.state} />;
 }

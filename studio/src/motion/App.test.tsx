@@ -9,7 +9,14 @@ import manifest from "../../../open-design.json";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { StudioRouterProvider } from "../router/createAppRouter";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
-import { navigateWorkspaceHistory, workspaceHref } from "../utils/workspaceHistory";
+import {
+  initializeWorkspaceHistory,
+  moveWorkspaceHistory,
+  navigateWorkspaceHistory,
+  replaceWorkspaceLocationState,
+  workspaceHref,
+  writeWorkspaceHistory,
+} from "../utils/workspaceHistory";
 import { mount } from "./App";
 import { MotionApp } from "./MotionApp";
 import { MotionAppShell } from "./MotionAppShell";
@@ -144,6 +151,63 @@ it.each([
   }
 });
 
+it.each([
+  ["/motion/?page=motion&template=demo", "/motion?template=demo"],
+  ["/motion/?page=motion&embed=1", "/motion?embed=1"],
+  ["/motion/?page=motion#project/p1", "/motion#project/p1"],
+  ["/motion/#project/project?t=4", "/motion/editor/project#project/project?t=4"],
+])("preserves the query or hash when redirecting %s to %s", async (initialPath, canonicalPath) => {
+  history.replaceState(null, "", initialPath);
+  const container = document.createElement("div");
+  document.body.append(container);
+  let handle: MountHandle | undefined;
+  try {
+    await act(async () => {
+      handle = mount(
+        container,
+        createFakeHost({ product: "motion", basePath: "/motion" }).context(),
+      );
+    });
+    expect(location.pathname + location.search + location.hash).toBe(canonicalPath);
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+  }
+});
+
+it.each(["/", "/motion"])("leaves host history alone after unmount at %s", async (basePath) => {
+  history.replaceState(null, "", basePath === "/" ? "/explore" : "/motion/explore");
+  const container = document.createElement("div");
+  document.body.append(container);
+  let handle: MountHandle | undefined;
+  try {
+    await act(async () => {
+      handle = mount(container, createFakeHost({ product: "motion", basePath }).context());
+    });
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+  }
+
+  history.replaceState({ idx: 3, usr: { host: true } }, "", "/host-page");
+  const push = vi.spyOn(history, "pushState");
+  const replace = vi.spyOn(history, "replaceState");
+  const go = vi.spyOn(history, "go");
+  const assign = vi.spyOn(location, "assign").mockImplementation(() => {});
+  writeWorkspaceHistory("/skills");
+  await replaceWorkspaceLocationState({ stale: true });
+  moveWorkspaceHistory(-1);
+  initializeWorkspaceHistory();
+  await navigateWorkspaceHistory("/auth/login");
+
+  expect.soft(push).not.toHaveBeenCalled();
+  expect.soft(replace).not.toHaveBeenCalled();
+  expect.soft(go).not.toHaveBeenCalled();
+  expect.soft(assign).not.toHaveBeenCalled();
+  expect(location.pathname).toBe("/host-page");
+  expect(history.state).toEqual({ idx: 3, usr: { host: true } });
+});
+
 it("opens the explicit project from a mounted editor deep link", async () => {
   const projectId = "11111111-1111-4111-8111-111111111111";
   history.replaceState(null, "", `/motion/editor/${projectId}`);
@@ -174,10 +238,13 @@ it("opens the explicit project from a mounted editor deep link", async () => {
 });
 
 it.each([
+  "/MOTION/explore",
   "/motion/Mcp-setup",
   "/motion/design/Projects/demo",
   "/motion/models/Hub/demo",
+  "/motion/models/Hub/demo/extra",
   "/motion/studios/game",
+  "/motion/studios/game/text-to-video",
   "/motion/settings/general",
 ])("renders the Motion 404 at %s", async (pathname) => {
   history.replaceState(null, "", pathname);

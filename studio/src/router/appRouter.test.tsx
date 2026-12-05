@@ -100,7 +100,32 @@ describe.each(["/", "/motion"])("basename %s", (basename) => {
       ["/does-not-exist", "not-found", false, true],
     ];
 
-    it.each(product ? cases.filter(([, id]) => id !== "settings") : cases)(
+    const mountedCases: typeof cases = [
+      ["/studios/game", "not-found", false, true],
+      ["/studios/game/text-to-video", "not-found", false, true],
+      ["/studios/Game", "not-found", false, true],
+      ["/models/Hub", "not-found", false, true],
+      ["/models/Hub/demo", "not-found", false, true],
+      ["/models/hUB/demo/extra", "not-found", false, true],
+      ["/models/hub", "model-overview", false, true],
+      ["/models/hub/demo/extra", "model-overview", false, true],
+    ];
+    const routeCases = product
+      ? [
+          ...cases.map(
+            ([pathname, id, keepAlive, standalone]) =>
+              [
+                pathname,
+                id === "settings" ? "not-found" : id,
+                keepAlive,
+                standalone,
+              ] as const,
+          ),
+          ...mountedCases,
+        ]
+      : cases;
+
+    it.each(routeCases)(
       "matches %s with handle id=%s keepAlive=%s standalone=%s",
       async (pathname, expectedId, expectedKeepAlive, expectedStandalone) => {
         let leafHandle: AppRouteHandle | undefined;

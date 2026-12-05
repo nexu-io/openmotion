@@ -85,7 +85,7 @@ export function createAppRouteObjects(
       children: [
         ...motionRoutes(Boolean(options?.product)),
         ...(options?.product
-          ? []
+          ? [leaf("models/hub/*", "model-overview")]
           : [
               leaf("settings", "settings"),
               leaf("settings/:section", "settings"),
@@ -94,7 +94,17 @@ export function createAppRouteObjects(
             ]),
       ],
     },
-    ...(options?.product ? [{ ...leaf("*", "not-found"), element: options.notFound }] : []),
+    ...(options?.product
+      ? [
+          ...["studios/game/*", "models/hub/*"].map((path) => ({
+            path,
+            caseSensitive: false,
+            handle: handleFor("not-found"),
+            element: options.notFound,
+          })),
+          { ...leaf("*", "not-found"), element: options.notFound },
+        ]
+      : []),
   ];
 }
 
@@ -116,7 +126,10 @@ export function createAppRouter(shellElement: ReactNode, options?: AppRouterOpti
 
 type WorkspaceRouter = ReturnType<typeof createBrowserRouter>;
 
-export function connectWorkspaceRouter(router: WorkspaceRouter, memory = false): () => void {
+export function connectWorkspaceRouter(
+  router: WorkspaceRouter,
+  { memory = false, product = false }: Pick<AppRouterOptions, "memory" | "product"> = {},
+): () => void {
   const memoryKeys: string[] = [router.state.location.key];
   let memoryIdx = 0;
   const unsubscribe = memory
@@ -136,6 +149,7 @@ export function connectWorkspaceRouter(router: WorkspaceRouter, memory = false):
 
   const unregister = registerWorkspaceHistoryBridge({
     basename: router.basename,
+    product,
     navigate: (to, options) =>
       typeof to === "number" ? router.navigate(to) : router.navigate(to, options),
     getLocationState: () => router.state.location.state,
@@ -178,7 +192,7 @@ export function StudioRouterProvider({
       product,
       notFound: <ShellSlot />,
     });
-    const disconnect = connectWorkspaceRouter(appRouter, memory);
+    const disconnect = connectWorkspaceRouter(appRouter, { memory, product });
     setRouter(appRouter);
     return disconnect;
   }, [basename, memory, initialEntries, product]);

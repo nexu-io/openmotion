@@ -22,11 +22,9 @@ function MotionNotFound() {
 function MountedMotion({ basename }: { basename: string }) {
   const { pathname } = useLocation();
   if (
-    (basename !== "/" &&
-      window.location.pathname !== basename &&
-      !window.location.pathname.startsWith(basename + "/")) ||
-    /^\/studios\/game(?:\/|$)/i.test(pathname) ||
-    (/^\/models\/hub\/[^/]+\/?$/i.test(pathname) && !pathname.startsWith("/models/hub/"))
+    basename !== "/" &&
+    !(pathname === "/" && window.location.pathname === basename) &&
+    !window.location.pathname.startsWith(basename + "/")
   ) {
     return <MotionNotFound />;
   }
@@ -45,7 +43,7 @@ export function mount(el: HTMLElement, ctx: MountContext): MountHandle {
     product: true,
     notFound: <MotionNotFound />,
   });
-  const disconnect = connectWorkspaceRouter(router);
+  const disconnect = connectWorkspaceRouter(router, { product: true });
   let root: Root | undefined;
   function unmount() {
     try {
