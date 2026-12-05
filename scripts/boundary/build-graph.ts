@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { Plugin, ResolvedConfig } from "vite";
+import { isCSSRequest, type Plugin, type ResolvedConfig } from "vite";
 import { inventoryProblems } from "./inventory.ts";
 import {
   baselineFile,
@@ -84,7 +84,7 @@ export function studioBoundaryPlugins() {
         const to = relative(dependency);
         if (excluded.has(to)) continue;
         if (shell.has(to)) {
-          if (!baseline.has(`${from}\t${to}`))
+          if (/[?#]/.test(dependency) || !baseline.has(`${from}\t${to}`))
             problems.push(`${from} imports ${to}. ${fixImport(to)}`);
         } else if (to.startsWith("studio/src/") && testPattern.test(to)) {
           problems.push(
@@ -99,10 +99,12 @@ export function studioBoundaryPlugins() {
   }
 
   function plugin(worker: boolean): Plugin {
+    const loadedStyles = new Set<string>();
     return {
       name: "studio-product-shell-boundary",
       apply: "build",
       buildStart() {
+        loadedStyles.clear();
         if (!worker) {
           graph.clear();
           paths.clear();
@@ -122,6 +124,20 @@ export function studioBoundaryPlugins() {
           observeTransform(config, "@tailwindcss/vite:generate:build", (from, to) => {
             if (to.endsWith(".css") && from !== to) watch(from, to);
           });
+        }
+      },
+      async moduleParsed({ id }) {
+        if (!isCSSRequest(id)) return;
+        loadedStyles.add(id);
+        for (const dependency of graph.get(id) ?? []) {
+          if (
+            !isCSSRequest(dependency) ||
+            loadedStyles.has(dependency) ||
+            !relative(dependency).startsWith("studio/src/")
+          )
+            continue;
+          loadedStyles.add(dependency);
+          await this.load({ id: dependency });
         }
       },
       generateBundle() {

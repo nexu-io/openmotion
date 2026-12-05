@@ -151,6 +151,14 @@ const cases: Record<
     js: 'import s from "../community-discord.svg?url#shape"; console.log(s);',
     target: "community-discord.svg",
   },
+  "inlined-product-sheet": {
+    files: { "nested.pcss": '.product { background:image-set("../community-discord.svg" 1x); }' },
+    target: "community-discord.svg",
+  },
+  "legacy-import-with-new-query": {
+    js: 'import "../../i18n/messages"; import(location.hash ? "../../i18n/messages?raw" : "../../i18n/messages?url");',
+    target: "messages.ts",
+  },
   "full-css": {
     css: '.audit-shell-image-set {background:image-set("../community-discord.svg" 1x)}',
     target: "community-discord.svg",
@@ -204,14 +212,23 @@ it.for(Object.entries(cases))(
       shellFiles[motion + "CommunityLink.ts"] = 'import "./renamed.svg";';
       write(motion + "MotionStudioHost.test.ts", 'import "./renamed.svg";');
     }
+    if (name === "inlined-product-sheet")
+      shellFiles[motion + "theme.css"] = '@import "./product/nested.pcss";';
     shellFiles["studio/src/startStudio.ts"] = 'import("./main");';
     shellFiles["studio/src/main.tsx"] =
       'import "./motion/product/entry";' +
       (name === "move-listed" ? 'import "./motion/CommunityLink";' : "");
+    if (name === "inlined-product-sheet")
+      shellFiles["studio/src/main.tsx"] += 'import "./motion/theme.css";';
     for (const [file, body] of Object.entries(shellFiles)) write(file, body);
     write(shellInventory, Object.keys(shellFiles).join("\n"));
     write(nonProductInventory, "");
-    write(baselineFile, "");
+    write(
+      baselineFile,
+      name === "legacy-import-with-new-query"
+        ? product + "entry.ts\tstudio/src/i18n/messages.ts"
+        : "",
+    );
     write(motion + "shell/i18n.ts", 'export {translate} from "../../i18n/messages";');
     write("studio/index.html", '<script type="module" src="/src/startStudio.ts"></script>');
     mkdirSync(path.join(checkout, "packages/open-design-ui"), { recursive: true });
@@ -252,7 +269,13 @@ it.for(Object.entries(cases))(
         name === "outside-bridge"
           ? "studio/bridge.ts"
           : product +
-            (name === "new-dir" ? "nested/entry.ts" : fixture.css ? filename : "entry.ts");
+            (name === "inlined-product-sheet"
+              ? "nested.pcss"
+              : name === "new-dir"
+                ? "nested/entry.ts"
+                : fixture.css
+                  ? filename
+                  : "entry.ts");
       await expect(result).rejects.toThrow(
         `${source} imports ${fixture.target.endsWith(".test.ts") ? "test-only module " : ""}${target}.`,
       );
