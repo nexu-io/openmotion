@@ -257,7 +257,7 @@ export function McpConnectionPage({
   const setupOptions = {
     clientName: client.host === "mcp" ? agent : undefined,
     cloudSetupNote: isWorkbuddy
-      ? workbuddyTrustNote((message, values) => translate(language, message, values))
+      ? workbuddyTrustNote(translate.bind(null, language), httpTransport?.auth.pat ?? false)
       : undefined,
   };
   const prompt = setupPrompt(info, client.host, language, t, setupOptions);
@@ -641,7 +641,7 @@ export function McpConnectionPage({
                 {httpTransport && isWorkbuddy && (
                   <p className="om-mcp-hero-note" data-testid="mcp-workbuddy-trust-note">
                     <RemixIcon name="information-line" size={14} aria-hidden="true" />
-                    <span>{workbuddyTrustNote(t)}</span>
+                    <span>{workbuddyTrustNote(t, httpTransport.auth.pat)}</span>
                   </p>
                 )}
 

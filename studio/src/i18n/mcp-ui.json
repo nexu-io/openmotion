@@ -590,6 +590,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "豆包工作通过 Streamable HTTP（{endpoint}）接入，支持 OAuth 2.1 或个人访问令牌 Bearer 鉴权。",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "调用 opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) 浏览 OpenGame 可玩模板，并用 opendesign_catalog(kind=models_3d|models_2d) 检索免费 2D/3D 游戏素材。构建本地可玩原型前先阅读 opendesign://workflow/game/start。",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy 读取 {path}。添加 openmotion 后请点击「MCP 服务管理 → openmotion → 信任」。",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy 读取 {path}。添加 openmotion 后请点击「MCP 服务管理 → openmotion → 信任」。若 OAuth 授权失败，请展开手动配置使用个人访问令牌（PAT）兜底。"
   },
   "ja": {
@@ -1001,6 +1002,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work は Streamable HTTP ({endpoint}) 経由で OAuth 2.1 または PAT Bearer ヘッダーにより接続します。",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) で OpenGame テンプレートを探し、opendesign_catalog(kind=models_3d|models_2d) で無料の 2D/3D ゲーム素材を検索してください。ローカルでプロトタイプを作る前に opendesign://workflow/game/start を読んでください。",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy は {path} を読み込みます。openmotion 追加後、MCP サーバー管理 → openmotion → 信頼 をクリックしてください。",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy は {path} を読み込みます。openmotion 追加後、MCP サーバー管理 → openmotion → 信頼 をクリックしてください。OAuth 失敗時は手動設定から PAT をご利用ください。"
   },
   "ko": {
@@ -1412,6 +1414,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work는 Streamable HTTP({endpoint})를 통해 OAuth 2.1 또는 PAT Bearer 헤더로 연결됩니다.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10)로 OpenGame 템플릿을 탐색하고 opendesign_catalog(kind=models_3d|models_2d)로 무료 2D/3D 게임 에셋을 검색하세요. 로컬 프로토타입을 만들기 전에 opendesign://workflow/game/start를 읽으세요.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy는 {path}를 읽습니다. openmotion 추가 후 MCP 서버 관리 → openmotion → 신뢰를 클릭하세요.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy는 {path}를 읽습니다. openmotion 추가 후 MCP 서버 관리 → openmotion → 신뢰를 클릭하세요. OAuth 실패 시 수동 설정에서 PAT 대체를 사용하세요."
   },
   "de": {
@@ -1823,6 +1826,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work verbindet sich über Streamable HTTP ({endpoint}) mit OAuth 2.1 oder einem PAT-Bearer-Header.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Nutze opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10), um spielbare OpenGame-Vorlagen zu entdecken, und durchsuche kostenlose 2D/3D-Spielassets mit opendesign_catalog(kind=models_3d|models_2d). Lies opendesign://workflow/game/start, bevor du einen lokalen spielbaren Prototyp baust.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy liest {path}. Klicke nach dem Hinzufügen von openmotion auf MCP Server Management → openmotion → Trust.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy liest {path}. Klicke nach dem Hinzufügen von openmotion auf MCP Server Management → openmotion → Trust. Bei OAuth-Problemen nutze den PAT-Fallback unter Manuelle Einrichtung."
   },
   "fr": {
@@ -2234,6 +2238,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work se connecte via Streamable HTTP ({endpoint}) avec OAuth 2.1 ou un en-tête Bearer PAT.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Utilisez opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) pour explorer les modèles OpenGame jouables et recherchez des actifs 2D/3D gratuits avec opendesign_catalog(kind=models_3d|models_2d). Lisez opendesign://workflow/game/start avant de créer un prototype jouable local.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy lit {path}. Après ajout d'openmotion, cliquez sur MCP Server Management → openmotion → Trust.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy lit {path}. Après ajout d'openmotion, cliquez sur MCP Server Management → openmotion → Trust. Si OAuth échoue, utilisez la config PAT dans Configuration manuelle."
   },
   "ru": {
@@ -2645,6 +2650,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work подключается по Streamable HTTP ({endpoint}) через OAuth 2.1 или PAT Bearer.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Используйте opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) для обзора шаблонов OpenGame и opendesign_catalog(kind=models_3d|models_2d) для поиска бесплатных 2D/3D-ассетов. Прочитайте opendesign://workflow/game/start перед созданием локального прототипа.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy читает {path}. После добавления openmotion нажмите MCP Server Management → openmotion → Trust.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy читает {path}. После добавления openmotion нажмите MCP Server Management → openmotion → Trust. При ошибке OAuth откройте ручную настройку для PAT."
   },
   "es": {
@@ -3056,6 +3062,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work se conecta por Streamable HTTP ({endpoint}) usando OAuth 2.1 o Bearer PAT.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Usa opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) para explorar plantillas de OpenGame y busca recursos 2D/3D gratuitos con opendesign_catalog(kind=models_3d|models_2d). Lee opendesign://workflow/game/start antes de crear un prototipo jugable local.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy lee {path}. Tras añadir openmotion, haz clic en MCP Server Management → openmotion → Trust.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy lee {path}. Tras añadir openmotion, haz clic en MCP Server Management → openmotion → Trust. Si OAuth falla, abre Configuración manual para usar PAT."
   },
   "pt-BR": {
@@ -3467,6 +3474,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "O Doubao Work conecta via Streamable HTTP ({endpoint}) usando OAuth 2.1 ou Bearer PAT.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) para explorar modelos do OpenGame e pesquise recursos 2D/3D gratuitos com opendesign_catalog(kind=models_3d|models_2d). Leia opendesign://workflow/game/start antes de criar um protótipo jogável local.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "O WorkBuddy lê {path}. Após adicionar openmotion, clique em MCP Server Management → openmotion → Trust.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "O WorkBuddy lê {path}. Após adicionar openmotion, clique em MCP Server Management → openmotion → Trust. Se OAuth falhar, abra Configuração manual para usar PAT."
   },
   "it": {
@@ -3878,6 +3886,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work si connette tramite Streamable HTTP ({endpoint}) con OAuth 2.1 o Bearer PAT.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Usa opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) per esplorare i modelli OpenGame e cerca asset 2D/3D gratuiti con opendesign_catalog(kind=models_3d|models_2d). Leggi opendesign://workflow/game/start prima di creare un prototipo giocabile locale.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy legge {path}. Dopo aver aggiunto openmotion, clicca MCP Server Management → openmotion → Trust.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy legge {path}. Dopo aver aggiunto openmotion, clicca MCP Server Management → openmotion → Trust. Se OAuth fallisce, usa il PAT in Configurazione manuale."
   },
   "tr": {
@@ -4289,6 +4298,7 @@
     "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work, OAuth 2.1 veya PAT Bearer başlığıyla Streamable HTTP ({endpoint}) üzerinden bağlanır.",
     "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "OpenGame şablonlarını keşfetmek için opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) ve ücretsiz 2D/3D oyun varlıkları aramak için opendesign_catalog(kind=models_3d|models_2d) aracını kullanın. Yerel bir prototip oluşturmadan önce opendesign://workflow/game/start rehberini okuyun.",
     "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.": "WorkBuddy {path} dosyasını okur. openmotion ekledikten sonra MCP Server Management → openmotion → Trust tıklayın.",
     "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy {path} dosyasını okur. openmotion ekledikten sonra MCP Server Management → openmotion → Trust tıklayın. OAuth başarısız olursa Manuel kurulumdan PAT yedeğini kullanın."
   }
 }

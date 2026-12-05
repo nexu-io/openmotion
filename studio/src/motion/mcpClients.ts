@@ -37,9 +37,11 @@ export const cloudSetupClients = cloudSetupClientOrder.map((id) =>
   )!,
 );
 
-export function workbuddyTrustNote(t: Translate): string {
+export function workbuddyTrustNote(t: Translate, patEnabled: boolean): string {
   return t(
-    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.",
+    patEnabled
+      ? "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback."
+      : "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust.",
     { path: "~/.workbuddy-ai/mcp.json" },
   );
 }
