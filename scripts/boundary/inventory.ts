@@ -71,13 +71,25 @@ export function inventoryProblems(checkout: string) {
       problems.add(`Remove or update missing shell path ${file} in ${shellInventory}.`);
   }
   if (!existsSync(path.join(checkout, ".git"))) return [...problems];
-  const refs = new Set([
-    ...git(checkout, ["rev-list", "--first-parent", "-2", "HEAD"]).trim().split("\n"),
-    ...git(checkout, ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/pilot/mfe"])
-      .trim()
-      .split("\n")
-      .filter(Boolean),
-  ]);
+  const head = git(checkout, ["rev-list", "--first-parent", "-2", "HEAD"]).trim().split("\n");
+  const target = git(checkout, [
+    "for-each-ref",
+    "--format=%(objectname)",
+    "refs/remotes/origin/pilot/mfe",
+  ]).trim();
+  const refs = new Set(head);
+  if (target) refs.add(target);
+  if (!target || !previousRows(checkout, target, shellInventory)) {
+    const initial = git(checkout, [
+      "log",
+      "-1",
+      "--format=%H",
+      "--diff-filter=A",
+      "--",
+      shellInventory,
+    ]).trim();
+    if (initial) refs.add(initial);
+  }
   for (const ref of refs) {
     const priorShell = previousRows(checkout, ref, shellInventory) ?? [];
     const priorBaseline = previousRows(checkout, ref, baselineFile);
@@ -111,4 +123,12 @@ export function inventoryProblems(checkout: string) {
     }
   }
   return [...problems];
+}
+
+if (import.meta.main) {
+  const problems = inventoryProblems(process.cwd());
+  if (problems.length) {
+    console.error(problems.join("\n"));
+    process.exitCode = 1;
+  }
 }

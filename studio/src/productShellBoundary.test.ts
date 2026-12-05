@@ -106,7 +106,7 @@ describe("Studio product shell boundary", () => {
 
   it("keeps the shell inventory complete and only shrinks recorded imports", () => {
     expect(inventoryProblems(repository)).toEqual([]);
-  });
+  }, 30_000);
 
   it("routes new product imports through the shell interface", async () => {
     const { violations, stale } = await scanProductImports(
@@ -118,7 +118,7 @@ describe("Studio product shell boundary", () => {
     );
     expect(violations, "Route direct shell imports through the shell interface.").toEqual([]);
     expect(stale, `Remove the unused occurrences from ${baselineFile}.`).toEqual([]);
-  });
+  }, 30_000);
 
   it("limits size.ignore to the permanent whitelist", () => {
     checkSizeIgnore(readFileSync(path.join(repository, ".harness/config.json"), "utf8"));

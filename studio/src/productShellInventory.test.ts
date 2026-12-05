@@ -91,4 +91,17 @@ it.for([
     "Update fixture",
   );
   expect(inventoryProblems(root)).toEqual(expected);
+  git(
+    "-c",
+    "user.name=Fixture",
+    "-c",
+    "user.email=fixture@example.invalid",
+    "-c",
+    "commit.gpgSign=false",
+    "commit",
+    "--allow-empty",
+    "-qm",
+    "Record follow-up",
+  );
+  expect(inventoryProblems(root)).toEqual(expected);
 });
