@@ -1,6 +1,6 @@
-import { Navigate, useLocation } from 'react-router';
-import { findLandingScene } from '../../../shared/studio-catalog';
-import { workspacePageHref } from '../motion/workspacePageRouting';
+import { Navigate, useLocation } from "react-router";
+import { findLandingScene } from "../../../shared/studio-catalog";
+import { workspacePageHref } from "../motion/workspacePageRouting";
 
 /**
  * Legacy `/?page=...` pages migrated to canonical semantic paths across
@@ -9,31 +9,31 @@ import { workspacePageHref } from '../motion/workspacePageRouting';
  */
 const MIGRATED_LEGACY_QUERY_PAGES = new Set([
   // Phase 4a — low-coupling standalone surfaces
-  'brand-kit',
-  'mcp',
-  'model',
-  'model-hub',
-  'skills',
+  "brand-kit",
+  "mcp",
+  "model",
+  "model-hub",
+  "skills",
   // Phase 4b — creative studios domain
-  'assets',
-  'audio',
-  'cinema',
-  'create',
-  'design',
-  'scenarios',
-  'scenario',
-  'sound',
-  'shorts',
-  'marketing',
-  'explainer',
-  '3d',
-  'game',
+  "assets",
+  "audio",
+  "cinema",
+  "create",
+  "design",
+  "scenarios",
+  "scenario",
+  "sound",
+  "shorts",
+  "marketing",
+  "explainer",
+  "3d",
+  "game",
   // Phase 4c — core surfaces
-  'explore',
-  'motion',
-  'settings',
-  'editor',
-  'api',
+  "explore",
+  "motion",
+  "settings",
+  "editor",
+  "api",
 ]);
 
 /**
@@ -48,27 +48,27 @@ const MIGRATED_LEGACY_QUERY_PAGES = new Set([
 export function resolveLegacyQueryRedirect(
   pathname: string,
   search: string,
-  hash = '',
+  hash = "",
 ): string | null {
-  const normalizedPath = pathname || '/';
-  if (normalizedPath !== '/') return null;
+  const normalizedPath = pathname || "/";
+  if (normalizedPath !== "/") return null;
 
   const query = new URLSearchParams(search);
-  const rawPage = query.get('page');
+  const rawPage = query.get("page");
   if (rawPage !== null) {
     if (!MIGRATED_LEGACY_QUERY_PAGES.has(rawPage)) return null;
-    if (rawPage === 'model' && !query.get('model')) return null;
-    if (rawPage === 'model-hub' && !query.get('hub')) return null;
-    if (rawPage === 'create' && !findLandingScene(query.get('scene'))) return null;
-  } else if (query.get('templates') === '1' || query.get('hostChrome') === '1') {
+    if (rawPage === "model" && !query.get("model")) return null;
+    if (rawPage === "model-hub" && !query.get("hub")) return null;
+    if (rawPage === "create" && !findLandingScene(query.get("scene"))) return null;
+  } else if (query.get("templates") === "1" || query.get("hostChrome") === "1") {
     return null;
   }
 
-  const origin = 'http://workspace.local';
+  const origin = "http://workspace.local";
   const current = `${normalizedPath}${search}${hash}`;
   const canonical = workspacePageHref(`${origin}${current}`, {});
   const parsedCanonical = new URL(canonical, origin);
-  if (parsedCanonical.pathname === '/' || canonical === current) return null;
+  if (parsedCanonical.pathname === "/" || canonical === current) return null;
   return canonical;
 }
 

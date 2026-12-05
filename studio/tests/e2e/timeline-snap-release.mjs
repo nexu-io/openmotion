@@ -95,7 +95,13 @@ try {
   for (const part of [0.25, 0.5, 0.75, 1]) {
     // Starting the drag can scroll the selected clip into view. Keep the
     // intended destination under the pointer while advancing the gesture.
-    await page.$eval("[data-timeline-scroll-viewport]", (viewport, left) => { viewport.scrollLeft = left; }, scroll0);
+    await page.$eval(
+      "[data-timeline-scroll-viewport]",
+      (viewport, left) => {
+        viewport.scrollLeft = left;
+      },
+      scroll0,
+    );
     await page.mouse.move(grabX + dx * part, grabY);
     await frames();
   }
@@ -109,11 +115,14 @@ try {
   await closeUp("landing-during", dDuring);
   await page.$eval(actorSel, (el) => (el.style.visibility = ""));
   evidence.step = "release";
-  const savedMove = page.waitForResponse(response => {
+  const savedMove = page.waitForResponse((response) => {
     const path = new URL(response.url()).pathname;
     const method = response.request().method();
-    return response.ok() && ((method === "POST" && /\/(text-edits\/batch|edits\/index\.html)$/.test(path)) ||
-      (method === "PUT" && path.endsWith("/files/index.html")));
+    return (
+      response.ok() &&
+      ((method === "POST" && /\/(text-edits\/batch|edits\/index\.html)$/.test(path)) ||
+        (method === "PUT" && path.endsWith("/files/index.html")))
+    );
   });
   await page.mouse.up();
   await savedMove;

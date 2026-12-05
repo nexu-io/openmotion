@@ -1,20 +1,43 @@
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { Slider } from 'open-design-ui/slider';
-import { useId, useState } from 'react';
-import type { Model } from '../../../shared/gateway';
-import { generationOptions, resolveSpeechVoice, type GenerationOption } from '../../../shared/generation-options';
-import { Select } from '../components/ui/Select';
-import { Tooltip } from '../components/ui/Tooltip';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { durationUnitsPerSecond, requestParameters, type ParameterDraft } from './GenerationParameters';
-import { DURATION_PRESETS, SFX_DURATION_PRESETS, SPEED_PRESETS, parseVoiceChoice, voiceCharacterDetail } from './soundPresets';
-import type { SoundLiveTabId } from './soundTabs';
-import { voicePreviewTrackId, type VoicePreviewController } from './voicePreviews';
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { Slider } from "open-design-ui/slider";
+import { useId, useState } from "react";
+import type { Model } from "../../../shared/gateway";
+import {
+  generationOptions,
+  resolveSpeechVoice,
+  type GenerationOption,
+} from "../../../shared/generation-options";
+import { Select } from "../components/ui/Select";
+import { Tooltip } from "../components/ui/Tooltip";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import {
+  durationUnitsPerSecond,
+  requestParameters,
+  type ParameterDraft,
+} from "./GenerationParameters";
+import {
+  DURATION_PRESETS,
+  SFX_DURATION_PRESETS,
+  SPEED_PRESETS,
+  parseVoiceChoice,
+  voiceCharacterDetail,
+} from "./soundPresets";
+import type { SoundLiveTabId } from "./soundTabs";
+import { voicePreviewTrackId, type VoicePreviewController } from "./voicePreviews";
 
-const PRIMARY_AUDIO_KEYS = new Set(['voice', 'speed', 'duration', 'duration_seconds', 'music_length_ms', 'instrumental', 'vocal_gender', 'loop']);
+const PRIMARY_AUDIO_KEYS = new Set([
+  "voice",
+  "speed",
+  "duration",
+  "duration_seconds",
+  "music_length_ms",
+  "instrumental",
+  "vocal_gender",
+  "loop",
+]);
 
 function resolveParameterState(model: Model, draft: ParameterDraft) {
   let extra: Record<string, unknown> = {};
@@ -26,33 +49,40 @@ function resolveParameterState(model: Model, draft: ParameterDraft) {
   const fields = (model.generationOptions ?? generationOptions(model))?.fields ?? [];
   const valueOf = (field: GenerationOption) =>
     draft.values[field.key] ?? extra[field.key] ?? model.defaults?.[field.key] ?? field.default;
-  const primaryFields = fields.filter(f => PRIMARY_AUDIO_KEYS.has(f.key));
-  const secondaryFields = fields.filter(f => !PRIMARY_AUDIO_KEYS.has(f.key));
+  const primaryFields = fields.filter((f) => PRIMARY_AUDIO_KEYS.has(f.key));
+  const secondaryFields = fields.filter((f) => !PRIMARY_AUDIO_KEYS.has(f.key));
   return { fields, primaryFields, secondaryFields, valueOf };
 }
 
-function updateFieldValue(draft: ParameterDraft, field: GenerationOption, next: unknown): ParameterDraft {
+function updateFieldValue(
+  draft: ParameterDraft,
+  field: GenerationOption,
+  next: unknown,
+): ParameterDraft {
   const values = { ...draft.values };
   if (next === undefined) delete values[field.key];
   else values[field.key] = next;
-  Object.assign(values, field.choices?.find(choice => choice.value === next)?.requires);
+  Object.assign(values, field.choices?.find((choice) => choice.value === next)?.requires);
   return { ...draft, values };
 }
 
-function selectFeaturedVoices<T extends { value: string; detail: string }>(voices: readonly T[], activeValue: string): T[] {
+function selectFeaturedVoices<T extends { value: string; detail: string }>(
+  voices: readonly T[],
+  activeValue: string,
+): T[] {
   if (voices.length <= 8) return [...voices];
-  const female = voices.filter(v => /\bfemale\b/i.test(v.detail));
-  const male = voices.filter(v => /\bmale\b/i.test(v.detail));
+  const female = voices.filter((v) => /\bfemale\b/i.test(v.detail));
+  const male = voices.filter((v) => /\bmale\b/i.test(v.detail));
   const base: T[] = [];
   for (const item of [...female.slice(0, 2), ...male.slice(0, 2)]) {
-    if (!base.some(existing => existing.value === item.value)) base.push(item);
+    if (!base.some((existing) => existing.value === item.value)) base.push(item);
   }
   for (const item of voices) {
     if (base.length >= 4) break;
-    if (!base.some(existing => existing.value === item.value)) base.push(item);
+    if (!base.some((existing) => existing.value === item.value)) base.push(item);
   }
-  if (activeValue && !base.some(v => v.value === activeValue)) {
-    const matched = voices.find(v => v.value === activeValue);
+  if (activeValue && !base.some((v) => v.value === activeValue)) {
+    const matched = voices.find((v) => v.value === activeValue);
     if (matched) return [...base.slice(0, 3), matched];
   }
   return base;
@@ -75,26 +105,28 @@ export function SoundParameters({
 }) {
   const { t } = useI18n();
   const idPrefix = useId();
-  const customVoiceIdEnabled = useCloudFeatureEnabled('customVoiceId');
+  const customVoiceIdEnabled = useCloudFeatureEnabled("customVoiceId");
   const [customVoiceOpen, setCustomVoiceOpen] = useState(false);
-  const [customVoiceInput, setCustomVoiceInput] = useState('');
+  const [customVoiceInput, setCustomVoiceInput] = useState("");
   const { fields, primaryFields, valueOf } = resolveParameterState(model, draft);
 
   if (primaryFields.length === 0) return null;
 
-  const setField = (field: GenerationOption, next: unknown) => onChange(updateFieldValue(draft, field, next));
-  const instrumentalField = fields.find(f => f.key === 'instrumental');
+  const setField = (field: GenerationOption, next: unknown) =>
+    onChange(updateFieldValue(draft, field, next));
+  const instrumentalField = fields.find((f) => f.key === "instrumental");
   const instrumental = Boolean(instrumentalField && valueOf(instrumentalField));
 
   const renderVoiceField = (field: GenerationOption) => {
     const current = valueOf(field);
-    const currentStr = current === undefined ? '' : String(current);
-    if (field.kind === 'text') {
+    const currentStr = current === undefined ? "" : String(current);
+    if (field.kind === "text") {
       return (
         <div className="om-sound-param-field" key={field.key}>
           <div className="om-sound-param-head">
             <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>
-              {t(field.label)}{field.required ? ' *' : ''}
+              {t(field.label)}
+              {field.required ? " *" : ""}
             </label>
           </div>
           <label className="om-field">
@@ -102,16 +134,16 @@ export function SoundParameters({
               id={`${idPrefix}-${field.key}`}
               aria-label={t(field.label)}
               disabled={disabled}
-              placeholder={t('Enter voice ID')}
+              placeholder={t("Enter voice ID")}
               value={currentStr}
-              onChange={event => setField(field, event.target.value || undefined)}
+              onChange={(event) => setField(field, event.target.value || undefined)}
             />
           </label>
         </div>
       );
     }
 
-    const parsed = (field.choices ?? []).map(choice => {
+    const parsed = (field.choices ?? []).map((choice) => {
       const base = parseVoiceChoice(choice);
       return {
         ...base,
@@ -121,40 +153,42 @@ export function SoundParameters({
     });
     const compactGrid = parsed.length <= 8;
     const allowCustomVoice = Boolean(field.allowCustom && customVoiceIdEnabled);
-    const effectiveVoiceStr = resolveSpeechVoice(model, current, allowCustomVoice) ?? '';
+    const effectiveVoiceStr = resolveSpeechVoice(model, current, allowCustomVoice) ?? "";
     const featured = selectFeaturedVoices(parsed, effectiveVoiceStr);
     const isCustomVoice = Boolean(
-      allowCustomVoice
-      && currentStr.trim()
-      && !(field.choices ?? []).some(choice => String(choice.value) === currentStr),
+      allowCustomVoice &&
+      currentStr.trim() &&
+      !(field.choices ?? []).some((choice) => String(choice.value) === currentStr),
     );
     const customBoxExpanded = allowCustomVoice && (customVoiceOpen || isCustomVoice);
 
     return (
       <div className="om-sound-param-field" key={field.key}>
         <div className="om-sound-param-head">
-          <span className="om-sound-field-label">{t('Voice')}</span>
+          <span className="om-sound-field-label">{t("Voice")}</span>
           {isCustomVoice && (
             <div className="om-sound-param-head-meta">
-              <span className="om-badge">{t('Custom voice')}</span>
+              <span className="om-badge">{t("Custom voice")}</span>
             </div>
           )}
         </div>
 
         <div
           className="om-sound-voice-grid"
-          data-columns={featured.length === 1 ? '1' : undefined}
+          data-columns={featured.length === 1 ? "1" : undefined}
           role="group"
           aria-label={t(field.label)}
         >
-          {featured.map(voice => {
+          {featured.map((voice) => {
             const active = effectiveVoiceStr === voice.value;
             const previewSource = voicePreview?.resolve(model, voice);
             const trackId = voicePreviewTrackId(model.id, voice.value);
             const isCurrent = voicePreview?.activeTrackId === trackId;
             const isPlaying = isCurrent && Boolean(voicePreview?.playing);
             const isLoading = isCurrent && Boolean(voicePreview?.loading);
-            const previewLabel = t(isPlaying ? 'Pause {name}' : 'Preview {name}', { name: voice.name });
+            const previewLabel = t(isPlaying ? "Pause {name}" : "Preview {name}", {
+              name: voice.name,
+            });
 
             return (
               <div
@@ -171,7 +205,7 @@ export function SoundParameters({
                   disabled={disabled}
                   onClick={() => {
                     setCustomVoiceOpen(false);
-                    setCustomVoiceInput('');
+                    setCustomVoiceInput("");
                     setField(field, voice.value);
                   }}
                 >
@@ -194,9 +228,17 @@ export function SoundParameters({
                       onClick={() => voicePreview?.toggle(model, voice)}
                       icon={
                         <RemixIcon
-                          name={isLoading ? 'loader-4-line' : isPlaying ? 'pause-fill' : 'play-fill'}
+                          name={
+                            isLoading ? "loader-4-line" : isPlaying ? "pause-fill" : "play-fill"
+                          }
                           size={13}
-                          className={isLoading ? 'animate-spin motion-reduce:animate-none' : !isPlaying ? 'om-sound-play-glyph' : undefined}
+                          className={
+                            isLoading
+                              ? "animate-spin motion-reduce:animate-none"
+                              : !isPlaying
+                                ? "om-sound-play-glyph"
+                                : undefined
+                          }
                         />
                       }
                     />
@@ -210,17 +252,17 @@ export function SoundParameters({
         {!compactGrid && (
           <div className="om-sound-voice-select-row">
             <Select
-              label={t('All voices')}
+              label={t("All voices")}
               disabled={disabled}
-              value={effectiveVoiceStr || '__auto'}
-              onCommit={next => {
+              value={effectiveVoiceStr || "__auto"}
+              onCommit={(next) => {
                 setCustomVoiceOpen(false);
-                setCustomVoiceInput('');
-                setField(field, next === '__auto' ? undefined : next);
+                setCustomVoiceInput("");
+                setField(field, next === "__auto" ? undefined : next);
               }}
               options={[
-                { value: '__auto', label: t('Model default') },
-                ...parsed.map(voice => ({
+                { value: "__auto", label: t("Model default") },
+                ...parsed.map((voice) => ({
                   value: voice.value,
                   label: voice.detail ? `${voice.name} · ${t(voice.detail)}` : voice.name,
                 })),
@@ -229,22 +271,22 @@ export function SoundParameters({
           </div>
         )}
 
-        {allowCustomVoice && (
-          customBoxExpanded ? (
+        {allowCustomVoice &&
+          (customBoxExpanded ? (
             <div className="om-sound-custom-voice-box">
               <div className="om-sound-param-head">
                 <label className="om-sound-field-label" htmlFor={`${idPrefix}-custom-voice`}>
-                  {t('Custom voice ID')}
+                  {t("Custom voice ID")}
                 </label>
                 <IconButton
                   type="button"
                   variant="plain"
                   className="om-nav-item om-sound-reset-icon"
-                  aria-label={t('Dismiss')}
+                  aria-label={t("Dismiss")}
                   disabled={disabled}
                   onClick={() => {
                     setCustomVoiceOpen(false);
-                    setCustomVoiceInput('');
+                    setCustomVoiceInput("");
                     if (isCustomVoice) setField(field, undefined);
                   }}
                   icon={<RemixIcon name="close-line" size={13} />}
@@ -253,11 +295,11 @@ export function SoundParameters({
               <label className="om-field">
                 <input
                   id={`${idPrefix}-custom-voice`}
-                  aria-label={t('Custom voice ID')}
+                  aria-label={t("Custom voice ID")}
                   disabled={disabled}
-                  placeholder={t('Optional provider voice ID')}
-                  value={customVoiceOpen ? customVoiceInput : (isCustomVoice ? currentStr : '')}
-                  onChange={event => {
+                  placeholder={t("Optional provider voice ID")}
+                  value={customVoiceOpen ? customVoiceInput : isCustomVoice ? currentStr : ""}
+                  onChange={(event) => {
                     const raw = event.target.value;
                     setCustomVoiceInput(raw);
                     if (!customVoiceOpen) setCustomVoiceOpen(true);
@@ -274,15 +316,14 @@ export function SoundParameters({
               className="om-nav-item om-sound-custom-voice-toggle"
               disabled={disabled}
               onClick={() => {
-                setCustomVoiceInput(isCustomVoice ? currentStr : '');
+                setCustomVoiceInput(isCustomVoice ? currentStr : "");
                 setCustomVoiceOpen(true);
               }}
             >
               <RemixIcon name="add-line" size={13} />
-              <span>{t('Custom voice ID')}</span>
+              <span>{t("Custom voice ID")}</span>
             </Button>
-          )
-        )}
+          ))}
       </div>
     );
   };
@@ -290,15 +331,16 @@ export function SoundParameters({
   const renderDurationField = (field: GenerationOption) => {
     const current = valueOf(field);
     const unit = durationUnitsPerSecond(field);
-    const currentNum = typeof current === 'number' ? current / unit : undefined;
-    const presets = tabId === 'sfx' || field.key === 'duration_seconds' ? SFX_DURATION_PRESETS : DURATION_PRESETS;
+    const currentNum = typeof current === "number" ? current / unit : undefined;
+    const presets =
+      tabId === "sfx" || field.key === "duration_seconds" ? SFX_DURATION_PRESETS : DURATION_PRESETS;
     const min = (field.min ?? unit) / unit;
     const max = field.max === undefined ? undefined : field.max / unit;
     return (
       <div className="om-sound-param-field" key={field.key}>
         <div className="om-sound-param-head">
           <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>
-            {t('Duration')}
+            {t("Duration")}
           </label>
           {currentNum !== undefined && <span className="om-sound-mono-readout">{currentNum}s</span>}
         </div>
@@ -312,9 +354,9 @@ export function SoundParameters({
               disabled={disabled}
               onClick={() => setField(field, undefined)}
             >
-              {t('Auto')}
+              {t("Auto")}
             </Button>
-            {presets.map(seconds => (
+            {presets.map((seconds) => (
               <Button
                 type="button"
                 variant="plain"
@@ -331,22 +373,32 @@ export function SoundParameters({
           <label className="om-field om-sound-duration-input">
             <input
               id={`${idPrefix}-${field.key}`}
-              aria-label={t('Custom duration (seconds)')}
+              aria-label={t("Custom duration (seconds)")}
               type="number"
               min={min}
               max={max}
               step={(field.step ?? unit) / unit}
               disabled={disabled}
-              placeholder={max === undefined ? '--' : `${min}–${max}`}
-              value={currentNum ?? ''}
-              onChange={event => setField(field, event.target.value === '' ? undefined : Number(event.target.value) * unit)}
+              placeholder={max === undefined ? "--" : `${min}–${max}`}
+              value={currentNum ?? ""}
+              onChange={(event) =>
+                setField(
+                  field,
+                  event.target.value === "" ? undefined : Number(event.target.value) * unit,
+                )
+              }
               onBlur={() => {
-                if (typeof current !== 'number') return;
-                const bounded = Math.min(field.max ?? Infinity, Math.max(field.min ?? unit, current));
+                if (typeof current !== "number") return;
+                const bounded = Math.min(
+                  field.max ?? Infinity,
+                  Math.max(field.min ?? unit, current),
+                );
                 if (bounded !== current) setField(field, bounded);
               }}
             />
-            <span className="om-eyebrow" aria-hidden="true">s</span>
+            <span className="om-eyebrow" aria-hidden="true">
+              s
+            </span>
           </label>
         </div>
       </div>
@@ -355,14 +407,14 @@ export function SoundParameters({
 
   const renderSpeedField = (field: GenerationOption) => {
     const raw = valueOf(field);
-    const speed = typeof raw === 'number' && Number.isFinite(raw) ? raw : 1;
+    const speed = typeof raw === "number" && Number.isFinite(raw) ? raw : 1;
     const min = field.min ?? 0.5;
     const max = field.max ?? 2;
     const step = field.step ?? 0.1;
     return (
       <div className="om-sound-param-field" key={field.key}>
         <div className="om-sound-param-head">
-          <span className="om-sound-field-label">{t('Speed')}</span>
+          <span className="om-sound-field-label">{t("Speed")}</span>
           <span className="om-sound-mono-readout">{speed.toFixed(1)}x</span>
         </div>
         <div className="om-sound-speed-controls">
@@ -373,11 +425,11 @@ export function SoundParameters({
             step={step}
             value={Math.min(max, Math.max(min, speed))}
             disabled={disabled}
-            onCommit={next => setField(field, Number(next.toFixed(1)))}
+            onCommit={(next) => setField(field, Number(next.toFixed(1)))}
             className="om-sound-slider"
           />
-          <div className="om-sound-pill-group" role="group" aria-label={t('Speed presets')}>
-            {SPEED_PRESETS.map(preset => (
+          <div className="om-sound-pill-group" role="group" aria-label={t("Speed presets")}>
+            {SPEED_PRESETS.map((preset) => (
               <Button
                 type="button"
                 variant="plain"
@@ -420,10 +472,14 @@ export function SoundParameters({
   const renderChoiceField = (field: GenerationOption) => {
     const current = valueOf(field);
     const choices = field.choices ?? [];
-    const fieldDisabled = disabled || (field.key === 'vocal_gender' && instrumental);
+    const fieldDisabled = disabled || (field.key === "vocal_gender" && instrumental);
     if (choices.length <= 4) {
       return (
-        <div className="om-sound-param-field" key={field.key} data-dimmed={fieldDisabled || undefined}>
+        <div
+          className="om-sound-param-field"
+          key={field.key}
+          data-dimmed={fieldDisabled || undefined}
+        >
           <div className="om-sound-param-head">
             <span className="om-sound-field-label">{t(field.label)}</span>
           </div>
@@ -436,9 +492,9 @@ export function SoundParameters({
               disabled={fieldDisabled}
               onClick={() => setField(field, undefined)}
             >
-              {t('Auto')}
+              {t("Auto")}
             </Button>
-            {choices.map(option => (
+            {choices.map((option) => (
               <Button
                 type="button"
                 variant="plain"
@@ -463,11 +519,16 @@ export function SoundParameters({
         <Select
           label={t(field.label)}
           disabled={fieldDisabled}
-          value={current === undefined ? '__auto' : String(current)}
-          onCommit={next => setField(field, next === '__auto' ? undefined : choices.find(c => String(c.value) === next)?.value)}
+          value={current === undefined ? "__auto" : String(current)}
+          onCommit={(next) =>
+            setField(
+              field,
+              next === "__auto" ? undefined : choices.find((c) => String(c.value) === next)?.value,
+            )
+          }
           options={[
-            { value: '__auto', label: t('Model default') },
-            ...choices.map(option => ({ value: String(option.value), label: t(option.label) })),
+            { value: "__auto", label: t("Model default") },
+            ...choices.map((option) => ({ value: String(option.value), label: t(option.label) })),
           ]}
         />
       </div>
@@ -475,13 +536,18 @@ export function SoundParameters({
   };
 
   return (
-    <section className="om-sound-block om-sound-param-card" aria-label={t('Audio settings')}>
-      {primaryFields.map(field => {
-        if (field.key === 'voice') return renderVoiceField(field);
-        if (field.key === 'duration' || field.key === 'duration_seconds' || field.key === 'music_length_ms') return renderDurationField(field);
-        if (field.key === 'speed') return renderSpeedField(field);
-        if (field.kind === 'boolean') return renderBooleanField(field);
-        if (field.kind === 'choice') return renderChoiceField(field);
+    <section className="om-sound-block om-sound-param-card" aria-label={t("Audio settings")}>
+      {primaryFields.map((field) => {
+        if (field.key === "voice") return renderVoiceField(field);
+        if (
+          field.key === "duration" ||
+          field.key === "duration_seconds" ||
+          field.key === "music_length_ms"
+        )
+          return renderDurationField(field);
+        if (field.key === "speed") return renderSpeedField(field);
+        if (field.kind === "boolean") return renderBooleanField(field);
+        if (field.kind === "choice") return renderChoiceField(field);
         return null;
       })}
     </section>
@@ -504,13 +570,17 @@ export function SoundAdvancedParameters({
   const { fields, secondaryFields, valueOf } = resolveParameterState(model, draft);
   // Only expose a raw JSON fallback for custom third-party models with no structured schema.
   // Built-in and OpenDesign (account/cloud) models use dedicated controls and fixed parameter contracts.
-  const showRawJson = fields.length === 0 && model.provider !== 'account' && model.provider !== 'opendesign';
+  const showRawJson =
+    fields.length === 0 && model.provider !== "account" && model.provider !== "opendesign";
 
   if (secondaryFields.length === 0 && !showRawJson) return null;
 
-  const setField = (field: GenerationOption, next: unknown) => onChange(updateFieldValue(draft, field, next));
-  const hasSecondaryOverrides = secondaryFields.some(field => Object.hasOwn(draft.values, field.key));
-  const hasJsonOverride = showRawJson && draft.advanced.trim() !== '{}';
+  const setField = (field: GenerationOption, next: unknown) =>
+    onChange(updateFieldValue(draft, field, next));
+  const hasSecondaryOverrides = secondaryFields.some((field) =>
+    Object.hasOwn(draft.values, field.key),
+  );
+  const hasJsonOverride = showRawJson && draft.advanced.trim() !== "{}";
   const hasOverrides = hasSecondaryOverrides || hasJsonOverride;
 
   const resetAdvanced = () => {
@@ -518,7 +588,7 @@ export function SoundAdvancedParameters({
     for (const field of secondaryFields) delete nextValues[field.key];
     onChange({
       values: nextValues,
-      advanced: showRawJson ? '{}' : draft.advanced,
+      advanced: showRawJson ? "{}" : draft.advanced,
     });
   };
 
@@ -526,8 +596,8 @@ export function SoundAdvancedParameters({
     <details className="om-sound-block om-sound-advanced om-creation-options">
       <summary className="om-nav-item om-sound-advanced-summary">
         <RemixIcon name="equalizer-line" size={14} />
-        <span>{t('Advanced')}</span>
-        {hasOverrides && <span className="om-sound-override-dot" aria-label={t('Customized')} />}
+        <span>{t("Advanced")}</span>
+        {hasOverrides && <span className="om-sound-override-dot" aria-label={t("Customized")} />}
         <RemixIcon name="arrow-down-s-line" size={14} />
       </summary>
       <div className="om-sound-advanced-body">
@@ -540,14 +610,14 @@ export function SoundAdvancedParameters({
               disabled={disabled}
               onClick={resetAdvanced}
             >
-              {t('Reset')}
+              {t("Reset")}
             </Button>
           </div>
         )}
 
-        {secondaryFields.map(field => {
+        {secondaryFields.map((field) => {
           const current = valueOf(field);
-          if (field.kind === 'boolean') {
+          if (field.kind === "boolean") {
             const checked = Boolean(current);
             return (
               <div className="om-sound-toggle-row" key={field.key}>
@@ -567,7 +637,7 @@ export function SoundAdvancedParameters({
               </div>
             );
           }
-          if (field.kind === 'choice') {
+          if (field.kind === "choice") {
             const choices = field.choices ?? [];
             return (
               <div className="om-sound-param-field" key={field.key}>
@@ -575,20 +645,32 @@ export function SoundAdvancedParameters({
                 <Select
                   label={t(field.label)}
                   disabled={disabled}
-                  value={current === undefined ? '__auto' : String(current)}
-                  onCommit={next => setField(field, next === '__auto' ? undefined : choices.find(c => String(c.value) === next)?.value)}
+                  value={current === undefined ? "__auto" : String(current)}
+                  onCommit={(next) =>
+                    setField(
+                      field,
+                      next === "__auto"
+                        ? undefined
+                        : choices.find((c) => String(c.value) === next)?.value,
+                    )
+                  }
                   options={[
-                    { value: '__auto', label: t('Model default') },
-                    ...choices.map(option => ({ value: String(option.value), label: t(option.label) })),
+                    { value: "__auto", label: t("Model default") },
+                    ...choices.map((option) => ({
+                      value: String(option.value),
+                      label: t(option.label),
+                    })),
                   ]}
                 />
               </div>
             );
           }
-          if (field.kind === 'number') {
+          if (field.kind === "number") {
             return (
               <div className="om-sound-param-field" key={field.key}>
-                <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>{t(field.label)}</label>
+                <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>
+                  {t(field.label)}
+                </label>
                 <div className="om-generation-number">
                   <label className="om-field">
                     <input
@@ -599,9 +681,14 @@ export function SoundAdvancedParameters({
                       max={field.max}
                       step={field.step}
                       disabled={disabled}
-                      placeholder={t('Auto')}
-                      value={typeof current === 'number' ? current : ''}
-                      onChange={event => setField(field, event.target.value === '' ? undefined : Number(event.target.value))}
+                      placeholder={t("Auto")}
+                      value={typeof current === "number" ? current : ""}
+                      onChange={(event) =>
+                        setField(
+                          field,
+                          event.target.value === "" ? undefined : Number(event.target.value),
+                        )
+                      }
                     />
                   </label>
                   {field.min !== undefined && field.max !== undefined && (
@@ -612,7 +699,7 @@ export function SoundAdvancedParameters({
                       step={field.step}
                       disabled={disabled}
                       value={Number(current ?? field.min)}
-                      onCommit={next => setField(field, next)}
+                      onCommit={(next) => setField(field, next)}
                     />
                   )}
                 </div>
@@ -622,15 +709,16 @@ export function SoundAdvancedParameters({
           return (
             <div className="om-sound-param-field" key={field.key}>
               <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>
-                {t(field.label)}{field.required ? ' *' : ''}
+                {t(field.label)}
+                {field.required ? " *" : ""}
               </label>
               <label className="om-field">
                 <input
                   id={`${idPrefix}-${field.key}`}
                   aria-label={t(field.label)}
                   disabled={disabled}
-                  value={String(current ?? '')}
-                  onChange={event => setField(field, event.target.value || undefined)}
+                  value={String(current ?? "")}
+                  onChange={(event) => setField(field, event.target.value || undefined)}
                 />
               </label>
             </div>
@@ -640,16 +728,16 @@ export function SoundAdvancedParameters({
         {showRawJson && (
           <div className="om-sound-param-field">
             <label className="om-sound-field-label" htmlFor={`${idPrefix}-advanced-json`}>
-              {t('JSON')}
+              {t("JSON")}
             </label>
             <label className="om-field om-code-field">
               <textarea
                 id={`${idPrefix}-advanced-json`}
-                aria-label={t('Model parameters')}
+                aria-label={t("Model parameters")}
                 rows={3}
                 disabled={disabled}
                 value={draft.advanced}
-                onChange={event => onChange({ ...draft, advanced: event.target.value })}
+                onChange={(event) => onChange({ ...draft, advanced: event.target.value })}
               />
             </label>
           </div>

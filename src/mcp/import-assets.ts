@@ -1,11 +1,11 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
-import path from 'node:path';
-import { and, eq, sql } from 'drizzle-orm';
-import { brandWebsite } from '../../gateway/brand-network.ts';
-import { isPublicAddress } from '../../gateway/network.ts';
-import { MAX_ASSET_BYTES } from '../../shared/asset-limits.ts';
+import { createHash, randomUUID } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
+import path from "node:path";
+import { and, eq, sql } from "drizzle-orm";
+import { brandWebsite } from "../../gateway/brand-network.ts";
+import { isPublicAddress } from "../../gateway/network.ts";
+import { MAX_ASSET_BYTES } from "../../shared/asset-limits.ts";
 import {
   MAX_FONT_LICENSE_BYTES,
   type CloudImportAssetItem,
@@ -13,7 +13,7 @@ import {
   type PrepareUploadInput,
   type PrepareUploadResult,
   type PrepareUploadTicketResult,
-} from '../../shared/phase1-tools.ts';
+} from "../../shared/phase1-tools.ts";
 import {
   computeProjectRevision,
   isSha256Hex,
@@ -21,36 +21,33 @@ import {
   projectPath,
   validateStableRequestId,
   type SourceFile,
-} from '../../shared/project-validation.ts';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { ProjectEvent } from '../contracts/events.ts';
-import type { StoragePort } from '../contracts/storage.ts';
-import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from '../db/cas.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
+} from "../../shared/project-validation.ts";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { ProjectEvent } from "../contracts/events.ts";
+import type { StoragePort } from "../contracts/storage.ts";
+import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from "../db/cas.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
 import {
   assetVersions,
   assets,
   uploadTickets,
   workspaceBlobs,
   type UploadTicketState,
-} from '../db/schema/blobs-assets.ts';
-import { idempotencyReceipts, jobs } from '../db/schema/jobs.ts';
-import {
-  projectFiles,
-  projectVersionFiles,
-} from '../db/schema/project-files.ts';
-import { projects } from '../db/schema/projects.ts';
-import type { AppConfig } from '../infra/config.ts';
-import type { QueueService } from '../infra/queues.ts';
-import { projectChannel, type RedisEventBus } from '../infra/redis.ts';
-import { uploadLicenseStagingKey, uploadStagingKey } from '../infra/storage.ts';
-import { loadProjectOrThrow } from '../services/project-files-service.ts';
+} from "../db/schema/blobs-assets.ts";
+import { idempotencyReceipts, jobs } from "../db/schema/jobs.ts";
+import { projectFiles, projectVersionFiles } from "../db/schema/project-files.ts";
+import { projects } from "../db/schema/projects.ts";
+import type { AppConfig } from "../infra/config.ts";
+import type { QueueService } from "../infra/queues.ts";
+import { projectChannel, type RedisEventBus } from "../infra/redis.ts";
+import { uploadLicenseStagingKey, uploadStagingKey } from "../infra/storage.ts";
+import { loadProjectOrThrow } from "../services/project-files-service.ts";
 import {
   commitProjectVersionAndHistory,
   resolveProjectHistoryActor,
-} from '../services/project-snapshot.ts';
+} from "../services/project-snapshot.ts";
 
 // ---------------------------------------------------------------------------
 // Hardened SSRF Pre-Validation (Public HTTPS URLs Only)
@@ -63,7 +60,7 @@ import {
 export function isHardenedPublicAddress(address: string): boolean {
   if (!isPublicAddress(address)) return false;
   if (isIP(address) === 4) {
-    const [a, b, c] = address.split('.').map(Number);
+    const [a, b, c] = address.split(".").map(Number);
     if (a === 198 && b === 51 && c === 100) return false; // TEST-NET-2
     if (a === 203 && b === 0 && c === 113) return false; // TEST-NET-3
     if (a === 192 && b === 88 && c === 99) return false; // 6to4 relay
@@ -80,8 +77,8 @@ export async function validatePublicImportUrl(
   rawUrl: unknown,
   options: UrlValidationOptions = {},
 ): Promise<string> {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim().startsWith('https://')) {
-    throw new CloudError('SSRF_BLOCKED', 'Import URL must be a public https:// URL', {
+  if (typeof rawUrl !== "string" || !rawUrl.trim().startsWith("https://")) {
+    throw new CloudError("SSRF_BLOCKED", "Import URL must be a public https:// URL", {
       status: 400,
       applied: false,
     });
@@ -92,34 +89,40 @@ export async function validatePublicImportUrl(
     normalized = brandWebsite(rawUrl);
   } catch (error) {
     throw new CloudError(
-      'SSRF_BLOCKED',
-      error instanceof Error ? error.message : 'URL points to a disallowed or non-public destination',
+      "SSRF_BLOCKED",
+      error instanceof Error
+        ? error.message
+        : "URL points to a disallowed or non-public destination",
       { status: 400, applied: false },
     );
   }
 
   const parsed = new URL(normalized);
-  const rawHostname = parsed.hostname.replace(/^\[|\]$/g, '');
-  const hostname = rawHostname.replace(/\.+$/, '').toLowerCase();
+  const rawHostname = parsed.hostname.replace(/^\[|\]$/g, "");
+  const hostname = rawHostname.replace(/\.+$/, "").toLowerCase();
   if (!hostname) {
-    throw new CloudError('SSRF_BLOCKED', 'Import URL must include a valid public host', {
+    throw new CloudError("SSRF_BLOCKED", "Import URL must include a valid public host", {
       status: 400,
       applied: false,
     });
   }
   if (isIP(hostname)) {
     if (!isHardenedPublicAddress(hostname)) {
-      throw new CloudError('SSRF_BLOCKED', 'Import URL points to a private or reserved IP address', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "SSRF_BLOCKED",
+        "Import URL points to a private or reserved IP address",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
   } else if (
-    hostname === 'localhost' ||
+    hostname === "localhost" ||
     /\.(?:localhost|local|internal|home\.arpa)$/.test(hostname) ||
-    !hostname.includes('.')
+    !hostname.includes(".")
   ) {
-    throw new CloudError('SSRF_BLOCKED', 'Import URL points to a local or internal hostname', {
+    throw new CloudError("SSRF_BLOCKED", "Import URL points to a local or internal hostname", {
       status: 400,
       applied: false,
     });
@@ -131,7 +134,7 @@ export async function validatePublicImportUrl(
     try {
       addresses = await dnsLookup(hostname);
     } catch {
-      throw new CloudError('SSRF_BLOCKED', 'Could not resolve public DNS for import URL', {
+      throw new CloudError("SSRF_BLOCKED", "Could not resolve public DNS for import URL", {
         status: 400,
         applied: false,
       });
@@ -140,7 +143,7 @@ export async function validatePublicImportUrl(
       addresses.length === 0 ||
       addresses.some((entry) => !isHardenedPublicAddress(entry.address))
     ) {
-      throw new CloudError('SSRF_BLOCKED', 'Import URL resolves to a private or reserved address', {
+      throw new CloudError("SSRF_BLOCKED", "Import URL resolves to a private or reserved address", {
         status: 400,
         applied: false,
       });
@@ -186,12 +189,20 @@ export interface LibraryAssetZeroCopyResult {
 }
 
 export interface ImportAssetsStore {
-  assertActiveProject(workspaceId: string, projectId: string, auth?: AuthContext): Promise<{ id: string }>;
+  assertActiveProject(
+    workspaceId: string,
+    projectId: string,
+    auth?: AuthContext,
+  ): Promise<{ id: string }>;
   findReceipt(
     workspaceId: string,
     scope: string,
     requestId: string,
-  ): Promise<{ inputHash: string; state: string; responsePayload: Record<string, unknown> | null } | null>;
+  ): Promise<{
+    inputHash: string;
+    state: string;
+    responsePayload: Record<string, unknown> | null;
+  } | null>;
   saveCompletedReceipt(input: {
     workspaceId: string;
     scope: string;
@@ -222,7 +233,7 @@ export interface ImportAssetsStore {
   revertUploadTicketProcessing(
     workspaceId: string,
     ticketId: string,
-    previousState: 'issued' | 'uploaded',
+    previousState: "issued" | "uploaded",
   ): Promise<void>;
   createMediaIngestJob(input: {
     id: string;
@@ -244,16 +255,16 @@ export interface ImportAssetsStore {
     versionId: string;
     name?: string;
     requestId: string;
-    source?: 'studio' | 'agent';
-    actorKind?: 'user' | 'agent';
+    source?: "studio" | "agent";
+    actorKind?: "user" | "agent";
     actorName?: string;
   }): Promise<LibraryAssetZeroCopyResult>;
 }
 
 function sanitizeFilename(raw: string): string {
-  const base = path.posix.basename(raw.replaceAll('\\', '/')).trim();
-  if (!base || base === '.' || base === '..' || /[\x00-\x1f]/.test(base) || base.length > 256) {
-    throw new CloudError('INVALID_ARGUMENT', `Invalid filename: ${raw}`, {
+  const base = path.posix.basename(raw.replaceAll("\\", "/")).trim();
+  if (!base || base === "." || base === ".." || /[\x00-\x1f]/.test(base) || base.length > 256) {
+    throw new CloudError("INVALID_ARGUMENT", `Invalid filename: ${raw}`, {
       status: 400,
       applied: false,
     });
@@ -261,48 +272,48 @@ function sanitizeFilename(raw: string): string {
   return base;
 }
 
-const FONT_EXTENSIONS: ReadonlySet<string> = new Set(['.woff2', '.woff', '.ttf', '.otf', '.ttc']);
+const FONT_EXTENSIONS: ReadonlySet<string> = new Set([".woff2", ".woff", ".ttf", ".otf", ".ttc"]);
 
 function extensionFromMimeOrFilename(filename: string, mimeType: string): string {
-  const fromFile = path.posix.extname(filename).toLowerCase().replace(/^\./, '');
+  const fromFile = path.posix.extname(filename).toLowerCase().replace(/^\./, "");
   if (/^[a-z0-9]{1,8}$/.test(fromFile)) return fromFile;
   const map: Record<string, string> = {
-    'image/png': 'png',
-    'image/jpeg': 'jpg',
-    'image/webp': 'webp',
-    'image/gif': 'gif',
-    'image/svg+xml': 'svg',
-    'video/mp4': 'mp4',
-    'video/webm': 'webm',
-    'video/quicktime': 'mov',
-    'audio/wav': 'wav',
-    'audio/mpeg': 'mp3',
-    'audio/mp4': 'm4a',
-    'audio/aac': 'aac',
-    'audio/ogg': 'ogg',
-    'audio/flac': 'flac',
-    'font/woff2': 'woff2',
-    'font/woff': 'woff',
-    'font/ttf': 'ttf',
-    'font/otf': 'otf',
-    'font/collection': 'ttc',
-    'application/font-woff': 'woff',
-    'application/font-woff2': 'woff2',
-    'application/x-font-ttf': 'ttf',
-    'application/x-font-otf': 'otf',
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/svg+xml": "svg",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/quicktime": "mov",
+    "audio/wav": "wav",
+    "audio/mpeg": "mp3",
+    "audio/mp4": "m4a",
+    "audio/aac": "aac",
+    "audio/ogg": "ogg",
+    "audio/flac": "flac",
+    "font/woff2": "woff2",
+    "font/woff": "woff",
+    "font/ttf": "ttf",
+    "font/otf": "otf",
+    "font/collection": "ttc",
+    "application/font-woff": "woff",
+    "application/font-woff2": "woff2",
+    "application/x-font-ttf": "ttf",
+    "application/x-font-otf": "otf",
   };
-  return map[mimeType.toLowerCase()] ?? 'bin';
+  return map[mimeType.toLowerCase()] ?? "bin";
 }
 
 function sanitizeFontBasename(filename: string, fallbackId: string, ext: string): string {
-  const rawBase = path.posix.basename(filename.replaceAll('\\', '/')).trim();
+  const rawBase = path.posix.basename(filename.replaceAll("\\", "/")).trim();
   const rawExt = path.posix.extname(rawBase);
   const rawStem = rawExt ? rawBase.slice(0, -rawExt.length) : rawBase;
   const cleanedStem = rawStem
-    .replace(/[^A-Za-z0-9._-]+/g, '-')
-    .replace(/^[.-]+/, '')
-    .replace(/-+/g, '-')
-    .replace(/-+$/, '')
+    .replace(/[^A-Za-z0-9._-]+/g, "-")
+    .replace(/^[.-]+/, "")
+    .replace(/-+/g, "-")
+    .replace(/-+$/, "")
     .slice(0, 120);
   const safeStem = cleanedStem || fallbackId;
   return `${safeStem}.${ext}`;
@@ -313,24 +324,20 @@ function sanitizeFontBasename(filename: string, fallbackId: string, ext: string)
  * - Font files (`.woff2`/`.woff`/`.ttf`/`.otf`/`.ttc` or `font/*` MIME) -> `fonts/<safe>`
  * - All other media assets -> `assets/imported/<ticketId-or-jobId>.<ext>`
  */
-export function resolveProjectAssetTargetPath(
-  id: string,
-  filename: string,
-  mimeType = '',
-): string {
+export function resolveProjectAssetTargetPath(id: string, filename: string, mimeType = ""): string {
   const extFromName = path.posix.extname(filename).toLowerCase();
   const lowerMime = mimeType.toLowerCase();
   const isFont =
     FONT_EXTENSIONS.has(extFromName) ||
-    lowerMime.startsWith('font/') ||
-    lowerMime === 'application/font-woff' ||
-    lowerMime === 'application/font-woff2' ||
-    lowerMime === 'application/x-font-ttf' ||
-    lowerMime === 'application/x-font-otf';
+    lowerMime.startsWith("font/") ||
+    lowerMime === "application/font-woff" ||
+    lowerMime === "application/font-woff2" ||
+    lowerMime === "application/x-font-ttf" ||
+    lowerMime === "application/x-font-otf";
 
   if (isFont) {
     const ext = extensionFromMimeOrFilename(filename, mimeType);
-    const safeExt = FONT_EXTENSIONS.has(`.${ext}`) ? ext : 'woff2';
+    const safeExt = FONT_EXTENSIONS.has(`.${ext}`) ? ext : "woff2";
     return projectPath(`fonts/${sanitizeFontBasename(filename, id, safeExt)}`);
   }
 
@@ -377,7 +384,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
             scope: input.scope,
             requestId: input.requestId,
             inputHash: input.inputHash,
-            state: 'completed',
+            state: "completed",
             resourceId: input.resourceId ?? null,
             responsePayload: input.responsePayload,
           }),
@@ -389,7 +396,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
             idempotencyReceipts.requestId,
           ],
           set: asUpdate(idempotencyReceipts, {
-            state: 'completed',
+            state: "completed",
             responsePayload: input.responsePayload,
             updatedAt: sql`now()`,
           }),
@@ -404,7 +411,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
             id: input.id,
             workspaceId: input.workspaceId,
             userId: input.userId,
-            purpose: 'project_asset',
+            purpose: "project_asset",
             targetProjectId: input.targetProjectId,
             targetPath: input.targetPath,
             filename: input.filename,
@@ -415,9 +422,9 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
             licenseS3StagingKey: input.licenseS3StagingKey,
             licenseFilename: input.licenseFilename,
             licenseMaxBytes: input.licenseMaxBytes,
-            state: 'issued',
+            state: "issued",
             requestId: input.requestId,
-            resultPayload: { source: 'mcp_upload' },
+            resultPayload: { source: "mcp_upload" },
             expiresAt: input.expiresAt,
           }),
         )
@@ -437,7 +444,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
     async markUploadTicketProcessing(workspaceId, ticketId) {
       const rows = await db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: sql`now()` }))
+        .set(asUpdate(uploadTickets, { state: "processing", updatedAt: sql`now()` }))
         .where(
           and(
             eq(uploadTickets.workspaceId, workspaceId),
@@ -457,7 +464,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           and(
             eq(uploadTickets.workspaceId, workspaceId),
             eq(uploadTickets.id, ticketId),
-            eq(uploadTickets.state, 'processing'),
+            eq(uploadTickets.state, "processing"),
           ),
         );
     },
@@ -468,9 +475,9 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           id: input.id,
           workspaceId: input.workspaceId,
           projectId: input.projectId,
-          kind: 'media_ingest',
-          state: 'queued',
-          stage: 'queued',
+          kind: "media_ingest",
+          state: "queued",
+          stage: "queued",
           requestId: input.requestId,
           inputPayload: input.inputPayload,
         }),
@@ -482,9 +489,9 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
         .update(jobs)
         .set(
           asUpdate(jobs, {
-            state: 'failed',
-            stage: 'failed',
-            failureStage: 'enqueue',
+            state: "failed",
+            stage: "failed",
+            failureStage: "enqueue",
             errorCode: errorCode.slice(0, 128),
             errorMessage: errorMessage.slice(0, 1000),
             terminalAt: sql`now()`,
@@ -492,11 +499,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           }),
         )
         .where(
-          and(
-            eq(jobs.workspaceId, workspaceId),
-            eq(jobs.id, jobId),
-            eq(jobs.state, 'queued'),
-          ),
+          and(eq(jobs.workspaceId, workspaceId), eq(jobs.id, jobId), eq(jobs.state, "queued")),
         );
     },
 
@@ -507,17 +510,17 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           .select()
           .from(projects)
           .where(and(eq(projects.workspaceId, input.workspaceId), eq(projects.id, input.projectId)))
-          .for('update')
+          .for("update")
           .limit(1);
 
         if (!project) {
-          throw new CloudError('PROJECT_NOT_FOUND', `Project ${input.projectId} not found`, {
+          throw new CloudError("PROJECT_NOT_FOUND", `Project ${input.projectId} not found`, {
             status: 404,
             applied: false,
           });
         }
         if (project.trashed) {
-          throw new CloudError('PROJECT_TRASHED', 'Cannot import assets into a trashed project', {
+          throw new CloudError("PROJECT_TRASHED", "Cannot import assets into a trashed project", {
             status: 400,
             applied: false,
           });
@@ -529,7 +532,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           .where(and(eq(assets.workspaceId, input.workspaceId), eq(assets.id, input.assetId)))
           .limit(1);
         if (!asset || asset.trashed) {
-          throw new CloudError('ASSET_NOT_FOUND', `Library asset ${input.assetId} not found`, {
+          throw new CloudError("ASSET_NOT_FOUND", `Library asset ${input.assetId} not found`, {
             status: 404,
             applied: false,
           });
@@ -548,7 +551,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           .limit(1);
         if (!version) {
           throw new CloudError(
-            'ASSET_VERSION_UNAVAILABLE',
+            "ASSET_VERSION_UNAVAILABLE",
             `Asset version ${input.versionId} not found for asset ${input.assetId}`,
             { status: 404, applied: false },
           );
@@ -564,10 +567,10 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
             ),
           )
           .limit(1);
-        if (!blob || blob.gcState !== 'active') {
+        if (!blob || blob.gcState !== "active") {
           throw new CloudError(
-            'ASSET_VERSION_UNAVAILABLE',
-            'Referenced asset blob is unavailable in workspace CAS storage',
+            "ASSET_VERSION_UNAVAILABLE",
+            "Referenced asset blob is unavailable in workspace CAS storage",
             { status: 404, applied: false },
           );
         }
@@ -596,7 +599,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
               workspaceId: input.workspaceId,
               projectId: input.projectId,
               path: targetPath,
-              blobScope: 'workspace',
+              blobScope: "workspace",
               sha256: version.sha256,
               sizeBytes: versionSizeBytes,
               mimeType: version.mimeType,
@@ -606,7 +609,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           .onConflictDoUpdate({
             target: [projectFiles.projectId, projectFiles.path],
             set: asUpdate(projectFiles, {
-              blobScope: 'workspace',
+              blobScope: "workspace",
               sha256: version.sha256,
               sizeBytes: versionSizeBytes,
               mimeType: version.mimeType,
@@ -621,7 +624,7 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
             workspaceId: input.workspaceId,
             projectId: input.projectId,
             path: targetPath,
-            blobScope: 'workspace' as const,
+            blobScope: "workspace" as const,
             sha256: version.sha256,
             sizeBytes: versionSizeBytes,
             mimeType: version.mimeType,
@@ -643,10 +646,10 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
           currentVersionNumber: project.currentVersionNumber,
           currentHistorySeq: project.currentHistorySeq,
           revision: nextRevision,
-          source: input.source ?? 'agent',
+          source: input.source ?? "agent",
           summary,
           requestId: `${input.requestId}:${asset.id}`.slice(0, 128),
-          actorKind: input.actorKind ?? 'agent',
+          actorKind: input.actorKind ?? "agent",
           actorName: input.actorName,
           afterVersionInsert: async (versionId) => {
             for (const file of nextFiles) {
@@ -675,11 +678,11 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
                 mimeType: version.mimeType,
               },
             ];
-            if (replaced && replaced.blobScope === 'workspace') {
+            if (replaced && replaced.blobScope === "workspace") {
               deltas.push({ sha256: replaced.sha256, delta: -1 });
             }
             for (const file of nextFiles) {
-              if (file.blobScope === 'workspace') {
+              if (file.blobScope === "workspace") {
                 deltas.push({
                   sha256: file.sha256,
                   delta: 1,
@@ -716,16 +719,16 @@ export function createPgImportAssetsStore(db: Database): ImportAssetsStore {
 export interface ImportAssetsServiceDeps {
   store: ImportAssetsStore;
   storage: StoragePort;
-  queues: Pick<QueueService, 'enqueueMediaIngest'>;
-  eventBus?: Pick<RedisEventBus, 'publish'>;
-  config: Pick<AppConfig, 'S3_PRESIGN_PUT_TTL_SEC' | 'ALLOW_DOH_FAKEIP_FALLBACK'>;
+  queues: Pick<QueueService, "enqueueMediaIngest">;
+  eventBus?: Pick<RedisEventBus, "publish">;
+  config: Pick<AppConfig, "S3_PRESIGN_PUT_TTL_SEC" | "ALLOW_DOH_FAKEIP_FALLBACK">;
   urlValidation?: UrlValidationOptions;
 }
 
 export interface CloudImportItemResult {
   itemId: string;
-  status: 'imported' | 'processing' | 'failed';
-  kind?: 'upload_ticket' | 'url' | 'library_asset';
+  status: "imported" | "processing" | "failed";
+  kind?: "upload_ticket" | "url" | "library_asset";
   ticketId?: string;
   url?: string;
   importJobId?: string;
@@ -741,7 +744,7 @@ export interface CloudImportItemResult {
 
 export interface CloudImportAssetsResult {
   projectId: string;
-  status: 'completed' | 'processing' | 'partial' | 'failed';
+  status: "completed" | "processing" | "partial" | "failed";
   items: CloudImportItemResult[];
   revision?: string;
   versionId?: string;
@@ -749,7 +752,7 @@ export interface CloudImportAssetsResult {
 }
 
 function hashPayload(value: unknown): string {
-  return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
 
 export class CloudImportAssetsService {
@@ -766,18 +769,18 @@ export class CloudImportAssetsService {
     const rawItems = rawArgs.items;
     if (!Array.isArray(rawItems)) return;
     for (const item of rawItems) {
-      if (!item || typeof item !== 'object') continue;
+      if (!item || typeof item !== "object") continue;
       const rec = item as Record<string, unknown>;
-      if (typeof rec.sourcePath === 'string' || rec.source === undefined) {
+      if (typeof rec.sourcePath === "string" || rec.source === undefined) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
+          "INVALID_ARGUMENT",
           'LOCAL_PATH_UNSUPPORTED_IN_CLOUD: Local host sourcePath is not supported in cloud deployments. Use openmotion_import_assets with source.kind = "upload_ticket" (via action="prepare_upload"), "url" (public HTTPS), or "library_asset" (assetId + versionId).',
           {
             status: 400,
             applied: false,
             details: {
-              legacyCode: 'LOCAL_PATH_UNSUPPORTED_IN_CLOUD',
-              supportedModes: ['upload_ticket', 'url', 'library_asset'],
+              legacyCode: "LOCAL_PATH_UNSUPPORTED_IN_CLOUD",
+              supportedModes: ["upload_ticket", "url", "library_asset"],
             },
           },
         );
@@ -789,46 +792,47 @@ export class CloudImportAssetsService {
     auth: AuthContext,
     rawArgs: Record<string, unknown>,
   ): Promise<PrepareUploadResult | CloudImportAssetsResult> {
-    const action = rawArgs.action === 'prepare_upload' ? 'prepare_upload' : 'import';
-    if (action === 'prepare_upload') {
+    const action = rawArgs.action === "prepare_upload" ? "prepare_upload" : "import";
+    if (action === "prepare_upload") {
       return this.prepareUpload(auth, rawArgs as unknown as PrepareUploadInput);
     }
     this.assertNoLegacySourcePath(rawArgs);
     return this.importItems(auth, rawArgs as unknown as ImportAssetsCloudInput);
   }
 
-  async prepareUpload(
-    auth: AuthContext,
-    input: PrepareUploadInput,
-  ): Promise<PrepareUploadResult> {
+  async prepareUpload(auth: AuthContext, input: PrepareUploadInput): Promise<PrepareUploadResult> {
     if (!isUuid(input.projectId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'projectId must be a valid UUID', {
+      throw new CloudError("INVALID_ARGUMENT", "projectId must be a valid UUID", {
         status: 400,
         applied: false,
       });
     }
     const requestId = validateStableRequestId(input.requestId);
     if (!Array.isArray(input.files) || input.files.length === 0 || input.files.length > 100) {
-      throw new CloudError('INVALID_ARGUMENT', 'action=prepare_upload requires files (1..100 items)', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "action=prepare_upload requires files (1..100 items)",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
     await this.deps.store.assertActiveProject(auth.workspaceId, input.projectId, auth);
 
-    const scope = 'phase1:import_assets:prepare';
+    const scope = "phase1:import_assets:prepare";
     const inputHash = hashPayload({ projectId: input.projectId, files: input.files });
     const existing = await this.deps.store.findReceipt(auth.workspaceId, scope, requestId);
     if (existing) {
       if (existing.inputHash !== inputHash) {
         throw new CloudError(
-          'REQUEST_ID_CONFLICT',
-          'requestId was already used with different prepare_upload parameters',
+          "REQUEST_ID_CONFLICT",
+          "requestId was already used with different prepare_upload parameters",
           { status: 409, applied: false },
         );
       }
-      if (existing.state === 'completed' && existing.responsePayload) {
+      if (existing.state === "completed" && existing.responsePayload) {
         return {
           ...(existing.responsePayload as unknown as PrepareUploadResult),
           replayed: true,
@@ -844,13 +848,13 @@ export class CloudImportAssetsService {
       const filename = sanitizeFilename(file.filename);
       if (!Number.isSafeInteger(file.bytes) || file.bytes < 1 || file.bytes > MAX_ASSET_BYTES) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
+          "INVALID_ARGUMENT",
           `File '${filename}' bytes must be between 1 and ${MAX_ASSET_BYTES}`,
           { status: 400, applied: false },
         );
       }
       if (file.sha256 !== undefined && !isSha256Hex(file.sha256)) {
-        throw new CloudError('INVALID_ARGUMENT', `Invalid sha256 for '${filename}'`, {
+        throw new CloudError("INVALID_ARGUMENT", `Invalid sha256 for '${filename}'`, {
           status: 400,
           applied: false,
         });
@@ -862,8 +866,8 @@ export class CloudImportAssetsService {
       if (hasLicense) {
         if (!file.licenseFilename || !file.licenseBytes) {
           throw new CloudError(
-            'INVALID_ARGUMENT',
-            'Both licenseFilename and licenseBytes are required for companion font license upload',
+            "INVALID_ARGUMENT",
+            "Both licenseFilename and licenseBytes are required for companion font license upload",
             { status: 400, applied: false },
           );
         }
@@ -874,7 +878,7 @@ export class CloudImportAssetsService {
           file.licenseBytes > MAX_FONT_LICENSE_BYTES
         ) {
           throw new CloudError(
-            'INVALID_ARGUMENT',
+            "INVALID_ARGUMENT",
             `Font license bytes must be between 1 and ${MAX_FONT_LICENSE_BYTES}`,
             { status: 400, applied: false },
           );
@@ -888,7 +892,7 @@ export class CloudImportAssetsService {
         try {
           projectPath(path.posix.join(path.posix.dirname(targetPath), licenseFilename));
         } catch {
-          throw new CloudError('INVALID_ARGUMENT', `Invalid licenseFilename: ${licenseFilename}`, {
+          throw new CloudError("INVALID_ARGUMENT", `Invalid licenseFilename: ${licenseFilename}`, {
             status: 400,
             applied: false,
           });
@@ -923,19 +927,19 @@ export class CloudImportAssetsService {
         expiresInSec: ttlSec,
       });
 
-      let licenseUpload: PrepareUploadTicketResult['licenseUpload'];
+      let licenseUpload: PrepareUploadTicketResult["licenseUpload"];
       if (licenseS3StagingKey && licenseBytes !== null) {
         const licenseUploadUrl = await this.deps.storage.presignPut(licenseS3StagingKey, {
-          contentType: 'text/plain; charset=utf-8',
+          contentType: "text/plain; charset=utf-8",
           contentLength: licenseBytes,
           expiresInSec: ttlSec,
         });
         licenseUpload = {
           uploadUrl: licenseUploadUrl,
-          method: 'PUT',
+          method: "PUT",
           headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            'Content-Length': String(licenseBytes),
+            "Content-Type": "text/plain; charset=utf-8",
+            "Content-Length": String(licenseBytes),
           },
         };
       }
@@ -944,10 +948,10 @@ export class CloudImportAssetsService {
         itemId: file.itemId,
         ticketId,
         uploadUrl,
-        method: 'PUT',
+        method: "PUT",
         headers: {
-          'Content-Type': file.mimeType,
-          'Content-Length': String(file.bytes),
+          "Content-Type": file.mimeType,
+          "Content-Length": String(file.bytes),
         },
         expiresAt: expiresAt.toISOString(),
         ...(licenseUpload ? { licenseUpload } : {}),
@@ -955,16 +959,16 @@ export class CloudImportAssetsService {
 
       if (this.deps.eventBus) {
         const ingestEvt: ProjectEvent = {
-          type: 'media-ingest-status',
+          type: "media-ingest-status",
           workspaceId: auth.workspaceId,
           projectId: input.projectId,
           ticketId,
           filename,
           targetPath,
           bytes: file.bytes,
-          source: 'mcp_upload',
-          state: 'waiting_upload',
-          stage: 'waiting_upload',
+          source: "mcp_upload",
+          state: "waiting_upload",
+          stage: "waiting_upload",
           expiresAt: expiresAt.toISOString(),
           ts: Date.now(),
         };
@@ -996,14 +1000,14 @@ export class CloudImportAssetsService {
     input: ImportAssetsCloudInput,
   ): Promise<CloudImportAssetsResult> {
     if (!isUuid(input.projectId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'projectId must be a valid UUID', {
+      throw new CloudError("INVALID_ARGUMENT", "projectId must be a valid UUID", {
         status: 400,
         applied: false,
       });
     }
     const requestId = validateStableRequestId(input.requestId);
     if (!Array.isArray(input.items) || input.items.length === 0 || input.items.length > 100) {
-      throw new CloudError('INVALID_ARGUMENT', 'items (1..100) is required for import', {
+      throw new CloudError("INVALID_ARGUMENT", "items (1..100) is required for import", {
         status: 400,
         applied: false,
       });
@@ -1011,18 +1015,18 @@ export class CloudImportAssetsService {
 
     await this.deps.store.assertActiveProject(auth.workspaceId, input.projectId, auth);
 
-    const scope = 'phase1:import_assets';
+    const scope = "phase1:import_assets";
     const inputHash = hashPayload({ projectId: input.projectId, items: input.items });
     const existing = await this.deps.store.findReceipt(auth.workspaceId, scope, requestId);
     if (existing) {
       if (existing.inputHash !== inputHash) {
         throw new CloudError(
-          'REQUEST_ID_CONFLICT',
-          'requestId was already used with different import items',
+          "REQUEST_ID_CONFLICT",
+          "requestId was already used with different import items",
           { status: 409, applied: false },
         );
       }
-      if (existing.state === 'completed' && existing.responsePayload) {
+      if (existing.state === "completed" && existing.responsePayload) {
         return {
           ...(existing.responsePayload as unknown as CloudImportAssetsResult),
           replayed: true,
@@ -1043,20 +1047,20 @@ export class CloudImportAssetsService {
       results.push(outcome.result);
     }
 
-    const failedCount = results.filter((r) => r.status === 'failed').length;
-    const processingCount = results.filter((r) => r.status === 'processing').length;
-    const importedCount = results.filter((r) => r.status === 'imported').length;
+    const failedCount = results.filter((r) => r.status === "failed").length;
+    const processingCount = results.filter((r) => r.status === "processing").length;
+    const importedCount = results.filter((r) => r.status === "imported").length;
 
-    const status: CloudImportAssetsResult['status'] =
+    const status: CloudImportAssetsResult["status"] =
       failedCount === results.length
-        ? 'failed'
+        ? "failed"
         : failedCount > 0
-          ? 'partial'
+          ? "partial"
           : processingCount > 0 && importedCount === 0
-            ? 'processing'
+            ? "processing"
             : processingCount > 0
-              ? 'processing'
-              : 'completed';
+              ? "processing"
+              : "completed";
 
     const payload: CloudImportAssetsResult = {
       projectId: input.projectId,
@@ -1096,33 +1100,33 @@ export class CloudImportAssetsService {
   }> {
     try {
       const source = item.source;
-      if (!source || typeof source !== 'object') {
-        throw new CloudError('INVALID_ARGUMENT', 'Missing import item source', { status: 400 });
+      if (!source || typeof source !== "object") {
+        throw new CloudError("INVALID_ARGUMENT", "Missing import item source", { status: 400 });
       }
 
-      if (source.kind === 'upload_ticket') {
+      if (source.kind === "upload_ticket") {
         if (!isUuid(source.ticketId)) {
-          throw new CloudError('INVALID_ARGUMENT', 'Invalid ticketId', { status: 400 });
+          throw new CloudError("INVALID_ARGUMENT", "Invalid ticketId", { status: 400 });
         }
         const ticket = await this.deps.store.findUploadTicket(auth.workspaceId, source.ticketId);
         if (!ticket) {
-          throw new CloudError('NOT_FOUND', `Upload ticket ${source.ticketId} not found`, {
+          throw new CloudError("NOT_FOUND", `Upload ticket ${source.ticketId} not found`, {
             status: 404,
           });
         }
         if (ticket.targetProjectId && ticket.targetProjectId !== projectId) {
           throw new CloudError(
-            'WORKSPACE_FORBIDDEN',
-            'Upload ticket is bound to a different project',
+            "WORKSPACE_FORBIDDEN",
+            "Upload ticket is bound to a different project",
             { status: 403 },
           );
         }
         if (ticket.expiresAt.getTime() <= Date.now()) {
-          throw new CloudError('INVALID_ARGUMENT', 'Upload ticket has expired', { status: 400 });
+          throw new CloudError("INVALID_ARGUMENT", "Upload ticket has expired", { status: 400 });
         }
-        if (ticket.state !== 'issued' && ticket.state !== 'uploaded') {
+        if (ticket.state !== "issued" && ticket.state !== "uploaded") {
           throw new CloudError(
-            'INVALID_ARGUMENT',
+            "INVALID_ARGUMENT",
             `Upload ticket is already in state '${ticket.state}'`,
             { status: 409 },
           );
@@ -1131,26 +1135,26 @@ export class CloudImportAssetsService {
         const head = await this.deps.storage.headObject(ticket.s3StagingKey);
         if (!head || head.contentLength <= 0) {
           throw new CloudError(
-            'INVALID_ARGUMENT',
-            'No uploaded bytes found at presigned staging URL; upload before committing ticket',
+            "INVALID_ARGUMENT",
+            "No uploaded bytes found at presigned staging URL; upload before committing ticket",
             { status: 400 },
           );
         }
         if (head.contentLength > MAX_ASSET_BYTES || head.contentLength > ticket.maxBytes) {
           throw new CloudError(
-            'INVALID_ARGUMENT',
+            "INVALID_ARGUMENT",
             `Staged upload exceeds maximum allowed size (${ticket.maxBytes} bytes)`,
             { status: 413 },
           );
         }
 
-        const previousState: 'issued' | 'uploaded' = ticket.state;
+        const previousState: "issued" | "uploaded" = ticket.state;
         const transitioned = await this.deps.store.markUploadTicketProcessing(
           auth.workspaceId,
           ticket.id,
         );
         if (!transitioned) {
-          throw new CloudError('INVALID_ARGUMENT', 'Upload ticket was already claimed', {
+          throw new CloudError("INVALID_ARGUMENT", "Upload ticket was already claimed", {
             status: 409,
           });
         }
@@ -1160,7 +1164,11 @@ export class CloudImportAssetsService {
         const expectedSha256 = source.expectedSha256 ?? ticket.expectedSha256 ?? undefined;
         const targetPath = ticket.targetPath
           ? projectPath(ticket.targetPath)
-          : resolveProjectAssetTargetPath(ticket.id, ticket.filename, ticket.expectedMimeType ?? '');
+          : resolveProjectAssetTargetPath(
+              ticket.id,
+              ticket.filename,
+              ticket.expectedMimeType ?? "",
+            );
         let jobCreated = false;
 
         try {
@@ -1170,7 +1178,7 @@ export class CloudImportAssetsService {
             projectId,
             requestId,
             inputPayload: {
-              kind: 'upload_ticket',
+              kind: "upload_ticket",
               uploadId: ticket.id,
               itemId: item.itemId,
               targetPath,
@@ -1180,12 +1188,12 @@ export class CloudImportAssetsService {
           });
           jobCreated = true;
 
-          await this.deps.queues.enqueueMediaIngest('upload_commit', {
+          await this.deps.queues.enqueueMediaIngest("upload_commit", {
             jobId,
             workspaceId: auth.workspaceId,
             uploadId: ticket.id,
             userId: auth.userId,
-            purpose: 'project_asset',
+            purpose: "project_asset",
             targetProjectId: projectId,
             targetPath,
             name: displayName,
@@ -1194,31 +1202,33 @@ export class CloudImportAssetsService {
           });
         } catch (enqueueError) {
           const message =
-            enqueueError instanceof Error ? enqueueError.message : 'Failed to enqueue upload commit job';
+            enqueueError instanceof Error
+              ? enqueueError.message
+              : "Failed to enqueue upload commit job";
           await this.deps.store
             .revertUploadTicketProcessing(auth.workspaceId, ticket.id, previousState)
             .catch(() => {});
           if (jobCreated) {
             await this.deps.store
-              .markMediaIngestJobFailed(auth.workspaceId, jobId, 'QUEUE_ENQUEUE_FAILED', message)
+              .markMediaIngestJobFailed(auth.workspaceId, jobId, "QUEUE_ENQUEUE_FAILED", message)
               .catch(() => {});
           }
           return {
             enqueueFailed: true,
             result: {
               itemId: item.itemId,
-              status: 'failed',
-              kind: 'upload_ticket',
+              status: "failed",
+              kind: "upload_ticket",
               ticketId: ticket.id,
               ...(jobCreated ? { importJobId: jobId } : {}),
-              error: { code: 'QUEUE_ENQUEUE_FAILED', message },
+              error: { code: "QUEUE_ENQUEUE_FAILED", message },
             },
           };
         }
 
         if (this.deps.eventBus) {
           const ingestEvt: ProjectEvent = {
-            type: 'media-ingest-status',
+            type: "media-ingest-status",
             workspaceId: auth.workspaceId,
             projectId,
             ticketId: ticket.id,
@@ -1226,9 +1236,9 @@ export class CloudImportAssetsService {
             filename: displayName,
             targetPath,
             bytes: Number(ticket.maxBytes),
-            source: 'mcp_upload',
-            state: 'processing',
-            stage: 'probing',
+            source: "mcp_upload",
+            state: "processing",
+            stage: "probing",
             progress: 15,
             ts: Date.now(),
           };
@@ -1240,8 +1250,8 @@ export class CloudImportAssetsService {
         return {
           result: {
             itemId: item.itemId,
-            status: 'processing',
-            kind: 'upload_ticket',
+            status: "processing",
+            kind: "upload_ticket",
             ticketId: ticket.id,
             importJobId: jobId,
             path: targetPath,
@@ -1249,13 +1259,13 @@ export class CloudImportAssetsService {
         };
       }
 
-      if (source.kind === 'url') {
+      if (source.kind === "url") {
         const validatedUrl = await validatePublicImportUrl(source.url, this.deps.urlValidation);
         if (source.licenseUrl) {
           await validatePublicImportUrl(source.licenseUrl, this.deps.urlValidation);
         }
         const jobId = randomUUID();
-        const urlPathName = path.posix.basename(new URL(validatedUrl).pathname) || 'imported-asset';
+        const urlPathName = path.posix.basename(new URL(validatedUrl).pathname) || "imported-asset";
         const displayName = (item.name?.trim() || urlPathName).slice(0, 200);
         const targetPath = resolveProjectAssetTargetPath(jobId, urlPathName);
 
@@ -1265,7 +1275,7 @@ export class CloudImportAssetsService {
           projectId,
           requestId,
           inputPayload: {
-            kind: 'url',
+            kind: "url",
             url: validatedUrl,
             targetPath,
             ...(source.licenseUrl ? { licenseUrl: source.licenseUrl } : {}),
@@ -1276,7 +1286,7 @@ export class CloudImportAssetsService {
         });
 
         try {
-          await this.deps.queues.enqueueMediaIngest('url_fetch', {
+          await this.deps.queues.enqueueMediaIngest("url_fetch", {
             jobId,
             workspaceId: auth.workspaceId,
             url: validatedUrl,
@@ -1289,34 +1299,36 @@ export class CloudImportAssetsService {
           });
         } catch (enqueueError) {
           const message =
-            enqueueError instanceof Error ? enqueueError.message : 'Failed to enqueue URL fetch job';
+            enqueueError instanceof Error
+              ? enqueueError.message
+              : "Failed to enqueue URL fetch job";
           await this.deps.store
-            .markMediaIngestJobFailed(auth.workspaceId, jobId, 'QUEUE_ENQUEUE_FAILED', message)
+            .markMediaIngestJobFailed(auth.workspaceId, jobId, "QUEUE_ENQUEUE_FAILED", message)
             .catch(() => {});
           return {
             enqueueFailed: true,
             result: {
               itemId: item.itemId,
-              status: 'failed',
-              kind: 'url',
+              status: "failed",
+              kind: "url",
               url: validatedUrl,
               importJobId: jobId,
-              error: { code: 'QUEUE_ENQUEUE_FAILED', message },
+              error: { code: "QUEUE_ENQUEUE_FAILED", message },
             },
           };
         }
 
         if (this.deps.eventBus) {
           const ingestEvt: ProjectEvent = {
-            type: 'media-ingest-status',
+            type: "media-ingest-status",
             workspaceId: auth.workspaceId,
             projectId,
             jobId,
             filename: displayName,
             targetPath,
-            source: 'mcp_url',
-            state: 'processing',
-            stage: 'downloading',
+            source: "mcp_url",
+            state: "processing",
+            stage: "downloading",
             progress: 5,
             ts: Date.now(),
           };
@@ -1328,8 +1340,8 @@ export class CloudImportAssetsService {
         return {
           result: {
             itemId: item.itemId,
-            status: 'processing',
-            kind: 'url',
+            status: "processing",
+            kind: "url",
             url: validatedUrl,
             importJobId: jobId,
             path: targetPath,
@@ -1337,9 +1349,9 @@ export class CloudImportAssetsService {
         };
       }
 
-      if (source.kind === 'library_asset') {
+      if (source.kind === "library_asset") {
         if (!isUuid(source.assetId) || !isUuid(source.versionId)) {
-          throw new CloudError('INVALID_ARGUMENT', 'assetId and versionId must be valid UUIDs', {
+          throw new CloudError("INVALID_ARGUMENT", "assetId and versionId must be valid UUIDs", {
             status: 400,
           });
         }
@@ -1358,7 +1370,7 @@ export class CloudImportAssetsService {
         if (this.deps.eventBus) {
           const ts = Date.now();
           const fileEvt: ProjectEvent = {
-            type: 'file-change',
+            type: "file-change",
             workspaceId: auth.workspaceId,
             projectId,
             revision: committed.projectRevision,
@@ -1370,9 +1382,9 @@ export class CloudImportAssetsService {
           await this.deps.eventBus
             .publish(projectChannel(auth.workspaceId, projectId), fileEvt)
             .catch(() => {});
-          if (typeof committed.projectHistorySeq === 'number') {
+          if (typeof committed.projectHistorySeq === "number") {
             const historyEvt: ProjectEvent = {
-              type: 'history-changed',
+              type: "history-changed",
               workspaceId: auth.workspaceId,
               projectId,
               revision: committed.projectRevision,
@@ -1388,8 +1400,8 @@ export class CloudImportAssetsService {
         return {
           result: {
             itemId: item.itemId,
-            status: 'imported',
-            kind: 'library_asset',
+            status: "imported",
+            kind: "library_asset",
             assetId: committed.assetId,
             versionId: committed.versionId,
             path: committed.path,
@@ -1403,16 +1415,16 @@ export class CloudImportAssetsService {
         };
       }
 
-      throw new CloudError('INVALID_ARGUMENT', 'Unsupported cloud import source kind', {
+      throw new CloudError("INVALID_ARGUMENT", "Unsupported cloud import source kind", {
         status: 400,
       });
     } catch (error) {
-      const code = error instanceof CloudError ? error.code : 'IMPORT_FAILED';
-      const message = error instanceof Error ? error.message : 'Asset import failed';
+      const code = error instanceof CloudError ? error.code : "IMPORT_FAILED";
+      const message = error instanceof Error ? error.message : "Asset import failed";
       return {
         result: {
           itemId: item.itemId,
-          status: 'failed',
+          status: "failed",
           kind: item.source?.kind,
           error: { code, message },
         },

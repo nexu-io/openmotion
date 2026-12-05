@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { Plugin } from 'vite';
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Plugin } from "vite";
 import {
   I18N_EXTENSION_SOURCES,
   LEGACY_ZH_EXTRA_SOURCE_KEYS,
@@ -10,28 +10,28 @@ import {
   hashMessageKey,
   type Message,
   type NonEnglishLocale,
-} from './src/i18n/manifest.ts';
+} from "./src/i18n/manifest.ts";
 
-const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-const VIRTUAL_META_ID = 'virtual:openmotion-i18n/meta';
-const RESOLVED_META_ID = '\0openmotion-i18n/meta.js';
-const VIRTUAL_LOCALE_PREFIX = 'virtual:openmotion-i18n/locale/';
-const RESOLVED_LOCALE_PREFIX = '\0openmotion-i18n/locale-';
+const VIRTUAL_META_ID = "virtual:openmotion-i18n/meta";
+const RESOLVED_META_ID = "\0openmotion-i18n/meta.js";
+const VIRTUAL_LOCALE_PREFIX = "virtual:openmotion-i18n/locale/";
+const RESOLVED_LOCALE_PREFIX = "\0openmotion-i18n/locale-";
 
 function readJson<T = Record<string, unknown>>(relativePath: string): T {
   const fullPath = path.resolve(repoRoot, relativePath);
-  return JSON.parse(readFileSync(fullPath, 'utf8')) as T;
+  return JSON.parse(readFileSync(fullPath, "utf8")) as T;
 }
 
 function collectSourceFilesForLocale(locale: NonEnglishLocale): string[] {
   const files = [`studio/src/i18n/${locale}.json`];
   for (const source of I18N_EXTENSION_SOURCES) {
-    if (source.kind === 'multi-locale-json') {
+    if (source.kind === "multi-locale-json") {
       files.push(source.path);
-    } else if (source.kind === 'mvp-split') {
-      files.push(locale === 'zh-CN' ? source.zhPath : source.othersPath);
-    } else if (source.kind === 'per-locale-dir') {
+    } else if (source.kind === "mvp-split") {
+      files.push(locale === "zh-CN" ? source.zhPath : source.othersPath);
+    } else if (source.kind === "per-locale-dir") {
       files.push(`${source.dir}/${locale}.json`);
     }
   }
@@ -43,17 +43,21 @@ function buildLocaleDictionary(locale: NonEnglishLocale): Record<string, Message
     ...readJson<Record<string, Message>>(`studio/src/i18n/${locale}.json`),
   };
   for (const source of I18N_EXTENSION_SOURCES) {
-    if (source.kind === 'multi-locale-json') {
-      const data = readJson<Partial<Record<NonEnglishLocale, Record<string, Message>>>>(source.path);
+    if (source.kind === "multi-locale-json") {
+      const data = readJson<Partial<Record<NonEnglishLocale, Record<string, Message>>>>(
+        source.path,
+      );
       if (data[locale]) Object.assign(merged, data[locale]);
-    } else if (source.kind === 'mvp-split') {
-      if (locale === 'zh-CN') {
+    } else if (source.kind === "mvp-split") {
+      if (locale === "zh-CN") {
         Object.assign(merged, readJson<Record<string, Message>>(source.zhPath));
       } else {
-        const data = readJson<Partial<Record<NonEnglishLocale, Record<string, Message>>>>(source.othersPath);
+        const data = readJson<Partial<Record<NonEnglishLocale, Record<string, Message>>>>(
+          source.othersPath,
+        );
         if (data[locale]) Object.assign(merged, data[locale]);
       }
-    } else if (source.kind === 'per-locale-dir') {
+    } else if (source.kind === "per-locale-dir") {
       Object.assign(merged, readJson<Record<string, Message>>(`${source.dir}/${locale}.json`));
     }
   }
@@ -61,14 +65,16 @@ function buildLocaleDictionary(locale: NonEnglishLocale): Record<string, Message
 }
 
 function buildMetaModule(): { code: string; watchFiles: string[] } {
-  const zhDictionary = buildLocaleDictionary('zh-CN');
+  const zhDictionary = buildLocaleDictionary("zh-CN");
   const knownKeys = Object.keys(zhDictionary);
   const hashSet = new Set<number>();
   const sortedHashes: number[] = [];
   for (const key of knownKeys) {
     const digest = hashMessageKey(key);
     if (hashSet.has(digest)) {
-      throw new Error(`openmotion-i18n: hash collision detected while indexing message key "${key}"`);
+      throw new Error(
+        `openmotion-i18n: hash collision detected while indexing message key "${key}"`,
+      );
     }
     hashSet.add(digest);
     sortedHashes.push(digest);
@@ -84,7 +90,7 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
   const legacyZhReverse: Record<string, string> = {};
   const recordReverse = (sourceKey: string, value: Message | undefined) => {
     if (!value) return;
-    const texts = typeof value === 'string' ? [value] : Object.values(value);
+    const texts = typeof value === "string" ? [value] : Object.values(value);
     for (const text of texts) {
       if (text && text !== sourceKey) legacyZhReverse[text] = sourceKey;
     }
@@ -92,7 +98,7 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
 
   for (const file of LEGACY_ZH_REVERSE_FILES) {
     const data = readJson<Partial<Record<NonEnglishLocale, Record<string, Message>>>>(file);
-    const zhEntries = data['zh-CN'];
+    const zhEntries = data["zh-CN"];
     if (!zhEntries) continue;
     for (const [sourceKey, value] of Object.entries(zhEntries)) {
       recordReverse(sourceKey, value);
@@ -105,17 +111,20 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
   const code = [
     `export const knownMessageDeltas = ${JSON.stringify(knownMessageDeltas)};`,
     `export const legacyZhReverse = ${JSON.stringify(legacyZhReverse)};`,
-  ].join('\n');
+  ].join("\n");
 
   return {
     code,
-    watchFiles: collectSourceFilesForLocale('zh-CN'),
+    watchFiles: collectSourceFilesForLocale("zh-CN"),
   };
 }
 
 function isLocaleJsonFile(absolutePath: string): boolean {
-  const relative = path.relative(repoRoot, absolutePath).split(path.sep).join('/');
-  return relative === 'shared/asset-name-ui.json' || (relative.startsWith('studio/src/i18n/') && relative.endsWith('.json'));
+  const relative = path.relative(repoRoot, absolutePath).split(path.sep).join("/");
+  return (
+    relative === "shared/asset-name-ui.json" ||
+    (relative.startsWith("studio/src/i18n/") && relative.endsWith(".json"))
+  );
 }
 
 /**
@@ -125,7 +134,7 @@ function isLocaleJsonFile(absolutePath: string): boolean {
  */
 export function openmotionI18nPlugin(): Plugin {
   return {
-    name: 'openmotion-i18n',
+    name: "openmotion-i18n",
     resolveId(id) {
       if (id === VIRTUAL_META_ID) return RESOLVED_META_ID;
       if (id.startsWith(VIRTUAL_LOCALE_PREFIX)) {
@@ -142,7 +151,7 @@ export function openmotionI18nPlugin(): Plugin {
         for (const file of watchFiles) this.addWatchFile(path.resolve(repoRoot, file));
         return code;
       }
-      if (id.startsWith(RESOLVED_LOCALE_PREFIX) && id.endsWith('.js')) {
+      if (id.startsWith(RESOLVED_LOCALE_PREFIX) && id.endsWith(".js")) {
         const locale = id.slice(RESOLVED_LOCALE_PREFIX.length, -3) as NonEnglishLocale;
         if (!NON_ENGLISH_LOCALES.includes(locale)) return null;
         for (const file of collectSourceFilesForLocale(locale)) {
@@ -156,7 +165,10 @@ export function openmotionI18nPlugin(): Plugin {
     handleHotUpdate(context) {
       if (!isLocaleJsonFile(context.file)) return;
       const invalidated = [];
-      for (const id of [RESOLVED_META_ID, ...NON_ENGLISH_LOCALES.map(locale => `${RESOLVED_LOCALE_PREFIX}${locale}.js`)]) {
+      for (const id of [
+        RESOLVED_META_ID,
+        ...NON_ENGLISH_LOCALES.map((locale) => `${RESOLVED_LOCALE_PREFIX}${locale}.js`),
+      ]) {
         const mod = context.server.moduleGraph.getModuleById(id);
         if (mod) {
           context.server.moduleGraph.invalidateModule(mod);

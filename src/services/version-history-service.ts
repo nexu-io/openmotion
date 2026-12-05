@@ -1,14 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
-import type { AuthContext } from '../contracts/auth.ts';
-import type { HistoryStepGuard } from '../../shared/ordered-text-edits.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { ProjectEvent } from '../contracts/events.ts';
-import type { BlobScope, StoragePort } from '../contracts/storage.ts';
-import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from '../db/cas.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { idempotencyReceipts } from '../db/schema/jobs.ts';
+import { randomUUID } from "node:crypto";
+import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
+import type { AuthContext } from "../contracts/auth.ts";
+import type { HistoryStepGuard } from "../../shared/ordered-text-edits.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { ProjectEvent } from "../contracts/events.ts";
+import type { BlobScope, StoragePort } from "../contracts/storage.ts";
+import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from "../db/cas.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { idempotencyReceipts } from "../db/schema/jobs.ts";
 import {
   projectFiles,
   projectHistoryEntries,
@@ -17,18 +17,23 @@ import {
   projectVersions,
   type HistoryActorKind,
   type ProjectVersionSource,
-} from '../db/schema/project-files.ts';
-import { projects } from '../db/schema/projects.ts';
-import { projectChannel } from '../infra/redis.ts';
-import { workspaceBlobKey } from '../infra/storage.ts';
-import { computeProjectRevision, isSha256Hex, isTextProjectPath, isUuid } from '../../shared/project-validation.ts';
+} from "../db/schema/project-files.ts";
+import { projects } from "../db/schema/projects.ts";
+import { projectChannel } from "../infra/redis.ts";
+import { workspaceBlobKey } from "../infra/storage.ts";
+import {
+  computeProjectRevision,
+  isSha256Hex,
+  isTextProjectPath,
+  isUuid,
+} from "../../shared/project-validation.ts";
 import {
   computePreviewImpact,
   createWriteToken,
   formatFileVersion,
   hashIndexHeadMarkup,
-} from '../studio/etag.ts';
-import { htmlFileVersions } from './event-file-versions.ts';
+} from "../studio/etag.ts";
+import { htmlFileVersions } from "./event-file-versions.ts";
 import {
   DEFAULT_HISTORY_COALESCE_WINDOW_MS,
   assertValidUuid,
@@ -38,7 +43,7 @@ import {
   resolveBlobStorageKey,
   type EventBusPort,
   type HotTextCachePort,
-} from './project-files-service.ts';
+} from "./project-files-service.ts";
 
 export interface VersionHistoryServiceDeps {
   readonly db: Database;
@@ -64,11 +69,11 @@ export interface ProjectVersionSummary {
 
 export interface HistoryFileChange {
   readonly path: string;
-  readonly status: 'added' | 'modified' | 'deleted';
+  readonly status: "added" | "modified" | "deleted";
 }
 
 export interface StudioHistoryWho {
-  readonly kind: 'person' | 'agent' | 'outside';
+  readonly kind: "person" | "agent" | "outside";
   readonly name: string;
 }
 
@@ -127,7 +132,10 @@ export interface HistoryMutationResult {
   readonly canRedo: boolean;
   readonly appliedFiles: string[];
   readonly stepLabel?: string;
-  readonly navigation?: Pick<HistoryListResult, 'supportsGuardedSteps' | 'currentSeq' | 'currentVersionId' | 'revision' | 'back' | 'forward'>;
+  readonly navigation?: Pick<
+    HistoryListResult,
+    "supportsGuardedSteps" | "currentSeq" | "currentVersionId" | "revision" | "back" | "forward"
+  >;
   readonly writeToken: string;
   readonly entry?: HistoryListItem | null;
   readonly replayed?: boolean;
@@ -147,18 +155,26 @@ export interface RestoreVersionInput {
 }
 
 function toStudioWho(actorKind: HistoryActorKind, actorName: string): StudioHistoryWho {
-  const kind: StudioHistoryWho['kind'] =
-    actorKind === 'user' ? 'person' : actorKind === 'agent' ? 'agent' : 'outside';
+  const kind: StudioHistoryWho["kind"] =
+    actorKind === "user" ? "person" : actorKind === "agent" ? "agent" : "outside";
   return { kind, name: actorName };
 }
 
-function mapActor(ctx: AuthContext, actorKind?: HistoryActorKind, actorName?: string): {
+function mapActor(
+  ctx: AuthContext,
+  actorKind?: HistoryActorKind,
+  actorName?: string,
+): {
   actorKind: HistoryActorKind;
   actorName: string;
 } {
   const kind: HistoryActorKind =
-    actorKind ?? (ctx.authMethod === 'session_cookie' || ctx.authMethod === 'dev_bypass' ? 'user' : 'agent');
-  const name = (actorName?.trim() || ctx.displayName?.trim() || ctx.email?.trim() || kind).slice(0, 128);
+    actorKind ??
+    (ctx.authMethod === "session_cookie" || ctx.authMethod === "dev_bypass" ? "user" : "agent");
+  const name = (actorName?.trim() || ctx.displayName?.trim() || ctx.email?.trim() || kind).slice(
+    0,
+    128,
+  );
   return { actorKind: kind, actorName: name };
 }
 
@@ -169,7 +185,7 @@ function diffSnapshots(
   const changes: HistoryFileChange[] = [];
   if (!previous) {
     for (const filePath of [...current.keys()].sort((a, b) => a.localeCompare(b))) {
-      changes.push({ path: filePath, status: 'added' });
+      changes.push({ path: filePath, status: "added" });
     }
     return changes;
   }
@@ -179,11 +195,11 @@ function diffSnapshots(
     const prevSha = previous.get(filePath);
     const currSha = current.get(filePath);
     if (prevSha === undefined && currSha !== undefined) {
-      changes.push({ path: filePath, status: 'added' });
+      changes.push({ path: filePath, status: "added" });
     } else if (prevSha !== undefined && currSha === undefined) {
-      changes.push({ path: filePath, status: 'deleted' });
+      changes.push({ path: filePath, status: "deleted" });
     } else if (prevSha !== currSha) {
-      changes.push({ path: filePath, status: 'modified' });
+      changes.push({ path: filePath, status: "modified" });
     }
   }
   return changes;
@@ -220,7 +236,10 @@ export class VersionHistoryService {
     versions: ProjectVersionSummary[];
     nextCursor: number | null;
   }> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
     const limit = Math.max(1, Math.min(200, Math.floor(options.limit ?? 50)));
 
     const whereClause =
@@ -230,7 +249,10 @@ export class VersionHistoryService {
             eq(projectVersions.projectId, project.id),
             lt(projectVersions.versionNumber, options.cursorVersionNumber),
           )
-        : and(eq(projectVersions.workspaceId, ctx.workspaceId), eq(projectVersions.projectId, project.id));
+        : and(
+            eq(projectVersions.workspaceId, ctx.workspaceId),
+            eq(projectVersions.projectId, project.id),
+          );
 
     const rows = await this.db
       .select()
@@ -265,8 +287,15 @@ export class VersionHistoryService {
   }
 
   /** Unified PG history ledger for Studio History UI (`GET /api/projects/:id/history`). */
-  async listHistory(ctx: AuthContext, projectId: string, window?: { includeSeq?: number }): Promise<HistoryListResult> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+  async listHistory(
+    ctx: AuthContext,
+    projectId: string,
+    window?: { includeSeq?: number },
+  ): Promise<HistoryListResult> {
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
 
     const entryRows = await this.db
       .select()
@@ -279,27 +308,39 @@ export class VersionHistoryService {
       )
       .orderBy(asc(projectHistoryEntries.seq));
 
-    const active = entryRows.filter(row => !row.undone && row.seq <= project.currentHistorySeq);
-    const next = entryRows.find(row => row.undone && row.seq > project.currentHistorySeq);
+    const active = entryRows.filter((row) => !row.undone && row.seq <= project.currentHistorySeq);
+    const next = entryRows.find((row) => row.undone && row.seq > project.currentHistorySeq);
     const current = active.at(-1);
     const back = active.length > 1 ? current : undefined;
     const visibleRows = window
-      ? entryRows.filter(row => row === current || row === next || row.seq === window.includeSeq)
+      ? entryRows.filter((row) => row === current || row === next || row.seq === window.includeSeq)
       : entryRows;
-    const entryById = new Map(entryRows.map(row => [row.id, row]));
-    const parentById = new Map(entryRows.map((row, i) => [
-      row.id, row.parentEntryId ? entryById.get(row.parentEntryId) : entryRows[i - 1],
-    ]));
-    const versionIds = [...new Set(visibleRows.flatMap(row => {
-      const parent = parentById.get(row.id);
-      return parent ? [row.versionId, parent.versionId] : [row.versionId];
-    }))];
+    const entryById = new Map(entryRows.map((row) => [row.id, row]));
+    const parentById = new Map(
+      entryRows.map((row, i) => [
+        row.id,
+        row.parentEntryId ? entryById.get(row.parentEntryId) : entryRows[i - 1],
+      ]),
+    );
+    const versionIds = [
+      ...new Set(
+        visibleRows.flatMap((row) => {
+          const parent = parentById.get(row.id);
+          return parent ? [row.versionId, parent.versionId] : [row.versionId];
+        }),
+      ),
+    ];
     const versionMap = new Map<string, typeof projectVersions.$inferSelect>();
     if (versionIds.length > 0) {
       const versionRows = await this.db
         .select()
         .from(projectVersions)
-        .where(and(eq(projectVersions.workspaceId, ctx.workspaceId), inArray(projectVersions.id, versionIds)));
+        .where(
+          and(
+            eq(projectVersions.workspaceId, ctx.workspaceId),
+            inArray(projectVersions.id, versionIds),
+          ),
+        );
       for (const v of versionRows) {
         versionMap.set(v.id, v);
       }
@@ -330,7 +371,7 @@ export class VersionHistoryService {
       }
     }
 
-    const items: HistoryListItem[] = visibleRows.map(row => {
+    const items: HistoryListItem[] = visibleRows.map((row) => {
       const ver = versionMap.get(row.versionId);
       const currSnapshot = filesByVersion.get(row.versionId) ?? new Map<string, string>();
       const parentEntry = parentById.get(row.id);
@@ -343,7 +384,7 @@ export class VersionHistoryService {
         point: row.versionId,
         versionId: row.versionId,
         versionNumber: ver?.versionNumber ?? row.seq,
-        revision: ver?.revision.trim() ?? '',
+        revision: ver?.revision.trim() ?? "",
         label: row.label,
         summary: ver?.summary ?? row.label,
         who: toStudioWho(row.actorKind, row.actorName),
@@ -356,8 +397,8 @@ export class VersionHistoryService {
       };
     });
 
-    const backItem = back && items.find(item => item.id === back.id);
-    const forwardItem = next && items.find(item => item.id === next.id);
+    const backItem = back && items.find((item) => item.id === back.id);
+    const forwardItem = next && items.find((item) => item.id === next.id);
     const backVersionId = active.at(-2)?.versionId;
     const backVersion = backVersionId && versionMap.get(backVersionId);
     const canUndo = Boolean(backItem);
@@ -369,7 +410,9 @@ export class VersionHistoryService {
       currentVersionId: project.currentVersionId ?? null,
       currentSeq: project.currentHistorySeq,
       supportsGuardedSteps: true,
-      ...(window && { lastSavedAt: entryRows.reduce((last, row) => Math.max(last, row.endedAt.getTime()), 0) }),
+      ...(window && {
+        lastSavedAt: entryRows.reduce((last, row) => Math.max(last, row.endedAt.getTime()), 0),
+      }),
       canUndo,
       canRedo,
       back: backItem
@@ -381,7 +424,10 @@ export class VersionHistoryService {
             endedAt: Date.parse(backItem.endedAt),
             label: backItem.label,
             versionId: backItem.versionId,
-            ...(backVersion && { targetVersionId: backVersion.id, targetRevision: backVersion.revision.trim() }),
+            ...(backVersion && {
+              targetVersionId: backVersion.id,
+              targetRevision: backVersion.revision.trim(),
+            }),
           }
         : null,
       forward: forwardItem
@@ -405,11 +451,17 @@ export class VersionHistoryService {
   async checkpoint(
     ctx: AuthContext,
     projectId: string,
-    input: { label?: string; actorKind?: HistoryActorKind; actorName?: string; pinned?: boolean; writeToken?: string | null } = {},
+    input: {
+      label?: string;
+      actorKind?: HistoryActorKind;
+      actorName?: string;
+      pinned?: boolean;
+      writeToken?: string | null;
+    } = {},
   ): Promise<HistoryMutationResult> {
     const writeToken = createWriteToken(input.writeToken);
     const actor = mapActor(ctx, input.actorKind, input.actorName);
-    const label = (input.label?.trim() || 'Checkpoint').slice(0, 256);
+    const label = (input.label?.trim() || "Checkpoint").slice(0, 256);
 
     const txResult = await this.db.transaction(async (tx) => {
       const project = await loadProjectOrThrow(tx, ctx.workspaceId, projectId, {
@@ -421,10 +473,15 @@ export class VersionHistoryService {
       const liveFiles = await tx
         .select()
         .from(projectFiles)
-        .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, project.id)));
+        .where(
+          and(
+            eq(projectFiles.workspaceId, ctx.workspaceId),
+            eq(projectFiles.projectId, project.id),
+          ),
+        );
 
       const deltas: BlobRefDelta[] = liveFiles
-        .filter((f) => f.blobScope === 'workspace')
+        .filter((f) => f.blobScope === "workspace")
         .map((f) => ({
           sha256: f.sha256.trim(),
           delta: 1,
@@ -455,7 +512,8 @@ export class VersionHistoryService {
           ),
         );
       const nextSeq = Math.max(project.currentHistorySeq, Number(maxSeqRow[0]?.maxSeq ?? 0)) + 1;
-      const nextVersionNumber = Math.max(project.currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
+      const nextVersionNumber =
+        Math.max(project.currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
       const now = new Date();
 
       const parentRows =
@@ -484,7 +542,7 @@ export class VersionHistoryService {
             projectId: project.id,
             versionNumber: nextVersionNumber,
             revision,
-            source: 'studio',
+            source: "studio",
             summary: label,
             pinned: Boolean(input.pinned),
             createdAt: now,
@@ -558,7 +616,13 @@ export class VersionHistoryService {
       };
     });
 
-    await this.publishHistoryChanged(ctx.workspaceId, projectId, txResult.revision, txResult.versionId, txResult.seq);
+    await this.publishHistoryChanged(
+      ctx.workspaceId,
+      projectId,
+      txResult.revision,
+      txResult.versionId,
+      txResult.seq,
+    );
     const list = await this.listHistory(ctx, projectId);
     return {
       ok: true,
@@ -579,7 +643,7 @@ export class VersionHistoryService {
   async step(
     ctx: AuthContext,
     projectId: string,
-    direction: 'back' | 'forward',
+    direction: "back" | "forward",
     options: { writeToken?: string | null; guard?: HistoryStepGuard } = {},
   ): Promise<HistoryMutationResult> {
     const writeToken = createWriteToken(options.writeToken);
@@ -592,10 +656,21 @@ export class VersionHistoryService {
       });
 
       const { guard } = options;
-      const changed = () => new CloudError('VERSION_CONFLICT', 'The project history changed before this step.', {
-        status: 409, applied: false, details: { currentVersionId: project.currentVersionId, currentRevision: project.revision.trim() },
-      });
-      if (guard && (project.currentVersionId !== guard.expectedVersionId || project.revision.trim() !== guard.expectedRevision)) throw changed();
+      const changed = () =>
+        new CloudError("VERSION_CONFLICT", "The project history changed before this step.", {
+          status: 409,
+          applied: false,
+          details: {
+            currentVersionId: project.currentVersionId,
+            currentRevision: project.revision.trim(),
+          },
+        });
+      if (
+        guard &&
+        (project.currentVersionId !== guard.expectedVersionId ||
+          project.revision.trim() !== guard.expectedRevision)
+      )
+        throw changed();
 
       const entries = await tx
         .select()
@@ -610,11 +685,14 @@ export class VersionHistoryService {
 
       let targetEntry: typeof projectHistoryEntries.$inferSelect | undefined;
       let stepLabel: string;
-      if (direction === 'back') {
+      if (direction === "back") {
         const active = entries.filter((e) => !e.undone && e.seq <= project.currentHistorySeq);
         if (active.length <= 1) {
           if (guard) throw changed();
-          throw new CloudError('INVALID_ARGUMENT', 'Nothing to undo.', { status: 400, applied: false });
+          throw new CloudError("INVALID_ARGUMENT", "Nothing to undo.", {
+            status: 400,
+            applied: false,
+          });
         }
         const currentEntry = active[active.length - 1];
         targetEntry = active[active.length - 2];
@@ -633,7 +711,10 @@ export class VersionHistoryService {
         const undone = entries.filter((e) => e.undone && e.seq > project.currentHistorySeq);
         if (undone.length === 0) {
           if (guard) throw changed();
-          throw new CloudError('INVALID_ARGUMENT', 'Nothing to redo.', { status: 400, applied: false });
+          throw new CloudError("INVALID_ARGUMENT", "Nothing to redo.", {
+            status: 400,
+            applied: false,
+          });
         }
         targetEntry = undone[0];
         stepLabel = targetEntry.label;
@@ -659,13 +740,22 @@ export class VersionHistoryService {
           ),
         );
       if (!targetVersion) {
-        throw new CloudError('NOT_FOUND', `History target version ${targetEntry.versionId} not found.`, {
-          status: 404,
-          applied: false,
-        });
+        throw new CloudError(
+          "NOT_FOUND",
+          `History target version ${targetEntry.versionId} not found.`,
+          {
+            status: 404,
+            applied: false,
+          },
+        );
       }
 
-      if (guard && (targetVersion.id !== guard.expectedTargetVersionId || targetVersion.revision.trim() !== guard.expectedTargetRevision)) throw changed();
+      if (
+        guard &&
+        (targetVersion.id !== guard.expectedTargetVersionId ||
+          targetVersion.revision.trim() !== guard.expectedTargetRevision)
+      )
+        throw changed();
       const changes = await this.applySnapshotToLiveFiles(
         tx,
         ctx.workspaceId,
@@ -718,7 +808,14 @@ export class VersionHistoryService {
       canRedo: list.canRedo,
       appliedFiles: txResult.appliedFiles,
       stepLabel: txResult.stepLabel,
-      navigation: { supportsGuardedSteps: true, currentSeq: list.currentSeq, currentVersionId: list.currentVersionId, revision: list.revision, back: list.back, forward: list.forward },
+      navigation: {
+        supportsGuardedSteps: true,
+        currentSeq: list.currentSeq,
+        currentVersionId: list.currentVersionId,
+        revision: list.revision,
+        back: list.back,
+        forward: list.forward,
+      },
       writeToken,
       entry: list.entries.find((e) => e.seq === txResult.seq) ?? null,
     };
@@ -736,7 +833,7 @@ export class VersionHistoryService {
   ): Promise<HistoryMutationResult> {
     const writeToken = createWriteToken(input.writeToken);
     const actor = mapActor(ctx, input.actorKind, input.actorName);
-    const scope = 'project:restore';
+    const scope = "project:restore";
     const inputHash = input.requestId
       ? canonicalInputHash({
           projectId,
@@ -764,17 +861,17 @@ export class VersionHistoryService {
               eq(idempotencyReceipts.requestId, input.requestId),
             ),
           )
-          .for('update');
+          .for("update");
         const receipt = receipts[0];
         if (receipt) {
           if (receipt.inputHash.trim() !== inputHash) {
             throw new CloudError(
-              'REQUEST_ID_CONFLICT',
+              "REQUEST_ID_CONFLICT",
               `requestId "${input.requestId}" was already used for a different restore target.`,
               { status: 409, applied: false },
             );
           }
-          if (receipt.state === 'completed' && receipt.responsePayload) {
+          if (receipt.state === "completed" && receipt.responsePayload) {
             return {
               replayed: true,
               payload: receipt.responsePayload as unknown as HistoryMutationResult,
@@ -784,27 +881,41 @@ export class VersionHistoryService {
       }
 
       const currentRevision = project.revision.trim();
-      if (input.expectedRevision !== undefined && currentRevision !== input.expectedRevision.trim()) {
-        throw new CloudError('VERSION_CONFLICT', 'Project revision mismatch; reload before restoring.', {
-          status: 409,
-          applied: false,
-          details: {
-            expectedRevision: input.expectedRevision,
-            currentRevision,
-            currentVersionId: project.currentVersionId,
+      if (
+        input.expectedRevision !== undefined &&
+        currentRevision !== input.expectedRevision.trim()
+      ) {
+        throw new CloudError(
+          "VERSION_CONFLICT",
+          "Project revision mismatch; reload before restoring.",
+          {
+            status: 409,
+            applied: false,
+            details: {
+              expectedRevision: input.expectedRevision,
+              currentRevision,
+              currentVersionId: project.currentVersionId,
+            },
           },
-        });
+        );
       }
-      if (input.expectedVersionId !== undefined && project.currentVersionId !== input.expectedVersionId) {
-        throw new CloudError('VERSION_CONFLICT', 'Project versionId mismatch; reload before restoring.', {
-          status: 409,
-          applied: false,
-          details: {
-            expectedVersionId: input.expectedVersionId,
-            currentRevision,
-            currentVersionId: project.currentVersionId,
+      if (
+        input.expectedVersionId !== undefined &&
+        project.currentVersionId !== input.expectedVersionId
+      ) {
+        throw new CloudError(
+          "VERSION_CONFLICT",
+          "Project versionId mismatch; reload before restoring.",
+          {
+            status: 409,
+            applied: false,
+            details: {
+              expectedVersionId: input.expectedVersionId,
+              currentRevision,
+              currentVersionId: project.currentVersionId,
+            },
           },
-        });
+        );
       }
 
       const targetVersion = await this.resolveTargetVersion(tx, ctx.workspaceId, project.id, input);
@@ -822,17 +933,22 @@ export class VersionHistoryService {
       const liveFiles = await tx
         .select()
         .from(projectFiles)
-        .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, project.id)));
+        .where(
+          and(
+            eq(projectFiles.workspaceId, ctx.workspaceId),
+            eq(projectFiles.projectId, project.id),
+          ),
+        );
 
       // Refcount deltas: live replacement (-1 old, +1 target) + new restore version snapshot (+1 target).
       const deltas: BlobRefDelta[] = [];
       for (const oldFile of liveFiles) {
-        if (oldFile.blobScope === 'workspace') {
+        if (oldFile.blobScope === "workspace") {
           deltas.push({ sha256: oldFile.sha256.trim(), delta: -1 });
         }
       }
       for (const snap of snapshotFiles) {
-        if (snap.blobScope === 'workspace') {
+        if (snap.blobScope === "workspace") {
           deltas.push({
             sha256: snap.sha256.trim(),
             delta: 2,
@@ -849,7 +965,12 @@ export class VersionHistoryService {
       const now = new Date();
       await tx
         .delete(projectFiles)
-        .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, project.id)));
+        .where(
+          and(
+            eq(projectFiles.workspaceId, ctx.workspaceId),
+            eq(projectFiles.projectId, project.id),
+          ),
+        );
 
       if (snapshotFiles.length > 0) {
         await tx.insert(projectFiles).values(
@@ -862,7 +983,7 @@ export class VersionHistoryService {
               sha256: f.sha256.trim(),
               sizeBytes: Number(f.sizeBytes),
               mimeType: f.mimeType,
-              isText: f.blobScope === 'patch' || isTextProjectPath(f.path),
+              isText: f.blobScope === "patch" || isTextProjectPath(f.path),
               updatedAt: now,
             }),
           ),
@@ -871,7 +992,11 @@ export class VersionHistoryService {
 
       const { appliedFiles, fileVersions } = compareSnapshotFiles(liveFiles, snapshotFiles);
       const nextRevision = computeProjectRevision(
-        snapshotFiles.map((f) => ({ path: f.path, size: Number(f.sizeBytes), hash: f.sha256.trim() })),
+        snapshotFiles.map((f) => ({
+          path: f.path,
+          size: Number(f.sizeBytes),
+          hash: f.sha256.trim(),
+        })),
       );
       const maxVerRow = await tx
         .select({ maxVer: sql<number>`COALESCE(MAX(${projectVersions.versionNumber}), 0)` })
@@ -882,7 +1007,8 @@ export class VersionHistoryService {
             eq(projectVersions.projectId, project.id),
           ),
         );
-      const nextVersionNumber = Math.max(project.currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
+      const nextVersionNumber =
+        Math.max(project.currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
 
       const maxSeqRow = await tx
         .select({ maxSeq: sql<number>`COALESCE(MAX(${projectHistoryEntries.seq}), 0)` })
@@ -909,7 +1035,10 @@ export class VersionHistoryService {
               )
           : [];
 
-      const summary = (input.label?.trim() || `Restored v${targetVersion.versionNumber}`).slice(0, 256);
+      const summary = (input.label?.trim() || `Restored v${targetVersion.versionNumber}`).slice(
+        0,
+        256,
+      );
 
       const [newVersion] = await tx
         .insert(projectVersions)
@@ -919,7 +1048,7 @@ export class VersionHistoryService {
             projectId: project.id,
             versionNumber: nextVersionNumber,
             revision: nextRevision,
-            source: 'restore',
+            source: "restore",
             summary,
             requestId: input.requestId ?? null,
             restoredFromVersionId: targetVersion.id,
@@ -1010,16 +1139,20 @@ export class VersionHistoryService {
               scope,
               requestId: input.requestId,
               inputHash,
-              state: 'completed',
+              state: "completed",
               resourceId: newVersion.id,
               responsePayload: resultPayload as unknown as Record<string, unknown>,
               updatedAt: now,
             }),
           )
           .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+            target: [
+              idempotencyReceipts.workspaceId,
+              idempotencyReceipts.scope,
+              idempotencyReceipts.requestId,
+            ],
             set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
+              state: "completed",
               resourceId: newVersion.id,
               responsePayload: resultPayload as unknown as Record<string, unknown>,
               updatedAt: now,
@@ -1061,7 +1194,7 @@ export class VersionHistoryService {
     entryId: string,
     pinned: boolean,
   ): Promise<{ ok: true; entryId: string; pinned: boolean }> {
-    assertValidUuid(entryId, 'entryId');
+    assertValidUuid(entryId, "entryId");
 
     const head = await this.db.transaction(async (tx) => {
       const project = await loadProjectOrThrow(tx, ctx.workspaceId, projectId, {
@@ -1082,9 +1215,15 @@ export class VersionHistoryService {
         .returning({ versionId: projectHistoryEntries.versionId });
 
       if (!updated) {
-        const [existing] = await tx.select({ id: projectHistoryEntries.id }).from(projectHistoryEntries).where(entryFilter);
+        const [existing] = await tx
+          .select({ id: projectHistoryEntries.id })
+          .from(projectHistoryEntries)
+          .where(entryFilter);
         if (existing) return null;
-        throw new CloudError('NOT_FOUND', `History entry ${entryId} not found.`, { status: 404, applied: false });
+        throw new CloudError("NOT_FOUND", `History entry ${entryId} not found.`, {
+          status: 404,
+          applied: false,
+        });
       }
 
       await tx
@@ -1100,7 +1239,13 @@ export class VersionHistoryService {
       return project;
     });
     if (head) {
-      await this.publishHistoryChanged(ctx.workspaceId, projectId, head.revision.trim(), head.currentVersionId, head.currentHistorySeq);
+      await this.publishHistoryChanged(
+        ctx.workspaceId,
+        projectId,
+        head.revision.trim(),
+        head.currentVersionId,
+        head.currentHistorySeq,
+      );
     }
     return { ok: true, entryId, pinned };
   }
@@ -1116,12 +1261,21 @@ export class VersionHistoryService {
     versionId: string;
     revision: string;
     files: Record<string, string>;
-    file?: { path: string; content: string; version: string; sha256: string; blobId: string } | null;
+    file?: {
+      path: string;
+      content: string;
+      version: string;
+      sha256: string;
+      blobId: string;
+    } | null;
   }> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
 
     const targetVersion =
-      point === 'head' && project.currentVersionId
+      point === "head" && project.currentVersionId
         ? await this.resolveTargetVersion(this.db, ctx.workspaceId, project.id, {
             targetVersionId: project.currentVersionId,
           })
@@ -1143,7 +1297,10 @@ export class VersionHistoryService {
       files[row.path] = row.sha256.trim();
     }
 
-    let singleFile: { path: string; content: string; version: string; sha256: string; blobId: string } | null | undefined;
+    let singleFile:
+      | { path: string; content: string; version: string; sha256: string; blobId: string }
+      | null
+      | undefined;
     if (filePath !== undefined) {
       const safePath = normalizeSafeProjectPath(filePath);
       const match = rows.find((r) => r.path === safePath);
@@ -1152,18 +1309,29 @@ export class VersionHistoryService {
       } else {
         const blobId = match.sha256.trim();
         let sha = blobId;
-        if (match.blobScope === 'patch') {
+        if (match.blobScope === "patch") {
           // The historical blob endpoint also accepts the content digest returned by peek.
-          if (!this.storage.ensureTextCheckpoint) throw new CloudError('STORAGE_ERROR', 'Text revision store unavailable.', { status: 503 });
+          if (!this.storage.ensureTextCheckpoint)
+            throw new CloudError("STORAGE_ERROR", "Text revision store unavailable.", {
+              status: 503,
+            });
           sha = await this.storage.ensureTextCheckpoint(ctx.workspaceId, blobId);
         }
         let content = await this.hotTextCache?.getText(sha).catch(() => null);
         if (content == null) {
-          const scope = match.blobScope === 'patch' ? 'workspace' : match.blobScope;
-          const buf = await this.storage.getObjectBuffer(resolveBlobStorageKey(ctx.workspaceId, scope, sha));
-          content = buf.toString('utf8');
+          const scope = match.blobScope === "patch" ? "workspace" : match.blobScope;
+          const buf = await this.storage.getObjectBuffer(
+            resolveBlobStorageKey(ctx.workspaceId, scope, sha),
+          );
+          content = buf.toString("utf8");
         }
-        singleFile = { path: match.path, content, sha256: sha, blobId, version: formatFileVersion(match.blobScope, blobId) };
+        singleFile = {
+          path: match.path,
+          content,
+          sha256: sha,
+          blobId,
+          version: formatFileVersion(match.blobScope, blobId),
+        };
       }
     }
 
@@ -1185,13 +1353,20 @@ export class VersionHistoryService {
     projectId: string,
     sha256: string,
   ): Promise<{ buffer: Buffer; mimeType: string; blobScope: BlobScope; sha256: string }> {
-    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
     const cleanSha = sha256.trim().toLowerCase();
     if (!isSha256Hex(cleanSha)) {
-      throw new CloudError('INVALID_ARGUMENT', 'History blob identifier must be 64 hexadecimal characters.', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "History blob identifier must be 64 hexadecimal characters.",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
     const versionRefs = await this.db
@@ -1223,21 +1398,30 @@ export class VersionHistoryService {
       )[0];
 
     if (!ref && this.storage.ensureTextCheckpoint) {
-      const [alias] = await this.db.select({ mimeType: projectVersionFiles.mimeType }).from(projectTextRevisions)
-        .innerJoin(projectVersionFiles, and(
-          eq(projectVersionFiles.projectId, projectTextRevisions.projectId),
-          eq(projectVersionFiles.blobScope, 'patch'),
-          eq(projectVersionFiles.sha256, projectTextRevisions.id),
-        )).where(and(
-          eq(projectTextRevisions.workspaceId, ctx.workspaceId),
-          eq(projectTextRevisions.projectId, projectId),
-          eq(projectTextRevisions.checkpointSha, cleanSha),
-        )).limit(1);
-      if (alias) ref = { blobScope: 'workspace', mimeType: alias.mimeType };
+      const [alias] = await this.db
+        .select({ mimeType: projectVersionFiles.mimeType })
+        .from(projectTextRevisions)
+        .innerJoin(
+          projectVersionFiles,
+          and(
+            eq(projectVersionFiles.projectId, projectTextRevisions.projectId),
+            eq(projectVersionFiles.blobScope, "patch"),
+            eq(projectVersionFiles.sha256, projectTextRevisions.id),
+          ),
+        )
+        .where(
+          and(
+            eq(projectTextRevisions.workspaceId, ctx.workspaceId),
+            eq(projectTextRevisions.projectId, projectId),
+            eq(projectTextRevisions.checkpointSha, cleanSha),
+          ),
+        )
+        .limit(1);
+      if (alias) ref = { blobScope: "workspace", mimeType: alias.mimeType };
     }
 
     if (!ref) {
-      throw new CloudError('NOT_FOUND', `History blob ${cleanSha} was not found in this project.`, {
+      throw new CloudError("NOT_FOUND", `History blob ${cleanSha} was not found in this project.`, {
         status: 404,
         applied: false,
       });
@@ -1255,24 +1439,34 @@ export class VersionHistoryService {
 
   /** Mint a stateless PG-compatible history window ID for Studio edit coalescing. */
   async openWindow(ctx: AuthContext, projectId: string): Promise<{ windowId: string }> {
-    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: false, auth: ctx });
+    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: false,
+      auth: ctx,
+    });
     return { windowId: randomUUID() };
   }
 
   /** Close a history edit window (stateless no-op under PG unified ledger). */
-  async closeWindow(ctx: AuthContext, projectId: string, windowId: string): Promise<{ ok: true; windowId: string }> {
-    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+  async closeWindow(
+    ctx: AuthContext,
+    projectId: string,
+    windowId: string,
+  ): Promise<{ ok: true; windowId: string }> {
+    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
     return { ok: true, windowId };
   }
 
   private async resolveTargetVersion(
-    db: Parameters<Parameters<Database['transaction']>[0]>[0] | Database,
+    db: Parameters<Parameters<Database["transaction"]>[0]>[0] | Database,
     workspaceId: string,
     projectId: string,
     input: { targetVersionId?: string; point?: string; seq?: number },
   ): Promise<typeof projectVersions.$inferSelect> {
     if (input.targetVersionId) {
-      assertValidUuid(input.targetVersionId, 'targetVersionId');
+      assertValidUuid(input.targetVersionId, "targetVersionId");
       const rows = await db
         .select()
         .from(projectVersions)
@@ -1284,7 +1478,7 @@ export class VersionHistoryService {
           ),
         );
       if (rows[0]) return rows[0];
-      throw new CloudError('NOT_FOUND', `Version ${input.targetVersionId} not found.`, {
+      throw new CloudError("NOT_FOUND", `Version ${input.targetVersionId} not found.`, {
         status: 404,
         applied: false,
       });
@@ -1372,14 +1566,14 @@ export class VersionHistoryService {
       }
     }
 
-    throw new CloudError('NOT_FOUND', 'Requested project version or history point was not found.', {
+    throw new CloudError("NOT_FOUND", "Requested project version or history point was not found.", {
       status: 404,
       applied: false,
     });
   }
 
   private async applySnapshotToLiveFiles(
-    tx: Parameters<Parameters<Database['transaction']>[0]>[0],
+    tx: Parameters<Parameters<Database["transaction"]>[0]>[0],
     workspaceId: string,
     projectId: string,
     versionId: string,
@@ -1401,12 +1595,12 @@ export class VersionHistoryService {
 
     const deltas: BlobRefDelta[] = [];
     for (const oldFile of liveFiles) {
-      if (oldFile.blobScope === 'workspace') {
+      if (oldFile.blobScope === "workspace") {
         deltas.push({ sha256: oldFile.sha256.trim(), delta: -1 });
       }
     }
     for (const snap of snapshotFiles) {
-      if (snap.blobScope === 'workspace') {
+      if (snap.blobScope === "workspace") {
         deltas.push({
           sha256: snap.sha256.trim(),
           delta: 1,
@@ -1436,7 +1630,7 @@ export class VersionHistoryService {
             sha256: f.sha256.trim(),
             sizeBytes: Number(f.sizeBytes),
             mimeType: f.mimeType,
-            isText: f.blobScope === 'patch' || isTextProjectPath(f.path),
+            isText: f.blobScope === "patch" || isTextProjectPath(f.path),
             updatedAt: now,
           }),
         ),
@@ -1444,7 +1638,11 @@ export class VersionHistoryService {
     }
 
     const revision = computeProjectRevision(
-      snapshotFiles.map((f) => ({ path: f.path, size: Number(f.sizeBytes), hash: f.sha256.trim() })),
+      snapshotFiles.map((f) => ({
+        path: f.path,
+        size: Number(f.sizeBytes),
+        hash: f.sha256.trim(),
+      })),
     );
     return { ...compareSnapshotFiles(liveFiles, snapshotFiles), revision };
   }
@@ -1459,7 +1657,7 @@ export class VersionHistoryService {
   ): Promise<void> {
     if (!this.eventBus) return;
     const event: ProjectEvent = {
-      type: 'history-changed',
+      type: "history-changed",
       workspaceId,
       projectId,
       revision,
@@ -1486,26 +1684,26 @@ export class VersionHistoryService {
     if (appliedFiles.length > 0) {
       const impact = computePreviewImpact(appliedFiles);
       let indexHeadHash: string | undefined;
-      if (appliedFiles.includes('index.html')) {
+      if (appliedFiles.includes("index.html")) {
         try {
           const [indexRow] = await this.db
             .select({ blobScope: projectFiles.blobScope, sha256: projectFiles.sha256 })
             .from(projectFiles)
-            .where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, 'index.html')))
+            .where(and(eq(projectFiles.projectId, projectId), eq(projectFiles.path, "index.html")))
             .limit(1);
           if (!indexRow) {
-            indexHeadHash = hashIndexHeadMarkup('');
+            indexHeadHash = hashIndexHeadMarkup("");
           } else {
             const rawId = indexRow.sha256.trim();
             let content =
-              indexRow.blobScope !== 'patch'
+              indexRow.blobScope !== "patch"
                 ? await this.hotTextCache?.getText(rawId).catch(() => null)
                 : null;
             if (content == null) {
               const buf = await this.storage.getObjectBuffer(
                 resolveBlobStorageKey(workspaceId, indexRow.blobScope, rawId),
               );
-              content = buf.toString('utf8');
+              content = buf.toString("utf8");
             }
             indexHeadHash = hashIndexHeadMarkup(content);
           }
@@ -1514,7 +1712,7 @@ export class VersionHistoryService {
         }
       }
       const fileEvent: ProjectEvent = {
-        type: 'file-change',
+        type: "file-change",
         workspaceId,
         projectId,
         revision,
@@ -1529,15 +1727,22 @@ export class VersionHistoryService {
       };
       await this.eventBus.publish(channel, fileEvent).catch(() => {});
     }
-    await this.publishHistoryChanged(workspaceId, projectId, revision, versionId, historySeq, writeToken);
+    await this.publishHistoryChanged(
+      workspaceId,
+      projectId,
+      revision,
+      versionId,
+      historySeq,
+      writeToken,
+    );
   }
 }
 
 type SnapshotFile = { path: string; sha256: string; blobScope: BlobScope };
 
 function compareSnapshotFiles(before: readonly SnapshotFile[], after: readonly SnapshotFile[]) {
-  const beforeMap = new Map(before.map(f => [f.path, f]));
-  const afterMap = new Map(after.map(f => [f.path, f]));
+  const beforeMap = new Map(before.map((f) => [f.path, f]));
+  const afterMap = new Map(after.map((f) => [f.path, f]));
   const appliedFiles: string[] = [];
   for (const filePath of new Set([...beforeMap.keys(), ...afterMap.keys()])) {
     const oldFile = beforeMap.get(filePath);
@@ -1547,7 +1752,7 @@ function compareSnapshotFiles(before: readonly SnapshotFile[], after: readonly S
     }
   }
   appliedFiles.sort((a, b) => a.localeCompare(b));
-  const fileVersions = htmlFileVersions(appliedFiles, path => {
+  const fileVersions = htmlFileVersions(appliedFiles, (path) => {
     const file = afterMap.get(path);
     return file ? formatFileVersion(file.blobScope, file.sha256.trim()) : null;
   });

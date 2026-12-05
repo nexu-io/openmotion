@@ -11,34 +11,31 @@
  * Electron desktop thin shell.
  */
 
-import os from 'node:os';
-import path, { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import os from "node:os";
+import path, { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   DEFAULT_STUDIO_URLS,
   DESKTOP_DATA_LAYOUT_VERSION,
-} from '../shared/desktop-builtin-rules.ts';
-import {
-  HOST_CONTRACT_VERSION,
-  hostErr,
-} from '../shared/desktop-contract.ts';
-import { runConnectCli } from '../packages/connect-script/index.ts';
-import { createLocalAtomsRuntime } from '../packages/local-atoms/index.ts';
-import { SignedConfigManager } from '../packages/signed-config/index.ts';
+} from "../shared/desktop-builtin-rules.ts";
+import { HOST_CONTRACT_VERSION, hostErr } from "../shared/desktop-contract.ts";
+import { runConnectCli } from "../packages/connect-script/index.ts";
+import { createLocalAtomsRuntime } from "../packages/local-atoms/index.ts";
+import { SignedConfigManager } from "../packages/signed-config/index.ts";
 
-const CONNECT_SCRIPT_VERSION = '0.2.1';
+const CONNECT_SCRIPT_VERSION = "0.2.1";
 
 function resolveConnectDataDir() {
   const override = process.env.OPENMOTION_CONNECT_DATA_DIR?.trim();
   if (override) return override;
-  return path.join(os.homedir(), '.openmotion', 'connect-script');
+  return path.join(os.homedir(), ".openmotion", "connect-script");
 }
 
 function normalizeHostPlatform(platform) {
-  if (platform === 'darwin' || platform === 'win32' || platform === 'linux') {
+  if (platform === "darwin" || platform === "win32" || platform === "linux") {
     return platform;
   }
-  return 'linux';
+  return "linux";
 }
 
 /**
@@ -46,7 +43,7 @@ function normalizeHostPlatform(platform) {
  * and `createLocalAtomsRuntime` (K7).
  */
 export async function resolveConnectBridge(options) {
-  const channel = options?.channel ?? 'stable';
+  const channel = options?.channel ?? "stable";
   const allowLocalDevLoopback = Boolean(options?.allowLocalDevLoopback);
   const dataDir = options?.dataDir ?? resolveConnectDataDir();
 
@@ -68,7 +65,7 @@ export async function resolveConnectBridge(options) {
       options?.studioUrl ??
       signedConfig.getActiveConfig().studioUrl ??
       DEFAULT_STUDIO_URLS[channel];
-    return `${studioUrl.replace(/\/+$/, '')}/mcp`;
+    return `${studioUrl.replace(/\/+$/, "")}/mcp`;
   };
 
   const atomsRuntime = createLocalAtomsRuntime({
@@ -81,8 +78,8 @@ export async function resolveConnectBridge(options) {
     getExpectedMcpUrl: resolveExpectedMcpUrl,
     shellVersion: CONNECT_SCRIPT_VERSION,
     getSignedConfig: () => signedConfig.getActiveConfig(),
-    confirmCallback: async request => {
-      if (typeof options?.confirm === 'function') {
+    confirmCallback: async (request) => {
+      if (typeof options?.confirm === "function") {
         return await options.confirm(request);
       }
       return false;
@@ -95,7 +92,7 @@ export async function resolveConnectBridge(options) {
   return {
     async info() {
       return {
-        hostKind: 'connect-script',
+        hostKind: "connect-script",
         shellVersion: CONNECT_SCRIPT_VERSION,
         contractVersion: HOST_CONTRACT_VERSION,
         platform: normalizeHostPlatform(process.platform),
@@ -110,24 +107,24 @@ export async function resolveConnectBridge(options) {
     async capabilities() {
       return [
         {
-          name: 'signedConfig',
-          version: '1.0.0',
-          status: 'available',
-          methods: ['getStatus', 'refresh'],
+          name: "signedConfig",
+          version: "1.0.0",
+          status: "available",
+          methods: ["getStatus", "refresh"],
         },
         ...atomsRuntime.descriptors(),
       ];
     },
     async invoke(capability, method, params) {
-      if (capability === 'signedConfig') {
-        if (method === 'getStatus') {
+      if (capability === "signedConfig") {
+        if (method === "getStatus") {
           return { ok: true, data: signedConfig.getStatus() };
         }
-        if (method === 'refresh') {
+        if (method === "refresh") {
           const result = await signedConfig.fetchAndApply();
           return { ok: true, data: result };
         }
-        return hostErr('UNSUPPORTED', `Unknown method "${method}" for signedConfig`);
+        return hostErr("UNSUPPORTED", `Unknown method "${method}" for signedConfig`);
       }
       return await atomsRuntime.invoke(capability, method, params);
     },
@@ -144,9 +141,6 @@ async function main() {
   process.exitCode = exitCode;
 }
 
-if (
-  process.argv[1] &&
-  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
-) {
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   await main();
 }

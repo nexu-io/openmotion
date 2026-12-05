@@ -1,4 +1,4 @@
-import gamePreviewUrls from './gamePreviewUrls.json';
+import gamePreviewUrls from "./gamePreviewUrls.json";
 
 // Generated from OpenGame repository-media.json (library/game-previews/*.mp4).
 // These clips stay on the OpenGame release CDN; no media bytes are bundled.

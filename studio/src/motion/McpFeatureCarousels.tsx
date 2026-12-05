@@ -1,10 +1,16 @@
-import { Button } from 'open-design-ui/button';
-import { useEffect, useRef, useState } from 'react';
-import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { McpCopyFallback } from './McpCopyFallback';
-import { formatMcpAgentPrompt, localizedMcpExample, mcpShowcaseModules, type McpShowcaseModule, type McpShowcaseSlide } from './mcpShowcaseData';
+import { Button } from "open-design-ui/button";
+import { useEffect, useRef, useState } from "react";
+import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from "../components/ui/Tabs";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { McpCopyFallback } from "./McpCopyFallback";
+import {
+  formatMcpAgentPrompt,
+  localizedMcpExample,
+  mcpShowcaseModules,
+  type McpShowcaseModule,
+  type McpShowcaseSlide,
+} from "./mcpShowcaseData";
 
 function FeatureModuleCarousel({
   module,
@@ -32,7 +38,9 @@ function FeatureModuleCarousel({
   const prevSlide = slides[(index - 1 + total) % total];
   const nextSlide = slides[(index + 1) % total];
   const currentText = localizedMcpExample(current.content, t);
-  const reducedMotion = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
   const playVideo = enabled && !reducedMotion && Boolean(current.video) && !videoErrors[current.id];
 
   useEffect(() => {
@@ -40,7 +48,7 @@ function FeatureModuleCarousel({
     let intervalId = 0;
     const delayId = window.setTimeout(() => {
       intervalId = window.setInterval(() => {
-        if (!document.hidden) setIndex(prev => (prev + 1) % total);
+        if (!document.hidden) setIndex((prev) => (prev + 1) % total);
       }, 6000);
     }, moduleIndex * 1800);
     return () => {
@@ -61,7 +69,7 @@ function FeatureModuleCarousel({
     setIndex(next);
   }
 
-  const step = (delta: number) => selectSlide(prev => (prev + delta + total) % total);
+  const step = (delta: number) => selectSlide((prev) => (prev + delta + total) % total);
 
   async function handleCopy() {
     const attempt = ++latestCopy.current;
@@ -75,23 +83,25 @@ function FeatureModuleCarousel({
   return (
     <Tabs
       value={current.id}
-      onValueChange={value => {
-        const next = slides.findIndex(slide => slide.id === value);
+      onValueChange={(value) => {
+        const next = slides.findIndex((slide) => slide.id === value);
         if (next >= 0) selectSlide(next);
       }}
       className="om-mcp-carousel-module"
       id={module.id}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onFocus={event => setKeyboardFocus(event.target.matches(':focus-visible'))}
-      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false); }}
+      onFocus={(event) => setKeyboardFocus(event.target.matches(":focus-visible"))}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false);
+      }}
     >
       <div className="om-mcp-carousel-head" id={module.anchorId}>
         <h2>{moduleTitle}</h2>
       </div>
 
       <TabsList className="om-mcp-carousel-tabs bg-transparent p-0" aria-label={moduleTitle}>
-        {slides.map(slide => (
+        {slides.map((slide) => (
           <Tab key={slide.id} value={slide.id} className="om-mcp-carousel-tab">
             <span>{t(slide.content.tabLabel)}</span>
           </Tab>
@@ -103,7 +113,7 @@ function FeatureModuleCarousel({
         <Button
           variant="plain"
           className="om-mcp-carousel-peek om-mcp-carousel-peek-prev"
-          aria-label={t('Previous showcase')}
+          aria-label={t("Previous showcase")}
           onClick={() => step(-1)}
         >
           <img key={prevSlide.id} src={prevSlide.image} alt="" decoding="async" />
@@ -113,7 +123,7 @@ function FeatureModuleCarousel({
           <Button
             variant="plain"
             className="om-mcp-carousel-nav om-mcp-carousel-nav-prev"
-            aria-label={t('Previous showcase')}
+            aria-label={t("Previous showcase")}
             onClick={() => step(-1)}
           >
             <RemixIcon name="arrow-left-line" size={18} />
@@ -132,10 +142,15 @@ function FeatureModuleCarousel({
                 loop
                 playsInline
                 preload="metadata"
-                onError={() => setVideoErrors(prev => ({ ...prev, [current.id]: true }))}
+                onError={() => setVideoErrors((prev) => ({ ...prev, [current.id]: true }))}
               />
             ) : (
-              <img className="om-mcp-carousel-img" src={current.image} alt={currentText.title} decoding="async" />
+              <img
+                className="om-mcp-carousel-img"
+                src={current.image}
+                alt={currentText.title}
+                decoding="async"
+              />
             )}
             <div className="om-mcp-carousel-content">
               <div className="om-mcp-carousel-top">
@@ -155,11 +170,11 @@ function FeatureModuleCarousel({
                     onClick={() => void handleCopy()}
                   >
                     <RemixIcon name="file-copy-line" size={15} />
-                    <span>{t(copiedId === current.id ? 'Copied' : 'Copy instruction')}</span>
+                    <span>{t(copiedId === current.id ? "Copied" : "Copy instruction")}</span>
                   </Button>
                 </div>
                 <div className="om-mcp-model-pills">
-                  {module.models.map(model => (
+                  {module.models.map((model) => (
                     <span key={model.label} className="om-mcp-model-pill">
                       <img src={model.icon} alt="" aria-hidden="true" />
                       <span>{model.label}</span>
@@ -173,7 +188,7 @@ function FeatureModuleCarousel({
           <Button
             variant="plain"
             className="om-mcp-carousel-nav om-mcp-carousel-nav-next"
-            aria-label={t('Next showcase')}
+            aria-label={t("Next showcase")}
             onClick={() => step(1)}
           >
             <RemixIcon name="arrow-right-line" size={18} />
@@ -183,20 +198,24 @@ function FeatureModuleCarousel({
         <Button
           variant="plain"
           className="om-mcp-carousel-peek om-mcp-carousel-peek-next"
-          aria-label={t('Next showcase')}
+          aria-label={t("Next showcase")}
           onClick={() => step(1)}
         >
           <img key={nextSlide.id} src={nextSlide.image} alt="" decoding="async" />
         </Button>
       </TabPanel>
-      {manualCopy && <div className="om-mcp-carousel-copy-fallback"><McpCopyFallback instruction={manualCopy} /></div>}
+      {manualCopy && (
+        <div className="om-mcp-carousel-copy-fallback">
+          <McpCopyFallback instruction={manualCopy} />
+        </div>
+      )}
     </Tabs>
   );
 }
 
-const modulesWithoutBrandKits = mcpShowcaseModules.map(module => ({
+const modulesWithoutBrandKits = mcpShowcaseModules.map((module) => ({
   ...module,
-  slides: module.slides.filter(slide => slide.target.kind !== 'brand-kit'),
+  slides: module.slides.filter((slide) => slide.target.kind !== "brand-kit"),
 }));
 
 export function McpFeatureCarousels({
@@ -210,7 +229,7 @@ export function McpFeatureCarousels({
 }) {
   const { t } = useI18n();
   return (
-    <section className="om-mcp-section" id="showcase" aria-label={t('Featured MCP capabilities')}>
+    <section className="om-mcp-section" id="showcase" aria-label={t("Featured MCP capabilities")}>
       <div className="om-mcp-carousel-modules">
         {(brandKitEnabled ? mcpShowcaseModules : modulesWithoutBrandKits).map((module, idx) => (
           <FeatureModuleCarousel

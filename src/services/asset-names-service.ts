@@ -1,9 +1,9 @@
-import { and, eq } from 'drizzle-orm';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { Database } from '../db/client.ts';
-import { asUpdate } from '../db/helpers.ts';
-import { projects } from '../db/schema/projects.ts';
+import { and, eq } from "drizzle-orm";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { Database } from "../db/client.ts";
+import { asUpdate } from "../db/helpers.ts";
+import { projects } from "../db/schema/projects.ts";
 import {
   FONT_EXT,
   allocateProjectAssetNames,
@@ -12,19 +12,19 @@ import {
   validateAssetDisplayName,
   type AssetNameAllocations,
   type ProjectAssetName,
-} from '../../shared/asset-names.ts';
+} from "../../shared/asset-names.ts";
 import {
   loadProjectOrThrow,
   normalizeSafeProjectPath,
   type ProjectFilesService,
-} from './project-files-service.ts';
+} from "./project-files-service.ts";
 
-export type FontMetadataEntry = NonNullable<ProjectAssetName['font']> & { path: string };
+export type FontMetadataEntry = NonNullable<ProjectAssetName["font"]> & { path: string };
 
 export interface AssetNamesServiceDeps {
   readonly db: Database;
   readonly files: ProjectFilesService;
-  readonly inspectFontBuffer?: (buffer: Buffer) => NonNullable<ProjectAssetName['font']> | null;
+  readonly inspectFontBuffer?: (buffer: Buffer) => NonNullable<ProjectAssetName["font"]> | null;
 }
 
 export interface ProjectAssetNamesResult {
@@ -43,7 +43,7 @@ function parseMotionAssets(raw: string | null): MotionAssetsManifest {
   if (!raw) return { assets: [] };
   try {
     const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       const obj = parsed as MotionAssetsManifest;
       return {
         ...obj,
@@ -60,7 +60,7 @@ function parseProjectLanguage(raw: string | null): string | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { namingLanguage?: unknown };
-    if (typeof parsed.namingLanguage === 'string' && parsed.namingLanguage.trim()) {
+    if (typeof parsed.namingLanguage === "string" && parsed.namingLanguage.trim()) {
       return namingLanguage(parsed.namingLanguage.trim());
     }
   } catch {
@@ -69,17 +69,19 @@ function parseProjectLanguage(raw: string | null): string | null {
   return null;
 }
 
-function readStoredAllocations(raw: Record<string, unknown> | null | undefined): AssetNameAllocations {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+function readStoredAllocations(
+  raw: Record<string, unknown> | null | undefined,
+): AssetNameAllocations {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const result: AssetNameAllocations = {};
   for (const [key, value] of Object.entries(raw)) {
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
       const item = value as { basis?: unknown; name?: unknown; sequence?: unknown };
-      if (typeof item.basis === 'string' && typeof item.name === 'string') {
+      if (typeof item.basis === "string" && typeof item.name === "string") {
         result[key] = {
           basis: item.basis,
           name: item.name,
-          ...(typeof item.sequence === 'number' ? { sequence: item.sequence } : {}),
+          ...(typeof item.sequence === "number" ? { sequence: item.sequence } : {}),
         };
       }
     }
@@ -90,7 +92,9 @@ function readStoredAllocations(raw: Record<string, unknown> | null | undefined):
 export class AssetNamesService {
   private readonly db: Database;
   private readonly files: ProjectFilesService;
-  private readonly inspectFontBuffer?: (buffer: Buffer) => NonNullable<ProjectAssetName['font']> | null;
+  private readonly inspectFontBuffer?: (
+    buffer: Buffer,
+  ) => NonNullable<ProjectAssetName["font"]> | null;
 
   constructor(deps: AssetNamesServiceDeps) {
     this.db = deps.db;
@@ -111,25 +115,30 @@ export class AssetNamesService {
       fallbackLanguage?: string;
     } = {},
   ): Promise<ProjectAssetNamesResult> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
 
     const allFiles = options.paths
       ? [...options.paths]
       : (await this.files.listFiles(ctx, projectId, { allowTrashed: true })).map((f) => f.path);
 
-    const motionAssetsText = (await this.files.readTextFile(ctx, projectId, 'motion-assets.json'))?.content ?? null;
-    const motionProjectText = (await this.files.readTextFile(ctx, projectId, 'motion-project.json'))?.content ?? null;
+    const motionAssetsText =
+      (await this.files.readTextFile(ctx, projectId, "motion-assets.json"))?.content ?? null;
+    const motionProjectText =
+      (await this.files.readTextFile(ctx, projectId, "motion-project.json"))?.content ?? null;
 
     const manifest = parseMotionAssets(motionAssetsText);
-    const records: ProjectAssetName[] = (manifest.assets ?? []).filter(
-      (item) => Boolean(item && typeof item.path === 'string'),
+    const records: ProjectAssetName[] = (manifest.assets ?? []).filter((item) =>
+      Boolean(item && typeof item.path === "string"),
     );
 
     const language =
       project.namingLanguage?.trim() ||
       parseProjectLanguage(motionProjectText) ||
       options.fallbackLanguage ||
-      'en';
+      "en";
 
     let fonts: FontMetadataEntry[] = options.fonts ? [...options.fonts] : [];
     if (!options.fonts && this.inspectFontBuffer) {
@@ -148,7 +157,13 @@ export class AssetNamesService {
     }
 
     const previous = readStoredAllocations(project.assetNameAllocations);
-    const { names, allocations } = allocateProjectAssetNames(allFiles, records, language, fonts, previous);
+    const { names, allocations } = allocateProjectAssetNames(
+      allFiles,
+      records,
+      language,
+      fonts,
+      previous,
+    );
 
     const prevJson = JSON.stringify(previous);
     const nextJson = JSON.stringify(allocations);
@@ -182,7 +197,7 @@ export class AssetNamesService {
       assetNames?: ReadonlyArray<{
         path: string;
         name: string;
-        nameSource?: 'user' | 'agent' | 'source';
+        nameSource?: "user" | "agent" | "source";
       }>;
       namingLanguage?: string;
       expectedRevision?: string;
@@ -190,7 +205,10 @@ export class AssetNamesService {
       writeToken?: string | null;
     },
   ): Promise<ProjectAssetNamesResult & { revision: string; versionId: string | null }> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: false, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: false,
+      auth: ctx,
+    });
 
     let validatedLanguage: string | undefined;
     if (input.namingLanguage !== undefined) {
@@ -198,8 +216,8 @@ export class AssetNamesService {
         validatedLanguage = namingLanguage(input.namingLanguage);
       } catch (error) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
-          error instanceof Error ? error.message : 'Invalid namingLanguage.',
+          "INVALID_ARGUMENT",
+          error instanceof Error ? error.message : "Invalid namingLanguage.",
           { status: 400, applied: false },
         );
       }
@@ -208,33 +226,38 @@ export class AssetNamesService {
     const updates = (input.assetNames ?? []).map((entry) => {
       const safePath = normalizeSafeProjectPath(entry.path);
       if (projectAssetKind(safePath) < 0) {
-        throw new CloudError('INVALID_ARGUMENT', `Path "${safePath}" is not a project media or font asset.`, {
-          status: 400,
-          applied: false,
-        });
+        throw new CloudError(
+          "INVALID_ARGUMENT",
+          `Path "${safePath}" is not a project media or font asset.`,
+          {
+            status: 400,
+            applied: false,
+          },
+        );
       }
       let cleanName: string;
       try {
         cleanName = validateAssetDisplayName(entry.name);
       } catch (error) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
-          error instanceof Error ? error.message : 'Invalid asset display name.',
+          "INVALID_ARGUMENT",
+          error instanceof Error ? error.message : "Invalid asset display name.",
           { status: 400, applied: false },
         );
       }
       return {
         path: safePath,
         name: cleanName,
-        nameSource: entry.nameSource ?? ('user' as const),
+        nameSource: entry.nameSource ?? ("user" as const),
       };
     });
 
-    const motionAssetsRaw = (await this.files.readTextFile(ctx, projectId, 'motion-assets.json'))?.content ?? null;
+    const motionAssetsRaw =
+      (await this.files.readTextFile(ctx, projectId, "motion-assets.json"))?.content ?? null;
     const manifest = parseMotionAssets(motionAssetsRaw);
     const byPath = new Map<string, ProjectAssetName & Record<string, unknown>>();
     for (const item of manifest.assets ?? []) {
-      if (item && typeof item.path === 'string') {
+      if (item && typeof item.path === "string") {
         byPath.set(item.path, { ...item });
       }
     }
@@ -254,22 +277,23 @@ export class AssetNamesService {
       assets: [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path)),
     };
 
-    const ops: Array<{ op: 'upsert_text'; path: string; content: string; mimeType: string }> = [
+    const ops: Array<{ op: "upsert_text"; path: string; content: string; mimeType: string }> = [
       {
-        op: 'upsert_text',
-        path: 'motion-assets.json',
-        content: JSON.stringify(nextManifest, null, 2) + '\n',
-        mimeType: 'application/json; charset=utf-8',
+        op: "upsert_text",
+        path: "motion-assets.json",
+        content: JSON.stringify(nextManifest, null, 2) + "\n",
+        mimeType: "application/json; charset=utf-8",
       },
     ];
 
     if (validatedLanguage !== undefined) {
-      const motionProjectRaw = (await this.files.readTextFile(ctx, projectId, 'motion-project.json'))?.content ?? null;
+      const motionProjectRaw =
+        (await this.files.readTextFile(ctx, projectId, "motion-project.json"))?.content ?? null;
       let motionProject: Record<string, unknown> = {};
       if (motionProjectRaw) {
         try {
           const parsed = JSON.parse(motionProjectRaw);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             motionProject = parsed as Record<string, unknown>;
           }
         } catch {
@@ -278,10 +302,10 @@ export class AssetNamesService {
       }
       motionProject.namingLanguage = validatedLanguage;
       ops.push({
-        op: 'upsert_text',
-        path: 'motion-project.json',
-        content: JSON.stringify(motionProject, null, 2) + '\n',
-        mimeType: 'application/json; charset=utf-8',
+        op: "upsert_text",
+        path: "motion-project.json",
+        content: JSON.stringify(motionProject, null, 2) + "\n",
+        mimeType: "application/json; charset=utf-8",
       });
     }
 
@@ -290,11 +314,12 @@ export class AssetNamesService {
       ops,
       expectedRevision: input.expectedRevision,
       requestId: input.requestId,
-      idempotencyScope: 'project:asset-names',
-      source: 'studio',
-      summary: 'Updated asset display names',
+      idempotencyScope: "project:asset-names",
+      source: "studio",
+      summary: "Updated asset display names",
       writeToken: input.writeToken,
-      projectUpdates: validatedLanguage !== undefined ? { namingLanguage: validatedLanguage } : undefined,
+      projectUpdates:
+        validatedLanguage !== undefined ? { namingLanguage: validatedLanguage } : undefined,
     });
 
     const refreshed = await this.readAssetNames(ctx, projectId);
@@ -315,7 +340,10 @@ export class AssetNamesService {
   ): Promise<void> {
     if (deletedPaths.length === 0) return;
     const deletedSet = new Set(deletedPaths.map((p) => normalizeSafeProjectPath(p)));
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
 
     const previous = readStoredAllocations(project.assetNameAllocations);
     let allocationsChanged = false;
@@ -339,7 +367,8 @@ export class AssetNamesService {
         .where(and(eq(projects.id, project.id), eq(projects.workspaceId, ctx.workspaceId)));
     }
 
-    const motionAssetsRaw = (await this.files.readTextFile(ctx, projectId, 'motion-assets.json'))?.content ?? null;
+    const motionAssetsRaw =
+      (await this.files.readTextFile(ctx, projectId, "motion-assets.json"))?.content ?? null;
     if (!motionAssetsRaw) return;
     const manifest = parseMotionAssets(motionAssetsRaw);
     const filtered = (manifest.assets ?? []).filter((item) => !deletedSet.has(item.path));
@@ -348,14 +377,14 @@ export class AssetNamesService {
         projectId: project.id,
         ops: [
           {
-            op: 'upsert_text',
-            path: 'motion-assets.json',
-            content: JSON.stringify({ ...manifest, assets: filtered }, null, 2) + '\n',
-            mimeType: 'application/json; charset=utf-8',
+            op: "upsert_text",
+            path: "motion-assets.json",
+            content: JSON.stringify({ ...manifest, assets: filtered }, null, 2) + "\n",
+            mimeType: "application/json; charset=utf-8",
           },
         ],
         skipVersion: true,
-        summary: 'Cleaned deleted asset metadata',
+        summary: "Cleaned deleted asset metadata",
       });
     }
   }

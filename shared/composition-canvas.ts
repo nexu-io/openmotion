@@ -1,1 +1,1 @@
-export * from '../packages/edit-core/composition-canvas.ts';
+export * from "../packages/edit-core/composition-canvas.ts";

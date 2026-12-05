@@ -251,7 +251,12 @@ function replaceTagAtMatch(html: string, match: TagMatch, newTag: string): strin
   return `${html.slice(0, match.start)}${newTag}${html.slice(match.end)}`;
 }
 
-function findTagByAttribute(html: string, name: string, value?: string, selectorIndex = 0): TagMatch | null {
+function findTagByAttribute(
+  html: string,
+  name: string,
+  value?: string,
+  selectorIndex = 0,
+): TagMatch | null {
   let index = 0;
   const found = scanHtmlOpeningTags(html).find((tag) => {
     const attr = tag.attributes.find((attr) => attr.name === name);
@@ -266,16 +271,27 @@ function findTagByAttribute(html: string, name: string, value?: string, selector
 
 /** Return the exact opening tag only when this ID is authored once in the file. */
 export function uniqueAuthoredHfTag(html: string, hfId: string): TagMatch | undefined {
-  const matches = scanHtmlOpeningTags(html).filter(tag => tag.closed && tag.attributes.some(
-    attr => attr.name === "data-hf-id" && attr.kind === "value" && decodeAuthoredAttribute(attr.value) === hfId,
-  ));
+  const matches = scanHtmlOpeningTags(html).filter(
+    (tag) =>
+      tag.closed &&
+      tag.attributes.some(
+        (attr) =>
+          attr.name === "data-hf-id" &&
+          attr.kind === "value" &&
+          decodeAuthoredAttribute(attr.value) === hfId,
+      ),
+  );
   if (matches.length !== 1) return undefined;
-  const {start, bodyEnd: end} = matches[0]!;
+  const { start, bodyEnd: end } = matches[0]!;
   return { start, end, tag: html.slice(start, end) };
 }
 
 export function replaceTagStyle(html: string, match: TagMatch, style: string): string {
-  return replaceTagAtMatch(html, match, patchTagAttribute(match.tag, "style", { kind: "value", value: style }));
+  return replaceTagAtMatch(
+    html,
+    match,
+    patchTagAttribute(match.tag, "style", { kind: "value", value: style }),
+  );
 }
 
 function findTagByClass(html: string, target: PatchTarget): TagMatch | null {
@@ -295,7 +311,8 @@ function findTagByClass(html: string, target: PatchTarget): TagMatch | null {
 }
 
 // Studio emits a single class or a simple attribute selector for elements without an id.
-const SIMPLE_ATTRIBUTE_SELECTOR = /^\[\s*([\w:.-]+)\s*(?:=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s\]"']+))\s*)?\]$/;
+const SIMPLE_ATTRIBUTE_SELECTOR =
+  /^\[\s*([\w:.-]+)\s*(?:=\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^\s\]"']+))\s*)?\]$/;
 const CSS_ESCAPE = /\\(?:([\da-fA-F]{1,6})\s?|(.))/g;
 
 function decodeCssEscape(_escape: string, hex: string | undefined, literal: string): string {
@@ -322,7 +339,12 @@ export function findTagByTarget(html: string, target: PatchTarget): TagMatch | n
   const attribute = target.selector.match(SIMPLE_ATTRIBUTE_SELECTOR);
   if (attribute) {
     const value = attribute[2] ?? attribute[3] ?? attribute[4];
-    return findTagByAttribute(html, attribute[1]!.toLowerCase(), value?.replace(CSS_ESCAPE, decodeCssEscape), target.selectorIndex);
+    return findTagByAttribute(
+      html,
+      attribute[1]!.toLowerCase(),
+      value?.replace(CSS_ESCAPE, decodeCssEscape),
+      target.selectorIndex,
+    );
   }
 
   return findTagByClass(html, target);
@@ -378,7 +400,11 @@ function patchTextContent(html: string, elementId: string, value: string): strin
   return patchTextContentByTarget(html, { id: elementId }, value);
 }
 
-export function findMatchingClosingTagIndex(html: string, tagName: string, contentStart: number): number {
+export function findMatchingClosingTagIndex(
+  html: string,
+  tagName: string,
+  contentStart: number,
+): number {
   const tagPattern = new RegExp(`</?${escapeRegex(tagName)}\\b[^>]*>`, "gi");
   tagPattern.lastIndex = contentStart;
   let depth = 1;

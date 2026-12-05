@@ -62,10 +62,15 @@ function isTypeOnlyExport(node: ts.ExportDeclaration): boolean {
 }
 
 function collectRuntimeSpecifiers(sourceText: string, fileName: string): string[] {
-  const scriptKind = fileName.endsWith(".tsx") || fileName.endsWith(".jsx")
-    ? ts.ScriptKind.TSX
-    : ts.ScriptKind.TS;
-  const sourceFile = ts.createSourceFile(fileName, sourceText, ts.ScriptTarget.Latest, false, scriptKind);
+  const scriptKind =
+    fileName.endsWith(".tsx") || fileName.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const sourceFile = ts.createSourceFile(
+    fileName,
+    sourceText,
+    ts.ScriptTarget.Latest,
+    false,
+    scriptKind,
+  );
   const specifiers: string[] = [];
 
   for (const statement of sourceFile.statements) {
@@ -118,7 +123,12 @@ function collectStaticImportGraph(entryFile: string): {
 describe("Studio entry shell dependency boundary", () => {
   it("keeps early Explore discovery independent of React, the page and the routing catalog", () => {
     const graph = collectStaticImportGraph(path.resolve(studioSrcDir, "startStudio.ts"));
-    for (const file of ["main.tsx", "motion/ExploreStudios.tsx", "router/lazyPages.ts", "../../shared/studio-catalog.ts"]) {
+    for (const file of [
+      "main.tsx",
+      "motion/ExploreStudios.tsx",
+      "router/lazyPages.ts",
+      "../../shared/studio-catalog.ts",
+    ]) {
       expect(graph.files.has(path.resolve(studioSrcDir, file)), file).toBe(false);
     }
     expect(graph.externals.has("react")).toBe(false);
@@ -147,8 +157,13 @@ describe("Studio entry shell dependency boundary", () => {
     for (const pkg of forbiddenExternals) {
       expect(graph.externals.has(pkg), `main.tsx must not statically import ${pkg}`).toBe(false);
     }
-    const hyperframesImports = [...graph.externals].filter((pkg) => pkg.startsWith("@hyperframes/"));
-    expect(hyperframesImports, `main.tsx must not statically import @hyperframes/* runtime packages`).toEqual([]);
+    const hyperframesImports = [...graph.externals].filter((pkg) =>
+      pkg.startsWith("@hyperframes/"),
+    );
+    expect(
+      hyperframesImports,
+      `main.tsx must not statically import @hyperframes/* runtime packages`,
+    ).toEqual([]);
 
     const forbiddenEditorModules = [
       "motion/MotionStudioHost.tsx",
@@ -202,14 +217,21 @@ describe("Studio entry shell dependency boundary", () => {
   it("keeps ExploreStudios decoupled from heavy ModelHub showcase catalogs", () => {
     const explore = path.resolve(studioSrcDir, "motion/ExploreStudios.tsx");
     const graph = collectStaticImportGraph(explore);
-    expect(graph.files.has(path.resolve(studioSrcDir, "motion/ExploreBlackFridayHero.tsx"))).toBe(true);
-    expect(graph.files.has(path.resolve(studioSrcDir, "motion/ExploreBlackFridaySpotlight.tsx"))).toBe(true);
+    expect(graph.files.has(path.resolve(studioSrcDir, "motion/ExploreBlackFridayHero.tsx"))).toBe(
+      true,
+    );
+    expect(
+      graph.files.has(path.resolve(studioSrcDir, "motion/ExploreBlackFridaySpotlight.tsx")),
+    ).toBe(true);
     for (const heavyModule of [
       "motion/modelHubs.ts",
       "motion/gemini4Videos.ts",
       "motion/model-hubs/curatedCases.ts",
     ]) {
-      expect(graph.files.has(path.resolve(studioSrcDir, heavyModule)), `ExploreStudios must not statically import ${heavyModule}`).toBe(false);
+      expect(
+        graph.files.has(path.resolve(studioSrcDir, heavyModule)),
+        `ExploreStudios must not statically import ${heavyModule}`,
+      ).toBe(false);
     }
   });
 
@@ -229,9 +251,9 @@ describe("Studio entry shell dependency boundary", () => {
       "./utils/regex.js",
     ]);
 
-    expect(
-      resolveRelativeModule(path.resolve(studioSrcDir, "main.tsx"), "./utils/regex.js"),
-    ).toBe(path.resolve(studioSrcDir, "utils/regex.ts"));
+    expect(resolveRelativeModule(path.resolve(studioSrcDir, "main.tsx"), "./utils/regex.js")).toBe(
+      path.resolve(studioSrcDir, "utils/regex.ts"),
+    );
     expect(
       resolveRelativeModule(
         path.resolve(studioSrcDir, "components/editor/PropertyPanelFlat.tsx"),
@@ -257,30 +279,46 @@ describe("workspace route registry", () => {
 
   it("resolves active routes, tracking pages, and arrival views consistently", () => {
     const explore = readWorkspacePage("");
-    expect(resolveActiveWorkspaceRoute(explore, { templatesPage: false, standaloneMcp: false }).id).toBe("explore");
-    expect(resolveNavTrackingPage(explore, { templatesPage: false, standaloneMcp: false })).toBe("explore");
+    expect(
+      resolveActiveWorkspaceRoute(explore, { templatesPage: false, standaloneMcp: false }).id,
+    ).toBe("explore");
+    expect(resolveNavTrackingPage(explore, { templatesPage: false, standaloneMcp: false })).toBe(
+      "explore",
+    );
     expect(resolveRouteArrival(explore, false)).toBe("explore");
     expect(isWorkspacePageOpen(explore, false)).toBe(true);
 
     const cinemaScene = readWorkspacePage("?page=cinema&scene=text-to-video");
-    expect(resolveActiveWorkspaceRoute(cinemaScene, { templatesPage: false, standaloneMcp: false }).id).toBe("studio");
-    expect(resolveNavTrackingPage(cinemaScene, { templatesPage: false, standaloneMcp: false })).toBe("creative_studio");
+    expect(
+      resolveActiveWorkspaceRoute(cinemaScene, { templatesPage: false, standaloneMcp: false }).id,
+    ).toBe("studio");
+    expect(
+      resolveNavTrackingPage(cinemaScene, { templatesPage: false, standaloneMcp: false }),
+    ).toBe("creative_studio");
     expect(resolveRouteArrival(cinemaScene, false)).toBeNull();
 
     const cinemaLanding = readWorkspacePage("?page=cinema");
-    expect(resolveActiveWorkspaceRoute(cinemaLanding, { templatesPage: false, standaloneMcp: false }).id).toBe("cinema");
+    expect(
+      resolveActiveWorkspaceRoute(cinemaLanding, { templatesPage: false, standaloneMcp: false }).id,
+    ).toBe("cinema");
     expect(resolveRouteArrival(cinemaLanding, false)).toBe("cinema");
 
     const gameStudio = readWorkspacePage("?page=game");
-    expect(resolveActiveWorkspaceRoute(gameStudio, { templatesPage: false, standaloneMcp: false }).id).toBe("game");
+    expect(
+      resolveActiveWorkspaceRoute(gameStudio, { templatesPage: false, standaloneMcp: false }).id,
+    ).toBe("game");
     expect(resolveRouteArrival(gameStudio, false)).toBe("game");
 
     const editor = readWorkspacePage("?project=project", "#project/project");
-    expect(resolveActiveWorkspaceRoute(editor, { templatesPage: false, standaloneMcp: false }).id).toBe("editor");
+    expect(
+      resolveActiveWorkspaceRoute(editor, { templatesPage: false, standaloneMcp: false }).id,
+    ).toBe("editor");
     expect(isWorkspacePageOpen(editor, false)).toBe(false);
 
     const mcp = readWorkspacePage("?page=mcp");
-    expect(resolveActiveWorkspaceRoute(mcp, { templatesPage: false, standaloneMcp: true }).id).toBe("mcp");
+    expect(resolveActiveWorkspaceRoute(mcp, { templatesPage: false, standaloneMcp: true }).id).toBe(
+      "mcp",
+    );
     expect(resolveNavTrackingPage(mcp, { templatesPage: false, standaloneMcp: true })).toBe("mcp");
   });
 });

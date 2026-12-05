@@ -4,10 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import { EditorAssetLoadingOverlay } from "../components/EditorAssetLoadingOverlay";
-import {
-  EditorOpeningGateHost,
-  SuspenseOpeningGateMarker,
-} from "./editorOpeningGate";
+import { EditorOpeningGateHost, SuspenseOpeningGateMarker } from "./editorOpeningGate";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -113,7 +110,9 @@ describe("EditorOpeningGateHost unified opening cover", () => {
     await act(async () => {
       vi.advanceTimersByTime(1500);
     });
-    const skipBtn = container.querySelector<HTMLButtonElement>('[data-testid="editor-asset-loading-skip"]');
+    const skipBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="editor-asset-loading-skip"]',
+    );
     expect(skipBtn).not.toBeNull();
     expect(phase3Overlay?.textContent).toContain("Opening project…");
     act(() => skipBtn!.click());
@@ -161,7 +160,11 @@ describe("EditorOpeningGateHost unified opening cover", () => {
     function SwitchHarness({ projectId }: { projectId: "a" | "b" }) {
       return (
         <I18nProvider initialLocale="en">
-          <EditorOpeningGateHost shellLoading={false} suppressed={false} targetProjectId={projectId}>
+          <EditorOpeningGateHost
+            shellLoading={false}
+            suppressed={false}
+            targetProjectId={projectId}
+          >
             <EditorAssetLoadingOverlay
               key={projectId}
               visible={true}
@@ -188,7 +191,9 @@ describe("EditorOpeningGateHost unified opening cover", () => {
     await act(async () => {
       vi.advanceTimersByTime(150);
     });
-    const skipBtn = container.querySelector<HTMLButtonElement>('[data-testid="editor-asset-loading-skip"]');
+    const skipBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="editor-asset-loading-skip"]',
+    );
     expect(skipBtn).not.toBeNull();
     act(() => skipBtn!.click());
     expect(skipA).not.toHaveBeenCalled();

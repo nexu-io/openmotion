@@ -1,14 +1,14 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm } from 'node:fs/promises';
-import http from 'node:http';
-import type { AddressInfo } from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { getHyperframeRuntimeScript } from '@hyperframes/core/runtime-script';
-import puppeteer, { type Browser, type Page } from 'puppeteer-core';
-import sharp from 'sharp';
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm } from "node:fs/promises";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { getHyperframeRuntimeScript } from "@hyperframes/core/runtime-script";
+import puppeteer, { type Browser, type Page } from "puppeteer-core";
+import sharp from "sharp";
 import {
   COMPOSITION_FILMSTRIP_VERSION,
   embedFilmstripComment,
@@ -16,21 +16,15 @@ import {
   MAX_FILMSTRIP_FRAMES,
   MIN_FILMSTRIP_FRAME_HEIGHT,
   MIN_FILMSTRIP_FRAME_WIDTH,
-} from '../studio/engine/composition-filmstrip-sprite.ts';
+} from "../studio/engine/composition-filmstrip-sprite.ts";
 import {
   buildSubCompositionHtmlInMemory,
   bundlePreviewInMemory,
-} from '../studio/engine/preview-bundler.ts';
-import {
-  InMemoryVirtualProject,
-  type VirtualFileRecord,
-} from '../studio/virtual-project-store.ts';
-import {
-  assertRenderSubprocessEnvClean,
-  buildRenderSubprocessEnv,
-} from './render-env.ts';
+} from "../studio/engine/preview-bundler.ts";
+import { InMemoryVirtualProject, type VirtualFileRecord } from "../studio/virtual-project-store.ts";
+import { assertRenderSubprocessEnvClean, buildRenderSubprocessEnv } from "./render-env.ts";
 
-const DEFAULT_REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const DEFAULT_REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 export const DEFAULT_FILMSTRIP_FRAME_WIDTH = 160;
 export const DEFAULT_FILMSTRIP_FRAME_COUNT = MAX_FILMSTRIP_FRAMES;
 export const DEFAULT_FILMSTRIP_JPEG_QUALITY = 78;
@@ -52,7 +46,10 @@ export interface VirtualPreviewServerInput {
   readonly textContents: ReadonlyMap<string, string>;
   readonly resolveAsset: (
     relPath: string,
-  ) => Promise<{ readonly bytes: Buffer; readonly mimeType: string } | null> | { readonly bytes: Buffer; readonly mimeType: string } | null;
+  ) =>
+    | Promise<{ readonly bytes: Buffer; readonly mimeType: string } | null>
+    | { readonly bytes: Buffer; readonly mimeType: string }
+    | null;
   readonly onAssetLoadError?: (relPath: string, error: unknown) => void;
   readonly repoRoot?: string;
 }
@@ -62,27 +59,32 @@ export function detectFilmstripBrowserExecutable(env: NodeJS.ProcessEnv = proces
     env.HYPERFRAMES_BROWSER_PATH,
     env.PRODUCER_HEADLESS_SHELL_PATH,
     env.CHROME_PATH,
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-    '/usr/bin/google-chrome',
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/google-chrome",
   ].filter((p): p is string => Boolean(p && p.trim()));
 
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate;
   }
   throw new Error(
-    'No Chromium/Chrome executable found. Set HYPERFRAMES_BROWSER_PATH or install Chrome/Chromium.',
+    "No Chromium/Chrome executable found. Set HYPERFRAMES_BROWSER_PATH or install Chrome/Chromium.",
   );
 }
 
 export function computeFilmstripSampleTimes(durationSeconds: number, frameCount: number): number[] {
-  const safeDuration = Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 0;
+  const safeDuration =
+    Number.isFinite(durationSeconds) && durationSeconds > 0 ? durationSeconds : 0;
   const count = Math.max(1, Math.min(MAX_FILMSTRIP_FRAMES, Math.floor(frameCount || 1)));
   if (safeDuration <= 0) return [0];
   if (count === 1) {
-    return [Number((safeDuration <= 3 ? safeDuration * 0.5 : Math.min(3, safeDuration * 0.35)).toFixed(3))];
+    return [
+      Number(
+        (safeDuration <= 3 ? safeDuration * 0.5 : Math.min(3, safeDuration * 0.35)).toFixed(3),
+      ),
+    ];
   }
   if (count === 2) {
     return [Number((safeDuration * 0.25).toFixed(3)), Number((safeDuration * 0.75).toFixed(3))];
@@ -122,98 +124,98 @@ export async function startVirtualTemplatePreviewServer(
 
   const server = http.createServer(async (req, res) => {
     try {
-      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-      if (url.pathname === '/api/runtime.js') {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (url.pathname === "/api/runtime.js") {
+        res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8" });
         res.end(runtimeJs);
         return;
       }
-      if (url.pathname.startsWith('/api/vendor/gsap/')) {
+      if (url.pathname.startsWith("/api/vendor/gsap/")) {
         const assetName = path.posix.basename(url.pathname);
-        const gsapPath = path.join(repoRoot, 'node_modules/gsap/dist', assetName);
+        const gsapPath = path.join(repoRoot, "node_modules/gsap/dist", assetName);
         if (existsSync(gsapPath)) {
           const bytes = await readFile(gsapPath);
-          res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+          res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8" });
           res.end(bytes);
           return;
         }
         res.writeHead(404);
-        res.end('Not found');
+        res.end("Not found");
         return;
       }
-      if (url.pathname === '/preview' || url.pathname === '/preview/') {
+      if (url.pathname === "/preview" || url.pathname === "/preview/") {
         const html = await bundlePreviewInMemory(virtual, {
-          runtimeUrl: '/api/runtime.js',
-          baseHref: '/preview/',
-          gsapBaseUrl: '/api/vendor/gsap/',
+          runtimeUrl: "/api/runtime.js",
+          baseHref: "/preview/",
+          gsapBaseUrl: "/api/vendor/gsap/",
           capture: true,
           cacheProjectScripts: false,
           skipDeterministicFonts: true,
         });
         if (!html) {
           res.writeHead(404);
-          res.end('Entry composition not found');
+          res.end("Entry composition not found");
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         res.end(html);
         return;
       }
-      if (url.pathname.startsWith('/preview/comp/')) {
-        const compPath = decodeURIComponent(url.pathname.slice('/preview/comp/'.length));
+      if (url.pathname.startsWith("/preview/comp/")) {
+        const compPath = decodeURIComponent(url.pathname.slice("/preview/comp/".length));
         const html = await buildSubCompositionHtmlInMemory(virtual, compPath, {
-          runtimeUrl: '/api/runtime.js',
-          baseHref: '/preview/',
-          gsapBaseUrl: '/api/vendor/gsap/',
+          runtimeUrl: "/api/runtime.js",
+          baseHref: "/preview/",
+          gsapBaseUrl: "/api/vendor/gsap/",
           capture: true,
           cacheProjectScripts: false,
           skipDeterministicFonts: true,
         });
         if (!html) {
           res.writeHead(404);
-          res.end('Composition not found');
+          res.end("Composition not found");
           return;
         }
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         res.end(html);
         return;
       }
-      if (url.pathname.startsWith('/preview/')) {
-        const rel = decodeURIComponent(url.pathname.slice('/preview/'.length));
+      if (url.pathname.startsWith("/preview/")) {
+        const rel = decodeURIComponent(url.pathname.slice("/preview/".length));
         let found: { readonly bytes: Buffer; readonly mimeType: string } | null;
         try {
           found = await input.resolveAsset(rel);
         } catch (assetError) {
           input.onAssetLoadError?.(rel, assetError);
           if (!res.writableEnded && !res.destroyed) {
-            res.writeHead(502, { 'Cache-Control': 'no-store' });
-            res.end(assetError instanceof Error ? assetError.message : 'Asset load failed');
+            res.writeHead(502, { "Cache-Control": "no-store" });
+            res.end(assetError instanceof Error ? assetError.message : "Asset load failed");
           }
           return;
         }
         if (res.writableEnded || res.destroyed) return;
         if (!found) {
-          res.writeHead(404, { 'Cache-Control': 'no-store' });
-          res.end('Asset not found');
+          res.writeHead(404, { "Cache-Control": "no-store" });
+          res.end("Asset not found");
           return;
         }
-        res.writeHead(200, { 'Content-Type': found.mimeType });
+        res.writeHead(200, { "Content-Type": found.mimeType });
         res.end(found.bytes);
         return;
       }
       if (!res.writableEnded && !res.destroyed) {
-        res.writeHead(404, { 'Cache-Control': 'no-store' });
-        res.end('Not found');
+        res.writeHead(404, { "Cache-Control": "no-store" });
+        res.end("Not found");
       }
     } catch (error) {
       if (!res.writableEnded && !res.destroyed) {
-        res.writeHead(500, { 'Cache-Control': 'no-store' });
-        res.end(error instanceof Error ? error.message : 'Server error');
+        res.writeHead(500, { "Cache-Control": "no-store" });
+        res.end(error instanceof Error ? error.message : "Server error");
       }
     }
   });
 
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
   return {
     origin: `http://127.0.0.1:${port}`,
@@ -244,50 +246,58 @@ export async function captureCompositionFilmstripSprite(
   const readyTimeoutMs = options?.readyTimeoutMs ?? 15_000;
 
   const targetUrl =
-    compPath === 'index.html'
+    compPath === "index.html"
       ? `${origin}/preview`
       : `${origin}/preview/comp/${compPath
-          .split('/')
+          .split("/")
           .map((s) => encodeURIComponent(s))
-          .join('/')}`;
+          .join("/")}`;
 
   await page.setViewport({ width: 1920, height: 1080, deviceScaleFactor: 1 });
-  await page.goto(targetUrl, { waitUntil: 'networkidle0', timeout: navigationTimeoutMs });
+  await page.goto(targetUrl, { waitUntil: "networkidle0", timeout: navigationTimeoutMs });
 
   await page.waitForFunction(
     () => {
-      const p = (window as unknown as { __player?: { seek?: unknown; getDuration?: () => number } }).__player;
-      return Boolean(p && typeof p.seek === 'function' && typeof p.getDuration === 'function' && p.getDuration() > 0);
+      const p = (window as unknown as { __player?: { seek?: unknown; getDuration?: () => number } })
+        .__player;
+      return Boolean(
+        p &&
+        typeof p.seek === "function" &&
+        typeof p.getDuration === "function" &&
+        p.getDuration() > 0,
+      );
     },
     { timeout: readyTimeoutMs },
   );
 
   const stageInfo = await page.evaluate(async () => {
-    const p = (window as unknown as {
-      __player?: { pause?: () => void; getDuration?: () => number };
-    }).__player;
+    const p = (
+      window as unknown as {
+        __player?: { pause?: () => void; getDuration?: () => number };
+      }
+    ).__player;
     p?.pause?.();
     if (document.fonts?.ready) {
       await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]);
     }
-    const imgs = Array.from(document.querySelectorAll('img')).filter((img) => !img.complete);
+    const imgs = Array.from(document.querySelectorAll("img")).filter((img) => !img.complete);
     if (imgs.length > 0) {
       await Promise.race([
         Promise.all(
           imgs.map(
             (img) =>
               new Promise<void>((resolve) => {
-                img.addEventListener('load', () => resolve(), { once: true });
-                img.addEventListener('error', () => resolve(), { once: true });
+                img.addEventListener("load", () => resolve(), { once: true });
+                img.addEventListener("error", () => resolve(), { once: true });
               }),
           ),
         ),
         new Promise((r) => setTimeout(r, 3000)),
       ]);
     }
-    const root = (document.querySelector('[data-composition-id]') ?? document.body) as HTMLElement;
-    const width = Number(root.getAttribute('data-width')) || root.clientWidth || 1920;
-    const height = Number(root.getAttribute('data-height')) || root.clientHeight || 1080;
+    const root = (document.querySelector("[data-composition-id]") ?? document.body) as HTMLElement;
+    const width = Number(root.getAttribute("data-width")) || root.clientWidth || 1920;
+    const height = Number(root.getAttribute("data-height")) || root.clientHeight || 1080;
     const duration = p?.getDuration?.() ?? 5;
     return { width, height, duration };
   });
@@ -317,14 +327,14 @@ export async function captureCompositionFilmstripSprite(
       );
     }, t);
 
-    const rootHandle = await page.$('[data-composition-id]');
+    const rootHandle = await page.$("[data-composition-id]");
     const rawPng = rootHandle
-      ? Buffer.from(await rootHandle.screenshot({ type: 'png' }))
-      : Buffer.from(await page.screenshot({ type: 'png' }));
+      ? Buffer.from(await rootHandle.screenshot({ type: "png" }))
+      : Buffer.from(await page.screenshot({ type: "png" }));
     if (rootHandle) await rootHandle.dispose();
 
     const resized = await sharp(rawPng)
-      .resize(frameWidth, frameHeight, { fit: 'fill' })
+      .resize(frameWidth, frameHeight, { fit: "fill" })
       .png()
       .toBuffer();
     framePngs.push(resized);
@@ -398,11 +408,11 @@ export async function launchFilmstripBrowser(
   const sourceEnv = options?.sourceEnv ?? process.env;
   const executablePath = options?.executablePath ?? detectFilmstripBrowserExecutable(sourceEnv);
   const rootDir = path.join(options?.tmpBaseDir ?? os.tmpdir(), `om-filmstrip-${randomUUID()}`);
-  const ephemeralHomeDir = path.join(rootDir, 'home');
-  const ephemeralCacheDir = path.join(ephemeralHomeDir, '.cache');
-  const ephemeralConfigDir = path.join(ephemeralHomeDir, '.config');
-  const ephemeralTmpDir = path.join(rootDir, 'tmp');
-  const ephemeralProfileDir = path.join(rootDir, 'profile');
+  const ephemeralHomeDir = path.join(rootDir, "home");
+  const ephemeralCacheDir = path.join(ephemeralHomeDir, ".cache");
+  const ephemeralConfigDir = path.join(ephemeralHomeDir, ".config");
+  const ephemeralTmpDir = path.join(rootDir, "tmp");
+  const ephemeralProfileDir = path.join(rootDir, "profile");
   const cleanupRootDir = () => rm(rootDir, { recursive: true, force: true }).catch(() => {});
 
   try {
@@ -427,13 +437,13 @@ export async function launchFilmstripBrowser(
       env: renderEnv,
       userDataDir: ephemeralProfileDir,
       args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
-        '--disable-dev-shm-usage',
-        '--use-gl=angle',
-        '--use-angle=swiftshader',
-        '--enable-webgl',
-        '--ignore-gpu-blocklist',
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-webgl",
+        "--ignore-gpu-blocklist",
       ],
     });
 
@@ -517,7 +527,7 @@ export async function bakeVirtualCompositionsWithChromium(input: {
           if (compAssetErrors.length > 0) {
             results.set(compPath, {
               ok: false,
-              error: `Requested catalog asset failed to load (${compAssetErrors.join('; ')})`,
+              error: `Requested catalog asset failed to load (${compAssetErrors.join("; ")})`,
             });
           } else {
             results.set(compPath, { ok: true, sprite });
@@ -526,12 +536,12 @@ export async function bakeVirtualCompositionsWithChromium(input: {
           const baseMessage = error instanceof Error ? error.message : String(error);
           const detail =
             compAssetErrors.length > 0
-              ? `${baseMessage} (asset load failures: ${compAssetErrors.join('; ')})`
+              ? `${baseMessage} (asset load failures: ${compAssetErrors.join("; ")})`
               : baseMessage;
           results.set(compPath, { ok: false, error: detail });
         } finally {
           activeCompAssetErrors = null;
-          await page.goto('about:blank').catch(() => {});
+          await page.goto("about:blank").catch(() => {});
         }
       }
     } finally {

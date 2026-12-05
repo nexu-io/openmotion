@@ -12,9 +12,9 @@ import {
   type PatchOperation,
   type SourceMutationTarget,
   type UnwrapChildTrack,
-} from '@hyperframes/studio-server/source-mutation';
-import { findUnsafeDomPatchValues } from '@hyperframes/studio-server/finite-mutation';
-import { encodeUrlPath } from '@hyperframes/parsers/asset-paths';
+} from "@hyperframes/studio-server/source-mutation";
+import { findUnsafeDomPatchValues } from "@hyperframes/studio-server/finite-mutation";
+import { encodeUrlPath } from "@hyperframes/parsers/asset-paths";
 export {
   findUnsafeDomPatchValues,
   patchElementInHtml,
@@ -37,25 +37,30 @@ export function collectProjectHtmlIds(htmlByPath: ReadonlyMap<string, string>): 
   const ids = new Set<string>();
   const idRe = /\bid\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
   for (const [filePath, html] of htmlByPath) {
-    if (!filePath.endsWith('.html') && !filePath.endsWith('.htm')) continue;
+    if (!filePath.endsWith(".html") && !filePath.endsWith(".htm")) continue;
     for (const match of html.matchAll(idRe)) {
-      const id = (match[1] ?? match[2] ?? '').trim();
+      const id = (match[1] ?? match[2] ?? "").trim();
       if (id) ids.add(id);
     }
   }
   return ids;
 }
 
-export { duplicateElementInHtml, unwrapGroupWithGsapCleanup, isStudioFontFaceCss, ensureStudioFontFaceCss } from '../../../packages/edit-core/canvas-source.ts';
+export {
+  duplicateElementInHtml,
+  unwrapGroupWithGsapCleanup,
+  isStudioFontFaceCss,
+  ensureStudioFontFaceCss,
+} from "../../../packages/edit-core/canvas-source.ts";
 
 export {
   applyAtomicCutsToHtml,
   assertSplittableElementInHtml,
   CANVAS_SPLIT_UNSUPPORTED_MESSAGE,
   type AtomicCutTarget,
-} from '../../../packages/edit-core/split.ts';
+} from "../../../packages/edit-core/split.ts";
 
-export { insertCompositionInMemory } from '../../../packages/edit-core/insert-composition.ts';
+export { insertCompositionInMemory } from "../../../packages/edit-core/insert-composition.ts";
 
 /**
  * Pure in-memory reference rewriter for file/folder rename (`PATCH /api/projects/:id/files/*`).
@@ -76,10 +81,10 @@ export function rewritePathReferencesInText(
 
   let out = content;
   for (const [from, to] of candidates) {
-    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const boundary = isDirectory ? '(?=/)' : '(?=["\'`\\s)?#&;\\\\]|$)';
-    const re = new RegExp(`(?<=["'\`(=,\\s/]|^)(\\.\\/)?${escaped}${boundary}`, 'g');
-    out = out.replace(re, (_match, dotSlash: string | undefined) => `${dotSlash ?? ''}${to}`);
+    const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const boundary = isDirectory ? "(?=/)" : "(?=[\"'`\\s)?#&;\\\\]|$)";
+    const re = new RegExp(`(?<=["'\`(=,\\s/]|^)(\\.\\/)?${escaped}${boundary}`, "g");
+    out = out.replace(re, (_match, dotSlash: string | undefined) => `${dotSlash ?? ""}${to}`);
   }
   return out;
 }

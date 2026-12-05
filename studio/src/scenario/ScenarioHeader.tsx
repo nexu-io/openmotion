@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
 import {
   cleanLegacyScenarioTitle,
   type ScenarioDefinition,
   type ScenarioWorkspaceMode,
-} from '../../../shared/scenarios';
-import type { ScenarioRun, ScenarioRunSummary } from '../../../shared/scenario-runs';
-import { FieldInput } from '../components/ui/FormField';
-import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from '../components/ui/Menu';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+} from "../../../shared/scenarios";
+import type { ScenarioRun, ScenarioRunSummary } from "../../../shared/scenario-runs";
+import { FieldInput } from "../components/ui/FormField";
+import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../components/ui/Menu";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
 
 const QUICK_RUN_MENU_LIMIT = 5;
 
@@ -19,14 +19,14 @@ function cleanDraftTitle(title: string): string {
 }
 
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function isDefaultGeneratedTitle(title: string, scenarioTitle: string): boolean {
   const cleaned = cleanDraftTitle(title);
   const pattern = new RegExp(
     `^${escapeRegExp(scenarioTitle)}(?:\\s*[·•-]\\s*\\d{4}-\\d{2}-\\d{2})?$`,
-    'i',
+    "i",
   );
   return pattern.test(cleaned);
 }
@@ -88,7 +88,7 @@ export function ScenarioHeader({
 }: ScenarioHeaderProps) {
   const { t, formatDate } = useI18n();
   const [renaming, setRenaming] = useState(false);
-  const [draftTitle, setDraftTitle] = useState('');
+  const [draftTitle, setDraftTitle] = useState("");
   const renameInputRef = useRef<HTMLInputElement>(null);
   const skipBlurCommitRef = useRef(false);
 
@@ -122,14 +122,14 @@ export function ScenarioHeader({
     setRenaming(false);
   };
 
-  const runBusy = busy.has('create-new-run') || busy.has('rename-run') || busy.has('archive-run');
+  const runBusy = busy.has("create-new-run") || busy.has("rename-run") || busy.has("archive-run");
 
   const compactTriggerLabel = (() => {
-    if (!run) return t('New draft');
+    if (!run) return t("New draft");
     const cleaned = cleanDraftTitle(run.title);
     if (!cleaned || isDefaultGeneratedTitle(cleaned, scenario.title)) {
-      const shortDate = formatDate(run.updatedAt, { month: 'short', day: 'numeric' });
-      return shortDate ? `${t('Draft')} · ${shortDate}` : t('Draft');
+      const shortDate = formatDate(run.updatedAt, { month: "short", day: "numeric" });
+      return shortDate ? `${t("Draft")} · ${shortDate}` : t("Draft");
     }
     return cleaned;
   })();
@@ -138,8 +138,8 @@ export function ScenarioHeader({
   // ensuring the currently active draft stays visible if it's older than the top 5.
   const visibleQuickRuns = (() => {
     const top = runs.slice(0, QUICK_RUN_MENU_LIMIT);
-    if (!run || top.some(item => item.id === run.id)) return top;
-    const activeSummary = runs.find(item => item.id === run.id);
+    if (!run || top.some((item) => item.id === run.id)) return top;
+    const activeSummary = runs.find((item) => item.id === run.id);
     if (!activeSummary) return top;
     return [activeSummary, ...top.slice(0, QUICK_RUN_MENU_LIMIT - 1)];
   })();
@@ -154,16 +154,16 @@ export function ScenarioHeader({
               variant="ghost"
               size="sm"
               type="button"
-              aria-label={t('All workflows')}
+              aria-label={t("All workflows")}
               icon={<RemixIcon name="arrow-left-line" size={14} />}
               onClick={onOpenHub}
             >
-              {t('All workflows')}
+              {t("All workflows")}
             </Button>
           )}
         </div>
 
-        {mode === 'agent' && !breadcrumb && (
+        {mode === "agent" && !breadcrumb && (
           <>
             <span className="om-scenario-header-divider" aria-hidden="true" />
             <div className="om-scenario-header-crumb" data-category={scenario.category}>
@@ -177,20 +177,20 @@ export function ScenarioHeader({
 
         <div className="om-scenario-header-switcher">
           {renaming ? (
-              <FieldInput
+            <FieldInput
               ref={renameInputRef}
               density="compact"
               className="om-scenario-rename-input"
-              aria-label={t('Rename')}
+              aria-label={t("Rename")}
               value={draftTitle}
               maxLength={120}
-              onChange={event => setDraftTitle(event.target.value)}
+              onChange={(event) => setDraftTitle(event.target.value)}
               onBlur={() => void commitRename()}
-              onKeyDown={event => {
-                if (event.key === 'Enter') {
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
                   event.preventDefault();
                   void commitRename();
-                } else if (event.key === 'Escape') {
+                } else if (event.key === "Escape") {
                   event.preventDefault();
                   cancelRename();
                 }
@@ -200,9 +200,9 @@ export function ScenarioHeader({
             <Menu
               presentation="panel"
               className="om-scenario-run-menu"
-              tooltip={t('Switch or manage drafts')}
-              aria-label={t('Switch draft')}
-              onOpenChange={open => {
+              tooltip={t("Switch or manage drafts")}
+              aria-label={t("Switch draft")}
+              onOpenChange={(open) => {
                 if (open) onLoadRuns();
               }}
               trigger={
@@ -213,19 +213,25 @@ export function ScenarioHeader({
                   disabled={runBusy}
                   className="om-scenario-run-button"
                   data-scenario-run-switcher=""
-                  title={run ? cleanDraftTitle(run.title) : t('New draft')}
+                  title={run ? cleanDraftTitle(run.title) : t("New draft")}
                 >
-                  <RemixIcon name="file-text-line" size={14} className="om-scenario-run-button-icon" />
-                  <span className="om-scenario-run-button-label">
-                    {compactTriggerLabel}
-                  </span>
-                  <RemixIcon name="arrow-down-s-line" size={14} className="om-scenario-run-button-chevron" />
+                  <RemixIcon
+                    name="file-text-line"
+                    size={14}
+                    className="om-scenario-run-button-icon"
+                  />
+                  <span className="om-scenario-run-button-label">{compactTriggerLabel}</span>
+                  <RemixIcon
+                    name="arrow-down-s-line"
+                    size={14}
+                    className="om-scenario-run-button-chevron"
+                  />
                 </Button>
               }
             >
               <MenuGroup>
                 <MenuGroupLabel className="om-scenario-run-menu-heading">
-                  <span>{t('Saved drafts')}</span>
+                  <span>{t("Saved drafts")}</span>
                   {runs.length > 0 && (
                     <span className="om-scenario-run-menu-count">
                       {hasMoreRuns ? `${runs.length}+` : runs.length}
@@ -233,20 +239,20 @@ export function ScenarioHeader({
                   )}
                 </MenuGroupLabel>
                 {runsLoading ? (
-                  <div className="om-scenario-run-menu-empty">{t('Loading…')}</div>
+                  <div className="om-scenario-run-menu-empty">{t("Loading…")}</div>
                 ) : visibleQuickRuns.length === 0 ? (
-                  <div className="om-scenario-run-menu-empty">{t('No saved drafts yet')}</div>
+                  <div className="om-scenario-run-menu-empty">{t("No saved drafts yet")}</div>
                 ) : (
                   <div className="om-scenario-run-menu-list">
-                    {visibleQuickRuns.map(item => {
+                    {visibleQuickRuns.map((item) => {
                       const isCurrent = item.id === run?.id;
                       const displayTitle = cleanDraftTitle(item.title);
                       return (
                         <MenuItem
                           key={item.id}
                           className="om-scenario-run-item"
-                          data-current={isCurrent ? 'true' : undefined}
-                          aria-current={isCurrent ? 'true' : undefined}
+                          data-current={isCurrent ? "true" : undefined}
+                          aria-current={isCurrent ? "true" : undefined}
                           title={displayTitle}
                           icon={
                             isCurrent ? (
@@ -255,14 +261,14 @@ export function ScenarioHeader({
                               <RemixIcon name="file-text-line" size={14} />
                             )
                           }
-                          shortcut={formatDate(item.updatedAt, { month: 'short', day: 'numeric' })}
+                          shortcut={formatDate(item.updatedAt, { month: "short", day: "numeric" })}
                           onClick={() => onSelectRun(item.id)}
                         >
                           <span className="om-scenario-run-item-row">
                             <span className="om-scenario-run-item-title">{displayTitle}</span>
                             {isCurrent && (
                               <span className="om-scenario-run-current-badge">
-                                {t('Current draft')}
+                                {t("Current draft")}
                               </span>
                             )}
                           </span>
@@ -276,8 +282,8 @@ export function ScenarioHeader({
                         onClick={onOpenRunHistory}
                       >
                         {hiddenQuickCount > 0
-                          ? t('View all run history (+{count})', { count: hiddenQuickCount })
-                          : t('View all run history')}
+                          ? t("View all run history (+{count})", { count: hiddenQuickCount })
+                          : t("View all run history")}
                       </MenuItem>
                     )}
                   </div>
@@ -286,20 +292,17 @@ export function ScenarioHeader({
               <MenuSeparator />
               <MenuGroup>
                 <MenuGroupLabel className="om-scenario-run-menu-heading">
-                  {t('Draft actions')}
+                  {t("Draft actions")}
                 </MenuGroupLabel>
-                <MenuItem
-                  icon={<RemixIcon name="add-line" size={14} />}
-                  onClick={onNewRun}
-                >
-                  {t('New draft')}
+                <MenuItem icon={<RemixIcon name="add-line" size={14} />} onClick={onNewRun}>
+                  {t("New draft")}
                 </MenuItem>
                 {onOpenRunHistory && (
                   <MenuItem
                     icon={<RemixIcon name="history-line" size={14} />}
                     onClick={onOpenRunHistory}
                   >
-                    {t('Manage run history')}
+                    {t("Manage run history")}
                   </MenuItem>
                 )}
                 <MenuItem
@@ -307,7 +310,7 @@ export function ScenarioHeader({
                   disabled={!run}
                   onClick={beginRename}
                 >
-                  {t('Rename draft')}
+                  {t("Rename draft")}
                 </MenuItem>
                 <MenuItem
                   icon={<RemixIcon name="delete-bin-line" size={14} />}
@@ -315,7 +318,7 @@ export function ScenarioHeader({
                   disabled={!run}
                   onClick={() => void onArchiveRun()}
                 >
-                  {t('Archive draft')}
+                  {t("Archive draft")}
                 </MenuItem>
               </MenuGroup>
             </Menu>
@@ -330,10 +333,10 @@ export function ScenarioHeader({
               className="om-scenario-history-button"
               data-scenario-history-trigger=""
               icon={<RemixIcon name="history-line" size={14} />}
-              title={t('Open draft history')}
+              title={t("Open draft history")}
               onClick={onOpenRunHistory}
             >
-              <span>{t('History')}</span>
+              <span>{t("History")}</span>
               {runs.length > 0 && (
                 <span className="om-scenario-history-count">
                   {hasMoreRuns ? `${runs.length}+` : runs.length}
@@ -345,38 +348,38 @@ export function ScenarioHeader({
       </div>
 
       <div className="om-scenario-header-actions">
-        <div className="om-scenario-mode-switch" role="group" aria-label={t('Workflow mode')}>
+        <div className="om-scenario-mode-switch" role="group" aria-label={t("Workflow mode")}>
           <Button
-            variant={mode === 'manual' ? 'primary' : 'ghost'}
+            variant={mode === "manual" ? "primary" : "ghost"}
             size="sm"
             type="button"
             icon={<RemixIcon name="route-line" size={14} />}
-            aria-pressed={mode === 'manual'}
+            aria-pressed={mode === "manual"}
             data-scenario-mode-tab="manual"
-            onClick={() => onModeChange('manual')}
+            onClick={() => onModeChange("manual")}
           >
-            {t('Step by step')}
+            {t("Step by step")}
           </Button>
           <Button
-            variant={mode === 'agent' ? 'primary' : 'ghost'}
+            variant={mode === "agent" ? "primary" : "ghost"}
             size="sm"
             type="button"
             icon={<RemixIcon name="robot-line" size={14} />}
-            aria-pressed={mode === 'agent'}
+            aria-pressed={mode === "agent"}
             data-scenario-mode-tab="agent"
-            onClick={() => onModeChange('agent')}
+            onClick={() => onModeChange("agent")}
           >
-            {t('Agent mode')}
+            {t("Agent mode")}
           </Button>
         </div>
 
-        {mode !== 'agent' && (
+        {mode !== "agent" && (
           <IconButton
             variant="secondary"
             size="sm"
             type="button"
             className="om-scenario-pool-toggle"
-            aria-label={t('Assets ({count})', { count: poolCount })}
+            aria-label={t("Assets ({count})", { count: poolCount })}
             aria-expanded={poolOpen}
             aria-controls="om-scenario-pool"
             onClick={onTogglePool}
@@ -384,41 +387,35 @@ export function ScenarioHeader({
           />
         )}
 
-        {mode !== 'agent' && onTogglePoolCollapsed && (
+        {mode !== "agent" && onTogglePoolCollapsed && (
           <Button
-            variant={poolCollapsed ? 'secondary' : 'ghost'}
+            variant={poolCollapsed ? "secondary" : "ghost"}
             size="sm"
             type="button"
             className="om-scenario-pool-desktop-toggle"
-            icon={<RemixIcon name={poolCollapsed ? 'side-bar-line' : 'side-bar-fill'} size={15} />}
+            icon={<RemixIcon name={poolCollapsed ? "side-bar-line" : "side-bar-fill"} size={15} />}
             aria-expanded={!poolCollapsed}
             aria-controls="om-scenario-pool"
             aria-label={
-              poolCollapsed
-                ? t('Show assets ({count})', { count: poolCount })
-                : t('Hide assets')
+              poolCollapsed ? t("Show assets ({count})", { count: poolCount }) : t("Hide assets")
             }
             title={
-              poolCollapsed
-                ? t('Show assets ({count})', { count: poolCount })
-                : t('Hide assets')
+              poolCollapsed ? t("Show assets ({count})", { count: poolCount }) : t("Hide assets")
             }
             onClick={onTogglePoolCollapsed}
           >
-            {poolCollapsed
-              ? t('Assets ({count})', { count: poolCount })
-              : t('Assets')}
+            {poolCollapsed ? t("Assets ({count})", { count: poolCount }) : t("Assets")}
           </Button>
         )}
 
-        {mode !== 'agent' && (
+        {mode !== "agent" && (
           <Button
             variant="secondary"
             size="sm"
             type="button"
             className="om-scenario-desktop-action"
             icon={<RemixIcon name="plug-line" size={15} />}
-            title={t('Copy MCP prompt')}
+            title={t("Copy MCP prompt")}
             onClick={onCopyAgentHandoff}
           >
             MCP
@@ -434,48 +431,42 @@ export function ScenarioHeader({
           icon={<RemixIcon name="download-2-line" size={15} />}
           onClick={onExportBundle}
         >
-          {t('Export all')}
+          {t("Export all")}
         </Button>
 
         <div className="om-scenario-narrow-overflow">
           <Menu
             align="end"
-            aria-label={t('Workflow actions')}
+            aria-label={t("Workflow actions")}
             trigger={
               <IconButton
                 variant="secondary"
                 size="sm"
                 type="button"
-                aria-label={t('More workflow actions')}
+                aria-label={t("More workflow actions")}
                 icon={<RemixIcon name="more-2-line" size={16} />}
               />
             }
           >
-            <MenuItem
-              icon={<RemixIcon name="plug-line" size={14} />}
-              onClick={onCopyAgentHandoff}
-            >
+            <MenuItem icon={<RemixIcon name="plug-line" size={14} />} onClick={onCopyAgentHandoff}>
               MCP
             </MenuItem>
             <MenuItem
               icon={<RemixIcon name="download-2-line" size={14} />}
               onClick={onExportBundle}
             >
-              {t('Export all')}
+              {t("Export all")}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem
-              icon={<RemixIcon name="add-line" size={14} />}
-              onClick={onNewRun}
-            >
-              {t('New draft')}
+            <MenuItem icon={<RemixIcon name="add-line" size={14} />} onClick={onNewRun}>
+              {t("New draft")}
             </MenuItem>
             {onOpenRunHistory && (
               <MenuItem
                 icon={<RemixIcon name="history-line" size={14} />}
                 onClick={onOpenRunHistory}
               >
-                {t('Manage run history')}
+                {t("Manage run history")}
               </MenuItem>
             )}
             <MenuItem
@@ -483,7 +474,7 @@ export function ScenarioHeader({
               disabled={!run}
               onClick={beginRename}
             >
-              {t('Rename')}
+              {t("Rename")}
             </MenuItem>
             <MenuItem
               icon={<RemixIcon name="delete-bin-line" size={14} />}
@@ -491,14 +482,11 @@ export function ScenarioHeader({
               disabled={!run}
               onClick={() => void onArchiveRun()}
             >
-              {t('Archive')}
+              {t("Archive")}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem
-              icon={<RemixIcon name="apps-2-line" size={14} />}
-              onClick={onOpenHub}
-            >
-              {t('All workflows')}
+            <MenuItem icon={<RemixIcon name="apps-2-line" size={14} />} onClick={onOpenHub}>
+              {t("All workflows")}
             </MenuItem>
           </Menu>
         </div>

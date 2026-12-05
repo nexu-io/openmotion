@@ -8,32 +8,29 @@
  * NOTE: Keep this module outside Studio's static `main.tsx` shell import graph.
  */
 
-import { z } from 'zod';
+import { z } from "zod";
 import {
   DESKTOP_PREFERENCE_KEYS,
   HOST_CAPABILITIES,
   hostErr,
   type HostInvokeFailure,
-} from './desktop-contract.ts';
-import {
-  DESKTOP_TELEMETRY_CATEGORIES,
-  DESKTOP_TELEMETRY_OUTCOMES,
-} from './desktop-telemetry.ts';
+} from "./desktop-contract.ts";
+import { DESKTOP_TELEMETRY_CATEGORIES, DESKTOP_TELEMETRY_OUTCOMES } from "./desktop-telemetry.ts";
 
 const nonEmptyTrimmedString = z
   .string()
   .trim()
-  .min(1, 'must be a non-empty string')
-  .max(256, 'must be at most 256 characters');
+  .min(1, "must be a non-empty string")
+  .max(256, "must be at most 256 characters");
 
 const safeSingleLineString = z
   .string()
   .trim()
   .min(1)
   .max(2048)
-  .refine(value => !/[\r\n\0]/.test(value), 'must not contain control characters');
+  .refine((value) => !/[\r\n\0]/.test(value), "must not contain control characters");
 
-const conflictPolicySchema = z.enum(['abort', 'replace']);
+const conflictPolicySchema = z.enum(["abort", "replace"]);
 
 export const ConnectScriptInvokeRequestSchema = z.object({
   capability: nonEmptyTrimmedString,
@@ -68,12 +65,12 @@ export const AtomConfigWriteParamsSchema = z
   .object({
     featureId: nonEmptyTrimmedString,
     ruleId: nonEmptyTrimmedString,
-    fieldType: z.enum(['remote_mcp_entry']),
+    fieldType: z.enum(["remote_mcp_entry"]),
     value: z
       .object({
         serverName: nonEmptyTrimmedString,
         url: safeSingleLineString,
-        transport: z.enum(['http', 'streamable-http', 'remote']).optional(),
+        transport: z.enum(["http", "streamable-http", "remote"]).optional(),
       })
       .strict(),
     conflictPolicy: conflictPolicySchema.optional(),
@@ -153,8 +150,8 @@ export const TelemetryRecordEventParamsSchema = z
     outcome: z.enum(DESKTOP_TELEMETRY_OUTCOMES),
     durationMs: z.number().finite().min(0).max(86_400_000).optional(),
     agentId: nonEmptyTrimmedString.optional(),
-    connectMode: z.enum(['cli', 'config']).optional(),
-    pairMethod: z.enum(['hash', 'manual']).optional(),
+    connectMode: z.enum(["cli", "config"]).optional(),
+    pairMethod: z.enum(["hash", "manual"]).optional(),
     targetVersion: nonEmptyTrimmedString.optional(),
     sequence: z.number().int().min(0).optional(),
     errorCode: nonEmptyTrimmedString.optional(),
@@ -169,7 +166,7 @@ export const TelemetrySetEnabledParamsSchema = z
 
 export const WindowSetThemeParamsSchema = z
   .object({
-    theme: z.enum(['light', 'dark', 'system']),
+    theme: z.enum(["light", "dark", "system"]),
   })
   .strict();
 
@@ -182,7 +179,7 @@ export const WindowOpenExternalParamsSchema = z
 export const WindowSetTaskProgressParamsSchema = z
   .object({
     taskId: nonEmptyTrimmedString,
-    progress: z.union([z.number().finite().min(-1).max(1), z.literal('indeterminate'), z.null()]),
+    progress: z.union([z.number().finite().min(-1).max(1), z.literal("indeterminate"), z.null()]),
   })
   .strict();
 
@@ -206,8 +203,8 @@ export const WindowNotifyParamsSchema = z
     body: z
       .string()
       .trim()
-      .max(512, 'must be at most 512 characters')
-      .refine(value => !/[\0]/.test(value), 'must not contain null bytes')
+      .max(512, "must be at most 512 characters")
+      .refine((value) => !/[\0]/.test(value), "must not contain null bytes")
       .optional(),
     bounce: z.boolean().optional(),
     silent: z.boolean().optional(),
@@ -224,18 +221,18 @@ export const AccountStartLoginParamsSchema = z
 const desktopLocaleValueSchema = z
   .string()
   .trim()
-  .min(2, 'must be a valid locale tag')
-  .max(32, 'must be at most 32 characters')
-  .regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, 'must be a valid BCP-47 locale tag');
+  .min(2, "must be a valid locale tag")
+  .max(32, "must be at most 32 characters")
+  .regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/, "must be a valid BCP-47 locale tag");
 
-export const PreferencesSetParamsSchema = z.discriminatedUnion('key', [
-  z.object({ key: z.literal('confirmBeforeQuit'), value: z.boolean() }).strict(),
-  z.object({ key: z.literal('openAtLogin'), value: z.boolean() }).strict(),
-  z.object({ key: z.literal('autoCheckUpdates'), value: z.boolean() }).strict(),
-  z.object({ key: z.literal('hardwareAcceleration'), value: z.boolean() }).strict(),
+export const PreferencesSetParamsSchema = z.discriminatedUnion("key", [
+  z.object({ key: z.literal("confirmBeforeQuit"), value: z.boolean() }).strict(),
+  z.object({ key: z.literal("openAtLogin"), value: z.boolean() }).strict(),
+  z.object({ key: z.literal("autoCheckUpdates"), value: z.boolean() }).strict(),
+  z.object({ key: z.literal("hardwareAcceleration"), value: z.boolean() }).strict(),
   z
     .object({
-      key: z.literal('locale'),
+      key: z.literal("locale"),
       value: z.union([desktopLocaleValueSchema, z.null()]),
     })
     .strict(),
@@ -315,22 +312,28 @@ export function validateHostMethodParams<T = Record<string, unknown>>(
 ): { ok: true; data: T } | HostInvokeFailure {
   const schema = getHostMethodSchema(capability, method);
   if (!schema) {
-    return { ok: true, data: ((rawParams ?? {}) as T) };
+    return { ok: true, data: (rawParams ?? {}) as T };
   }
   const normalized = rawParams === undefined ? {} : rawParams;
   const parsed = schema.safeParse(normalized);
   if (!parsed.success) {
     const firstIssue = parsed.error.issues[0];
-    const issuePath = firstIssue?.path.length ? `${firstIssue.path.join('.')}: ` : '';
-    const detailMessage = firstIssue ? `${issuePath}${firstIssue.message}` : 'Invalid method parameters';
-    return hostErr('INVALID_PARAMS', `Invalid parameters for ${capability}.${method}: ${detailMessage}`, {
-      capability,
-      method,
-      issues: parsed.error.issues.map(issue => ({
-        path: issue.path.join('.'),
-        message: issue.message,
-      })),
-    });
+    const issuePath = firstIssue?.path.length ? `${firstIssue.path.join(".")}: ` : "";
+    const detailMessage = firstIssue
+      ? `${issuePath}${firstIssue.message}`
+      : "Invalid method parameters";
+    return hostErr(
+      "INVALID_PARAMS",
+      `Invalid parameters for ${capability}.${method}: ${detailMessage}`,
+      {
+        capability,
+        method,
+        issues: parsed.error.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    );
   }
   return { ok: true, data: parsed.data as T };
 }

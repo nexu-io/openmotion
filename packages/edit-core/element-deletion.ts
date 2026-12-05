@@ -11,7 +11,8 @@ import { isTimelineIgnoredElement, syncContentEnd } from "./content-duration.ts"
 function clearOrphan(peers: Element[]) {
   if (peers.length !== 1) return;
   const [partner] = peers;
-  if (partner.closest("[data-timeline-locked]")) throw new Error("Unlock the affected clip before editing.");
+  if (partner.closest("[data-timeline-locked]"))
+    throw new Error("Unlock the affected clip before editing.");
   partner.removeAttribute("data-link");
 }
 
@@ -19,7 +20,8 @@ function clearOrphan(peers: Element[]) {
 export function unlinkSelectedMembers(peers: Element[], selected: Element[]) {
   const groups = new Set(selected.map((el) => el.getAttribute("data-link")).filter(Boolean));
   for (const el of selected) el.removeAttribute("data-link");
-  for (const group of groups) clearOrphan(peers.filter((el) => el.getAttribute("data-link") === group));
+  for (const group of groups)
+    clearOrphan(peers.filter((el) => el.getAttribute("data-link") === group));
 }
 
 /** A link name is local to its authored composition, including repeated inline compositions. */
@@ -29,7 +31,9 @@ function scopedLink(el: Element) {
   const scope = [link];
   let ancestor = el.parentElement?.closest("[data-composition-id]");
   while (ancestor) {
-    scope.push(ancestor.getAttribute("data-hf-id") || ancestor.getAttribute("data-composition-id")!);
+    scope.push(
+      ancestor.getAttribute("data-hf-id") || ancestor.getAttribute("data-composition-id")!,
+    );
     ancestor = ancestor.parentElement?.closest("[data-composition-id]");
   }
   return JSON.stringify(scope);

@@ -1,9 +1,9 @@
-import { readFile } from 'node:fs/promises';
-import { inlineVideoUri, legacyInlineVideoUri } from '../../shared/inline-video.ts';
-import { readWorkflowResource, workflowResources } from '../../shared/workflow.ts';
-import { CloudError } from '../contracts/errors.ts';
+import { readFile } from "node:fs/promises";
+import { inlineVideoUri, legacyInlineVideoUri } from "../../shared/inline-video.ts";
+import { readWorkflowResource, workflowResources } from "../../shared/workflow.ts";
+import { CloudError } from "../contracts/errors.ts";
 
-export const TEMPLATE_PRESENTATION_TOOL_NAME = 'openmotion_show_template_recommendations';
+export const TEMPLATE_PRESENTATION_TOOL_NAME = "openmotion_show_template_recommendations";
 
 export interface McpTemplatePresentation {
   readonly uri: string;
@@ -39,15 +39,17 @@ export interface McpResourceContent {
   _meta?: Record<string, unknown>;
 }
 
-export function listCloudMcpResources(options: {
-  templatePresentation?: McpTemplatePresentation | null;
-} = {}): McpResourceDescriptor[] {
+export function listCloudMcpResources(
+  options: {
+    templatePresentation?: McpTemplatePresentation | null;
+  } = {},
+): McpResourceDescriptor[] {
   const base: McpResourceDescriptor[] = [
     ...workflowResources(),
     {
       uri: inlineVideoUri,
-      name: 'Final video playback',
-      mimeType: 'text/html;profile=mcp-app',
+      name: "Final video playback",
+      mimeType: "text/html;profile=mcp-app",
     },
   ];
   if (options.templatePresentation) {
@@ -63,14 +65,14 @@ export async function readCloudMcpResource(
     publicOrigin?: string;
   } = {},
 ): Promise<McpResourceContent> {
-  if (typeof uri !== 'string' || !uri.trim()) {
-    throw new CloudError('INVALID_ARGUMENT', 'INVALID_RESOURCE_URI', { status: 400 });
+  if (typeof uri !== "string" || !uri.trim()) {
+    throw new CloudError("INVALID_ARGUMENT", "INVALID_RESOURCE_URI", { status: 400 });
   }
 
   if (uri === inlineVideoUri || uri === legacyInlineVideoUri) {
     try {
-      const html = await readFile(new URL('../../web/inline-video.html', import.meta.url), 'utf8');
-      const resourceDomains = ['data:', 'blob:'];
+      const html = await readFile(new URL("../../web/inline-video.html", import.meta.url), "utf8");
+      const resourceDomains = ["data:", "blob:"];
       if (options.publicOrigin) {
         try {
           resourceDomains.push(new URL(options.publicOrigin).origin);
@@ -80,41 +82,39 @@ export async function readCloudMcpResource(
       }
       return {
         uri,
-        mimeType: 'text/html;profile=mcp-app',
+        mimeType: "text/html;profile=mcp-app",
         text: html,
         _meta: {
           ui: {
             prefersBorder: true,
             csp: { connectDomains: [], resourceDomains },
           },
-          'openai/ui': {
-            availableDisplayModes: ['inline'],
-            preferredDisplayMode: 'inline',
+          "openai/ui": {
+            availableDisplayModes: ["inline"],
+            preferredDisplayMode: "inline",
           },
         },
       };
     } catch {
-      throw new CloudError(
-        'SERVICE_UNAVAILABLE',
-        'INLINE_UI_NOT_BUILT: run npm run build:inline',
-        { status: 503 },
-      );
+      throw new CloudError("SERVICE_UNAVAILABLE", "INLINE_UI_NOT_BUILT: run npm run build:inline", {
+        status: 503,
+      });
     }
   }
 
-  if (uri.startsWith('ui://openmotion/template-recommendations/')) {
+  if (uri.startsWith("ui://openmotion/template-recommendations/")) {
     if (!options.templatePresentation || uri !== options.templatePresentation.uri) {
-      throw new CloudError('NOT_FOUND', 'Unknown or unnegotiated UI resource', { status: 404 });
+      throw new CloudError("NOT_FOUND", "Unknown or unnegotiated UI resource", { status: 404 });
     }
     return options.templatePresentation.content;
   }
 
   try {
-    return await readWorkflowResource(uri, '');
+    return await readWorkflowResource(uri, "");
   } catch (error) {
     throw new CloudError(
-      'INVALID_ARGUMENT',
-      error instanceof Error ? error.message : 'INVALID_RESOURCE_URI',
+      "INVALID_ARGUMENT",
+      error instanceof Error ? error.message : "INVALID_RESOURCE_URI",
       { status: 400 },
     );
   }

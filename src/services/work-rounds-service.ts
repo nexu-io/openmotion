@@ -1,11 +1,11 @@
-import { and, desc, eq } from 'drizzle-orm';
-import type { CloudTrackingHandle } from '../cloud-tracking.ts';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { workRounds, type WorkRoundMode, type WorkRoundState } from '../db/schema/projects.ts';
-import { assertValidUuid, loadProjectOrThrow } from './project-files-service.ts';
+import { and, desc, eq } from "drizzle-orm";
+import type { CloudTrackingHandle } from "../cloud-tracking.ts";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { workRounds, type WorkRoundMode, type WorkRoundState } from "../db/schema/projects.ts";
+import { assertValidUuid, loadProjectOrThrow } from "./project-files-service.ts";
 
 export interface WorkRoundRecord {
   readonly id: string;
@@ -67,8 +67,8 @@ export class WorkRoundsService {
   private emitStage(
     ctx: AuthContext,
     record: WorkRoundRecord,
-    stage: 'started' | 'generated' | 'edited' | 'exported',
-    exportRoute?: 'mcp' | 'studio',
+    stage: "started" | "generated" | "edited" | "exported",
+    exportRoute?: "mcp" | "studio",
   ): void {
     this.cloudTracking?.trackWorkGenerationStage({
       workId: record.id,
@@ -79,23 +79,26 @@ export class WorkRoundsService {
       revision: record.revision,
       ...(exportRoute ? { exportRoute } : {}),
       userId: ctx.appUserId ?? ctx.userId,
-      entrypoint: 'mcp',
+      entrypoint: "mcp",
     });
   }
 
   /** Start a new authoring work round bound to a project's current version & revision. */
   async create(ctx: AuthContext, input: CreateWorkRoundInput): Promise<WorkRoundRecord> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, input.projectId, { allowTrashed: false, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, input.projectId, {
+      allowTrashed: false,
+      auth: ctx,
+    });
     const versionId = input.versionId ?? project.currentVersionId;
     if (!versionId) {
-      throw new CloudError('INVALID_ARGUMENT', 'Project does not have a baseline version yet.', {
+      throw new CloudError("INVALID_ARGUMENT", "Project does not have a baseline version yet.", {
         status: 400,
         applied: false,
       });
     }
-    assertValidUuid(versionId, 'versionId');
-    if (input.jobId) assertValidUuid(input.jobId, 'jobId');
-    if (input.previousJobId) assertValidUuid(input.previousJobId, 'previousJobId');
+    assertValidUuid(versionId, "versionId");
+    if (input.jobId) assertValidUuid(input.jobId, "jobId");
+    if (input.previousJobId) assertValidUuid(input.previousJobId, "previousJobId");
 
     const title = (input.title?.trim() || project.title).slice(0, 100);
     const now = new Date();
@@ -108,7 +111,7 @@ export class WorkRoundsService {
           projectId: project.id,
           title,
           mode: input.mode,
-          state: 'authoring',
+          state: "authoring",
           versionId,
           versionNumber: input.versionNumber ?? project.currentVersionNumber,
           revision: (input.revision ?? project.revision).trim(),
@@ -123,15 +126,15 @@ export class WorkRoundsService {
       .returning();
 
     const record = toRecord(inserted);
-    this.emitStage(ctx, record, 'started');
+    this.emitStage(ctx, record, "started");
     return record;
   }
 
   /** Read a single work round scoped by workspace + project. */
   async get(ctx: AuthContext, projectId: string, workId: string): Promise<WorkRoundRecord | null> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(projectId, 'projectId');
-    assertValidUuid(workId, 'workId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(projectId, "projectId");
+    assertValidUuid(workId, "workId");
 
     const rows = await this.db
       .select()
@@ -148,7 +151,10 @@ export class WorkRoundsService {
 
   /** List work rounds for a project newest first. */
   async list(ctx: AuthContext, projectId: string, limit = 50): Promise<WorkRoundRecord[]> {
-    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
     const clamped = Math.max(1, Math.min(200, Math.floor(limit)));
     const rows = await this.db
       .select()
@@ -161,7 +167,10 @@ export class WorkRoundsService {
 
   /** Find the latest saved/generated work round for telemetry or Studio export attribution. */
   async latestGenerated(ctx: AuthContext, projectId: string): Promise<WorkRoundRecord | null> {
-    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+    await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
     const rows = await this.db
       .select()
       .from(workRounds)
@@ -169,7 +178,7 @@ export class WorkRoundsService {
         and(
           eq(workRounds.workspaceId, ctx.workspaceId),
           eq(workRounds.projectId, projectId),
-          eq(workRounds.state, 'saved'),
+          eq(workRounds.state, "saved"),
         ),
       )
       .orderBy(desc(workRounds.createdAt))
@@ -191,11 +200,11 @@ export class WorkRoundsService {
     } = {},
   ): Promise<WorkRoundRecord> {
     const record = await this.updateRound(ctx, projectId, workId, {
-      state: 'saved',
+      state: "saved",
       error: null,
       ...update,
     });
-    this.emitStage(ctx, record, 'generated');
+    this.emitStage(ctx, record, "generated");
     return record;
   }
 
@@ -207,7 +216,7 @@ export class WorkRoundsService {
     error: string,
   ): Promise<WorkRoundRecord> {
     return this.updateRound(ctx, projectId, workId, {
-      state: 'failed',
+      state: "failed",
       error: error.slice(0, 4000),
     });
   }
@@ -217,38 +226,48 @@ export class WorkRoundsService {
     ctx: AuthContext,
     projectId: string,
     workId: string,
-    details: { jobId?: string; source?: 'studio' | 'mcp' | 'api' } = {},
+    details: { jobId?: string; source?: "studio" | "mcp" | "api" } = {},
   ): Promise<WorkRoundRecord> {
     const existing = await this.get(ctx, projectId, workId);
     if (!existing) {
-      throw new CloudError('NOT_FOUND', `Work round ${workId} not found.`, { status: 404, applied: false });
+      throw new CloudError("NOT_FOUND", `Work round ${workId} not found.`, {
+        status: 404,
+        applied: false,
+      });
     }
     const generation = {
       ...(existing.generation ?? {}),
       exportedAt: new Date().toISOString(),
-      exportSource: details.source ?? 'studio',
+      exportSource: details.source ?? "studio",
       ...(details.jobId ? { exportJobId: details.jobId } : {}),
     };
     const record = await this.updateRound(ctx, projectId, workId, {
       ...(details.jobId ? { jobId: details.jobId, previousJobId: existing.jobId } : {}),
       generation,
     });
-    this.emitStage(ctx, record, 'exported', details.source === 'mcp' ? 'mcp' : 'studio');
+    this.emitStage(ctx, record, "exported", details.source === "mcp" ? "mcp" : "studio");
     return record;
   }
 
   /** Record that the user edited this work round inside Studio. */
-  async markStudioEdited(ctx: AuthContext, projectId: string, workId: string): Promise<WorkRoundRecord> {
+  async markStudioEdited(
+    ctx: AuthContext,
+    projectId: string,
+    workId: string,
+  ): Promise<WorkRoundRecord> {
     const existing = await this.get(ctx, projectId, workId);
     if (!existing) {
-      throw new CloudError('NOT_FOUND', `Work round ${workId} not found.`, { status: 404, applied: false });
+      throw new CloudError("NOT_FOUND", `Work round ${workId} not found.`, {
+        status: 404,
+        applied: false,
+      });
     }
     const generation = {
       ...(existing.generation ?? {}),
       studioEditedAt: new Date().toISOString(),
     };
     const record = await this.updateRound(ctx, projectId, workId, { generation });
-    this.emitStage(ctx, record, 'edited');
+    this.emitStage(ctx, record, "edited");
     return record;
   }
 
@@ -267,12 +286,12 @@ export class WorkRoundsService {
       error?: string | null;
     },
   ): Promise<WorkRoundRecord> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(projectId, 'projectId');
-    assertValidUuid(workId, 'workId');
-    if (patch.versionId) assertValidUuid(patch.versionId, 'versionId');
-    if (patch.jobId) assertValidUuid(patch.jobId, 'jobId');
-    if (patch.previousJobId) assertValidUuid(patch.previousJobId, 'previousJobId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(projectId, "projectId");
+    assertValidUuid(workId, "workId");
+    if (patch.versionId) assertValidUuid(patch.versionId, "versionId");
+    if (patch.jobId) assertValidUuid(patch.jobId, "jobId");
+    if (patch.previousJobId) assertValidUuid(patch.previousJobId, "previousJobId");
 
     const rows = await this.db
       .update(workRounds)
@@ -299,7 +318,10 @@ export class WorkRoundsService {
       .returning();
 
     if (!rows[0]) {
-      throw new CloudError('NOT_FOUND', `Work round ${workId} not found.`, { status: 404, applied: false });
+      throw new CloudError("NOT_FOUND", `Work round ${workId} not found.`, {
+        status: 404,
+        applied: false,
+      });
     }
     return toRecord(rows[0]);
   }

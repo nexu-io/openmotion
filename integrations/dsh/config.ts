@@ -2,13 +2,8 @@ import path from "node:path";
 import { homedir } from "node:os";
 
 /** DSH and MCP must use the same OpenMotion data root as Studio. */
-export function integrationConfig(
-  root: string,
-  env: NodeJS.ProcessEnv = process.env,
-) {
-  const home = path.resolve(
-    env.OPENMOTION_DSH_HOME || path.join(homedir(), ".openmotion-dsh"),
-  );
+export function integrationConfig(root: string, env: NodeJS.ProcessEnv = process.env) {
+  const home = path.resolve(env.OPENMOTION_DSH_HOME || path.join(homedir(), ".openmotion-dsh"));
   const port = Number(env.OPENMOTION_DSH_PORT || 3080);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("OPENMOTION_DSH_PORT must be between 1 and 65535.");
@@ -35,9 +30,7 @@ export function studioOrigin(value: string): string {
     url.search ||
     url.hash
   ) {
-    throw new Error(
-      "Studio must be a loopback HTTP origin without credentials, a path or query.",
-    );
+    throw new Error("Studio must be a loopback HTTP origin without credentials, a path or query.");
   }
   return url.origin;
 }
@@ -60,5 +53,8 @@ export function integrationPatch(
 ${env.MOTION_TEMPLATE_SOURCE ? `        templateSource: ${scalar(env.MOTION_TEMPLATE_SOURCE)}\n` : ""}${[
     ["action-cards", "@deepseek-ai/dsh-action-cards"],
     ["client-ui-action-cards", "@deepseek-ai/dsh-client-ui-action-cards"],
-  ].filter(([, name]) => !modules.includes(name)).map(([id, name]) => `    - id: ${id}\n      name: ${scalar(name)}\n`).join("")}`;
+  ]
+    .filter(([, name]) => !modules.includes(name))
+    .map(([id, name]) => `    - id: ${id}\n      name: ${scalar(name)}\n`)
+    .join("")}`;
 }

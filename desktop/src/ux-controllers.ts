@@ -1,8 +1,8 @@
-import { existsSync, statSync } from 'node:fs';
-import type { DesktopUpdateState } from '../../shared/platform-host.ts';
+import { existsSync, statSync } from "node:fs";
+import type { DesktopUpdateState } from "../../shared/platform-host.ts";
 
 function isZhLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('zh'));
+  return Boolean(locale && locale.toLowerCase().startsWith("zh"));
 }
 
 // ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ export type RendererCrashDecision = {
   crashCount: number;
 };
 
-const NON_RECOVERABLE_EXIT_REASONS = new Set(['clean-exit', 'killed']);
+const NON_RECOVERABLE_EXIT_REASONS = new Set(["clean-exit", "killed"]);
 
 export function isRecoverableRendererExitReason(reason: string): boolean {
   return !NON_RECOVERABLE_EXIT_REASONS.has(reason);
@@ -55,7 +55,7 @@ export class RendererCrashGuard {
 
     return {
       recover: true,
-      isOom: reason === 'oom',
+      isOom: reason === "oom",
       isCrashLoop: this.timestamps.length >= this.loopThreshold,
       crashCount: this.timestamps.length,
     };
@@ -72,43 +72,43 @@ export function buildRendererCrashRetryInfo(
   locale?: string,
 ): { badge: string; title: string; code: string; message: string; detail: string } {
   const zh = isZhLocale(locale);
-  const code = decision.isOom ? 'RENDERER_OOM' : 'RENDERER_CRASH';
+  const code = decision.isOom ? "RENDERER_OOM" : "RENDERER_CRASH";
   const detail =
-    typeof details.exitCode === 'number'
+    typeof details.exitCode === "number"
       ? `${details.reason} (exit ${details.exitCode})`
       : details.reason;
 
   if (decision.isCrashLoop) {
     return {
-      badge: zh ? '工作区连续异常' : 'Repeated crash detected',
-      title: zh ? 'OpenDesign 页面多次异常退出' : 'OpenDesign stopped unexpectedly several times',
+      badge: zh ? "工作区连续异常" : "Repeated crash detected",
+      title: zh ? "OpenDesign 页面多次异常退出" : "OpenDesign stopped unexpectedly several times",
       code,
       message: zh
-        ? '建议先导出诊断日志反馈问题，再尝试重新加载工作区。'
-        : 'Export diagnostic logs before reloading so we can investigate the cause.',
+        ? "建议先导出诊断日志反馈问题，再尝试重新加载工作区。"
+        : "Export diagnostic logs before reloading so we can investigate the cause.",
       detail,
     };
   }
 
   if (decision.isOom) {
     return {
-      badge: zh ? '内存不足' : 'Out of memory',
-      title: zh ? '工作区因内存不足已中断' : 'Workspace ran out of memory',
+      badge: zh ? "内存不足" : "Out of memory",
+      title: zh ? "工作区因内存不足已中断" : "Workspace ran out of memory",
       code,
       message: zh
-        ? '当前媒体预览或渲染占用内存过高，点击重试可重新恢复工作区。'
-        : 'The active preview or export exceeded available memory. Reload to recover your workspace.',
+        ? "当前媒体预览或渲染占用内存过高，点击重试可重新恢复工作区。"
+        : "The active preview or export exceeded available memory. Reload to recover your workspace.",
       detail,
     };
   }
 
   return {
-    badge: zh ? '工作区已中断' : 'Workspace interrupted',
-    title: zh ? 'OpenDesign 页面意外退出' : 'OpenDesign encountered an unexpected error',
+    badge: zh ? "工作区已中断" : "Workspace interrupted",
+    title: zh ? "OpenDesign 页面意外退出" : "OpenDesign encountered an unexpected error",
     code,
     message: zh
-      ? '你的云端项目已自动保存，点击重试即可恢复工作区。'
-      : 'Your cloud projects remain safely saved. Reload to restore your workspace.',
+      ? "你的云端项目已自动保存，点击重试即可恢复工作区。"
+      : "Your cloud projects remain safely saved. Reload to restore your workspace.",
     detail,
   };
 }
@@ -117,7 +117,7 @@ export function buildRendererCrashRetryInfo(
 // #5 + #6 Unified Dock / Taskbar Progress Coordinator
 // ---------------------------------------------------------------------------
 
-export type TaskProgressValue = number | 'indeterminate';
+export type TaskProgressValue = number | "indeterminate";
 
 type DownloadProgressEntry = {
   receivedBytes: number;
@@ -158,9 +158,9 @@ export class TaskProgressCoordinator {
       this.removeTask(taskId);
       return;
     }
-    if (progress === 'indeterminate') {
-      this.tasks.set(taskId, 'indeterminate');
-    } else if (typeof progress === 'number' && Number.isFinite(progress)) {
+    if (progress === "indeterminate") {
+      this.tasks.set(taskId, "indeterminate");
+    } else if (typeof progress === "number" && Number.isFinite(progress)) {
       if (progress < 0) {
         this.removeTask(taskId);
         return;
@@ -214,7 +214,7 @@ export class TaskProgressCoordinator {
     }
 
     for (const taskProgress of this.tasks.values()) {
-      if (taskProgress === 'indeterminate') {
+      if (taskProgress === "indeterminate") {
         hasIndeterminate = true;
       } else {
         determinateSamples.push(taskProgress);
@@ -247,7 +247,10 @@ export class TaskProgressCoordinator {
 // #5 Download Directory Resolution
 // ---------------------------------------------------------------------------
 
-export function resolveDownloadDirectory(preferredDir: string | undefined, fallbackDir: string): string {
+export function resolveDownloadDirectory(
+  preferredDir: string | undefined,
+  fallbackDir: string,
+): string {
   if (preferredDir) {
     try {
       if (existsSync(preferredDir) && statSync(preferredDir).isDirectory()) {
@@ -293,7 +296,11 @@ export class WakeLockManager {
     this.backend = backend;
   }
 
-  acquire(leaseId: string, reason = 'background-task', ttlMs = DEFAULT_WAKE_LOCK_TTL_MS): { active: boolean; leaseCount: number } {
+  acquire(
+    leaseId: string,
+    reason = "background-task",
+    ttlMs = DEFAULT_WAKE_LOCK_TTL_MS,
+  ): { active: boolean; leaseCount: number } {
     const normalizedId = leaseId.trim();
     if (!normalizedId) {
       return { active: this.blockerId !== null, leaseCount: this.leases.size };
@@ -305,7 +312,10 @@ export class WakeLockManager {
 
     const boundedTtl = Math.min(
       MAX_WAKE_LOCK_TTL_MS,
-      Math.max(MIN_WAKE_LOCK_TTL_MS, Math.round(Number.isFinite(ttlMs) ? ttlMs : DEFAULT_WAKE_LOCK_TTL_MS)),
+      Math.max(
+        MIN_WAKE_LOCK_TTL_MS,
+        Math.round(Number.isFinite(ttlMs) ? ttlMs : DEFAULT_WAKE_LOCK_TTL_MS),
+      ),
     );
     const timer = setTimeout(() => {
       this.release(normalizedId);
@@ -383,7 +393,7 @@ export class WakeLockManager {
 
 export type UpdaterMenuPresentation = {
   label: string;
-  action: 'check' | 'install';
+  action: "check" | "install";
   enabled: boolean;
 };
 
@@ -392,56 +402,56 @@ export function resolveUpdaterMenuPresentation(
   locale?: string,
 ): UpdaterMenuPresentation {
   const zh = isZhLocale(locale);
-  if (state?.status === 'downloaded') {
-    const ver = state.availableVersion ? ` (v${state.availableVersion})` : '';
+  if (state?.status === "downloaded") {
+    const ver = state.availableVersion ? ` (v${state.availableVersion})` : "";
     return {
       label: zh ? `重启以更新${ver}…` : `Restart to Update${ver}…`,
-      action: 'install',
+      action: "install",
       enabled: true,
     };
   }
-  if (state?.status === 'downloading') {
+  if (state?.status === "downloading") {
     const pct =
-      typeof state.progress === 'number' && Number.isFinite(state.progress)
+      typeof state.progress === "number" && Number.isFinite(state.progress)
         ? ` (${Math.round(state.progress)}%)`
-        : '';
+        : "";
     return {
       label: zh ? `正在下载更新${pct}…` : `Downloading Update${pct}…`,
-      action: 'check',
+      action: "check",
       enabled: false,
     };
   }
-  if (state?.status === 'checking') {
+  if (state?.status === "checking") {
     return {
-      label: zh ? '正在检查更新…' : 'Checking for Updates…',
-      action: 'check',
+      label: zh ? "正在检查更新…" : "Checking for Updates…",
+      action: "check",
       enabled: false,
     };
   }
   if (state?.mandatory) {
-    const ver = state.minRequiredVersion ? ` (v${state.minRequiredVersion})` : '';
+    const ver = state.minRequiredVersion ? ` (v${state.minRequiredVersion})` : "";
     return {
       label: zh ? `需要更新${ver}…` : `Update Required${ver}…`,
-      action: 'check',
+      action: "check",
       enabled: true,
     };
   }
   return {
-    label: zh ? '检查更新…' : 'Check for Updates…',
-    action: 'check',
+    label: zh ? "检查更新…" : "Check for Updates…",
+    action: "check",
     enabled: true,
   };
 }
 
 export type ManualUpdateFeedback = {
-  type: 'info' | 'warning';
+  type: "info" | "warning";
   title: string;
   message: string;
   detail?: string;
   buttons: string[];
   defaultId: number;
   cancelId: number;
-  primaryAction: 'restart' | 'retry' | 'none';
+  primaryAction: "restart" | "retry" | "none";
 };
 
 export function formatManualUpdateFeedback(
@@ -450,78 +460,76 @@ export function formatManualUpdateFeedback(
 ): ManualUpdateFeedback | null {
   const zh = isZhLocale(locale);
 
-  if (state.status === 'downloaded') {
-    const ver = state.availableVersion ? `v${state.availableVersion}` : '';
+  if (state.status === "downloaded") {
+    const ver = state.availableVersion ? `v${state.availableVersion}` : "";
     return {
-      type: 'info',
-      title: zh ? '更新已就绪' : 'Update Ready to Install',
+      type: "info",
+      title: zh ? "更新已就绪" : "Update Ready to Install",
       message: zh
         ? `OpenDesign ${ver} 已下载完成，是否立即重启并安装？`
         : `OpenDesign ${ver} has been downloaded. Restart now to install?`,
-      buttons: zh ? ['稍后', '立即重启'] : ['Later', 'Restart Now'],
+      buttons: zh ? ["稍后", "立即重启"] : ["Later", "Restart Now"],
       defaultId: 1,
       cancelId: 0,
-      primaryAction: 'restart',
+      primaryAction: "restart",
     };
   }
 
-  if (state.status === 'up-to-date') {
+  if (state.status === "up-to-date") {
     return {
-      type: 'info',
-      title: zh ? '已是最新版本' : 'You’re Up to Date',
+      type: "info",
+      title: zh ? "已是最新版本" : "You’re Up to Date",
       message: zh
         ? `OpenDesign v${state.currentVersion} 已是当前频道的最新版本。`
         : `OpenDesign v${state.currentVersion} is the latest version available on this channel.`,
-      buttons: [zh ? '好' : 'OK'],
+      buttons: [zh ? "好" : "OK"],
       defaultId: 0,
       cancelId: 0,
-      primaryAction: 'none',
+      primaryAction: "none",
     };
   }
 
-  if (state.status === 'available') {
-    const ver = state.availableVersion ? `v${state.availableVersion}` : '';
+  if (state.status === "available") {
+    const ver = state.availableVersion ? `v${state.availableVersion}` : "";
     return {
-      type: 'info',
-      title: zh ? '发现新版本' : 'Update Available',
+      type: "info",
+      title: zh ? "发现新版本" : "Update Available",
       message: zh
         ? `发现 OpenDesign ${ver}，正在后台自动下载，下载完成后将提示你重启安装。`
         : `OpenDesign ${ver} is available and downloading in the background. You will be notified when it is ready to install.`,
-      buttons: [zh ? '好' : 'OK'],
+      buttons: [zh ? "好" : "OK"],
       defaultId: 0,
       cancelId: 0,
-      primaryAction: 'none',
+      primaryAction: "none",
     };
   }
 
-  if (state.status === 'unsupported') {
+  if (state.status === "unsupported") {
     return {
-      type: 'info',
-      title: zh ? '检查更新' : 'Check for Updates',
+      type: "info",
+      title: zh ? "检查更新" : "Check for Updates",
       message:
         state.message ||
-        (zh
-          ? '当前构建未启用自动更新。'
-          : 'Automatic updates are not available for this build.'),
-      buttons: [zh ? '好' : 'OK'],
+        (zh ? "当前构建未启用自动更新。" : "Automatic updates are not available for this build."),
+      buttons: [zh ? "好" : "OK"],
       defaultId: 0,
       cancelId: 0,
-      primaryAction: 'none',
+      primaryAction: "none",
     };
   }
 
-  if (state.status === 'error') {
+  if (state.status === "error") {
     return {
-      type: 'warning',
-      title: zh ? '检查更新失败' : 'Update Check Failed',
+      type: "warning",
+      title: zh ? "检查更新失败" : "Update Check Failed",
       message: zh
-        ? '暂时无法连接到更新服务器，请检查网络连接后重试。'
-        : 'Could not reach the update server. Check your connection and try again.',
+        ? "暂时无法连接到更新服务器，请检查网络连接后重试。"
+        : "Could not reach the update server. Check your connection and try again.",
       ...(state.message ? { detail: state.message } : {}),
-      buttons: zh ? ['关闭', '重试'] : ['Close', 'Retry'],
+      buttons: zh ? ["关闭", "重试"] : ["Close", "Retry"],
       defaultId: 1,
       cancelId: 0,
-      primaryAction: 'retry',
+      primaryAction: "retry",
     };
   }
 
@@ -541,20 +549,20 @@ export function isSafeHistoryNavigationTarget(
   rawUrl: string | undefined,
   allowedOrigins: ReadonlySet<string>,
 ): boolean {
-  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  if (!rawUrl || typeof rawUrl !== "string") return false;
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
     return false;
   }
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     return false;
   }
   if (!allowedOrigins.has(parsed.origin)) {
     return false;
   }
-  if (parsed.pathname === '/auth' || parsed.pathname.startsWith('/auth/')) {
+  if (parsed.pathname === "/auth" || parsed.pathname.startsWith("/auth/")) {
     return false;
   }
   return true;

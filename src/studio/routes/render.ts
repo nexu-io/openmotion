@@ -1,59 +1,55 @@
-import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
-import { Hono } from 'hono';
-import { streamSSE } from 'hono/streaming';
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { Hono } from "hono";
+import { streamSSE } from "hono/streaming";
 import {
   encoderJobOptions,
   parseEncoderOptions,
   type EncoderOptionsBody,
-} from '@hyperframes/studio-server/encoder-options';
-import { CloudError } from '../../contracts/errors.ts';
-import type { JobProgressEvent, RenderWorkerHealth } from '../../contracts/events.ts';
-import type { JobState } from '../../contracts/jobs.ts';
-import { asInsert, asUpdate } from '../../db/helpers.ts';
-import { jobs } from '../../db/schema/jobs.ts';
-import { cancelChannel, jobChannel } from '../../infra/redis.ts';
-import { assertTenantScopedKey } from '../../infra/storage.ts';
-import { isUuid } from '../../../shared/project-validation.ts';
-import { renderFilenameStem } from '../../../shared/render-name.ts';
-import {
-  getAuthContext,
-  type DisklessStudioDeps,
-  type StudioVariables,
-} from '../context.ts';
+} from "@hyperframes/studio-server/encoder-options";
+import { CloudError } from "../../contracts/errors.ts";
+import type { JobProgressEvent, RenderWorkerHealth } from "../../contracts/events.ts";
+import type { JobState } from "../../contracts/jobs.ts";
+import { asInsert, asUpdate } from "../../db/helpers.ts";
+import { jobs } from "../../db/schema/jobs.ts";
+import { cancelChannel, jobChannel } from "../../infra/redis.ts";
+import { assertTenantScopedKey } from "../../infra/storage.ts";
+import { isUuid } from "../../../shared/project-validation.ts";
+import { renderFilenameStem } from "../../../shared/render-name.ts";
+import { getAuthContext, type DisklessStudioDeps, type StudioVariables } from "../context.ts";
 import {
   PRESIGNED_REDIRECT_HEADERS,
   buildContentDisposition,
   formatVersionFromSha256,
   getMimeType,
-} from '../etag.ts';
-import { assertValidUuid, loadProjectOrThrow } from '../../services/project-files-service.ts';
+} from "../etag.ts";
+import { assertValidUuid, loadProjectOrThrow } from "../../services/project-files-service.ts";
 
-type RenderFormat = 'mp4' | 'mov' | 'webm' | 'gif';
+type RenderFormat = "mp4" | "mov" | "webm" | "gif";
 
-const ACTIVE_JOB_STATES: readonly JobState[] = ['queued', 'running', 'cancelling'];
+const ACTIVE_JOB_STATES: readonly JobState[] = ["queued", "running", "cancelling"];
 const RENDER_WORKER_HEALTH_WINDOW_MS = 60_000;
 const STALE_ORPHAN_RENDER_MS = 60_000;
 const DEFAULT_RENDER_PROGRESS_KEEPALIVE_MS = 20_000;
 
 function mapJobStateToStudioStatus(state: JobState): string {
   switch (state) {
-    case 'queued':
-    case 'running':
-      return 'rendering';
-    case 'cancelling':
-      return 'cancelling';
-    case 'completed':
-      return 'complete';
-    case 'failed':
-      return 'failed';
-    case 'cancelled':
-      return 'cancelled';
+    case "queued":
+    case "running":
+      return "rendering";
+    case "cancelling":
+      return "cancelling";
+    case "completed":
+      return "complete";
+    case "failed":
+      return "failed";
+    case "cancelled":
+      return "cancelled";
   }
 }
 
 function isTerminalState(state: string): boolean {
-  return state === 'completed' || state === 'failed' || state === 'cancelled';
+  return state === "completed" || state === "failed" || state === "cancelled";
 }
 
 async function readAliveRenderWorkers(
@@ -68,14 +64,14 @@ async function readAliveRenderWorkers(
 }
 
 function resolveRenderWorkerActive(
-  row: Pick<typeof jobs.$inferSelect, 'state' | 'workerId'>,
+  row: Pick<typeof jobs.$inferSelect, "state" | "workerId">,
   aliveWorkers: readonly RenderWorkerHealth[] | null,
 ): boolean | undefined {
   if (isTerminalState(row.state)) return false;
   // Queued exports have not been claimed by a specific worker yet; keep them in
   // their pending/waiting state instead of downgrading to `unknown` while the
   // active-export slot is still held.
-  if (row.state === 'queued') return undefined;
+  if (row.state === "queued") return undefined;
   if (aliveWorkers === null) return undefined;
   if (row.workerId) {
     return aliveWorkers.some((worker) => worker.workerId === row.workerId);
@@ -85,7 +81,7 @@ function resolveRenderWorkerActive(
 
 function readResultSizeBytes(result: Record<string, unknown>): number | undefined {
   const candidate = result.bytes ?? result.sizeBytes;
-  return typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 0
+  return typeof candidate === "number" && Number.isFinite(candidate) && candidate >= 0
     ? candidate
     : undefined;
 }
@@ -96,9 +92,9 @@ function readResultFilename(
   jobId: string,
 ): string {
   return (
-    (typeof result.outputName === 'string' && result.outputName) ||
-    (typeof result.filename === 'string' && result.filename) ||
-    (typeof input.outputName === 'string' && input.outputName) ||
+    (typeof result.outputName === "string" && result.outputName) ||
+    (typeof result.filename === "string" && result.filename) ||
+    (typeof input.outputName === "string" && input.outputName) ||
     `render-${jobId.slice(0, 8)}.mp4`
   );
 }
@@ -112,9 +108,10 @@ function formatRenderAttempt(
   const filename = readResultFilename(result, input, row.id);
   const sizeBytes = readResultSizeBytes(result);
   const workerActive = resolveRenderWorkerActive(row, aliveWorkers);
-  const status = !isTerminalState(row.state) && workerActive === false
-    ? 'unknown'
-    : mapJobStateToStudioStatus(row.state);
+  const status =
+    !isTerminalState(row.state) && workerActive === false
+      ? "unknown"
+      : mapJobStateToStudioStatus(row.state);
 
   const durationMs =
     row.startedAt && row.terminalAt
@@ -134,46 +131,55 @@ function formatRenderAttempt(
     stage: row.stage ?? undefined,
     createdAt: row.createdAt.getTime(),
     ...(durationMs !== undefined ? { durationMs } : {}),
-    fileAvailable: row.state === 'completed' && typeof result.s3Key === 'string' && result.s3Key.length > 0,
+    fileAvailable:
+      row.state === "completed" && typeof result.s3Key === "string" && result.s3Key.length > 0,
     ...(row.errorMessage ? { error: row.errorMessage } : {}),
     ...(input.settings ? { settings: input.settings } : {}),
     ...(sizeBytes !== undefined ? { bytes: sizeBytes, sizeBytes } : {}),
-    ...(typeof result.sha256 === 'string' ? { sha256: result.sha256 } : {}),
+    ...(typeof result.sha256 === "string" ? { sha256: result.sha256 } : {}),
   };
 }
 
 function parseFormat(raw: unknown): RenderFormat {
-  if (raw === 'mov' || raw === 'webm' || raw === 'gif') return raw;
-  return 'mp4';
+  if (raw === "mov" || raw === "webm" || raw === "gif") return raw;
+  return "mp4";
 }
 
 function resolveRenderArtifactMeta(
   workspaceId: string,
   row: typeof jobs.$inferSelect,
-): { s3Key: string; filename: string; contentType: string; sizeBytes: number; sha256?: string } | null {
-  if (row.state !== 'completed' || !row.resultJson) return null;
+): {
+  s3Key: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256?: string;
+} | null {
+  if (row.state !== "completed" || !row.resultJson) return null;
   const result = row.resultJson as Record<string, unknown>;
-  const rawKey = typeof result.s3Key === 'string' ? result.s3Key : null;
+  const rawKey = typeof result.s3Key === "string" ? result.s3Key : null;
   if (!rawKey) return null;
   const s3Key = assertTenantScopedKey(workspaceId, rawKey);
   const input = (row.inputPayload ?? {}) as Record<string, unknown>;
   const filename = readResultFilename(result, input, row.id);
   const contentType =
-    (typeof result.mimeType === 'string' && result.mimeType) ||
-    (typeof result.contentType === 'string' && result.contentType) ||
+    (typeof result.mimeType === "string" && result.mimeType) ||
+    (typeof result.contentType === "string" && result.contentType) ||
     getMimeType(filename);
   const sizeBytes = readResultSizeBytes(result) ?? 0;
-  const sha256 = typeof result.sha256 === 'string' ? result.sha256 : undefined;
+  const sha256 = typeof result.sha256 === "string" ? result.sha256 : undefined;
   return { s3Key, filename, contentType, sizeBytes, sha256 };
 }
 
-export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Variables: StudioVariables }> {
+export function createStudioRenderRoutes(
+  deps: DisklessStudioDeps,
+): Hono<{ Variables: StudioVariables }> {
   const app = new Hono<{ Variables: StudioVariables }>();
 
   // POST /api/projects/:id/render — Create export job in PG & enqueue to render-export queue.
-  app.post('/api/projects/:id/render', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'exports:write', minRole: 'editor' });
-    const projectId = c.req.param('id');
+  app.post("/api/projects/:id/render", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "exports:write", minRole: "editor" });
+    const projectId = c.req.param("id");
     const body = ((await c.req.json().catch(() => ({}))) ?? {}) as EncoderOptionsBody & {
       format?: string;
       quality?: string;
@@ -186,14 +192,14 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     };
 
     const compositionPath =
-      typeof body.compositionPath === 'string' && body.compositionPath.trim()
+      typeof body.compositionPath === "string" && body.compositionPath.trim()
         ? body.compositionPath.trim()
-        : typeof body.composition === 'string' && body.composition.trim()
+        : typeof body.composition === "string" && body.composition.trim()
           ? body.composition.trim()
           : undefined;
 
     const variables =
-      body.variables && typeof body.variables === 'object' && !Array.isArray(body.variables)
+      body.variables && typeof body.variables === "object" && !Array.isArray(body.variables)
         ? (body.variables as Record<string, unknown>)
         : undefined;
 
@@ -204,16 +210,23 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     }
 
     const requestId =
-      typeof body.requestId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(body.requestId)
+      typeof body.requestId === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(body.requestId)
         ? body.requestId
         : undefined;
 
-    const project = await loadProjectOrThrow(deps.db, auth.workspaceId, projectId, { allowTrashed: false, auth: auth });
+    const project = await loadProjectOrThrow(deps.db, auth.workspaceId, projectId, {
+      allowTrashed: false,
+      auth: auth,
+    });
     if (!project.currentVersionId) {
-      throw new CloudError('INVALID_ARGUMENT', 'Project does not have a committed version to render.', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "Project does not have a committed version to render.",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
     // Idempotent replay when caller retries the same requestId.
@@ -224,13 +237,13 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         .where(
           and(
             eq(jobs.workspaceId, auth.workspaceId),
-            eq(jobs.kind, 'export_render'),
+            eq(jobs.kind, "export_render"),
             eq(jobs.idempotencyKey, requestId),
           ),
         );
       if (existing[0]) {
         const aliveWorkers =
-          existing[0].state === 'running' || existing[0].state === 'cancelling'
+          existing[0].state === "running" || existing[0].state === "cancelling"
             ? await readAliveRenderWorkers(deps)
             : null;
         const formatted = formatRenderAttempt(existing[0], aliveWorkers);
@@ -249,7 +262,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         and(
           eq(jobs.workspaceId, auth.workspaceId),
           eq(jobs.projectId, project.id),
-          eq(jobs.kind, 'export_render'),
+          eq(jobs.kind, "export_render"),
           inArray(jobs.state, [...ACTIVE_JOB_STATES]),
         ),
       );
@@ -259,7 +272,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       const remainingActive: Array<typeof jobs.$inferSelect> = [];
       for (const activeRow of activeRows) {
         const orphanedWorker =
-          (activeRow.state === 'running' || activeRow.state === 'cancelling') &&
+          (activeRow.state === "running" || activeRow.state === "cancelling") &&
           resolveRenderWorkerActive(activeRow, aliveWorkers) === false &&
           nowMs - activeRow.updatedAt.getTime() >= STALE_ORPHAN_RENDER_MS;
         if (!orphanedWorker) {
@@ -267,11 +280,12 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           continue;
         }
         const terminalAt = new Date();
-        const nextTerminalState: JobState = activeRow.state === 'cancelling' ? 'cancelled' : 'failed';
-        const errorCode = nextTerminalState === 'failed' ? 'EXPORT_WORKER_LOST' : undefined;
+        const nextTerminalState: JobState =
+          activeRow.state === "cancelling" ? "cancelled" : "failed";
+        const errorCode = nextTerminalState === "failed" ? "EXPORT_WORKER_LOST" : undefined;
         const errorMessage =
-          nextTerminalState === 'failed'
-            ? 'Render worker disconnected before finishing the export.'
+          nextTerminalState === "failed"
+            ? "Render worker disconnected before finishing the export."
             : undefined;
         const reconciled = await deps.db
           .update(jobs)
@@ -279,7 +293,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
             asUpdate(jobs, {
               state: nextTerminalState,
               stage: nextTerminalState,
-              ...(nextTerminalState === 'failed'
+              ...(nextTerminalState === "failed"
                 ? {
                     errorCode,
                     errorMessage,
@@ -293,7 +307,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
             and(
               eq(jobs.workspaceId, auth.workspaceId),
               eq(jobs.id, activeRow.id),
-              inArray(jobs.state, ['running', 'cancelling']),
+              inArray(jobs.state, ["running", "cancelling"]),
             ),
           )
           .returning({ id: jobs.id });
@@ -303,10 +317,10 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
               jobId: activeRow.id,
               workspaceId: auth.workspaceId,
               projectId: activeRow.projectId ?? project.id,
-              kind: 'export_render',
+              kind: "export_render",
               state: nextTerminalState,
               stage: nextTerminalState,
-              progress: nextTerminalState === 'cancelled' ? 0 : Number(activeRow.progress ?? 0),
+              progress: nextTerminalState === "cancelled" ? 0 : Number(activeRow.progress ?? 0),
               ...(errorCode ? { errorCode } : {}),
               ...(errorMessage ? { errorMessage } : {}),
               ts: terminalAt.getTime(),
@@ -317,9 +331,9 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       if (remainingActive.length > 0) {
         return c.json(
           {
-            code: 'EXPORT_BUSY',
+            code: "EXPORT_BUSY",
             applied: false,
-            error: 'An export is already in progress. Check the original task.',
+            error: "An export is already in progress. Check the original task.",
             activeJobId: remainingActive[0].id,
           },
           409,
@@ -342,10 +356,12 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     const filename = `${stem}-${jobId.slice(0, 6)}.${format}`;
     const settings: Record<string, unknown> = {
       format,
-      ...(typeof body.quality === 'string' ? { quality: body.quality } : {}),
-      ...(typeof body.fps === 'number' && Number.isFinite(body.fps) ? { fps: body.fps } : {}),
+      ...(typeof body.quality === "string" ? { quality: body.quality } : {}),
+      ...(typeof body.fps === "number" && Number.isFinite(body.fps) ? { fps: body.fps } : {}),
       ...encoderJobOptions(parsedEncoder.options),
-      ...(parsedEncoder.options.gifLoop !== undefined ? { gifLoop: parsedEncoder.options.gifLoop } : {}),
+      ...(parsedEncoder.options.gifLoop !== undefined
+        ? { gifLoop: parsedEncoder.options.gifLoop }
+        : {}),
       ...(variables ? { variables } : {}),
     };
 
@@ -355,9 +371,9 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           id: jobId,
           workspaceId: auth.workspaceId,
           projectId: project.id,
-          kind: 'export_render',
-          state: 'queued',
-          stage: 'queued',
+          kind: "export_render",
+          state: "queued",
+          stage: "queued",
           progress: 0,
           versionId: project.currentVersionId,
           revision: project.revision.trim(),
@@ -367,9 +383,9 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           inputPayload: {
             outputName: filename,
             format,
-            compositionPath: compositionPath ?? 'index.html',
+            compositionPath: compositionPath ?? "index.html",
             ...(telemetryOptOut ? { telemetryOptOut: true } : { userId: actorUserId }),
-            exportRoute: 'studio',
+            exportRoute: "studio",
             ...(variables ? { variables } : {}),
             settings,
           },
@@ -383,12 +399,12 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       // whether thrown directly by `pg` or wrapped as `error.cause` by Drizzle.
       const errObj = error as { code?: string; cause?: { code?: string } } | null;
       const pgCode = errObj?.code ?? errObj?.cause?.code;
-      if (pgCode === '23505') {
+      if (pgCode === "23505") {
         return c.json(
           {
-            code: 'EXPORT_BUSY',
+            code: "EXPORT_BUSY",
             applied: false,
-            error: 'An export is already in progress. Check the original task.',
+            error: "An export is already in progress. Check the original task.",
           },
           409,
         );
@@ -398,7 +414,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
     if (deps.queues) {
       try {
-        await deps.queues.enqueueRenderExport('export_render', {
+        await deps.queues.enqueueRenderExport("export_render", {
           jobId,
           workspaceId: auth.workspaceId,
           projectId: project.id,
@@ -414,7 +430,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
                 userId: actorUserId,
                 ...(workId ? { workId } : {}),
               }),
-          exportRoute: 'studio',
+          exportRoute: "studio",
           settings,
         });
       } catch (err) {
@@ -423,10 +439,11 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           .update(jobs)
           .set(
             asUpdate(jobs, {
-              state: 'failed',
-              stage: 'enqueue',
-              errorCode: 'QUEUE_ENQUEUE_FAILED',
-              errorMessage: err instanceof Error ? err.message : 'Failed to enqueue export render job',
+              state: "failed",
+              stage: "enqueue",
+              errorCode: "QUEUE_ENQUEUE_FAILED",
+              errorMessage:
+                err instanceof Error ? err.message : "Failed to enqueue export render job",
               terminalAt: failNow,
               updatedAt: failNow,
             }),
@@ -439,12 +456,12 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     if (!telemetryOptOut) {
       deps.cloudTracking?.trackTaskAccepted({
         taskId: jobId,
-        taskType: 'export',
+        taskType: "export",
         projectId: project.id,
         acceptedAt: now,
         deadlineAt,
         userId: actorUserId,
-        entrypoint: 'worker',
+        entrypoint: "worker",
       });
     }
 
@@ -454,19 +471,22 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       nativeJobId: jobId,
       filename,
       createdAt: now.getTime(),
-      status: 'rendering',
-      state: 'queued',
+      status: "rendering",
+      state: "queued",
       progress: 0,
-      stage: 'queued',
+      stage: "queued",
       settings,
     });
   });
 
   // GET /api/projects/:id/renders — List non-deleted export render attempts for a project.
-  app.get('/api/projects/:id/renders', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const projectId = c.req.param('id');
-    await loadProjectOrThrow(deps.db, auth.workspaceId, projectId, { allowTrashed: true, auth: auth });
+  app.get("/api/projects/:id/renders", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const projectId = c.req.param("id");
+    await loadProjectOrThrow(deps.db, auth.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: auth,
+    });
 
     const rows = await deps.db
       .select()
@@ -475,14 +495,14 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         and(
           eq(jobs.workspaceId, auth.workspaceId),
           eq(jobs.projectId, projectId),
-          eq(jobs.kind, 'export_render'),
+          eq(jobs.kind, "export_render"),
           isNull(jobs.deletedAt),
         ),
       )
       .orderBy(desc(jobs.createdAt))
       .limit(100);
 
-    const aliveWorkers = rows.some((row) => row.state === 'running' || row.state === 'cancelling')
+    const aliveWorkers = rows.some((row) => row.state === "running" || row.state === "cancelling")
       ? await readAliveRenderWorkers(deps)
       : null;
 
@@ -490,33 +510,29 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
   });
 
   // GET /api/render/:jobId/progress — SSE progress stream backed by PG replay + Redis `om:job:{jobId}`.
-  app.get('/api/render/:jobId/progress', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const jobId = c.req.param('jobId');
+  app.get("/api/render/:jobId/progress", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const jobId = c.req.param("jobId");
     if (!isUuid(jobId)) return c.notFound();
 
     const rows = await deps.db
       .select()
       .from(jobs)
       .where(
-        and(
-          eq(jobs.workspaceId, auth.workspaceId),
-          eq(jobs.id, jobId),
-          isNull(jobs.deletedAt),
-        ),
+        and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)),
       );
     const job = rows[0];
     if (!job) return c.notFound();
 
     const aliveWorkers =
-      job.state === 'running' || job.state === 'cancelling'
+      job.state === "running" || job.state === "cancelling"
         ? await readAliveRenderWorkers(deps)
         : null;
     const initialWorkerActive = resolveRenderWorkerActive(job, aliveWorkers);
 
     return streamSSE(c, async (stream) => {
       await stream.writeSSE({
-        event: 'progress',
+        event: "progress",
         data: JSON.stringify(formatRenderAttempt(job, aliveWorkers)),
       });
 
@@ -536,7 +552,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
       const initialInput = (job.inputPayload ?? {}) as Record<string, unknown>;
       const keepaliveMs =
-        typeof deps.renderProgressKeepaliveMs === 'number' &&
+        typeof deps.renderProgressKeepaliveMs === "number" &&
         Number.isFinite(deps.renderProgressKeepaliveMs) &&
         deps.renderProgressKeepaliveMs > 0
           ? deps.renderProgressKeepaliveMs
@@ -550,25 +566,29 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         const filename = readResultFilename(result, initialInput, jobId);
         const sizeBytes = readResultSizeBytes(result);
         const durationMs =
-          typeof result.durationMs === 'number' && Number.isFinite(result.durationMs) && result.durationMs >= 0
+          typeof result.durationMs === "number" &&
+          Number.isFinite(result.durationMs) &&
+          result.durationMs >= 0
             ? result.durationMs
             : undefined;
         const mapped = {
           id: jobId,
           jobId,
           filename,
-          status: evt.state ? mapJobStateToStudioStatus(evt.state) : 'rendering',
-          state: evt.state ?? 'running',
+          status: evt.state ? mapJobStateToStudioStatus(evt.state) : "rendering",
+          state: evt.state ?? "running",
           workerActive: evt.state ? !isTerminalState(evt.state) : true,
-          progress: typeof evt.progress === 'number' ? evt.progress : 0,
+          progress: typeof evt.progress === "number" ? evt.progress : 0,
           stage: evt.stage,
           error: evt.errorMessage,
-          fileAvailable: evt.state === 'completed',
+          fileAvailable: evt.state === "completed",
           ...(sizeBytes !== undefined ? { bytes: sizeBytes, sizeBytes } : {}),
           ...(durationMs !== undefined ? { durationMs } : {}),
-          ...(typeof result.sha256 === 'string' ? { sha256: result.sha256 } : {}),
+          ...(typeof result.sha256 === "string" ? { sha256: result.sha256 } : {}),
         };
-        const writePromise = stream.writeSSE({ event: 'progress', data: JSON.stringify(mapped) }).catch(() => {});
+        const writePromise = stream
+          .writeSSE({ event: "progress", data: JSON.stringify(mapped) })
+          .catch(() => {});
         if (evt.state && isTerminalState(evt.state)) {
           done = true;
           void writePromise.finally(() => {
@@ -583,20 +603,16 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           .select()
           .from(jobs)
           .where(
-            and(
-              eq(jobs.workspaceId, auth.workspaceId),
-              eq(jobs.id, jobId),
-              isNull(jobs.deletedAt),
-            ),
+            and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)),
           );
         if (done || stream.aborted) return true;
         const latestJob = latestRows[0];
         if (!latestJob) {
           await stream.writeSSE({
-            event: 'progress',
+            event: "progress",
             data: JSON.stringify({
               ...formatRenderAttempt(job, []),
-              status: 'unknown',
+              status: "unknown",
               workerActive: false,
             }),
           });
@@ -605,20 +621,20 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         }
         if (isTerminalState(latestJob.state)) {
           await stream.writeSSE({
-            event: 'progress',
+            event: "progress",
             data: JSON.stringify(formatRenderAttempt(latestJob, null)),
           });
           finishStream();
           return true;
         }
-        if (latestJob.state === 'queued') {
+        if (latestJob.state === "queued") {
           return false;
         }
         const latestAliveWorkers = await readAliveRenderWorkers(deps);
         if (done || stream.aborted) return true;
         if (resolveRenderWorkerActive(latestJob, latestAliveWorkers) === false) {
           await stream.writeSSE({
-            event: 'progress',
+            event: "progress",
             data: JSON.stringify(formatRenderAttempt(latestJob, latestAliveWorkers)),
           });
           finishStream();
@@ -644,7 +660,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
               try {
                 const closed = await recheckJobLiveness();
                 if (!closed && !done && !stream.aborted) {
-                  await stream.write(': keepalive\n\n');
+                  await stream.write(": keepalive\n\n");
                 }
               } catch {
                 // Transient keepalive/liveness check error; retry on the next interval tick.
@@ -663,20 +679,22 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
   });
 
   // POST /api/render/:jobId/cancel — Request cooperative render cancellation via PG + Redis.
-  app.post('/api/render/:jobId/cancel', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'exports:write', minRole: 'editor' });
-    const jobId = c.req.param('jobId');
-    assertValidUuid(jobId, 'jobId');
+  app.post("/api/render/:jobId/cancel", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "exports:write", minRole: "editor" });
+    const jobId = c.req.param("jobId");
+    assertValidUuid(jobId, "jobId");
 
     const rows = await deps.db
       .select()
       .from(jobs)
-      .where(and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)));
+      .where(
+        and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)),
+      );
     const job = rows[0];
     if (!job) return c.notFound();
 
     const aliveWorkers =
-      job.state === 'running' || job.state === 'cancelling'
+      job.state === "running" || job.state === "cancelling"
         ? await readAliveRenderWorkers(deps)
         : null;
     const workerActive = resolveRenderWorkerActive(job, aliveWorkers);
@@ -684,36 +702,61 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     let nextState: JobState = job.state;
     let finalizedCancelled = false;
     const now = new Date();
-    if (job.state === 'queued') {
-      nextState = 'cancelled';
+    if (job.state === "queued") {
+      nextState = "cancelled";
       finalizedCancelled = true;
       await deps.db
         .update(jobs)
-        .set(asUpdate(jobs, { state: 'cancelled', stage: 'cancelled', terminalAt: now, updatedAt: now }))
-        .where(and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), eq(jobs.state, 'queued')));
-    } else if ((job.state === 'running' || job.state === 'cancelling') && workerActive === false) {
+        .set(
+          asUpdate(jobs, {
+            state: "cancelled",
+            stage: "cancelled",
+            terminalAt: now,
+            updatedAt: now,
+          }),
+        )
+        .where(
+          and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), eq(jobs.state, "queued")),
+        );
+    } else if ((job.state === "running" || job.state === "cancelling") && workerActive === false) {
       // No live worker holds this render job; finalize cancellation immediately so re-export is unblocked.
-      nextState = 'cancelled';
+      nextState = "cancelled";
       finalizedCancelled = true;
       await deps.db
         .update(jobs)
-        .set(asUpdate(jobs, { state: 'cancelled', stage: 'cancelled', terminalAt: now, updatedAt: now }))
+        .set(
+          asUpdate(jobs, {
+            state: "cancelled",
+            stage: "cancelled",
+            terminalAt: now,
+            updatedAt: now,
+          }),
+        )
         .where(
           and(
             eq(jobs.workspaceId, auth.workspaceId),
             eq(jobs.id, jobId),
-            inArray(jobs.state, ['running', 'cancelling']),
+            inArray(jobs.state, ["running", "cancelling"]),
           ),
         );
-    } else if (job.state === 'running') {
-      nextState = 'cancelling';
+    } else if (job.state === "running") {
+      nextState = "cancelling";
       await deps.db
         .update(jobs)
-        .set(asUpdate(jobs, { state: 'cancelling', updatedAt: now }))
-        .where(and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), eq(jobs.state, 'running')));
+        .set(asUpdate(jobs, { state: "cancelling", updatedAt: now }))
+        .where(
+          and(
+            eq(jobs.workspaceId, auth.workspaceId),
+            eq(jobs.id, jobId),
+            eq(jobs.state, "running"),
+          ),
+        );
     }
 
-    if (deps.eventBus && (job.state === 'queued' || job.state === 'running' || finalizedCancelled)) {
+    if (
+      deps.eventBus &&
+      (job.state === "queued" || job.state === "running" || finalizedCancelled)
+    ) {
       void deps.eventBus
         .publish(cancelChannel(jobId), {
           jobId,
@@ -727,9 +770,9 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
             jobId,
             workspaceId: auth.workspaceId,
             projectId: job.projectId ?? undefined,
-            kind: 'export_render',
-            state: 'cancelled',
-            stage: 'cancelled',
+            kind: "export_render",
+            state: "cancelled",
+            stage: "cancelled",
             progress: 0,
             ts: Date.now(),
           } satisfies JobProgressEvent)
@@ -746,20 +789,22 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
   });
 
   // DELETE /api/render/:jobId — Soft-delete a confirmed terminal render attempt.
-  app.delete('/api/render/:jobId', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'exports:write', minRole: 'editor' });
-    const jobId = c.req.param('jobId');
-    assertValidUuid(jobId, 'jobId');
+  app.delete("/api/render/:jobId", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "exports:write", minRole: "editor" });
+    const jobId = c.req.param("jobId");
+    assertValidUuid(jobId, "jobId");
 
     const rows = await deps.db
       .select()
       .from(jobs)
-      .where(and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)));
+      .where(
+        and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)),
+      );
     const job = rows[0];
     if (!job) return c.notFound();
 
     if (!isTerminalState(job.state)) {
-      return c.json({ error: 'Render has no confirmed terminal state' }, 409);
+      return c.json({ error: "Render has no confirmed terminal state" }, 409);
     }
 
     await deps.db
@@ -772,52 +817,54 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
 
   // GET & HEAD /api/render/:jobId/:action{view|download}
   // Hono v4 dispatches HEAD via GET; answer HEAD DIRECTLY from PG metadata — NEVER 302 to GET-signed S3 URL!
-  app.get('/api/render/:jobId/:action{view|download}', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const jobId = c.req.param('jobId');
-    if (!isUuid(jobId)) return c.req.method === 'HEAD' ? c.body(null, 404) : c.notFound();
+  app.get("/api/render/:jobId/:action{view|download}", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const jobId = c.req.param("jobId");
+    if (!isUuid(jobId)) return c.req.method === "HEAD" ? c.body(null, 404) : c.notFound();
 
     const rows = await deps.db
       .select()
       .from(jobs)
-      .where(and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)));
+      .where(
+        and(eq(jobs.workspaceId, auth.workspaceId), eq(jobs.id, jobId), isNull(jobs.deletedAt)),
+      );
     const job = rows[0];
-    if (!job) return c.req.method === 'HEAD' ? c.body(null, 404) : c.notFound();
+    if (!job) return c.req.method === "HEAD" ? c.body(null, 404) : c.notFound();
 
     const artifact = resolveRenderArtifactMeta(auth.workspaceId, job);
-    if (!artifact) return c.req.method === 'HEAD' ? c.body(null, 404) : c.notFound();
+    if (!artifact) return c.req.method === "HEAD" ? c.body(null, 404) : c.notFound();
 
-    const action = c.req.param('action');
+    const action = c.req.param("action");
 
-    if (c.req.method === 'HEAD') {
-      c.header('Content-Type', artifact.contentType);
-      c.header('Content-Length', String(artifact.sizeBytes));
-      c.header('Accept-Ranges', 'bytes');
+    if (c.req.method === "HEAD") {
+      c.header("Content-Type", artifact.contentType);
+      c.header("Content-Length", String(artifact.sizeBytes));
+      c.header("Accept-Ranges", "bytes");
       if (artifact.sha256) {
-        c.header('ETag', formatVersionFromSha256(artifact.sha256));
+        c.header("ETag", formatVersionFromSha256(artifact.sha256));
       }
-      if (action === 'download') {
-        c.header('Content-Disposition', buildContentDisposition('attachment', artifact.filename));
+      if (action === "download") {
+        c.header("Content-Disposition", buildContentDisposition("attachment", artifact.filename));
       }
-      c.header('Cache-Control', PRESIGNED_REDIRECT_HEADERS['Cache-Control']);
-      c.header('Vary', PRESIGNED_REDIRECT_HEADERS.Vary);
+      c.header("Cache-Control", PRESIGNED_REDIRECT_HEADERS["Cache-Control"]);
+      c.header("Vary", PRESIGNED_REDIRECT_HEADERS.Vary);
       return c.body(null, 200);
     }
 
     const isFrame =
-      action === 'view' &&
-      artifact.contentType.startsWith('video/') &&
-      c.req.query('frame') !== undefined &&
-      c.req.query('frame') !== '0' &&
-      c.req.query('frame') !== 'false';
-    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query('retry') ?? '');
+      action === "view" &&
+      artifact.contentType.startsWith("video/") &&
+      c.req.query("frame") !== undefined &&
+      c.req.query("frame") !== "0" &&
+      c.req.query("frame") !== "false";
+    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query("retry") ?? "");
     const url = await deps.storage.presignGet(artifact.s3Key, {
       expiresInSec: 300,
       responseContentType: artifact.contentType,
       responseContentDisposition: isFrame
-        ? 'inline'
+        ? "inline"
         : buildContentDisposition(
-            action === 'download' ? 'attachment' : 'inline',
+            action === "download" ? "attachment" : "inline",
             artifact.filename,
           ),
       ...(isRetry ? { cacheWindowSec: 0 } : {}),
@@ -829,14 +876,23 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         Location: url,
         ...(artifact.sha256 ? { ETag: formatVersionFromSha256(artifact.sha256) } : {}),
         ...PRESIGNED_REDIRECT_HEADERS,
-        ...(isRetry ? { 'Cache-Control': 'no-store' } : {}),
+        ...(isRetry ? { "Cache-Control": "no-store" } : {}),
       },
     });
   });
 
   // HEAD & GET /api/projects/:id/renders/file/:filename — Filename lookup over PG completed renders.
-  const lookupRenderByFilename = async (workspaceId: string, projectId: string, filename: string) => {
-    if (!isUuid(projectId) || /[\/\\\x00]/.test(filename) || !/\.(mp4|mov|webm|gif)$/i.test(filename)) return null;
+  const lookupRenderByFilename = async (
+    workspaceId: string,
+    projectId: string,
+    filename: string,
+  ) => {
+    if (
+      !isUuid(projectId) ||
+      /[\/\\\x00]/.test(filename) ||
+      !/\.(mp4|mov|webm|gif)$/i.test(filename)
+    )
+      return null;
     const rows = await deps.db
       .select()
       .from(jobs)
@@ -844,8 +900,8 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
         and(
           eq(jobs.workspaceId, workspaceId),
           eq(jobs.projectId, projectId),
-          eq(jobs.kind, 'export_render'),
-          eq(jobs.state, 'completed'),
+          eq(jobs.kind, "export_render"),
+          eq(jobs.state, "completed"),
           isNull(jobs.deletedAt),
         ),
       )
@@ -858,42 +914,43 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
     return null;
   };
 
-  app.get('/api/projects/:id/renders/file/:filename', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const artifact = await lookupRenderByFilename(auth.workspaceId, c.req.param('id'), c.req.param('filename'));
-    if (!artifact) return c.req.method === 'HEAD' ? c.body(null, 404) : c.notFound();
+  app.get("/api/projects/:id/renders/file/:filename", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const artifact = await lookupRenderByFilename(
+      auth.workspaceId,
+      c.req.param("id"),
+      c.req.param("filename"),
+    );
+    if (!artifact) return c.req.method === "HEAD" ? c.body(null, 404) : c.notFound();
 
-    const isDownload = c.req.query('download') === '1' || c.req.query('download') === 'true';
+    const isDownload = c.req.query("download") === "1" || c.req.query("download") === "true";
 
-    if (c.req.method === 'HEAD') {
-      c.header('Content-Type', artifact.contentType);
-      c.header('Content-Length', String(artifact.sizeBytes));
-      c.header('Accept-Ranges', 'bytes');
-      if (artifact.sha256) c.header('ETag', formatVersionFromSha256(artifact.sha256));
+    if (c.req.method === "HEAD") {
+      c.header("Content-Type", artifact.contentType);
+      c.header("Content-Length", String(artifact.sizeBytes));
+      c.header("Accept-Ranges", "bytes");
+      if (artifact.sha256) c.header("ETag", formatVersionFromSha256(artifact.sha256));
       if (isDownload) {
-        c.header('Content-Disposition', buildContentDisposition('attachment', artifact.filename));
+        c.header("Content-Disposition", buildContentDisposition("attachment", artifact.filename));
       }
-      c.header('Cache-Control', PRESIGNED_REDIRECT_HEADERS['Cache-Control']);
-      c.header('Vary', PRESIGNED_REDIRECT_HEADERS.Vary);
+      c.header("Cache-Control", PRESIGNED_REDIRECT_HEADERS["Cache-Control"]);
+      c.header("Vary", PRESIGNED_REDIRECT_HEADERS.Vary);
       return c.body(null, 200);
     }
 
     const isFrame =
       !isDownload &&
-      artifact.contentType.startsWith('video/') &&
-      c.req.query('frame') !== undefined &&
-      c.req.query('frame') !== '0' &&
-      c.req.query('frame') !== 'false';
-    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query('retry') ?? '');
+      artifact.contentType.startsWith("video/") &&
+      c.req.query("frame") !== undefined &&
+      c.req.query("frame") !== "0" &&
+      c.req.query("frame") !== "false";
+    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query("retry") ?? "");
     const url = await deps.storage.presignGet(artifact.s3Key, {
       expiresInSec: 300,
       responseContentType: artifact.contentType,
       responseContentDisposition: isFrame
-        ? 'inline'
-        : buildContentDisposition(
-            isDownload ? 'attachment' : 'inline',
-            artifact.filename,
-          ),
+        ? "inline"
+        : buildContentDisposition(isDownload ? "attachment" : "inline", artifact.filename),
       ...(isRetry ? { cacheWindowSec: 0 } : {}),
     });
     return new Response(null, {
@@ -901,7 +958,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       headers: {
         Location: url,
         ...PRESIGNED_REDIRECT_HEADERS,
-        ...(isRetry ? { 'Cache-Control': 'no-store' } : {}),
+        ...(isRetry ? { "Cache-Control": "no-store" } : {}),
       },
     });
   });

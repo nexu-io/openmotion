@@ -1,12 +1,9 @@
-import { app, BrowserWindow, clipboard, dialog } from 'electron';
-import path from 'node:path';
-import {
-  DEFAULT_STUDIO_URLS,
-  DESKTOP_PRODUCT_NAME,
-} from '../../shared/desktop-builtin-rules.ts';
-import type { HostPlatform, HostReleaseChannel } from '../../shared/desktop-contract.ts';
-import type { DesktopAuthHandoffManager } from './auth-handoff.ts';
-import type { CapabilityRegistry } from './capability-registry.ts';
+import { app, BrowserWindow, clipboard, dialog } from "electron";
+import path from "node:path";
+import { DEFAULT_STUDIO_URLS, DESKTOP_PRODUCT_NAME } from "../../shared/desktop-builtin-rules.ts";
+import type { HostPlatform, HostReleaseChannel } from "../../shared/desktop-contract.ts";
+import type { DesktopAuthHandoffManager } from "./auth-handoff.ts";
+import type { CapabilityRegistry } from "./capability-registry.ts";
 import {
   DEFAULT_LOCAL_DEV_STUDIO_URL,
   describeDesktopEnvironment,
@@ -14,10 +11,10 @@ import {
   type DesktopEnvironmentDescription,
   type DesktopEnvironmentStore,
   type TestEnvironmentValidationOptions,
-} from './env-switcher.ts';
-import type { DesktopLogger } from './logger.ts';
-import { getDesktopWindowBackgroundColor } from './platform.ts';
-import type { TaskProgressCoordinator, WakeLockManager } from './ux-controllers.ts';
+} from "./env-switcher.ts";
+import type { DesktopLogger } from "./logger.ts";
+import { getDesktopWindowBackgroundColor } from "./platform.ts";
+import type { TaskProgressCoordinator, WakeLockManager } from "./ux-controllers.ts";
 
 export type DesktopEnvironmentControllerDeps = {
   distDir: string;
@@ -33,7 +30,7 @@ export type DesktopEnvironmentControllerDeps = {
   progressCoordinator: TaskProgressCoordinator;
   getMainWindow: () => BrowserWindow | null;
   createMainWindow: () => BrowserWindow;
-  getCurrentTheme: () => 'light' | 'dark';
+  getCurrentTheme: () => "light" | "dark";
   getEffectiveAppLocale: () => string;
   isZhAppLocale: () => boolean;
   isShuttingDown: () => boolean;
@@ -106,17 +103,17 @@ export function createDesktopEnvironmentController(
     const defaultOrigin = new URL(baseDefaultUrl).origin;
     const presets = [
       {
-        label: deps.isZhAppLocale() ? 'Test 默认测试环境' : 'Test Default',
+        label: deps.isZhAppLocale() ? "Test 默认测试环境" : "Test Default",
         url: DEFAULT_STUDIO_URLS.test,
         origin: new URL(DEFAULT_STUDIO_URLS.test).origin,
       },
       {
-        label: deps.isZhAppLocale() ? '本地开发服务器' : 'Local Dev Server',
+        label: deps.isZhAppLocale() ? "本地开发服务器" : "Local Dev Server",
         url: DEFAULT_LOCAL_DEV_STUDIO_URL,
         origin: new URL(DEFAULT_LOCAL_DEV_STUDIO_URL).origin,
       },
     ];
-    const recent = (deps.envStore?.get().recent ?? []).map(item => {
+    const recent = (deps.envStore?.get().recent ?? []).map((item) => {
       const desc = describeDesktopEnvironment(item.url, {
         channel: deps.releaseChannel,
         defaultUrl: baseDefaultUrl,
@@ -166,7 +163,7 @@ export function createDesktopEnvironmentController(
     const switcher = new BrowserWindow({
       width,
       height,
-      ...(typeof x === 'number' && typeof y === 'number' ? { x, y } : {}),
+      ...(typeof x === "number" && typeof y === "number" ? { x, y } : {}),
       minWidth: 440,
       minHeight: 360,
       resizable: true,
@@ -176,17 +173,17 @@ export function createDesktopEnvironmentController(
       // and can deadlock native `dialog.showMessageBox` during Cmd+Q quit confirmation.
       modal: false,
       show: false,
-      title: deps.isZhAppLocale() ? '切换测试环境' : 'Switch Environment',
+      title: deps.isZhAppLocale() ? "切换测试环境" : "Switch Environment",
       backgroundColor: getDesktopWindowBackgroundColor(currentTheme),
-      ...(deps.platform === 'darwin'
+      ...(deps.platform === "darwin"
         ? {
-            titleBarStyle: 'hiddenInset' as const,
+            titleBarStyle: "hiddenInset" as const,
             trafficLightPosition: { x: 15, y: 15 },
             roundedCorners: true,
           }
         : {}),
       webPreferences: {
-        preload: path.join(deps.distDir, 'preload.cjs'),
+        preload: path.join(deps.distDir, "preload.cjs"),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -194,18 +191,18 @@ export function createDesktopEnvironmentController(
     });
     envSwitcherWindow = switcher;
     switcher.setMenuBarVisibility(false);
-    switcher.on('closed', () => {
+    switcher.on("closed", () => {
       if (envSwitcherWindow === switcher) {
         envSwitcherWindow = null;
       }
     });
-    switcher.once('ready-to-show', () => {
+    switcher.once("ready-to-show", () => {
       if (!switcher.isDestroyed()) {
         switcher.show();
         switcher.focus();
       }
     });
-    void switcher.loadFile(path.join(deps.distDir, 'env-switcher.html'), {
+    void switcher.loadFile(path.join(deps.distDir, "env-switcher.html"), {
       query: {
         theme: currentTheme,
         locale: deps.getEffectiveAppLocale(),
@@ -223,7 +220,7 @@ export function createDesktopEnvironmentController(
       // Ignore title update errors during teardown.
     }
     const currentUrl = win.webContents.getURL();
-    if (!currentUrl || (!currentUrl.startsWith('https://') && !currentUrl.startsWith('http://'))) {
+    if (!currentUrl || (!currentUrl.startsWith("https://") && !currentUrl.startsWith("http://"))) {
       return;
     }
     const envDesc = deps.resolveCurrentEnvironmentDescription();
@@ -236,7 +233,7 @@ export function createDesktopEnvironmentController(
       return;
     }
     const labelText = `${envDesc.badge} · ${new URL(envDesc.url).host}`;
-    const isDark = deps.getCurrentTheme() === 'dark';
+    const isDark = deps.getCurrentTheme() === "dark";
     void win.webContents
       .executeJavaScript(
         `(() => {
@@ -260,9 +257,9 @@ export function createDesktopEnvironmentController(
             });
             document.body && document.body.appendChild(el);
           }
-          el.style.background = ${JSON.stringify(isDark ? '#202123' : '#ffffff')};
-          el.style.color = ${JSON.stringify(isDark ? '#f7f8f5' : '#202020')};
-          el.style.border = ${JSON.stringify(isDark ? '1px solid #484b4d' : '1px solid #bdbdbd')};
+          el.style.background = ${JSON.stringify(isDark ? "#202123" : "#ffffff")};
+          el.style.color = ${JSON.stringify(isDark ? "#f7f8f5" : "#202020")};
+          el.style.border = ${JSON.stringify(isDark ? "1px solid #484b4d" : "1px solid #bdbdbd")};
           el.textContent = ${JSON.stringify(labelText)};
         })();`,
       )
@@ -274,7 +271,7 @@ export function createDesktopEnvironmentController(
     targetPath?: string,
   ): Promise<{ ok: true } | { ok: false; reason: string }> {
     if (!deps.envSwitcherEnabled || !deps.envStore) {
-      return { ok: false, reason: 'Environment switching is disabled in stable releases.' };
+      return { ok: false, reason: "Environment switching is disabled in stable releases." };
     }
     const baseDefaultUrl = deps.resolveBaseDefaultStudioUrl();
     const baseDefaultOrigin = new URL(baseDefaultUrl).origin;
@@ -297,17 +294,21 @@ export function createDesktopEnvironmentController(
     deps.setInWindowAuthFallbackActive(false);
     deps.clearStartupLoadWatchdog();
     deps.clearUnresponsiveTimer();
-    deps.wakeLockManager.releasePrefix('task:');
+    deps.wakeLockManager.releasePrefix("task:");
     deps.progressCoordinator.clearTasks();
 
     const nextPartition = deps.resolveCurrentSessionPartition();
-    deps.logger.info('main', 'Switched desktop test environment', {
+    deps.logger.info("main", "Switched desktop test environment", {
       url: deps.resolveStudioUrl(),
-      partition: nextPartition ?? 'default',
+      partition: nextPartition ?? "default",
     });
 
     const mainWindow = deps.getMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed() && nextPartition !== deps.getActiveWindowPartition()) {
+    if (
+      mainWindow &&
+      !mainWindow.isDestroyed() &&
+      nextPartition !== deps.getActiveWindowPartition()
+    ) {
       deps.flushMainWindowState();
       const oldWin = mainWindow;
       deps.setSwitchingMainWindow(true);
@@ -338,7 +339,7 @@ export function createDesktopEnvironmentController(
       await win.webContents.session.clearStorageData();
       await win.webContents.session.clearCache();
     } catch (error) {
-      deps.logger.warn('main', 'Failed to clear environment storage/cache', {
+      deps.logger.warn("main", "Failed to clear environment storage/cache", {
         error: error instanceof Error ? error.message : String(error),
       });
     }
@@ -349,19 +350,19 @@ export function createDesktopEnvironmentController(
     const envDesc = deps.resolveCurrentEnvironmentDescription();
     const lines = [
       `App: ${DESKTOP_PRODUCT_NAME} v${app.getVersion()} (${deps.releaseChannel}, packaged=${app.isPackaged})`,
-      `Platform: ${deps.platform}/${process.arch} (Electron ${process.versions.electron ?? 'unknown'})`,
+      `Platform: ${deps.platform}/${process.arch} (Electron ${process.versions.electron ?? "unknown"})`,
       `Environment: ${envDesc.label} [${envDesc.badge || deps.releaseChannel}]`,
       `Studio URL: ${envDesc.url}`,
-      `Session Partition: ${deps.getActiveWindowPartition() ?? 'default'}`,
+      `Session Partition: ${deps.getActiveWindowPartition() ?? "default"}`,
       `Capabilities: ${deps.registry
         .listCapabilities()
-        .map(cap => `${cap.name}@${cap.version}(${cap.status})`)
-        .join(', ')}`,
+        .map((cap) => `${cap.name}@${cap.version}(${cap.status})`)
+        .join(", ")}`,
     ];
-    clipboard.writeText(lines.join('\n'));
+    clipboard.writeText(lines.join("\n"));
     const zh = deps.isZhAppLocale();
     deps.showDesktopNotification({
-      title: zh ? '已复制环境诊断信息' : 'Environment Info Copied',
+      title: zh ? "已复制环境诊断信息" : "Environment Info Copied",
       body: `${envDesc.label} · v${app.getVersion()}`,
       whenUnfocusedOnly: false,
     });
@@ -383,15 +384,15 @@ export function createDesktopEnvironmentController(
           const mainWindow = deps.getMainWindow();
           const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
           const dialogOptions = {
-            type: 'question' as const,
-            title: zh ? '切换测试环境' : 'Switch Test Environment',
+            type: "question" as const,
+            title: zh ? "切换测试环境" : "Switch Test Environment",
             message: zh
               ? `是否将 OpenDesign 切换到 ${targetHost}？`
               : `Switch OpenDesign to ${targetHost}?`,
             detail: zh
               ? `目标地址：${checked.origin}\n每个测试环境都会使用独立隔离的登录态与缓存。`
               : `Target URL: ${checked.origin}\nEach test environment uses an isolated session and cache.`,
-            buttons: zh ? ['取消', '切换并打开'] : ['Cancel', 'Switch & Open'],
+            buttons: zh ? ["取消", "切换并打开"] : ["Cancel", "Switch & Open"],
             defaultId: 1,
             cancelId: 0,
             noLink: true,

@@ -1,7 +1,7 @@
-import type { Database } from '../db/client.ts';
-import { TextRevisionStorage } from './text-revisions.ts';
-import { singleByteRange } from './byte-range.ts';
-import { Readable } from 'node:stream';
+import type { Database } from "../db/client.ts";
+import { TextRevisionStorage } from "./text-revisions.ts";
+import { singleByteRange } from "./byte-range.ts";
+import { Readable } from "node:stream";
 import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
@@ -20,9 +20,9 @@ import {
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
-} from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { CloudError } from '../contracts/errors.ts';
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { CloudError } from "../contracts/errors.ts";
 import {
   S3_CANONICAL_CORS_SPEC,
   type HeadObjectResult,
@@ -32,8 +32,8 @@ import {
   type PresignPutOptions,
   type PresignUploadPartOptions,
   type StoragePort,
-} from '../contracts/storage.ts';
-import { isSha256Hex, isUuid } from '../../shared/project-validation.ts';
+} from "../contracts/storage.ts";
+import { isSha256Hex, isUuid } from "../../shared/project-validation.ts";
 
 const SAFE_SPEC_REGEX = /^[a-z0-9_-]{1,64}$/;
 const SAFE_SEGMENT_REGEX = /^[a-zA-Z0-9._-]{1,160}$/;
@@ -41,8 +41,8 @@ const HEAD_SKIP_THRESHOLD_BYTES = 256 * 1024;
 const MAX_SIGV4_PRESIGN_EXPIRES_SEC = 604_800;
 
 export const DEFAULT_PRESIGN_CACHE_WINDOW_SEC = 3600;
-export const IMMUTABLE_PUBLIC_CACHE_CONTROL = 'public, max-age=31536000, immutable';
-export const IMMUTABLE_PRIVATE_CACHE_CONTROL = 'private, max-age=31536000, immutable';
+export const IMMUTABLE_PUBLIC_CACHE_CONTROL = "public, max-age=31536000, immutable";
+export const IMMUTABLE_PRIVATE_CACHE_CONTROL = "private, max-age=31536000, immutable";
 
 const CATALOG_CAS_KEY_REGEX = /^catalog\/blobs\/[a-f0-9]{64}$/;
 const CATALOG_FILMSTRIP_KEY_REGEX =
@@ -74,13 +74,16 @@ export function floorSigningDate(nowMs: number, windowSec: number): Date {
 
 function assertUuid(value: string, label: string): void {
   if (!isUuid(value)) {
-    throw new CloudError('INVALID_PATH', `${label} must be a valid UUID`, { status: 400, applied: false });
+    throw new CloudError("INVALID_PATH", `${label} must be a valid UUID`, {
+      status: 400,
+      applied: false,
+    });
   }
 }
 
 function assertSha256(value: string): void {
   if (!isSha256Hex(value)) {
-    throw new CloudError('INVALID_PATH', 'sha256 must be a 64-character lowercase hex digest', {
+    throw new CloudError("INVALID_PATH", "sha256 must be a 64-character lowercase hex digest", {
       status: 400,
       applied: false,
     });
@@ -90,14 +93,14 @@ function assertSha256(value: string): void {
 function assertSafeSegment(value: string, label: string, pattern = SAFE_SEGMENT_REGEX): void {
   if (
     !value ||
-    value === '.' ||
-    value === '..' ||
-    value.includes('/') ||
-    value.includes('\\') ||
-    value.includes('..') ||
+    value === "." ||
+    value === ".." ||
+    value.includes("/") ||
+    value.includes("\\") ||
+    value.includes("..") ||
     !pattern.test(value)
   ) {
-    throw new CloudError('INVALID_PATH', `Unsafe storage key segment for ${label}`, {
+    throw new CloudError("INVALID_PATH", `Unsafe storage key segment for ${label}`, {
       status: 400,
       applied: false,
     });
@@ -109,14 +112,14 @@ function assertSafeSegment(value: string, label: string, pattern = SAFE_SEGMENT_
 // ---------------------------------------------------------------------------
 
 export function workspaceBlobKey(workspaceId: string, sha256: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   assertSha256(sha256);
   return `workspaces/${workspaceId}/blobs/${sha256}`;
 }
 
 // This logical address is resolved using PostgreSQL before any S3 request is made.
 export function textRevisionKey(workspaceId: string, id: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   assertSha256(id);
   return `workspaces/${workspaceId}/text-revisions/${id}`;
 }
@@ -139,7 +142,7 @@ export function catalogCompFilmstripKey(
   assertSha256(fileSha256);
   assertSha256(depsSha256);
   if (!Number.isInteger(version) || version < 1) {
-    throw new CloudError('INVALID_PATH', 'Filmstrip version must be a positive integer', {
+    throw new CloudError("INVALID_PATH", "Filmstrip version must be a positive integer", {
       status: 400,
       applied: false,
     });
@@ -148,35 +151,35 @@ export function catalogCompFilmstripKey(
 }
 
 export function uploadStagingKey(workspaceId: string, uploadId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(uploadId, 'uploadId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(uploadId, "uploadId");
   return `workspaces/${workspaceId}/uploads/${uploadId}`;
 }
 
 export function uploadLicenseStagingKey(workspaceId: string, uploadId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(uploadId, 'uploadId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(uploadId, "uploadId");
   return `workspaces/${workspaceId}/uploads/${uploadId}.license`;
 }
 
 export function thumbnailKey(workspaceId: string, sha256: string, spec: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   assertSha256(sha256);
-  assertSafeSegment(spec, 'thumbnail spec', SAFE_SPEC_REGEX);
+  assertSafeSegment(spec, "thumbnail spec", SAFE_SPEC_REGEX);
   return `workspaces/${workspaceId}/thumbnails/${sha256}/${spec}.jpg`;
 }
 
 export function derivedAssetKey(workspaceId: string, sha256: string, name: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   assertSha256(sha256);
-  assertSafeSegment(name, 'derived asset name');
+  assertSafeSegment(name, "derived asset name");
   return `workspaces/${workspaceId}/derived/${sha256}/${name}`;
 }
 
 export function compThumbnailKey(workspaceId: string, projectId: string, key: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(projectId, 'projectId');
-  assertSafeSegment(key, 'composition thumbnail key');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(projectId, "projectId");
+  assertSafeSegment(key, "composition thumbnail key");
   return `workspaces/${workspaceId}/comp-thumbs/${projectId}/${key}.png`;
 }
 
@@ -185,45 +188,45 @@ export function projectCompFilmstripKey(
   projectId: string,
   renderKey: string,
 ): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(projectId, 'projectId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(projectId, "projectId");
   assertSha256(renderKey);
   return `workspaces/${workspaceId}/comp-thumbs/${projectId}/filmstrip-v1-${renderKey}.jpg`;
 }
 
 export function projectCompThumbsPrefix(workspaceId: string, projectId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(projectId, 'projectId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(projectId, "projectId");
   return `workspaces/${workspaceId}/comp-thumbs/${projectId}/`;
 }
 
 export function exportKey(workspaceId: string, jobId: string, name: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(jobId, 'jobId');
-  assertSafeSegment(name, 'export filename');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(jobId, "jobId");
+  assertSafeSegment(name, "export filename");
   return `workspaces/${workspaceId}/exports/${jobId}/${name}`;
 }
 
 export function archiveKey(workspaceId: string, archiveId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(archiveId, 'archiveId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(archiveId, "archiveId");
   return `workspaces/${workspaceId}/archives/${archiveId}.zip`;
 }
 
 export function archiveMetaKey(workspaceId: string, archiveId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(archiveId, 'archiveId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(archiveId, "archiveId");
   return `workspaces/${workspaceId}/archives/${archiveId}.meta.json`;
 }
 
 export function blobThumbnailsPrefix(workspaceId: string, sha256: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   assertSha256(sha256);
   return `workspaces/${workspaceId}/thumbnails/${sha256}/`;
 }
 
 export function blobDerivedPrefix(workspaceId: string, sha256: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   assertSha256(sha256);
   return `workspaces/${workspaceId}/derived/${sha256}/`;
 }
@@ -237,15 +240,15 @@ export function assertTenantScopedKey(
   key: string,
   options: { allowCatalog?: boolean } = {},
 ): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   if (
     !key ||
-    key.startsWith('/') ||
-    key.includes('\\') ||
+    key.startsWith("/") ||
+    key.includes("\\") ||
     /[\x00-\x1f]/.test(key) ||
-    key.split('/').some((part) => part === '' || part === '.' || part === '..')
+    key.split("/").some((part) => part === "" || part === "." || part === "..")
   ) {
-    throw new CloudError('INVALID_PATH', 'Storage key contains invalid segments or traversal', {
+    throw new CloudError("INVALID_PATH", "Storage key contains invalid segments or traversal", {
       status: 400,
       applied: false,
     });
@@ -253,13 +256,13 @@ export function assertTenantScopedKey(
   const tenantPrefix = `workspaces/${workspaceId}/`;
   if (key.startsWith(tenantPrefix)) return key;
   if (options.allowCatalog && isCatalogCasKey(key)) return key;
-  throw new CloudError('WORKSPACE_FORBIDDEN', 'Storage key escapes workspace tenant boundary', {
+  throw new CloudError("WORKSPACE_FORBIDDEN", "Storage key escapes workspace tenant boundary", {
     status: 403,
     applied: false,
   });
 }
 
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 
 /**
  * Compute S3 bucket CORS `AllowedOrigins`.
@@ -273,14 +276,14 @@ export function resolveCorsAllowedOrigins(
   const cleanedExtras = extraOrigins.map((origin) => origin.trim()).filter(Boolean);
   const trimmedPrimary = publicOrigin?.trim();
   if (!trimmedPrimary) {
-    return [...new Set(['http://127.0.0.1:4173', 'http://localhost:4173', ...cleanedExtras])];
+    return [...new Set(["http://127.0.0.1:4173", "http://localhost:4173", ...cleanedExtras])];
   }
 
   const parsed = new URL(trimmedPrimary);
   const normalizedOrigin = parsed.origin;
   if (LOOPBACK_HOSTS.has(parsed.hostname)) {
-    const portSuffix = parsed.port ? `:${parsed.port}` : '';
-    const siblingHost = parsed.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+    const portSuffix = parsed.port ? `:${parsed.port}` : "";
+    const siblingHost = parsed.hostname === "localhost" ? "127.0.0.1" : "localhost";
     const siblingOrigin = `${parsed.protocol}//${siblingHost}${portSuffix}`;
     return [...new Set([normalizedOrigin, siblingOrigin, ...cleanedExtras])];
   }
@@ -319,14 +322,14 @@ export interface StoragePresignGetOptions extends PresignGetOptions {
 }
 
 function isNotFoundS3Error(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== "object") return false;
   const err = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
   return (
-    err.name === 'NotFound' ||
-    err.name === 'NoSuchKey' ||
-    err.name === 'NoSuchBucket' ||
-    err.Code === 'NoSuchKey' ||
-    err.Code === 'NoSuchBucket' ||
+    err.name === "NotFound" ||
+    err.name === "NoSuchKey" ||
+    err.name === "NoSuchBucket" ||
+    err.Code === "NoSuchKey" ||
+    err.Code === "NoSuchBucket" ||
     err.$metadata?.httpStatusCode === 404
   );
 }
@@ -337,8 +340,8 @@ function buildS3Client(options: StorageServiceOptions, endpoint?: string): S3Cli
     ...(endpoint ? { endpoint } : {}),
     forcePathStyle: options.forcePathStyle ?? true,
     // Avoid injecting unsigned/empty CRC32 query params on presigned PUT & UploadPart URLs for S3-compatible gateways.
-    requestChecksumCalculation: 'WHEN_REQUIRED',
-    responseChecksumValidation: 'WHEN_REQUIRED',
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     ...(options.accessKeyId && options.secretAccessKey
       ? {
           credentials: {
@@ -362,7 +365,8 @@ export class StorageService implements StoragePort {
 
   constructor(options: StorageServiceOptions) {
     this.bucket = options.bucket;
-    if (options.textRevisionDb) this.revisions = new TextRevisionStorage(options.textRevisionDb, this);
+    if (options.textRevisionDb)
+      this.revisions = new TextRevisionStorage(options.textRevisionDb, this);
     this.internalClient = buildS3Client(options, options.endpoint);
     const signerEndpoint = options.publicEndpoint ?? options.endpoint;
     this.signerClient =
@@ -377,7 +381,8 @@ export class StorageService implements StoragePort {
   }
 
   private revisionStore(): TextRevisionStorage {
-    if (!this.revisions) throw new CloudError('STORAGE_ERROR', 'Text revision store is unavailable.', { status: 503 });
+    if (!this.revisions)
+      throw new CloudError("STORAGE_ERROR", "Text revision store is unavailable.", { status: 503 });
     return this.revisions;
   }
 
@@ -404,7 +409,11 @@ export class StorageService implements StoragePort {
     );
   }
 
-  async putBlobIfAbsent(key: string, body: Buffer, contentType: string): Promise<{ uploaded: boolean }> {
+  async putBlobIfAbsent(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<{ uploaded: boolean }> {
     if (body.byteLength >= HEAD_SKIP_THRESHOLD_BYTES) {
       const existing = await this.headObject(key);
       if (existing && existing.contentLength === body.byteLength) {
@@ -433,11 +442,12 @@ export class StorageService implements StoragePort {
 
   async copyObject(sourceKey: string, destinationKey: string, contentType?: string): Promise<void> {
     const address = revisionAddress(sourceKey);
-    if (address) sourceKey = workspaceBlobKey(address[0], await this.ensureTextCheckpoint(...address));
+    if (address)
+      sourceKey = workspaceBlobKey(address[0], await this.ensureTextCheckpoint(...address));
     const encodedSource = `${encodeURIComponent(this.bucket)}/${sourceKey
-      .split('/')
+      .split("/")
       .map((seg) => encodeURIComponent(seg))
-      .join('/')}`;
+      .join("/")}`;
     await this.internalClient.send(
       new CopyObjectCommand({
         Bucket: this.bucket,
@@ -445,7 +455,7 @@ export class StorageService implements StoragePort {
         CopySource: encodedSource,
         ...(contentType
           ? {
-              MetadataDirective: 'REPLACE',
+              MetadataDirective: "REPLACE",
               ContentType: contentType,
             }
           : {}),
@@ -463,12 +473,20 @@ export class StorageService implements StoragePort {
       }),
     );
     if (!response.Body) {
-      throw new CloudError('STORAGE_ERROR', `Empty S3 response body for ${key}`, { status: 502 });
+      throw new CloudError("STORAGE_ERROR", `Empty S3 response body for ${key}`, { status: 502 });
     }
-    if (maxBytes !== undefined && response.ContentLength !== undefined && response.ContentLength > maxBytes) {
-      throw new CloudError('INVALID_ARGUMENT', `Object ${key} exceeds maximum size of ${maxBytes} bytes`, {
-        status: 413,
-      });
+    if (
+      maxBytes !== undefined &&
+      response.ContentLength !== undefined &&
+      response.ContentLength > maxBytes
+    ) {
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `Object ${key} exceeds maximum size of ${maxBytes} bytes`,
+        {
+          status: 413,
+        },
+      );
     }
     const stream = response.Body as Readable;
     const chunks: Buffer[] = [];
@@ -478,9 +496,13 @@ export class StorageService implements StoragePort {
       total += buf.byteLength;
       if (maxBytes !== undefined && total > maxBytes) {
         stream.destroy();
-        throw new CloudError('INVALID_ARGUMENT', `Object ${key} exceeds maximum size of ${maxBytes} bytes`, {
-          status: 413,
-        });
+        throw new CloudError(
+          "INVALID_ARGUMENT",
+          `Object ${key} exceeds maximum size of ${maxBytes} bytes`,
+          {
+            status: 413,
+          },
+        );
       }
       chunks.push(buf);
     }
@@ -492,9 +514,16 @@ export class StorageService implements StoragePort {
     if (address) {
       const bytes = await this.revisionStore().read(...address);
       const slice = range ? singleByteRange(range, bytes.length) : undefined;
-      if (slice === null) throw new CloudError('INVALID_ARGUMENT', 'Requested byte range is not satisfiable.', { status: 416 });
-      if (slice) return { stream: Readable.from([bytes.subarray(slice.start, slice.end)]),
-        contentLength: slice.end - slice.start, contentRange: slice.contentRange };
+      if (slice === null)
+        throw new CloudError("INVALID_ARGUMENT", "Requested byte range is not satisfiable.", {
+          status: 416,
+        });
+      if (slice)
+        return {
+          stream: Readable.from([bytes.subarray(slice.start, slice.end)]),
+          contentLength: slice.end - slice.start,
+          contentRange: slice.contentRange,
+        };
       return { stream: Readable.from([bytes]), contentLength: bytes.length };
     }
     const response = await this.internalClient.send(
@@ -505,7 +534,7 @@ export class StorageService implements StoragePort {
       }),
     );
     if (!response.Body) {
-      throw new CloudError('STORAGE_ERROR', `Empty S3 stream body for ${key}`, { status: 502 });
+      throw new CloudError("STORAGE_ERROR", `Empty S3 stream body for ${key}`, { status: 502 });
     }
     return {
       stream: response.Body as Readable,
@@ -547,18 +576,22 @@ export class StorageService implements StoragePort {
   }
 
   async deletePrefix(prefix: string): Promise<number> {
-    const segments = prefix.split('/').filter(Boolean);
+    const segments = prefix.split("/").filter(Boolean);
     if (
       !prefix ||
-      prefix === '/' ||
-      !prefix.endsWith('/') ||
+      prefix === "/" ||
+      !prefix.endsWith("/") ||
       segments.length < 2 ||
-      segments.includes('..') ||
-      segments.includes('.')
+      segments.includes("..") ||
+      segments.includes(".")
     ) {
-      throw new CloudError('INVALID_PATH', 'deletePrefix requires a safe scoped trailing-slash prefix', {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_PATH",
+        "deletePrefix requires a safe scoped trailing-slash prefix",
+        {
+          status: 400,
+        },
+      );
     }
     let deleted = 0;
     let continuationToken: string | undefined;
@@ -570,7 +603,9 @@ export class StorageService implements StoragePort {
           ContinuationToken: continuationToken,
         }),
       );
-      const keys = (listed.Contents ?? []).map((item) => item.Key).filter((k): k is string => Boolean(k));
+      const keys = (listed.Contents ?? [])
+        .map((item) => item.Key)
+        .filter((k): k is string => Boolean(k));
       if (keys.length > 0) {
         const res = await this.internalClient.send(
           new DeleteObjectsCommand({
@@ -582,8 +617,8 @@ export class StorageService implements StoragePort {
         deleted += Math.max(0, keys.length - failed.length);
         if (failed.length > 0) {
           throw new CloudError(
-            'STORAGE_ERROR',
-            `deletePrefix failed for ${failed.length} object(s) under ${prefix}: ${failed[0]?.Code ?? 'UnknownError'}`,
+            "STORAGE_ERROR",
+            `deletePrefix failed for ${failed.length} object(s) under ${prefix}: ${failed[0]?.Code ?? "UnknownError"}`,
             { status: 502 },
           );
         }
@@ -658,7 +693,7 @@ export class StorageService implements StoragePort {
       }),
     );
     if (!res.UploadId) {
-      throw new CloudError('STORAGE_ERROR', 'S3 CreateMultipartUpload did not return UploadId', {
+      throw new CloudError("STORAGE_ERROR", "S3 CreateMultipartUpload did not return UploadId", {
         status: 502,
       });
     }
@@ -696,11 +731,15 @@ export class StorageService implements StoragePort {
         }),
       );
       for (const item of res.Parts ?? []) {
-        if (typeof item.PartNumber === 'number' && typeof item.ETag === 'string' && item.ETag.length > 0) {
+        if (
+          typeof item.PartNumber === "number" &&
+          typeof item.ETag === "string" &&
+          item.ETag.length > 0
+        ) {
           parts.push({
             partNumber: item.PartNumber,
             etag: item.ETag,
-            ...(typeof item.Size === 'number' ? { size: item.Size } : {}),
+            ...(typeof item.Size === "number" ? { size: item.Size } : {}),
           });
         }
       }
@@ -741,10 +780,14 @@ export class StorageService implements StoragePort {
         }),
       );
     } catch (error) {
-      const err = error as { name?: string; Code?: string; $metadata?: { httpStatusCode?: number } };
+      const err = error as {
+        name?: string;
+        Code?: string;
+        $metadata?: { httpStatusCode?: number };
+      };
       if (
-        err?.name === 'NoSuchUpload' ||
-        err?.Code === 'NoSuchUpload' ||
+        err?.name === "NoSuchUpload" ||
+        err?.Code === "NoSuchUpload" ||
         err?.$metadata?.httpStatusCode === 404
       ) {
         return;
@@ -765,9 +808,9 @@ export class StorageService implements StoragePort {
         LifecycleConfiguration: {
           Rules: [
             {
-              ID: 'abort-incomplete-multipart-uploads',
-              Status: 'Enabled',
-              Filter: { Prefix: '' },
+              ID: "abort-incomplete-multipart-uploads",
+              Status: "Enabled",
+              Filter: { Prefix: "" },
               AbortIncompleteMultipartUpload: { DaysAfterInitiation: days },
             },
           ],

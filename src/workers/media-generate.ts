@@ -1,33 +1,33 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { Readable, Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { and, eq, isNotNull } from 'drizzle-orm';
-import { MAX_MEDIA_BYTES, mediaType } from '../../gateway/network.ts';
-import type { AssetReference } from '../../shared/asset-library.ts';
-import type { Model } from '../../shared/gateway.ts';
-import type { CloudTrackingHandle } from '../cloud-tracking.ts';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { JobProgressEvent } from '../contracts/events.ts';
-import type { MediaGenerateJobName, MediaGeneratePayloadMap } from '../contracts/jobs.ts';
-import type { BlobMetadata, StoragePort } from '../contracts/storage.ts';
-import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from '../db/cas.ts';
-import type { Database, DbExecutor } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { assets, assetVersions, type AssetModality } from '../db/schema/blobs-assets.ts';
-import { jobs } from '../db/schema/jobs.ts';
-import type { Logger } from '../infra/logger.ts';
-import { cancelChannel, jobChannel, type RedisEventBus } from '../infra/redis.ts';
-import { thumbnailKey, workspaceBlobKey } from '../infra/storage.ts';
+import { createHash, randomUUID } from "node:crypto";
+import { createWriteStream } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { MAX_MEDIA_BYTES, mediaType } from "../../gateway/network.ts";
+import type { AssetReference } from "../../shared/asset-library.ts";
+import type { Model } from "../../shared/gateway.ts";
+import type { CloudTrackingHandle } from "../cloud-tracking.ts";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import type { JobProgressEvent } from "../contracts/events.ts";
+import type { MediaGenerateJobName, MediaGeneratePayloadMap } from "../contracts/jobs.ts";
+import type { BlobMetadata, StoragePort } from "../contracts/storage.ts";
+import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from "../db/cas.ts";
+import type { Database, DbExecutor } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { assets, assetVersions, type AssetModality } from "../db/schema/blobs-assets.ts";
+import { jobs } from "../db/schema/jobs.ts";
+import type { Logger } from "../infra/logger.ts";
+import { cancelChannel, jobChannel, type RedisEventBus } from "../infra/redis.ts";
+import { thumbnailKey, workspaceBlobKey } from "../infra/storage.ts";
 import {
   defaultGenerateThumbnailBuffer,
   normalizeSdrPngFileIfApplicable,
   probeMediaFile,
   type ProbedMediaInfo,
-} from './media-ingest.ts';
+} from "./media-ingest.ts";
 
 // ---------------------------------------------------------------------------
 // PlatformModelGateway Port (structurally aligned with Spike 2 §3.3.1)
@@ -39,7 +39,7 @@ export interface GatewayCallContext {
   readonly externalUserId?: string;
   readonly appUserId?: string;
   readonly amrWorkspaceMemberId?: string;
-  readonly amrWorkspaceRole?: 'owner' | 'admin' | 'member';
+  readonly amrWorkspaceRole?: "owner" | "admin" | "member";
   readonly amrWorkspaceLifecycleState?: string;
   readonly signal: AbortSignal;
   readonly idempotencyKey?: string;
@@ -47,13 +47,13 @@ export interface GatewayCallContext {
 
 export interface GatewayUploadedInput {
   readonly remoteAssetId: string;
-  readonly role?: 'first_frame' | 'last_frame' | 'reference';
+  readonly role?: "first_frame" | "last_frame" | "reference";
 }
 
 export interface GatewaySubmitInput {
   readonly jobId: string;
   readonly modality: AssetModality;
-  readonly mode: 'text-to-image' | 'text-to-video' | 'text-to-audio' | 'text-to-speech';
+  readonly mode: "text-to-image" | "text-to-video" | "text-to-audio" | "text-to-speech";
   readonly modelId: string;
   readonly prompt: string;
   readonly parameters: Record<string, unknown>;
@@ -71,7 +71,7 @@ export interface GatewayTaskOutput {
 
 export interface GatewayTaskPollResult {
   readonly remoteTaskId: string;
-  readonly status: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  readonly status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
   readonly outputs?: readonly GatewayTaskOutput[];
   readonly metadata?: Record<string, unknown>;
   readonly error?: {
@@ -85,7 +85,7 @@ export interface GatewayTaskPollResult {
 }
 
 export interface PlatformModelGateway {
-  readonly providerId: 'opendesign';
+  readonly providerId: "opendesign";
   listMediaModels(ctx: GatewayCallContext): Promise<Model[]>;
   uploadReference(
     ctx: GatewayCallContext,
@@ -105,7 +105,7 @@ export interface PlatformModelGateway {
 export interface MediaGenerateDeps {
   readonly db: Database;
   readonly storage: StoragePort;
-  readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'>;
+  readonly eventBus: Pick<RedisEventBus, "publish" | "subscribe">;
   readonly logger: Logger;
   readonly workerId: string;
   readonly gateway: PlatformModelGateway;
@@ -128,7 +128,7 @@ export interface MediaGenerateDeps {
 
 interface ParsedGenerationInput {
   modality: AssetModality;
-  mode: 'text-to-image' | 'text-to-video' | 'text-to-audio' | 'text-to-speech';
+  mode: "text-to-image" | "text-to-video" | "text-to-audio" | "text-to-speech";
   modelId: string;
   prompt: string;
   parameters: Record<string, unknown>;
@@ -140,13 +140,13 @@ interface ParsedGenerationInput {
     versionId: string;
     sha256: string;
     mimeType: string;
-    role?: 'first_frame' | 'last_frame' | 'reference';
+    role?: "first_frame" | "last_frame" | "reference";
   }>;
   externalWorkspaceId?: string;
   externalUserId?: string;
   appUserId?: string;
   amrWorkspaceMemberId?: string;
-  amrWorkspaceRole?: 'owner' | 'admin' | 'member';
+  amrWorkspaceRole?: "owner" | "admin" | "member";
   amrWorkspaceLifecycleState?: string;
 }
 
@@ -157,45 +157,51 @@ const BLOB_GC_RETRY_MAX = 5;
 
 function parseGenerationInput(raw: Record<string, unknown>): ParsedGenerationInput {
   const modalityRaw = raw.modality;
-  if (modalityRaw !== 'image' && modalityRaw !== 'video' && modalityRaw !== 'audio') {
-    throw new CloudError('INVALID_ARGUMENT', `Invalid generation modality: ${String(modalityRaw)}`, { status: 400 });
+  if (modalityRaw !== "image" && modalityRaw !== "video" && modalityRaw !== "audio") {
+    throw new CloudError(
+      "INVALID_ARGUMENT",
+      `Invalid generation modality: ${String(modalityRaw)}`,
+      { status: 400 },
+    );
   }
   const modeRaw = raw.mode;
-  const mode: ParsedGenerationInput['mode'] =
-    modeRaw === 'text-to-image' ||
-    modeRaw === 'text-to-video' ||
-    modeRaw === 'text-to-audio' ||
-    modeRaw === 'text-to-speech'
+  const mode: ParsedGenerationInput["mode"] =
+    modeRaw === "text-to-image" ||
+    modeRaw === "text-to-video" ||
+    modeRaw === "text-to-audio" ||
+    modeRaw === "text-to-speech"
       ? modeRaw
-      : modalityRaw === 'image'
-        ? 'text-to-image'
-        : modalityRaw === 'video'
-          ? 'text-to-video'
-          : 'text-to-audio';
-  const modelId = typeof raw.modelId === 'string' && raw.modelId.trim() ? raw.modelId.trim() : '';
+      : modalityRaw === "image"
+        ? "text-to-image"
+        : modalityRaw === "video"
+          ? "text-to-video"
+          : "text-to-audio";
+  const modelId = typeof raw.modelId === "string" && raw.modelId.trim() ? raw.modelId.trim() : "";
   if (!modelId) {
-    throw new CloudError('INVALID_ARGUMENT', 'Generation job is missing modelId', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "Generation job is missing modelId", { status: 400 });
   }
-  const prompt = typeof raw.prompt === 'string' ? raw.prompt : '';
+  const prompt = typeof raw.prompt === "string" ? raw.prompt : "";
   const parameters =
-    raw.parameters && typeof raw.parameters === 'object' && !Array.isArray(raw.parameters)
+    raw.parameters && typeof raw.parameters === "object" && !Array.isArray(raw.parameters)
       ? (raw.parameters as Record<string, unknown>)
       : {};
   const assetName =
-    typeof raw.assetName === 'string' && raw.assetName.trim()
+    typeof raw.assetName === "string" && raw.assetName.trim()
       ? raw.assetName.trim().slice(0, 200)
-      : typeof raw.title === 'string' && raw.title.trim()
+      : typeof raw.title === "string" && raw.title.trim()
         ? raw.title.trim().slice(0, 200)
         : `Generated ${modalityRaw}`;
   const rawRefs = Array.isArray(raw.references) ? raw.references : [];
   const references = rawRefs
-    .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object'))
+    .filter((entry): entry is Record<string, unknown> =>
+      Boolean(entry && typeof entry === "object"),
+    )
     .filter(
       (entry) =>
-        typeof entry.assetId === 'string' &&
-        typeof entry.versionId === 'string' &&
-        typeof entry.sha256 === 'string' &&
-        typeof entry.mimeType === 'string',
+        typeof entry.assetId === "string" &&
+        typeof entry.versionId === "string" &&
+        typeof entry.sha256 === "string" &&
+        typeof entry.mimeType === "string",
     )
     .map((entry) => ({
       assetId: entry.assetId as string,
@@ -203,8 +209,8 @@ function parseGenerationInput(raw: Record<string, unknown>): ParsedGenerationInp
       sha256: entry.sha256 as string,
       mimeType: entry.mimeType as string,
       role:
-        entry.role === 'first_frame' || entry.role === 'last_frame' || entry.role === 'reference'
-          ? (entry.role as 'first_frame' | 'last_frame' | 'reference')
+        entry.role === "first_frame" || entry.role === "last_frame" || entry.role === "reference"
+          ? (entry.role as "first_frame" | "last_frame" | "reference")
           : undefined,
     }));
 
@@ -214,36 +220,42 @@ function parseGenerationInput(raw: Record<string, unknown>): ParsedGenerationInp
     modelId,
     prompt,
     parameters,
-    assetId: typeof raw.assetId === 'string' ? raw.assetId : undefined,
+    assetId: typeof raw.assetId === "string" ? raw.assetId : undefined,
     assetName,
-    parentVersionId: typeof raw.parentVersionId === 'string' ? raw.parentVersionId : undefined,
+    parentVersionId: typeof raw.parentVersionId === "string" ? raw.parentVersionId : undefined,
     references,
-    externalWorkspaceId: typeof raw.externalWorkspaceId === 'string' ? raw.externalWorkspaceId : undefined,
-    externalUserId: typeof raw.externalUserId === 'string' ? raw.externalUserId : undefined,
-    appUserId: typeof raw.appUserId === 'string' ? raw.appUserId : undefined,
-    amrWorkspaceMemberId: typeof raw.amrWorkspaceMemberId === 'string' ? raw.amrWorkspaceMemberId : undefined,
+    externalWorkspaceId:
+      typeof raw.externalWorkspaceId === "string" ? raw.externalWorkspaceId : undefined,
+    externalUserId: typeof raw.externalUserId === "string" ? raw.externalUserId : undefined,
+    appUserId: typeof raw.appUserId === "string" ? raw.appUserId : undefined,
+    amrWorkspaceMemberId:
+      typeof raw.amrWorkspaceMemberId === "string" ? raw.amrWorkspaceMemberId : undefined,
     amrWorkspaceRole:
-      raw.amrWorkspaceRole === 'owner' || raw.amrWorkspaceRole === 'admin' || raw.amrWorkspaceRole === 'member'
+      raw.amrWorkspaceRole === "owner" ||
+      raw.amrWorkspaceRole === "admin" ||
+      raw.amrWorkspaceRole === "member"
         ? raw.amrWorkspaceRole
         : undefined,
     amrWorkspaceLifecycleState:
-      typeof raw.amrWorkspaceLifecycleState === 'string' ? raw.amrWorkspaceLifecycleState : undefined,
+      typeof raw.amrWorkspaceLifecycleState === "string"
+        ? raw.amrWorkspaceLifecycleState
+        : undefined,
   };
 }
 
 async function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) throw new Error('COMMAND_CANCELLED');
+  if (signal.aborted) throw new Error("COMMAND_CANCELLED");
   await new Promise<void>((resolve, reject) => {
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new Error('COMMAND_CANCELLED'));
+      reject(new Error("COMMAND_CANCELLED"));
     };
     const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort);
+      signal.removeEventListener("abort", onAbort);
       resolve();
     }, ms);
     timer.unref();
-    signal.addEventListener('abort', onAbort, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 }
 
@@ -255,25 +267,31 @@ async function writeGatewayOutputToFile(
 ): Promise<{ bytes: number; sha256: string }> {
   if (output.inlineBytes && output.inlineBytes.byteLength > 0) {
     if (output.inlineBytes.byteLength > MAX_MEDIA_BYTES) {
-      throw new CloudError('INVALID_ARGUMENT', 'Generated media output exceeds byte limit', { status: 413 });
+      throw new CloudError("INVALID_ARGUMENT", "Generated media output exceeds byte limit", {
+        status: 413,
+      });
     }
     await writeFile(destPath, output.inlineBytes);
     return {
       bytes: output.inlineBytes.byteLength,
-      sha256: createHash('sha256').update(output.inlineBytes).digest('hex'),
+      sha256: createHash("sha256").update(output.inlineBytes).digest("hex"),
     };
   }
 
   const webStream = await gateway.downloadOutput(callCtx, output);
   const nodeStream = Readable.fromWeb(webStream as Parameters<typeof Readable.fromWeb>[0]);
-  const digest = createHash('sha256');
+  const digest = createHash("sha256");
   let bytes = 0;
   const limiter = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
       const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       bytes += buf.byteLength;
       if (bytes > MAX_MEDIA_BYTES) {
-        callback(new CloudError('INVALID_ARGUMENT', 'Generated media output exceeds byte limit', { status: 413 }));
+        callback(
+          new CloudError("INVALID_ARGUMENT", "Generated media output exceeds byte limit", {
+            status: 413,
+          }),
+        );
         return;
       }
       digest.update(buf);
@@ -281,10 +299,13 @@ async function writeGatewayOutputToFile(
     },
   });
   await pipeline(nodeStream, limiter, createWriteStream(destPath, { mode: 0o600 }));
-  return { bytes, sha256: digest.digest('hex') };
+  return { bytes, sha256: digest.digest("hex") };
 }
 
-async function defaultProbeGeneratedMedia(filePath: string, modality: AssetModality): Promise<ProbedMediaInfo> {
+async function defaultProbeGeneratedMedia(
+  filePath: string,
+  modality: AssetModality,
+): Promise<ProbedMediaInfo> {
   try {
     return await probeMediaFile(filePath);
   } catch {
@@ -317,7 +338,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
 ): Promise<Record<string, unknown>> {
   const { jobId, workspaceId } = payload;
   const claimToken = randomUUID();
-  const retrySave = name === 'retry_save_generation';
+  const retrySave = name === "retry_save_generation";
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-gen-${jobId}-${claimToken}`);
   const abortController = new AbortController();
   const pollIntervalMs = deps.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
@@ -335,7 +356,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
   let terminalResultTracked = false;
 
   const emitMediaResult = (
-    jobState: 'completed' | 'failed' | 'cancelled',
+    jobState: "completed" | "failed" | "cancelled",
     assetCount: number,
     meta?: { errorCode?: string; failureStage?: string },
   ) => {
@@ -350,13 +371,13 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       ...(meta?.failureStage ? { failureStage: meta.failureStage } : {}),
       durationMs: Date.now() - startedMs,
       ...(parsedModelId ? { modelId: parsedModelId } : {}),
-      provider: 'opendesign',
+      provider: "opendesign",
       userId: actorUserId,
     });
   };
 
   const publishProgress = async (
-    state: JobProgressEvent['state'],
+    state: JobProgressEvent["state"],
     stage: string,
     progress: number,
     extra: Partial<JobProgressEvent> = {},
@@ -365,7 +386,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       jobId,
       workspaceId,
       projectId: claimedJob?.projectId ?? null,
-      kind: 'media_generate',
+      kind: "media_generate",
       state,
       stage,
       progress,
@@ -382,33 +403,37 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       .update(jobs)
       .set(
         asUpdate(jobs, {
-          state: 'running',
-          stage: 'claiming',
+          state: "running",
+          stage: "claiming",
           progress: 5,
           workerId: deps.workerId,
           claimToken,
-          ...(retrySave ? { failureStage: null, errorCode: null, errorMessage: null, terminalAt: null } : {}),
+          ...(retrySave
+            ? { failureStage: null, errorCode: null, errorMessage: null, terminalAt: null }
+            : {}),
           startedAt: now,
           updatedAt: now,
         }),
       )
-      .where(and(
-        eq(jobs.id, jobId),
-        eq(jobs.workspaceId, workspaceId),
-        eq(jobs.state, 'queued'),
-        retrySave ? and(eq(jobs.savePending, true), isNotNull(jobs.remoteId)) : undefined,
-      ))
+      .where(
+        and(
+          eq(jobs.id, jobId),
+          eq(jobs.workspaceId, workspaceId),
+          eq(jobs.state, "queued"),
+          retrySave ? and(eq(jobs.savePending, true), isNotNull(jobs.remoteId)) : undefined,
+        ),
+      )
       .returning();
 
     if (claimedRows.length === 0) {
-      deps.logger.info('Skipping ineligible media-generate job', { jobId, workspaceId, name });
+      deps.logger.info("Skipping ineligible media-generate job", { jobId, workspaceId, name });
       return { skipped: true, jobId };
     }
     claimedJob = claimedRows[0];
 
     // Subscribe to Redis cancellation notifications (`om:cancel:{jobId}`).
     unsubscribeCancel = await deps.eventBus.subscribe(cancelChannel(jobId), () => {
-      abortController.abort(new Error('COMMAND_CANCELLED'));
+      abortController.abort(new Error("COMMAND_CANCELLED"));
     });
 
     const spec = parseGenerationInput(claimedJob.inputPayload ?? {});
@@ -430,12 +455,12 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
     // 2. Submit once. Save retries read the original result through the persisted remote ID.
     let remoteId: string | null =
       claimedJob.remoteId ??
-      (name === 'resume_generation'
-        ? (payload as MediaGeneratePayloadMap['resume_generation']).remoteId
+      (name === "resume_generation"
+        ? (payload as MediaGeneratePayloadMap["resume_generation"]).remoteId
         : null);
 
     if (!remoteId) {
-      await publishProgress('running', 'uploading', 10);
+      await publishProgress("running", "uploading", 10);
       const uploadedInputs: GatewayUploadedInput[] = [];
       for (const [index, ref] of spec.references.entries()) {
         abortController.signal.throwIfAborted();
@@ -452,7 +477,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         });
       }
 
-      await publishProgress('running', 'submitting', 20);
+      await publishProgress("running", "submitting", 20);
       const submitted = await deps.gateway.submitTask(callCtx, {
         jobId,
         modality: spec.modality,
@@ -471,7 +496,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         .set(
           asUpdate(jobs, {
             remoteId,
-            stage: 'submitted',
+            stage: "submitted",
             progress: 25,
             updatedAt: new Date(),
           }),
@@ -486,14 +511,20 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         .returning({ id: jobs.id });
 
       if (persisted.length === 0) {
-        throw new Error('CLAIM_TOKEN_LOST');
+        throw new Error("CLAIM_TOKEN_LOST");
       }
-      await publishProgress('running', 'submitted', 25);
+      await publishProgress("running", "submitted", 25);
     } else if (claimedJob.remoteId !== remoteId) {
       await deps.db
         .update(jobs)
-        .set(asUpdate(jobs, { remoteId, stage: 'polling', updatedAt: new Date() }))
-        .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+        .set(asUpdate(jobs, { remoteId, stage: "polling", updatedAt: new Date() }))
+        .where(
+          and(
+            eq(jobs.id, jobId),
+            eq(jobs.workspaceId, workspaceId),
+            eq(jobs.claimToken, claimToken),
+          ),
+        );
     }
 
     // 3. Poll injected PlatformModelGateway port until terminal outcome.
@@ -504,7 +535,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
 
     while (Date.now() < pollDeadline) {
       if (abortController.signal.aborted) {
-        throw new Error('COMMAND_CANCELLED');
+        throw new Error("COMMAND_CANCELLED");
       }
       if (pollAttempts > 0) {
         await delayWithSignal(pollIntervalMs, abortController.signal);
@@ -518,22 +549,22 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         });
         transientErrors = 0;
       } catch (pollErr) {
-        if (abortController.signal.aborted) throw new Error('COMMAND_CANCELLED');
+        if (abortController.signal.aborted) throw new Error("COMMAND_CANCELLED");
         transientErrors += 1;
         if (transientErrors >= MAX_TRANSIENT_POLL_ERRORS) {
           throw pollErr;
         }
-        await publishProgress('running', 'reconnecting', Math.min(80, 25 + pollAttempts * 3));
+        await publishProgress("running", "reconnecting", Math.min(80, 25 + pollAttempts * 3));
         continue;
       }
 
-      if (pollResult.status === 'succeeded') {
+      if (pollResult.status === "succeeded") {
         break;
       }
-      if (pollResult.status === 'cancelled') {
+      if (pollResult.status === "cancelled") {
         const outcomeUnknown = Boolean(pollResult.error?.outcomeUnknown);
         const remoteTerminal = !outcomeUnknown || pollResult.error?.remoteTerminal === true;
-        const errorCode = pollResult.error?.code ?? 'REMOTE_TASK_CANCELLED';
+        const errorCode = pollResult.error?.code ?? "REMOTE_TASK_CANCELLED";
         const errorMessage =
           pollResult.error?.message ?? `Upstream generation task cancelled (${errorCode})`;
         const terminalNow = new Date();
@@ -541,11 +572,11 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           .update(jobs)
           .set(
             asUpdate(jobs, {
-              state: 'cancelled',
-              stage: 'cancelled',
+              state: "cancelled",
+              stage: "cancelled",
               remoteTerminal,
               savePending: false,
-              failureStage: 'generating',
+              failureStage: "generating",
               errorCode,
               errorMessage,
               resultJson: pollResult.error ? { error: pollResult.error } : null,
@@ -553,32 +584,38 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
               updatedAt: terminalNow,
             }),
           )
-          .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+          .where(
+            and(
+              eq(jobs.id, jobId),
+              eq(jobs.workspaceId, workspaceId),
+              eq(jobs.claimToken, claimToken),
+            ),
+          );
 
-        await publishProgress('cancelled', 'cancelled', 0, {
+        await publishProgress("cancelled", "cancelled", 0, {
           errorCode,
           errorMessage,
           remoteTerminal,
         });
-        emitMediaResult('cancelled', 0);
+        emitMediaResult("cancelled", 0);
         terminalHandled = true;
-        return { jobId, state: 'cancelled', remoteId };
+        return { jobId, state: "cancelled", remoteId };
       }
 
-      if (pollResult.status === 'failed') {
+      if (pollResult.status === "failed") {
         const outcomeUnknown = Boolean(pollResult.error?.outcomeUnknown);
         const remoteTerminal = !outcomeUnknown || pollResult.error?.remoteTerminal === true;
-        const errorCode = pollResult.error?.code ?? 'REMOTE_TASK_FAILED';
+        const errorCode = pollResult.error?.code ?? "REMOTE_TASK_FAILED";
         const errorMessage =
           pollResult.error?.message ?? `Upstream generation task failed (${errorCode})`;
         const terminalNow = new Date();
-        const failureStage = outcomeUnknown && savePending ? 'saving' : 'generating';
+        const failureStage = outcomeUnknown && savePending ? "saving" : "generating";
         const updatedFailed = await deps.db
           .update(jobs)
           .set(
             asUpdate(jobs, {
-              state: 'failed',
-              stage: 'failed',
+              state: "failed",
+              stage: "failed",
               remoteTerminal,
               savePending: outcomeUnknown && savePending,
               failureStage,
@@ -594,7 +631,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
               eq(jobs.id, jobId),
               eq(jobs.workspaceId, workspaceId),
               eq(jobs.claimToken, claimToken),
-              eq(jobs.state, 'running'),
+              eq(jobs.state, "running"),
             ),
           )
           .returning();
@@ -604,8 +641,8 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             .update(jobs)
             .set(
               asUpdate(jobs, {
-                state: 'cancelled',
-                stage: 'cancelled',
+                state: "cancelled",
+                stage: "cancelled",
                 savePending: false,
                 terminalAt: terminalNow,
                 updatedAt: terminalNow,
@@ -616,38 +653,38 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 eq(jobs.id, jobId),
                 eq(jobs.workspaceId, workspaceId),
                 eq(jobs.claimToken, claimToken),
-                eq(jobs.state, 'cancelling'),
+                eq(jobs.state, "cancelling"),
               ),
             )
             .returning();
           if (updatedCancelled.length > 0) {
-            await publishProgress('cancelled', 'cancelled', 0);
-            emitMediaResult('cancelled', 0);
+            await publishProgress("cancelled", "cancelled", 0);
+            emitMediaResult("cancelled", 0);
             terminalHandled = true;
-            return { jobId, state: 'cancelled', remoteId };
+            return { jobId, state: "cancelled", remoteId };
           }
         } else {
-          await publishProgress('failed', 'failed', 0, {
+          await publishProgress("failed", "failed", 0, {
             errorCode,
             errorMessage,
             remoteTerminal,
           });
-          emitMediaResult('failed', 0, { errorCode, failureStage });
+          emitMediaResult("failed", 0, { errorCode, failureStage });
         }
         terminalHandled = true;
-        throw new CloudError('STORAGE_ERROR', errorMessage, { status: 502 });
+        throw new CloudError("STORAGE_ERROR", errorMessage, { status: 502 });
       }
 
       const estimatedProgress = Math.min(80, 30 + pollAttempts * 5);
-      await publishProgress('running', 'generating', estimatedProgress);
+      await publishProgress("running", "generating", estimatedProgress);
     }
 
-    if (!pollResult || pollResult.status !== 'succeeded') {
+    if (!pollResult || pollResult.status !== "succeeded") {
       throw new CloudError(
-        'SERVICE_UNAVAILABLE',
+        "SERVICE_UNAVAILABLE",
         retrySave
-          ? 'Timed out retrieving upstream media result; use retry_save to retry saving'
-          : 'Upstream media generation timed out; use resume to continue polling',
+          ? "Timed out retrieving upstream media result; use retry_save to retry saving"
+          : "Upstream media generation timed out; use resume to continue polling",
         {
           status: 504,
         },
@@ -656,11 +693,13 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
 
     const outputs = pollResult.outputs ?? [];
     if (outputs.length === 0) {
-      throw new CloudError('STORAGE_ERROR', 'Upstream generation completed without media outputs', { status: 502 });
+      throw new CloudError("STORAGE_ERROR", "Upstream generation completed without media outputs", {
+        status: 502,
+      });
     }
     // 4. Download outputs into ephemeral /tmp, probe, normalize SDR PNG, generate thumbnails, upload to CAS BEFORE PG tx.
     await mkdir(workDir, { recursive: true, mode: 0o700 });
-    await publishProgress('running', 'downloading', 85);
+    await publishProgress("running", "downloading", 85);
 
     const preparedOutputs: Array<{
       sha256: string;
@@ -691,8 +730,8 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       let thumbKey: string | undefined;
       const thumbBuf = await thumbFn(localPath, probed, { width: 320 }).catch(() => null);
       if (thumbBuf && thumbBuf.byteLength > 0) {
-        thumbKey = thumbnailKey(workspaceId, sha256, 'w320');
-        await deps.storage.putObject(thumbKey, thumbBuf, 'image/jpeg', thumbBuf.byteLength);
+        thumbKey = thumbnailKey(workspaceId, sha256, "w320");
+        await deps.storage.putObject(thumbKey, thumbBuf, "image/jpeg", thumbBuf.byteLength);
       }
 
       preparedOutputs.push({
@@ -716,7 +755,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
     }
 
     savePending = true;
-    await publishProgress('running', 'saving', 92);
+    await publishProgress("running", "saving", 92);
 
     // Upload-Before-Reference invariant: put every output blob to S3 CAS BEFORE PG transaction.
     const uploadOutputsToCas = async () => {
@@ -744,26 +783,36 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             .select({ state: jobs.state, claimToken: jobs.claimToken })
             .from(jobs)
             .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId)))
-            .for('update')
+            .for("update")
             .limit(1);
 
           if (currentRows.length === 0 || currentRows[0].claimToken !== claimToken) {
-            throw new Error('CLAIM_TOKEN_LOST');
+            throw new Error("CLAIM_TOKEN_LOST");
           }
-          if (currentRows[0].state === 'cancelling' || currentRows[0].state === 'cancelled' || abortController.signal.aborted) {
+          if (
+            currentRows[0].state === "cancelling" ||
+            currentRows[0].state === "cancelled" ||
+            abortController.signal.aborted
+          ) {
             const cancelNow = new Date();
             await tx
               .update(jobs)
               .set(
                 asUpdate(jobs, {
-                  state: 'cancelled',
-                  stage: 'cancelled',
+                  state: "cancelled",
+                  stage: "cancelled",
                   savePending: false,
                   terminalAt: cancelNow,
                   updatedAt: cancelNow,
                 }),
               )
-              .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+              .where(
+                and(
+                  eq(jobs.id, jobId),
+                  eq(jobs.workspaceId, workspaceId),
+                  eq(jobs.claimToken, claimToken),
+                ),
+              );
             return { cancelled: true, libraryAssets: [] };
           }
 
@@ -790,7 +839,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 .select({ id: assets.id })
                 .from(assets)
                 .where(and(eq(assets.id, assetId), eq(assets.workspaceId, workspaceId)))
-                .for('update')
+                .for("update")
                 .limit(1);
               if (found.length === 0) assetId = undefined;
             }
@@ -800,7 +849,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 asInsert(assets, {
                   id: assetId,
                   workspaceId,
-                  name: preparedOutputs.length > 1 ? `${spec.assetName} (${index + 1})` : spec.assetName,
+                  name:
+                    preparedOutputs.length > 1
+                      ? `${spec.assetName} (${index + 1})`
+                      : spec.assetName,
                   modality: item.probed.modality,
                   trashed: false,
                   trashedAt: null,
@@ -816,7 +868,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 id: versionId,
                 workspaceId,
                 assetId,
-                source: 'generated',
+                source: "generated",
                 filename: `media.${item.probed.extension}`,
                 displayName: spec.assetName,
                 sha256: item.sha256,
@@ -829,7 +881,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 model: `opendesign:${spec.modelId}`,
                 parameters: spec.parameters,
                 references: referencesJson,
-                parentVersionId: index === 0 ? spec.parentVersionId ?? null : null,
+                parentVersionId: index === 0 ? (spec.parentVersionId ?? null) : null,
                 jobId,
                 providerResult: pollResult?.metadata ?? null,
                 createdAt: commitNow,
@@ -854,8 +906,8 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             .update(jobs)
             .set(
               asUpdate(jobs, {
-                state: 'completed',
-                stage: 'completed',
+                state: "completed",
+                stage: "completed",
                 progress: 100,
                 savePending: false,
                 failureStage: null,
@@ -866,13 +918,23 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 updatedAt: commitNow,
               }),
             )
-            .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+            .where(
+              and(
+                eq(jobs.id, jobId),
+                eq(jobs.workspaceId, workspaceId),
+                eq(jobs.claimToken, claimToken),
+              ),
+            );
 
           return { cancelled: false, libraryAssets };
         });
         break;
       } catch (error) {
-        if (isCloudError(error) && error.code === 'BLOB_GC_IN_PROGRESS' && attempt < BLOB_GC_RETRY_MAX) {
+        if (
+          isCloudError(error) &&
+          error.code === "BLOB_GC_IN_PROGRESS" &&
+          attempt < BLOB_GC_RETRY_MAX
+        ) {
           await new Promise<void>((resolve) => {
             const timer = setTimeout(resolve, 150 * (attempt + 1));
             timer.unref();
@@ -885,22 +947,23 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
     }
 
     if (committedResult.cancelled) {
-      await publishProgress('cancelled', 'cancelled', 0);
-      emitMediaResult('cancelled', 0);
-      return { jobId, state: 'cancelled' };
+      await publishProgress("cancelled", "cancelled", 0);
+      emitMediaResult("cancelled", 0);
+      return { jobId, state: "cancelled" };
     }
 
     const finalPayload = {
       remoteId,
       libraryAssets: committedResult.libraryAssets,
     };
-    await publishProgress('completed', 'completed', 100, { resultJson: finalPayload });
-    emitMediaResult('completed', committedResult.libraryAssets.length);
-    return { jobId, state: 'completed', ...finalPayload };
+    await publishProgress("completed", "completed", 100, { resultJson: finalPayload });
+    emitMediaResult("completed", committedResult.libraryAssets.length);
+    return { jobId, state: "completed", ...finalPayload };
   } catch (error) {
     if (claimedJob && !terminalHandled) {
       const isCancelled =
-        abortController.signal.aborted || (error instanceof Error && error.message === 'COMMAND_CANCELLED');
+        abortController.signal.aborted ||
+        (error instanceof Error && error.message === "COMMAND_CANCELLED");
       const now = new Date();
       if (isCancelled) {
         try {
@@ -908,38 +971,46 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             .update(jobs)
             .set(
               asUpdate(jobs, {
-                state: 'cancelled',
-                stage: 'cancelled',
+                state: "cancelled",
+                stage: "cancelled",
                 savePending: false,
                 failureStage: null,
                 terminalAt: now,
                 updatedAt: now,
               }),
             )
-            .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+            .where(
+              and(
+                eq(jobs.id, jobId),
+                eq(jobs.workspaceId, workspaceId),
+                eq(jobs.claimToken, claimToken),
+              ),
+            );
         } catch {
           // Best-effort terminal persistence during cancellation.
         }
-        await publishProgress('cancelled', 'cancelled', 0);
-        emitMediaResult('cancelled', 0);
+        await publishProgress("cancelled", "cancelled", 0);
+        emitMediaResult("cancelled", 0);
       } else {
         const rawCode =
           !isCloudError(error) && error instanceof Error
             ? (error as Error & { code?: unknown }).code
             : undefined;
         const gatewayCode =
-          typeof rawCode === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(rawCode) ? rawCode : null;
-        const errorCode = isCloudError(error) ? error.code : (gatewayCode ?? 'MEDIA_GENERATE_FAILED');
-        const errorMessage = error instanceof Error ? error.message : 'Media generation failed';
-        let finalizedState: 'failed' | 'cancelled' | null = null;
+          typeof rawCode === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(rawCode) ? rawCode : null;
+        const errorCode = isCloudError(error)
+          ? error.code
+          : (gatewayCode ?? "MEDIA_GENERATE_FAILED");
+        const errorMessage = error instanceof Error ? error.message : "Media generation failed";
+        let finalizedState: "failed" | "cancelled" | null = null;
         try {
           const updatedFailed = await deps.db
             .update(jobs)
             .set(
               asUpdate(jobs, {
-                state: 'failed',
-                stage: 'failed',
-                failureStage: savePending ? 'saving' : 'generate',
+                state: "failed",
+                stage: "failed",
+                failureStage: savePending ? "saving" : "generate",
                 savePending,
                 errorCode,
                 errorMessage,
@@ -952,19 +1023,19 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                 eq(jobs.id, jobId),
                 eq(jobs.workspaceId, workspaceId),
                 eq(jobs.claimToken, claimToken),
-                eq(jobs.state, 'running'),
+                eq(jobs.state, "running"),
               ),
             )
             .returning();
           if (updatedFailed.length > 0) {
-            finalizedState = 'failed';
+            finalizedState = "failed";
           } else {
             const updatedCancelled = await deps.db
               .update(jobs)
               .set(
                 asUpdate(jobs, {
-                  state: 'cancelled',
-                  stage: 'cancelled',
+                  state: "cancelled",
+                  stage: "cancelled",
                   savePending: false,
                   terminalAt: now,
                   updatedAt: now,
@@ -975,29 +1046,32 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
                   eq(jobs.id, jobId),
                   eq(jobs.workspaceId, workspaceId),
                   eq(jobs.claimToken, claimToken),
-                  eq(jobs.state, 'cancelling'),
+                  eq(jobs.state, "cancelling"),
                 ),
               )
               .returning();
             if (updatedCancelled.length > 0) {
-              finalizedState = 'cancelled';
+              finalizedState = "cancelled";
             }
           }
         } catch {
           // Best-effort terminal persistence during failure handling.
         }
-        if (finalizedState === 'cancelled') {
-          await publishProgress('cancelled', 'cancelled', 0);
-          emitMediaResult('cancelled', 0);
-          return { jobId, state: 'cancelled' };
+        if (finalizedState === "cancelled") {
+          await publishProgress("cancelled", "cancelled", 0);
+          emitMediaResult("cancelled", 0);
+          return { jobId, state: "cancelled" };
         }
-        if (finalizedState === 'failed') {
-          await publishProgress('failed', 'failed', 0, {
+        if (finalizedState === "failed") {
+          await publishProgress("failed", "failed", 0, {
             errorCode,
             errorMessage,
             remoteTerminal: false,
           });
-          emitMediaResult('failed', 0, { errorCode, failureStage: savePending ? 'saving' : 'generating' });
+          emitMediaResult("failed", 0, {
+            errorCode,
+            failureStage: savePending ? "saving" : "generating",
+          });
         }
       }
     }

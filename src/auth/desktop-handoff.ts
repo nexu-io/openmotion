@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono } from "hono";
 import {
   DESKTOP_HANDOFF_EXCHANGE_PATH,
   DESKTOP_HANDOFF_START_PATH,
@@ -7,10 +7,10 @@ import {
   type DesktopHandoffExchangeRequest,
   type DesktopHandoffExchangeResponse,
   type DesktopHandoffPlanTier,
-} from '../../shared/desktop-auth-handoff.ts';
-import { isCloudError } from '../contracts/errors.ts';
-import type { AppConfig } from '../infra/config.ts';
-import type { AuthEnv, AuthMiddlewareDeps } from './middleware.ts';
+} from "../../shared/desktop-auth-handoff.ts";
+import { isCloudError } from "../contracts/errors.ts";
+import type { AppConfig } from "../infra/config.ts";
+import type { AuthEnv, AuthMiddlewareDeps } from "./middleware.ts";
 import {
   DEFAULT_SESSION_TTL_SEC,
   DESKTOP_OIDC_CTX_COOKIE_NAME,
@@ -24,7 +24,7 @@ import {
   resolveBrowserSession,
   serializeCookie,
   verifyCsrfOrigin,
-} from './session.ts';
+} from "./session.ts";
 import {
   assertSafeReturnTo,
   randomBase64Url,
@@ -32,10 +32,10 @@ import {
   sha256Hex,
   timingSafeStringEqual,
   type AuthKeyValueCache,
-} from './store.ts';
+} from "./store.ts";
 
-const DESKTOP_HANDOFF_CACHE_PREFIX = 'om:auth:desktop-handoff:';
-const DESKTOP_OIDC_CTX_CACHE_PREFIX = 'om:auth:desktop-oidc-ctx:';
+const DESKTOP_HANDOFF_CACHE_PREFIX = "om:auth:desktop-handoff:";
+const DESKTOP_OIDC_CTX_CACHE_PREFIX = "om:auth:desktop-oidc-ctx:";
 export const DESKTOP_OIDC_CTX_TTL_SEC = 120;
 const MAX_STATE_LENGTH = 256;
 const MAX_REDIRECT_URI_LENGTH = 2048;
@@ -59,7 +59,10 @@ export class DesktopOidcProvenanceStore {
   private readonly now: () => number;
   private readonly ttlSec: number;
 
-  constructor(cache: AuthKeyValueCache | undefined, options: { now?: () => number; ttlSec?: number } = {}) {
+  constructor(
+    cache: AuthKeyValueCache | undefined,
+    options: { now?: () => number; ttlSec?: number } = {},
+  ) {
     this.cache = cache;
     this.now = options.now ?? (() => Date.now());
     this.ttlSec = options.ttlSec ?? DESKTOP_OIDC_CTX_TTL_SEC;
@@ -71,7 +74,7 @@ export class DesktopOidcProvenanceStore {
 
   async save(
     tokenHash: string,
-    input: Omit<DesktopOidcProvenanceRecord, 'expiresAt'>,
+    input: Omit<DesktopOidcProvenanceRecord, "expiresAt">,
   ): Promise<DesktopOidcProvenanceRecord> {
     const currentMs = this.now();
     const record: DesktopOidcProvenanceRecord = {
@@ -100,7 +103,7 @@ export class DesktopOidcProvenanceStore {
       if (this.cache) {
         const key = this.cacheKey(tokenHash);
         const raw =
-          typeof this.cache.getdel === 'function'
+          typeof this.cache.getdel === "function"
             ? await this.cache.getdel(key)
             : await (async () => {
                 const value = await this.cache!.get(key);
@@ -111,17 +114,17 @@ export class DesktopOidcProvenanceStore {
         try {
           const parsed = JSON.parse(raw) as Partial<DesktopOidcProvenanceRecord>;
           if (
-            typeof parsed.userId === 'string' &&
-            typeof parsed.codeChallenge === 'string' &&
-            typeof parsed.redirectUri === 'string' &&
-            typeof parsed.expiresAt === 'number'
+            typeof parsed.userId === "string" &&
+            typeof parsed.codeChallenge === "string" &&
+            typeof parsed.redirectUri === "string" &&
+            typeof parsed.expiresAt === "number"
           ) {
             record = {
               userId: parsed.userId,
               codeChallenge: parsed.codeChallenge,
               redirectUri: parsed.redirectUri,
               oneTapVerified: parsed.oneTapVerified === true,
-              sessionProof: typeof parsed.sessionProof === 'string' ? parsed.sessionProof : null,
+              sessionProof: typeof parsed.sessionProof === "string" ? parsed.sessionProof : null,
               expiresAt: parsed.expiresAt,
             };
           }
@@ -147,12 +150,16 @@ export function parseDesktopStartReturnTo(
 ): { codeChallenge: string; redirectUri: string } | null {
   if (!returnTo.startsWith(DESKTOP_HANDOFF_START_PATH)) return null;
   try {
-    const parsed = new URL(returnTo, 'https://desktop-return.invalid');
+    const parsed = new URL(returnTo, "https://desktop-return.invalid");
     if (parsed.pathname !== DESKTOP_HANDOFF_START_PATH) return null;
-    const codeChallenge = parsed.searchParams.get('code_challenge') ?? '';
-    const redirectUri = parsed.searchParams.get('redirect_uri') ?? '';
+    const codeChallenge = parsed.searchParams.get("code_challenge") ?? "";
+    const redirectUri = parsed.searchParams.get("redirect_uri") ?? "";
     if (!PKCE_BASE64URL_RE.test(codeChallenge)) return null;
-    if (!redirectUri || redirectUri.length > MAX_REDIRECT_URI_LENGTH || !isValidDesktopLoopbackRedirectUri(redirectUri)) {
+    if (
+      !redirectUri ||
+      redirectUri.length > MAX_REDIRECT_URI_LENGTH ||
+      !isValidDesktopLoopbackRedirectUri(redirectUri)
+    ) {
       return null;
     }
     return { codeChallenge, redirectUri };
@@ -183,12 +190,12 @@ export function isSafeOpenDesignHandoffUrl(rawUrl: string, config: AppConfig): b
       try {
         const u = new URL(candidate);
         allowedOrigins.add(u.origin);
-        if (u.protocol === 'http:') allowHttp = true;
+        if (u.protocol === "http:") allowHttp = true;
       } catch {
         // Ignore an unparseable configured URL.
       }
     }
-    if (parsed.protocol !== 'https:' && !(allowHttp && parsed.protocol === 'http:')) {
+    if (parsed.protocol !== "https:" && !(allowHttp && parsed.protocol === "http:")) {
       return false;
     }
     return allowedOrigins.has(parsed.origin);
@@ -245,7 +252,10 @@ class DesktopHandoffCodeStore {
     }
   }
 
-  async save(codeHash: string, input: Omit<DesktopHandoffRecord, 'expiresAt'>): Promise<DesktopHandoffRecord> {
+  async save(
+    codeHash: string,
+    input: Omit<DesktopHandoffRecord, "expiresAt">,
+  ): Promise<DesktopHandoffRecord> {
     const currentMs = this.now();
     const record: DesktopHandoffRecord = {
       ...input,
@@ -280,7 +290,7 @@ class DesktopHandoffCodeStore {
       if (this.cache) {
         const key = this.cacheKey(codeHash);
         let raw: string | null;
-        if (typeof this.cache.getdel === 'function') {
+        if (typeof this.cache.getdel === "function") {
           raw = await this.cache.getdel(key);
         } else {
           raw = await this.cache.get(key);
@@ -292,23 +302,25 @@ class DesktopHandoffCodeStore {
         try {
           const parsed = JSON.parse(raw) as Partial<DesktopHandoffRecord>;
           if (
-            typeof parsed.userId === 'string' &&
-            typeof parsed.workspaceId === 'string' &&
-            typeof parsed.codeChallenge === 'string' &&
-            typeof parsed.redirectUri === 'string' &&
-            typeof parsed.expiresAt === 'number'
+            typeof parsed.userId === "string" &&
+            typeof parsed.workspaceId === "string" &&
+            typeof parsed.codeChallenge === "string" &&
+            typeof parsed.redirectUri === "string" &&
+            typeof parsed.expiresAt === "number"
           ) {
             record = {
               userId: parsed.userId,
               workspaceId: parsed.workspaceId,
-              authUserId: typeof parsed.authUserId === 'string' ? parsed.authUserId : null,
-              appUserId: typeof parsed.appUserId === 'string' ? parsed.appUserId : null,
+              authUserId: typeof parsed.authUserId === "string" ? parsed.authUserId : null,
+              appUserId: typeof parsed.appUserId === "string" ? parsed.appUserId : null,
               codeChallenge: parsed.codeChallenge,
               redirectUri: parsed.redirectUri,
-              ...(typeof parsed.idToken === 'string' && parsed.idToken ? { idToken: parsed.idToken } : {}),
+              ...(typeof parsed.idToken === "string" && parsed.idToken
+                ? { idToken: parsed.idToken }
+                : {}),
               interactiveLogin: parsed.interactiveLogin === true,
               oneTapVerified: parsed.oneTapVerified === true,
-              sessionProof: typeof parsed.sessionProof === 'string' ? parsed.sessionProof : null,
+              sessionProof: typeof parsed.sessionProof === "string" ? parsed.sessionProof : null,
               expiresAt: parsed.expiresAt,
             };
           }
@@ -350,13 +362,14 @@ function validateStartParams(params: {
   if (!codeChallenge || !PKCE_BASE64URL_RE.test(codeChallenge)) {
     return {
       ok: false,
-      error: 'code_challenge must be a valid base64url-encoded PKCE S256 challenge (43-128 characters)',
+      error:
+        "code_challenge must be a valid base64url-encoded PKCE S256 challenge (43-128 characters)",
     };
   }
-  if (codeChallengeMethod !== 'S256') {
+  if (codeChallengeMethod !== "S256") {
     return {
       ok: false,
-      error: 'code_challenge_method must be S256',
+      error: "code_challenge_method must be S256",
     };
   }
   if (
@@ -366,7 +379,7 @@ function validateStartParams(params: {
   ) {
     return {
       ok: false,
-      error: 'redirect_uri must be a valid loopback HTTP URI with a non-privileged port',
+      error: "redirect_uri must be a valid loopback HTTP URI with a non-privileged port",
     };
   }
   if (
@@ -384,36 +397,41 @@ function validateStartParams(params: {
   return { ok: true, codeChallenge, redirectUri, state };
 }
 
-function parseExchangeBody(raw: unknown):
-  | { ok: true; body: DesktopHandoffExchangeRequest }
-  | { ok: false; error: string } {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ok: false, error: 'Request body must be a JSON object' };
+function parseExchangeBody(
+  raw: unknown,
+): { ok: true; body: DesktopHandoffExchangeRequest } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ok: false, error: "Request body must be a JSON object" };
   }
   const obj = raw as Record<string, unknown>;
   const code = obj.code;
   const codeVerifier = obj.codeVerifier;
   const redirectUri = obj.redirectUri;
 
-  if (typeof code !== 'string' || code.trim().length === 0 || code.length > 256 || CONTROL_CHAR_RE.test(code)) {
-    return { ok: false, error: 'code is required and must be a non-empty string' };
+  if (
+    typeof code !== "string" ||
+    code.trim().length === 0 ||
+    code.length > 256 ||
+    CONTROL_CHAR_RE.test(code)
+  ) {
+    return { ok: false, error: "code is required and must be a non-empty string" };
   }
   if (
-    typeof codeVerifier !== 'string' ||
+    typeof codeVerifier !== "string" ||
     codeVerifier.trim().length === 0 ||
     codeVerifier.length > 256 ||
     CONTROL_CHAR_RE.test(codeVerifier)
   ) {
-    return { ok: false, error: 'codeVerifier is required and must be a non-empty string' };
+    return { ok: false, error: "codeVerifier is required and must be a non-empty string" };
   }
   if (
-    typeof redirectUri !== 'string' ||
+    typeof redirectUri !== "string" ||
     redirectUri.length > MAX_REDIRECT_URI_LENGTH ||
     !isValidDesktopLoopbackRedirectUri(redirectUri)
   ) {
     return {
       ok: false,
-      error: 'redirectUri must be a valid loopback HTTP URI with a non-privileged port',
+      error: "redirectUri must be a valid loopback HTTP URI with a non-privileged port",
     };
   }
 
@@ -439,37 +457,39 @@ export function mountDesktopHandoffRoutes(
   const secureCookie = isHttpsOrigin(deps.config.APP_PUBLIC_ORIGIN);
 
   app.get(DESKTOP_HANDOFF_START_PATH, async (c) => {
-    c.header('Cache-Control', 'no-store');
-    c.header('Pragma', 'no-cache');
+    c.header("Cache-Control", "no-store");
+    c.header("Pragma", "no-cache");
 
     const validated = validateStartParams({
-      codeChallenge: c.req.query('code_challenge'),
-      codeChallengeMethod: c.req.query('code_challenge_method'),
-      redirectUri: c.req.query('redirect_uri'),
-      state: c.req.query('state'),
+      codeChallenge: c.req.query("code_challenge"),
+      codeChallengeMethod: c.req.query("code_challenge_method"),
+      redirectUri: c.req.query("redirect_uri"),
+      state: c.req.query("state"),
     });
-    if ('error' in validated) {
-      return c.json({ code: 'INVALID_REQUEST', error: validated.error }, 400);
+    if ("error" in validated) {
+      return c.json({ code: "INVALID_REQUEST", error: validated.error }, 400);
     }
 
-    const switchAccount = c.req.query('switch') === '1';
+    const switchAccount = c.req.query("switch") === "1";
 
     // Build a clean returnTo URL with validated params only (and without switch=1 to prevent redirect loops).
     // One Tap provenance is NEVER derived from query params; it comes exclusively from the server-side
     // OIDC transaction provenance record created in `/auth/callback`.
     const returnParams = new URLSearchParams({
       code_challenge: validated.codeChallenge,
-      code_challenge_method: 'S256',
+      code_challenge_method: "S256",
       redirect_uri: validated.redirectUri,
       state: validated.state,
     });
-    const safeReturnTo = assertSafeReturnTo(`${DESKTOP_HANDOFF_START_PATH}?${returnParams.toString()}`);
+    const safeReturnTo = assertSafeReturnTo(
+      `${DESKTOP_HANDOFF_START_PATH}?${returnParams.toString()}`,
+    );
 
     if (switchAccount) {
       return c.redirect(`/auth/login?switch=1&returnTo=${encodeURIComponent(safeReturnTo)}`, 302);
     }
 
-    const cookies = parseCookies(c.req.header('cookie'));
+    const cookies = parseCookies(c.req.header("cookie"));
     const rawSession = cookies[SESSION_COOKIE_NAME];
     const rawDesktopOidcCtx = cookies[DESKTOP_OIDC_CTX_COOKIE_NAME];
     let userId: string | null = null;
@@ -486,12 +506,13 @@ export function mountDesktopHandoffRoutes(
         });
         if (resolved) {
           const auth =
-            deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity
+            deps.config.AUTH_MODE === "oidc" && deps.amrIdentity
               ? await deps.amrIdentity.verifyAndEnrichAuthContext(deps.store, resolved.auth)
               : resolved.auth;
           userId = auth.userId;
           workspaceId = auth.workspaceId;
-          idToken = (await deps.cache?.get(oidcIdTokenCacheKey(rawSession)).catch(() => null)) ?? undefined;
+          idToken =
+            (await deps.cache?.get(oidcIdTokenCacheKey(rawSession)).catch(() => null)) ?? undefined;
           authUserId = auth.authUserId ?? null;
           appUserId = auth.appUserId ?? null;
         }
@@ -508,7 +529,7 @@ export function mountDesktopHandoffRoutes(
       }
     }
 
-    if ((!userId || !workspaceId) && deps.config.AUTH_MODE === 'dev') {
+    if ((!userId || !workspaceId) && deps.config.AUTH_MODE === "dev") {
       const dev = await deps.store.ensureDevTenant({
         workspaceId: deps.config.DEV_WORKSPACE_ID,
         userId: deps.config.DEV_USER_ID,
@@ -561,16 +582,19 @@ export function mountDesktopHandoffRoutes(
     });
 
     const redirectTarget = new URL(validated.redirectUri);
-    redirectTarget.searchParams.set('code', code);
-    redirectTarget.searchParams.set('state', validated.state);
+    redirectTarget.searchParams.set("code", code);
+    redirectTarget.searchParams.set("state", validated.state);
 
     if (shouldClearOidcCtx) {
       const headers = new Headers({
         Location: redirectTarget.toString(),
-        'Cache-Control': 'no-store',
-        Pragma: 'no-cache',
+        "Cache-Control": "no-store",
+        Pragma: "no-cache",
       });
-      headers.append('Set-Cookie', clearCookie(DESKTOP_OIDC_CTX_COOKIE_NAME, secureCookie, '/auth/desktop'));
+      headers.append(
+        "Set-Cookie",
+        clearCookie(DESKTOP_OIDC_CTX_COOKIE_NAME, secureCookie, "/auth/desktop"),
+      );
       return new Response(null, { status: 302, headers });
     }
 
@@ -578,20 +602,23 @@ export function mountDesktopHandoffRoutes(
   });
 
   app.post(DESKTOP_HANDOFF_EXCHANGE_PATH, async (c) => {
-    c.header('Cache-Control', 'no-store');
-    c.header('Pragma', 'no-cache');
+    c.header("Cache-Control", "no-store");
+    c.header("Pragma", "no-cache");
 
     // Reject cross-site browser requests (login CSRF / session fixation) while
     // still permitting native Electron `session.fetch` calls that send no Origin
     // or Sec-Fetch-Site header.
-    const originHeader = c.req.raw.headers.get('origin');
-    const secFetchSite = c.req.raw.headers.get('sec-fetch-site')?.trim().toLowerCase();
+    const originHeader = c.req.raw.headers.get("origin");
+    const secFetchSite = c.req.raw.headers.get("sec-fetch-site")?.trim().toLowerCase();
     const hasCrossSiteSignal =
       originHeader !== null ||
-      (secFetchSite !== undefined && secFetchSite !== '' && secFetchSite !== 'none');
+      (secFetchSite !== undefined && secFetchSite !== "" && secFetchSite !== "none");
     if (hasCrossSiteSignal && !verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
       return c.json(
-        { code: 'CSRF_FORBIDDEN', error: 'Cross-site requests are not allowed on desktop handoff exchange' },
+        {
+          code: "CSRF_FORBIDDEN",
+          error: "Cross-site requests are not allowed on desktop handoff exchange",
+        },
         403,
       );
     }
@@ -600,26 +627,26 @@ export function mountDesktopHandoffRoutes(
     try {
       rawJson = await c.req.json();
     } catch {
-      return c.json({ code: 'INVALID_REQUEST', error: 'Invalid JSON request body' }, 400);
+      return c.json({ code: "INVALID_REQUEST", error: "Invalid JSON request body" }, 400);
     }
 
     const parsed = parseExchangeBody(rawJson);
-    if ('error' in parsed) {
-      return c.json({ code: 'INVALID_REQUEST', error: parsed.error }, 400);
+    if ("error" in parsed) {
+      return c.json({ code: "INVALID_REQUEST", error: parsed.error }, 400);
     }
 
     const { code, codeVerifier, redirectUri } = parsed.body;
     const record = await codeStore.consume(sha256Hex(code));
     if (!record) {
       return c.json(
-        { code: 'UNAUTHORIZED', error: 'Handoff code is invalid, expired, or already used' },
+        { code: "UNAUTHORIZED", error: "Handoff code is invalid, expired, or already used" },
         401,
       );
     }
 
     if (!timingSafeStringEqual(redirectUri, record.redirectUri)) {
       return c.json(
-        { code: 'INVALID_REQUEST', error: 'redirectUri does not match the handoff code' },
+        { code: "INVALID_REQUEST", error: "redirectUri does not match the handoff code" },
         400,
       );
     }
@@ -629,16 +656,13 @@ export function mountDesktopHandoffRoutes(
       codeVerifier.length > 128 ||
       !timingSafeStringEqual(sha256Base64Url(codeVerifier), record.codeChallenge)
     ) {
-      return c.json(
-        { code: 'UNAUTHORIZED', error: 'PKCE codeVerifier verification failed' },
-        401,
-      );
+      return c.json({ code: "UNAUTHORIZED", error: "PKCE codeVerifier verification failed" }, 401);
     }
 
     const membership = await deps.store.findMembership(record.workspaceId, record.userId);
     if (!membership) {
       return c.json(
-        { code: 'UNAUTHORIZED', error: 'User or workspace membership is no longer active' },
+        { code: "UNAUTHORIZED", error: "User or workspace membership is no longer active" },
         401,
       );
     }
@@ -649,19 +673,27 @@ export function mountDesktopHandoffRoutes(
       ttlSec: DEFAULT_SESSION_TTL_SEC,
     });
     if (record.idToken) {
-      await deps.cache?.set(oidcIdTokenCacheKey(session.token), record.idToken, DEFAULT_SESSION_TTL_SEC).catch(() => {});
-      await deps.cache?.set(oidcEndSessionOnLogoutCacheKey(session.token), '1', DEFAULT_SESSION_TTL_SEC).catch(() => {});
+      await deps.cache
+        ?.set(oidcIdTokenCacheKey(session.token), record.idToken, DEFAULT_SESSION_TTL_SEC)
+        .catch(() => {});
+      await deps.cache
+        ?.set(oidcEndSessionOnLogoutCacheKey(session.token), "1", DEFAULT_SESSION_TTL_SEC)
+        .catch(() => {});
     }
 
-    let planTier: DesktopHandoffPlanTier = 'unknown';
+    let planTier: DesktopHandoffPlanTier = "unknown";
     let pricingHandoffUrl: string | null | undefined;
     const resolvedAppUserId = record.appUserId ?? membership.user.appUserId ?? null;
-    if (deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity) {
+    if (deps.config.AUTH_MODE === "oidc" && deps.amrIdentity) {
       const resolvedAuthUserId = record.authUserId ?? membership.user.oidcSub ?? null;
       if (resolvedAppUserId) {
         planTier = await deps.amrIdentity.lookupBillingPlanTier(resolvedAppUserId);
       }
-      if (record.oneTapVerified && record.interactiveLogin && (planTier === 'free' || planTier === 'go')) {
+      if (
+        record.oneTapVerified &&
+        record.interactiveLogin &&
+        (planTier === "free" || planTier === "go")
+      ) {
         pricingHandoffUrl = null;
         if (resolvedAuthUserId && resolvedAppUserId && record.sessionProof) {
           try {
@@ -669,7 +701,7 @@ export function mountDesktopHandoffRoutes(
               authUserId: resolvedAuthUserId,
               appUserId: resolvedAppUserId,
               sessionProof: record.sessionProof,
-              targetPath: '/pricing',
+              targetPath: "/pricing",
             });
             if (isSafeOpenDesignHandoffUrl(ticket.handoffUrl, deps.config)) {
               pricingHandoffUrl = ticket.handoffUrl;
@@ -682,17 +714,17 @@ export function mountDesktopHandoffRoutes(
     }
 
     const headers = new Headers({
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
-      pragma: 'no-cache',
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      pragma: "no-cache",
     });
     headers.append(
-      'Set-Cookie',
+      "Set-Cookie",
       serializeCookie(SESSION_COOKIE_NAME, session.token, {
         httpOnly: true,
         secure: secureCookie,
-        sameSite: 'Lax',
-        path: '/',
+        sameSite: "Lax",
+        path: "/",
         maxAgeSec: DEFAULT_SESSION_TTL_SEC,
       }),
     );

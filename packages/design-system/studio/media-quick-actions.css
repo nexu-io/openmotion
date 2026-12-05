@@ -15,7 +15,9 @@
 [draggable]:focus-visible > .motion-asset-thumbnail .om-media-quick-actions,
 .om-asset-action-row:hover .om-media-quick-actions,
 .om-asset-action-row:focus-within .om-media-quick-actions,
-.om-media-quick-actions[data-busy] { opacity: 1; }
+.om-media-quick-actions[data-busy] {
+  opacity: 1;
+}
 .om-media-quick-actions .om-media-quick-add {
   width: var(--motion-control-sm);
   height: var(--motion-control-sm);
@@ -38,7 +40,9 @@
 [draggable]:focus-visible > .motion-asset-thumbnail .om-media-quick-add,
 .om-asset-action-row:hover .om-media-quick-add,
 .om-asset-action-row:focus-within .om-media-quick-add,
-.om-media-quick-actions[data-busy] .om-media-quick-add { pointer-events: auto; }
+.om-media-quick-actions[data-busy] .om-media-quick-add {
+  pointer-events: auto;
+}
 .om-asset-action-row .om-media-quick-actions {
   position: relative;
   right: auto;
@@ -47,9 +51,15 @@
   margin-left: auto;
 }
 @media (hover: none) {
-  .om-media-quick-actions { opacity: 1; }
-  .om-media-quick-actions .om-media-quick-add { pointer-events: auto; }
+  .om-media-quick-actions {
+    opacity: 1;
+  }
+  .om-media-quick-actions .om-media-quick-add {
+    pointer-events: auto;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .om-media-quick-actions { transition: none; }
+  .om-media-quick-actions {
+    transition: none;
+  }
 }

@@ -1,43 +1,47 @@
 // Prompt text and brief terms used by both Studio and the scenario service.
-export const scenarioPromptLocales: Record<string, { actions: Record<string, string>; terms: Record<string, string> }> = {
-  "en": {
-    "actions": {
-      "storyboard": "Create a storyboard frame.",
+export const scenarioPromptLocales: Record<
+  string,
+  { actions: Record<string, string>; terms: Record<string, string> }
+> = {
+  en: {
+    actions: {
+      storyboard: "Create a storyboard frame.",
       "motion-film": "Create a motion film sequence.",
-      "soundtrack": "Compose a soundtrack.",
-      "stills": "Create a neon key still with high contrast and a studio composition.",
-      "film": "Create a fluid motion sequence.",
+      soundtrack: "Compose a soundtrack.",
+      stills: "Create a neon key still with high contrast and a studio composition.",
+      film: "Create a fluid motion sequence.",
       "page-images": "Create a hero image for a product page.",
       "promo-video": "Create a promotional video for a product launch.",
-      "product-images": "Create a commercial product photo with bold Black Friday campaign lighting.",
+      "product-images":
+        "Create a commercial product photo with bold Black Friday campaign lighting.",
       "sales-film": "Create a 30-second Black Friday sales video.",
-      "persona": "Create a consistent portrait of the creator in natural studio lighting.",
-      "voice": "Record a voiceover for the episode.",
-      "talking-video": "Create a talking-head video with natural gestures and framing."
+      persona: "Create a consistent portrait of the creator in natural studio lighting.",
+      voice: "Record a voiceover for the episode.",
+      "talking-video": "Create a talking-head video with natural gestures and framing.",
     },
-    "terms": {}
+    terms: {},
   },
   "zh-CN": {
-    "actions": {
-      "storyboard": "生成一张分镜画面。",
+    actions: {
+      storyboard: "生成一张分镜画面。",
       "motion-film": "制作一段动效影片。",
-      "soundtrack": "创作一段配乐。",
-      "stills": "生成一张霓虹风格的关键画面，采用高对比度和棚拍构图。",
-      "film": "制作一段流畅的动态影片。",
+      soundtrack: "创作一段配乐。",
+      stills: "生成一张霓虹风格的关键画面，采用高对比度和棚拍构图。",
+      film: "制作一段流畅的动态影片。",
       "page-images": "为产品页面制作一张主视觉图。",
       "promo-video": "为产品上线制作一段宣传视频。",
       "product-images": "拍摄一张商业产品图，采用醒目的黑五活动灯光。",
       "sales-film": "制作一段 30 秒的黑五促销视频。",
-      "persona": "在自然棚拍光线下生成形象一致的创作者肖像。",
-      "voice": "为本期内容录制旁白。",
-      "talking-video": "制作一段人物口播视频，使用自然的手势和取景。"
+      persona: "在自然棚拍光线下生成形象一致的创作者肖像。",
+      voice: "为本期内容录制旁白。",
+      "talking-video": "制作一段人物口播视频，使用自然的手势和取景。",
     },
-    "terms": {
+    terms: {
       "Film concept": "影片概念",
       "Animation concept": "动画概念",
       "Visual style": "风格描述",
       "Aspect ratio": "宽高比",
-      "Duration": "时长",
+      Duration: "时长",
       "Copy tone": "文案语气",
       "Code animation style": "代码动画风格",
       "Product name": "产品名称",
@@ -51,13 +55,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "本期主题",
       "Voice style": "声音风格",
       "Bold & direct": "鲜明直接",
-      "Friendly": "亲切",
-      "Premium": "高级质感",
-      "Playful": "俏皮活力",
-      "Informative": "信息清晰",
+      Friendly: "亲切",
+      Premium: "高级质感",
+      Playful: "俏皮活力",
+      Informative: "信息清晰",
       "Art animation": "艺术动画",
       "Product film": "产品宣传片",
-      "Explainer": "科普讲解",
+      Explainer: "科普讲解",
       "3D scene": "3D 场景",
       "Interactive game": "互动小游戏",
       "15s": "15 秒",
@@ -65,30 +69,31 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 秒",
       "16:9 Landscape": "16:9 横屏",
       "9:16 Vertical": "9:16 竖屏",
-      "1:1 Square": "1:1 方形"
-    }
+      "1:1 Square": "1:1 方形",
+    },
   },
-  "ja": {
-    "actions": {
-      "storyboard": "絵コンテの1コマを作成してください。",
+  ja: {
+    actions: {
+      storyboard: "絵コンテの1コマを作成してください。",
       "motion-film": "モーション映像のシーケンスを作成してください。",
-      "soundtrack": "サウンドトラックを作曲してください。",
-      "stills": "コントラストの強いスタジオ構図で、ネオン調のキービジュアルを作成してください。",
-      "film": "滑らかに動く映像シーケンスを作成してください。",
+      soundtrack: "サウンドトラックを作曲してください。",
+      stills: "コントラストの強いスタジオ構図で、ネオン調のキービジュアルを作成してください。",
+      film: "滑らかに動く映像シーケンスを作成してください。",
       "page-images": "商品ページのメイン画像を作成してください。",
       "promo-video": "新商品の発売に向けたプロモーション動画を作成してください。",
-      "product-images": "ブラックフライデーらしい大胆な照明で、広告用の商品写真を作成してください。",
+      "product-images":
+        "ブラックフライデーらしい大胆な照明で、広告用の商品写真を作成してください。",
       "sales-film": "ブラックフライデー向けに30秒の販促動画を作成してください。",
-      "persona": "自然なスタジオ照明で、クリエイターの外見が一貫したポートレートを作成してください。",
-      "voice": "このエピソードのナレーションを収録してください。",
-      "talking-video": "自然な身ぶりとフレーミングで、人物が語りかける動画を作成してください。"
+      persona: "自然なスタジオ照明で、クリエイターの外見が一貫したポートレートを作成してください。",
+      voice: "このエピソードのナレーションを収録してください。",
+      "talking-video": "自然な身ぶりとフレーミングで、人物が語りかける動画を作成してください。",
     },
-    "terms": {
+    terms: {
       "Film concept": "映像コンセプト",
       "Animation concept": "アニメーションコンセプト",
       "Visual style": "ビジュアルスタイル",
       "Aspect ratio": "アスペクト比",
-      "Duration": "長さ",
+      Duration: "長さ",
       "Copy tone": "コピーのトーン",
       "Code animation style": "コードアニメーションスタイル",
       "Product name": "製品名",
@@ -102,13 +107,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "エピソードのテーマ",
       "Voice style": "声のスタイル",
       "Bold & direct": "大胆で率直",
-      "Friendly": "親しみやすい",
-      "Premium": "プレミアム",
-      "Playful": "遊び心のある",
-      "Informative": "わかりやすい",
+      Friendly: "親しみやすい",
+      Premium: "プレミアム",
+      Playful: "遊び心のある",
+      Informative: "わかりやすい",
       "Art animation": "アートアニメーション",
       "Product film": "製品紹介映像",
-      "Explainer": "解説",
+      Explainer: "解説",
       "3D scene": "3D シーン",
       "Interactive game": "インタラクティブゲーム",
       "15s": "15秒",
@@ -116,30 +121,30 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60秒",
       "16:9 Landscape": "16:9 横長",
       "9:16 Vertical": "9:16 縦長",
-      "1:1 Square": "1:1 正方形"
-    }
+      "1:1 Square": "1:1 正方形",
+    },
   },
-  "ko": {
-    "actions": {
-      "storyboard": "스토리보드의 한 장면을 만드세요.",
+  ko: {
+    actions: {
+      storyboard: "스토리보드의 한 장면을 만드세요.",
       "motion-film": "모션 영상 시퀀스를 제작하세요.",
-      "soundtrack": "배경 음악을 작곡하세요.",
-      "stills": "대비가 뚜렷한 스튜디오 구도로 네온 스타일의 대표 이미지를 만드세요.",
-      "film": "움직임이 부드러운 영상 시퀀스를 제작하세요.",
+      soundtrack: "배경 음악을 작곡하세요.",
+      stills: "대비가 뚜렷한 스튜디오 구도로 네온 스타일의 대표 이미지를 만드세요.",
+      film: "움직임이 부드러운 영상 시퀀스를 제작하세요.",
       "page-images": "제품 페이지의 대표 이미지를 만드세요.",
       "promo-video": "제품 출시 홍보 영상을 제작하세요.",
       "product-images": "강렬한 블랙 프라이데이 캠페인 조명을 사용해 상업용 제품 사진을 만드세요.",
       "sales-film": "30초 분량의 블랙 프라이데이 판촉 영상을 제작하세요.",
-      "persona": "자연스러운 스튜디오 조명에서 제작자의 외형을 일관되게 유지한 인물 사진을 만드세요.",
-      "voice": "이번 에피소드의 내레이션을 녹음하세요.",
-      "talking-video": "자연스러운 몸짓과 구도로 인물이 직접 이야기하는 영상을 제작하세요."
+      persona: "자연스러운 스튜디오 조명에서 제작자의 외형을 일관되게 유지한 인물 사진을 만드세요.",
+      voice: "이번 에피소드의 내레이션을 녹음하세요.",
+      "talking-video": "자연스러운 몸짓과 구도로 인물이 직접 이야기하는 영상을 제작하세요.",
     },
-    "terms": {
+    terms: {
       "Film concept": "영상 콘셉트",
       "Animation concept": "애니메이션 콘셉트",
       "Visual style": "비주얼 스타일",
       "Aspect ratio": "종횡비",
-      "Duration": "길이",
+      Duration: "길이",
       "Copy tone": "문구 톤",
       "Code animation style": "코드 애니메이션 스타일",
       "Product name": "제품명",
@@ -153,13 +158,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "에피소드 주제",
       "Voice style": "음성 스타일",
       "Bold & direct": "대담하고 직설적",
-      "Friendly": "친근한",
-      "Premium": "프리미엄",
-      "Playful": "경쾌한",
-      "Informative": "정보 전달형",
+      Friendly: "친근한",
+      Premium: "프리미엄",
+      Playful: "경쾌한",
+      Informative: "정보 전달형",
       "Art animation": "아트 애니메이션",
       "Product film": "제품 영상",
-      "Explainer": "설명 영상",
+      Explainer: "설명 영상",
       "3D scene": "3D 장면",
       "Interactive game": "인터랙티브 게임",
       "15s": "15초",
@@ -167,30 +172,33 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60초",
       "16:9 Landscape": "16:9 가로",
       "9:16 Vertical": "9:16 세로",
-      "1:1 Square": "1:1 정사각형"
-    }
+      "1:1 Square": "1:1 정사각형",
+    },
   },
-  "de": {
-    "actions": {
-      "storyboard": "Erstelle ein Storyboard-Bild.",
+  de: {
+    actions: {
+      storyboard: "Erstelle ein Storyboard-Bild.",
       "motion-film": "Erstelle eine animierte Filmsequenz.",
-      "soundtrack": "Komponiere einen Soundtrack.",
-      "stills": "Erstelle ein kontrastreiches Neon-Schlüsselbild mit Studio-Bildaufbau.",
-      "film": "Erstelle eine Filmsequenz mit flüssigen Bewegungen.",
+      soundtrack: "Komponiere einen Soundtrack.",
+      stills: "Erstelle ein kontrastreiches Neon-Schlüsselbild mit Studio-Bildaufbau.",
+      film: "Erstelle eine Filmsequenz mit flüssigen Bewegungen.",
       "page-images": "Erstelle ein Aufmacherbild für die Produktseite.",
       "promo-video": "Erstelle ein Werbevideo zur Produkteinführung.",
-      "product-images": "Erstelle ein kommerzielles Produktfoto mit markanter Beleuchtung für die Black-Friday-Kampagne.",
+      "product-images":
+        "Erstelle ein kommerzielles Produktfoto mit markanter Beleuchtung für die Black-Friday-Kampagne.",
       "sales-film": "Erstelle ein 30-sekündiges Werbevideo für Black Friday.",
-      "persona": "Erstelle ein Porträt mit konsistentem Erscheinungsbild und natürlichem Studiolicht.",
-      "voice": "Nimm einen Sprechertext für die Folge auf.",
-      "talking-video": "Erstelle ein Video mit einer sprechenden Person, natürlichen Gesten und natürlichem Bildausschnitt."
+      persona:
+        "Erstelle ein Porträt mit konsistentem Erscheinungsbild und natürlichem Studiolicht.",
+      voice: "Nimm einen Sprechertext für die Folge auf.",
+      "talking-video":
+        "Erstelle ein Video mit einer sprechenden Person, natürlichen Gesten und natürlichem Bildausschnitt.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Filmkonzept",
       "Animation concept": "Animationskonzept",
       "Visual style": "Visueller Stil",
       "Aspect ratio": "Seitenverhältnis",
-      "Duration": "Dauer",
+      Duration: "Dauer",
       "Copy tone": "Textton",
       "Code animation style": "Code-Animationsstil",
       "Product name": "Produktname",
@@ -204,13 +212,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Folgenthema",
       "Voice style": "Stimmstil",
       "Bold & direct": "Mutig & direkt",
-      "Friendly": "Freundlich",
-      "Premium": "Premium",
-      "Playful": "Verspielt",
-      "Informative": "Informativ",
+      Friendly: "Freundlich",
+      Premium: "Premium",
+      Playful: "Verspielt",
+      Informative: "Informativ",
       "Art animation": "Kunstanimation",
       "Product film": "Produktfilm",
-      "Explainer": "Erklärvideo",
+      Explainer: "Erklärvideo",
       "3D scene": "3D-Szene",
       "Interactive game": "Interaktives Spiel",
       "15s": "15 Sek.",
@@ -218,30 +226,31 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 Sek.",
       "16:9 Landscape": "16:9 Querformat",
       "9:16 Vertical": "9:16 Hochformat",
-      "1:1 Square": "1:1 Quadrat"
-    }
+      "1:1 Square": "1:1 Quadrat",
+    },
   },
-  "fr": {
-    "actions": {
-      "storyboard": "Créez une image de storyboard.",
+  fr: {
+    actions: {
+      storyboard: "Créez une image de storyboard.",
       "motion-film": "Créez une séquence animée.",
-      "soundtrack": "Composez une bande-son.",
-      "stills": "Créez une image clé au style néon, très contrastée et cadrée comme en studio.",
-      "film": "Créez une séquence aux mouvements fluides.",
+      soundtrack: "Composez une bande-son.",
+      stills: "Créez une image clé au style néon, très contrastée et cadrée comme en studio.",
+      film: "Créez une séquence aux mouvements fluides.",
       "page-images": "Créez le visuel principal de la page produit.",
       "promo-video": "Créez une vidéo promotionnelle pour le lancement du produit.",
-      "product-images": "Créez une photo publicitaire du produit avec un éclairage marqué pour la campagne du Black Friday.",
+      "product-images":
+        "Créez une photo publicitaire du produit avec un éclairage marqué pour la campagne du Black Friday.",
       "sales-film": "Créez une vidéo promotionnelle de 30 secondes pour le Black Friday.",
-      "persona": "Créez un portrait fidèle du créateur sous un éclairage de studio naturel.",
-      "voice": "Enregistrez la voix off de cet épisode.",
-      "talking-video": "Créez une vidéo face caméra avec des gestes et un cadrage naturels."
+      persona: "Créez un portrait fidèle du créateur sous un éclairage de studio naturel.",
+      voice: "Enregistrez la voix off de cet épisode.",
+      "talking-video": "Créez une vidéo face caméra avec des gestes et un cadrage naturels.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Concept du film",
       "Animation concept": "Concept d’animation",
       "Visual style": "Style visuel",
       "Aspect ratio": "Rapport hauteur/largeur",
-      "Duration": "Durée",
+      Duration: "Durée",
       "Copy tone": "Ton du texte",
       "Code animation style": "Style d’animation en code",
       "Product name": "Nom du produit",
@@ -255,13 +264,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Sujet de l’épisode",
       "Voice style": "Style de voix",
       "Bold & direct": "Audacieux et direct",
-      "Friendly": "Amical",
-      "Premium": "Premium",
-      "Playful": "Ludique",
-      "Informative": "Informatif",
+      Friendly: "Amical",
+      Premium: "Premium",
+      Playful: "Ludique",
+      Informative: "Informatif",
       "Art animation": "Animation artistique",
       "Product film": "Film produit",
-      "Explainer": "Explication",
+      Explainer: "Explication",
       "3D scene": "Scène 3D",
       "Interactive game": "Jeu interactif",
       "15s": "15 s",
@@ -269,30 +278,33 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 s",
       "16:9 Landscape": "16:9 Paysage",
       "9:16 Vertical": "9:16 Vertical",
-      "1:1 Square": "1:1 Carré"
-    }
+      "1:1 Square": "1:1 Carré",
+    },
   },
-  "ru": {
-    "actions": {
-      "storyboard": "Создайте кадр раскадровки.",
+  ru: {
+    actions: {
+      storyboard: "Создайте кадр раскадровки.",
       "motion-film": "Создайте анимационный видеоряд.",
-      "soundtrack": "Напишите музыкальное сопровождение.",
-      "stills": "Создайте неоновый ключевой кадр с высоким контрастом и студийной композицией.",
-      "film": "Создайте видеоряд с плавным движением.",
+      soundtrack: "Напишите музыкальное сопровождение.",
+      stills: "Создайте неоновый ключевой кадр с высоким контрастом и студийной композицией.",
+      film: "Создайте видеоряд с плавным движением.",
       "page-images": "Создайте главное изображение для страницы товара.",
       "promo-video": "Создайте рекламный ролик к запуску продукта.",
-      "product-images": "Создайте рекламное фото товара с выразительным освещением для кампании к Чёрной пятнице.",
+      "product-images":
+        "Создайте рекламное фото товара с выразительным освещением для кампании к Чёрной пятнице.",
       "sales-film": "Создайте 30-секундный рекламный ролик к Чёрной пятнице.",
-      "persona": "Создайте портрет автора с неизменной внешностью при естественном студийном освещении.",
-      "voice": "Запишите закадровый голос для выпуска.",
-      "talking-video": "Создайте видео с выступлением перед камерой, естественными жестами и естественным кадрированием."
+      persona:
+        "Создайте портрет автора с неизменной внешностью при естественном студийном освещении.",
+      voice: "Запишите закадровый голос для выпуска.",
+      "talking-video":
+        "Создайте видео с выступлением перед камерой, естественными жестами и естественным кадрированием.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Концепция ролика",
       "Animation concept": "Концепция анимации",
       "Visual style": "Визуальный стиль",
       "Aspect ratio": "Соотношение сторон",
-      "Duration": "Продолжительность",
+      Duration: "Продолжительность",
       "Copy tone": "Тон текста",
       "Code animation style": "Стиль кодовой анимации",
       "Product name": "Название продукта",
@@ -306,13 +318,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Тема выпуска",
       "Voice style": "Стиль голоса",
       "Bold & direct": "Смелый и прямой",
-      "Friendly": "Дружелюбный",
-      "Premium": "Премиальный",
-      "Playful": "Игривый",
-      "Informative": "Информативный",
+      Friendly: "Дружелюбный",
+      Premium: "Премиальный",
+      Playful: "Игривый",
+      Informative: "Информативный",
       "Art animation": "Арт-анимация",
       "Product film": "Продуктовый ролик",
-      "Explainer": "Объяснение",
+      Explainer: "Объяснение",
       "3D scene": "3D-сцена",
       "Interactive game": "Интерактивная игра",
       "15s": "15 с",
@@ -320,30 +332,33 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 с",
       "16:9 Landscape": "16:9 Горизонтальный",
       "9:16 Vertical": "9:16 Вертикальный",
-      "1:1 Square": "1:1 Квадратный"
-    }
+      "1:1 Square": "1:1 Квадратный",
+    },
   },
-  "es": {
-    "actions": {
-      "storyboard": "Crea un fotograma del guion gráfico.",
+  es: {
+    actions: {
+      storyboard: "Crea un fotograma del guion gráfico.",
       "motion-film": "Crea una secuencia de vídeo animado.",
-      "soundtrack": "Compón una banda sonora.",
-      "stills": "Crea una imagen clave de estética neón con alto contraste y composición de estudio.",
-      "film": "Crea una secuencia con movimientos fluidos.",
+      soundtrack: "Compón una banda sonora.",
+      stills: "Crea una imagen clave de estética neón con alto contraste y composición de estudio.",
+      film: "Crea una secuencia con movimientos fluidos.",
       "page-images": "Crea la imagen principal de la página del producto.",
       "promo-video": "Crea un vídeo promocional para el lanzamiento del producto.",
-      "product-images": "Crea una fotografía publicitaria del producto con iluminación llamativa para la campaña de Black Friday.",
+      "product-images":
+        "Crea una fotografía publicitaria del producto con iluminación llamativa para la campaña de Black Friday.",
       "sales-film": "Crea un vídeo promocional de 30 segundos para Black Friday.",
-      "persona": "Crea un retrato que mantenga la apariencia del creador con iluminación natural de estudio.",
-      "voice": "Graba la voz en off del episodio.",
-      "talking-video": "Crea un vídeo de una persona hablando a cámara con gestos y encuadre naturales."
+      persona:
+        "Crea un retrato que mantenga la apariencia del creador con iluminación natural de estudio.",
+      voice: "Graba la voz en off del episodio.",
+      "talking-video":
+        "Crea un vídeo de una persona hablando a cámara con gestos y encuadre naturales.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Concepto del video",
       "Animation concept": "Concepto de animación",
       "Visual style": "Estilo visual",
       "Aspect ratio": "Relación de aspecto",
-      "Duration": "Duración",
+      Duration: "Duración",
       "Copy tone": "Tono del texto",
       "Code animation style": "Estilo de animación en código",
       "Product name": "Nombre del producto",
@@ -357,13 +372,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Tema del episodio",
       "Voice style": "Estilo de voz",
       "Bold & direct": "Audaz y directo",
-      "Friendly": "Cercano",
-      "Premium": "Premium",
-      "Playful": "Divertido",
-      "Informative": "Informativo",
+      Friendly: "Cercano",
+      Premium: "Premium",
+      Playful: "Divertido",
+      Informative: "Informativo",
       "Art animation": "Animación artística",
       "Product film": "Vídeo de producto",
-      "Explainer": "Explicativo",
+      Explainer: "Explicativo",
       "3D scene": "Escena 3D",
       "Interactive game": "Juego interactivo",
       "15s": "15 s",
@@ -371,30 +386,33 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 s",
       "16:9 Landscape": "16:9 Horizontal",
       "9:16 Vertical": "9:16 Vertical",
-      "1:1 Square": "1:1 Cuadrado"
-    }
+      "1:1 Square": "1:1 Cuadrado",
+    },
   },
   "pt-BR": {
-    "actions": {
-      "storyboard": "Crie um quadro para o storyboard.",
+    actions: {
+      storyboard: "Crie um quadro para o storyboard.",
       "motion-film": "Crie uma sequência de vídeo animado.",
-      "soundtrack": "Componha uma trilha sonora.",
-      "stills": "Crie uma imagem-chave em estilo neon, com alto contraste e composição de estúdio.",
-      "film": "Crie uma sequência com movimentos fluidos.",
+      soundtrack: "Componha uma trilha sonora.",
+      stills: "Crie uma imagem-chave em estilo neon, com alto contraste e composição de estúdio.",
+      film: "Crie uma sequência com movimentos fluidos.",
       "page-images": "Crie a imagem principal da página do produto.",
       "promo-video": "Crie um vídeo promocional para o lançamento do produto.",
-      "product-images": "Crie uma foto comercial do produto com iluminação marcante para a campanha de Black Friday.",
+      "product-images":
+        "Crie uma foto comercial do produto com iluminação marcante para a campanha de Black Friday.",
       "sales-film": "Crie um vídeo promocional de 30 segundos para a Black Friday.",
-      "persona": "Crie um retrato que mantenha a aparência do criador, com iluminação natural de estúdio.",
-      "voice": "Grave a narração deste episódio.",
-      "talking-video": "Crie um vídeo de uma pessoa falando para a câmera, com gestos e enquadramento naturais."
+      persona:
+        "Crie um retrato que mantenha a aparência do criador, com iluminação natural de estúdio.",
+      voice: "Grave a narração deste episódio.",
+      "talking-video":
+        "Crie um vídeo de uma pessoa falando para a câmera, com gestos e enquadramento naturais.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Conceito do filme",
       "Animation concept": "Conceito da animação",
       "Visual style": "Estilo visual",
       "Aspect ratio": "Proporção de aspecto",
-      "Duration": "Duração",
+      Duration: "Duração",
       "Copy tone": "Tom do texto",
       "Code animation style": "Estilo de animação em código",
       "Product name": "Nome do produto",
@@ -408,13 +426,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Tema do episódio",
       "Voice style": "Estilo de voz",
       "Bold & direct": "Ousado e direto",
-      "Friendly": "Amigável",
-      "Premium": "Premium",
-      "Playful": "Divertido",
-      "Informative": "Informativo",
+      Friendly: "Amigável",
+      Premium: "Premium",
+      Playful: "Divertido",
+      Informative: "Informativo",
       "Art animation": "Animação artística",
       "Product film": "Filme de produto",
-      "Explainer": "Explicativo",
+      Explainer: "Explicativo",
       "3D scene": "Cena 3D",
       "Interactive game": "Jogo interativo",
       "15s": "15 s",
@@ -422,30 +440,33 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 s",
       "16:9 Landscape": "16:9 Paisagem",
       "9:16 Vertical": "9:16 Vertical",
-      "1:1 Square": "1:1 Quadrado"
-    }
+      "1:1 Square": "1:1 Quadrado",
+    },
   },
-  "it": {
-    "actions": {
-      "storyboard": "Crea un fotogramma dello storyboard.",
+  it: {
+    actions: {
+      storyboard: "Crea un fotogramma dello storyboard.",
       "motion-film": "Crea una sequenza video animata.",
-      "soundtrack": "Componi una colonna sonora.",
-      "stills": "Crea un’immagine chiave in stile neon con forte contrasto e composizione da studio.",
-      "film": "Crea una sequenza con movimenti fluidi.",
+      soundtrack: "Componi una colonna sonora.",
+      stills: "Crea un’immagine chiave in stile neon con forte contrasto e composizione da studio.",
+      film: "Crea una sequenza con movimenti fluidi.",
       "page-images": "Crea l’immagine principale della pagina del prodotto.",
       "promo-video": "Crea un video promozionale per il lancio del prodotto.",
-      "product-images": "Crea una foto pubblicitaria del prodotto con un’illuminazione d’impatto per la campagna del Black Friday.",
+      "product-images":
+        "Crea una foto pubblicitaria del prodotto con un’illuminazione d’impatto per la campagna del Black Friday.",
       "sales-film": "Crea un video promozionale di 30 secondi per il Black Friday.",
-      "persona": "Crea un ritratto che mantenga riconoscibile il creator, con luce naturale da studio.",
-      "voice": "Registra la voce fuori campo per questo episodio.",
-      "talking-video": "Crea un video di una persona che parla in camera con gesti e inquadratura naturali."
+      persona:
+        "Crea un ritratto che mantenga riconoscibile il creator, con luce naturale da studio.",
+      voice: "Registra la voce fuori campo per questo episodio.",
+      "talking-video":
+        "Crea un video di una persona che parla in camera con gesti e inquadratura naturali.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Concetto del video",
       "Animation concept": "Concetto animazione",
       "Visual style": "Stile visivo",
       "Aspect ratio": "Proporzioni",
-      "Duration": "Durata",
+      Duration: "Durata",
       "Copy tone": "Tono del testo",
       "Code animation style": "Stile animazione in codice",
       "Product name": "Nome del prodotto",
@@ -459,13 +480,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Argomento episodio",
       "Voice style": "Stile vocale",
       "Bold & direct": "Audace e diretto",
-      "Friendly": "Amichevole",
-      "Premium": "Premium",
-      "Playful": "Giocoso",
-      "Informative": "Informativo",
+      Friendly: "Amichevole",
+      Premium: "Premium",
+      Playful: "Giocoso",
+      Informative: "Informativo",
       "Art animation": "Animazione artistica",
       "Product film": "Video prodotto",
-      "Explainer": "Esplicativo",
+      Explainer: "Esplicativo",
       "3D scene": "Scena 3D",
       "Interactive game": "Gioco interattivo",
       "15s": "15 s",
@@ -473,30 +494,32 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 s",
       "16:9 Landscape": "16:9 Orizzontale",
       "9:16 Vertical": "9:16 Verticale",
-      "1:1 Square": "1:1 Quadrato"
-    }
+      "1:1 Square": "1:1 Quadrato",
+    },
   },
-  "tr": {
-    "actions": {
-      "storyboard": "Bir taslak çizim karesi oluştur.",
+  tr: {
+    actions: {
+      storyboard: "Bir taslak çizim karesi oluştur.",
       "motion-film": "Animasyonlu bir film sekansı oluştur.",
-      "soundtrack": "Bir müzik parçası bestele.",
-      "stills": "Yüksek kontrast ve stüdyo kompozisyonuyla neon tarzda bir ana kare oluştur.",
-      "film": "Akıcı hareketler içeren bir sekans oluştur.",
+      soundtrack: "Bir müzik parçası bestele.",
+      stills: "Yüksek kontrast ve stüdyo kompozisyonuyla neon tarzda bir ana kare oluştur.",
+      film: "Akıcı hareketler içeren bir sekans oluştur.",
       "page-images": "Ürün sayfası için bir ana görsel oluştur.",
       "promo-video": "Ürün lansmanı için bir tanıtım videosu oluştur.",
-      "product-images": "Black Friday kampanyası için çarpıcı ışıklandırmayla ticari bir ürün fotoğrafı oluştur.",
+      "product-images":
+        "Black Friday kampanyası için çarpıcı ışıklandırmayla ticari bir ürün fotoğrafı oluştur.",
       "sales-film": "Black Friday için 30 saniyelik bir satış videosu oluştur.",
-      "persona": "İçerik üreticisinin görünümünü koruyan, doğal stüdyo ışığıyla çekilmiş bir portre oluştur.",
-      "voice": "Bölüm için seslendirme kaydet.",
-      "talking-video": "Doğal jestler ve kadrajla kameraya konuşan bir kişinin videosunu oluştur."
+      persona:
+        "İçerik üreticisinin görünümünü koruyan, doğal stüdyo ışığıyla çekilmiş bir portre oluştur.",
+      voice: "Bölüm için seslendirme kaydet.",
+      "talking-video": "Doğal jestler ve kadrajla kameraya konuşan bir kişinin videosunu oluştur.",
     },
-    "terms": {
+    terms: {
       "Film concept": "Film konsepti",
       "Animation concept": "Animasyon konsepti",
       "Visual style": "Görsel stil",
       "Aspect ratio": "En boy oranı",
-      "Duration": "Süre",
+      Duration: "Süre",
       "Copy tone": "Metin tonu",
       "Code animation style": "Kod animasyonu stili",
       "Product name": "Ürün adı",
@@ -510,13 +533,13 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "Episode topic": "Bölüm konusu",
       "Voice style": "Ses tarzı",
       "Bold & direct": "Cesur ve doğrudan",
-      "Friendly": "Samimi",
-      "Premium": "Premium",
-      "Playful": "Eğlenceli",
-      "Informative": "Bilgilendirici",
+      Friendly: "Samimi",
+      Premium: "Premium",
+      Playful: "Eğlenceli",
+      Informative: "Bilgilendirici",
       "Art animation": "Sanat animasyonu",
       "Product film": "Ürün filmi",
-      "Explainer": "Anlatım",
+      Explainer: "Anlatım",
       "3D scene": "3D sahne",
       "Interactive game": "Etkileşimli oyun",
       "15s": "15 sn",
@@ -524,7 +547,7 @@ export const scenarioPromptLocales: Record<string, { actions: Record<string, str
       "60s": "60 sn",
       "16:9 Landscape": "16:9 Yatay",
       "9:16 Vertical": "9:16 Dikey",
-      "1:1 Square": "1:1 Kare"
-    }
-  }
+      "1:1 Square": "1:1 Kare",
+    },
+  },
 };

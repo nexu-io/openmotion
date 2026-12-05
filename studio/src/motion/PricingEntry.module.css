@@ -30,7 +30,9 @@
 
 .trigger:hover {
   border-color: var(--motion-black-friday-focus);
-  box-shadow: 0 0 0 1px var(--motion-black-friday-focus), 0 6px 18px color-mix(in srgb, var(--motion-black-friday-glow) 24%, transparent);
+  box-shadow:
+    0 0 0 1px var(--motion-black-friday-focus),
+    0 6px 18px color-mix(in srgb, var(--motion-black-friday-glow) 24%, transparent);
   text-decoration: none;
 }
 
@@ -63,7 +65,11 @@
   height: 15px;
   padding: 0 7px;
   border-radius: var(--motion-radius-sm);
-  background: linear-gradient(135deg, var(--motion-black-friday-peach), var(--motion-black-friday-amber));
+  background: linear-gradient(
+    135deg,
+    var(--motion-black-friday-peach),
+    var(--motion-black-friday-amber)
+  );
   box-shadow:
     0 4px 12px color-mix(in srgb, var(--motion-black-friday-glow) 24%, transparent),
     0 0 0 1.5px var(--motion-black-friday-night);
@@ -95,7 +101,11 @@
   height: 15px;
   padding: 0 6px;
   border-radius: var(--motion-radius-full);
-  background: linear-gradient(135deg, var(--motion-black-friday-peach), var(--motion-black-friday-amber));
+  background: linear-gradient(
+    135deg,
+    var(--motion-black-friday-peach),
+    var(--motion-black-friday-amber)
+  );
   box-shadow:
     0 2px 8px color-mix(in srgb, var(--motion-black-friday-glow) 28%, transparent),
     0 0 0 1.5px var(--motion-panel);

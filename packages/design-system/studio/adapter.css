@@ -1,5 +1,7 @@
 /* Native Studio uses paper for light and no attribute for dark. */
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"]) { --color-on-accent: var(--motion-inset); }
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"]) {
+  --color-on-accent: var(--motion-inset);
+}
 
 :root[data-motion-ui] :is([data-motion-template-library], [data-motion-template-detail]) {
   --motion-floating-surface: var(--motion-gallery-surface);
@@ -19,7 +21,7 @@
   background: var(--motion-gallery-control);
 }
 :root[data-motion-ui] .motion-gallery-card-cover::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -28,17 +30,28 @@
 }
 
 /* Pointer focus must not leave a second frame around boxed controls. */
-:root[data-motion-ui] :focus-visible { outline: 1px solid var(--motion-focus); outline-offset: 1px; }
-:root[data-motion-ui] [data-panel-search-input]:focus-visible { outline: none; }
-:root[data-motion-ui] .hf-od-field:focus-within { outline: none; }
-:root[data-motion-ui] .hf-od-field:focus-visible { outline: none; }
+:root[data-motion-ui] :focus-visible {
+  outline: 1px solid var(--motion-focus);
+  outline-offset: 1px;
+}
+:root[data-motion-ui] [data-panel-search-input]:focus-visible {
+  outline: none;
+}
+:root[data-motion-ui] .hf-od-field:focus-within {
+  outline: none;
+}
+:root[data-motion-ui] .hf-od-field:focus-visible {
+  outline: none;
+}
 :root[data-motion-ui] .hf-od-field:is(:focus-visible, :has(:focus-visible)) {
   border-color: var(--motion-focus);
   background: var(--motion-inset);
 }
 
 /* Header actions share one softly rounded rectangle, including neutral links. */
-:root[data-motion-ui][data-motion-studio] :is(.motion-studio-header-compact, .om-app-header) :is(button, a) {
+:root[data-motion-ui][data-motion-studio]
+  :is(.motion-studio-header-compact, .om-app-header)
+  :is(button, a) {
   border-radius: var(--motion-radius-md);
 }
 

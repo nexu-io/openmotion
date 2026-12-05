@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DesignComment, DesignEditorApp, DesignProjectDetail, DesignVersion } from '../../../shared/design-project';
-import { isDeferredP2Error } from '../motion/p2Deferred';
-import { designClient } from './designClient';
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  DesignComment,
+  DesignEditorApp,
+  DesignProjectDetail,
+  DesignVersion,
+} from "../../../shared/design-project";
+import { isDeferredP2Error } from "../motion/p2Deferred";
+import { designClient } from "./designClient";
 
 export type DesignProjectState = {
   project: DesignProjectDetail | null;
@@ -33,44 +38,50 @@ export function useDesignProject(projectId: string): DesignProjectState {
   const revRef = useRef<string | null>(null);
   const commentsCountRef = useRef<number | null>(null);
 
-  const loadAll = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const [{ project: detail }, verRes, comRes] = await Promise.all([
-        designClient.getProject(projectId),
-        designClient.listVersions(projectId),
-        designClient.listComments(projectId),
-      ]);
-      revRef.current = detail.revision;
-      commentsCountRef.current = detail.openComments;
-      setProject(detail);
-      setVersions(verRes.versions);
-      setCurrentVersionId(verRes.currentVersionId);
-      setComments(comRes.comments);
-      setDeferred(false);
-      setError(null);
-    } catch (err) {
-      if (isDeferredP2Error(err)) {
-        setDeferred(true);
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const [{ project: detail }, verRes, comRes] = await Promise.all([
+          designClient.getProject(projectId),
+          designClient.listVersions(projectId),
+          designClient.listComments(projectId),
+        ]);
+        revRef.current = detail.revision;
+        commentsCountRef.current = detail.openComments;
+        setProject(detail);
+        setVersions(verRes.versions);
+        setCurrentVersionId(verRes.currentVersionId);
+        setComments(comRes.comments);
+        setDeferred(false);
         setError(null);
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to load design project');
+      } catch (err) {
+        if (isDeferredP2Error(err)) {
+          setDeferred(true);
+          setError(null);
+        } else {
+          setError(err instanceof Error ? err.message : "Failed to load design project");
+        }
+      } finally {
+        if (!silent) setLoading(false);
       }
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, [projectId]);
+    },
+    [projectId],
+  );
 
   useEffect(() => {
     void loadAll(false);
-    designClient.detectEditors().then(res => setEditors(res.editors)).catch(() => setEditors([]));
+    designClient
+      .detectEditors()
+      .then((res) => setEditors(res.editors))
+      .catch(() => setEditors([]));
   }, [loadAll]);
 
   useEffect(() => {
     if (!projectId || deferred) return;
     let active = true;
     const tick = async () => {
-      if (!active || document.visibilityState !== 'visible') return;
+      if (!active || document.visibilityState !== "visible") return;
       try {
         const state = await designClient.getState(projectId);
         if (!active) return;
@@ -84,13 +95,27 @@ export function useDesignProject(projectId: string): DesignProjectState {
       }
     };
     const timer = window.setInterval(tick, 2500);
-    return () => { active = false; window.clearInterval(timer); };
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [projectId, deferred, loadAll]);
 
   return {
-    project, versions, currentVersionId, comments, editors, loading, error, deferred,
+    project,
+    versions,
+    currentVersionId,
+    comments,
+    editors,
+    loading,
+    error,
+    deferred,
     refresh: () => loadAll(true),
-    setProject: (next) => { revRef.current = next.revision; commentsCountRef.current = next.openComments; setProject(next); },
+    setProject: (next) => {
+      revRef.current = next.revision;
+      commentsCountRef.current = next.openComments;
+      setProject(next);
+    },
     setComments,
   };
 }

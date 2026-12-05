@@ -9,7 +9,12 @@ import { HF_AUDIO_CARVE_ATTR } from "@hyperframes/core/audio-carve";
 import { HF_AUDIO_FADE_IN_ATTR, HF_AUDIO_FADE_OUT_ATTR } from "@hyperframes/core/audio-fade";
 import { HF_AUDIO_FX_ATTR } from "@hyperframes/core/audio-fx";
 import { HF_AUDIO_GROUP_ATTR } from "@hyperframes/core/audio-groups";
-import { escapeHtmlAttribute, findTagByTarget, readTagAttribute, type PatchTarget } from "./source-patcher.ts";
+import {
+  escapeHtmlAttribute,
+  findTagByTarget,
+  readTagAttribute,
+  type PatchTarget,
+} from "./source-patcher.ts";
 
 export const MOVED_SOUND_ATTRS = [
   "data-volume",

@@ -8,13 +8,13 @@
  * - Studio frontend bridge client (S1 / S2)
  */
 
-export const HOST_CONTRACT_VERSION = '1.0.0' as const;
+export const HOST_CONTRACT_VERSION = "1.0.0" as const;
 
-export type HostKind = 'desktop' | 'connect-script';
+export type HostKind = "desktop" | "connect-script";
 
-export type HostPlatform = 'darwin' | 'win32' | 'linux';
+export type HostPlatform = "darwin" | "win32" | "linux";
 
-export type HostReleaseChannel = 'stable' | 'test' | 'dev';
+export type HostReleaseChannel = "stable" | "test" | "dev";
 
 export type HostRuntimeInfo = {
   hostKind: HostKind;
@@ -38,7 +38,7 @@ export type HostRuntimeInfo = {
   isCustomEnvironment?: boolean;
 };
 
-export type HostCapabilityStatus = 'available' | 'degraded' | 'unavailable';
+export type HostCapabilityStatus = "available" | "degraded" | "unavailable";
 
 export type HostCapabilityDescriptor = {
   name: string;
@@ -50,19 +50,19 @@ export type HostCapabilityDescriptor = {
 };
 
 export type HostErrorCode =
-  | 'UNSUPPORTED'
-  | 'INVALID_PARAMS'
-  | 'UNAUTHORIZED'
-  | 'ORIGIN_DENIED'
-  | 'POLICY_DENIED'
-  | 'USER_DENIED'
-  | 'CONFLICT'
-  | 'BUSY'
-  | 'NOT_FOUND'
-  | 'VERIFICATION_FAILED'
-  | 'TIMEOUT'
-  | 'EXEC_FAILED'
-  | 'INTERNAL_ERROR';
+  | "UNSUPPORTED"
+  | "INVALID_PARAMS"
+  | "UNAUTHORIZED"
+  | "ORIGIN_DENIED"
+  | "POLICY_DENIED"
+  | "USER_DENIED"
+  | "CONFLICT"
+  | "BUSY"
+  | "NOT_FOUND"
+  | "VERIFICATION_FAILED"
+  | "TIMEOUT"
+  | "EXEC_FAILED"
+  | "INTERNAL_ERROR";
 
 export type HostError = {
   code: HostErrorCode;
@@ -105,35 +105,35 @@ export type UniversalHostBridge = {
  * Frozen capability names and v1 versions.
  */
 export const HOST_CAPABILITIES = {
-  WINDOW: 'window',
-  UPDATER: 'updater',
-  DIAGNOSTICS: 'diagnostics',
-  ACCOUNT: 'account',
-  SIGNED_CONFIG: 'signedConfig',
-  TELEMETRY: 'telemetry',
-  PREFERENCES: 'preferences',
-  ATOM_DETECT: 'atom.detect',
-  ATOM_EXEC: 'atom.exec',
-  ATOM_INSTALL_COMPONENT: 'atom.installComponent',
-  ATOM_CREDENTIAL: 'atom.credential',
-  ATOM_CONFIG: 'atom.config',
+  WINDOW: "window",
+  UPDATER: "updater",
+  DIAGNOSTICS: "diagnostics",
+  ACCOUNT: "account",
+  SIGNED_CONFIG: "signedConfig",
+  TELEMETRY: "telemetry",
+  PREFERENCES: "preferences",
+  ATOM_DETECT: "atom.detect",
+  ATOM_EXEC: "atom.exec",
+  ATOM_INSTALL_COMPONENT: "atom.installComponent",
+  ATOM_CREDENTIAL: "atom.credential",
+  ATOM_CONFIG: "atom.config",
 } as const;
 
 export type HostCapabilityName = (typeof HOST_CAPABILITIES)[keyof typeof HOST_CAPABILITIES];
 
 export const HOST_CAPABILITY_VERSIONS: Record<HostCapabilityName, string> = {
-  [HOST_CAPABILITIES.WINDOW]: '1.0.0',
-  [HOST_CAPABILITIES.UPDATER]: '1.0.0',
-  [HOST_CAPABILITIES.DIAGNOSTICS]: '1.0.0',
-  [HOST_CAPABILITIES.ACCOUNT]: '1.0.0',
-  [HOST_CAPABILITIES.SIGNED_CONFIG]: '1.0.0',
-  [HOST_CAPABILITIES.TELEMETRY]: '1.0.0',
-  [HOST_CAPABILITIES.PREFERENCES]: '1.0.0',
-  [HOST_CAPABILITIES.ATOM_DETECT]: '1.0.0',
-  [HOST_CAPABILITIES.ATOM_EXEC]: '1.0.0',
-  [HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT]: '1.0.0',
-  [HOST_CAPABILITIES.ATOM_CREDENTIAL]: '1.0.0',
-  [HOST_CAPABILITIES.ATOM_CONFIG]: '1.0.0',
+  [HOST_CAPABILITIES.WINDOW]: "1.0.0",
+  [HOST_CAPABILITIES.UPDATER]: "1.0.0",
+  [HOST_CAPABILITIES.DIAGNOSTICS]: "1.0.0",
+  [HOST_CAPABILITIES.ACCOUNT]: "1.0.0",
+  [HOST_CAPABILITIES.SIGNED_CONFIG]: "1.0.0",
+  [HOST_CAPABILITIES.TELEMETRY]: "1.0.0",
+  [HOST_CAPABILITIES.PREFERENCES]: "1.0.0",
+  [HOST_CAPABILITIES.ATOM_DETECT]: "1.0.0",
+  [HOST_CAPABILITIES.ATOM_EXEC]: "1.0.0",
+  [HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT]: "1.0.0",
+  [HOST_CAPABILITIES.ATOM_CREDENTIAL]: "1.0.0",
+  [HOST_CAPABILITIES.ATOM_CONFIG]: "1.0.0",
 };
 
 /**
@@ -142,11 +142,11 @@ export const HOST_CAPABILITY_VERSIONS: Record<HostCapabilityName, string> = {
  * never trusted from the page.
  */
 export type ConfirmationFactKind =
-  | 'exec_program'
-  | 'modify_file'
-  | 'connect_url'
-  | 'install_component'
-  | 'store_credential';
+  | "exec_program"
+  | "modify_file"
+  | "connect_url"
+  | "install_component"
+  | "store_credential";
 
 export type ConfirmationFact = {
   kind: ConfirmationFactKind;
@@ -175,7 +175,7 @@ export type DetectedAgentCli = {
   mcpConflict?: boolean;
   configPath?: string;
   /** How Studio should connect this agent: via built-in CLI (`atom.exec`) or declarative config (`atom.config.write`). */
-  connectMode?: 'cli' | 'config';
+  connectMode?: "cli" | "config";
   /** Declarative `atom.config` ruleId when `connectMode === 'config'` (or fallback config rule). */
   configRuleId?: string;
 };
@@ -184,13 +184,13 @@ export type DetectedEngineStatus = {
   installed: boolean;
   running: boolean;
   port: number;
-  providerKind: 'none' | 'murmur-personal' | 'magpie-desktop' | 'other-process';
+  providerKind: "none" | "murmur-personal" | "magpie-desktop" | "other-process";
   binaryPath?: string;
   version?: string;
-  mode?: 'personal' | 'pool' | 'unknown';
+  mode?: "personal" | "pool" | "unknown";
   occupiedBy?: string;
   signedIn?: boolean;
-  servedBy?: 'desktop' | 'personal' | 'none';
+  servedBy?: "desktop" | "personal" | "none";
   schemaUnsupported?: boolean;
 };
 
@@ -209,7 +209,7 @@ export type AtomExecParams = {
   featureId: string;
   templateId: string;
   args?: Record<string, string | boolean>;
-  conflictPolicy?: 'abort' | 'replace';
+  conflictPolicy?: "abort" | "replace";
 };
 
 export type AtomExecResult = {
@@ -260,14 +260,14 @@ export type AtomCredentialStatusResult = {
   accountId?: string;
   installationId?: string;
   updatedAt?: string;
-  status?: 'active' | 'pending_revoke' | 'revoked' | 'none';
+  status?: "active" | "pending_revoke" | "revoked" | "none";
   pendingRevoke?: boolean;
 };
 
 /**
  * Atom 5: atom.config (field-level merge with pre-edit backup)
  */
-export type BuiltinConfigFieldType = 'remote_mcp_entry';
+export type BuiltinConfigFieldType = "remote_mcp_entry";
 
 export type AtomConfigReadParams = {
   ruleId: string;
@@ -292,9 +292,9 @@ export type AtomConfigWriteParams = {
   value: {
     serverName: string;
     url: string;
-    transport?: 'http' | 'streamable-http' | 'remote';
+    transport?: "http" | "streamable-http" | "remote";
   };
-  conflictPolicy?: 'abort' | 'replace';
+  conflictPolicy?: "abort" | "replace";
 };
 
 export type AtomConfigWriteResult = {
@@ -312,17 +312,17 @@ export type AtomConfigWriteResult = {
  * or cleared via `reset`.
  */
 export const DESKTOP_PREFERENCE_KEYS = [
-  'confirmBeforeQuit',
-  'openAtLogin',
-  'autoCheckUpdates',
-  'hardwareAcceleration',
-  'locale',
-  'lastDownloadDir',
+  "confirmBeforeQuit",
+  "openAtLogin",
+  "autoCheckUpdates",
+  "hardwareAcceleration",
+  "locale",
+  "lastDownloadDir",
 ] as const;
 
 export type DesktopPreferenceKey = (typeof DESKTOP_PREFERENCE_KEYS)[number];
 
-export type DesktopWritablePreferenceKey = Exclude<DesktopPreferenceKey, 'lastDownloadDir'>;
+export type DesktopWritablePreferenceKey = Exclude<DesktopPreferenceKey, "lastDownloadDir">;
 
 export type DesktopPreferenceValues = {
   confirmBeforeQuit: boolean;
@@ -349,16 +349,16 @@ export type DesktopPreferencesSnapshot = {
 };
 
 export type DesktopPreferenceSetParams =
-  | { key: 'confirmBeforeQuit'; value: boolean }
-  | { key: 'openAtLogin'; value: boolean }
-  | { key: 'autoCheckUpdates'; value: boolean }
-  | { key: 'hardwareAcceleration'; value: boolean }
-  | { key: 'locale'; value: string | null };
+  | { key: "confirmBeforeQuit"; value: boolean }
+  | { key: "openAtLogin"; value: boolean }
+  | { key: "autoCheckUpdates"; value: boolean }
+  | { key: "hardwareAcceleration"; value: boolean }
+  | { key: "locale"; value: string | null };
 
 export type DesktopPreferenceSetResult = {
   key: DesktopWritablePreferenceKey;
   value: DesktopPreferenceValues[DesktopWritablePreferenceKey];
-  applied: 'immediate' | 'restart-required';
+  applied: "immediate" | "restart-required";
   snapshot: DesktopPreferencesSnapshot;
 };
 
@@ -381,5 +381,7 @@ export function hostErr(
   message: string,
   details?: Record<string, unknown>,
 ): HostInvokeFailure {
-  return details ? { ok: false, error: { code, message, details } } : { ok: false, error: { code, message } };
+  return details
+    ? { ok: false, error: { code, message, details } }
+    : { ok: false, error: { code, message } };
 }

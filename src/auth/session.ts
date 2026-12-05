@@ -1,21 +1,21 @@
-import { createHmac } from 'node:crypto';
-import type { AuthContext, AuthMode } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import { isUuid } from '../../shared/project-validation.ts';
+import { createHmac } from "node:crypto";
+import type { AuthContext, AuthMode } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import { isUuid } from "../../shared/project-validation.ts";
 import {
   randomBase64Url,
   roleAllowedScopes,
   sha256Hex,
   type AuthKeyValueCache,
   type AuthStore,
-} from './store.ts';
+} from "./store.ts";
 
-export const SESSION_COOKIE_NAME = 'om_session';
-export const OIDC_TX_COOKIE_NAME = 'om_oidc_tx';
-export const ONETAP_CTX_COOKIE_NAME = 'om_onetap_ctx';
-export const ONETAP_CTX_COOKIE_PREFIX = 'om_onetap_ctx_';
+export const SESSION_COOKIE_NAME = "om_session";
+export const OIDC_TX_COOKIE_NAME = "om_oidc_tx";
+export const ONETAP_CTX_COOKIE_NAME = "om_onetap_ctx";
+export const ONETAP_CTX_COOKIE_PREFIX = "om_onetap_ctx_";
 export const ONETAP_CTX_TTL_SEC = 300;
-export const DESKTOP_OIDC_CTX_COOKIE_NAME = 'om_desktop_oidc_ctx';
+export const DESKTOP_OIDC_CTX_COOKIE_NAME = "om_desktop_oidc_ctx";
 export const DEFAULT_SESSION_TTL_SEC = 7 * 24 * 60 * 60; // 7 days
 const SESSION_CACHE_TTL_SEC = 60;
 
@@ -55,7 +55,7 @@ export function oidcEndSessionOnLogoutCacheKey(rawSessionToken: string): string 
 
 export function isHttpsOrigin(origin: string): boolean {
   try {
-    return new URL(origin).protocol === 'https:';
+    return new URL(origin).protocol === "https:";
   } catch {
     return false;
   }
@@ -64,8 +64,8 @@ export function isHttpsOrigin(origin: string): boolean {
 export function parseCookies(cookieHeader: string | null | undefined): Record<string, string> {
   if (!cookieHeader) return {};
   const result: Record<string, string> = {};
-  for (const part of cookieHeader.split(';')) {
-    const idx = part.indexOf('=');
+  for (const part of cookieHeader.split(";")) {
+    const idx = part.indexOf("=");
     if (idx <= 0) continue;
     const name = part.slice(0, idx).trim();
     const rawValue = part.slice(idx + 1).trim();
@@ -85,36 +85,36 @@ export function serializeCookie(
   options: {
     httpOnly?: boolean;
     secure: boolean;
-    sameSite?: 'Lax' | 'Strict' | 'None';
+    sameSite?: "Lax" | "Strict" | "None";
     path?: string;
     maxAgeSec?: number;
   },
 ): string {
-  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${options.path ?? '/'}`];
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${options.path ?? "/"}`];
   if (options.maxAgeSec !== undefined) {
     parts.push(`Max-Age=${Math.max(0, Math.floor(options.maxAgeSec))}`);
   }
   if (options.httpOnly !== false) {
-    parts.push('HttpOnly');
+    parts.push("HttpOnly");
   }
-  parts.push(`SameSite=${options.sameSite ?? 'Lax'}`);
+  parts.push(`SameSite=${options.sameSite ?? "Lax"}`);
   if (options.secure) {
-    parts.push('Secure');
+    parts.push("Secure");
   }
-  return parts.join('; ');
+  return parts.join("; ");
 }
 
-export function clearCookie(name: string, secure: boolean, path = '/'): string {
+export function clearCookie(name: string, secure: boolean, path = "/"): string {
   const parts = [
     `${name}=`,
     `Path=${path}`,
-    'Max-Age=0',
-    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
-    'HttpOnly',
-    'SameSite=Lax',
+    "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    "HttpOnly",
+    "SameSite=Lax",
   ];
-  if (secure) parts.push('Secure');
-  return parts.join('; ');
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
 }
 
 export function sessionCacheKey(tokenHash: string): string {
@@ -210,9 +210,7 @@ export async function resolveBrowserSession(
       }
       if (bindingHash) {
         // Read revocation marker OUTSIDE try/catch so Redis read failures fail closed.
-        const revokedMarker = await options.cache.get(
-          oneTapRevokedBindingCacheKey(bindingHash),
-        );
+        const revokedMarker = await options.cache.get(oneTapRevokedBindingCacheKey(bindingHash));
         if (revokedMarker) {
           // Revoke DB session and evict session cache without swallowing errors.
           // Retain oneTapSessionBindingCacheKey until its full 7-day session TTL
@@ -269,7 +267,7 @@ export async function resolveBrowserSession(
   let targetWorkspaceId = sessionMeta.workspaceId;
   if (options.requestedWorkspaceId) {
     if (!isUuid(options.requestedWorkspaceId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Invalid X-OpenMotion-Workspace-Id header', {
+      throw new CloudError("INVALID_ARGUMENT", "Invalid X-OpenMotion-Workspace-Id header", {
         status: 400,
       });
     }
@@ -280,8 +278,8 @@ export async function resolveBrowserSession(
   if (!membership) {
     if (options.requestedWorkspaceId && options.requestedWorkspaceId !== sessionMeta.workspaceId) {
       throw new CloudError(
-        'WORKSPACE_FORBIDDEN',
-        'You do not have access to the requested workspace.',
+        "WORKSPACE_FORBIDDEN",
+        "You do not have access to the requested workspace.",
         { status: 403 },
       );
     }
@@ -295,8 +293,8 @@ export async function resolveBrowserSession(
       role: membership.role,
       scopes: [...roleAllowedScopes(membership.role)],
       authMode: options.authMode,
-      authMethod: 'session_cookie',
-      entry: 'web',
+      authMethod: "session_cookie",
+      entry: "web",
       externalWorkspaceId: membership.workspace.externalWorkspaceId,
       authUserId: membership.user.oidcSub,
       appUserId: membership.user.appUserId ?? null,
@@ -330,7 +328,7 @@ export async function revokeBrowserSession(
   return revoked;
 }
 
-const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export function isMutatingMethod(method: string): boolean {
   return MUTATING_METHODS.has(method.toUpperCase());
@@ -349,10 +347,10 @@ export function verifyCsrfOrigin(request: Request, publicOrigin: string): boolea
     return false;
   }
 
-  const originHeader = request.headers.get('origin');
+  const originHeader = request.headers.get("origin");
   if (originHeader !== null) {
     const trimmed = originHeader.trim();
-    if (!trimmed || trimmed.toLowerCase() === 'null') return false;
+    if (!trimmed || trimmed.toLowerCase() === "null") return false;
     try {
       return new URL(trimmed).origin === expectedOrigin;
     } catch {
@@ -360,12 +358,12 @@ export function verifyCsrfOrigin(request: Request, publicOrigin: string): boolea
     }
   }
 
-  const secFetchSite = request.headers.get('sec-fetch-site')?.trim().toLowerCase();
-  if (secFetchSite === 'same-origin') {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite === "same-origin") {
     return true;
   }
 
-  const referer = request.headers.get('referer');
+  const referer = request.headers.get("referer");
   if (referer) {
     try {
       return new URL(referer).origin === expectedOrigin;
@@ -383,5 +381,7 @@ export function resolveTrackingAttestationSecret(config: {
   APP_PUBLIC_ORIGIN: string;
 }): string {
   const base = config.SESSION_SECRET?.trim() || `om-dev-track-att:${config.APP_PUBLIC_ORIGIN}`;
-  return createHmac('sha256', base).update('openmotion:tracking-attestation:v1', 'utf8').digest('hex');
+  return createHmac("sha256", base)
+    .update("openmotion:tracking-attestation:v1", "utf8")
+    .digest("hex");
 }

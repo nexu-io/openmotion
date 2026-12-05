@@ -1,59 +1,67 @@
-import { Button } from 'open-design-ui/button';
-import type { CSSProperties } from 'react';
-import type { Model } from '../../../shared/gateway';
-import { findMediaStudio } from '../../../shared/studio-catalog';
-import { Skeleton } from '../components/ui/Skeleton';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { studioScenes, supportsScene, type StudioDestination } from './creativeStudios';
-import voiceSourceAvatar from './scene-art/voice-source-avatar.webp';
-import voiceTargetAvatar from './scene-art/voice-target-avatar.webp';
-import { ModelAvatar } from './settingsPrimitives';
-import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from './soundTabs';
-import type { useMediaCatalog } from './useMediaCatalog';
-import './audioNavMenu.css';
+import { Button } from "open-design-ui/button";
+import type { CSSProperties } from "react";
+import type { Model } from "../../../shared/gateway";
+import { findMediaStudio } from "../../../shared/studio-catalog";
+import { Skeleton } from "../components/ui/Skeleton";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { studioScenes, supportsScene, type StudioDestination } from "./creativeStudios";
+import voiceSourceAvatar from "./scene-art/voice-source-avatar.webp";
+import voiceTargetAvatar from "./scene-art/voice-target-avatar.webp";
+import { ModelAvatar } from "./settingsPrimitives";
+import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from "./soundTabs";
+import type { useMediaCatalog } from "./useMediaCatalog";
+import "./audioNavMenu.css";
 
 const MAX_AUDIO_MENU_MODELS = 8;
 const MAX_NEW_BADGES = 2;
 
-const MUSIC_BARS = [24, 42, 66, 52, 84, 72, 94, 62, 48, 78, 90, 56, 40, 68, 82, 54, 46, 74, 58, 36, 44, 28] as const;
-const TTS_BARS = [26, 46, 38, 62, 82, 54, 74, 92, 64, 42, 78, 86, 52, 34, 64, 72, 48, 38, 56, 30] as const;
+const MUSIC_BARS = [
+  24, 42, 66, 52, 84, 72, 94, 62, 48, 78, 90, 56, 40, 68, 82, 54, 46, 74, 58, 36, 44, 28,
+] as const;
+const TTS_BARS = [
+  26, 46, 38, 62, 82, 54, 74, 92, 64, 42, 78, 86, 52, 34, 64, 72, 48, 38, 56, 30,
+] as const;
 const VOICE_BARS = [30, 54, 38, 68, 46, 92, 64, 84, 52, 70, 36] as const;
-const DUB_BARS = [26, 48, 62, 44, 76, 88, 54, 68, 94, 58, 72, 46, 82, 60, 40, 74, 86, 50, 64, 44, 70, 52, 38, 28] as const;
-const DUB_LANGS = ['EN', 'ZH', 'FR', 'JA', 'ES'] as const;
+const DUB_BARS = [
+  26, 48, 62, 44, 76, 88, 54, 68, 94, 58, 72, 46, 82, 60, 40, 74, 86, 50, 64, 44, 70, 52, 38, 28,
+] as const;
+const DUB_LANGS = ["EN", "ZH", "FR", "JA", "ES"] as const;
 
 export interface AudioNavFeatureCard {
-  id: Extract<SoundTabId, 'music' | 'speech' | 'voice-changer' | 'dubbing'>;
+  id: Extract<SoundTabId, "music" | "speech" | "voice-changer" | "dubbing">;
   label: string;
   soon: boolean;
 }
 
 export const AUDIO_MENU_CARDS: readonly AudioNavFeatureCard[] = [
-  { id: 'music', label: 'Music', soon: false },
-  { id: 'speech', label: 'Text to speech', soon: false },
-  { id: 'voice-changer', label: 'Voice changer', soon: true },
-  { id: 'dubbing', label: 'Dubbing', soon: true },
+  { id: "music", label: "Music", soon: false },
+  { id: "speech", label: "Text to speech", soon: false },
+  { id: "voice-changer", label: "Voice changer", soon: true },
+  { id: "dubbing", label: "Dubbing", soon: true },
 ];
 
 export interface AudioNavMenuProps {
   destination: StudioDestination | null;
   activeSoundTab?: SoundTabId | null;
-  catalog: ReturnType<typeof useMediaCatalog>['catalog'];
+  catalog: ReturnType<typeof useMediaCatalog>["catalog"];
   failed?: boolean;
   onSelect: (
     next: StudioDestination,
     soundTab: SoundTabId | null,
-    source: 'scene' | 'model',
+    source: "scene" | "model",
   ) => void;
 }
 
-export function audioModelTab(model: Pick<Model, 'id' | 'modelId' | 'label' | 'mode'>): SoundLiveTabId {
-  if (model.mode === 'text-to-speech') return 'speech';
-  if (isSfxModel(model)) return 'sfx';
-  return 'music';
+export function audioModelTab(
+  model: Pick<Model, "id" | "modelId" | "label" | "mode">,
+): SoundLiveTabId {
+  if (model.mode === "text-to-speech") return "speech";
+  if (isSfxModel(model)) return "sfx";
+  return "music";
 }
 
-function audioModelPriority(model: Pick<Model, 'id' | 'modelId' | 'label' | 'mode'>): number {
+function audioModelPriority(model: Pick<Model, "id" | "modelId" | "label" | "mode">): number {
   const key = `${model.modelId} ${model.label}`.toLowerCase();
   if (/elevenlabs[-_/]?v3|elevenlabs\s+voice/.test(key)) return 0;
   if (/elevenlabs[-_/]?music/.test(key)) return 1;
@@ -63,25 +71,30 @@ function audioModelPriority(model: Pick<Model, 'id' | 'modelId' | 'label' | 'mod
   if (/kokoro/.test(key)) return 5;
   if (/minimax/.test(key)) return 6;
   if (/qwen/.test(key)) return 7;
-  return model.mode === 'text-to-speech' ? 10 : 11;
+  return model.mode === "text-to-speech" ? 10 : 11;
 }
 
-export function isNewAudioModel(model: Pick<Model, 'id' | 'modelId' | 'label'>): boolean {
+export function isNewAudioModel(model: Pick<Model, "id" | "modelId" | "label">): boolean {
   const key = `${model.modelId} ${model.label}`.toLowerCase();
-  return /elevenlabs[-_/]?v3|elevenlabs\s+voice|elevenlabs[-_/]?music|suno\/chirp-v4|suno v4/.test(key);
+  return /elevenlabs[-_/]?v3|elevenlabs\s+voice|elevenlabs[-_/]?music|suno\/chirp-v4|suno v4/.test(
+    key,
+  );
 }
 
 export function curateAudioMenuModels(
-  catalog: ReturnType<typeof useMediaCatalog>['catalog'],
+  catalog: ReturnType<typeof useMediaCatalog>["catalog"],
   limit = MAX_AUDIO_MENU_MODELS,
 ): Model[] {
   if (!catalog) return [];
-  const audioScenes = studioScenes.filter(scene => scene.modality === 'audio');
+  const audioScenes = studioScenes.filter((scene) => scene.modality === "audio");
   const availableProviders = new Set(
-    catalog.status.providers.filter(provider => provider.available).map(provider => provider.id),
+    catalog.status.providers
+      .filter((provider) => provider.available)
+      .map((provider) => provider.id),
   );
   const compatible = catalog.models.filter(
-    model => model.modality === 'audio' && audioScenes.some(scene => supportsScene(model, scene)),
+    (model) =>
+      model.modality === "audio" && audioScenes.some((scene) => supportsScene(model, scene)),
   );
   const sorted = [...compatible].sort((a, b) => {
     const aAvail = availableProviders.has(a.provider) ? 0 : 1;
@@ -109,18 +122,18 @@ export function pickAudioSpotlight(models: readonly Model[]): AudioSpotlight | n
   const model = ranked[0];
   const key = `${model.modelId} ${model.label}`.toLowerCase();
   if (/elevenlabs[-_/]?v3|elevenlabs\s+voice/.test(key)) {
-    return { model, description: 'Expressive narration with natural pacing and voice control' };
+    return { model, description: "Expressive narration with natural pacing and voice control" };
   }
   if (/elevenlabs[-_/]?music/.test(key)) {
-    return { model, description: 'Studio-grade background scores and instrumentals' };
+    return { model, description: "Studio-grade background scores and instrumentals" };
   }
   if (/suno|chirp/.test(key)) {
-    return { model, description: 'Full-arrangement music from mood and genre prompts' };
+    return { model, description: "Full-arrangement music from mood and genre prompts" };
   }
   if (isSfxModel(model)) {
-    return { model, description: 'Crisp foley, transitions and sound cues on demand' };
+    return { model, description: "Crisp foley, transitions and sound cues on demand" };
   }
-  return { model, description: 'Open in Audio workspace with this model selected' };
+  return { model, description: "Open in Audio workspace with this model selected" };
 }
 
 function Waveform({
@@ -128,7 +141,7 @@ function Waveform({
   litBefore,
   litFrom,
   playheadPercent,
-  className = '',
+  className = "",
 }: {
   bars: readonly number[];
   litBefore?: number;
@@ -150,7 +163,7 @@ function Waveform({
             className="om-audio-demo-bar"
             data-lit={lit || undefined}
             data-soft-lit={softLit || undefined}
-            style={{ height: `${height}%`, '--bar-i': index } as CSSProperties}
+            style={{ height: `${height}%`, "--bar-i": index } as CSSProperties}
           />
         );
       })}
@@ -161,8 +174,8 @@ function Waveform({
   );
 }
 
-function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard['id'] }) {
-  if (id === 'music') {
+function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard["id"] }) {
+  if (id === "music") {
     return (
       <span className="om-audio-demo-stage" aria-hidden="true">
         <span className="om-audio-demo-music-head">
@@ -172,7 +185,12 @@ function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard['id'] }) {
           </span>
           <span className="om-audio-demo-music-time">0:18</span>
         </span>
-        <Waveform bars={MUSIC_BARS} litBefore={13} playheadPercent={59} className="om-audio-demo-music-wave" />
+        <Waveform
+          bars={MUSIC_BARS}
+          litBefore={13}
+          playheadPercent={59}
+          className="om-audio-demo-music-wave"
+        />
         <span className="om-audio-demo-music-foot">
           <span className="om-audio-demo-music-tags">
             <span data-active="true">Piano</span>
@@ -186,7 +204,7 @@ function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard['id'] }) {
     );
   }
 
-  if (id === 'speech') {
+  if (id === "speech") {
     return (
       <span className="om-audio-demo-stage" aria-hidden="true">
         <span className="om-audio-demo-tts-copy">
@@ -206,7 +224,7 @@ function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard['id'] }) {
     );
   }
 
-  if (id === 'voice-changer') {
+  if (id === "voice-changer") {
     return (
       <span className="om-audio-demo-stage om-audio-demo-voice-stage" aria-hidden="true">
         <span className="om-audio-demo-voice-row">
@@ -225,10 +243,15 @@ function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard['id'] }) {
   return (
     <span className="om-audio-demo-stage" aria-hidden="true">
       <span className="om-audio-demo-dub-phrase">Bonjour à tous !</span>
-      <Waveform bars={DUB_BARS} litBefore={11} playheadPercent={46} className="om-audio-demo-dub-wave" />
+      <Waveform
+        bars={DUB_BARS}
+        litBefore={11}
+        playheadPercent={46}
+        className="om-audio-demo-dub-wave"
+      />
       <span className="om-audio-demo-langs">
-        {DUB_LANGS.map(code => (
-          <span key={code} className="om-audio-demo-lang" data-active={code === 'FR' || undefined}>
+        {DUB_LANGS.map((code) => (
+          <span key={code} className="om-audio-demo-lang" data-active={code === "FR" || undefined}>
             {code}
           </span>
         ))}
@@ -237,18 +260,24 @@ function AudioFeaturePreview({ id }: { id: AudioNavFeatureCard['id'] }) {
   );
 }
 
-export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onSelect }: AudioNavMenuProps) {
+export function AudioNavMenu({
+  destination,
+  activeSoundTab,
+  catalog,
+  failed,
+  onSelect,
+}: AudioNavMenuProps) {
   const { t } = useI18n();
-  const soundStudio = findMediaStudio('sound')!;
-  const musicScene = studioScenes.find(scene => scene.id === 'music')!;
-  const speechScene = studioScenes.find(scene => scene.id === 'speech')!;
+  const soundStudio = findMediaStudio("sound")!;
+  const musicScene = studioScenes.find((scene) => scene.id === "music")!;
+  const speechScene = studioScenes.find((scene) => scene.id === "speech")!;
 
   const currentTab: SoundTabId | null =
-    destination?.scene.modality === 'audio'
-      ? (activeSoundTab ?? (destination.scene.id === 'speech' ? 'speech' : 'music'))
+    destination?.scene.modality === "audio"
+      ? (activeSoundTab ?? (destination.scene.id === "speech" ? "speech" : "music"))
       : null;
 
-  const pinned = catalog?.models.find(model => model.id === destination?.model);
+  const pinned = catalog?.models.find((model) => model.id === destination?.model);
   const models = curateAudioMenuModels(catalog);
   const spotlight = pickAudioSpotlight(models);
   const loading = !catalog && !failed;
@@ -264,12 +293,12 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
 
   const openCard = (card: AudioNavFeatureCard) => {
     const tabDef = findSoundTab(card.id);
-    const targetScene = tabDef?.backingScene === 'speech' ? speechScene : musicScene;
+    const targetScene = tabDef?.backingScene === "speech" ? speechScene : musicScene;
     const keepPinned =
       !card.soon &&
       pinned &&
       supportsScene(pinned, targetScene) &&
-      (card.id === 'music' ? !isSfxModel(pinned) : true)
+      (card.id === "music" ? !isSfxModel(pinned) : true)
         ? pinned.id
         : null;
     const nextDestination: StudioDestination = {
@@ -279,26 +308,26 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
       mediaTab: true,
     };
     const nextSoundTab: SoundTabId | null =
-      card.id === 'music' || card.id === 'speech' ? null : card.id;
-    onSelect(nextDestination, nextSoundTab, 'scene');
+      card.id === "music" || card.id === "speech" ? null : card.id;
+    onSelect(nextDestination, nextSoundTab, "scene");
   };
 
   const openModel = (model: Model) => {
     const tabId = audioModelTab(model);
-    const targetScene = tabId === 'speech' ? speechScene : musicScene;
+    const targetScene = tabId === "speech" ? speechScene : musicScene;
     const nextDestination: StudioDestination = {
       studio: soundStudio,
       scene: targetScene,
       model: model.id,
       mediaTab: true,
     };
-    onSelect(nextDestination, tabId === 'sfx' ? 'sfx' : null, 'model');
+    onSelect(nextDestination, tabId === "sfx" ? "sfx" : null, "model");
   };
 
   return (
     <div className="om-audio-menu">
       <div className="om-audio-menu-cards">
-        {AUDIO_MENU_CARDS.map(card => {
+        {AUDIO_MENU_CARDS.map((card) => {
           const isActive = currentTab === card.id;
           return (
             <Button
@@ -307,14 +336,14 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
               variant="plain"
               className="om-scene-tile om-audio-menu-card"
               data-audio-card={card.id}
-              aria-current={isActive ? 'page' : undefined}
-              aria-label={card.soon ? `${t(card.label)} · ${t('Coming soon')}` : t(card.label)}
+              aria-current={isActive ? "page" : undefined}
+              aria-label={card.soon ? `${t(card.label)} · ${t("Coming soon")}` : t(card.label)}
               onClick={() => openCard(card)}
             >
               <AudioFeaturePreview id={card.id} />
               <span className="om-audio-menu-card-caption">
                 <strong>{t(card.label)}</strong>
-                {card.soon && <span className="om-audio-menu-soon">{t('Soon')}</span>}
+                {card.soon && <span className="om-audio-menu-soon">{t("Soon")}</span>}
               </span>
             </Button>
           );
@@ -322,17 +351,21 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
       </div>
 
       {(loading || models.length > 0) && (
-        <section className="om-audio-menu-models" aria-label={t('Audio models')}>
-          <span className="om-audio-menu-section-label">{t('Models')}</span>
+        <section className="om-audio-menu-models" aria-label={t("Audio models")}>
+          <span className="om-audio-menu-section-label">{t("Models")}</span>
           {loading ? (
-            <div className="om-audio-menu-models-grid" role="status" aria-label={t('Loading audio models…')}>
+            <div
+              className="om-audio-menu-models-grid"
+              role="status"
+              aria-label={t("Loading audio models…")}
+            >
               {Array.from({ length: 6 }, (_, index) => (
                 <Skeleton key={index} className="om-audio-menu-model-skeleton" />
               ))}
             </div>
           ) : (
             <div className="om-audio-menu-models-grid">
-              {models.map(model => (
+              {models.map((model) => (
                 <Button
                   key={model.id}
                   type="button"
@@ -345,12 +378,12 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
                     <ModelAvatar
                       name={model.label}
                       modelId={model.modelId}
-                      provider={{ id: model.provider, custom: model.source === 'custom' }}
+                      provider={{ id: model.provider, custom: model.source === "custom" }}
                     />
                   </span>
                   <span className="om-audio-menu-model-name">{model.label}</span>
                   {newModelIds.has(model.id) && (
-                    <span className="om-audio-menu-new-pill">{t('NEW')}</span>
+                    <span className="om-audio-menu-new-pill">{t("NEW")}</span>
                   )}
                 </Button>
               ))}
@@ -368,12 +401,12 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
           onClick={() => openModel(spotlight.model)}
         >
           <span className="om-audio-menu-spotlight-copy">
-            <span className="om-audio-menu-new-pill">{t('NEW')}</span>
+            <span className="om-audio-menu-new-pill">{t("NEW")}</span>
             <strong className="om-audio-menu-spotlight-title">{spotlight.model.label}</strong>
             <span className="om-audio-menu-spotlight-desc">{t(spotlight.description)}</span>
           </span>
           <span className="om-audio-menu-spotlight-cta">
-            <span>{t('Try now')}</span>
+            <span>{t("Try now")}</span>
             <RemixIcon name="arrow-right-s-line" size={16} />
           </span>
         </Button>

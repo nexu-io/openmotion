@@ -1,33 +1,29 @@
-import { createHash } from 'node:crypto';
-import { decodeAuthoredAttribute, scanHtmlOpeningTags } from '@hyperframes/parsers';
-import { decodedUrlPath } from '@hyperframes/parsers/asset-paths';
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
-import { Hono } from 'hono';
-import { FONT_EXT } from '../../../shared/asset-names.ts';
-import { extractIndexHeadMarkup, isNonVisualPreviewFile } from '../../../shared/preview-impact.ts';
+import { createHash } from "node:crypto";
+import { decodeAuthoredAttribute, scanHtmlOpeningTags } from "@hyperframes/parsers";
+import { decodedUrlPath } from "@hyperframes/parsers/asset-paths";
+import { and, desc, eq, gt, inArray } from "drizzle-orm";
+import { Hono } from "hono";
+import { FONT_EXT } from "../../../shared/asset-names.ts";
+import { extractIndexHeadMarkup, isNonVisualPreviewFile } from "../../../shared/preview-impact.ts";
 import {
   isVisualMediaPath,
   preloadTransitiveReferencedCodeAssets,
   resolveReferencedVisualMediaPaths,
-} from '../engine/composition-filmstrip-sprite.ts';
-import { uploadTickets } from '../../db/schema/blobs-assets.ts';
-import { jobs } from '../../db/schema/jobs.ts';
-import type { AuthContext } from '../../contracts/auth.ts';
-import type { FontMetadataEntry } from '../../services/asset-names-service.ts';
-import {
-  getAuthContext,
-  type DisklessStudioDeps,
-  type StudioVariables,
-} from '../context.ts';
-import { infoInMemory } from '../engine/inspect.ts';
-import { formatFileVersion, hashIndexHeadMarkup } from '../etag.ts';
+} from "../engine/composition-filmstrip-sprite.ts";
+import { uploadTickets } from "../../db/schema/blobs-assets.ts";
+import { jobs } from "../../db/schema/jobs.ts";
+import type { AuthContext } from "../../contracts/auth.ts";
+import type { FontMetadataEntry } from "../../services/asset-names-service.ts";
+import { getAuthContext, type DisklessStudioDeps, type StudioVariables } from "../context.ts";
+import { infoInMemory } from "../engine/inspect.ts";
+import { formatFileVersion, hashIndexHeadMarkup } from "../etag.ts";
 import {
   type VirtualFileRecord,
   listVirtualCompositions,
   resolveVirtualPath,
   virtualDirname,
-} from '../virtual-project-store.ts';
-import { classifyPreviewProxyTarget } from '../../workers/media-ingest.ts';
+} from "../virtual-project-store.ts";
+import { classifyPreviewProxyTarget } from "../../workers/media-ingest.ts";
 
 // Detect inline runtime patterns that can load another HTML composition outside
 // static `data-composition-src` attributes (e.g. `fetch("compositions/child.html")`,
@@ -47,8 +43,8 @@ function hasDynamicCompositionInputs(html: string): boolean {
   SCRIPT_BLOCK_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = SCRIPT_BLOCK_RE.exec(html)) !== null) {
-    const attrs = match[1] ?? '';
-    const body = match[2] ?? '';
+    const attrs = match[1] ?? "";
+    const body = match[2] ?? "";
     if (/\.html?\b/i.test(attrs) || (body && DYNAMIC_SCRIPT_LOAD_RE.test(body))) {
       return true;
     }
@@ -63,11 +59,11 @@ function resolveNestedCompositionRef(
 ): string | null {
   const trimmed = rawRef.trim();
   if (!trimmed || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(trimmed)) return null;
-  const pathOnly = decodedUrlPath(trimmed.split(/[?#]/)[0] ?? '');
+  const pathOnly = decodedUrlPath(trimmed.split(/[?#]/)[0] ?? "");
   if (!pathOnly) return null;
   const local = resolveVirtualPath(virtualDirname(owner), pathOnly);
   if (local && byPath.has(local)) return local;
-  const fromRoot = resolveVirtualPath('', pathOnly);
+  const fromRoot = resolveVirtualPath("", pathOnly);
   if (fromRoot && byPath.has(fromRoot)) return fromRoot;
   return null;
 }
@@ -95,10 +91,14 @@ function collectNestedCompositionDeps(
     if (hasDynamicCompositionInputs(html)) return null;
     if (!/data-composition-src/i.test(html)) continue;
     for (const tag of scanHtmlOpeningTags(html)) {
-      const attr = tag.attributes.find((a) => a.name.toLowerCase() === 'data-composition-src');
+      const attr = tag.attributes.find((a) => a.name.toLowerCase() === "data-composition-src");
       if (!attr) continue;
-      if (attr.kind !== 'value') return null;
-      const target = resolveNestedCompositionRef(current, decodeAuthoredAttribute(attr.value), byPath);
+      if (attr.kind !== "value") return null;
+      const target = resolveNestedCompositionRef(
+        current,
+        decodeAuthoredAttribute(attr.value),
+        byPath,
+      );
       if (!target) return null;
       if (visited.has(target)) continue;
       visited.add(target);
@@ -131,7 +131,7 @@ export function computeCompositionRevisions(
   }>,
   compositions: readonly string[],
   indexHtml: string | null = null,
-  projectRevision = '',
+  projectRevision = "",
   readText?: (filePath: string) => string | null,
 ): Record<string, string> {
   const indexHead = extractIndexHeadMarkup(indexHtml);
@@ -139,36 +139,40 @@ export function computeCompositionRevisions(
   const indexHeadHash = hashIndexHeadMarkup(indexHtml);
   const compSet = new Set(compositions);
   const byPath = new Map<string, string>();
-  const sharedNonMediaHash = createHash('sha256');
-  const sharedAllVisualHash = createHash('sha256');
+  const sharedNonMediaHash = createHash("sha256");
+  const sharedAllVisualHash = createHash("sha256");
   const sorted = [...fileList].sort((a, b) => a.path.localeCompare(b.path));
   for (const file of sorted) {
     const scope =
-      file.blobScope === 'patch' || file.blobScope === 'catalog' || file.blobScope === 'workspace'
+      file.blobScope === "patch" || file.blobScope === "catalog" || file.blobScope === "workspace"
         ? file.blobScope
-        : 'workspace';
+        : "workspace";
     const version = formatFileVersion(scope, file.sha256);
     byPath.set(file.path, version);
-    if (file.path !== 'index.html' && !compSet.has(file.path) && !isNonVisualPreviewFile(file.path)) {
+    if (
+      file.path !== "index.html" &&
+      !compSet.has(file.path) &&
+      !isNonVisualPreviewFile(file.path)
+    ) {
       sharedAllVisualHash.update(file.path);
-      sharedAllVisualHash.update(':');
+      sharedAllVisualHash.update(":");
       sharedAllVisualHash.update(version);
-      sharedAllVisualHash.update('\n');
+      sharedAllVisualHash.update("\n");
       if (!isVisualMediaPath(file.path)) {
         sharedNonMediaHash.update(file.path);
-        sharedNonMediaHash.update(':');
+        sharedNonMediaHash.update(":");
         sharedNonMediaHash.update(version);
-        sharedNonMediaHash.update('\n');
+        sharedNonMediaHash.update("\n");
       }
     }
   }
-  const sharedNonMediaTag = `${indexHeadHash}:${sharedNonMediaHash.digest('hex').slice(0, 12)}`;
-  const sharedAllVisualTag = `${indexHeadHash}:${sharedAllVisualHash.digest('hex').slice(0, 12)}`;
+  const sharedNonMediaTag = `${indexHeadHash}:${sharedNonMediaHash.digest("hex").slice(0, 12)}`;
+  const sharedAllVisualTag = `${indexHeadHash}:${sharedAllVisualHash.digest("hex").slice(0, 12)}`;
   const readCompositionText = readText
     ? (filePath: string) => {
         const text = readText(filePath);
         if (text !== null) return text;
-        return filePath === 'index.html' ? indexHtml : null;
+        return filePath === "index.html" ? indexHtml : null;
       }
     : undefined;
   const revisions: Record<string, string> = {};
@@ -196,29 +200,30 @@ export function computeCompositionRevisions(
       readText: readCompositionText,
     });
     const sharedTag = referencedMedia !== null ? sharedNonMediaTag : sharedAllVisualTag;
-    let mediaPart = '';
+    let mediaPart = "";
     if (referencedMedia !== null && referencedMedia.size > 0) {
-      const mediaHash = createHash('sha256');
+      const mediaHash = createHash("sha256");
       for (const mediaPath of [...referencedMedia].sort((a, b) => a.localeCompare(b))) {
         mediaHash.update(mediaPath);
-        mediaHash.update(':');
-        mediaHash.update(byPath.get(mediaPath) ?? '');
-        mediaHash.update('\n');
+        mediaHash.update(":");
+        mediaHash.update(byPath.get(mediaPath) ?? "");
+        mediaHash.update("\n");
       }
-      mediaPart = `|media:${mediaHash.digest('hex').slice(0, 12)}`;
+      mediaPart = `|media:${mediaHash.digest("hex").slice(0, 12)}`;
     }
     if (nestedDeps.length === 0) {
       revisions[comp] = `${ownVersion}${mediaPart}|shared:${sharedTag}`;
       continue;
     }
-    const nestedHash = createHash('sha256');
+    const nestedHash = createHash("sha256");
     for (const dep of nestedDeps) {
       nestedHash.update(dep);
-      nestedHash.update(':');
-      nestedHash.update(byPath.get(dep) ?? '');
-      nestedHash.update('\n');
+      nestedHash.update(":");
+      nestedHash.update(byPath.get(dep) ?? "");
+      nestedHash.update("\n");
     }
-    revisions[comp] = `${ownVersion}|deps:${nestedHash.digest('hex').slice(0, 12)}${mediaPart}|shared:${sharedTag}`;
+    revisions[comp] =
+      `${ownVersion}|deps:${nestedHash.digest("hex").slice(0, 12)}${mediaPart}|shared:${sharedTag}`;
   }
   return revisions;
 }
@@ -226,23 +231,33 @@ export function computeCompositionRevisions(
 // Captions depend on paths, the two naming manifests and font contents. Other
 // content edits leave these details unchanged when an editor refreshes its tree.
 function assetDetailsKey(files: readonly VirtualFileRecord[], language: string | null): string {
-  const hash = createHash('sha256').update(JSON.stringify(language));
+  const hash = createHash("sha256").update(JSON.stringify(language));
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
-    const includeContent = FONT_EXT.test(file.path) || file.path === 'motion-assets.json' || file.path === 'motion-project.json';
+    const includeContent =
+      FONT_EXT.test(file.path) ||
+      file.path === "motion-assets.json" ||
+      file.path === "motion-project.json";
     hash.update(JSON.stringify([file.path, includeContent ? file.sha256 : null]));
   }
-  return hash.digest('hex');
+  return hash.digest("hex");
 }
 
 async function readAssetDetails(
-  deps: DisklessStudioDeps, auth: AuthContext, projectId: string, fileList: readonly VirtualFileRecord[],
+  deps: DisklessStudioDeps,
+  auth: AuthContext,
+  projectId: string,
+  fileList: readonly VirtualFileRecord[],
 ) {
   const projectFonts: Array<FontMetadataEntry & { postscriptName?: string }> = [];
   if (deps.fontCatalog) {
     for (const file of fileList) {
       if (!FONT_EXT.test(file.path)) continue;
       try {
-        const bytes = await deps.files.readBinaryBlob(auth.workspaceId, file.blobScope, file.sha256);
+        const bytes = await deps.files.readBinaryBlob(
+          auth.workspaceId,
+          file.blobScope,
+          file.sha256,
+        );
         const meta = deps.fontCatalog.inspectBuffer(bytes);
         if (meta) {
           projectFonts.push({ ...meta, path: file.path });
@@ -254,18 +269,24 @@ async function readAssetDetails(
   }
 
   const assetNameInfo = await deps.assetNames.readAssetNames(auth, projectId, {
-    paths: fileList.map(file => file.path),
+    paths: fileList.map((file) => file.path),
     fonts: projectFonts,
   });
-  return { fonts: projectFonts, assetNames: assetNameInfo.assetNames, namingLanguage: assetNameInfo.namingLanguage };
+  return {
+    fonts: projectFonts,
+    assetNames: assetNameInfo.assetNames,
+    namingLanguage: assetNameInfo.namingLanguage,
+  };
 }
 
-export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Variables: StudioVariables }> {
+export function createStudioProjectsRoutes(
+  deps: DisklessStudioDeps,
+): Hono<{ Variables: StudioVariables }> {
   const app = new Hono<{ Variables: StudioVariables }>();
 
   // GET /api/projects — List non-trashed workspace projects (virtual descriptors, zero local paths).
-  app.get('/api/projects', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
+  app.get("/api/projects", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
     const catalog = await deps.workspace.getCatalog(auth);
     return c.json({
       activeId: catalog.activeId,
@@ -282,16 +303,19 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
   });
 
   // GET /api/projects/:id — Full Studio project payload (virtual files, compositions, fonts, assetNames, info).
-  app.get('/api/projects/:id', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const projectId = c.req.param('id');
+  app.get("/api/projects/:id", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const projectId = c.req.param("id");
     const detail = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-    const view = c.req.query('view');
-    if (view === 'asset-details') {
+    const view = c.req.query("view");
+    if (view === "asset-details") {
       const files = await deps.files.listFiles(auth, projectId);
-      return c.json({ assetDetailsKey: assetDetailsKey(files, detail.namingLanguage), ...await readAssetDetails(deps, auth, projectId, files) });
+      return c.json({
+        assetDetailsKey: assetDetailsKey(files, detail.namingLanguage),
+        ...(await readAssetDetails(deps, auth, projectId, files)),
+      });
     }
-    const editor = view === 'editor';
+    const editor = view === "editor";
     const virtual = await deps.files.loadVirtualProject(
       auth,
       projectId,
@@ -301,11 +325,11 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
     const filePaths = fileList.map((f) => f.path);
     const compositions = listVirtualCompositions(fileList);
     const revision = editor ? virtual.revision : detail.revision;
-    const indexHtml = virtual.readText('index.html');
+    const indexHtml = virtual.readText("index.html");
     let extraCodeText = new Map<string, string | null>();
     if (editor && fileList.some((f) => isVisualMediaPath(f.path))) {
       const htmlSources = new Map<string, string | null>();
-      if (indexHtml !== null) htmlSources.set('index.html', indexHtml);
+      if (indexHtml !== null) htmlSources.set("index.html", indexHtml);
       for (const comp of compositions) {
         htmlSources.set(comp, virtual.readText(comp));
       }
@@ -332,7 +356,8 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
     );
     const info = editor ? null : infoInMemory(virtual);
 
-    const deferredDetails = editor && deps.fontCatalog && fileList.some(file => FONT_EXT.test(file.path));
+    const deferredDetails =
+      editor && deps.fontCatalog && fileList.some((file) => FONT_EXT.test(file.path));
     const assetDetails = deferredDetails
       ? { assetDetailsKey: assetDetailsKey(fileList, detail.namingLanguage) }
       : await readAssetDetails(deps, auth, projectId, fileList);
@@ -347,21 +372,22 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
         height?: number;
         hasAudio?: boolean;
         hasVideo?: boolean;
-        proxyStatus?: 'ready' | 'failed';
-        spriteStatus?: 'ready' | 'failed';
+        proxyStatus?: "ready" | "failed";
+        spriteStatus?: "ready" | "failed";
         waveformReady?: boolean;
         thumbnailReady?: boolean;
-        optimizationStatus?: 'optimizing' | 'ready';
+        optimizationStatus?: "optimizing" | "ready";
       }
     > = {};
     for (const file of fileList) {
       const binaryInput = deps.files.textPatchWrites && !file.isText;
       if (!file.metadata && !binaryInput) continue;
       const meta = file.metadata ?? {};
-      const previewProxy = (meta as { previewProxy?: { status?: 'ready' | 'failed' } }).previewProxy;
-      let optimizationStatus: 'optimizing' | 'ready' | undefined;
-      if (file.metadata && file.blobScope === 'workspace') {
-        const mime = (meta.mimeType ?? file.mimeType ?? '').toLowerCase();
+      const previewProxy = (meta as { previewProxy?: { status?: "ready" | "failed" } })
+        .previewProxy;
+      let optimizationStatus: "optimizing" | "ready" | undefined;
+      if (file.metadata && file.blobScope === "workspace") {
+        const mime = (meta.mimeType ?? file.mimeType ?? "").toLowerCase();
         const proxyTarget = classifyPreviewProxyTarget({
           mimeType: mime,
           sizeBytes: file.sizeBytes,
@@ -369,34 +395,41 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
           height: meta.height,
         });
         const proxySettled =
-          !proxyTarget || previewProxy?.status === 'ready' || previewProxy?.status === 'failed';
-        const isVideo = meta.modality === 'video' || mime.startsWith('video/');
-        const isImage = meta.modality === 'image' || mime.startsWith('image/');
+          !proxyTarget || previewProxy?.status === "ready" || previewProxy?.status === "failed";
+        const isVideo = meta.modality === "video" || mime.startsWith("video/");
+        const isImage = meta.modality === "image" || mime.startsWith("image/");
         if (isVideo || (isImage && proxyTarget)) {
-          optimizationStatus = proxySettled ? 'ready' : 'optimizing';
-        } else if (meta.modality === 'audio' || mime.startsWith('audio/')) {
+          optimizationStatus = proxySettled ? "ready" : "optimizing";
+        } else if (meta.modality === "audio" || mime.startsWith("audio/")) {
           const waveformSettled =
-            (typeof meta.waveformPeaksKey === 'string' && meta.waveformPeaksKey.length > 0) ||
+            (typeof meta.waveformPeaksKey === "string" && meta.waveformPeaksKey.length > 0) ||
             meta.waveformFailed === true;
-          optimizationStatus = waveformSettled && proxySettled ? 'ready' : 'optimizing';
+          optimizationStatus = waveformSettled && proxySettled ? "ready" : "optimizing";
         }
       }
       const entry: (typeof assetMetadata)[string] = {
-        ...(binaryInput && { version: formatFileVersion(file.blobScope, file.sha256), mimeType: file.mimeType }),
-        ...(typeof meta.durationSec === 'number' && Number.isFinite(meta.durationSec)
+        ...(binaryInput && {
+          version: formatFileVersion(file.blobScope, file.sha256),
+          mimeType: file.mimeType,
+        }),
+        ...(typeof meta.durationSec === "number" && Number.isFinite(meta.durationSec)
           ? { duration: meta.durationSec }
           : {}),
-        ...(typeof meta.width === 'number' && Number.isFinite(meta.width) ? { width: meta.width } : {}),
-        ...(typeof meta.height === 'number' && Number.isFinite(meta.height) ? { height: meta.height } : {}),
-        ...(typeof meta.hasAudio === 'boolean' ? { hasAudio: meta.hasAudio } : {}),
-        ...(typeof meta.hasVideo === 'boolean' ? { hasVideo: meta.hasVideo } : {}),
-        ...(previewProxy?.status === 'ready' || previewProxy?.status === 'failed'
+        ...(typeof meta.width === "number" && Number.isFinite(meta.width)
+          ? { width: meta.width }
+          : {}),
+        ...(typeof meta.height === "number" && Number.isFinite(meta.height)
+          ? { height: meta.height }
+          : {}),
+        ...(typeof meta.hasAudio === "boolean" ? { hasAudio: meta.hasAudio } : {}),
+        ...(typeof meta.hasVideo === "boolean" ? { hasVideo: meta.hasVideo } : {}),
+        ...(previewProxy?.status === "ready" || previewProxy?.status === "failed"
           ? { proxyStatus: previewProxy.status }
           : {}),
-        ...(meta.sprite?.status === 'ready' || meta.sprite?.status === 'failed'
+        ...(meta.sprite?.status === "ready" || meta.sprite?.status === "failed"
           ? { spriteStatus: meta.sprite.status }
           : {}),
-        ...(typeof meta.waveformPeaksKey === 'string' && meta.waveformPeaksKey.length > 0
+        ...(typeof meta.waveformPeaksKey === "string" && meta.waveformPeaksKey.length > 0
           ? { waveformReady: true }
           : {}),
         ...(meta.thumbnailReady === true ? { thumbnailReady: true } : {}),
@@ -415,8 +448,8 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
       filename: string;
       targetPath?: string;
       bytes?: number;
-      source: 'mcp_upload' | 'mcp_url' | 'web_upload';
-      state: 'waiting_upload' | 'processing';
+      source: "mcp_upload" | "mcp_url" | "web_upload";
+      state: "waiting_upload" | "processing";
       stage?: string;
       progress?: number;
       expiresAt?: string;
@@ -433,7 +466,7 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
             and(
               eq(uploadTickets.workspaceId, auth.workspaceId),
               eq(uploadTickets.targetProjectId, projectId),
-              inArray(uploadTickets.state, ['issued', 'uploaded', 'processing']),
+              inArray(uploadTickets.state, ["issued", "uploaded", "processing"]),
               gt(uploadTickets.expiresAt, now),
             ),
           )
@@ -446,8 +479,8 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
             and(
               eq(jobs.workspaceId, auth.workspaceId),
               eq(jobs.projectId, projectId),
-              eq(jobs.kind, 'media_ingest'),
-              inArray(jobs.state, ['queued', 'running']),
+              eq(jobs.kind, "media_ingest"),
+              inArray(jobs.state, ["queued", "running"]),
               gt(jobs.updatedAt, freshIngestCutoff),
             ),
           )
@@ -458,7 +491,7 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
       const jobsByUploadId = new Map<string, (typeof activeJobs)[number]>();
       for (const job of activeJobs) {
         const payload = (job.inputPayload ?? {}) as Record<string, unknown>;
-        if (typeof payload.uploadId === 'string') {
+        if (typeof payload.uploadId === "string") {
           jobsByUploadId.set(payload.uploadId, job);
         }
       }
@@ -466,10 +499,11 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
       for (const ticket of activeTickets) {
         const linkedJob = jobsByUploadId.get(ticket.id);
         if (linkedJob) seenJobIds.add(linkedJob.id);
-        const isProcessing = ticket.state === 'processing' || ticket.state === 'uploaded' || Boolean(linkedJob);
+        const isProcessing =
+          ticket.state === "processing" || ticket.state === "uploaded" || Boolean(linkedJob);
         const ticketResult = (ticket.resultPayload ?? {}) as Record<string, unknown>;
-        const source: 'mcp_upload' | 'mcp_url' | 'web_upload' =
-          ticketResult.source === 'mcp_upload' ? 'mcp_upload' : 'web_upload';
+        const source: "mcp_upload" | "mcp_url" | "web_upload" =
+          ticketResult.source === "mcp_upload" ? "mcp_upload" : "web_upload";
         pendingImports.push({
           id: linkedJob?.id ?? ticket.id,
           ticketId: ticket.id,
@@ -478,7 +512,7 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
           ...(ticket.targetPath ? { targetPath: ticket.targetPath } : {}),
           bytes: Number(ticket.maxBytes),
           source,
-          state: isProcessing ? 'processing' : 'waiting_upload',
+          state: isProcessing ? "processing" : "waiting_upload",
           ...(linkedJob?.stage ? { stage: linkedJob.stage } : {}),
           ...(linkedJob ? { progress: Number(linkedJob.progress ?? 0) } : {}),
           expiresAt: ticket.expiresAt.toISOString(),
@@ -488,27 +522,34 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
       for (const job of activeJobs) {
         if (seenJobIds.has(job.id)) continue;
         const payload = (job.inputPayload ?? {}) as Record<string, unknown>;
-        const kind = typeof payload.kind === 'string' ? payload.kind : typeof payload.operation === 'string' ? payload.operation : '';
+        const kind =
+          typeof payload.kind === "string"
+            ? payload.kind
+            : typeof payload.operation === "string"
+              ? payload.operation
+              : "";
         const explicitSource = payload.source;
-        const source: 'mcp_upload' | 'mcp_url' | 'web_upload' =
-          explicitSource === 'mcp_upload' || explicitSource === 'mcp_url' || explicitSource === 'web_upload'
+        const source: "mcp_upload" | "mcp_url" | "web_upload" =
+          explicitSource === "mcp_upload" ||
+          explicitSource === "mcp_url" ||
+          explicitSource === "web_upload"
             ? explicitSource
-            : kind === 'url' || kind === 'url_fetch'
-              ? 'mcp_url'
-              : kind === 'upload_commit'
-                ? 'web_upload'
-                : 'mcp_upload';
+            : kind === "url" || kind === "url_fetch"
+              ? "mcp_url"
+              : kind === "upload_commit"
+                ? "web_upload"
+                : "mcp_upload";
         const filename =
-          (typeof payload.name === 'string' && payload.name) ||
-          (typeof payload.targetPath === 'string' && payload.targetPath.split('/').pop()) ||
-          'Importing media';
+          (typeof payload.name === "string" && payload.name) ||
+          (typeof payload.targetPath === "string" && payload.targetPath.split("/").pop()) ||
+          "Importing media";
         pendingImports.push({
           id: job.id,
           jobId: job.id,
           filename,
-          ...(typeof payload.targetPath === 'string' ? { targetPath: payload.targetPath } : {}),
+          ...(typeof payload.targetPath === "string" ? { targetPath: payload.targetPath } : {}),
           source,
-          state: 'processing',
+          state: "processing",
           ...(job.stage ? { stage: job.stage } : {}),
           progress: Number(job.progress ?? 0),
           updatedAt: job.updatedAt.getTime(),
@@ -524,7 +565,7 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
       title: detail.title,
       dir: `/virtual/${detail.id}`,
       revision,
-      ...(editor ? { entryVersion: virtual.getFileVersion('index.html') } : {}),
+      ...(editor ? { entryVersion: virtual.getFileVersion("index.html") } : {}),
       compositionRevisions,
       versionId: detail.currentVersionId,
       versionNumber: detail.currentVersionNumber,
@@ -534,14 +575,22 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
       ...assetDetails,
       assetMetadata,
       pendingImports,
-      ...(info ? { width: info.width, height: info.height, fps: info.fps, duration: info.duration, resolution: info.resolution } : {}),
+      ...(info
+        ? {
+            width: info.width,
+            height: info.height,
+            fps: info.fps,
+            duration: info.duration,
+            resolution: info.resolution,
+          }
+        : {}),
     });
   });
 
   // GET /api/projects/:id/signature — Canonical project signature / revision for polling & preview invalidation.
-  app.get('/api/projects/:id/signature', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const projectId = c.req.param('id');
+  app.get("/api/projects/:id/signature", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const projectId = c.req.param("id");
     const detail = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
     const fileList = await deps.files.listFiles(auth, projectId, { allowTrashed: true });
     return c.json({
@@ -554,9 +603,9 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
   });
 
   // GET /api/projects/:id/files — Detailed file listing with strong ETags & types.
-  app.get('/api/projects/:id/files', async (c) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const projectId = c.req.param('id');
+  app.get("/api/projects/:id/files", async (c) => {
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const projectId = c.req.param("id");
     const detail = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
     const fileList = await deps.files.listFiles(auth, projectId, { allowTrashed: true });
     const compositions = listVirtualCompositions(fileList);

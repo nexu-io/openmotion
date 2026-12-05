@@ -33,7 +33,16 @@ try {
     DSH_HOME: config.dshHome,
   };
   await buildPlugin(config.plugin);
-  const { stdout } = await promisify(execFile)(process.execPath, [path.join(directory, "node_modules/@deepseek-ai/dsh/lib/bin.js"), "--profile", "web", "--dump-config"], { env, cwd: directory });
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      path.join(directory, "node_modules/@deepseek-ai/dsh/lib/bin.js"),
+      "--profile",
+      "web",
+      "--dump-config",
+    ],
+    { env, cwd: directory },
+  );
   await writeFile(
     config.patch,
     integrationPatch(config, process.execPath, env, await profileModules(stdout)),

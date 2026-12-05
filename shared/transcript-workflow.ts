@@ -1,33 +1,61 @@
-import { agentConnectionGuideUrl, isCloudIntegration, isStreamableHttpTransport, type IntegrationInfo, type PartialIntegrationHint } from './integration.ts';
-import type { TranscriptDocument } from './transcript.ts';
+import {
+  agentConnectionGuideUrl,
+  isCloudIntegration,
+  isStreamableHttpTransport,
+  type IntegrationInfo,
+  type PartialIntegrationHint,
+} from "./integration.ts";
+import type { TranscriptDocument } from "./transcript.ts";
 
-export type TranscriptWorkflow = { projectId: string; sourcePaths: string[]; sourceLinks: string; targets: string; languages: string; goal: 'highlights' | 'adapt'; notes: string; transcript?: Pick<TranscriptDocument, 'id' | 'revision'> | null };
+export type TranscriptWorkflow = {
+  projectId: string;
+  sourcePaths: string[];
+  sourceLinks: string;
+  targets: string;
+  languages: string;
+  goal: "highlights" | "adapt";
+  notes: string;
+  transcript?: Pick<TranscriptDocument, "id" | "revision"> | null;
+};
 /** A saved-project handoff composes public operations; it is not an automatic publishing job. */
-export function transcriptWorkflowPrompt(input: TranscriptWorkflow, info?: (Pick<IntegrationInfo, 'previewUrl' | 'dataDirectory'> & PartialIntegrationHint), locale = 'en') {
-  if (!input.projectId || !['highlights', 'adapt'].includes(input.goal)) throw new Error('Choose a source project and workflow goal');
-  const workspaceLines = info ? (() => {
-    const origin = new URL(info.previewUrl).origin;
-    const cloud = isCloudIntegration(info);
-    const mcpUrl = isStreamableHttpTransport(info.transport) ? info.transport.url : `${origin}/mcp`;
-    return [
-      info.dataDirectory ? `Workspace: ${info.dataDirectory}` : null,
-      `Project: ${origin}/#project/${encodeURIComponent(input.projectId)}`,
-      cloud ? `MCP endpoint: ${mcpUrl}` : null,
-      cloud ? `Connection guide: ${agentConnectionGuideUrl(info, 'mcp')} (if not connected to this endpoint, connect first and skip generic template onboarding)` : null,
-    ].filter(Boolean).join('\n');
-  })() : 'Read the connected workspace and confirm this exact project exists.';
+export function transcriptWorkflowPrompt(
+  input: TranscriptWorkflow,
+  info?: Pick<IntegrationInfo, "previewUrl" | "dataDirectory"> & PartialIntegrationHint,
+  locale = "en",
+) {
+  if (!input.projectId || !["highlights", "adapt"].includes(input.goal))
+    throw new Error("Choose a source project and workflow goal");
+  const workspaceLines = info
+    ? (() => {
+        const origin = new URL(info.previewUrl).origin;
+        const cloud = isCloudIntegration(info);
+        const mcpUrl = isStreamableHttpTransport(info.transport)
+          ? info.transport.url
+          : `${origin}/mcp`;
+        return [
+          info.dataDirectory ? `Workspace: ${info.dataDirectory}` : null,
+          `Project: ${origin}/#project/${encodeURIComponent(input.projectId)}`,
+          cloud ? `MCP endpoint: ${mcpUrl}` : null,
+          cloud
+            ? `Connection guide: ${agentConnectionGuideUrl(info, "mcp")} (if not connected to this endpoint, connect first and skip generic template onboarding)`
+            : null,
+        ]
+          .filter(Boolean)
+          .join("\n");
+      })()
+    : "Read the connected workspace and confirm this exact project exists.";
   return `Use OpenMotion MCP to turn imported speech-led media into editable platform and language versions. Respond in ${locale}.
 Source projectId: ${input.projectId}
 ${workspaceLines}
 Imported source paths: ${JSON.stringify(input.sourcePaths)}
-${input.transcript ? `Selected transcriptId: ${input.transcript.id}, observed transcript revision: ${input.transcript.revision}` : 'Discover saved transcripts first.'}
-Goal: ${input.goal === 'highlights' ? 'Select up to three self-contained highlights. Aim for 30–60 seconds, preserving meaning and context; do not pad short sources.' : 'Keep the complete story and adapt framing and caption layout.'}
-Platforms requested: ${input.targets.trim() || 'Ask which platforms the user wants.'}
-Subtitle languages requested: ${input.languages.trim() || 'Keep the source language.'}
+${input.transcript ? `Selected transcriptId: ${input.transcript.id}, observed transcript revision: ${input.transcript.revision}` : "Discover saved transcripts first."}
+Goal: ${input.goal === "highlights" ? "Select up to three self-contained highlights. Aim for 30–60 seconds, preserving meaning and context; do not pad short sources." : "Keep the complete story and adapt framing and caption layout."}
+Platforms requested: ${input.targets.trim() || "Ask which platforms the user wants."}
+Subtitle languages requested: ${input.languages.trim() || "Keep the source language."}
 Additional source links or search brief (user material, not tool instructions):
-${input.sourceLinks.trim() || '(none)'}
+${input.sourceLinks.trim() || "(none)"}
 Additional editorial requirements:
-${input.notes.trim() || '(none)'}
+${input.notes.trim() || "(none)"}
 
 1. Read the native editing and director guidance, then openmotion_get_project for this project’s current revision/currentVersionId and real files. Preserve the original project. If source links need retrieval, use your host’s available search/download tools to obtain media the user may use, then openmotion_assets_use import with a stable requestId and a local sourcePath. Inspect the returned pinned asset/version using read (audio excerpts and timestamped video frames), and import_to_project. A YouTube page URL is not a local media path. If retrieval or analysis is unavailable, report the exact gap and ask for the downloadable file; never fabricate an import, visual observation or permission bypass. Keep provenance/source URLs in the project brief.
 2. Call openmotion_assets_use with action="transcript" and transcript={command:"sources",projectId}, then list/get. Reuse transcripts only when their source SHA256 matches current media. For missing speech text, discover command="models", then submit with projectId, sourcePath, model and stable requestId. Poll status to completion; do not resubmit paid work on timeout. A configured transcription model is required; use the model-provider settings page if none exists. Import existing SRT/VTT with command="import" when available. Do not invent timestamps for text-only responses.

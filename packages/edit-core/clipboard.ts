@@ -1,16 +1,20 @@
-import { buildTimelineAssetId } from '@hyperframes/core/timeline-asset-id';
-import { parseHTMLContent } from '@hyperframes/core/compiler/html-document';
+import { buildTimelineAssetId } from "@hyperframes/core/timeline-asset-id";
+import { parseHTMLContent } from "@hyperframes/core/compiler/html-document";
 import {
   EXCLUDED_TAGS,
   ensureHfIds,
   mintHfId,
   walkCompositionDescendants,
-} from '@hyperframes/parsers/hf-ids';
-import { deduplicateIds, insertAsSibling, type TimelineClipboardClip } from './clipboard-payload.ts';
-import { carryLook, renamedIds } from './clipboard-look.ts';
-import { timedTextPaste, openPastedTextTrack, type PlacementPeer } from './text-paste.ts';
-import { collectHtmlIds, insertTimelineAssetIntoSource } from './asset-placement.ts';
-import { timelineSpansOverlap } from './time-bounds.ts';
+} from "@hyperframes/parsers/hf-ids";
+import {
+  deduplicateIds,
+  insertAsSibling,
+  type TimelineClipboardClip,
+} from "./clipboard-payload.ts";
+import { carryLook, renamedIds } from "./clipboard-look.ts";
+import { timedTextPaste, openPastedTextTrack, type PlacementPeer } from "./text-paste.ts";
+import { collectHtmlIds, insertTimelineAssetIntoSource } from "./asset-placement.ts";
+import { timelineSpansOverlap } from "./time-bounds.ts";
 export interface PlacedClip {
   track: number;
   start: number;
@@ -19,7 +23,8 @@ export interface PlacedClip {
 
 function tracksOverlap(a: PlacedClip, b: PlacedClip): boolean {
   return (
-    a.track === b.track && timelineSpansOverlap(a.start, a.start + a.duration, b.start, b.start + b.duration)
+    a.track === b.track &&
+    timelineSpansOverlap(a.start, a.start + a.duration, b.start, b.start + b.duration)
   );
 }
 
@@ -36,18 +41,18 @@ export function resolveFreeTrack(preferred: PlacedClip, taken: readonly PlacedCl
  *  DOMParser, not a regex, so a `>` inside an attribute value can't defeat it. */
 function remintHfIds(html: string, parser: typeof parseHTMLContent, taken: Set<string>): string {
   const root = parser(html).body.firstElementChild;
-  if (!root || ['title', 'meta', 'base', 'link', 'style'].includes(root.localName)) {
+  if (!root || ["title", "meta", "base", "link", "style"].includes(root.localName)) {
     // A tag the HTML parser hoists out of <body> (title/meta/style/base/link)
     // never reaches the walk above — fall back to a direct strip so
     // data-hf-id still can't survive, even though no real clip root is one
     // of these tags today.
-    return html.replace(/\sdata-hf-id=("[^"]*"|'[^']*')/g, '');
+    return html.replace(/\sdata-hf-id=("[^"]*"|'[^']*')/g, "");
   }
   const elements = [root];
   walkCompositionDescendants(root, (el) => elements.push(el));
   for (const el of elements) {
-    if (EXCLUDED_TAGS.has(el.tagName.toLowerCase())) el.removeAttribute('data-hf-id');
-    else el.setAttribute('data-hf-id', mintHfId(el, taken));
+    if (EXCLUDED_TAGS.has(el.tagName.toLowerCase())) el.removeAttribute("data-hf-id");
+    else el.setAttribute("data-hf-id", mintHfId(el, taken));
   }
   return root.outerHTML;
 }
@@ -75,7 +80,7 @@ export function pasteElementHtml(
   const deduped = deduplicateIds(reminted, collectHtmlIds(content));
   const opened = openPastedTextTrack(content, deduped, liveElements);
   const pastedRoot = parseHTMLContent(deduped).body.firstElementChild;
-  const hfId = pastedRoot?.getAttribute('data-hf-id');
+  const hfId = pastedRoot?.getAttribute("data-hf-id");
   if (hfId) onInserted?.(hfId);
   const result = insertAsSibling(
     opened.source,
@@ -114,26 +119,29 @@ export function pasteTimelineClips(
     const deduped = deduplicateIds(reminted, existingIds);
     existingIds = existingIds.concat(collectHtmlIds(deduped));
     const newStart = anchorTime + (clip.start - groupMinStart);
-    const newTrack = resolveFreeTrack({ track: clip.track, start: newStart, duration: clip.duration }, taken);
+    const newTrack = resolveFreeTrack(
+      { track: clip.track, start: newStart, duration: clip.duration },
+      taken,
+    );
     taken.push({ track: newTrack, start: newStart, duration: clip.duration });
     requiredEnd = Math.max(requiredEnd, newStart + clip.duration);
 
     // DOM-only root text may have no authored window yet. Materialize all
     // three attributes instead of replacing only attributes that already exist.
     const copy = domParser(deduped).body.firstElementChild;
-    if (!copy || copy.localName === 'title' || EXCLUDED_TAGS.has(copy.localName)) {
-      throw new Error('Cannot paste this item as a timeline clip.');
+    if (!copy || copy.localName === "title" || EXCLUDED_TAGS.has(copy.localName)) {
+      throw new Error("Cannot paste this item as a timeline clip.");
     }
     // A split keeps the left half's original identity, which may be only an hf-id.
     // Studio selects the inserted row by DOM id across timeline/preview refreshes.
     if (!copy.id) {
-      copy.id = buildTimelineAssetId(copy.getAttribute('data-hf-id') || 'clip', existingIds);
+      copy.id = buildTimelineAssetId(copy.getAttribute("data-hf-id") || "clip", existingIds);
       existingIds.push(copy.id);
     }
-    copy.classList.add('clip');
-    copy.setAttribute('data-start', String(Math.round(newStart * 1000) / 1000));
-    copy.setAttribute('data-duration', String(Math.round(clip.duration * 1000) / 1000));
-    copy.setAttribute('data-track-index', String(newTrack));
+    copy.classList.add("clip");
+    copy.setAttribute("data-start", String(Math.round(newStart * 1000) / 1000));
+    copy.setAttribute("data-duration", String(Math.round(clip.duration * 1000) / 1000));
+    copy.setAttribute("data-track-index", String(newTrack));
     const opened =
       clips.length === 1
         ? openPastedTextTrack(result, copy.outerHTML, liveElements)
@@ -142,7 +150,7 @@ export function pasteTimelineClips(
     const withPatched = opened.html;
     result = insertTimelineAssetIntoSource(result, withPatched);
     if (fromThisFile) {
-      const rawStart = domParser(reminted).body.firstElementChild?.getAttribute('data-start');
+      const rawStart = domParser(reminted).body.firstElementChild?.getAttribute("data-start");
       const authored = rawStart == null ? NaN : Number(rawStart);
       const authoredStart = Number.isFinite(authored) ? authored : clip.start;
       result = carryLook(result, renamedIds(reminted, deduped), newStart - authoredStart);
@@ -158,12 +166,18 @@ export function savedClipboardPeers(source: string): PlacementPeer[] {
   const document = parseHTMLContent(source);
   const peers: PlacementPeer[] = [];
   walkCompositionDescendants(document, (node) => {
-    if (!node.hasAttribute('data-start') || !node.parentElement?.closest('[data-composition-id]')) return;
-    const start = Number(node.getAttribute('data-start')),
-      duration = Number(node.getAttribute('data-duration'));
-    const track = Number(node.getAttribute('data-track-index'));
+    if (!node.hasAttribute("data-start") || !node.parentElement?.closest("[data-composition-id]"))
+      return;
+    const start = Number(node.getAttribute("data-start")),
+      duration = Number(node.getAttribute("data-duration"));
+    const track = Number(node.getAttribute("data-track-index"));
     if (Number.isFinite(start) && duration > 0 && Number.isFinite(track)) {
-      peers.push({ track, start, duration, zIndex: Number((node as HTMLElement).style.zIndex) || 0 });
+      peers.push({
+        track,
+        start,
+        duration,
+        zIndex: Number((node as HTMLElement).style.zIndex) || 0,
+      });
     }
   });
   return peers;

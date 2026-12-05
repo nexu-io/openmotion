@@ -7,24 +7,143 @@ export type { Icon, IconProps } from "@phosphor-icons/react";
  * Legacy weight props remain compatible; only explicit fill selects a filled variant.
  * Paths are bundled locally, so the editor needs no icon CDN or network request.
  */
-const filledVariants = new Set(["add-fill", "alert-fill", "align-item-left-fill", "anticlockwise-fill", "apps-2-fill", "arrow-down-s-fill", "arrow-go-back-fill", "arrow-go-forward-fill", "arrow-left-fill", "arrow-right-fill", "arrow-right-s-fill", "arrow-right-up-fill", "arrow-up-fill", "bar-chart-fill", "book-open-fill", "braces-fill", "camera-fill", "camera-lens-fill", "chat-1-fill", "check-fill", "checkbox-blank-fill", "checkbox-circle-fill", "clapperboard-fill", "clipboard-fill", "clockwise-fill", "close-fill", "closed-captioning-fill", "code-s-slash-fill", "computer-fill", "cursor-fill", "delete-bin-fill", "download-2-fill", "drag-move-2-fill", "dropper-fill", "edit-fill", "equalizer-fill", "expand-horizontal-fill", "external-link-fill", "eye-fill", "eye-off-fill", "file-add-fill", "file-code-fill", "file-copy-fill", "file-fill", "file-image-fill", "file-text-fill", "file-video-fill", "film-fill", "flashlight-fill", "folder-add-fill", "folder-fill", "folder-open-fill", "fullscreen-exit-fill", "fullscreen-fill", "global-fill", "grid-fill", "history-fill", "home-4-fill", "home-fill", "image-fill", "information-fill", "layout-2-fill", "layout-column-fill", "loader-4-fill", "markdown-fill", "menu-fill", "moon-fill", "more-fill", "music-2-fill", "palette-fill", "pause-fill", "pen-nib-fill", "play-fill", "plug-fill", "puzzle-fill", "question-fill", "refresh-fill", "repeat-fill", "robot-fill", "route-fill", "ruler-fill", "save-fill", "scissors-cut-fill", "scissors-fill", "search-fill", "settings-3-fill", "shield-check-fill", "side-bar-fill", "skip-left-fill", "skip-right-fill", "slideshow-fill", "sparkling-fill", "stack-fill", "subtract-fill", "sun-fill", "terminal-box-fill", "time-fill", "upload-2-fill", "voiceprint-fill", "volume-down-fill", "volume-mute-fill", "volume-up-fill", "zoom-in-fill", "zoom-out-fill"]);
-export const RemixIcon = forwardRef<SVGSVGElement, IconProps & { name: string }>(
-  function RemixIcon({ name, size = 16, weight, alt, mirrored, children, style, ...props }, ref) {
-    const filled = name.replace(/-line$/, "-fill");
-    const variant = weight === "fill" && filledVariants.has(filled) ? filled : name;
-    return <svg ref={ref} width={size} height={size} viewBox="0 0 24 24"
-      aria-hidden={alt ? undefined : true} aria-label={alt} {...props}
-      fill="currentColor" stroke="none" data-remix-icon={variant}
-      style={mirrored ? { ...style, transform: `${style?.transform ?? ""} scaleX(-1)` } : style}>
+const filledVariants = new Set([
+  "add-fill",
+  "alert-fill",
+  "align-item-left-fill",
+  "anticlockwise-fill",
+  "apps-2-fill",
+  "arrow-down-s-fill",
+  "arrow-go-back-fill",
+  "arrow-go-forward-fill",
+  "arrow-left-fill",
+  "arrow-right-fill",
+  "arrow-right-s-fill",
+  "arrow-right-up-fill",
+  "arrow-up-fill",
+  "bar-chart-fill",
+  "book-open-fill",
+  "braces-fill",
+  "camera-fill",
+  "camera-lens-fill",
+  "chat-1-fill",
+  "check-fill",
+  "checkbox-blank-fill",
+  "checkbox-circle-fill",
+  "clapperboard-fill",
+  "clipboard-fill",
+  "clockwise-fill",
+  "close-fill",
+  "closed-captioning-fill",
+  "code-s-slash-fill",
+  "computer-fill",
+  "cursor-fill",
+  "delete-bin-fill",
+  "download-2-fill",
+  "drag-move-2-fill",
+  "dropper-fill",
+  "edit-fill",
+  "equalizer-fill",
+  "expand-horizontal-fill",
+  "external-link-fill",
+  "eye-fill",
+  "eye-off-fill",
+  "file-add-fill",
+  "file-code-fill",
+  "file-copy-fill",
+  "file-fill",
+  "file-image-fill",
+  "file-text-fill",
+  "file-video-fill",
+  "film-fill",
+  "flashlight-fill",
+  "folder-add-fill",
+  "folder-fill",
+  "folder-open-fill",
+  "fullscreen-exit-fill",
+  "fullscreen-fill",
+  "global-fill",
+  "grid-fill",
+  "history-fill",
+  "home-4-fill",
+  "home-fill",
+  "image-fill",
+  "information-fill",
+  "layout-2-fill",
+  "layout-column-fill",
+  "loader-4-fill",
+  "markdown-fill",
+  "menu-fill",
+  "moon-fill",
+  "more-fill",
+  "music-2-fill",
+  "palette-fill",
+  "pause-fill",
+  "pen-nib-fill",
+  "play-fill",
+  "plug-fill",
+  "puzzle-fill",
+  "question-fill",
+  "refresh-fill",
+  "repeat-fill",
+  "robot-fill",
+  "route-fill",
+  "ruler-fill",
+  "save-fill",
+  "scissors-cut-fill",
+  "scissors-fill",
+  "search-fill",
+  "settings-3-fill",
+  "shield-check-fill",
+  "side-bar-fill",
+  "skip-left-fill",
+  "skip-right-fill",
+  "slideshow-fill",
+  "sparkling-fill",
+  "stack-fill",
+  "subtract-fill",
+  "sun-fill",
+  "terminal-box-fill",
+  "time-fill",
+  "upload-2-fill",
+  "voiceprint-fill",
+  "volume-down-fill",
+  "volume-mute-fill",
+  "volume-up-fill",
+  "zoom-in-fill",
+  "zoom-out-fill",
+]);
+export const RemixIcon = forwardRef<SVGSVGElement, IconProps & { name: string }>(function RemixIcon(
+  { name, size = 16, weight, alt, mirrored, children, style, ...props },
+  ref,
+) {
+  const filled = name.replace(/-line$/, "-fill");
+  const variant = weight === "fill" && filledVariants.has(filled) ? filled : name;
+  return (
+    <svg
+      ref={ref}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden={alt ? undefined : true}
+      aria-label={alt}
+      {...props}
+      fill="currentColor"
+      stroke="none"
+      data-remix-icon={variant}
+      style={mirrored ? { ...style, transform: `${style?.transform ?? ""} scaleX(-1)` } : style}
+    >
       {alt && <title>{alt}</title>}
       <IconGlyph id={`ri-${variant}`} />
       {children}
-    </svg>;
-  },
-);
+    </svg>
+  );
+});
 
 function icon(name: string): Icon {
-  const Component = forwardRef<SVGSVGElement, IconProps>((props, ref) => <RemixIcon {...props} name={name} ref={ref} />);
+  const Component = forwardRef<SVGSVGElement, IconProps>((props, ref) => (
+    <RemixIcon {...props} name={name} ref={ref} />
+  ));
   Component.displayName = `RemixIcon(${name})`;
   return Component;
 }

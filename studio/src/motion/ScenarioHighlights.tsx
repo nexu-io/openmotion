@@ -1,11 +1,11 @@
-import { Button } from 'open-design-ui/button';
-import { scenarioDefinitions, type ScenarioId } from '../../../shared/scenarios';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { ScenarioCard } from '../scenario/ScenarioCard';
-import { HorizontalRail } from './HorizontalRail';
-import { reportCreativeClick } from './exploreTracking';
-import './scenarioNavigation.css';
+import { Button } from "open-design-ui/button";
+import { scenarioDefinitions, type ScenarioId } from "../../../shared/scenarios";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { ScenarioCard } from "../scenario/ScenarioCard";
+import { HorizontalRail } from "./HorizontalRail";
+import { reportCreativeClick } from "./exploreTracking";
+import "./scenarioNavigation.css";
 
 export function ScenarioHighlights({
   onStartScenario,
@@ -19,9 +19,9 @@ export function ScenarioHighlights({
     <section className="om-scenario-highlights" aria-labelledby="explore-workflows">
       <header className="om-discovery-heading">
         <div>
-          <h2 id="explore-workflows">{t('Workflows')}</h2>
+          <h2 id="explore-workflows">{t("Workflows")}</h2>
           <p className="om-muted">
-            {t('Pick a goal and go from idea to finished visuals, pages, videos, and posts.')}
+            {t("Pick a goal and go from idea to finished visuals, pages, videos, and posts.")}
           </p>
         </div>
         <Button
@@ -29,11 +29,13 @@ export function ScenarioHighlights({
           variant="ghost"
           className="om-button h-auto"
           onClick={() => {
-            reportCreativeClick('explore', 'explore_featured', 'open_studio', { navTarget: 'workflows' });
+            reportCreativeClick("explore", "explore_featured", "open_studio", {
+              navTarget: "workflows",
+            });
             onOpenHub();
           }}
         >
-          {t('All workflows')}
+          {t("All workflows")}
           <RemixIcon name="arrow-right-line" size={16} />
         </Button>
       </header>
@@ -42,14 +44,14 @@ export function ScenarioHighlights({
         className="om-scenario-highlights-rail"
         viewportClassName="om-scenario-highlights-viewport"
       >
-        {scenarioDefinitions.map(scenario => (
+        {scenarioDefinitions.map((scenario) => (
           <ScenarioCard
             key={scenario.id}
             scenario={scenario}
             variant="card"
             onStart={() => {
-              reportCreativeClick('explore', 'explore_featured', 'select_scene', {
-                navTarget: 'workflows',
+              reportCreativeClick("explore", "explore_featured", "select_scene", {
+                navTarget: "workflows",
                 studio: scenario.id,
               });
               onStartScenario(scenario.id);

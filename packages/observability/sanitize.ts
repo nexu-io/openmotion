@@ -1,46 +1,46 @@
-const REDACTED = '[redacted]';
+const REDACTED = "[redacted]";
 
 const PREVIEW_CREDENTIAL = /(?:om_pt_[\w-]+\.[\w-]+|om_pl_[\w-]{43})/g;
 
 const SENSITIVE_QUERY_KEYS = new Set([
-  'preview_token',
-  'pt',
-  'token',
-  'access_token',
-  'id_token',
-  'refresh_token',
-  'code',
-  'state',
-  'session',
-  'session_id',
-  'tracking_context',
-  'signature',
-  'sig',
-  'x-amz-signature',
-  'x-amz-credential',
-  'x-amz-security-token',
-  'x-amz-date',
-  'x-amz-signedheaders',
-  'x-amz-algorithm',
-  'x-amz-expires',
-  'api_key',
-  'apikey',
-  'key',
-  'secret',
-  'password',
-  'passwd',
-  'auth',
-  'authorization',
+  "preview_token",
+  "pt",
+  "token",
+  "access_token",
+  "id_token",
+  "refresh_token",
+  "code",
+  "state",
+  "session",
+  "session_id",
+  "tracking_context",
+  "signature",
+  "sig",
+  "x-amz-signature",
+  "x-amz-credential",
+  "x-amz-security-token",
+  "x-amz-date",
+  "x-amz-signedheaders",
+  "x-amz-algorithm",
+  "x-amz-expires",
+  "api_key",
+  "apikey",
+  "key",
+  "secret",
+  "password",
+  "passwd",
+  "auth",
+  "authorization",
 ]);
 
 const SENSITIVE_HEADER_KEYS = new Set([
-  'authorization',
-  'proxy-authorization',
-  'cookie',
-  'set-cookie',
-  'x-api-key',
-  'x-auth-token',
-  'x-session-token',
+  "authorization",
+  "proxy-authorization",
+  "cookie",
+  "set-cookie",
+  "x-api-key",
+  "x-auth-token",
+  "x-session-token",
 ]);
 
 const SENSITIVE_OBJECT_KEY_PATTERN =
@@ -125,11 +125,11 @@ function isSensitiveQueryKey(key: string): boolean {
 export function sanitizeUrl(rawUrl: string): string {
   if (!rawUrl) return rawUrl;
   const trimmed = rawUrl.trim().replace(PREVIEW_CREDENTIAL, REDACTED);
-  const isRelative = trimmed.startsWith('/');
+  const isRelative = trimmed.startsWith("/");
   try {
-    const parsed = new URL(trimmed, isRelative ? 'https://openmotion.invalid' : undefined);
-    parsed.username = '';
-    parsed.password = '';
+    const parsed = new URL(trimmed, isRelative ? "https://openmotion.invalid" : undefined);
+    parsed.username = "";
+    parsed.password = "";
     if (parsed.search) {
       const nextParams = new URLSearchParams();
       for (const [key, value] of parsed.searchParams.entries()) {
@@ -155,19 +155,25 @@ export function sanitizeUrl(rawUrl: string): string {
 export function sanitizeText(value: string): string {
   let text = String(value).replace(PREVIEW_CREDENTIAL, REDACTED);
   text = text
-    .replace(/-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\r\n]*PRIVATE KEY-----|$)/g, '[redacted private key]')
-    .replace(/((?:set-cookie|cookie|authorization|proxy-authorization)\s*:\s*)[^\r\n]+/gi, `$1${REDACTED}`)
-    .replace(/\b(?:Bearer|Basic)\s+[^\s"',;}]+/gi, '[redacted authorization]')
+    .replace(
+      /-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\r\n]*PRIVATE KEY-----|$)/g,
+      "[redacted private key]",
+    )
+    .replace(
+      /((?:set-cookie|cookie|authorization|proxy-authorization)\s*:\s*)[^\r\n]+/gi,
+      `$1${REDACTED}`,
+    )
+    .replace(/\b(?:Bearer|Basic)\s+[^\s"',;}]+/gi, "[redacted authorization]")
     .replace(
       /([\w-]*(?:token|secret|password|passwd|authorization|cookie|api.?key)[\w-]*["']?\s*[:=]\s*)("(?:\\.|[^"\\])*"|'[^']*'|[^\s,;}]+)/gi,
       `$1${REDACTED}`,
     )
     .replace(
       /\b(?:sk-[\w-]{8,}|om_pat_[\w-]{8,}|sntry[su]_[\w-]{8,}|ph[cx]_[\w-]{8,}|gh[pousr]_[\w]{12,}|github_pat_[\w]{12,}|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b/g,
-      '[redacted token]',
+      "[redacted token]",
     )
     .replace(/https?:\/\/[^\s<>"')]+/gi, (match) => sanitizeUrl(match))
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, '[redacted email]');
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted email]");
   return text;
 }
 
@@ -180,7 +186,7 @@ export function sanitizeHeaders(
     const lower = key.toLowerCase();
     if (SENSITIVE_HEADER_KEYS.has(lower) || SENSITIVE_OBJECT_KEY_PATTERN.test(lower)) {
       cleaned[key] = REDACTED;
-    } else if (typeof value === 'string') {
+    } else if (typeof value === "string") {
       cleaned[key] = sanitizeText(value);
     }
   }
@@ -198,14 +204,14 @@ function sanitizeRecord(
       next[key] = REDACTED;
       continue;
     }
-    if (typeof value === 'string') {
+    if (typeof value === "string") {
       if (
-        key === 'url' ||
-        key === 'from' ||
-        key === 'to' ||
-        key === 'http.url' ||
-        key === 'url.full' ||
-        key === 'location'
+        key === "url" ||
+        key === "from" ||
+        key === "to" ||
+        key === "http.url" ||
+        key === "url.full" ||
+        key === "location"
       ) {
         next[key] = sanitizeUrl(value);
       } else {
@@ -213,13 +219,13 @@ function sanitizeRecord(
       }
     } else if (Array.isArray(value)) {
       next[key] = value.map((item) =>
-        typeof item === 'string'
+        typeof item === "string"
           ? sanitizeText(item)
-          : item && typeof item === 'object'
+          : item && typeof item === "object"
             ? sanitizeRecord(item as Record<string, unknown>, depth + 1)
             : item,
       );
-    } else if (value && typeof value === 'object') {
+    } else if (value && typeof value === "object") {
       next[key] = sanitizeRecord(value as Record<string, unknown>, depth + 1);
     } else {
       next[key] = value;
@@ -229,20 +235,23 @@ function sanitizeRecord(
 }
 
 export function isNoisyCompositionAssetError(message: string, name?: string | null): boolean {
-  if (message.includes('Error fetching') && (message.includes('404') || message.includes('Not Found'))) {
+  if (
+    message.includes("Error fetching") &&
+    (message.includes("404") || message.includes("Not Found"))
+  ) {
     return true;
   }
-  if (name === 'EncodingError' || message.includes('unsupported or unrecognizable format')) {
+  if (name === "EncodingError" || message.includes("unsupported or unrecognizable format")) {
     return true;
   }
-  if (message.includes('MEDIA_ERR_SRC_NOT_SUPPORTED')) {
+  if (message.includes("MEDIA_ERR_SRC_NOT_SUPPORTED")) {
     return true;
   }
   return false;
 }
 
 export function isExtensionOnlyStackText(stack: string | null | undefined): boolean {
-  const frames = stack?.split('\n').filter((line) => STACK_FRAME_PATTERN.test(line)) ?? [];
+  const frames = stack?.split("\n").filter((line) => STACK_FRAME_PATTERN.test(line)) ?? [];
   return frames.length > 0 && frames.every((line) => EXTENSION_URL_PATTERN.test(line));
 }
 
@@ -262,7 +271,7 @@ function collectFrameUrls(event: SentryLikeEvent): string[] {
   for (const ex of event.exception?.values ?? []) {
     for (const frame of ex.stacktrace?.frames ?? []) {
       const candidate = frame.abs_path || frame.filename;
-      if (typeof candidate === 'string' && candidate.trim()) {
+      if (typeof candidate === "string" && candidate.trim()) {
         urls.push(candidate.trim());
       }
     }
@@ -283,25 +292,33 @@ export function shouldDropBrowserEvent(
   const originalName =
     original instanceof Error
       ? original.name
-      : original && typeof original === 'object' && 'name' in original && typeof original.name === 'string'
+      : original &&
+          typeof original === "object" &&
+          "name" in original &&
+          typeof original.name === "string"
         ? original.name
         : null;
   const originalMessage =
     original instanceof Error
       ? original.message
-      : typeof original === 'string'
+      : typeof original === "string"
         ? original
-        : original && typeof original === 'object' && 'message' in original && typeof original.message === 'string'
+        : original &&
+            typeof original === "object" &&
+            "message" in original &&
+            typeof original.message === "string"
           ? original.message
-          : '';
+          : "";
   const originalStack = original instanceof Error ? original.stack : undefined;
 
   const firstEx = event.exception?.values?.[0];
   const eventName = firstEx?.type ?? originalName;
-  const combinedMessage = [event.message, firstEx?.value, originalMessage].filter(Boolean).join(' ');
+  const combinedMessage = [event.message, firstEx?.value, originalMessage]
+    .filter(Boolean)
+    .join(" ");
 
   if (/ResizeObserver loop/i.test(combinedMessage)) return true;
-  if (eventName === 'AbortError') return true;
+  if (eventName === "AbortError") return true;
   if (isNoisyCompositionAssetError(combinedMessage, eventName)) return true;
   if (isExtensionOnlyStackText(originalStack)) return true;
 
@@ -330,7 +347,7 @@ export function sanitizeSentryBreadcrumb<T extends SentryLikeBreadcrumb>(
   breadcrumb: T,
   options: SanitizeOptions = {},
 ): T | null {
-  const url = typeof breadcrumb.data?.url === 'string' ? breadcrumb.data.url : undefined;
+  const url = typeof breadcrumb.data?.url === "string" ? breadcrumb.data.url : undefined;
   if (url && options.dsnOrigin) {
     try {
       if (new URL(url).origin === options.dsnOrigin) return null;
@@ -340,10 +357,10 @@ export function sanitizeSentryBreadcrumb<T extends SentryLikeBreadcrumb>(
   }
 
   const next: SentryLikeBreadcrumb = { ...breadcrumb };
-  if (typeof next.message === 'string') {
+  if (typeof next.message === "string") {
     next.message = sanitizeText(next.message);
   }
-  if (next.data && typeof next.data === 'object') {
+  if (next.data && typeof next.data === "object") {
     next.data = sanitizeRecord(next.data);
   }
   return next as T;
@@ -355,13 +372,13 @@ export function sanitizeSentryEvent<T extends SentryLikeEvent>(
 ): T {
   const next: SentryLikeEvent = { ...event };
 
-  if (typeof next.message === 'string') {
+  if (typeof next.message === "string") {
     next.message = sanitizeText(next.message);
   }
-  if (typeof next.transaction === 'string') {
+  if (typeof next.transaction === "string") {
     next.transaction = sanitizeUrl(next.transaction);
   }
-  if (typeof next.culprit === 'string') {
+  if (typeof next.culprit === "string") {
     next.culprit = sanitizeText(next.culprit);
   }
 
@@ -370,15 +387,19 @@ export function sanitizeSentryEvent<T extends SentryLikeEvent>(
       ...next.exception,
       values: next.exception.values.map((ex) => ({
         ...ex,
-        ...(typeof ex.value === 'string' ? { value: sanitizeText(ex.value) } : {}),
+        ...(typeof ex.value === "string" ? { value: sanitizeText(ex.value) } : {}),
         ...(ex.stacktrace?.frames
           ? {
               stacktrace: {
                 ...ex.stacktrace,
                 frames: ex.stacktrace.frames.map((frame) => ({
                   ...frame,
-                  ...(typeof frame.filename === 'string' ? { filename: sanitizeUrl(frame.filename) } : {}),
-                  ...(typeof frame.abs_path === 'string' ? { abs_path: sanitizeUrl(frame.abs_path) } : {}),
+                  ...(typeof frame.filename === "string"
+                    ? { filename: sanitizeUrl(frame.filename) }
+                    : {}),
+                  ...(typeof frame.abs_path === "string"
+                    ? { abs_path: sanitizeUrl(frame.abs_path) }
+                    : {}),
                 })),
               },
             }
@@ -389,19 +410,24 @@ export function sanitizeSentryEvent<T extends SentryLikeEvent>(
 
   if (next.request) {
     const req = { ...next.request };
-    if (typeof req.url === 'string') req.url = sanitizeUrl(req.url);
+    if (typeof req.url === "string") req.url = sanitizeUrl(req.url);
     if (req.headers) req.headers = sanitizeHeaders(req.headers);
-    if (typeof req.query_string === 'string') {
-      req.query_string = sanitizeUrl(`/?${req.query_string.replace(/^\?/, '')}`).replace(/^\/\??/, '');
-    } else if (req.query_string && typeof req.query_string === 'object' && !Array.isArray(req.query_string)) {
+    if (typeof req.query_string === "string") {
+      req.query_string = sanitizeUrl(`/?${req.query_string.replace(/^\?/, "")}`).replace(
+        /^\/\??/,
+        "",
+      );
+    } else if (
+      req.query_string &&
+      typeof req.query_string === "object" &&
+      !Array.isArray(req.query_string)
+    ) {
       req.query_string = sanitizeRecord(req.query_string);
     } else if (Array.isArray(req.query_string)) {
-      req.query_string = req.query_string.map(
-        ([key, value]): [string, string] => [
-          key,
-          isSensitiveQueryKey(key) ? REDACTED : sanitizeText(value),
-        ],
-      );
+      req.query_string = req.query_string.map(([key, value]): [string, string] => [
+        key,
+        isSensitiveQueryKey(key) ? REDACTED : sanitizeText(value),
+      ]);
     }
     delete req.cookies;
     delete req.data;
@@ -417,16 +443,18 @@ export function sanitizeSentryEvent<T extends SentryLikeEvent>(
   if (Array.isArray(next.spans)) {
     next.spans = next.spans.map((span) => ({
       ...span,
-      ...(typeof span.description === 'string' ? { description: sanitizeText(span.description) } : {}),
-      ...(span.data && typeof span.data === 'object' ? { data: sanitizeRecord(span.data) } : {}),
+      ...(typeof span.description === "string"
+        ? { description: sanitizeText(span.description) }
+        : {}),
+      ...(span.data && typeof span.data === "object" ? { data: sanitizeRecord(span.data) } : {}),
     }));
   }
 
-  if (next.extra && typeof next.extra === 'object') {
+  if (next.extra && typeof next.extra === "object") {
     next.extra = sanitizeRecord(next.extra);
   }
 
-  if (next.tags && typeof next.tags === 'object') {
+  if (next.tags && typeof next.tags === "object") {
     next.tags = sanitizeRecord(next.tags);
   }
 

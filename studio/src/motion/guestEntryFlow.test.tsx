@@ -1,24 +1,24 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { I18nProvider } from '../i18n/I18n';
-import { MotionStudioPage } from './MotionStudioPage';
-import { TemplateLibraryDialog } from './TemplateLibraryDialog';
-import { WorkspaceFrame } from './WorkspaceFrame';
-import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../i18n/I18n";
+import { MotionStudioPage } from "./MotionStudioPage";
+import { TemplateLibraryDialog } from "./TemplateLibraryDialog";
+import { WorkspaceFrame } from "./WorkspaceFrame";
+import { WorkspaceChromeContext, type WorkspaceChrome } from "./WorkspaceChromeContext";
 import {
   clearAuthPendingDraft,
   consumeAuthCancelledFromUrl,
   readAuthPendingDraft,
   saveAuthPendingDraft,
-} from './authRecoveryStore';
-import type { GalleryTemplate } from '../../../shared/catalog';
+} from "./authRecoveryStore";
+import type { GalleryTemplate } from "../../../shared/catalog";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('./useCoveredTemplates', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./useCoveredTemplates')>(),
+vi.mock("./useCoveredTemplates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./useCoveredTemplates")>()),
   readCachedCoveredTemplates: () => null,
   useCoveredTemplates: () => ({
     catalog: [],
@@ -29,11 +29,11 @@ vi.mock('./useCoveredTemplates', async (importOriginal) => ({
 }));
 
 const editableTemplate: GalleryTemplate = {
-  id: 'custom-agents',
-  title: 'Custom Agents.',
-  description: 'Editable template',
-  kind: 'builtin',
-  collection: 'builtin',
+  id: "custom-agents",
+  title: "Custom Agents.",
+  description: "Editable template",
+  kind: "builtin",
+  collection: "builtin",
   tags: [],
   duration: 10,
   width: 1920,
@@ -46,8 +46,8 @@ let root: Root;
 beforeEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();
-  window.history.replaceState(null, '', '/motion');
-  host = document.createElement('div');
+  window.history.replaceState(null, "", "/motion");
+  host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
 });
@@ -60,10 +60,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('Guest creation entry points (OPEND-5648)', () => {
-  it('keeps Open Motion Editor and New project enabled for guests and routes clicks into login intent', async () => {
+describe("Guest creation entry points (OPEND-5648)", () => {
+  it("keeps Open Motion Editor and New project enabled for guests and routes clicks into login intent", async () => {
     const startGuestSignIn = vi.fn();
-    const onOpenEditor = vi.fn(() => startGuestSignIn({ action: 'open_editor' }));
+    const onOpenEditor = vi.fn(() => startGuestSignIn({ action: "open_editor" }));
     const create = vi.fn();
 
     const chrome = {
@@ -78,9 +78,9 @@ describe('Guest creation entry points (OPEND-5648)', () => {
         busy: false,
         actingRef: { current: false },
         navigationError: null,
-        connectionError: '',
-        error: '',
-        errorSource: 'connection' as const,
+        connectionError: "",
+        error: "",
+        errorSource: "connection" as const,
         checkingConnection: false,
         retryConnection: vi.fn(),
         open: vi.fn(),
@@ -97,7 +97,7 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       switchingDisabled: false,
       guestMode: true,
       startGuestSignIn,
-      saveState: '',
+      saveState: "",
       openLibrary: vi.fn(),
       openConnections: vi.fn(),
       openModelSettings: vi.fn(),
@@ -123,9 +123,9 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       );
     });
 
-    const buttons = [...host.querySelectorAll<HTMLButtonElement>('button')];
-    const openEditorBtn = buttons.find(btn => btn.textContent?.includes('打开 Motion 编辑器'));
-    const newProjectBtn = buttons.find(btn => btn.getAttribute('aria-label') === '新建项目');
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>("button")];
+    const openEditorBtn = buttons.find((btn) => btn.textContent?.includes("打开 Motion 编辑器"));
+    const newProjectBtn = buttons.find((btn) => btn.getAttribute("aria-label") === "新建项目");
 
     expect(openEditorBtn).toBeDefined();
     expect(openEditorBtn?.disabled).toBe(false);
@@ -135,22 +135,22 @@ describe('Guest creation entry points (OPEND-5648)', () => {
     await act(async () => {
       openEditorBtn!.click();
     });
-    expect(startGuestSignIn).toHaveBeenCalledWith({ action: 'open_editor' });
+    expect(startGuestSignIn).toHaveBeenCalledWith({ action: "open_editor" });
 
     await act(async () => {
       newProjectBtn!.click();
     });
-    expect(startGuestSignIn).toHaveBeenCalledWith({ action: 'create_project' });
+    expect(startGuestSignIn).toHaveBeenCalledWith({ action: "create_project" });
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('keeps Open and edit enabled on editable templates for guests and triggers guest login with an idempotency key', async () => {
+  it("keeps Open and edit enabled on editable templates for guests and triggers guest login with an idempotency key", async () => {
     const onGuestTemplateSignIn = vi.fn();
     const onPrepareTemplate = vi.fn();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(JSON.stringify({ items: [editableTemplate], total: 1 }), {
         status: 200,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { "Content-Type": "application/json" },
       }),
     );
 
@@ -175,8 +175,8 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       );
     });
 
-    const openEditBtn = [...host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
-      btn.textContent?.includes('打开并编辑'),
+    const openEditBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
+      btn.textContent?.includes("打开并编辑"),
     );
     expect(openEditBtn).toBeDefined();
     expect(openEditBtn?.disabled).toBe(false);
@@ -187,33 +187,33 @@ describe('Guest creation entry points (OPEND-5648)', () => {
 
     expect(onGuestTemplateSignIn).toHaveBeenCalledTimes(1);
     const [templateId, requestId] = onGuestTemplateSignIn.mock.calls[0] as [string, string];
-    expect(templateId).toBe('custom-agents');
-    expect(typeof requestId).toBe('string');
+    expect(templateId).toBe("custom-agents");
+    expect(typeof requestId).toBe("string");
     expect(requestId.length).toBeGreaterThan(8);
     expect(onPrepareTemplate).not.toHaveBeenCalled();
   });
 
-  it('retains a single idempotencyKey for login resume and clears autoResume if login is cancelled', () => {
+  it("retains a single idempotencyKey for login resume and clears autoResume if login is cancelled", () => {
     const saved = saveAuthPendingDraft({
-      action: 'use_template',
-      templateId: 'custom-agents',
-      returnTo: '/explore?template=custom-agents',
+      action: "use_template",
+      templateId: "custom-agents",
+      returnTo: "/explore?template=custom-agents",
       autoResume: true,
     });
     expect(readAuthPendingDraft()?.autoResume).toBe(true);
     expect(readAuthPendingDraft()?.idempotencyKey).toBe(saved.idempotencyKey);
 
-    window.history.replaceState(null, '', '/explore?template=custom-agents&auth_cancelled=1');
+    window.history.replaceState(null, "", "/explore?template=custom-agents&auth_cancelled=1");
     expect(consumeAuthCancelledFromUrl()).toBe(true);
-    expect(window.location.search).toBe('?template=custom-agents');
+    expect(window.location.search).toBe("?template=custom-agents");
     expect(readAuthPendingDraft()).toBeNull();
   });
 
-  it('waits for the project catalog before resuming open_editor so existing projects are opened instead of creating a duplicate blank project', async () => {
-    window.history.replaceState(null, '', '/motion');
+  it("waits for the project catalog before resuming open_editor so existing projects are opened instead of creating a duplicate blank project", async () => {
+    window.history.replaceState(null, "", "/motion");
     saveAuthPendingDraft({
-      action: 'open_editor',
-      returnTo: '/motion',
+      action: "open_editor",
+      returnTo: "/motion",
       autoResume: true,
     });
 
@@ -223,26 +223,40 @@ describe('Guest creation entry points (OPEND-5648)', () => {
     });
     const requests: Array<{ url: string; method: string }> = [];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      const method = (init?.method ?? 'GET').toUpperCase();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = (init?.method ?? "GET").toUpperCase();
       requests.push({ url, method });
-      if (url.includes('/motion-api/project/status')) {
+      if (url.includes("/motion-api/project/status")) {
         return new Response(
-          JSON.stringify({ projectId: 'proj-existing', projectTitle: 'Existing', revision: 'rev-1', exportJob: null }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            projectId: "proj-existing",
+            projectTitle: "Existing",
+            revision: "rev-1",
+            exportJob: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      if (url.endsWith('/motion-api/projects') && method === 'GET') {
+      if (url.endsWith("/motion-api/projects") && method === "GET") {
         return catalogPromise;
       }
-      if (url.includes('/motion-api/projects/proj-existing/open') && method === 'POST') {
+      if (url.includes("/motion-api/projects/proj-existing/open") && method === "POST") {
         return new Response(
-          JSON.stringify({ projectId: 'proj-existing', projectTitle: 'Existing', revision: 'rev-1', exportJob: null }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            projectId: "proj-existing",
+            projectTitle: "Existing",
+            revision: "rev-1",
+            exportJob: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     });
 
     const onNavigate = vi.fn();
@@ -256,77 +270,104 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       );
     });
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await new Promise((resolve) => setTimeout(resolve, 20));
     });
 
     // Status has resolved, but catalog is still pending: pending intent must NOT be consumed or POST /projects.
-    expect(readAuthPendingDraft()?.action).toBe('open_editor');
-    expect(requests.some(r => r.url.endsWith('/motion-api/projects') && r.method === 'POST')).toBe(false);
+    expect(readAuthPendingDraft()?.action).toBe("open_editor");
+    expect(
+      requests.some((r) => r.url.endsWith("/motion-api/projects") && r.method === "POST"),
+    ).toBe(false);
 
     // Now resolve the delayed catalog containing an existing project.
     await act(async () => {
       resolveCatalog(
         new Response(
           JSON.stringify({
-            activeId: 'proj-existing',
-            projects: [{ id: 'proj-existing', title: 'Existing' }],
+            activeId: "proj-existing",
+            projects: [{ id: "proj-existing", title: "Existing" }],
             sessions: [],
           }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          { status: 200, headers: { "Content-Type": "application/json" } },
         ),
       );
-      await new Promise(resolve => setTimeout(resolve, 30));
+      await new Promise((resolve) => setTimeout(resolve, 30));
     });
 
     expect(readAuthPendingDraft()).toBeNull();
-    expect(requests.some(r => r.url.endsWith('/motion-api/projects') && r.method === 'POST')).toBe(false);
-    expect(requests.some(r => r.url.includes('/motion-api/projects/proj-existing/open') && r.method === 'POST')).toBe(true);
+    expect(
+      requests.some((r) => r.url.endsWith("/motion-api/projects") && r.method === "POST"),
+    ).toBe(false);
+    expect(
+      requests.some(
+        (r) => r.url.includes("/motion-api/projects/proj-existing/open") && r.method === "POST",
+      ),
+    ).toBe(true);
   });
 
-  it('retries a failing auto-resume with the same idempotencyKey, then keeps the intent for manual retry and passes requestId through createArtifact', async () => {
+  it("retries a failing auto-resume with the same idempotencyKey, then keeps the intent for manual retry and passes requestId through createArtifact", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    window.history.replaceState(null, '', '/sessions/sess-1');
+    window.history.replaceState(null, "", "/sessions/sess-1");
     const saved = saveAuthPendingDraft({
-      action: 'use_template',
-      templateId: 'custom-agents',
-      returnTo: '/sessions/sess-1',
+      action: "use_template",
+      templateId: "custom-agents",
+      returnTo: "/sessions/sess-1",
       autoResume: true,
     });
 
     let artifactAttempts = 0;
     const artifactBodies: Array<Record<string, unknown>> = [];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      const method = (init?.method ?? 'GET').toUpperCase();
-      if (url.includes('/motion-api/project/status')) {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url.includes("/motion-api/project/status")) {
         return new Response(
-          JSON.stringify({ projectId: 'proj-1', projectTitle: 'P1', revision: 'rev-1', exportJob: null }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            projectId: "proj-1",
+            projectTitle: "P1",
+            revision: "rev-1",
+            exportJob: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      if (url.endsWith('/motion-api/projects') && method === 'GET') {
+      if (url.endsWith("/motion-api/projects") && method === "GET") {
         return new Response(
-          JSON.stringify({ activeId: 'proj-1', projects: [{ id: 'proj-1', title: 'P1' }], sessions: [] }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            activeId: "proj-1",
+            projects: [{ id: "proj-1", title: "P1" }],
+            sessions: [],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      if (url.includes('/motion-api/sessions/sess-1/artifacts') && method === 'POST') {
+      if (url.includes("/motion-api/sessions/sess-1/artifacts") && method === "POST") {
         artifactAttempts += 1;
-        artifactBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+        artifactBodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
         // The initial attempt and all three automatic retries fail; the manual retry succeeds.
         if (artifactAttempts <= 4) {
-          return new Response(JSON.stringify({ error: 'Temporary conflict' }), {
+          return new Response(JSON.stringify({ error: "Temporary conflict" }), {
             status: 500,
-            headers: { 'Content-Type': 'application/json' },
+            headers: { "Content-Type": "application/json" },
           });
         }
         return new Response(
-          JSON.stringify({ projectId: 'proj-2', sessionId: 'sess-1', projectTitle: 'Template', revision: 'rev-2', exportJob: null }),
-          { status: 200, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            projectId: "proj-2",
+            sessionId: "sess-1",
+            projectTitle: "Template",
+            revision: "rev-2",
+            exportJob: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
-      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     });
 
     await act(async () => {
@@ -339,13 +380,13 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       );
     });
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 40));
+      await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
     // First auto-resume attempt failed with 500: the intent stays automatic while retries are pending.
     expect(artifactAttempts).toBe(1);
     expect(artifactBodies[0]?.requestId).toBe(saved.idempotencyKey);
-    expect(artifactBodies[0]?.templateId).toBe('custom-agents');
+    expect(artifactBodies[0]?.templateId).toBe("custom-agents");
     expect(readAuthPendingDraft()?.autoResume).toBe(true);
     expect(host.querySelector('[data-kind="pending_draft"]')).toBeNull();
 
@@ -360,20 +401,20 @@ describe('Guest creation entry points (OPEND-5648)', () => {
 
     // Every automatic retry reused the saved key; after the last one the intent is kept for manual retry.
     expect(artifactAttempts).toBe(4);
-    expect(artifactBodies.every(body => body.requestId === saved.idempotencyKey)).toBe(true);
+    expect(artifactBodies.every((body) => body.requestId === saved.idempotencyKey)).toBe(true);
     const retained = readAuthPendingDraft();
     expect(retained?.idempotencyKey).toBe(saved.idempotencyKey);
     expect(retained?.autoResume).toBeUndefined();
 
     // AuthRecoveryNotice should now offer the manual Continue button.
-    const continueBtn = [...host.querySelectorAll<HTMLButtonElement>('[data-kind="pending_draft"] button')].find(btn =>
-      btn.textContent?.includes('Continue'),
-    );
+    const continueBtn = [
+      ...host.querySelectorAll<HTMLButtonElement>('[data-kind="pending_draft"] button'),
+    ].find((btn) => btn.textContent?.includes("Continue"));
     expect(continueBtn).toBeDefined();
 
     await act(async () => {
       continueBtn!.click();
-      await new Promise(resolve => setTimeout(resolve, 40));
+      await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
     // Manual retry succeeds with the exact same idempotencyKey and clears the draft.
@@ -382,17 +423,26 @@ describe('Guest creation entry points (OPEND-5648)', () => {
     expect(readAuthPendingDraft()).toBeNull();
   });
 
-  it('renders a guest project-list state instead of endless skeletons when workspace reads return 401', async () => {
-    window.history.replaceState(null, '', '/?project=proj-1');
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-      if (url.includes('/motion-api/project/status') || url.endsWith('/motion-api/projects')) {
+  it("renders a guest project-list state instead of endless skeletons when workspace reads return 401", async () => {
+    window.history.replaceState(null, "", "/?project=proj-1");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url =
+        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes("/motion-api/project/status") || url.endsWith("/motion-api/projects")) {
         return new Response(
-          JSON.stringify({ error: 'Authentication required', code: 'UNAUTHORIZED', errorCode: 'auth_required', sessionExpired: false }),
-          { status: 401, headers: { 'Content-Type': 'application/json' } },
+          JSON.stringify({
+            error: "Authentication required",
+            code: "UNAUTHORIZED",
+            errorCode: "auth_required",
+            sessionExpired: false,
+          }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
         );
       }
-      return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
     });
 
     await act(async () => {
@@ -405,12 +455,12 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       );
     });
     await act(async () => {
-      await new Promise(resolve => setTimeout(resolve, 40));
+      await new Promise((resolve) => setTimeout(resolve, 40));
     });
 
     expect(host.querySelector('[data-testid="project-list-skeleton"]')).toBeNull();
     const guestState = host.querySelector('[data-testid="project-list-guest"]');
     expect(guestState).not.toBeNull();
-    expect(guestState?.textContent).toContain('使用 OpenDesign 登录以查看你的项目');
+    expect(guestState?.textContent).toContain("使用 OpenDesign 登录以查看你的项目");
   });
 });

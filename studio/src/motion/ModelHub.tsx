@@ -1,32 +1,48 @@
-import { createPortal } from 'react-dom';
-import { useDialogBehavior } from '../components/ui/useDialogBehavior';
-import { useToast } from '../hooks/useToast';
-import { StudioToastViewport } from '../components/StudioToastViewport';
-import { Button } from 'open-design-ui/button';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { isDesktopApp, openBillingAndRefreshOnFocus } from '../utils/platformHost';
-import { MotionIcon } from './icons';
-import { GitHubLink } from './GitHubLink';
-import { useI18n } from '../i18n/I18n';
-import { Skeleton } from '../components/ui/Skeleton';
-import { RemixIcon } from '../icons/RemixIcons';
-import { ModelAvatar } from './settingsPrimitives';
-import { useMediaCatalog } from './useMediaCatalog';
-import { useAccountSummary } from './AccountSettings';
-import { mediaLabels, sceneDestination, type StudioDestination } from './creativeStudios';
-import type { GameCard } from '../../../shared/game-contract';
-import { selectModelForHub } from './creationModels';
-import { isOpenDesignProvider } from './imageMenuModels';
-import type { AssetDraft } from './AssetComposer';
-import { FableModelHubView } from './FableModelHubView';
-import { findModelHub, type HubShowcaseCase } from './modelHubs';
-import { HubVideoWall } from './HubVideoWall';
-import { reportHubCardImpression, reportHubClick, reportHubHeaderBannerView, reportHubPageView } from './exploreTracking';
-import { BLACK_FRIDAY_CAMPAIGN, campaignPricingUrl, newCampaignEntryId, pricingLinkTargetProps, useBlackFridayActive } from './campaignAttribution';
-import { hasEntitlementModalListeners, markExternalCheckoutPending, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
-import { useTemplateImpressions } from './useTemplateImpressions';
-import { BackToExploreButton } from './BackToExploreButton';
-import { X_VIDEO_ESCAPE_EVENT, isXVideoUrl, xVideoDocument } from './xVideoEmbed';
+import { createPortal } from "react-dom";
+import { useDialogBehavior } from "../components/ui/useDialogBehavior";
+import { useToast } from "../hooks/useToast";
+import { StudioToastViewport } from "../components/StudioToastViewport";
+import { Button } from "open-design-ui/button";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
+import { MotionIcon } from "./icons";
+import { GitHubLink } from "./GitHubLink";
+import { useI18n } from "../i18n/I18n";
+import { Skeleton } from "../components/ui/Skeleton";
+import { RemixIcon } from "../icons/RemixIcons";
+import { ModelAvatar } from "./settingsPrimitives";
+import { useMediaCatalog } from "./useMediaCatalog";
+import { useAccountSummary } from "./AccountSettings";
+import { mediaLabels, sceneDestination, type StudioDestination } from "./creativeStudios";
+import type { GameCard } from "../../../shared/game-contract";
+import { selectModelForHub } from "./creationModels";
+import { isOpenDesignProvider } from "./imageMenuModels";
+import type { AssetDraft } from "./AssetComposer";
+import { FableModelHubView } from "./FableModelHubView";
+import { findModelHub, type HubShowcaseCase } from "./modelHubs";
+import { HubVideoWall } from "./HubVideoWall";
+import {
+  reportHubCardImpression,
+  reportHubClick,
+  reportHubHeaderBannerView,
+  reportHubPageView,
+} from "./exploreTracking";
+import {
+  BLACK_FRIDAY_CAMPAIGN,
+  campaignPricingUrl,
+  newCampaignEntryId,
+  pricingLinkTargetProps,
+  useBlackFridayActive,
+} from "./campaignAttribution";
+import {
+  hasEntitlementModalListeners,
+  markExternalCheckoutPending,
+  openEntitlementModal,
+  useCloudWebMode,
+} from "./entitlementModalBus";
+import { useTemplateImpressions } from "./useTemplateImpressions";
+import { BackToExploreButton } from "./BackToExploreButton";
+import { X_VIDEO_ESCAPE_EVENT, isXVideoUrl, xVideoDocument } from "./xVideoEmbed";
 
 // Session-scoped showcase card impression deduplication keyed by `<hubId>:<selectedTag>`.
 // Persisting across remounts prevents bouncing between ModelHub and Studio from re-reporting the same fold.
@@ -41,21 +57,23 @@ function columnsForWidth(width: number): number {
 }
 
 function useMasonryColumns(containerRef: React.RefObject<HTMLElement | null>) {
-  const [count, setCount] = useState(() => columnsForWidth(typeof window !== 'undefined' ? window.innerWidth : 1280));
+  const [count, setCount] = useState(() =>
+    columnsForWidth(typeof window !== "undefined" ? window.innerWidth : 1280),
+  );
   useEffect(() => {
     const sync = () => {
       const width = containerRef.current?.clientWidth || window.innerWidth;
       const next = columnsForWidth(width);
-      setCount(prev => (prev === next ? prev : next));
+      setCount((prev) => (prev === next ? prev : next));
     };
     sync();
     const el = containerRef.current;
-    const ro = el && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    const ro = el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
     if (el) ro?.observe(el);
-    window.addEventListener('resize', sync);
+    window.addEventListener("resize", sync);
     return () => {
       ro?.disconnect();
-      window.removeEventListener('resize', sync);
+      window.removeEventListener("resize", sync);
     };
   }, [containerRef]);
   return count;
@@ -73,13 +91,13 @@ function packMasonryColumns(items: HubShowcaseCase[], columnCount: number): HubS
 }
 
 function aspectRatioLabel(ratio: number): string {
-  if (ratio <= 0.62) return '9:16';
-  if (ratio <= 0.85) return '3:4';
-  if (ratio <= 1.12) return '1:1';
-  if (ratio <= 1.29) return '5:4';
-  if (ratio <= 1.42) return '4:3';
-  if (ratio <= 1.6) return '3:2';
-  return '16:9';
+  if (ratio <= 0.62) return "9:16";
+  if (ratio <= 0.85) return "3:4";
+  if (ratio <= 1.12) return "1:1";
+  if (ratio <= 1.29) return "5:4";
+  if (ratio <= 1.42) return "4:3";
+  if (ratio <= 1.6) return "3:2";
+  return "16:9";
 }
 
 function ShowcaseHoverVideo({ src, poster }: { src: string; poster: string }) {
@@ -91,7 +109,9 @@ function ShowcaseHoverVideo({ src, poster }: { src: string; poster: string }) {
   useEffect(() => {
     const video = ref.current;
     if (!video || failed || isXVideoUrl(src)) return;
-    void video.play().catch(() => { /* Static poster stays visible if autoplay is blocked. */ });
+    void video.play().catch(() => {
+      /* Static poster stays visible if autoplay is blocked. */
+    });
     return () => {
       video.pause();
     };
@@ -128,57 +148,95 @@ function ShowcaseHoverVideo({ src, poster }: { src: string; poster: string }) {
 }
 
 /** Aggregates one model family: what it is, what to make with it, and whether this workspace can use it. */
-export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onModel, onUse, onScene, onSettings, onStartScenario, onPlayGame, onBuildGame, onRemixGame, onOpenAccountTokens, hasProject = false }: {
-  id: string; backLabel?: string; hasProject?: boolean; onExplore: () => void; onProvider: (provider: string) => void; onOpenMcp?: () => void; onModel: (id: string) => void;
-  onUse: () => void; onScene?: (destination: StudioDestination, seed?: string | AssetDraft) => void; onSettings: (section: 'account' | 'subscription') => void; onStartScenario?: () => void;
-  onPlayGame?: (game: GameCard) => void; onBuildGame?: () => void; onRemixGame?: (game: GameCard) => void; onOpenAccountTokens?: () => void;
+export function ModelHub({
+  id,
+  backLabel,
+  onExplore,
+  onProvider,
+  onOpenMcp,
+  onModel,
+  onUse,
+  onScene,
+  onSettings,
+  onStartScenario,
+  onPlayGame,
+  onBuildGame,
+  onRemixGame,
+  onOpenAccountTokens,
+  hasProject = false,
+}: {
+  id: string;
+  backLabel?: string;
+  hasProject?: boolean;
+  onExplore: () => void;
+  onProvider: (provider: string) => void;
+  onOpenMcp?: () => void;
+  onModel: (id: string) => void;
+  onUse: () => void;
+  onScene?: (destination: StudioDestination, seed?: string | AssetDraft) => void;
+  onSettings: (section: "account" | "subscription") => void;
+  onStartScenario?: () => void;
+  onPlayGame?: (game: GameCard) => void;
+  onBuildGame?: () => void;
+  onRemixGame?: (game: GameCard) => void;
+  onOpenAccountTokens?: () => void;
 }) {
   const { t, locale } = useI18n();
   const cloudWeb = useCloudWebMode();
   const bfActive = useBlackFridayActive();
   const [entryId, setEntryId] = useState(newCampaignEntryId);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   const [mcpConnected, setMcpConnected] = useState(false);
-  const [selectedTag, setSelectedTag] = useState<string>('all');
+  const [selectedTag, setSelectedTag] = useState<string>("all");
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
   const [hoveredCaseId, setHoveredCaseId] = useState<string | null>(null);
   const [failedVideoUrls, setFailedVideoUrls] = useState<ReadonlySet<string>>(() => new Set());
-  const [reducedMotion, setReducedMotion] = useState(() => (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ));
-  const [lightboxPrompt, setLightboxPrompt] = useState('');
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  const [lightboxPrompt, setLightboxPrompt] = useState("");
   const toast = useToast();
   const pageRef = useRef<HTMLElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const lightboxIframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeDismissToken] = useState(newCampaignEntryId);
-  useDialogBehavior({ open: Boolean(activeCaseId), containerRef: dialogRef, onClose: () => setActiveCaseId(null) });
+  useDialogBehavior({
+    open: Boolean(activeCaseId),
+    containerRef: dialogRef,
+    onClose: () => setActiveCaseId(null),
+  });
   useEffect(() => {
     if (!activeCaseId) return;
     const onMessage = (event: MessageEvent) => {
       if (
-        event.source === lightboxIframeRef.current?.contentWindow
-        && event.data?.type === X_VIDEO_ESCAPE_EVENT
-        && event.data?.token === iframeDismissToken
+        event.source === lightboxIframeRef.current?.contentWindow &&
+        event.data?.type === X_VIDEO_ESCAPE_EVENT &&
+        event.data?.token === iframeDismissToken
       ) {
         setActiveCaseId(null);
       }
     };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
   }, [activeCaseId, iframeDismissToken]);
   const showcaseRef = useRef<HTMLElement>(null);
   const masonryCount = useMasonryColumns(showcaseRef);
   const tabsRef = useRef<HTMLDivElement>(null);
-  const [tabIndicator, setTabIndicator] = useState<{ left: number; top: number; width: number; ready: boolean }>({ left: 0, top: 0, width: 0, ready: false });
+  const [tabIndicator, setTabIndicator] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    ready: boolean;
+  }>({ left: 0, top: 0, width: 0, ready: false });
   const search = useRef<HTMLInputElement>(null);
-  const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+  const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
   const hub = findModelHub(id);
-  const { catalog, failed, retry } = useMediaCatalog(Boolean(hub && hub.kind !== 'game'));
+  const { catalog, failed, retry } = useMediaCatalog(Boolean(hub && hub.kind !== "game"));
   const account = useAccountSummary();
-  const signedIn = account.account?.state === 'signed-in';
+  const signedIn = account.account?.state === "signed-in";
   const activeWorkspaceId = account.account?.activeWorkspace?.id;
   useEffect(() => {
     if (!signedIn) {
@@ -186,64 +244,72 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
       return;
     }
     const controller = new AbortController();
-    void fetch('/motion-api/connections', { credentials: 'same-origin', signal: controller.signal })
-      .then(res => (res.ok ? res.json() : null))
-      .then((data: { connections?: Array<{ workspaceId?: string; activeTokenCount?: number }> } | null) => {
-        if (controller.signal.aborted) return;
-        const connected = Boolean(
-          Array.isArray(data?.connections) &&
+    void fetch("/motion-api/connections", { credentials: "same-origin", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: { connections?: Array<{ workspaceId?: string; activeTokenCount?: number }> } | null,
+        ) => {
+          if (controller.signal.aborted) return;
+          const connected = Boolean(
+            Array.isArray(data?.connections) &&
             data.connections.some(
-              item =>
-                (!activeWorkspaceId || !item?.workspaceId || item.workspaceId === activeWorkspaceId) &&
-                typeof item?.activeTokenCount === 'number' &&
+              (item) =>
+                (!activeWorkspaceId ||
+                  !item?.workspaceId ||
+                  item.workspaceId === activeWorkspaceId) &&
+                typeof item?.activeTokenCount === "number" &&
                 item.activeTokenCount > 0,
             ),
-        );
-        setMcpConnected(connected);
-      })
+          );
+          setMcpConnected(connected);
+        },
+      )
       .catch(() => {
         if (!controller.signal.aborted) setMcpConnected(false);
       });
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+    };
   }, [signedIn, activeWorkspaceId]);
   const viewed = useRef(false);
   const accountKnown = account.account !== null || account.error;
   useEffect(() => {
-    setSelectedTag('all');
+    setSelectedTag("all");
     setActiveCaseId(null);
     setHoveredCaseId(null);
     setFailedVideoUrls(new Set());
   }, [id]);
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const pref = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const pref = window.matchMedia("(prefers-reduced-motion: reduce)");
     const onChange = () => setReducedMotion(pref.matches);
-    pref.addEventListener('change', onChange);
-    return () => pref.removeEventListener('change', onChange);
+    pref.addEventListener("change", onChange);
+    return () => pref.removeEventListener("change", onChange);
   }, []);
   useEffect(() => {
     if (!activeCaseId || !hub?.cases) return;
-    const found = hub.cases.find(item => item.id === activeCaseId);
+    const found = hub.cases.find((item) => item.id === activeCaseId);
     if (found) {
       setLightboxPrompt(t(found.prompt));
     }
   }, [activeCaseId, hub, t]);
   useEffect(() => {
     if (!activeCaseId || !hub?.cases) return;
-    const pool = hub.cases.filter(item => selectedTag === 'all' || item.tag === selectedTag);
+    const pool = hub.cases.filter((item) => selectedTag === "all" || item.tag === selectedTag);
     const onKeyDown = (event: KeyboardEvent) => {
       const tag = (event.target as HTMLElement | null)?.tagName;
-      if (tag === 'TEXTAREA' || tag === 'INPUT') return;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        const idx = pool.findIndex(item => item.id === activeCaseId);
+      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const idx = pool.findIndex((item) => item.id === activeCaseId);
         if (idx === -1 || pool.length <= 1) return;
         event.preventDefault();
-        const nextIdx = (idx + (event.key === 'ArrowRight' ? 1 : -1) + pool.length) % pool.length;
+        const nextIdx = (idx + (event.key === "ArrowRight" ? 1 : -1) + pool.length) % pool.length;
         setActiveCaseId(pool[nextIdx].id);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeCaseId, hub, selectedTag]);
   useLayoutEffect(() => {
     const sync = () => {
@@ -251,7 +317,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
       if (!container) return;
       const active = container.querySelector<HTMLButtonElement>('[data-active="true"]');
       if (!active) return;
-      setTabIndicator(prev => ({
+      setTabIndicator((prev) => ({
         left: active.offsetLeft,
         top: active.offsetTop + active.offsetHeight,
         width: active.offsetWidth,
@@ -260,16 +326,16 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
     };
     sync();
     const raf = requestAnimationFrame(() => {
-      setTabIndicator(prev => (prev.width > 0 ? { ...prev, ready: true } : prev));
+      setTabIndicator((prev) => (prev.width > 0 ? { ...prev, ready: true } : prev));
     });
     const container = tabsRef.current;
-    const ro = container && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    const ro = container && typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
     if (container) ro?.observe(container);
-    window.addEventListener('resize', sync);
+    window.addEventListener("resize", sync);
     return () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
-      window.removeEventListener('resize', sync);
+      window.removeEventListener("resize", sync);
     };
   }, [selectedTag, id, locale]);
   useEffect(() => {
@@ -279,36 +345,37 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
   }, [hub, accountKnown, signedIn, hasProject]);
   const isShowcaseHub = Boolean(hub?.cases && hub.cases.length > 0 && hub.videos.length === 0);
   const bfPillReportedRef = useRef<string | null>(null);
-  const showGameHubBfPill = Boolean(hub && bfActive && hub.kind === 'game');
+  const showGameHubBfPill = Boolean(hub && bfActive && hub.kind === "game");
   useEffect(() => {
     if (!hub || !showGameHubBfPill || !accountKnown || bfPillReportedRef.current === hub.id) return;
     bfPillReportedRef.current = hub.id;
     reportHubHeaderBannerView(hub.id, {
-      hookId: 'bf_hub',
+      hookId: "bf_hub",
       campaignId: BLACK_FRIDAY_CAMPAIGN,
       entryId,
       signedIn,
     });
   }, [hub, showGameHubBfPill, accountKnown, entryId, signedIn]);
   const normalizedQuery = query.trim().toLowerCase();
-  const filteredCases: HubShowcaseCase[] = (hub?.cases ?? []).filter(item => {
-    if (isShowcaseHub && selectedTag !== 'all' && item.tag !== selectedTag) return false;
+  const filteredCases: HubShowcaseCase[] = (hub?.cases ?? []).filter((item) => {
+    if (isShowcaseHub && selectedTag !== "all" && item.tag !== selectedTag) return false;
     if (!normalizedQuery) return true;
-    return [item.title, t(item.title), item.tag, t(item.tag), item.prompt, t(item.prompt)]
-      .some(field => field.toLowerCase().includes(normalizedQuery));
+    return [item.title, t(item.title), item.tag, t(item.tag), item.prompt, t(item.prompt)].some(
+      (field) => field.toLowerCase().includes(normalizedQuery),
+    );
   });
-  const impressionResultKey = `${hub?.id ?? ''}:${selectedTag}`;
-  const impressionCatalogKey = `${impressionResultKey}:${masonryCount}:${filteredCases.map(item => item.id).join(',')}`;
+  const impressionResultKey = `${hub?.id ?? ""}:${selectedTag}`;
+  const impressionCatalogKey = `${impressionResultKey}:${masonryCount}:${filteredCases.map((item) => item.id).join(",")}`;
   useTemplateImpressions(
     pageRef,
     impressionCatalogKey,
     isShowcaseHub && filteredCases.length > 0 && !activeCaseId && accountKnown,
     impressionResultKey,
-    templateId => {
+    (templateId) => {
       if (!hub || activeCaseId || !accountKnown) return false;
       let seen = seenShowcaseImpressions.get(impressionResultKey);
       if (seen?.has(templateId)) return true;
-      const position = filteredCases.findIndex(entry => entry.id === templateId);
+      const position = filteredCases.findIndex((entry) => entry.id === templateId);
       if (position < 0) return false;
       if (!seen) {
         seen = new Set();
@@ -318,13 +385,23 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
       reportHubCardImpression(hub.id, templateId, position, signedIn, selectedTag);
       return true;
     },
-    'data-template-id',
+    "data-template-id",
   );
-  if (!hub) return <main className="om-explore"><div className="om-discovery-page">
-    <div><BackToExploreButton onClick={onExplore} /></div>
-    <section><h1 className="om-title">{t('Page unavailable')}</h1><p className="om-muted">{id}</p></section>
-  </div></main>;
-  if (hub.kind === 'game') {
+  if (!hub)
+    return (
+      <main className="om-explore">
+        <div className="om-discovery-page">
+          <div>
+            <BackToExploreButton onClick={onExplore} />
+          </div>
+          <section>
+            <h1 className="om-title">{t("Page unavailable")}</h1>
+            <p className="om-muted">{id}</p>
+          </section>
+        </div>
+      </main>
+    );
+  if (hub.kind === "game") {
     return (
       <FableModelHubView
         hub={hub}
@@ -344,11 +421,16 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
   }
   const availableProviders = new Set(
     (catalog?.status.providers ?? [])
-      .filter(item => item.available && item.mediaEntitlement !== 'not-included')
-      .map(item => item.id),
+      .filter((item) => item.available && item.mediaEntitlement !== "not-included")
+      .map((item) => item.id),
   );
   const served = (catalog?.models ?? [])
-    .filter(model => hub.modelPattern.test(model.id) || hub.modelPattern.test(model.modelId) || hub.modelPattern.test(model.label))
+    .filter(
+      (model) =>
+        hub.modelPattern.test(model.id) ||
+        hub.modelPattern.test(model.modelId) ||
+        hub.modelPattern.test(model.label),
+    )
     .sort((a, b) => {
       const aOpen = Number(isOpenDesignProvider(a.provider));
       const bOpen = Number(isOpenDesignProvider(b.provider));
@@ -357,30 +439,44 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
       const bAvail = Number(availableProviders.has(b.provider));
       return bAvail - aAvail;
     });
-  const companions = catalog?.models.filter(model => !served.includes(model) && (hub.companionPattern.test(model.id) || hub.companionPattern.test(model.modelId))) ?? [];
-  const gateway = catalog?.status.providers.find(item => item.id === 'opendesign') ?? catalog?.status.providers[0];
-  const matchHubModel = (scene?: StudioDestination['scene']) =>
+  const companions =
+    catalog?.models.filter(
+      (model) =>
+        !served.includes(model) &&
+        (hub.companionPattern.test(model.id) || hub.companionPattern.test(model.modelId)),
+    ) ?? [];
+  const gateway =
+    catalog?.status.providers.find((item) => item.id === "opendesign") ??
+    catalog?.status.providers[0];
+  const matchHubModel = (scene?: StudioDestination["scene"]) =>
     selectModelForHub(hub.id, catalog?.models ?? [], scene, catalog?.status.providers);
   const primaryMatchedModel = matchHubModel(hub.primaryDestination?.scene);
-  const track = (area: Parameters<typeof reportHubClick>[1], element: Parameters<typeof reportHubClick>[2], fields: Parameters<typeof reportHubClick>[3] = {}) =>
-    reportHubClick(hub.id, area, element, { signedIn, ...fields });
+  const track = (
+    area: Parameters<typeof reportHubClick>[1],
+    element: Parameters<typeof reportHubClick>[2],
+    fields: Parameters<typeof reportHubClick>[3] = {},
+  ) => reportHubClick(hub.id, area, element, { signedIn, ...fields });
 
   const openDestination = (destination: StudioDestination, seed?: string | AssetDraft) => {
     const matched = matchHubModel(destination.scene);
     const resolved = sceneDestination(destination.scene, destination, matched?.id ?? null);
-    const nextSeed = seed ?? (!matched && !catalog && !failed ? {
-      modality: destination.scene.modality,
-      prompt: '',
-      preferredModel: `hub:${hub.id}`,
-      references: [],
-    } satisfies AssetDraft : undefined);
+    const nextSeed =
+      seed ??
+      (!matched && !catalog && !failed
+        ? ({
+            modality: destination.scene.modality,
+            prompt: "",
+            preferredModel: `hub:${hub.id}`,
+            references: [],
+          } satisfies AssetDraft)
+        : undefined);
     if (onScene) onScene(resolved, nextSeed);
     else onUse();
   };
 
   const launchShowcaseRemix = (
     item: HubShowcaseCase,
-    area: 'hub_videos' | 'hub_video_detail',
+    area: "hub_videos" | "hub_video_detail",
     position: number,
     promptOverride?: string,
   ) => {
@@ -395,19 +491,19 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
       modality,
       prompt,
       preferredModel: matched?.id ?? (!catalog && !failed ? `hub:${hub.id}` : undefined),
-      shotPreferences: { aspect, duration: modality === 'video' ? 5 : undefined },
+      shotPreferences: { aspect, duration: modality === "video" ? 5 : undefined },
       guideExample: {
         title: t(item.title),
         prompt,
         poster: item.poster,
-        clip: modality === 'video' ? remixClip : undefined,
+        clip: modality === "video" ? remixClip : undefined,
         posterAspect: item.aspectRatio,
       },
       references: [],
       source: { hubId: hub.id, templateId: item.id, promptEdited, initialPrompt: prompt },
     };
     setActiveCaseId(null);
-    track(area, 'start_use', {
+    track(area, "start_use", {
       template: item.id,
       ...(position >= 0 ? { position } : {}),
       model: matched?.id ?? primaryMatchedModel?.id ?? hub.id,
@@ -417,7 +513,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
   };
 
   const openShowcaseDetail = (item: HubShowcaseCase, position: number) => {
-    track('hub_videos', 'open_detail', {
+    track("hub_videos", "open_detail", {
       template: item.id,
       ...(position >= 0 ? { position } : {}),
       filter: selectedTag,
@@ -427,33 +523,38 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
 
   const selectShowcaseCategory = (nextTag: string) => {
     if (nextTag === selectedTag) return;
-    track('hub_videos', 'category_select', { filter: nextTag });
+    track("hub_videos", "category_select", { filter: nextTag });
     setSelectedTag(nextTag);
   };
 
   const eyebrowText = t(hub.eyebrow);
   const summaryText = t(hub.summary);
-  const primaryCtaText = hub.primaryCta ? t(hub.primaryCta) : t('Open in {studio}', { studio: t('Motion Studio') });
+  const primaryCtaText = hub.primaryCta
+    ? t(hub.primaryCta)
+    : t("Open in {studio}", { studio: t("Motion Studio") });
   const promoBadgeText = hub.promoBadge ? t(hub.promoBadge) : undefined;
-  const pricingHref = campaignPricingUrl(locale, 'openmotion_bf_hub', entryId);
+  const pricingHref = campaignPricingUrl(locale, "openmotion_bf_hub", entryId);
 
-  const showcaseTags = Array.from(new Map(
-    (hub.cases ?? []).map(item => [item.tag, t(item.tag)])
-  ).entries());
+  const showcaseTags = Array.from(
+    new Map((hub.cases ?? []).map((item) => [item.tag, t(item.tag)])).entries(),
+  );
 
   const caseIndexById = new Map(filteredCases.map((item, idx) => [item.id, idx]));
-  const masonryColumns = packMasonryColumns(filteredCases, Math.min(masonryCount, Math.max(1, filteredCases.length)));
+  const masonryColumns = packMasonryColumns(
+    filteredCases,
+    Math.min(masonryCount, Math.max(1, filteredCases.length)),
+  );
 
   const claimPromo = (event: React.MouseEvent<HTMLAnchorElement>) => {
     const clickedEntryId = entryId;
-    markExternalCheckoutPending('bf_hub', clickedEntryId);
-    track('hub_hero', 'claim_offer', {
+    markExternalCheckoutPending("bf_hub", clickedEntryId);
+    track("hub_hero", "claim_offer", {
       campaignId: BLACK_FRIDAY_CAMPAIGN,
-      hookId: 'bf_hub',
+      hookId: "bf_hub",
       entryId: clickedEntryId,
-      interactionMethod: event.detail === 0 ? 'keyboard' : 'pointer',
+      interactionMethod: event.detail === 0 ? "keyboard" : "pointer",
     });
-    const targetUrl = campaignPricingUrl(locale, 'openmotion_bf_hub', clickedEntryId);
+    const targetUrl = campaignPricingUrl(locale, "openmotion_bf_hub", clickedEntryId);
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
     if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
@@ -477,7 +578,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
                       href={pricingHref}
                       {...pricingLinkTargetProps()}
                       onClick={claimPromo}
-                      onAuxClick={event => {
+                      onAuxClick={(event) => {
                         if (event.button === 1) claimPromo(event);
                       }}
                     >
@@ -490,17 +591,22 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
 
               <div className="om-hub-editorial-controls">
                 {showcaseTags.length > 1 && (
-                  <div ref={tabsRef} className="om-hub-editorial-tabs" role="tablist" aria-label={t('Showcase categories')}>
+                  <div
+                    ref={tabsRef}
+                    className="om-hub-editorial-tabs"
+                    role="tablist"
+                    aria-label={t("Showcase categories")}
+                  >
                     <Button
                       type="button"
                       variant="plain"
                       role="tab"
-                      aria-selected={selectedTag === 'all'}
+                      aria-selected={selectedTag === "all"}
                       className="om-hub-editorial-tab"
-                      data-active={selectedTag === 'all' ? 'true' : undefined}
-                      onClick={() => selectShowcaseCategory('all')}
+                      data-active={selectedTag === "all" ? "true" : undefined}
+                      onClick={() => selectShowcaseCategory("all")}
                     >
-                      {t('All')}
+                      {t("All")}
                     </Button>
                     {showcaseTags.map(([tagKey, tagLabel]) => (
                       <Button
@@ -510,7 +616,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
                         role="tab"
                         aria-selected={selectedTag === tagKey}
                         className="om-hub-editorial-tab"
-                        data-active={selectedTag === tagKey ? 'true' : undefined}
+                        data-active={selectedTag === tagKey ? "true" : undefined}
                         onClick={() => selectShowcaseCategory(tagKey)}
                       >
                         {tagLabel}
@@ -519,7 +625,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
                     <span
                       className="om-hub-editorial-indicator"
                       aria-hidden="true"
-                      data-ready={tabIndicator.ready ? 'true' : undefined}
+                      data-ready={tabIndicator.ready ? "true" : undefined}
                       style={{
                         width: `${tabIndicator.width}px`,
                         transform: `translate3d(${tabIndicator.left}px, ${tabIndicator.top}px, 0)`,
@@ -537,7 +643,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
                       variant="plain"
                       className="om-hub-editorial-cta"
                       onClick={() => {
-                        track('hub_hero', 'open_in_studio');
+                        track("hub_hero", "open_in_studio");
                         openDestination(hub.primaryDestination!);
                       }}
                     >
@@ -557,13 +663,17 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
                   className="om-hub-masonry-col"
                   style={{ animationDelay: `${colIndex * 28}ms` }}
                 >
-                  {column.map(item => {
+                  {column.map((item) => {
                     const itemTitle = t(item.title);
                     const itemPosition = caseIndexById.get(item.id) ?? -1;
-                    const isVideo = item.destination.scene.modality === 'video';
-                    const kindLabel = t(isVideo ? 'Video template' : 'Image template');
+                    const isVideo = item.destination.scene.modality === "video";
+                    const kindLabel = t(isVideo ? "Video template" : "Image template");
                     const playingHoverVideo = Boolean(
-                      isVideo && item.video && hoveredCaseId === item.id && !activeCaseId && !reducedMotion,
+                      isVideo &&
+                      item.video &&
+                      hoveredCaseId === item.id &&
+                      !activeCaseId &&
+                      !reducedMotion,
                     );
                     return (
                       <div
@@ -572,49 +682,64 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
                         tabIndex={0}
                         className="om-hub-showcase-card"
                         data-template-id={item.id}
-                        data-playing={playingHoverVideo ? 'true' : undefined}
+                        data-playing={playingHoverVideo ? "true" : undefined}
                         aria-label={itemTitle}
                         onMouseEnter={() => setHoveredCaseId(item.id)}
-                        onMouseLeave={() => setHoveredCaseId(prev => (prev === item.id ? null : prev))}
+                        onMouseLeave={() =>
+                          setHoveredCaseId((prev) => (prev === item.id ? null : prev))
+                        }
                         onFocus={() => setHoveredCaseId(item.id)}
-                        onBlur={event => {
+                        onBlur={(event) => {
                           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                            setHoveredCaseId(prev => (prev === item.id ? null : prev));
+                            setHoveredCaseId((prev) => (prev === item.id ? null : prev));
                           }
                         }}
                         onClick={() => openShowcaseDetail(item, itemPosition)}
-                        onKeyDown={event => {
-                          if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+                        onKeyDown={(event) => {
+                          if (
+                            event.target === event.currentTarget &&
+                            (event.key === "Enter" || event.key === " ")
+                          ) {
                             event.preventDefault();
                             openShowcaseDetail(item, itemPosition);
                           }
                         }}
                       >
-                        <div className="om-hub-showcase-media" style={{ aspectRatio: String(item.aspectRatio) }}>
-                          <img src={item.poster} alt={itemTitle} loading="lazy" referrerPolicy="no-referrer" />
+                        <div
+                          className="om-hub-showcase-media"
+                          style={{ aspectRatio: String(item.aspectRatio) }}
+                        >
+                          <img
+                            src={item.poster}
+                            alt={itemTitle}
+                            loading="lazy"
+                            referrerPolicy="no-referrer"
+                          />
                           {playingHoverVideo && item.video && (
                             <ShowcaseHoverVideo src={item.video} poster={item.poster} />
                           )}
                           <span
                             className="om-hub-showcase-kind"
-                            data-kind={isVideo ? 'video' : 'image'}
+                            data-kind={isVideo ? "video" : "image"}
                             title={kindLabel}
                             aria-label={kindLabel}
                           >
-                            <RemixIcon name={isVideo ? 'movie-line' : 'image-line'} size={11} />
+                            <RemixIcon name={isVideo ? "movie-line" : "image-line"} size={11} />
                           </span>
                           <div className="om-hub-showcase-overlay">
-                            <strong className="om-hub-showcase-title" title={itemTitle}>{itemTitle}</strong>
+                            <strong className="om-hub-showcase-title" title={itemTitle}>
+                              {itemTitle}
+                            </strong>
                             <Button
                               type="button"
                               variant="plain"
                               className="om-hub-showcase-cta"
-                              onClick={event => {
+                              onClick={(event) => {
                                 event.stopPropagation();
-                                launchShowcaseRemix(item, 'hub_videos', itemPosition);
+                                launchShowcaseRemix(item, "hub_videos", itemPosition);
                               }}
                             >
-                              <span>{t('Remix this')}</span>
+                              <span>{t("Remix this")}</span>
                               <RemixIcon name="arrow-right-up-line" size={13} />
                             </Button>
                           </div>
@@ -628,331 +753,499 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
           </section>
         </div>
 
-        {activeCaseId && (() => {
-          const currentIndex = filteredCases.findIndex(entry => entry.id === activeCaseId);
-          const activeCase = currentIndex >= 0 ? filteredCases[currentIndex] : hub.cases?.find(entry => entry.id === activeCaseId);
-          if (!activeCase) return null;
-          const activeTitle = t(activeCase.title);
-          const activeAspect = aspectRatioLabel(activeCase.aspectRatio);
-          const isVideoCase = activeCase.destination.scene.modality === 'video';
-          const videoCandidates = [activeCase.videoHd, activeCase.video]
-            .filter((url, idx, list): url is string => Boolean(url) && list.indexOf(url) === idx);
-          const activeVideoUrl = videoCandidates.find(url => !failedVideoUrls.has(url)) ?? null;
-          const canCycle = filteredCases.length > 1 && currentIndex >= 0;
-          const stepCase = (delta: number) => {
-            if (!canCycle) return;
-            const nextIdx = (currentIndex + delta + filteredCases.length) % filteredCases.length;
-            setActiveCaseId(filteredCases[nextIdx].id);
-          };
-          const handleCopyPrompt = async () => {
-            const text = lightboxPrompt.trim();
-            if (!text) return;
-            try {
-              await navigator.clipboard.writeText(text);
-              track('hub_video_detail', 'copy_prompt', { template: activeCase.id, copyStatus: 'clipboard_written' });
-              toast.showToast(t('Copied'), 'info', 'feedback');
-            } catch {
-              track('hub_video_detail', 'copy_prompt', { template: activeCase.id, copyStatus: 'failed' });
-              toast.showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
-            }
-          };
-          return createPortal(
-            <div ref={dialogRef} tabIndex={-1}
-              className="om-hub-lightbox-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-label={activeTitle}
-              onClick={event => {
-                if (event.target === event.currentTarget) setActiveCaseId(null);
-              }}
-            >
+        {activeCaseId &&
+          (() => {
+            const currentIndex = filteredCases.findIndex((entry) => entry.id === activeCaseId);
+            const activeCase =
+              currentIndex >= 0
+                ? filteredCases[currentIndex]
+                : hub.cases?.find((entry) => entry.id === activeCaseId);
+            if (!activeCase) return null;
+            const activeTitle = t(activeCase.title);
+            const activeAspect = aspectRatioLabel(activeCase.aspectRatio);
+            const isVideoCase = activeCase.destination.scene.modality === "video";
+            const videoCandidates = [activeCase.videoHd, activeCase.video].filter(
+              (url, idx, list): url is string => Boolean(url) && list.indexOf(url) === idx,
+            );
+            const activeVideoUrl = videoCandidates.find((url) => !failedVideoUrls.has(url)) ?? null;
+            const canCycle = filteredCases.length > 1 && currentIndex >= 0;
+            const stepCase = (delta: number) => {
+              if (!canCycle) return;
+              const nextIdx = (currentIndex + delta + filteredCases.length) % filteredCases.length;
+              setActiveCaseId(filteredCases[nextIdx].id);
+            };
+            const handleCopyPrompt = async () => {
+              const text = lightboxPrompt.trim();
+              if (!text) return;
+              try {
+                await navigator.clipboard.writeText(text);
+                track("hub_video_detail", "copy_prompt", {
+                  template: activeCase.id,
+                  copyStatus: "clipboard_written",
+                });
+                toast.showToast(t("Copied"), "info", "feedback");
+              } catch {
+                track("hub_video_detail", "copy_prompt", {
+                  template: activeCase.id,
+                  copyStatus: "failed",
+                });
+                toast.showToast(
+                  t("Could not copy. Select and copy the text manually."),
+                  "error",
+                  "feedback",
+                );
+              }
+            };
+            return createPortal(
               <div
-                className="om-hub-lightbox-shell"
-                onClick={event => {
+                ref={dialogRef}
+                tabIndex={-1}
+                className="om-hub-lightbox-backdrop"
+                role="dialog"
+                aria-modal="true"
+                aria-label={activeTitle}
+                onClick={(event) => {
                   if (event.target === event.currentTarget) setActiveCaseId(null);
                 }}
               >
-                {canCycle && (
-                  <Button
-                    type="button"
-                    variant="plain"
-                    className="om-hub-lightbox-nav"
-                    aria-label={t('Previous showcase')}
-                    onClick={() => stepCase(-1)}
-                  >
-                    <RemixIcon name="arrow-left-s-line" size={22} />
-                  </Button>
-                )}
-
-                <div className="om-hub-lightbox">
-                  <div className="om-hub-lightbox-stage">
-                    <img
-                      className="om-hub-lightbox-aura"
-                      src={activeCase.poster}
-                      alt=""
-                      aria-hidden="true"
-                      referrerPolicy="no-referrer"
-                    />
-                    <div
-                      className="om-hub-lightbox-media"
-                      data-portrait={activeCase.aspectRatio < 0.9 ? 'true' : undefined}
-                      style={{ aspectRatio: String(activeCase.aspectRatio) }}
+                <div
+                  className="om-hub-lightbox-shell"
+                  onClick={(event) => {
+                    if (event.target === event.currentTarget) setActiveCaseId(null);
+                  }}
+                >
+                  {canCycle && (
+                    <Button
+                      type="button"
+                      variant="plain"
+                      className="om-hub-lightbox-nav"
+                      aria-label={t("Previous showcase")}
+                      onClick={() => stepCase(-1)}
                     >
-                      {activeVideoUrl ? (
-                        isXVideoUrl(activeVideoUrl) ? (
-                          <iframe
-                            ref={lightboxIframeRef}
-                            key={activeVideoUrl}
-                            className="om-hub-lightbox-video"
-                            srcDoc={xVideoDocument(activeVideoUrl, activeCase.poster, true, !reducedMotion, iframeDismissToken)}
-                            sandbox="allow-scripts"
-                            allow="autoplay; fullscreen"
-                            title={activeTitle}
-                          />
-                        ) : (
-                          <video
-                            key={activeVideoUrl}
-                            className="om-hub-lightbox-video"
-                            src={activeVideoUrl}
-                            poster={activeCase.poster}
-                            controls
-                            autoPlay={!reducedMotion}
-                            loop
-                            muted
-                            playsInline
-                            onError={() => {
-                              setFailedVideoUrls(prev => {
-                                if (prev.has(activeVideoUrl)) return prev;
-                                const next = new Set(prev);
-                                next.add(activeVideoUrl);
-                                return next;
-                              });
-                            }}
-                          />
-                        )
-                      ) : (
-                        <img src={activeCase.poster} alt={activeTitle} referrerPolicy="no-referrer" />
-                      )}
-                    </div>
-                  </div>
+                      <RemixIcon name="arrow-left-s-line" size={22} />
+                    </Button>
+                  )}
 
-                  <aside className="om-hub-lightbox-panel">
-                    <div className="om-hub-lightbox-top">
-                      <span className="om-hub-lightbox-index">
-                        {currentIndex >= 0
-                          ? `${String(currentIndex + 1).padStart(2, '0')} / ${String(filteredCases.length).padStart(2, '0')}`
-                          : hub.latestModel}
-                      </span>
-                      <div className="om-hub-lightbox-top-actions">
-                        {canCycle && (
-                          <div className="om-hub-lightbox-top-nav">
-                            <Button
-                              type="button"
-                              variant="plain"
-                              className="om-hub-lightbox-close"
-                              aria-label={t('Previous showcase')}
-                              onClick={() => stepCase(-1)}
-                            >
-                              <RemixIcon name="arrow-left-s-line" size={18} />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="plain"
-                              className="om-hub-lightbox-close"
-                              aria-label={t('Next showcase')}
-                              onClick={() => stepCase(1)}
-                            >
-                              <RemixIcon name="arrow-right-s-line" size={18} />
-                            </Button>
-                          </div>
+                  <div className="om-hub-lightbox">
+                    <div className="om-hub-lightbox-stage">
+                      <img
+                        className="om-hub-lightbox-aura"
+                        src={activeCase.poster}
+                        alt=""
+                        aria-hidden="true"
+                        referrerPolicy="no-referrer"
+                      />
+                      <div
+                        className="om-hub-lightbox-media"
+                        data-portrait={activeCase.aspectRatio < 0.9 ? "true" : undefined}
+                        style={{ aspectRatio: String(activeCase.aspectRatio) }}
+                      >
+                        {activeVideoUrl ? (
+                          isXVideoUrl(activeVideoUrl) ? (
+                            <iframe
+                              ref={lightboxIframeRef}
+                              key={activeVideoUrl}
+                              className="om-hub-lightbox-video"
+                              srcDoc={xVideoDocument(
+                                activeVideoUrl,
+                                activeCase.poster,
+                                true,
+                                !reducedMotion,
+                                iframeDismissToken,
+                              )}
+                              sandbox="allow-scripts"
+                              allow="autoplay; fullscreen"
+                              title={activeTitle}
+                            />
+                          ) : (
+                            <video
+                              key={activeVideoUrl}
+                              className="om-hub-lightbox-video"
+                              src={activeVideoUrl}
+                              poster={activeCase.poster}
+                              controls
+                              autoPlay={!reducedMotion}
+                              loop
+                              muted
+                              playsInline
+                              onError={() => {
+                                setFailedVideoUrls((prev) => {
+                                  if (prev.has(activeVideoUrl)) return prev;
+                                  const next = new Set(prev);
+                                  next.add(activeVideoUrl);
+                                  return next;
+                                });
+                              }}
+                            />
+                          )
+                        ) : (
+                          <img
+                            src={activeCase.poster}
+                            alt={activeTitle}
+                            referrerPolicy="no-referrer"
+                          />
                         )}
+                      </div>
+                    </div>
+
+                    <aside className="om-hub-lightbox-panel">
+                      <div className="om-hub-lightbox-top">
+                        <span className="om-hub-lightbox-index">
+                          {currentIndex >= 0
+                            ? `${String(currentIndex + 1).padStart(2, "0")} / ${String(filteredCases.length).padStart(2, "0")}`
+                            : hub.latestModel}
+                        </span>
+                        <div className="om-hub-lightbox-top-actions">
+                          {canCycle && (
+                            <div className="om-hub-lightbox-top-nav">
+                              <Button
+                                type="button"
+                                variant="plain"
+                                className="om-hub-lightbox-close"
+                                aria-label={t("Previous showcase")}
+                                onClick={() => stepCase(-1)}
+                              >
+                                <RemixIcon name="arrow-left-s-line" size={18} />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="plain"
+                                className="om-hub-lightbox-close"
+                                aria-label={t("Next showcase")}
+                                onClick={() => stepCase(1)}
+                              >
+                                <RemixIcon name="arrow-right-s-line" size={18} />
+                              </Button>
+                            </div>
+                          )}
+                          <Button
+                            type="button"
+                            variant="plain"
+                            className="om-hub-lightbox-close"
+                            aria-label={t("Close preview")}
+                            onClick={() => setActiveCaseId(null)}
+                          >
+                            <RemixIcon name="close-line" size={18} />
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="om-hub-lightbox-heading">
+                        <h2 className="om-hub-lightbox-title">{activeTitle}</h2>
+                        <div className="om-hub-lightbox-chips">
+                          <span>{hub.latestModel}</span>
+                          <span>{activeAspect}</span>
+                          {isVideoCase && <span>5s</span>}
+                          {activeCase.author && activeCase.sourceUrl && (
+                            <a
+                              className="om-hub-lightbox-credit"
+                              href={activeCase.sourceUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <span>{activeCase.author}</span>
+                              <RemixIcon name="arrow-right-up-line" size={12} />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="om-hub-lightbox-prompt-box">
+                        <div className="om-hub-lightbox-prompt-head">
+                          <span>{t("Prompt")}</span>
+                          <Button
+                            type="button"
+                            variant="plain"
+                            className="om-hub-lightbox-copy"
+                            onClick={handleCopyPrompt}
+                          >
+                            <RemixIcon name="file-copy-line" size={13} />
+                            <span>{t("Copy")}</span>
+                          </Button>
+                        </div>
+                        <textarea
+                          className="om-hub-lightbox-prompt"
+                          value={lightboxPrompt}
+                          onChange={(event) => setLightboxPrompt(event.target.value)}
+                          rows={5}
+                          aria-label={t("Showcase prompt")}
+                        />
+                      </div>
+
+                      <div className="om-hub-lightbox-actions">
                         <Button
                           type="button"
                           variant="plain"
-                          className="om-hub-lightbox-close"
-                          aria-label={t('Close preview')}
-                          onClick={() => setActiveCaseId(null)}
+                          className="om-hub-lightbox-cta"
+                          onClick={() =>
+                            launchShowcaseRemix(
+                              activeCase,
+                              "hub_video_detail",
+                              currentIndex,
+                              lightboxPrompt,
+                            )
+                          }
                         >
-                          <RemixIcon name="close-line" size={18} />
+                          <span>{t("Remix this look")}</span>
                         </Button>
                       </div>
-                    </div>
+                    </aside>
+                  </div>
 
-                    <div className="om-hub-lightbox-heading">
-                      <h2 className="om-hub-lightbox-title">{activeTitle}</h2>
-                      <div className="om-hub-lightbox-chips">
-                        <span>{hub.latestModel}</span>
-                        <span>{activeAspect}</span>
-                        {isVideoCase && <span>5s</span>}
-                        {activeCase.author && activeCase.sourceUrl && (
-                          <a
-                            className="om-hub-lightbox-credit"
-                            href={activeCase.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            <span>{activeCase.author}</span>
-                            <RemixIcon name="arrow-right-up-line" size={12} />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="om-hub-lightbox-prompt-box">
-                      <div className="om-hub-lightbox-prompt-head">
-                        <span>{t('Prompt')}</span>
-                        <Button type="button" variant="plain" className="om-hub-lightbox-copy" onClick={handleCopyPrompt}>
-                          <RemixIcon name="file-copy-line" size={13} />
-                          <span>{t('Copy')}</span>
-                        </Button>
-                      </div>
-                      <textarea
-                        className="om-hub-lightbox-prompt"
-                        value={lightboxPrompt}
-                        onChange={event => setLightboxPrompt(event.target.value)}
-                        rows={5}
-                        aria-label={t('Showcase prompt')}
-                      />
-                    </div>
-
-                    <div className="om-hub-lightbox-actions">
-                      <Button
-                        type="button"
-                        variant="plain"
-                        className="om-hub-lightbox-cta"
-                        onClick={() => launchShowcaseRemix(activeCase, 'hub_video_detail', currentIndex, lightboxPrompt)}
-                      >
-                        <span>{t('Remix this look')}</span>
-                      </Button>
-                    </div>
-                  </aside>
+                  {canCycle && (
+                    <Button
+                      type="button"
+                      variant="plain"
+                      className="om-hub-lightbox-nav"
+                      aria-label={t("Next showcase")}
+                      onClick={() => stepCase(1)}
+                    >
+                      <RemixIcon name="arrow-right-s-line" size={22} />
+                    </Button>
+                  )}
                 </div>
-
-                {canCycle && (
-                  <Button
-                    type="button"
-                    variant="plain"
-                    className="om-hub-lightbox-nav"
-                    aria-label={t('Next showcase')}
-                    onClick={() => stepCase(1)}
-                  >
-                    <RemixIcon name="arrow-right-s-line" size={22} />
-                  </Button>
-                )}
-              </div>
-            </div>, document.body
-          );
-        })()}
+              </div>,
+              document.body,
+            );
+          })()}
         <StudioToastViewport {...toast} />
       </main>
     );
   }
 
-  return <main className="om-explore om-model-hub-page" onKeyDown={event => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); search.current?.focus(); }
-  }}>
-    <div className="om-gallery-sticky-header"><header className="om-gallery-header">
-      <div className="om-gallery-wordmark"><BackToExploreButton onClick={() => { track('hub_header', 'back_to_explore'); onExplore(); }} /><span className="om-gallery-page-label">{hub.latestModel}</span></div>
-      <div className="om-control-row om-gallery-header-actions">
-        <label className="om-field om-search-field"><MotionIcon name="search" size={16} /><input ref={search} type="search" maxLength={200} value={query} onChange={event => setQuery(event.target.value)} onFocus={() => track('hub_header', 'search_focus')}
-          placeholder={t('Search videos, creators, scenes…')} aria-label={t('Search videos')} /><kbd>{searchShortcut}</kbd></label>
-        <GitHubLink className="om-button" />
-      </div>
-    </header></div>
-    <div className="om-discovery-page om-model-hub" data-hub={hub.id}>
-
-    <header className="om-model-hub-hero">
-      <img src={hub.poster} alt="" />
-      <div className="om-model-hub-hero-copy">
-        <span className="om-model-hub-eyebrow"><RemixIcon name="sparkling-line" size={16} />{eyebrowText} · {hub.vendor}</span>
-        <h1>{hub.latestModel}</h1>
-        <p>{summaryText}</p>
-        <div className="om-model-hub-actions">
-          <Button
-            variant="ghost"
-            className="om-button h-auto"
-            data-primary="media"
-            onClick={() => {
-              if (signedIn) {
-                track('hub_hero', 'open_in_studio');
-                onUse();
-                return;
-              }
-              track('hub_hero', 'sign_in');
-              if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-                openEntitlementModal({ mode: 'guest', hookId: 'header_signin' });
-                return;
-              }
-              onSettings('account');
-            }}
-          >
-            {t('Open in {studio}', { studio: t('Motion Studio') })}
-            <RemixIcon name="arrow-right-line" size={16} />
-          </Button>
-          {signedIn && mcpConnected ? (
-            <Button
-              variant="plain"
-              className="om-button om-model-hub-connected"
+  return (
+    <main
+      className="om-explore om-model-hub-page"
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          search.current?.focus();
+        }
+      }}
+    >
+      <div className="om-gallery-sticky-header">
+        <header className="om-gallery-header">
+          <div className="om-gallery-wordmark">
+            <BackToExploreButton
               onClick={() => {
-                track('hub_hero', 'manage_connection');
-                if (onOpenMcp) onOpenMcp();
-                else onProvider('opendesign');
+                track("hub_header", "back_to_explore");
+                onExplore();
               }}
-              title={t('Connect MCP')}
-            >
-              <RemixIcon name="checkbox-circle-fill" size={16} />
-              {t('Connected to {provider}', { provider: gateway?.label ?? 'OpenDesign' })} · MCP
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              className="om-button h-auto"
-              onClick={() => {
-                track('hub_hero', 'manage_connection');
-                if (onOpenMcp) onOpenMcp();
-                else onProvider('opendesign');
-              }}
-            >
-              <RemixIcon name="plug-line" size={16} />
-              {t('Connect MCP')}
-            </Button>
-          )}
-          {onStartScenario && (
-            <Button variant="ghost" type="button" className="om-button h-auto" onClick={() => { track('hub_hero', 'open_in_studio'); onStartScenario(); }}>
-              <RemixIcon name="route-line" size={16} />{t('Start Gemini 4 Neon workflow')}
-            </Button>
-          )}
-        </div>
+            />
+            <span className="om-gallery-page-label">{hub.latestModel}</span>
+          </div>
+          <div className="om-control-row om-gallery-header-actions">
+            <label className="om-field om-search-field">
+              <MotionIcon name="search" size={16} />
+              <input
+                ref={search}
+                type="search"
+                maxLength={200}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onFocus={() => track("hub_header", "search_focus")}
+                placeholder={t("Search videos, creators, scenes…")}
+                aria-label={t("Search videos")}
+              />
+              <kbd>{searchShortcut}</kbd>
+            </label>
+            <GitHubLink className="om-button" />
+          </div>
+        </header>
       </div>
-    </header>
-
-    {hub.videos.length > 0 && <HubVideoWall hubId={hub.id} signedIn={accountKnown ? signedIn : undefined} videos={hub.videos} query={query} title={hub.title} />}
-
-    <section aria-live="polite">
-      <h2 className="om-subtitle">{t('Availability in OpenMotion')}</h2>
-      {failed ? <Button variant="ghost" className="om-button h-auto" onClick={retry}>{t('Retry loading models')}</Button>
-        : !catalog ? <Skeleton className="om-featured-template-skeleton" />
-        : served.length ? <div className="om-model-hub-models">{served.map((model, index) => <Button variant="plain" key={model.id} className="om-model-hub-model" onClick={() => { track('hub_availability', 'select_model', { model: model.id, position: index }); onModel(model.id); }}>
-            <ModelAvatar name={model.label} modelId={model.modelId} provider={{ id: model.provider, custom: model.source === 'custom' }} />
-            <span><strong>{model.label}</strong><small>{model.provider} · {model.modelId}</small></span><RemixIcon name="arrow-right-s-line" size={16} />
-          </Button>)}</div>
-        : <div className="om-model-hub-paths">
-            <div className="om-model-hub-path" data-recommended="true">
-              <span className="om-model-hub-path-label">{t('OpenDesign Model Gateway')}</span>
-              <strong><RemixIcon name="account-circle-line" size={16} />{t(signedIn ? 'Use it with your OpenDesign plan' : 'Sign in and subscribe')}</strong>
-              <p>{t(signedIn ? '{model} appears here as soon as OpenDesign serves it on your plan. No API key needed.' : 'Sign in to OpenDesign with a paid plan and use {model} right away. No API key needed.', { model: hub.modelName })}</p>
-              <Button variant="ghost" className="om-button h-auto" data-primary onClick={() => { track('hub_availability', signedIn ? 'view_plans' : 'sign_in'); onSettings(signedIn ? 'subscription' : 'account'); }}>{t(signedIn ? 'View plans' : 'Sign in')}<RemixIcon name="arrow-right-line" size={16} /></Button>
+      <div className="om-discovery-page om-model-hub" data-hub={hub.id}>
+        <header className="om-model-hub-hero">
+          <img src={hub.poster} alt="" />
+          <div className="om-model-hub-hero-copy">
+            <span className="om-model-hub-eyebrow">
+              <RemixIcon name="sparkling-line" size={16} />
+              {eyebrowText} · {hub.vendor}
+            </span>
+            <h1>{hub.latestModel}</h1>
+            <p>{summaryText}</p>
+            <div className="om-model-hub-actions">
+              <Button
+                variant="ghost"
+                className="om-button h-auto"
+                data-primary="media"
+                onClick={() => {
+                  if (signedIn) {
+                    track("hub_hero", "open_in_studio");
+                    onUse();
+                    return;
+                  }
+                  track("hub_hero", "sign_in");
+                  if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
+                    openEntitlementModal({ mode: "guest", hookId: "header_signin" });
+                    return;
+                  }
+                  onSettings("account");
+                }}
+              >
+                {t("Open in {studio}", { studio: t("Motion Studio") })}
+                <RemixIcon name="arrow-right-line" size={16} />
+              </Button>
+              {signedIn && mcpConnected ? (
+                <Button
+                  variant="plain"
+                  className="om-button om-model-hub-connected"
+                  onClick={() => {
+                    track("hub_hero", "manage_connection");
+                    if (onOpenMcp) onOpenMcp();
+                    else onProvider("opendesign");
+                  }}
+                  title={t("Connect MCP")}
+                >
+                  <RemixIcon name="checkbox-circle-fill" size={16} />
+                  {t("Connected to {provider}", { provider: gateway?.label ?? "OpenDesign" })} · MCP
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  className="om-button h-auto"
+                  onClick={() => {
+                    track("hub_hero", "manage_connection");
+                    if (onOpenMcp) onOpenMcp();
+                    else onProvider("opendesign");
+                  }}
+                >
+                  <RemixIcon name="plug-line" size={16} />
+                  {t("Connect MCP")}
+                </Button>
+              )}
+              {onStartScenario && (
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="om-button h-auto"
+                  onClick={() => {
+                    track("hub_hero", "open_in_studio");
+                    onStartScenario();
+                  }}
+                >
+                  <RemixIcon name="route-line" size={16} />
+                  {t("Start Gemini 4 Neon workflow")}
+                </Button>
+              )}
             </div>
-          </div>}
-    </section>
+          </div>
+        </header>
 
-    {companions.length > 0 && <section>
-      <h2 className="om-subtitle">{t('Pair with {vendor} media models', { vendor: 'Google' })}</h2>
-      <div className="om-model-hub-models">{companions.map((model, index) => <Button variant="plain" key={model.id} className="om-model-hub-model" onClick={() => { track('hub_availability', 'select_model', { model: model.id, position: served.length + index }); onModel(model.id); }}>
-        <ModelAvatar name={model.label} modelId={model.modelId} provider={{ id: model.provider, custom: model.source === 'custom' }} />
-        <span><strong>{model.label}</strong><small>{t(mediaLabels[model.modality])} · {model.provider}</small></span><RemixIcon name="arrow-right-s-line" size={16} />
-      </Button>)}</div>
-    </section>}
+        {hub.videos.length > 0 && (
+          <HubVideoWall
+            hubId={hub.id}
+            signedIn={accountKnown ? signedIn : undefined}
+            videos={hub.videos}
+            query={query}
+            title={hub.title}
+          />
+        )}
 
-  </div></main>;
+        <section aria-live="polite">
+          <h2 className="om-subtitle">{t("Availability in OpenMotion")}</h2>
+          {failed ? (
+            <Button variant="ghost" className="om-button h-auto" onClick={retry}>
+              {t("Retry loading models")}
+            </Button>
+          ) : !catalog ? (
+            <Skeleton className="om-featured-template-skeleton" />
+          ) : served.length ? (
+            <div className="om-model-hub-models">
+              {served.map((model, index) => (
+                <Button
+                  variant="plain"
+                  key={model.id}
+                  className="om-model-hub-model"
+                  onClick={() => {
+                    track("hub_availability", "select_model", { model: model.id, position: index });
+                    onModel(model.id);
+                  }}
+                >
+                  <ModelAvatar
+                    name={model.label}
+                    modelId={model.modelId}
+                    provider={{ id: model.provider, custom: model.source === "custom" }}
+                  />
+                  <span>
+                    <strong>{model.label}</strong>
+                    <small>
+                      {model.provider} · {model.modelId}
+                    </small>
+                  </span>
+                  <RemixIcon name="arrow-right-s-line" size={16} />
+                </Button>
+              ))}
+            </div>
+          ) : (
+            <div className="om-model-hub-paths">
+              <div className="om-model-hub-path" data-recommended="true">
+                <span className="om-model-hub-path-label">{t("OpenDesign Model Gateway")}</span>
+                <strong>
+                  <RemixIcon name="account-circle-line" size={16} />
+                  {t(signedIn ? "Use it with your OpenDesign plan" : "Sign in and subscribe")}
+                </strong>
+                <p>
+                  {t(
+                    signedIn
+                      ? "{model} appears here as soon as OpenDesign serves it on your plan. No API key needed."
+                      : "Sign in to OpenDesign with a paid plan and use {model} right away. No API key needed.",
+                    { model: hub.modelName },
+                  )}
+                </p>
+                <Button
+                  variant="ghost"
+                  className="om-button h-auto"
+                  data-primary
+                  onClick={() => {
+                    track("hub_availability", signedIn ? "view_plans" : "sign_in");
+                    onSettings(signedIn ? "subscription" : "account");
+                  }}
+                >
+                  {t(signedIn ? "View plans" : "Sign in")}
+                  <RemixIcon name="arrow-right-line" size={16} />
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {companions.length > 0 && (
+          <section>
+            <h2 className="om-subtitle">
+              {t("Pair with {vendor} media models", { vendor: "Google" })}
+            </h2>
+            <div className="om-model-hub-models">
+              {companions.map((model, index) => (
+                <Button
+                  variant="plain"
+                  key={model.id}
+                  className="om-model-hub-model"
+                  onClick={() => {
+                    track("hub_availability", "select_model", {
+                      model: model.id,
+                      position: served.length + index,
+                    });
+                    onModel(model.id);
+                  }}
+                >
+                  <ModelAvatar
+                    name={model.label}
+                    modelId={model.modelId}
+                    provider={{ id: model.provider, custom: model.source === "custom" }}
+                  />
+                  <span>
+                    <strong>{model.label}</strong>
+                    <small>
+                      {t(mediaLabels[model.modality])} · {model.provider}
+                    </small>
+                  </span>
+                  <RemixIcon name="arrow-right-s-line" size={16} />
+                </Button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
 }

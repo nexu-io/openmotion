@@ -1,38 +1,43 @@
-import type { BlobScope } from '../contracts/storage.ts';
-import { createHash, randomUUID } from 'node:crypto';
-import { lookup } from 'node:dns/promises';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import https from 'node:https';
-import os from 'node:os';
-import path from 'node:path';
-import { Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { stripSdrPngColourTags } from '@hyperframes/core/compiler/png-colour-tags';
+import type { BlobScope } from "../contracts/storage.ts";
+import { createHash, randomUUID } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { createReadStream, createWriteStream } from "node:fs";
+import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import https from "node:https";
+import os from "node:os";
+import path from "node:path";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { stripSdrPngColourTags } from "@hyperframes/core/compiler/png-colour-tags";
 import {
   DEFAULT_TARGET_LUFS,
   absoluteLoudnessPlan,
   loudnessMeasureArgs,
   parseEbur128Summary,
-} from '@hyperframes/studio-server/loudness';
-import { and, eq, gt, sql } from 'drizzle-orm';
-import sharp, { type OverlayOptions } from 'sharp';
-import { resolveBrandAddresses } from '../../gateway/brand-network.ts';
-import { execute, pluginRoot } from '../../hyperframes.ts';
-import { verificationBinaries } from '../../scripts/verify-export.ts';
-import { MAX_ASSET_BYTES } from '../../shared/asset-limits.ts';
-import type { AssetReadResult } from '../../shared/asset-library.ts';
-import { computeProjectRevision, isTextProjectPath, isUuid, projectPath } from '../../shared/project-validation.ts';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
-import type { MediaIngestJobName, MediaIngestPayloadMap } from '../contracts/jobs.ts';
+} from "@hyperframes/studio-server/loudness";
+import { and, eq, gt, sql } from "drizzle-orm";
+import sharp, { type OverlayOptions } from "sharp";
+import { resolveBrandAddresses } from "../../gateway/brand-network.ts";
+import { execute, pluginRoot } from "../../hyperframes.ts";
+import { verificationBinaries } from "../../scripts/verify-export.ts";
+import { MAX_ASSET_BYTES } from "../../shared/asset-limits.ts";
+import type { AssetReadResult } from "../../shared/asset-library.ts";
+import {
+  computeProjectRevision,
+  isTextProjectPath,
+  isUuid,
+  projectPath,
+} from "../../shared/project-validation.ts";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import type { JobProgressEvent, ProjectEvent } from "../contracts/events.ts";
+import type { MediaIngestJobName, MediaIngestPayloadMap } from "../contracts/jobs.ts";
 import type {
   BlobMetadata,
   StoragePort,
   VideoSpriteManifest,
   VideoSpriteMetadata,
   VideoSpriteSheetEntry,
-} from '../contracts/storage.ts';
+} from "../contracts/storage.ts";
 import {
   applyWorkspaceBlobRefDeltas,
   normalizeBlobRefDeltas,
@@ -40,31 +45,31 @@ import {
   type BlobRefDelta,
   type PreviewProxyMetadata,
   type WorkspaceBlobMetadataPatch,
-} from '../db/cas.ts';
-import type { Database, DbExecutor } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
+} from "../db/cas.ts";
+import type { Database, DbExecutor } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
 import {
   assets,
   assetVersions,
   uploadTickets,
   workspaceBlobs,
   type AssetModality,
-} from '../db/schema/blobs-assets.ts';
-import { jobs } from '../db/schema/jobs.ts';
+} from "../db/schema/blobs-assets.ts";
+import { jobs } from "../db/schema/jobs.ts";
 import {
   projectFiles,
   projectHistoryEntries,
   projectVersionFiles,
   projectVersions,
-} from '../db/schema/project-files.ts';
-import { projects } from '../db/schema/projects.ts';
-import type { Logger } from '../infra/logger.ts';
+} from "../db/schema/project-files.ts";
+import { projects } from "../db/schema/projects.ts";
+import type { Logger } from "../infra/logger.ts";
 import {
   buildPreviewProxyJobId,
   buildWaveformPeaksJobId,
   type QueueService,
-} from '../infra/queues.ts';
-import { jobChannel, projectChannel, type RedisEventBus } from '../infra/redis.ts';
+} from "../infra/queues.ts";
+import { jobChannel, projectChannel, type RedisEventBus } from "../infra/redis.ts";
 import {
   assertTenantScopedKey,
   catalogBlobKey,
@@ -72,11 +77,8 @@ import {
   thumbnailKey,
   uploadStagingKey,
   workspaceBlobKey,
-} from '../infra/storage.ts';
-import {
-  isHardenedPublicIp,
-  validatePublicImportUrl,
-} from '../services/asset-library-service.ts';
+} from "../infra/storage.ts";
+import { isHardenedPublicIp, validatePublicImportUrl } from "../services/asset-library-service.ts";
 
 export const DEFAULT_MAX_REDIRECTS = 3;
 export const DEFAULT_FETCH_IDLE_TIMEOUT_MS = 60_000;
@@ -127,25 +129,32 @@ export class AsyncSemaphore {
 }
 
 const lightFfmpegSemaphore = new AsyncSemaphore(
-  parsePositiveIntEnv('MEDIA_LIGHT_FFMPEG_CONCURRENCY', 3, 1, 16),
+  parsePositiveIntEnv("MEDIA_LIGHT_FFMPEG_CONCURRENCY", 3, 1, 16),
 );
 const proxyFfmpegSemaphore = new AsyncSemaphore(
-  parsePositiveIntEnv('MEDIA_PROXY_CONCURRENCY', 2, 1, 8),
+  parsePositiveIntEnv("MEDIA_PROXY_CONCURRENCY", 2, 1, 8),
 );
 
 async function computeFileSha256(filePath: string): Promise<string> {
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   for await (const chunk of createReadStream(filePath)) {
     hash.update(chunk);
   }
-  return hash.digest('hex');
+  return hash.digest("hex");
 }
 
 export function computeSpriteTileDimensions(
   width?: number,
   height?: number,
 ): { frameWidth: number; frameHeight: number } {
-  if (!width || !height || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+  if (
+    !width ||
+    !height ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  ) {
     return { frameWidth: SPRITE_MAX_TILE_WIDTH, frameHeight: SPRITE_MAX_TILE_HEIGHT };
   }
   const scale = Math.min(SPRITE_MAX_TILE_WIDTH / width, SPRITE_MAX_TILE_HEIGHT / height, 1);
@@ -157,7 +166,10 @@ export function computeSpriteTileDimensions(
   };
 }
 
-export function computeSpriteSamplingPlan(durationSec: number): { targetFrames: number; intervalSec: number } {
+export function computeSpriteSamplingPlan(durationSec: number): {
+  targetFrames: number;
+  intervalSec: number;
+} {
   const safeDuration = Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 1;
   let targetFrames: number;
   if (safeDuration <= 2) {
@@ -165,19 +177,22 @@ export function computeSpriteSamplingPlan(durationSec: number): { targetFrames: 
   } else if (safeDuration <= 60) {
     targetFrames = Math.max(2, Math.min(SPRITE_FRAMES_PER_SHEET, Math.ceil(safeDuration)));
   } else {
-    targetFrames = Math.min(SPRITE_MAX_FRAMES, Math.max(SPRITE_FRAMES_PER_SHEET, Math.ceil(safeDuration / 2)));
+    targetFrames = Math.min(
+      SPRITE_MAX_FRAMES,
+      Math.max(SPRITE_FRAMES_PER_SHEET, Math.ceil(safeDuration / 2)),
+    );
   }
   const intervalSec = Math.max(0.25, safeDuration / targetFrames);
   return { targetFrames, intervalSec };
 }
 
 async function publishMediaDerivedReady(
-  deps: Pick<MediaIngestDeps, 'db' | 'eventBus' | 'logger'>,
+  deps: Pick<MediaIngestDeps, "db" | "eventBus" | "logger">,
   params: {
     workspaceId: string;
     sha256: string;
-    kind: 'thumbnail' | 'sprite' | 'waveform' | 'proxy' | 'metadata';
-    status: 'ready' | 'failed';
+    kind: "thumbnail" | "sprite" | "waveform" | "proxy" | "metadata";
+    status: "ready" | "failed";
     projectId?: string;
   },
 ): Promise<void> {
@@ -193,13 +208,18 @@ async function publishMediaDerivedReady(
         path: projectFiles.path,
       })
       .from(projectFiles)
-      .where(and(eq(projectFiles.workspaceId, params.workspaceId), eq(projectFiles.sha256, params.sha256)));
+      .where(
+        and(
+          eq(projectFiles.workspaceId, params.workspaceId),
+          eq(projectFiles.sha256, params.sha256),
+        ),
+      );
 
     if (Array.isArray(rows)) {
       for (const row of rows) {
-        if (!row || typeof row.projectId !== 'string' || !isUuid(row.projectId)) continue;
+        if (!row || typeof row.projectId !== "string" || !isUuid(row.projectId)) continue;
         const list = byProject.get(row.projectId) ?? [];
-        if (typeof row.path === 'string' && row.path.length > 0 && !list.includes(row.path)) {
+        if (typeof row.path === "string" && row.path.length > 0 && !list.includes(row.path)) {
           list.push(row.path);
         }
         byProject.set(row.projectId, list);
@@ -215,7 +235,7 @@ async function publishMediaDerivedReady(
   await Promise.allSettled(
     [...byProject.entries()].map(([projectId, paths]) => {
       const evt: ProjectEvent = {
-        type: 'media-derived-ready',
+        type: "media-derived-ready",
         workspaceId: params.workspaceId,
         projectId,
         sha256: params.sha256,
@@ -230,10 +250,10 @@ async function publishMediaDerivedReady(
 }
 
 async function enqueueDerivedMediaJobs(
-  deps: Pick<MediaIngestDeps, 'queues' | 'logger'>,
+  deps: Pick<MediaIngestDeps, "queues" | "logger">,
   params: {
     workspaceId: string;
-    blobScope: 'workspace' | 'catalog';
+    blobScope: "workspace" | "catalog";
     sha256: string;
     mimeType: string;
     sizeBytes: number;
@@ -244,12 +264,15 @@ async function enqueueDerivedMediaJobs(
   if (!deps.queues) return;
   const queues = deps.queues;
   const tasks: Array<{ name: MediaIngestJobName; run: () => Promise<unknown> }> = [];
-  if (params.probed.modality === 'audio' || (params.probed.modality === 'video' && params.probed.hasAudio !== false)) {
+  if (
+    params.probed.modality === "audio" ||
+    (params.probed.modality === "video" && params.probed.hasAudio !== false)
+  ) {
     tasks.push({
-      name: 'extract_waveform_peaks',
+      name: "extract_waveform_peaks",
       run: () =>
         queues.enqueueMediaIngest(
-          'extract_waveform_peaks',
+          "extract_waveform_peaks",
           {
             workspaceId: params.workspaceId,
             blobScope: params.blobScope,
@@ -262,7 +285,7 @@ async function enqueueDerivedMediaJobs(
     });
   }
 
-  if (params.blobScope === 'workspace') {
+  if (params.blobScope === "workspace") {
     const proxyTarget = classifyPreviewProxyTarget({
       mimeType: params.mimeType,
       sizeBytes: params.sizeBytes,
@@ -271,12 +294,12 @@ async function enqueueDerivedMediaJobs(
     });
     if (proxyTarget) {
       tasks.push({
-        name: 'generate_preview_proxy',
+        name: "generate_preview_proxy",
         run: () =>
           queues.enqueueMediaIngest(
-            'generate_preview_proxy',
+            "generate_preview_proxy",
             {
-              kind: 'generate_preview_proxy',
+              kind: "generate_preview_proxy",
               workspaceId: params.workspaceId,
               sha256: params.sha256,
               ...(params.projectId ? { projectId: params.projectId } : {}),
@@ -295,8 +318,8 @@ async function enqueueDerivedMediaJobs(
 
   const results = await Promise.allSettled(tasks.map((t) => t.run()));
   results.forEach((res, idx) => {
-    if (res.status === 'rejected') {
-      deps.logger.warn('Best-effort derived media enqueue failed (ingest still committed)', {
+    if (res.status === "rejected") {
+      deps.logger.warn("Best-effort derived media enqueue failed (ingest still committed)", {
         workspaceId: params.workspaceId,
         sha256: params.sha256,
         jobName: tasks[idx]?.name,
@@ -307,7 +330,7 @@ async function enqueueDerivedMediaJobs(
   });
 }
 
-export type PreviewProxyTrackKind = 'video' | 'image' | 'audio';
+export type PreviewProxyTrackKind = "video" | "image" | "audio";
 
 export interface PreviewProxyTarget {
   track: PreviewProxyTrackKind;
@@ -317,19 +340,19 @@ export interface PreviewProxyTarget {
 }
 
 const PROXY_ELIGIBLE_RASTER_IMAGE_MIMES = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/jpg',
-  'image/tiff',
-  'image/bmp',
-  'image/avif',
+  "image/png",
+  "image/jpeg",
+  "image/jpg",
+  "image/tiff",
+  "image/bmp",
+  "image/avif",
 ]);
 
 const PROXY_ELIGIBLE_AUDIO_MIMES = new Set([
-  'audio/wav',
-  'audio/x-wav',
-  'audio/wave',
-  'audio/flac',
+  "audio/wav",
+  "audio/x-wav",
+  "audio/wave",
+  "audio/flac",
 ]);
 
 /**
@@ -342,21 +365,22 @@ export function classifyPreviewProxyTarget(input: {
   width?: number;
   height?: number;
 }): PreviewProxyTarget | null {
-  const mime = input.mimeType.trim().toLowerCase().split(';')[0] ?? '';
-  if (mime.startsWith('video/')) {
-    return { track: 'video', derivedName: 'proxy.mp4', mimeType: 'video/mp4', codec: 'h264' };
+  const mime = input.mimeType.trim().toLowerCase().split(";")[0] ?? "";
+  if (mime.startsWith("video/")) {
+    return { track: "video", derivedName: "proxy.mp4", mimeType: "video/mp4", codec: "h264" };
   }
-  if (mime === 'image/svg+xml' || mime === 'image/gif' || mime === 'image/webp') {
+  if (mime === "image/svg+xml" || mime === "image/gif" || mime === "image/webp") {
     return null;
   }
   if (PROXY_ELIGIBLE_RASTER_IMAGE_MIMES.has(mime)) {
     const exceedsBytes = input.sizeBytes > PREVIEW_PROXY_IMAGE_MIN_BYTES;
-    const exceedsWidth = typeof input.width === 'number' && input.width > PREVIEW_PROXY_IMAGE_MAX_WIDTH;
+    const exceedsWidth =
+      typeof input.width === "number" && input.width > PREVIEW_PROXY_IMAGE_MAX_WIDTH;
     if (!exceedsBytes && !exceedsWidth) return null;
-    return { track: 'image', derivedName: 'proxy.webp', mimeType: 'image/webp', codec: 'webp' };
+    return { track: "image", derivedName: "proxy.webp", mimeType: "image/webp", codec: "webp" };
   }
   if (PROXY_ELIGIBLE_AUDIO_MIMES.has(mime)) {
-    return { track: 'audio', derivedName: 'proxy.m4a', mimeType: 'audio/mp4', codec: 'aac' };
+    return { track: "audio", derivedName: "proxy.m4a", mimeType: "audio/mp4", codec: "aac" };
   }
   return null;
 }
@@ -388,7 +412,10 @@ export interface SafeFetchOptions {
   allowDohFakeIpFallback?: boolean;
   signal?: AbortSignal;
   onProgress?: (downloadedBytes: number, totalBytes?: number) => void;
-  resolveDns?: (hostname: string, signal: AbortSignal) => Promise<Array<{ address: string; family: number }>>;
+  resolveDns?: (
+    hostname: string,
+    signal: AbortSignal,
+  ) => Promise<Array<{ address: string; family: number }>>;
 }
 
 export interface SafeFetchResult {
@@ -401,10 +428,10 @@ export interface SafeFetchResult {
 export interface MediaIngestDeps {
   readonly db: Database;
   readonly storage: StoragePort;
-  readonly eventBus: Pick<RedisEventBus, 'publish'>;
+  readonly eventBus: Pick<RedisEventBus, "publish">;
   readonly logger: Logger;
   readonly workerId: string;
-  readonly queues?: Pick<QueueService, 'enqueueMediaIngest'>;
+  readonly queues?: Pick<QueueService, "enqueueMediaIngest">;
   readonly allowDohFakeIpFallback?: boolean;
   readonly tmpBaseDir?: string;
   readonly probeMedia?: (filePath: string) => Promise<ProbedMediaInfo>;
@@ -419,7 +446,7 @@ export interface MediaIngestDeps {
     options: { width: number; height?: number; timestampSec?: number },
   ) => Promise<Buffer | null>;
   readonly runFfmpegCommand?: (
-    binary: 'ffmpeg' | 'ffprobe',
+    binary: "ffmpeg" | "ffprobe",
     args: string[],
     cwd: string,
     timeoutMs?: number,
@@ -433,9 +460,14 @@ export interface MediaIngestDeps {
 }
 
 function parseFrameRate(raw: unknown): number | undefined {
-  if (typeof raw !== 'string' || !raw.trim()) return undefined;
-  const parts = raw.split('/').map(Number);
-  if (parts.length === 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1]) && parts[1] > 0) {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  const parts = raw.split("/").map(Number);
+  if (
+    parts.length === 2 &&
+    Number.isFinite(parts[0]) &&
+    Number.isFinite(parts[1]) &&
+    parts[1] > 0
+  ) {
     return Math.round((parts[0] / parts[1]) * 1000) / 1000;
   }
   const value = Number(raw);
@@ -463,14 +495,21 @@ function toBlobMetadata(media: ProbedMediaInfo, extra: Partial<BlobMetadata> = {
 }
 
 async function defaultRunFfmpegCommand(
-  binary: 'ffmpeg' | 'ffprobe',
+  binary: "ffmpeg" | "ffprobe",
   args: string[],
   cwd: string,
   timeoutMs = 60_000,
   signal?: AbortSignal,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const bins = verificationBinaries();
-  return execute(binary === 'ffmpeg' ? bins.ffmpeg : bins.ffprobe, args, cwd, timeoutMs, {}, signal);
+  return execute(
+    binary === "ffmpeg" ? bins.ffmpeg : bins.ffprobe,
+    args,
+    cwd,
+    timeoutMs,
+    {},
+    signal,
+  );
 }
 
 /**
@@ -479,23 +518,29 @@ async function defaultRunFfmpegCommand(
  */
 export async function probeMediaFile(
   filePath: string,
-  runCmd: NonNullable<MediaIngestDeps['runFfmpegCommand']> = defaultRunFfmpegCommand,
+  runCmd: NonNullable<MediaIngestDeps["runFfmpegCommand"]> = defaultRunFfmpegCommand,
 ): Promise<ProbedMediaInfo> {
   const info = await stat(filePath);
   if (!info.isFile() || info.size <= 0 || info.size > MAX_ASSET_BYTES) {
-    throw new CloudError('INVALID_ARGUMENT', `Asset must be a file of at most ${MAX_ASSET_BYTES} bytes`, {
-      status: 400,
-    });
+    throw new CloudError(
+      "INVALID_ARGUMENT",
+      `Asset must be a file of at most ${MAX_ASSET_BYTES} bytes`,
+      {
+        status: 400,
+      },
+    );
   }
 
   const probe = await runCmd(
-    'ffprobe',
-    ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', filePath],
+    "ffprobe",
+    ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath],
     path.dirname(filePath),
     60_000,
   );
   if (probe.code !== 0) {
-    throw new CloudError('INVALID_ARGUMENT', 'File is not readable image, video, or audio media', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "File is not readable image, video, or audio media", {
+      status: 400,
+    });
   }
 
   const parsed = JSON.parse(probe.stdout) as {
@@ -509,80 +554,89 @@ export async function probeMediaFile(
   };
   const streams = Array.isArray(parsed.streams) ? parsed.streams : [];
   const videoStream = streams.find(
-    (s) => s.codec_type === 'video' && !(s.disposition as Record<string, unknown> | undefined)?.attached_pic,
+    (s) =>
+      s.codec_type === "video" &&
+      !(s.disposition as Record<string, unknown> | undefined)?.attached_pic,
   );
-  const audioStream = streams.find((s) => s.codec_type === 'audio');
+  const audioStream = streams.find((s) => s.codec_type === "audio");
   const primary = videoStream ?? audioStream;
   if (!primary) {
-    throw new CloudError('INVALID_ARGUMENT', 'Unsupported media type (no video or audio streams)', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "Unsupported media type (no video or audio streams)", {
+      status: 400,
+    });
   }
 
-  const formatName = String(parsed.format?.format_name ?? '');
-  const majorBrand = String(parsed.format?.tags?.major_brand ?? '').trim();
-  const isAvif = formatName.includes('mov') && /^avi[fs]$/.test(majorBrand);
+  const formatName = String(parsed.format?.format_name ?? "");
+  const majorBrand = String(parsed.format?.tags?.major_brand ?? "").trim();
+  const isAvif = formatName.includes("mov") && /^avi[fs]$/.test(majorBrand);
   const imageCodecs: Record<string, [string, string]> = {
-    png: ['image/png', 'png'],
-    mjpeg: ['image/jpeg', 'jpg'],
-    webp: ['image/webp', 'webp'],
-    gif: ['image/gif', 'gif'],
-    av1: ['image/avif', 'avif'],
+    png: ["image/png", "png"],
+    mjpeg: ["image/jpeg", "jpg"],
+    webp: ["image/webp", "webp"],
+    gif: ["image/gif", "gif"],
+    av1: ["image/avif", "avif"],
   };
-  const primaryCodec = String(primary.codec_name ?? '');
-  const imageMatch = isAvif || /image2|_pipe|^gif$/.test(formatName) ? imageCodecs[primaryCodec] : undefined;
+  const primaryCodec = String(primary.codec_name ?? "");
+  const imageMatch =
+    isAvif || /image2|_pipe|^gif$/.test(formatName) ? imageCodecs[primaryCodec] : undefined;
 
   const audioFormats: Record<string, [string, string]> = {
-    wav: ['audio/wav', 'wav'],
-    mp3: ['audio/mpeg', 'mp3'],
-    ogg: ['audio/ogg', 'ogg'],
-    flac: ['audio/flac', 'flac'],
-    aac: ['audio/aac', 'aac'],
+    wav: ["audio/wav", "wav"],
+    mp3: ["audio/mpeg", "mp3"],
+    ogg: ["audio/ogg", "ogg"],
+    flac: ["audio/flac", "flac"],
+    aac: ["audio/aac", "aac"],
   };
   const resolvedKind: [string, string] | undefined =
     imageMatch ??
-    (primary.codec_type === 'video' && formatName.includes('mov')
-      ? ['video/mp4', 'mp4']
-      : primary.codec_type === 'video' && /webm|matroska/.test(formatName)
-        ? ['video/webm', 'webm']
-        : primary.codec_type === 'audio'
-          ? audioFormats[formatName] ??
-            (formatName.includes('mov')
-              ? ['audio/mp4', 'm4a']
+    (primary.codec_type === "video" && formatName.includes("mov")
+      ? ["video/mp4", "mp4"]
+      : primary.codec_type === "video" && /webm|matroska/.test(formatName)
+        ? ["video/webm", "webm"]
+        : primary.codec_type === "audio"
+          ? (audioFormats[formatName] ??
+            (formatName.includes("mov")
+              ? ["audio/mp4", "m4a"]
               : /webm|matroska/.test(formatName)
-                ? ['audio/webm', 'webm']
-                : undefined)
+                ? ["audio/webm", "webm"]
+                : undefined))
           : undefined);
 
   const rawWidth = Number(primary.width ?? 0);
   const rawHeight = Number(primary.height ?? 0);
-  if (!resolvedKind || (primary.codec_type === 'video' && !(rawWidth > 0 && rawHeight > 0))) {
-    throw new CloudError('INVALID_ARGUMENT', 'Unsupported media format or dimensions', { status: 400 });
+  if (!resolvedKind || (primary.codec_type === "video" && !(rawWidth > 0 && rawHeight > 0))) {
+    throw new CloudError("INVALID_ARGUMENT", "Unsupported media format or dimensions", {
+      status: 400,
+    });
   }
 
   // Verify at least 1 frame/packet decodes cleanly (guards against spoofed headers).
   const streamIndex = Number(primary.index ?? 0);
   const decodeCheck = await runCmd(
-    'ffmpeg',
+    "ffmpeg",
     [
-      '-v',
-      'error',
-      '-xerror',
-      '-err_detect',
-      'explode',
-      '-i',
+      "-v",
+      "error",
+      "-xerror",
+      "-err_detect",
+      "explode",
+      "-i",
       filePath,
-      '-map',
+      "-map",
       `0:${streamIndex}`,
-      primary.codec_type === 'video' ? '-frames:v' : '-frames:a',
-      '1',
-      '-f',
-      'null',
-      '-',
+      primary.codec_type === "video" ? "-frames:v" : "-frames:a",
+      "1",
+      "-f",
+      "null",
+      "-",
     ],
     path.dirname(filePath),
     60_000,
   );
   if (decodeCheck.code !== 0) {
-    throw new CloudError('INVALID_ARGUMENT', 'Media file failed decode validation', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "Media file failed decode validation", {
+      status: 400,
+    });
   }
 
   const sideData = Array.isArray(primary.side_data_list)
@@ -590,7 +644,7 @@ export async function probeMediaFile(
     : [];
   const rotationValue = Number(sideData.find((d) => d.rotation !== undefined)?.rotation ?? 0);
   const turned = Math.abs(rotationValue) % 180 === 90;
-  const modality = resolvedKind[0].split('/')[0] as AssetModality;
+  const modality = resolvedKind[0].split("/")[0] as AssetModality;
   const durationNum = Number(parsed.format?.duration ?? primary.duration ?? NaN);
   const bitrateNum = Number(parsed.format?.bit_rate ?? primary.bit_rate ?? NaN);
   const sampleRateNum = Number(audioStream?.sample_rate ?? NaN);
@@ -607,10 +661,16 @@ export async function probeMediaFile(
           height: turned ? rawWidth : rawHeight,
         }
       : {}),
-    ...(!imageMatch && Number.isFinite(durationNum) && durationNum > 0 ? { durationSec: durationNum } : {}),
-    ...(videoStream ? { fps: parseFrameRate(videoStream.avg_frame_rate ?? videoStream.r_frame_rate) } : {}),
+    ...(!imageMatch && Number.isFinite(durationNum) && durationNum > 0
+      ? { durationSec: durationNum }
+      : {}),
+    ...(videoStream
+      ? { fps: parseFrameRate(videoStream.avg_frame_rate ?? videoStream.r_frame_rate) }
+      : {}),
     ...(primaryCodec ? { codec: primaryCodec } : {}),
-    ...(audioStream && typeof audioStream.codec_name === 'string' ? { audioCodec: audioStream.codec_name } : {}),
+    ...(audioStream && typeof audioStream.codec_name === "string"
+      ? { audioCodec: audioStream.codec_name }
+      : {}),
     hasAudio: Boolean(audioStream),
     hasVideo: Boolean(videoStream && !imageMatch),
     ...(Number.isFinite(rotationValue) && rotationValue !== 0 ? { rotation: rotationValue } : {}),
@@ -629,7 +689,7 @@ export async function normalizeSdrPngFileIfApplicable(
   mimeType: string,
   knownSha256?: string,
 ): Promise<{ normalized: boolean; sizeBytes: number; sha256: string }> {
-  if (mimeType !== 'image/png') {
+  if (mimeType !== "image/png") {
     const fileInfo = await stat(filePath);
     const sha256 = knownSha256 ?? (await computeFileSha256(filePath));
     return { normalized: false, sizeBytes: fileInfo.size, sha256 };
@@ -639,10 +699,10 @@ export async function normalizeSdrPngFileIfApplicable(
   const stripped = stripSdrPngColourTags(bytes);
   if (stripped) {
     await writeFile(filePath, stripped);
-    const sha256 = createHash('sha256').update(stripped).digest('hex');
+    const sha256 = createHash("sha256").update(stripped).digest("hex");
     return { normalized: true, sizeBytes: stripped.byteLength, sha256 };
   }
-  const sha256 = knownSha256 ?? createHash('sha256').update(bytes).digest('hex');
+  const sha256 = knownSha256 ?? createHash("sha256").update(bytes).digest("hex");
   return { normalized: false, sizeBytes: bytes.byteLength, sha256 };
 }
 
@@ -654,19 +714,33 @@ export async function defaultGenerateThumbnailBuffer(
   filePath: string,
   media: ProbedMediaInfo,
   options: { width: number; height?: number; timestampSec?: number },
-  runCmd: NonNullable<MediaIngestDeps['runFfmpegCommand']> = defaultRunFfmpegCommand,
+  runCmd: NonNullable<MediaIngestDeps["runFfmpegCommand"]> = defaultRunFfmpegCommand,
 ): Promise<Buffer | null> {
-  if (media.modality === 'audio') return null;
+  if (media.modality === "audio") return null;
   let sourceImagePath = filePath;
   let tempFramePath: string | null = null;
 
   try {
-    if (media.modality === 'video') {
+    if (media.modality === "video") {
       tempFramePath = path.join(path.dirname(filePath), `thumb-frame-${randomUUID()}.png`);
       const seekSec = Math.max(0, options.timestampSec ?? 0);
       const extracted = await runCmd(
-        'ffmpeg',
-        ['-v', 'error', '-nostdin', '-ss', String(seekSec), '-i', filePath, '-map', '0:V:0', '-frames:v', '1', '-y', tempFramePath],
+        "ffmpeg",
+        [
+          "-v",
+          "error",
+          "-nostdin",
+          "-ss",
+          String(seekSec),
+          "-i",
+          filePath,
+          "-map",
+          "0:V:0",
+          "-frames:v",
+          "1",
+          "-y",
+          tempFramePath,
+        ],
         path.dirname(filePath),
         30_000,
       );
@@ -679,7 +753,7 @@ export async function defaultGenerateThumbnailBuffer(
       .resize({
         width: options.width,
         ...(options.height ? { height: options.height } : {}),
-        fit: 'inside',
+        fit: "inside",
         withoutEnlargement: true,
       })
       .jpeg({ quality: 82, mozjpeg: true })
@@ -702,8 +776,8 @@ async function resolvePublicAddressesStrict(
       addresses = await resolveBrandAddresses(hostname, signal);
     } catch (error) {
       throw new CloudError(
-        'SSRF_BLOCKED',
-        error instanceof Error ? error.message : 'Host resolved to a non-public address',
+        "SSRF_BLOCKED",
+        error instanceof Error ? error.message : "Host resolved to a non-public address",
         { status: 400 },
       );
     }
@@ -713,9 +787,13 @@ async function resolvePublicAddressesStrict(
   }
 
   if (addresses.length === 0 || addresses.some((entry) => !isHardenedPublicIp(entry.address))) {
-    throw new CloudError('SSRF_BLOCKED', `Host "${hostname}" resolved to a private or non-public address`, {
-      status: 400,
-    });
+    throw new CloudError(
+      "SSRF_BLOCKED",
+      `Host "${hostname}" resolved to a private or non-public address`,
+      {
+        status: 400,
+      },
+    );
   }
   return addresses;
 }
@@ -740,7 +818,9 @@ export async function safePublicHttpsFetchToFile(
 
   const totalController = new AbortController();
   const totalTimer = setTimeout(() => {
-    totalController.abort(new CloudError('INVALID_ARGUMENT', 'Public URL download timed out', { status: 408 }));
+    totalController.abort(
+      new CloudError("INVALID_ARGUMENT", "Public URL download timed out", { status: 408 }),
+    );
   }, totalTimeoutMs);
   totalTimer.unref();
 
@@ -748,41 +828,50 @@ export async function safePublicHttpsFetchToFile(
   if (options.signal) {
     if (options.signal.aborted) {
       clearTimeout(totalTimer);
-      throw new Error('COMMAND_CANCELLED');
+      throw new Error("COMMAND_CANCELLED");
     }
-    options.signal.addEventListener('abort', onParentAbort, { once: true });
+    options.signal.addEventListener("abort", onParentAbort, { once: true });
   }
 
   const resolveDns =
     options.resolveDns ??
-    ((hostname: string, signal: AbortSignal) => resolvePublicAddressesStrict(hostname, signal, allowDoh));
+    ((hostname: string, signal: AbortSignal) =>
+      resolvePublicAddressesStrict(hostname, signal, allowDoh));
 
   try {
     let currentUrl = validatePublicImportUrl(rawUrl);
 
     for (let redirectCount = 0; ; redirectCount += 1) {
       const parsed = new URL(currentUrl);
-      const hostname = parsed.hostname.replace(/^\[|\]$/g, '').replace(/\.+$/, '').toLowerCase();
+      const hostname = parsed.hostname
+        .replace(/^\[|\]$/g, "")
+        .replace(/\.+$/, "")
+        .toLowerCase();
       const addresses = await resolveDns(hostname, totalController.signal);
       if (addresses.length === 0 || addresses.some((entry) => !isHardenedPublicIp(entry.address))) {
-        throw new CloudError('SSRF_BLOCKED', 'DNS resolution returned a non-public IP address', { status: 400 });
+        throw new CloudError("SSRF_BLOCKED", "DNS resolution returned a non-public IP address", {
+          status: 400,
+        });
       }
 
       const hopOutcome = await new Promise<
-        | { kind: 'redirect'; location: string }
-        | { kind: 'done'; bytes: number; sha256: string; contentType?: string }
+        | { kind: "redirect"; location: string }
+        | { kind: "done"; bytes: number; sha256: string; contentType?: string }
       >((resolve, reject) => {
         const req = https.get(
           parsed,
           {
             signal: totalController.signal,
             headers: {
-              'User-Agent': 'OpenMotion-MediaIngest/1.0',
-              Accept: '*/*',
+              "User-Agent": "OpenMotion-MediaIngest/1.0",
+              Accept: "*/*",
             },
             lookup: (_host, lookupOpts, done) => {
               if ((lookupOpts as { all?: boolean }).all) {
-                (done as (err: null, addrs: Array<{ address: string; family: number }>) => void)(null, addresses);
+                (done as (err: null, addrs: Array<{ address: string; family: number }>) => void)(
+                  null,
+                  addresses,
+                );
               } else {
                 done(null, addresses[0].address, addresses[0].family);
               }
@@ -790,46 +879,71 @@ export async function safePublicHttpsFetchToFile(
           },
           (res) => {
             const status = res.statusCode ?? 502;
-            if (status >= 300 && status < 400 && typeof res.headers.location === 'string') {
+            if (status >= 300 && status < 400 && typeof res.headers.location === "string") {
               res.resume();
               if (redirectCount >= maxRedirects) {
-                reject(new CloudError('SSRF_BLOCKED', `Exceeded maximum redirect count (${maxRedirects})`, { status: 400 }));
+                reject(
+                  new CloudError(
+                    "SSRF_BLOCKED",
+                    `Exceeded maximum redirect count (${maxRedirects})`,
+                    { status: 400 },
+                  ),
+                );
                 return;
               }
               try {
                 const nextUrl = new URL(res.headers.location, parsed).href;
-                resolve({ kind: 'redirect', location: nextUrl });
+                resolve({ kind: "redirect", location: nextUrl });
               } catch {
-                reject(new CloudError('SSRF_BLOCKED', 'Invalid redirect location URL', { status: 400 }));
+                reject(
+                  new CloudError("SSRF_BLOCKED", "Invalid redirect location URL", { status: 400 }),
+                );
               }
               return;
             }
 
             if (status !== 200) {
               res.resume();
-              reject(new CloudError('INVALID_ARGUMENT', `Public URL download failed with HTTP ${status}`, { status: 400 }));
+              reject(
+                new CloudError(
+                  "INVALID_ARGUMENT",
+                  `Public URL download failed with HTTP ${status}`,
+                  { status: 400 },
+                ),
+              );
               return;
             }
 
-            const declaredLen = Number(res.headers['content-length'] ?? 0);
+            const declaredLen = Number(res.headers["content-length"] ?? 0);
             if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
               res.destroy();
-              reject(new CloudError('INVALID_ARGUMENT', `Remote asset exceeds maximum size of ${maxBytes} bytes`, { status: 413 }));
+              reject(
+                new CloudError(
+                  "INVALID_ARGUMENT",
+                  `Remote asset exceeds maximum size of ${maxBytes} bytes`,
+                  { status: 413 },
+                ),
+              );
               return;
             }
 
-            const digest = createHash('sha256');
+            const digest = createHash("sha256");
             let receivedBytes = 0;
             let lastProgressTs = 0;
-            const knownTotal = Number.isFinite(declaredLen) && declaredLen > 0 ? declaredLen : undefined;
+            const knownTotal =
+              Number.isFinite(declaredLen) && declaredLen > 0 ? declaredLen : undefined;
             const limiter = new Transform({
               transform(chunk: Buffer, _encoding, callback) {
                 receivedBytes += chunk.byteLength;
                 if (receivedBytes > maxBytes) {
                   callback(
-                    new CloudError('INVALID_ARGUMENT', `Remote asset exceeds maximum size of ${maxBytes} bytes`, {
-                      status: 413,
-                    }),
+                    new CloudError(
+                      "INVALID_ARGUMENT",
+                      `Remote asset exceeds maximum size of ${maxBytes} bytes`,
+                      {
+                        status: 413,
+                      },
+                    ),
                   );
                   return;
                 }
@@ -849,14 +963,21 @@ export async function safePublicHttpsFetchToFile(
             pipeline(res, limiter, out)
               .then(() => {
                 if (receivedBytes <= 0) {
-                  reject(new CloudError('INVALID_ARGUMENT', 'Remote URL returned an empty body', { status: 400 }));
+                  reject(
+                    new CloudError("INVALID_ARGUMENT", "Remote URL returned an empty body", {
+                      status: 400,
+                    }),
+                  );
                   return;
                 }
                 resolve({
-                  kind: 'done',
+                  kind: "done",
                   bytes: receivedBytes,
-                  sha256: digest.digest('hex'),
-                  contentType: typeof res.headers['content-type'] === 'string' ? res.headers['content-type'] : undefined,
+                  sha256: digest.digest("hex"),
+                  contentType:
+                    typeof res.headers["content-type"] === "string"
+                      ? res.headers["content-type"]
+                      : undefined,
                 });
               })
               .catch(reject);
@@ -864,12 +985,14 @@ export async function safePublicHttpsFetchToFile(
         );
 
         req.setTimeout(idleTimeoutMs, () => {
-          req.destroy(new CloudError('INVALID_ARGUMENT', 'Remote download idle timeout', { status: 408 }));
+          req.destroy(
+            new CloudError("INVALID_ARGUMENT", "Remote download idle timeout", { status: 408 }),
+          );
         });
-        req.on('error', reject);
+        req.on("error", reject);
       });
 
-      if (hopOutcome.kind === 'redirect') {
+      if (hopOutcome.kind === "redirect") {
         currentUrl = validatePublicImportUrl(hopOutcome.location);
         continue;
       }
@@ -882,7 +1005,7 @@ export async function safePublicHttpsFetchToFile(
     }
   } finally {
     clearTimeout(totalTimer);
-    options.signal?.removeEventListener('abort', onParentAbort);
+    options.signal?.removeEventListener("abort", onParentAbort);
   }
 }
 
@@ -893,7 +1016,7 @@ async function streamS3ObjectToFile(
   maxBytes: number,
 ): Promise<{ bytes: number; sha256: string }> {
   const { stream } = await storage.getObjectStream(s3Key);
-  const digest = createHash('sha256');
+  const digest = createHash("sha256");
   let bytes = 0;
   const limiter = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -901,9 +1024,13 @@ async function streamS3ObjectToFile(
       bytes += buf.byteLength;
       if (bytes > maxBytes) {
         callback(
-          new CloudError('INVALID_ARGUMENT', `Object ${s3Key} exceeds maximum size of ${maxBytes} bytes`, {
-            status: 413,
-          }),
+          new CloudError(
+            "INVALID_ARGUMENT",
+            `Object ${s3Key} exceeds maximum size of ${maxBytes} bytes`,
+            {
+              status: 413,
+            },
+          ),
         );
         return;
       }
@@ -912,7 +1039,7 @@ async function streamS3ObjectToFile(
     },
   });
   await pipeline(stream, limiter, createWriteStream(destPath, { mode: 0o600 }));
-  return { bytes, sha256: digest.digest('hex') };
+  return { bytes, sha256: digest.digest("hex") };
 }
 
 async function sleepMs(ms: number): Promise<void> {
@@ -930,7 +1057,11 @@ async function retryOnBlobGcConflict<T>(
     try {
       return await runTx();
     } catch (error) {
-      if (isCloudError(error) && error.code === 'BLOB_GC_IN_PROGRESS' && attempt < BLOB_GC_RETRY_MAX) {
+      if (
+        isCloudError(error) &&
+        error.code === "BLOB_GC_IN_PROGRESS" &&
+        attempt < BLOB_GC_RETRY_MAX
+      ) {
         await sleepMs(BLOB_GC_RETRY_DELAY_MS * (attempt + 1));
         await reuploadBlobs();
         continue;
@@ -940,7 +1071,7 @@ async function retryOnBlobGcConflict<T>(
   }
 }
 
-const FONT_EXTENSIONS: ReadonlySet<string> = new Set(['.woff2', '.woff', '.ttf', '.otf', '.ttc']);
+const FONT_EXTENSIONS: ReadonlySet<string> = new Set([".woff2", ".woff", ".ttf", ".otf", ".ttc"]);
 
 export interface DetectedFontInfo {
   mimeType: string;
@@ -952,8 +1083,11 @@ export interface DetectedFontInfo {
  * Inspect font binary magic bytes (`wOF2`, `wOFF`, `OTTO`, TrueType `00 01 00 00`/`true`/`ttcf`)
  * so `project_asset` font uploads (+ companion license) bypass `ffprobe` cleanly.
  */
-export async function detectFontBinary(filePath: string, targetPath?: string): Promise<DetectedFontInfo | null> {
-  const fh = await open(filePath, 'r');
+export async function detectFontBinary(
+  filePath: string,
+  targetPath?: string,
+): Promise<DetectedFontInfo | null> {
+  const fh = await open(filePath, "r");
   let sizeBytes = 0;
   const header = Buffer.alloc(16);
   try {
@@ -965,21 +1099,25 @@ export async function detectFontBinary(filePath: string, targetPath?: string): P
     await fh.close();
   }
 
-  const sigAscii = header.subarray(0, 4).toString('ascii');
-  const sigHex = header.subarray(0, 4).toString('hex');
-  const ext = targetPath ? path.posix.extname(targetPath).toLowerCase() : '';
+  const sigAscii = header.subarray(0, 4).toString("ascii");
+  const sigHex = header.subarray(0, 4).toString("hex");
+  const ext = targetPath ? path.posix.extname(targetPath).toLowerCase() : "";
 
-  if (sigAscii === 'wOF2') return { mimeType: 'font/woff2', extension: 'woff2', sizeBytes };
-  if (sigAscii === 'wOFF') return { mimeType: 'font/woff', extension: 'woff', sizeBytes };
-  if (sigAscii === 'OTTO') return { mimeType: 'font/otf', extension: 'otf', sizeBytes };
-  if (sigHex === '00010000' || sigAscii === 'true' || sigAscii === 'ttcf') {
-    return { mimeType: 'font/ttf', extension: 'ttf', sizeBytes };
+  if (sigAscii === "wOF2") return { mimeType: "font/woff2", extension: "woff2", sizeBytes };
+  if (sigAscii === "wOFF") return { mimeType: "font/woff", extension: "woff", sizeBytes };
+  if (sigAscii === "OTTO") return { mimeType: "font/otf", extension: "otf", sizeBytes };
+  if (sigHex === "00010000" || sigAscii === "true" || sigAscii === "ttcf") {
+    return { mimeType: "font/ttf", extension: "ttf", sizeBytes };
   }
   // Reject files claiming a font extension whose magic bytes are not a valid font container.
   if (FONT_EXTENSIONS.has(ext)) {
-    throw new CloudError('INVALID_ARGUMENT', 'Uploaded font file has unrecognized or corrupt font header bytes', {
-      status: 400,
-    });
+    throw new CloudError(
+      "INVALID_ARGUMENT",
+      "Uploaded font file has unrecognized or corrupt font header bytes",
+      {
+        status: 400,
+      },
+    );
   }
   return null;
 }
@@ -991,7 +1129,7 @@ async function promoteFileToLibraryOrProject(
     workspaceId: string;
     filePath: string;
     name: string;
-    purpose: 'library_asset' | 'project_asset' | 'project_archive';
+    purpose: "library_asset" | "project_asset" | "project_archive";
     targetAssetId?: string;
     targetProjectId?: string;
     targetPath?: string;
@@ -1003,7 +1141,7 @@ async function promoteFileToLibraryOrProject(
     licenseFilename?: string | null;
     sourceSha256?: string;
     sourceStagingKey?: string;
-    ingestSource?: 'mcp_upload' | 'mcp_url' | 'web_upload';
+    ingestSource?: "mcp_upload" | "mcp_url" | "web_upload";
   },
 ): Promise<{
   assetId?: string;
@@ -1011,24 +1149,24 @@ async function promoteFileToLibraryOrProject(
   sha256: string;
   sizeBytes: number;
   mimeType: string;
-  modality: AssetModality | 'font';
+  modality: AssetModality | "font";
   projectPath?: string;
   licenseProjectPath?: string;
   projectRevision?: string;
   projectVersionId?: string;
   projectVersionNumber?: number;
 }> {
-  if (params.purpose === 'project_archive') {
+  if (params.purpose === "project_archive") {
     throw new CloudError(
-      'INVALID_ARGUMENT',
-      'project_archive uploads must be processed by the archive import service, not media-ingest upload_commit',
+      "INVALID_ARGUMENT",
+      "project_archive uploads must be processed by the archive import service, not media-ingest upload_commit",
       { status: 400 },
     );
   }
-  if (params.purpose === 'project_asset' && (!params.targetProjectId || !params.targetPath)) {
+  if (params.purpose === "project_asset" && (!params.targetProjectId || !params.targetPath)) {
     throw new CloudError(
-      'INVALID_ARGUMENT',
-      'project_asset uploads require both targetProjectId and targetPath',
+      "INVALID_ARGUMENT",
+      "project_asset uploads require both targetProjectId and targetPath",
       { status: 400 },
     );
   }
@@ -1039,13 +1177,13 @@ async function promoteFileToLibraryOrProject(
 
   // Support font uploads (`project_asset` + optional companion license) without running ffprobe/thumbnailing.
   const detectedFont =
-    params.purpose === 'project_asset' && !params.expectedModality
+    params.purpose === "project_asset" && !params.expectedModality
       ? await detectFontBinary(params.filePath, params.targetPath)
       : null;
 
   let probed: ProbedMediaInfo | null = null;
   let mimeType: string;
-  let modality: AssetModality | 'font';
+  let modality: AssetModality | "font";
   let sha256: string;
   let sizeBytes: number;
   let fileWasModified = false;
@@ -1055,20 +1193,24 @@ async function promoteFileToLibraryOrProject(
     sizeBytes = detectedFont.sizeBytes;
     sha256 = params.sourceSha256 ?? (await computeFileSha256(params.filePath));
     mimeType = detectedFont.mimeType;
-    modality = 'font';
+    modality = "font";
     blobMetadata = { mimeType: detectedFont.mimeType };
   } else {
     probed = await probe(params.filePath);
     if (params.expectedModality && probed.modality !== params.expectedModality) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
+        "INVALID_ARGUMENT",
         `Uploaded media modality "${probed.modality}" does not match expected "${params.expectedModality}"`,
         { status: 400 },
       );
     }
 
     // Strip SDR PNG colour tags before finalizing CAS sha256 (#9 §6.5); non-PNG skips full-file RAM read.
-    const normalized = await normalizeSdrPngFileIfApplicable(params.filePath, probed.mimeType, params.sourceSha256);
+    const normalized = await normalizeSdrPngFileIfApplicable(
+      params.filePath,
+      probed.mimeType,
+      params.sourceSha256,
+    );
     fileWasModified = normalized.normalized;
     sha256 = normalized.sha256;
     sizeBytes = normalized.sizeBytes;
@@ -1083,7 +1225,7 @@ async function promoteFileToLibraryOrProject(
   let licenseSha256: string | null = null;
   let licenseBlobKey: string | null = null;
   if (params.licenseBuffer && params.licenseBuffer.byteLength > 0) {
-    licenseSha256 = createHash('sha256').update(params.licenseBuffer).digest('hex');
+    licenseSha256 = createHash("sha256").update(params.licenseBuffer).digest("hex");
     licenseBlobKey = workspaceBlobKey(params.workspaceId, licenseSha256);
   }
 
@@ -1107,12 +1249,16 @@ async function promoteFileToLibraryOrProject(
       await deps.storage.putBlobIfAbsent(blobKey, bytes, mimeType);
     }
     if (licenseBlobKey && params.licenseBuffer) {
-      await deps.storage.putBlobIfAbsent(licenseBlobKey, params.licenseBuffer, 'text/plain; charset=utf-8');
+      await deps.storage.putBlobIfAbsent(
+        licenseBlobKey,
+        params.licenseBuffer,
+        "text/plain; charset=utf-8",
+      );
     }
   };
   await uploadCasBlobs();
 
-  const requestHash = createHash('sha256')
+  const requestHash = createHash("sha256")
     .update(
       JSON.stringify({
         sha256,
@@ -1122,7 +1268,7 @@ async function promoteFileToLibraryOrProject(
         requestId: params.requestId ?? null,
       }),
     )
-    .digest('hex');
+    .digest("hex");
 
   const committed = await retryOnBlobGcConflict(uploadCasBlobs, () =>
     deps.db.transaction(async (tx) => {
@@ -1146,7 +1292,7 @@ async function promoteFileToLibraryOrProject(
       let committedProjectVersionNumber: number | undefined;
       const now = new Date();
 
-      if (params.purpose === 'project_asset' && params.targetProjectId && params.targetPath) {
+      if (params.purpose === "project_asset" && params.targetProjectId && params.targetPath) {
         // Lock parent project row FOR UPDATE so concurrent overwrites to the same path
         // serialize, revision/version snapshots stay linear, and workspace_blobs.ref_count stays exact.
         const lockedProject = await tx
@@ -1157,14 +1303,19 @@ async function promoteFileToLibraryOrProject(
             currentHistorySeq: projects.currentHistorySeq,
           })
           .from(projects)
-          .where(and(eq(projects.id, params.targetProjectId), eq(projects.workspaceId, params.workspaceId)))
-          .for('update')
+          .where(
+            and(
+              eq(projects.id, params.targetProjectId),
+              eq(projects.workspaceId, params.workspaceId),
+            ),
+          )
+          .for("update")
           .limit(1);
         if (lockedProject.length === 0) {
-          throw new CloudError('PROJECT_NOT_FOUND', 'Target project not found', { status: 404 });
+          throw new CloudError("PROJECT_NOT_FOUND", "Target project not found", { status: 404 });
         }
         if (lockedProject[0].trashed) {
-          throw new CloudError('PROJECT_TRASHED', 'Target project is in trash', { status: 400 });
+          throw new CloudError("PROJECT_TRASHED", "Target project is in trash", { status: 400 });
         }
 
         committedProjectPath = projectPath(params.targetPath);
@@ -1179,7 +1330,7 @@ async function promoteFileToLibraryOrProject(
           );
 
         const existingFile = existingFiles.find((f) => f.path === committedProjectPath);
-        if (existingFile && existingFile.blobScope === 'workspace') {
+        if (existingFile && existingFile.blobScope === "workspace") {
           deltas.push({ sha256: existingFile.sha256.trim(), delta: -1 });
         }
 
@@ -1190,14 +1341,14 @@ async function promoteFileToLibraryOrProject(
           );
           committedLicensePath = licenseTargetPath;
           const existingLicense = existingFiles.find((f) => f.path === licenseTargetPath);
-          if (existingLicense && existingLicense.blobScope === 'workspace') {
+          if (existingLicense && existingLicense.blobScope === "workspace") {
             deltas.push({ sha256: existingLicense.sha256.trim(), delta: -1 });
           }
           deltas.push({
             sha256: licenseSha256,
             delta: 1,
             sizeBytes: params.licenseBuffer.byteLength,
-            mimeType: 'text/plain; charset=utf-8',
+            mimeType: "text/plain; charset=utf-8",
             s3Key: licenseBlobKey!,
           });
         }
@@ -1225,7 +1376,7 @@ async function promoteFileToLibraryOrProject(
         }
         nextByPath.set(committedProjectPath, {
           path: committedProjectPath,
-          blobScope: 'workspace',
+          blobScope: "workspace",
           sha256,
           sizeBytes,
           mimeType,
@@ -1234,10 +1385,10 @@ async function promoteFileToLibraryOrProject(
         if (licenseTargetPath && licenseSha256 && params.licenseBuffer) {
           nextByPath.set(licenseTargetPath, {
             path: licenseTargetPath,
-            blobScope: 'workspace',
+            blobScope: "workspace",
             sha256: licenseSha256,
             sizeBytes: params.licenseBuffer.byteLength,
-            mimeType: 'text/plain; charset=utf-8',
+            mimeType: "text/plain; charset=utf-8",
             isText: true,
           });
         }
@@ -1245,7 +1396,7 @@ async function promoteFileToLibraryOrProject(
 
         // Account for the immutable project_version_files snapshot (+1 per workspace-scoped file).
         for (const file of nextFiles) {
-          if (file.blobScope === 'workspace') {
+          if (file.blobScope === "workspace") {
             deltas.push({
               sha256: file.sha256,
               delta: 1,
@@ -1266,10 +1417,10 @@ async function promoteFileToLibraryOrProject(
                 workspaceId: params.workspaceId,
                 projectId: params.targetProjectId,
                 path: licenseTargetPath,
-                blobScope: 'workspace',
+                blobScope: "workspace",
                 sha256: licenseSha256,
                 sizeBytes: params.licenseBuffer.byteLength,
-                mimeType: 'text/plain; charset=utf-8',
+                mimeType: "text/plain; charset=utf-8",
                 isText: true,
                 updatedAt: now,
               }),
@@ -1277,10 +1428,10 @@ async function promoteFileToLibraryOrProject(
             .onConflictDoUpdate({
               target: [projectFiles.projectId, projectFiles.path],
               set: asUpdate(projectFiles, {
-                blobScope: 'workspace',
+                blobScope: "workspace",
                 sha256: licenseSha256,
                 sizeBytes: params.licenseBuffer.byteLength,
-                mimeType: 'text/plain; charset=utf-8',
+                mimeType: "text/plain; charset=utf-8",
                 isText: true,
                 updatedAt: now,
               }),
@@ -1294,7 +1445,7 @@ async function promoteFileToLibraryOrProject(
               workspaceId: params.workspaceId,
               projectId: params.targetProjectId,
               path: committedProjectPath,
-              blobScope: 'workspace',
+              blobScope: "workspace",
               sha256,
               sizeBytes,
               mimeType,
@@ -1305,7 +1456,7 @@ async function promoteFileToLibraryOrProject(
           .onConflictDoUpdate({
             target: [projectFiles.projectId, projectFiles.path],
             set: asUpdate(projectFiles, {
-              blobScope: 'workspace',
+              blobScope: "workspace",
               sha256,
               sizeBytes,
               mimeType,
@@ -1332,7 +1483,8 @@ async function promoteFileToLibraryOrProject(
             ),
           );
         const currentVersionNumber = Number(lockedProject[0].currentVersionNumber ?? 0);
-        const nextVersionNumber = Math.max(currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
+        const nextVersionNumber =
+          Math.max(currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
 
         const maxSeqRow = await tx
           .select({ maxSeq: sql<number>`COALESCE(MAX(${projectHistoryEntries.seq}), 0)` })
@@ -1362,7 +1514,8 @@ async function promoteFileToLibraryOrProject(
             : [];
         const parentEntryId = parentRows[0]?.id ?? null;
 
-        const summary = `Import asset ${params.name || path.posix.basename(committedProjectPath)}`.slice(0, 256);
+        const summary =
+          `Import asset ${params.name || path.posix.basename(committedProjectPath)}`.slice(0, 256);
         const versionRequestId = params.requestId
           ? `${params.requestId}:${params.jobId}`.slice(0, 128)
           : null;
@@ -1375,7 +1528,7 @@ async function promoteFileToLibraryOrProject(
             projectId: params.targetProjectId,
             versionNumber: nextVersionNumber,
             revision: nextRevision,
-            source: 'agent',
+            source: "agent",
             summary,
             requestId: versionRequestId,
             pinned: false,
@@ -1418,8 +1571,8 @@ async function promoteFileToLibraryOrProject(
             seq: nextHistorySeq,
             versionId: projectVersionId,
             parentEntryId,
-            actorKind: 'agent',
-            actorName: 'media-ingest',
+            actorKind: "agent",
+            actorName: "media-ingest",
             label: summary,
             windowId: null,
             pinned: false,
@@ -1440,7 +1593,12 @@ async function promoteFileToLibraryOrProject(
               updatedAt: now,
             }),
           )
-          .where(and(eq(projects.id, params.targetProjectId), eq(projects.workspaceId, params.workspaceId)));
+          .where(
+            and(
+              eq(projects.id, params.targetProjectId),
+              eq(projects.workspaceId, params.workspaceId),
+            ),
+          );
 
         committedProjectRevision = nextRevision;
         committedProjectVersionId = projectVersionId;
@@ -1448,9 +1606,13 @@ async function promoteFileToLibraryOrProject(
       } else {
         // Library asset creation or new version append (requires probed media info).
         if (!probed) {
-          throw new CloudError('INVALID_ARGUMENT', 'Library assets must be image, video, or audio media', {
-            status: 400,
-          });
+          throw new CloudError(
+            "INVALID_ARGUMENT",
+            "Library assets must be image, video, or audio media",
+            {
+              status: 400,
+            },
+          );
         }
         await applyDeltas(tx, params.workspaceId, normalizeBlobRefDeltas(deltas));
 
@@ -1460,15 +1622,19 @@ async function promoteFileToLibraryOrProject(
             .select()
             .from(assets)
             .where(and(eq(assets.id, assetId), eq(assets.workspaceId, params.workspaceId)))
-            .for('update')
+            .for("update")
             .limit(1);
           if (existingAssets.length === 0) {
-            throw new CloudError('ASSET_NOT_FOUND', 'Target asset not found', { status: 404 });
+            throw new CloudError("ASSET_NOT_FOUND", "Target asset not found", { status: 404 });
           }
           if (existingAssets[0].modality !== probed.modality) {
-            throw new CloudError('INVALID_ARGUMENT', 'Asset versions must have the same media modality', {
-              status: 400,
-            });
+            throw new CloudError(
+              "INVALID_ARGUMENT",
+              "Asset versions must have the same media modality",
+              {
+                status: 400,
+              },
+            );
           }
           if (params.parentVersionId) {
             const parentMatch = await tx
@@ -1483,9 +1649,13 @@ async function promoteFileToLibraryOrProject(
               )
               .limit(1);
             if (parentMatch.length === 0) {
-              throw new CloudError('ASSET_VERSION_UNAVAILABLE', 'Parent version not found in this asset', {
-                status: 404,
-              });
+              throw new CloudError(
+                "ASSET_VERSION_UNAVAILABLE",
+                "Parent version not found in this asset",
+                {
+                  status: 404,
+                },
+              );
             }
           }
         } else {
@@ -1511,7 +1681,7 @@ async function promoteFileToLibraryOrProject(
             id: versionId,
             workspaceId: params.workspaceId,
             assetId,
-            source: 'upload',
+            source: "upload",
             filename,
             displayName: params.name,
             sha256,
@@ -1560,7 +1730,7 @@ async function promoteFileToLibraryOrProject(
           .update(uploadTickets)
           .set(
             asUpdate(uploadTickets, {
-              state: 'committed',
+              state: "committed",
               resultPayload,
               updatedAt: now,
             }),
@@ -1577,8 +1747,8 @@ async function promoteFileToLibraryOrProject(
         .update(jobs)
         .set(
           asUpdate(jobs, {
-            state: 'completed',
-            stage: 'completed',
+            state: "completed",
+            stage: "completed",
             progress: 100,
             resultJson: resultPayload,
             terminalAt: now,
@@ -1604,21 +1774,23 @@ async function promoteFileToLibraryOrProject(
     jobId: params.jobId,
     workspaceId: params.workspaceId,
     projectId: params.targetProjectId ?? null,
-    kind: 'media_ingest',
-    state: 'completed',
-    stage: 'completed',
+    kind: "media_ingest",
+    state: "completed",
+    stage: "completed",
     progress: 100,
     resultJson: committed.resultPayload,
     ts: Date.now(),
   };
-  const publications: Promise<unknown>[] = [deps.eventBus.publish(jobChannel(params.jobId), readyEvent)];
+  const publications: Promise<unknown>[] = [
+    deps.eventBus.publish(jobChannel(params.jobId), readyEvent),
+  ];
   if (params.targetProjectId && committed.projectPath) {
     const changedPaths = [
       committed.projectPath,
       ...(committed.licenseProjectPath ? [committed.licenseProjectPath] : []),
     ];
     const projEvent: ProjectEvent = {
-      type: 'file-change',
+      type: "file-change",
       workspaceId: params.workspaceId,
       projectId: params.targetProjectId,
       revision: committed.projectRevision ?? sha256,
@@ -1626,9 +1798,11 @@ async function promoteFileToLibraryOrProject(
       affectsPreview: true,
       ts: Date.now(),
     };
-    publications.push(deps.eventBus.publish(projectChannel(params.workspaceId, params.targetProjectId), projEvent));
+    publications.push(
+      deps.eventBus.publish(projectChannel(params.workspaceId, params.targetProjectId), projEvent),
+    );
     const ingestDoneEvent: ProjectEvent = {
-      type: 'media-ingest-status',
+      type: "media-ingest-status",
       workspaceId: params.workspaceId,
       projectId: params.targetProjectId,
       ...(params.uploadId ? { ticketId: params.uploadId } : {}),
@@ -1636,14 +1810,17 @@ async function promoteFileToLibraryOrProject(
       filename: params.name,
       targetPath: committed.projectPath,
       bytes: sizeBytes,
-      source: params.ingestSource ?? 'web_upload',
-      state: 'completed',
-      stage: 'completed',
+      source: params.ingestSource ?? "web_upload",
+      state: "completed",
+      stage: "completed",
       progress: 100,
       ts: Date.now(),
     };
     publications.push(
-      deps.eventBus.publish(projectChannel(params.workspaceId, params.targetProjectId), ingestDoneEvent),
+      deps.eventBus.publish(
+        projectChannel(params.workspaceId, params.targetProjectId),
+        ingestDoneEvent,
+      ),
     );
   }
   await Promise.allSettled(publications);
@@ -1653,7 +1830,7 @@ async function promoteFileToLibraryOrProject(
   if (probed && deps.queues) {
     await enqueueDerivedMediaJobs(deps, {
       workspaceId: params.workspaceId,
-      blobScope: 'workspace',
+      blobScope: "workspace",
       sha256,
       mimeType,
       sizeBytes,
@@ -1680,7 +1857,7 @@ async function promoteFileToLibraryOrProject(
 /** Process `upload_commit` job: stream staged upload -> hash -> SDR PNG strip -> probe -> thumb -> CAS promote -> cleanup. */
 export async function handleUploadCommitJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['upload_commit'],
+  payload: MediaIngestPayloadMap["upload_commit"],
 ): Promise<Record<string, unknown>> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}`);
   const stagingKey = uploadStagingKey(payload.workspaceId, payload.uploadId);
@@ -1695,15 +1872,20 @@ export async function handleUploadCommitJob(
       .select()
       .from(uploadTickets)
       .where(
-        and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId)),
+        and(
+          eq(uploadTickets.id, payload.uploadId),
+          eq(uploadTickets.workspaceId, payload.workspaceId),
+        ),
       )
       .limit(1);
 
     if (ticketRows.length === 0) {
-      throw new CloudError('NOT_FOUND', `Upload ticket ${payload.uploadId} not found`, { status: 404 });
+      throw new CloudError("NOT_FOUND", `Upload ticket ${payload.uploadId} not found`, {
+        status: 404,
+      });
     }
     const ticket = ticketRows[0];
-    if (ticket.state === 'committed' && ticket.resultPayload) {
+    if (ticket.state === "committed" && ticket.resultPayload) {
       return ticket.resultPayload;
     }
 
@@ -1713,15 +1895,17 @@ export async function handleUploadCommitJob(
     const now = new Date();
     await deps.db
       .update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'processing', updatedAt: now }))
-      .where(and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId)));
+      .set(asUpdate(uploadTickets, { state: "processing", updatedAt: now }))
+      .where(
+        and(eq(uploadTickets.id, ticket.id), eq(uploadTickets.workspaceId, payload.workspaceId)),
+      );
 
     await deps.db
       .update(jobs)
       .set(
         asUpdate(jobs, {
-          state: 'running',
-          stage: 'probing',
+          state: "running",
+          stage: "probing",
           progress: 20,
           workerId: deps.workerId,
           claimToken,
@@ -1731,33 +1915,40 @@ export async function handleUploadCommitJob(
       )
       .where(and(eq(jobs.id, payload.jobId), eq(jobs.workspaceId, payload.workspaceId)));
 
-    const stagedFilePath = path.join(workDir, 'staged.bin');
+    const stagedFilePath = path.join(workDir, "staged.bin");
     const maxBytes = Math.min(Number(ticket.maxBytes), MAX_ASSET_BYTES);
     const streamed = await streamS3ObjectToFile(deps.storage, stagingKey, stagedFilePath, maxBytes);
 
     const expectedSha = payload.expectedSha256 ?? ticket.expectedSha256 ?? undefined;
     if (expectedSha && streamed.sha256 !== expectedSha) {
-      throw new CloudError('INVALID_ARGUMENT', 'Uploaded object SHA-256 does not match expectedSha256', {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "Uploaded object SHA-256 does not match expectedSha256",
+        {
+          status: 400,
+        },
+      );
     }
 
     let licenseBuffer: Buffer | null = null;
     if (licenseKey) {
       assertTenantScopedKey(payload.workspaceId, licenseKey);
-      licenseBuffer = await deps.storage.getObjectBuffer(licenseKey, Number(ticket.licenseMaxBytes ?? 131_072));
+      licenseBuffer = await deps.storage.getObjectBuffer(
+        licenseKey,
+        Number(ticket.licenseMaxBytes ?? 131_072),
+      );
     }
 
     const ticketResultMeta = (ticket.resultPayload ?? {}) as Record<string, unknown>;
-    const ingestSource: 'mcp_upload' | 'web_upload' =
-      ticketResultMeta.source === 'mcp_upload' ? 'mcp_upload' : 'web_upload';
+    const ingestSource: "mcp_upload" | "web_upload" =
+      ticketResultMeta.source === "mcp_upload" ? "mcp_upload" : "web_upload";
     const effectiveProjectId = payload.targetProjectId ?? ticket.targetProjectId ?? undefined;
     const effectiveTargetPath = payload.targetPath ?? ticket.targetPath ?? undefined;
 
     if (effectiveProjectId) {
       await deps.eventBus
         .publish(projectChannel(payload.workspaceId, effectiveProjectId), {
-          type: 'media-ingest-status',
+          type: "media-ingest-status",
           workspaceId: payload.workspaceId,
           projectId: effectiveProjectId,
           ticketId: ticket.id,
@@ -1766,8 +1957,8 @@ export async function handleUploadCommitJob(
           ...(effectiveTargetPath ? { targetPath: effectiveTargetPath } : {}),
           bytes: streamed.bytes,
           source: ingestSource,
-          state: 'processing',
-          stage: 'probing',
+          state: "processing",
+          stage: "probing",
           progress: 45,
           ts: Date.now(),
         } satisfies ProjectEvent)
@@ -1802,21 +1993,26 @@ export async function handleUploadCommitJob(
 
     return promoted;
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Upload commit failed';
-    const errorCode = isCloudError(error) ? error.code : 'UPLOAD_COMMIT_FAILED';
+    const message = error instanceof Error ? error.message : "Upload commit failed";
+    const errorCode = isCloudError(error) ? error.code : "UPLOAD_COMMIT_FAILED";
     const now = new Date();
     await Promise.allSettled([
       deps.db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
-        .where(and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId))),
+        .set(asUpdate(uploadTickets, { state: "failed", error: message, updatedAt: now }))
+        .where(
+          and(
+            eq(uploadTickets.id, payload.uploadId),
+            eq(uploadTickets.workspaceId, payload.workspaceId),
+          ),
+        ),
       deps.db
         .update(jobs)
         .set(
           asUpdate(jobs, {
-            state: 'failed',
-            stage: 'failed',
-            failureStage: 'upload_commit',
+            state: "failed",
+            stage: "failed",
+            failureStage: "upload_commit",
             errorCode,
             errorMessage: message,
             terminalAt: now,
@@ -1828,9 +2024,9 @@ export async function handleUploadCommitJob(
         jobId: payload.jobId,
         workspaceId: payload.workspaceId,
         projectId: payload.targetProjectId ?? null,
-        kind: 'media_ingest',
-        state: 'failed',
-        stage: 'failed',
+        kind: "media_ingest",
+        state: "failed",
+        stage: "failed",
         progress: 0,
         errorCode,
         errorMessage: message,
@@ -1839,16 +2035,16 @@ export async function handleUploadCommitJob(
       ...(payload.targetProjectId
         ? [
             deps.eventBus.publish(projectChannel(payload.workspaceId, payload.targetProjectId), {
-              type: 'media-ingest-status',
+              type: "media-ingest-status",
               workspaceId: payload.workspaceId,
               projectId: payload.targetProjectId,
               ticketId: payload.uploadId,
               jobId: payload.jobId,
               filename: payload.name,
               ...(payload.targetPath ? { targetPath: payload.targetPath } : {}),
-              source: 'web_upload',
-              state: 'failed',
-              stage: 'failed',
+              source: "web_upload",
+              state: "failed",
+              stage: "failed",
               error: message,
               ts: Date.now(),
             } satisfies ProjectEvent),
@@ -1864,7 +2060,7 @@ export async function handleUploadCommitJob(
 /** Process `url_fetch` job with hardened SSRF validation + DNS pinning + CAS promotion. */
 export async function handleUrlFetchJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['url_fetch'],
+  payload: MediaIngestPayloadMap["url_fetch"],
 ): Promise<Record<string, unknown>> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-ingest-${payload.jobId}`);
   const claimToken = randomUUID();
@@ -1879,8 +2075,8 @@ export async function handleUrlFetchJob(
       .update(jobs)
       .set(
         asUpdate(jobs, {
-          state: 'running',
-          stage: 'downloading',
+          state: "running",
+          stage: "downloading",
           progress: 15,
           workerId: deps.workerId,
           claimToken,
@@ -1890,7 +2086,7 @@ export async function handleUrlFetchJob(
       )
       .where(and(eq(jobs.id, payload.jobId), eq(jobs.workspaceId, payload.workspaceId)));
 
-    const fetchedPath = path.join(workDir, 'fetched.bin');
+    const fetchedPath = path.join(workDir, "fetched.bin");
     const fetched = await fetchToFile(validatedUrl, fetchedPath, {
       maxBytes: MAX_ASSET_BYTES,
       maxRedirects: DEFAULT_MAX_REDIRECTS,
@@ -1904,16 +2100,16 @@ export async function handleUrlFetchJob(
               : 30;
             void deps.eventBus
               .publish(projectChannel(payload.workspaceId, payload.targetProjectId!), {
-                type: 'media-ingest-status',
+                type: "media-ingest-status",
                 workspaceId: payload.workspaceId,
                 projectId: payload.targetProjectId!,
                 jobId: payload.jobId,
                 filename: payload.name,
                 ...(payload.targetPath ? { targetPath: payload.targetPath } : {}),
                 bytes: totalBytes ?? downloadedBytes,
-                source: 'mcp_url',
-                state: 'processing',
-                stage: 'downloading',
+                source: "mcp_url",
+                state: "processing",
+                stage: "downloading",
                 progress: pct,
                 ts: Date.now(),
               } satisfies ProjectEvent)
@@ -1923,9 +2119,13 @@ export async function handleUrlFetchJob(
     });
 
     if (payload.expectedSha256 && fetched.sha256 !== payload.expectedSha256) {
-      throw new CloudError('INVALID_ARGUMENT', 'Downloaded object SHA-256 does not match expectedSha256', {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "Downloaded object SHA-256 does not match expectedSha256",
+        {
+          status: 400,
+        },
+      );
     }
 
     const isProjectAsset = Boolean(payload.targetProjectId && payload.targetPath);
@@ -1934,7 +2134,7 @@ export async function handleUrlFetchJob(
       workspaceId: payload.workspaceId,
       filePath: fetchedPath,
       name: payload.name,
-      purpose: isProjectAsset ? 'project_asset' : 'library_asset',
+      purpose: isProjectAsset ? "project_asset" : "library_asset",
       targetAssetId: payload.targetAssetId,
       targetProjectId: payload.targetProjectId,
       targetPath: isProjectAsset ? payload.targetPath : undefined,
@@ -1942,20 +2142,20 @@ export async function handleUrlFetchJob(
       requestId: payload.requestId,
       expectedModality: payload.expectedModality,
       sourceSha256: fetched.sha256,
-      ingestSource: 'mcp_url',
+      ingestSource: "mcp_url",
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'URL import failed';
-    const errorCode = isCloudError(error) ? error.code : 'URL_FETCH_FAILED';
+    const message = error instanceof Error ? error.message : "URL import failed";
+    const errorCode = isCloudError(error) ? error.code : "URL_FETCH_FAILED";
     const now = new Date();
     await Promise.allSettled([
       deps.db
         .update(jobs)
         .set(
           asUpdate(jobs, {
-            state: 'failed',
-            stage: 'failed',
-            failureStage: 'url_fetch',
+            state: "failed",
+            stage: "failed",
+            failureStage: "url_fetch",
             errorCode,
             errorMessage: message,
             terminalAt: now,
@@ -1967,9 +2167,9 @@ export async function handleUrlFetchJob(
         jobId: payload.jobId,
         workspaceId: payload.workspaceId,
         projectId: payload.targetProjectId ?? null,
-        kind: 'media_ingest',
-        state: 'failed',
-        stage: 'failed',
+        kind: "media_ingest",
+        state: "failed",
+        stage: "failed",
         progress: 0,
         errorCode,
         errorMessage: message,
@@ -1978,15 +2178,15 @@ export async function handleUrlFetchJob(
       ...(payload.targetProjectId
         ? [
             deps.eventBus.publish(projectChannel(payload.workspaceId, payload.targetProjectId), {
-              type: 'media-ingest-status',
+              type: "media-ingest-status",
               workspaceId: payload.workspaceId,
               projectId: payload.targetProjectId,
               jobId: payload.jobId,
               filename: payload.name,
               ...(payload.targetPath ? { targetPath: payload.targetPath } : {}),
-              source: 'mcp_url',
-              state: 'failed',
-              stage: 'failed',
+              source: "mcp_url",
+              state: "failed",
+              stage: "failed",
               error: message,
               ts: Date.now(),
             } satisfies ProjectEvent),
@@ -2000,7 +2200,7 @@ export async function handleUrlFetchJob(
 }
 
 async function readFileHeadBytes(filePath: string, maxBytes: number): Promise<Buffer> {
-  const fh = await open(filePath, 'r');
+  const fh = await open(filePath, "r");
   try {
     const buf = Buffer.alloc(maxBytes);
     const { bytesRead } = await fh.read(buf, 0, maxBytes, 0);
@@ -2010,32 +2210,38 @@ async function readFileHeadBytes(filePath: string, maxBytes: number): Promise<Bu
   }
 }
 
-function resolveBlobS3Key(workspaceId: string, blobScope: 'workspace' | 'catalog', sha256: string): string {
-  return blobScope === 'catalog' ? catalogBlobKey(sha256) : workspaceBlobKey(workspaceId, sha256);
+function resolveBlobS3Key(
+  workspaceId: string,
+  blobScope: "workspace" | "catalog",
+  sha256: string,
+): string {
+  return blobScope === "catalog" ? catalogBlobKey(sha256) : workspaceBlobKey(workspaceId, sha256);
 }
 
 /** Offloaded Studio job: `media_probe` — extract ffprobe metadata and update `workspace_blobs.metadata`. */
 export async function handleMediaProbeJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['media_probe'],
+  payload: MediaIngestPayloadMap["media_probe"],
 ): Promise<BlobMetadata> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-probe-${randomUUID()}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
   const probe = deps.probeMedia ?? ((file: string) => probeMediaFile(file, runCmd));
 
   try {
-    assertTenantScopedKey(payload.workspaceId, payload.s3Key, { allowCatalog: payload.blobScope === 'catalog' });
+    assertTenantScopedKey(payload.workspaceId, payload.s3Key, {
+      allowCatalog: payload.blobScope === "catalog",
+    });
     await mkdir(workDir, { recursive: true, mode: 0o700 });
-    const localFile = path.join(workDir, 'media.bin');
+    const localFile = path.join(workDir, "media.bin");
     await streamS3ObjectToFile(deps.storage, payload.s3Key, localFile, MAX_ASSET_BYTES);
 
     // Gracefully skip vector SVG assets if an older client or stale queue item enqueued media_probe.
     const headBytes = await readFileHeadBytes(localFile, 512);
-    const headText = headBytes.toString('utf8').trimStart();
+    const headText = headBytes.toString("utf8").trimStart();
     if (/^(?:<\?xml[\s\S]{0,200})?<svg[\s>]/i.test(headText)) {
       return {
-        modality: 'image',
-        mimeType: 'image/svg+xml',
+        modality: "image",
+        mimeType: "image/svg+xml",
         hasAudio: false,
         hasVideo: false,
       };
@@ -2043,7 +2249,7 @@ export async function handleMediaProbeJob(
 
     const probed = await probe(localFile);
     const metadata = toBlobMetadata(probed);
-    if (payload.blobScope === 'workspace') {
+    if (payload.blobScope === "workspace") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, metadata);
     }
     await enqueueDerivedMediaJobs(deps, {
@@ -2058,8 +2264,8 @@ export async function handleMediaProbeJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'metadata',
-      status: 'ready',
+      kind: "metadata",
+      status: "ready",
       projectId: payload.projectId,
     });
     return metadata;
@@ -2071,20 +2277,23 @@ export async function handleMediaProbeJob(
 /** Offloaded Studio job: `image_thumbnail` — generate thumbnail JPEG and upload to `thumbnailKey`. */
 export async function handleImageThumbnailJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['image_thumbnail'],
+  payload: MediaIngestPayloadMap["image_thumbnail"],
 ): Promise<{ key: string; bytes: number }> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-imgthumb-${randomUUID()}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
   const probe = deps.probeMedia ?? ((file: string) => probeMediaFile(file, runCmd));
   const thumbFn =
     deps.generateThumbnailBuffer ??
-    ((file: string, media: ProbedMediaInfo, opts: { width: number; height?: number; timestampSec?: number }) =>
-      defaultGenerateThumbnailBuffer(file, media, opts, runCmd));
+    ((
+      file: string,
+      media: ProbedMediaInfo,
+      opts: { width: number; height?: number; timestampSec?: number },
+    ) => defaultGenerateThumbnailBuffer(file, media, opts, runCmd));
 
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
     const sourceKey = resolveBlobS3Key(payload.workspaceId, payload.blobScope, payload.sha256);
-    const localFile = path.join(workDir, 'source.bin');
+    const localFile = path.join(workDir, "source.bin");
     await streamS3ObjectToFile(deps.storage, sourceKey, localFile, MAX_ASSET_BYTES);
 
     const media = await probe(localFile);
@@ -2094,12 +2303,16 @@ export async function handleImageThumbnailJob(
       timestampSec: payload.timestampSec,
     });
     if (!buffer || buffer.byteLength === 0) {
-      throw new CloudError('INVALID_ARGUMENT', 'Could not generate thumbnail for this media asset', { status: 400 });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "Could not generate thumbnail for this media asset",
+        { status: 400 },
+      );
     }
 
     const destKey = thumbnailKey(payload.workspaceId, payload.sha256, payload.spec);
-    await deps.storage.putObject(destKey, buffer, 'image/jpeg', buffer.byteLength);
-    if (payload.blobScope === 'workspace' && payload.spec === 'w320') {
+    await deps.storage.putObject(destKey, buffer, "image/jpeg", buffer.byteLength);
+    if (payload.blobScope === "workspace" && payload.spec === "w320") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
         thumbnailReady: true,
       }).catch(() => {});
@@ -2107,8 +2320,8 @@ export async function handleImageThumbnailJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'thumbnail',
-      status: 'ready',
+      kind: "thumbnail",
+      status: "ready",
       projectId: payload.projectId,
     });
     return { key: destKey, bytes: buffer.byteLength };
@@ -2118,8 +2331,8 @@ export async function handleImageThumbnailJob(
 }
 
 export interface GenerateVideoSpriteResult {
-  status: 'ready' | 'skipped';
-  reason?: 'already_ready' | 'blob_deleting' | 'not_video';
+  status: "ready" | "skipped";
+  reason?: "already_ready" | "blob_deleting" | "not_video";
   sprite?: VideoSpriteMetadata;
   manifest?: VideoSpriteManifest;
 }
@@ -2131,11 +2344,11 @@ export interface GenerateVideoSpriteResult {
  */
 export async function handleGenerateVideoSpriteJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['generate_video_sprite'],
+  payload: MediaIngestPayloadMap["generate_video_sprite"],
 ): Promise<GenerateVideoSpriteResult> {
-  const manifestKey = derivedAssetKey(payload.workspaceId, payload.sha256, 'sprite-manifest.json');
+  const manifestKey = derivedAssetKey(payload.workspaceId, payload.sha256, "sprite-manifest.json");
 
-  if (payload.blobScope === 'workspace') {
+  if (payload.blobScope === "workspace") {
     try {
       const existingRows = await deps.db
         .select({
@@ -2143,18 +2356,23 @@ export async function handleGenerateVideoSpriteJob(
           gcState: workspaceBlobs.gcState,
         })
         .from(workspaceBlobs)
-        .where(and(eq(workspaceBlobs.workspaceId, payload.workspaceId), eq(workspaceBlobs.sha256, payload.sha256)))
+        .where(
+          and(
+            eq(workspaceBlobs.workspaceId, payload.workspaceId),
+            eq(workspaceBlobs.sha256, payload.sha256),
+          ),
+        )
         .limit(1);
 
       const existingRow = existingRows[0];
-      if (existingRow?.gcState === 'deleting') {
-        return { status: 'skipped', reason: 'blob_deleting' };
+      if (existingRow?.gcState === "deleting") {
+        return { status: "skipped", reason: "blob_deleting" };
       }
       const existingSprite = (existingRow?.metadata as WorkspaceBlobMetadataPatch | null)?.sprite;
-      if (existingSprite?.status === 'ready' && existingSprite.manifestKey) {
+      if (existingSprite?.status === "ready" && existingSprite.manifestKey) {
         const head = await deps.storage.headObject(existingSprite.manifestKey);
         if (head) {
-          return { status: 'skipped', reason: 'already_ready', sprite: existingSprite };
+          return { status: "skipped", reason: "already_ready", sprite: existingSprite };
         }
       }
     } catch {
@@ -2163,7 +2381,7 @@ export async function handleGenerateVideoSpriteJob(
   } else {
     const head = await deps.storage.headObject(manifestKey);
     if (head) {
-      return { status: 'skipped', reason: 'already_ready' };
+      return { status: "skipped", reason: "already_ready" };
     }
   }
 
@@ -2176,11 +2394,11 @@ export async function handleGenerateVideoSpriteJob(
 
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
-    const framesDir = path.join(workDir, 'frames');
+    const framesDir = path.join(workDir, "frames");
     await mkdir(framesDir, { recursive: true, mode: 0o700 });
 
     const sourceKey = resolveBlobS3Key(payload.workspaceId, payload.blobScope, payload.sha256);
-    const localFile = path.join(workDir, 'source.bin');
+    const localFile = path.join(workDir, "source.bin");
     await streamS3ObjectToFile(deps.storage, sourceKey, localFile, MAX_ASSET_BYTES);
 
     let durationSec = payload.durationSec;
@@ -2190,7 +2408,7 @@ export async function handleGenerateVideoSpriteJob(
 
     if (!durationSec || !sourceWidth || !sourceHeight) {
       const probed = await probe(localFile);
-      if (probed.modality !== 'video') {
+      if (probed.modality !== "video") {
         isVideo = false;
       } else {
         durationSec = durationSec ?? probed.durationSec;
@@ -2200,50 +2418,53 @@ export async function handleGenerateVideoSpriteJob(
     }
 
     if (!isVideo) {
-      return { status: 'skipped', reason: 'not_video' };
+      return { status: "skipped", reason: "not_video" };
     }
 
-    const safeDuration = Number.isFinite(durationSec) && (durationSec ?? 0) > 0 ? Number(durationSec) : 1;
+    const safeDuration =
+      Number.isFinite(durationSec) && (durationSec ?? 0) > 0 ? Number(durationSec) : 1;
     const { frameWidth, frameHeight } = computeSpriteTileDimensions(sourceWidth, sourceHeight);
     const { targetFrames, intervalSec } = computeSpriteSamplingPlan(safeDuration);
 
     const listExtractedFrames = async (): Promise<string[]> => {
       const entries = await readdir(framesDir);
       return entries
-        .filter((f) => f.endsWith('.jpg') || f.endsWith('.png'))
+        .filter((f) => f.endsWith(".jpg") || f.endsWith(".png"))
         .sort()
         .map((f) => path.join(framesDir, f));
     };
 
     const clearFramesDir = async () => {
       const entries = await readdir(framesDir).catch(() => []);
-      await Promise.all(entries.map((entry) => rm(path.join(framesDir, entry), { force: true }).catch(() => {})));
+      await Promise.all(
+        entries.map((entry) => rm(path.join(framesDir, entry), { force: true }).catch(() => {})),
+      );
     };
 
     let frameFiles: string[] = [];
 
     await lightFfmpegSemaphore.run(async () => {
       const scaleFilter = `scale=${frameWidth}:${frameHeight}:force_original_aspect_ratio=decrease:flags=fast_bilinear`;
-      const framePattern = path.join(framesDir, 'f-%04d.jpg');
+      const framePattern = path.join(framesDir, "f-%04d.jpg");
 
       if (safeDuration <= 12) {
         await runCmd(
-          'ffmpeg',
+          "ffmpeg",
           [
-            '-v',
-            'error',
-            '-nostdin',
-            '-i',
+            "-v",
+            "error",
+            "-nostdin",
+            "-i",
             localFile,
-            '-map',
-            '0:V:0',
-            '-vf',
+            "-map",
+            "0:V:0",
+            "-vf",
             `fps=1/${intervalSec.toFixed(4)},${scaleFilter}`,
-            '-frames:v',
+            "-frames:v",
             String(targetFrames),
-            '-q:v',
-            '4',
-            '-y',
+            "-q:v",
+            "4",
+            "-y",
             framePattern,
           ],
           workDir,
@@ -2253,24 +2474,24 @@ export async function handleGenerateVideoSpriteJob(
       } else {
         // Fast path: decode keyframes only (~10-20x faster on long / high-bitrate MP4s).
         await runCmd(
-          'ffmpeg',
+          "ffmpeg",
           [
-            '-v',
-            'error',
-            '-nostdin',
-            '-skip_frame',
-            'nokey',
-            '-i',
+            "-v",
+            "error",
+            "-nostdin",
+            "-skip_frame",
+            "nokey",
+            "-i",
             localFile,
-            '-map',
-            '0:V:0',
-            '-vf',
+            "-map",
+            "0:V:0",
+            "-vf",
             `fps=1/${intervalSec.toFixed(4)},${scaleFilter}`,
-            '-frames:v',
+            "-frames:v",
             String(targetFrames),
-            '-q:v',
-            '4',
-            '-y',
+            "-q:v",
+            "4",
+            "-y",
             framePattern,
           ],
           workDir,
@@ -2284,27 +2505,28 @@ export async function handleGenerateVideoSpriteJob(
           await clearFramesDir();
           const seekCount = Math.min(targetFrames, 40);
           for (let i = 0; i < seekCount; i += 1) {
-            const t = seekCount <= 1 ? 0 : Math.min(safeDuration - 0.05, (i / seekCount) * safeDuration);
-            const outPath = path.join(framesDir, `f-${String(i + 1).padStart(4, '0')}.jpg`);
+            const t =
+              seekCount <= 1 ? 0 : Math.min(safeDuration - 0.05, (i / seekCount) * safeDuration);
+            const outPath = path.join(framesDir, `f-${String(i + 1).padStart(4, "0")}.jpg`);
             await runCmd(
-              'ffmpeg',
+              "ffmpeg",
               [
-                '-v',
-                'error',
-                '-nostdin',
-                '-ss',
+                "-v",
+                "error",
+                "-nostdin",
+                "-ss",
                 Math.max(0, t).toFixed(3),
-                '-i',
+                "-i",
                 localFile,
-                '-map',
-                '0:V:0',
-                '-vf',
+                "-map",
+                "0:V:0",
+                "-vf",
                 scaleFilter,
-                '-frames:v',
-                '1',
-                '-q:v',
-                '4',
-                '-y',
+                "-frames:v",
+                "1",
+                "-q:v",
+                "4",
+                "-y",
                 outPath,
               ],
               workDir,
@@ -2317,24 +2539,24 @@ export async function handleGenerateVideoSpriteJob(
 
       // Final 1-frame fallback if video is extremely short or has irregular timestamps.
       if (frameFiles.length === 0) {
-        const outPath = path.join(framesDir, 'f-0001.jpg');
+        const outPath = path.join(framesDir, "f-0001.jpg");
         await runCmd(
-          'ffmpeg',
+          "ffmpeg",
           [
-            '-v',
-            'error',
-            '-nostdin',
-            '-i',
+            "-v",
+            "error",
+            "-nostdin",
+            "-i",
             localFile,
-            '-map',
-            '0:V:0',
-            '-vf',
+            "-map",
+            "0:V:0",
+            "-vf",
             scaleFilter,
-            '-frames:v',
-            '1',
-            '-q:v',
-            '4',
-            '-y',
+            "-frames:v",
+            "1",
+            "-q:v",
+            "4",
+            "-y",
             outPath,
           ],
           workDir,
@@ -2345,7 +2567,11 @@ export async function handleGenerateVideoSpriteJob(
     });
 
     if (frameFiles.length === 0) {
-      throw new CloudError('INVALID_ARGUMENT', 'Failed to extract any frames for video sprite sheet', { status: 400 });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "Failed to extract any frames for video sprite sheet",
+        { status: 400 },
+      );
     }
 
     const cappedFrames = frameFiles.slice(0, SPRITE_MAX_FRAMES);
@@ -2364,7 +2590,7 @@ export async function handleGenerateVideoSpriteJob(
       for (let i = 0; i < chunk.length; i += 1) {
         const tileBuf = await sharp(chunk[i])
           .resize(frameWidth, frameHeight, {
-            fit: 'contain',
+            fit: "contain",
             background: { r: 16, g: 16, b: 18, alpha: 1 },
           })
           .toBuffer();
@@ -2389,8 +2615,12 @@ export async function handleGenerateVideoSpriteJob(
         .webp({ quality: 72 })
         .toBuffer();
 
-      const sheetS3Key = derivedAssetKey(payload.workspaceId, payload.sha256, `sprite-${sheetIndex}.webp`);
-      await deps.storage.putObject(sheetS3Key, webpBuffer, 'image/webp', webpBuffer.byteLength);
+      const sheetS3Key = derivedAssetKey(
+        payload.workspaceId,
+        payload.sha256,
+        `sprite-${sheetIndex}.webp`,
+      );
+      await deps.storage.putObject(sheetS3Key, webpBuffer, "image/webp", webpBuffer.byteLength);
 
       sheets.push({
         index: sheetIndex,
@@ -2419,11 +2649,16 @@ export async function handleGenerateVideoSpriteJob(
       sheets,
     };
 
-    const manifestBuf = Buffer.from(JSON.stringify(manifest), 'utf8');
-    await deps.storage.putObject(manifestKey, manifestBuf, 'application/json', manifestBuf.byteLength);
+    const manifestBuf = Buffer.from(JSON.stringify(manifest), "utf8");
+    await deps.storage.putObject(
+      manifestKey,
+      manifestBuf,
+      "application/json",
+      manifestBuf.byteLength,
+    );
 
     const spriteMeta: VideoSpriteMetadata = {
-      status: 'ready',
+      status: "ready",
       manifestKey,
       sheetCount: sheets.length,
       frameCount: cappedFrames.length,
@@ -2434,7 +2669,7 @@ export async function handleGenerateVideoSpriteJob(
       generatedAt,
     };
 
-    if (payload.blobScope === 'workspace') {
+    if (payload.blobScope === "workspace") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
         sprite: spriteMeta,
       });
@@ -2443,16 +2678,16 @@ export async function handleGenerateVideoSpriteJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'sprite',
-      status: 'ready',
+      kind: "sprite",
+      status: "ready",
       projectId: payload.projectId,
     });
 
-    return { status: 'ready', sprite: spriteMeta, manifest };
+    return { status: "ready", sprite: spriteMeta, manifest };
   } catch (error) {
     const failedSprite: VideoSpriteMetadata = {
-      status: 'failed',
-      manifestKey: '',
+      status: "failed",
+      manifestKey: "",
       frameCount: 0,
       frameWidth: 0,
       frameHeight: 0,
@@ -2461,7 +2696,7 @@ export async function handleGenerateVideoSpriteJob(
       sheetCount: 0,
       generatedAt: new Date().toISOString(),
     };
-    if (payload.blobScope === 'workspace') {
+    if (payload.blobScope === "workspace") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
         sprite: failedSprite,
       }).catch(() => {});
@@ -2469,11 +2704,11 @@ export async function handleGenerateVideoSpriteJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'sprite',
-      status: 'failed',
+      kind: "sprite",
+      status: "failed",
       projectId: payload.projectId,
     }).catch(() => {});
-    deps.logger.warn('Video sprite generation failed', {
+    deps.logger.warn("Video sprite generation failed", {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
       error,
@@ -2487,7 +2722,7 @@ export async function handleGenerateVideoSpriteJob(
 /** Offloaded Studio job: `extract_waveform_peaks` — compute normalized waveform peaks JSON -> S3 derived key + blob metadata. */
 export async function handleExtractWaveformPeaksJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['extract_waveform_peaks'],
+  payload: MediaIngestPayloadMap["extract_waveform_peaks"],
 ): Promise<{ key: string; samples: number; peaks: number[]; durationSec: number }> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-peaks-${randomUUID()}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
@@ -2496,13 +2731,13 @@ export async function handleExtractWaveformPeaksJob(
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
     const sourceKey = resolveBlobS3Key(payload.workspaceId, payload.blobScope, payload.sha256);
-    const localFile = path.join(workDir, 'audio.bin');
-    const pcmFile = path.join(workDir, 'mono.pcm');
+    const localFile = path.join(workDir, "audio.bin");
+    const pcmFile = path.join(workDir, "mono.pcm");
     await streamS3ObjectToFile(deps.storage, sourceKey, localFile, MAX_ASSET_BYTES);
 
     const probed = await probe(localFile);
     const sampleRate = 8000;
-    const derivedKey = derivedAssetKey(payload.workspaceId, payload.sha256, 'waveform-peaks.json');
+    const derivedKey = derivedAssetKey(payload.workspaceId, payload.sha256, "waveform-peaks.json");
 
     // Silent videos (no audio stream) persist an explicit empty waveform instead of failing FFmpeg.
     if (probed.hasAudio === false) {
@@ -2517,10 +2752,15 @@ export async function handleExtractWaveformPeaksJob(
           duration: durationSec,
           hasAudio: false,
         }),
-        'utf8',
+        "utf8",
       );
-      await deps.storage.putObject(derivedKey, silentJson, 'application/json', silentJson.byteLength);
-      if (payload.blobScope === 'workspace') {
+      await deps.storage.putObject(
+        derivedKey,
+        silentJson,
+        "application/json",
+        silentJson.byteLength,
+      );
+      if (payload.blobScope === "workspace") {
         await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
           waveformPeaksKey: derivedKey,
           durationSec,
@@ -2530,8 +2770,8 @@ export async function handleExtractWaveformPeaksJob(
       await publishMediaDerivedReady(deps, {
         workspaceId: payload.workspaceId,
         sha256: payload.sha256,
-        kind: 'waveform',
-        status: 'ready',
+        kind: "waveform",
+        status: "ready",
         projectId: payload.projectId,
       });
       return { key: derivedKey, samples: 0, peaks: [], durationSec };
@@ -2539,14 +2779,31 @@ export async function handleExtractWaveformPeaksJob(
 
     const decode = await lightFfmpegSemaphore.run(() =>
       runCmd(
-        'ffmpeg',
-        ['-v', 'error', '-nostdin', '-i', localFile, '-vn', '-ac', '1', '-ar', String(sampleRate), '-f', 's16le', '-y', pcmFile],
+        "ffmpeg",
+        [
+          "-v",
+          "error",
+          "-nostdin",
+          "-i",
+          localFile,
+          "-vn",
+          "-ac",
+          "1",
+          "-ar",
+          String(sampleRate),
+          "-f",
+          "s16le",
+          "-y",
+          pcmFile,
+        ],
         workDir,
         60_000,
       ),
     );
     if (decode.code !== 0) {
-      throw new CloudError('INVALID_ARGUMENT', 'Failed to extract audio PCM for waveform peaks', { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", "Failed to extract audio PCM for waveform peaks", {
+        status: 400,
+      });
     }
 
     const pcm = await readFile(pcmFile);
@@ -2560,7 +2817,10 @@ export async function handleExtractWaveformPeaksJob(
       const framesPerBucket = totalFrames / bucketCount;
       for (let bucket = 0; bucket < bucketCount; bucket += 1) {
         const start = Math.floor(bucket * framesPerBucket);
-        const end = Math.min(totalFrames, Math.max(start + 1, Math.floor((bucket + 1) * framesPerBucket)));
+        const end = Math.min(
+          totalFrames,
+          Math.max(start + 1, Math.floor((bucket + 1) * framesPerBucket)),
+        );
         let peak = 0;
         for (let idx = start; idx < end; idx += 1) {
           const sample = Math.abs(pcm.readInt16LE(idx * 2)) / 32768;
@@ -2571,7 +2831,10 @@ export async function handleExtractWaveformPeaksJob(
     }
 
     const durationSec = probed.durationSec ?? (totalFrames > 0 ? totalFrames / sampleRate : 0);
-    const binSeconds = durationSec > 0 && bucketCount > 0 ? Math.round((durationSec / bucketCount) * 1_000_000) / 1_000_000 : 0;
+    const binSeconds =
+      durationSec > 0 && bucketCount > 0
+        ? Math.round((durationSec / bucketCount) * 1_000_000) / 1_000_000
+        : 0;
     const jsonBuf = Buffer.from(
       JSON.stringify({
         peaks,
@@ -2582,11 +2845,11 @@ export async function handleExtractWaveformPeaksJob(
         duration: durationSec,
         hasAudio: true,
       }),
-      'utf8',
+      "utf8",
     );
-    await deps.storage.putObject(derivedKey, jsonBuf, 'application/json', jsonBuf.byteLength);
+    await deps.storage.putObject(derivedKey, jsonBuf, "application/json", jsonBuf.byteLength);
 
-    if (payload.blobScope === 'workspace') {
+    if (payload.blobScope === "workspace") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
         waveformPeaksKey: derivedKey,
         durationSec,
@@ -2596,14 +2859,14 @@ export async function handleExtractWaveformPeaksJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'waveform',
-      status: 'ready',
+      kind: "waveform",
+      status: "ready",
       projectId: payload.projectId,
     });
 
     return { key: derivedKey, samples: bucketCount, peaks, durationSec };
   } catch (error) {
-    if (payload.blobScope === 'workspace') {
+    if (payload.blobScope === "workspace") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
         waveformFailed: true,
       }).catch(() => {});
@@ -2611,8 +2874,8 @@ export async function handleExtractWaveformPeaksJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'waveform',
-      status: 'failed',
+      kind: "waveform",
+      status: "failed",
       projectId: payload.projectId,
     }).catch(() => {});
     throw error;
@@ -2624,7 +2887,7 @@ export async function handleExtractWaveformPeaksJob(
 /** Offloaded Studio job: `loudness_normalize` — measure EBU R128 loudness and compute target gain plan. */
 export async function handleLoudnessNormalizeJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['loudness_normalize'],
+  payload: MediaIngestPayloadMap["loudness_normalize"],
 ): Promise<Record<string, unknown>> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-loudness-${payload.jobId}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
@@ -2632,15 +2895,19 @@ export async function handleLoudnessNormalizeJob(
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
     const sourceKey = resolveBlobS3Key(payload.workspaceId, payload.blobScope, payload.sha256);
-    const localFile = path.join(workDir, 'audio.bin');
+    const localFile = path.join(workDir, "audio.bin");
     await streamS3ObjectToFile(deps.storage, sourceKey, localFile, MAX_ASSET_BYTES);
 
     const args = loudnessMeasureArgs(localFile, { mediaStart: 0, duration: null }, 0);
-    const result = await runCmd('ffmpeg', args, workDir, 60_000);
+    const result = await runCmd("ffmpeg", args, workDir, 60_000);
     if (result.code !== 0) {
-      throw new CloudError('INVALID_ARGUMENT', `FFmpeg loudness measurement failed: ${result.stderr.slice(-500)}`, {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `FFmpeg loudness measurement failed: ${result.stderr.slice(-500)}`,
+        {
+          status: 400,
+        },
+      );
     }
 
     const measured = parseEbur128Summary(result.stderr);
@@ -2655,7 +2922,7 @@ export async function handleLoudnessNormalizeJob(
       targetLufs,
     );
 
-    const derivedKey = derivedAssetKey(payload.workspaceId, payload.sha256, 'loudness.json');
+    const derivedKey = derivedAssetKey(payload.workspaceId, payload.sha256, "loudness.json");
     const summaryPayload = {
       derivedKey,
       targetPath: payload.targetPath,
@@ -2669,10 +2936,10 @@ export async function handleLoudnessNormalizeJob(
       volume: plan.volume,
       limitedBy: plan.limitedBy,
     };
-    const jsonBuf = Buffer.from(JSON.stringify(summaryPayload), 'utf8');
-    await deps.storage.putObject(derivedKey, jsonBuf, 'application/json', jsonBuf.byteLength);
+    const jsonBuf = Buffer.from(JSON.stringify(summaryPayload), "utf8");
+    await deps.storage.putObject(derivedKey, jsonBuf, "application/json", jsonBuf.byteLength);
 
-    if (payload.blobScope === 'workspace') {
+    if (payload.blobScope === "workspace") {
       await updateWorkspaceBlobMetadata(deps.db, payload.workspaceId, payload.sha256, {
         loudnessLufs: measured.integratedLufs,
       });
@@ -2683,8 +2950,8 @@ export async function handleLoudnessNormalizeJob(
       .update(jobs)
       .set(
         asUpdate(jobs, {
-          state: 'completed',
-          stage: 'completed',
+          state: "completed",
+          stage: "completed",
           progress: 100,
           resultJson: summaryPayload,
           terminalAt: now,
@@ -2698,9 +2965,9 @@ export async function handleLoudnessNormalizeJob(
         jobId: payload.jobId,
         workspaceId: payload.workspaceId,
         projectId: payload.projectId,
-        kind: 'media_ingest',
-        state: 'completed',
-        stage: 'completed',
+        kind: "media_ingest",
+        state: "completed",
+        stage: "completed",
         progress: 100,
         resultJson: summaryPayload,
         ts: Date.now(),
@@ -2716,7 +2983,7 @@ export async function handleLoudnessNormalizeJob(
 /** Offloaded Studio job: `freeze_frame` — extract PNG frame from video, promote to CAS & project_files. */
 export async function handleFreezeFrameJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['freeze_frame'],
+  payload: MediaIngestPayloadMap["freeze_frame"],
 ): Promise<Record<string, unknown>> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-freeze-${payload.jobId}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
@@ -2727,38 +2994,42 @@ export async function handleFreezeFrameJob(
     await mkdir(workDir, { recursive: true, mode: 0o700 });
     const safeTargetPath = projectPath(payload.targetPath);
     const sourceKey = resolveBlobS3Key(payload.workspaceId, payload.blobScope, payload.sha256);
-    const videoFile = path.join(workDir, 'video.bin');
-    const pngFile = path.join(workDir, 'freeze.png');
+    const videoFile = path.join(workDir, "video.bin");
+    const pngFile = path.join(workDir, "freeze.png");
     await streamS3ObjectToFile(deps.storage, sourceKey, videoFile, MAX_ASSET_BYTES);
 
     const extract = await runCmd(
-      'ffmpeg',
+      "ffmpeg",
       [
-        '-v',
-        'error',
-        '-nostdin',
-        '-ss',
+        "-v",
+        "error",
+        "-nostdin",
+        "-ss",
         String(payload.timestampSec),
-        '-i',
+        "-i",
         videoFile,
-        '-map',
-        '0:V:0',
-        '-frames:v',
-        '1',
-        '-y',
+        "-map",
+        "0:V:0",
+        "-frames:v",
+        "1",
+        "-y",
         pngFile,
       ],
       workDir,
       30_000,
     );
     if (extract.code !== 0) {
-      throw new CloudError('INVALID_ARGUMENT', `Freeze frame extraction failed: ${extract.stderr.slice(-500)}`, {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `Freeze frame extraction failed: ${extract.stderr.slice(-500)}`,
+        {
+          status: 400,
+        },
+      );
     }
 
     const probed = await probe(pngFile);
-    const normalized = await normalizeSdrPngFileIfApplicable(pngFile, 'image/png');
+    const normalized = await normalizeSdrPngFileIfApplicable(pngFile, "image/png");
     const pngBytes = await readFile(pngFile);
     const pngSha = normalized.sha256;
     const blobKey = workspaceBlobKey(payload.workspaceId, pngSha);
@@ -2769,8 +3040,8 @@ export async function handleFreezeFrameJob(
     // Upload bytes to S3 BEFORE opening PG transaction.
     const uploadBlobs = async () => {
       await Promise.all([
-        deps.storage.putBlobIfAbsent(blobKey, pngBytes, 'image/png'),
-        deps.storage.putObject(derivedKey, pngBytes, 'image/png', pngBytes.byteLength),
+        deps.storage.putBlobIfAbsent(blobKey, pngBytes, "image/png"),
+        deps.storage.putObject(derivedKey, pngBytes, "image/png", pngBytes.byteLength),
       ]);
     };
     await uploadBlobs();
@@ -2791,14 +3062,16 @@ export async function handleFreezeFrameJob(
         const lockedProject = await tx
           .select({ id: projects.id, trashed: projects.trashed })
           .from(projects)
-          .where(and(eq(projects.id, payload.projectId), eq(projects.workspaceId, payload.workspaceId)))
-          .for('update')
+          .where(
+            and(eq(projects.id, payload.projectId), eq(projects.workspaceId, payload.workspaceId)),
+          )
+          .for("update")
           .limit(1);
         if (lockedProject.length === 0) {
-          throw new CloudError('PROJECT_NOT_FOUND', 'Target project not found', { status: 404 });
+          throw new CloudError("PROJECT_NOT_FOUND", "Target project not found", { status: 404 });
         }
         if (lockedProject[0].trashed) {
-          throw new CloudError('PROJECT_TRASHED', 'Target project is in trash', { status: 400 });
+          throw new CloudError("PROJECT_TRASHED", "Target project is in trash", { status: 400 });
         }
 
         const deltas: BlobRefDelta[] = [
@@ -2806,7 +3079,7 @@ export async function handleFreezeFrameJob(
             sha256: pngSha,
             delta: 1,
             sizeBytes: pngBytes.byteLength,
-            mimeType: 'image/png',
+            mimeType: "image/png",
             s3Key: blobKey,
             metadata,
           },
@@ -2822,7 +3095,7 @@ export async function handleFreezeFrameJob(
             ),
           )
           .limit(1);
-        if (existing.length > 0 && existing[0].blobScope === 'workspace') {
+        if (existing.length > 0 && existing[0].blobScope === "workspace") {
           deltas.push({ sha256: existing[0].sha256, delta: -1 });
         }
 
@@ -2836,10 +3109,10 @@ export async function handleFreezeFrameJob(
               workspaceId: payload.workspaceId,
               projectId: payload.projectId,
               path: safeTargetPath,
-              blobScope: 'workspace',
+              blobScope: "workspace",
               sha256: pngSha,
               sizeBytes: pngBytes.byteLength,
-              mimeType: 'image/png',
+              mimeType: "image/png",
               isText: false,
               updatedAt: now,
             }),
@@ -2847,10 +3120,10 @@ export async function handleFreezeFrameJob(
           .onConflictDoUpdate({
             target: [projectFiles.projectId, projectFiles.path],
             set: asUpdate(projectFiles, {
-              blobScope: 'workspace',
+              blobScope: "workspace",
               sha256: pngSha,
               sizeBytes: pngBytes.byteLength,
-              mimeType: 'image/png',
+              mimeType: "image/png",
               isText: false,
               updatedAt: now,
             }),
@@ -2860,8 +3133,8 @@ export async function handleFreezeFrameJob(
           .update(jobs)
           .set(
             asUpdate(jobs, {
-              state: 'completed',
-              stage: 'completed',
+              state: "completed",
+              stage: "completed",
               progress: 100,
               resultJson: resultPayload,
               terminalAt: now,
@@ -2877,15 +3150,15 @@ export async function handleFreezeFrameJob(
         jobId: payload.jobId,
         workspaceId: payload.workspaceId,
         projectId: payload.projectId,
-        kind: 'media_ingest',
-        state: 'completed',
-        stage: 'completed',
+        kind: "media_ingest",
+        state: "completed",
+        stage: "completed",
         progress: 100,
         resultJson: resultPayload,
         ts: Date.now(),
       } satisfies JobProgressEvent),
       deps.eventBus.publish(projectChannel(payload.workspaceId, payload.projectId), {
-        type: 'file-change',
+        type: "file-change",
         workspaceId: payload.workspaceId,
         projectId: payload.projectId,
         revision: pngSha,
@@ -2904,7 +3177,7 @@ export async function handleFreezeFrameJob(
 /** Offloaded MCP job: `extract_asset_read` — bounded PNG/WAV previews matching `gateway/asset-read.ts`. */
 export async function handleExtractAssetReadJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['extract_asset_read'],
+  payload: MediaIngestPayloadMap["extract_asset_read"],
 ): Promise<AssetReadResult> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-read-${payload.jobId}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
@@ -2921,7 +3194,10 @@ export async function handleExtractAssetReadJob(
       .from(assetVersions)
       .innerJoin(
         assets,
-        and(eq(assets.id, assetVersions.assetId), eq(assets.workspaceId, assetVersions.workspaceId)),
+        and(
+          eq(assets.id, assetVersions.assetId),
+          eq(assets.workspaceId, assetVersions.workspaceId),
+        ),
       )
       .where(
         and(
@@ -2933,17 +3209,22 @@ export async function handleExtractAssetReadJob(
       .limit(1);
 
     if (rows.length === 0) {
-      throw new CloudError('ASSET_VERSION_UNAVAILABLE', 'Asset version not found', { status: 404 });
+      throw new CloudError("ASSET_VERSION_UNAVAILABLE", "Asset version not found", { status: 404 });
     }
     const { modality, version } = rows[0];
     const sourceKey = workspaceBlobKey(payload.workspaceId, version.sha256);
-    const localSource = path.join(workDir, 'source.bin');
-    const downloaded = await streamS3ObjectToFile(deps.storage, sourceKey, localSource, MAX_ASSET_BYTES);
+    const localSource = path.join(workDir, "source.bin");
+    const downloaded = await streamS3ObjectToFile(
+      deps.storage,
+      sourceKey,
+      localSource,
+      MAX_ASSET_BYTES,
+    );
     if (downloaded.sha256 !== version.sha256) {
-      throw new CloudError('STORAGE_ERROR', 'Pinned asset blob digest mismatch', { status: 500 });
+      throw new CloudError("STORAGE_ERROR", "Pinned asset blob digest mismatch", { status: 500 });
     }
 
-    const times = modality === 'video' ? payload.timestamps ?? [0] : [0];
+    const times = modality === "video" ? (payload.timestamps ?? [0]) : [0];
     const audioStart = payload.start ?? 0;
     const audioDuration = payload.duration ?? 10;
     const result: AssetReadResult = {
@@ -2969,57 +3250,77 @@ export async function handleExtractAssetReadJob(
 
     let totalBytes = 0;
     for (const [index, timestamp] of times.entries()) {
-      const isAudio = modality === 'audio';
-      const outPath = path.join(workDir, `${index}.${isAudio ? 'wav' : 'png'}`);
+      const isAudio = modality === "audio";
+      const outPath = path.join(workDir, `${index}.${isAudio ? "wav" : "png"}`);
       const args = [
-        '-v',
-        'error',
-        '-nostdin',
-        '-ss',
+        "-v",
+        "error",
+        "-nostdin",
+        "-ss",
         String(isAudio ? audioStart : timestamp),
-        '-i',
+        "-i",
         localSource,
         ...(isAudio
-          ? ['-map', '0:a:0', '-t', String(audioDuration), '-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le']
+          ? [
+              "-map",
+              "0:a:0",
+              "-t",
+              String(audioDuration),
+              "-vn",
+              "-ac",
+              "1",
+              "-ar",
+              "16000",
+              "-c:a",
+              "pcm_s16le",
+            ]
           : [
-              '-map',
-              '0:V:0',
-              '-frames:v',
-              '1',
-              '-vf',
+              "-map",
+              "0:V:0",
+              "-frames:v",
+              "1",
+              "-vf",
               "scale=w='min(1024,iw)':h='min(1024,ih)':force_original_aspect_ratio=decrease",
             ]),
-        '-fs',
+        "-fs",
         String(ASSET_READ_MAX_PREVIEW_BYTES),
-        '-y',
+        "-y",
         outPath,
       ];
-      const cmd = await runCmd('ffmpeg', args, workDir, 30_000);
+      const cmd = await runCmd("ffmpeg", args, workDir, 30_000);
       if (cmd.code !== 0) {
-        throw new CloudError('INVALID_ARGUMENT', 'Asset preview could not be decoded', { status: 400 });
+        throw new CloudError("INVALID_ARGUMENT", "Asset preview could not be decoded", {
+          status: 400,
+        });
       }
       const outStat = await stat(outPath);
       totalBytes += outStat.size;
-      if (outStat.size <= 0 || outStat.size > ASSET_READ_MAX_PREVIEW_BYTES || totalBytes > ASSET_READ_MAX_TOTAL_BYTES) {
-        throw new CloudError('INVALID_ARGUMENT', 'Asset read preview exceeds byte cap', { status: 413 });
+      if (
+        outStat.size <= 0 ||
+        outStat.size > ASSET_READ_MAX_PREVIEW_BYTES ||
+        totalBytes > ASSET_READ_MAX_TOTAL_BYTES
+      ) {
+        throw new CloudError("INVALID_ARGUMENT", "Asset read preview exceeds byte cap", {
+          status: 413,
+        });
       }
       const previewMedia = await probe(outPath);
-      const data = (await readFile(outPath)).toString('base64');
+      const data = (await readFile(outPath)).toString("base64");
       result.previews.push({
         mimeType: previewMedia.mimeType,
         bytes: outStat.size,
         ...(isAudio
           ? { start: audioStart, duration: previewMedia.durationSec }
           : { width: previewMedia.width, height: previewMedia.height }),
-        ...(modality === 'video' ? { timestamp } : {}),
+        ...(modality === "video" ? { timestamp } : {}),
       });
       result.content.push(
         {
-          type: 'text',
-          text: `${payload.assetId}/${payload.versionId}: ${isAudio ? `audio from ${audioStart}s` : modality === 'video' ? `video frame at ${timestamp}s` : 'image preview'}`,
+          type: "text",
+          text: `${payload.assetId}/${payload.versionId}: ${isAudio ? `audio from ${audioStart}s` : modality === "video" ? `video frame at ${timestamp}s` : "image preview"}`,
         },
         {
-          type: isAudio ? 'audio' : 'image',
+          type: isAudio ? "audio" : "image",
           mimeType: previewMedia.mimeType,
           data,
         },
@@ -3035,31 +3336,40 @@ export async function handleExtractAssetReadJob(
 /** Offloaded job: `inline_video_preview` — extract poster JPEG for a completed export MP4. */
 export async function handleInlineVideoPreviewJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['inline_video_preview'],
+  payload: MediaIngestPayloadMap["inline_video_preview"],
 ): Promise<{ posterKey: string; bytes: number }> {
   const workDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-inline-preview-${payload.jobId}`);
   const runCmd = deps.runFfmpegCommand ?? defaultRunFfmpegCommand;
   const thumbFn =
     deps.generateThumbnailBuffer ??
-    ((file: string, media: ProbedMediaInfo, opts: { width: number; height?: number; timestampSec?: number }) =>
-      defaultGenerateThumbnailBuffer(file, media, opts, runCmd));
+    ((
+      file: string,
+      media: ProbedMediaInfo,
+      opts: { width: number; height?: number; timestampSec?: number },
+    ) => defaultGenerateThumbnailBuffer(file, media, opts, runCmd));
 
   try {
     assertTenantScopedKey(payload.workspaceId, payload.sourceS3Key);
     await mkdir(workDir, { recursive: true, mode: 0o700 });
-    const mp4Path = path.join(workDir, 'export.mp4');
+    const mp4Path = path.join(workDir, "export.mp4");
     await streamS3ObjectToFile(deps.storage, payload.sourceS3Key, mp4Path, MAX_ASSET_BYTES);
 
     const posterBuf = await thumbFn(
       mp4Path,
-      { modality: 'video', mimeType: 'video/mp4', extension: 'mp4', sizeBytes: 1 },
+      { modality: "video", mimeType: "video/mp4", extension: "mp4", sizeBytes: 1 },
       { width: 640, timestampSec: 0 },
     );
     if (!posterBuf || posterBuf.byteLength === 0) {
-      throw new CloudError('INVALID_ARGUMENT', 'Failed to generate inline video poster', { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", "Failed to generate inline video poster", {
+        status: 400,
+      });
     }
-    const posterKey = derivedAssetKey(payload.workspaceId, payload.sourceSha256, 'inline-poster.jpg');
-    await deps.storage.putObject(posterKey, posterBuf, 'image/jpeg', posterBuf.byteLength);
+    const posterKey = derivedAssetKey(
+      payload.workspaceId,
+      payload.sourceSha256,
+      "inline-poster.jpg",
+    );
+    await deps.storage.putObject(posterKey, posterBuf, "image/jpeg", posterBuf.byteLength);
     return { posterKey, bytes: posterBuf.byteLength };
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
@@ -3099,7 +3409,7 @@ export function computeVideoProxyBitratePlan(
   if (
     !Number.isFinite(sourceSizeBytes) ||
     sourceSizeBytes <= 0 ||
-    typeof durationSec !== 'number' ||
+    typeof durationSec !== "number" ||
     !Number.isFinite(durationSec) ||
     durationSec <= 0.5
   ) {
@@ -3132,15 +3442,15 @@ export function buildVideoProxyFilterGraph(sourceFps?: number): string {
     `scale='if(gte(iw,ih),min(${VIDEO_PROXY_MAX_LONG_EDGE},iw),min(${VIDEO_PROXY_MAX_SHORT_EDGE},iw))':` +
     `'if(gte(iw,ih),min(${VIDEO_PROXY_MAX_SHORT_EDGE},ih),min(${VIDEO_PROXY_MAX_LONG_EDGE},ih))':` +
     `force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2`;
-  if (typeof sourceFps === 'number' && Number.isFinite(sourceFps) && sourceFps > 31) {
+  if (typeof sourceFps === "number" && Number.isFinite(sourceFps) && sourceFps > 31) {
     return `${scale},fps=30`;
   }
   return scale;
 }
 
 export interface GeneratePreviewProxyResult {
-  status: 'ready' | 'skipped';
-  reason?: 'ineligible' | 'already_ready' | 'blob_deleting';
+  status: "ready" | "skipped";
+  reason?: "ineligible" | "already_ready" | "blob_deleting";
   previewProxy?: PreviewProxyMetadata;
 }
 
@@ -3155,7 +3465,7 @@ export interface GeneratePreviewProxyResult {
  */
 export async function handleGeneratePreviewProxyJob(
   deps: MediaIngestDeps,
-  payload: MediaIngestPayloadMap['generate_preview_proxy'],
+  payload: MediaIngestPayloadMap["generate_preview_proxy"],
 ): Promise<GeneratePreviewProxyResult> {
   const target = classifyPreviewProxyTarget({
     mimeType: payload.mimeType,
@@ -3164,7 +3474,7 @@ export async function handleGeneratePreviewProxyJob(
     height: payload.height,
   });
   if (!target) {
-    return { status: 'skipped', reason: 'ineligible' };
+    return { status: "skipped", reason: "ineligible" };
   }
 
   const existingRows = await deps.db
@@ -3173,20 +3483,25 @@ export async function handleGeneratePreviewProxyJob(
       gcState: workspaceBlobs.gcState,
     })
     .from(workspaceBlobs)
-    .where(and(eq(workspaceBlobs.workspaceId, payload.workspaceId), eq(workspaceBlobs.sha256, payload.sha256)))
+    .where(
+      and(
+        eq(workspaceBlobs.workspaceId, payload.workspaceId),
+        eq(workspaceBlobs.sha256, payload.sha256),
+      ),
+    )
     .limit(1);
 
   const existingRow = existingRows[0];
-  if (existingRow?.gcState === 'deleting') {
-    return { status: 'skipped', reason: 'blob_deleting' };
+  if (existingRow?.gcState === "deleting") {
+    return { status: "skipped", reason: "blob_deleting" };
   }
   const existingProxy = (existingRow?.metadata as WorkspaceBlobMetadataPatch | null)?.previewProxy;
   if (
-    existingProxy?.status === 'ready' &&
-    typeof existingProxy.s3Key === 'string' &&
+    existingProxy?.status === "ready" &&
+    typeof existingProxy.s3Key === "string" &&
     existingProxy.s3Key.length > 0
   ) {
-    return { status: 'skipped', reason: 'already_ready', previewProxy: existingProxy };
+    return { status: "skipped", reason: "already_ready", previewProxy: existingProxy };
   }
 
   const workDir = path.join(
@@ -3199,7 +3514,7 @@ export async function handleGeneratePreviewProxyJob(
 
   try {
     await mkdir(workDir, { recursive: true, mode: 0o700 });
-    const sourcePath = path.join(workDir, 'source.bin');
+    const sourcePath = path.join(workDir, "source.bin");
     await streamS3ObjectToFile(deps.storage, sourceKey, sourcePath, MAX_ASSET_BYTES);
 
     let proxySizeBytes = 0;
@@ -3207,49 +3522,52 @@ export async function handleGeneratePreviewProxyJob(
     let proxyHeight: number | undefined;
     let proxyCodec: string = target.codec;
 
-    if (target.track === 'video') {
-      const outPath = path.join(workDir, 'proxy.mp4');
+    if (target.track === "video") {
+      const outPath = path.join(workDir, "proxy.mp4");
       const existingMeta = existingRow?.metadata as BlobMetadata | null | undefined;
       const sourceStat = await stat(sourcePath).catch(() => null);
       const effectiveSourceBytes = sourceStat?.size ?? payload.sizeBytes;
-      const bitratePlan = computeVideoProxyBitratePlan(effectiveSourceBytes, existingMeta?.durationSec);
+      const bitratePlan = computeVideoProxyBitratePlan(
+        effectiveSourceBytes,
+        existingMeta?.durationSec,
+      );
       const videoFilter = buildVideoProxyFilterGraph(existingMeta?.fps);
       const transcode = await proxyFfmpegSemaphore.run(() =>
         runCmd(
-          'ffmpeg',
+          "ffmpeg",
           [
-            '-v',
-            'error',
-            '-nostdin',
-            '-i',
+            "-v",
+            "error",
+            "-nostdin",
+            "-i",
             sourcePath,
-            '-vf',
+            "-vf",
             videoFilter,
-            '-c:v',
-            'libx264',
-            '-preset',
-            'veryfast',
-            '-threads',
-            '2',
-            '-crf',
-            '26',
-            '-maxrate',
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-threads",
+            "2",
+            "-crf",
+            "26",
+            "-maxrate",
             `${bitratePlan.maxrateKbps}k`,
-            '-bufsize',
+            "-bufsize",
             `${bitratePlan.bufsizeKbps}k`,
-            '-pix_fmt',
-            'yuv420p',
-            '-g',
-            '30',
-            '-keyint_min',
-            '30',
-            '-movflags',
-            '+faststart',
-            '-c:a',
-            'aac',
-            '-b:a',
+            "-pix_fmt",
+            "yuv420p",
+            "-g",
+            "30",
+            "-keyint_min",
+            "30",
+            "-movflags",
+            "+faststart",
+            "-c:a",
+            "aac",
+            "-b:a",
             `${bitratePlan.audioBitrateKbps}k`,
-            '-y',
+            "-y",
             outPath,
           ],
           workDir,
@@ -3258,7 +3576,7 @@ export async function handleGeneratePreviewProxyJob(
       );
       if (transcode.code !== 0) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
+          "INVALID_ARGUMENT",
           `Video preview proxy transcode failed: ${transcode.stderr.slice(-500)}`,
           { status: 500 },
         );
@@ -3266,23 +3584,27 @@ export async function handleGeneratePreviewProxyJob(
 
       const outStat = await stat(outPath);
       if (outStat.size === 0) {
-        throw new CloudError('STORAGE_ERROR', 'Video preview proxy transcode produced empty output', {
-          status: 500,
-        });
+        throw new CloudError(
+          "STORAGE_ERROR",
+          "Video preview proxy transcode produced empty output",
+          {
+            status: 500,
+          },
+        );
       }
       proxySizeBytes = outStat.size;
 
       const probedOut = await runCmd(
-        'ffprobe',
+        "ffprobe",
         [
-          '-v',
-          'error',
-          '-select_streams',
-          'v:0',
-          '-show_entries',
-          'stream=width,height,codec_name',
-          '-of',
-          'json',
+          "-v",
+          "error",
+          "-select_streams",
+          "v:0",
+          "-show_entries",
+          "stream=width,height,codec_name",
+          "-of",
+          "json",
           outPath,
         ],
         workDir,
@@ -3298,7 +3620,7 @@ export async function handleGeneratePreviewProxyJob(
           const h = Number(stream?.height ?? 0);
           if (Number.isFinite(w) && w > 0) proxyWidth = w;
           if (Number.isFinite(h) && h > 0) proxyHeight = h;
-          if (typeof stream?.codec_name === 'string' && stream.codec_name.trim()) {
+          if (typeof stream?.codec_name === "string" && stream.codec_name.trim()) {
             proxyCodec = stream.codec_name.trim();
           }
         } catch {
@@ -3311,47 +3633,52 @@ export async function handleGeneratePreviewProxyJob(
         proxyHeight = computed.height;
       }
 
-      await deps.storage.putObject(destKey, createReadStream(outPath), target.mimeType, proxySizeBytes);
-    } else if (target.track === 'image') {
+      await deps.storage.putObject(
+        destKey,
+        createReadStream(outPath),
+        target.mimeType,
+        proxySizeBytes,
+      );
+    } else if (target.track === "image") {
       const rendered = await sharp(sourcePath)
         .rotate()
         .resize({
           width: PREVIEW_PROXY_IMAGE_MAX_WIDTH,
-          fit: 'inside',
+          fit: "inside",
           withoutEnlargement: true,
         })
         .webp({ quality: 82 })
         .toBuffer({ resolveWithObject: true });
 
       if (rendered.data.byteLength === 0) {
-        throw new CloudError('STORAGE_ERROR', 'Image preview proxy encode produced empty output', {
+        throw new CloudError("STORAGE_ERROR", "Image preview proxy encode produced empty output", {
           status: 500,
         });
       }
       proxySizeBytes = rendered.data.byteLength;
       proxyWidth = rendered.info.width;
       proxyHeight = rendered.info.height;
-      proxyCodec = 'webp';
+      proxyCodec = "webp";
       await deps.storage.putObject(destKey, rendered.data, target.mimeType, proxySizeBytes);
     } else {
-      const outPath = path.join(workDir, 'proxy.m4a');
+      const outPath = path.join(workDir, "proxy.m4a");
       const transcode = await proxyFfmpegSemaphore.run(() =>
         runCmd(
-          'ffmpeg',
+          "ffmpeg",
           [
-            '-v',
-            'error',
-            '-nostdin',
-            '-i',
+            "-v",
+            "error",
+            "-nostdin",
+            "-i",
             sourcePath,
-            '-vn',
-            '-c:a',
-            'aac',
-            '-b:a',
-            '128k',
-            '-movflags',
-            '+faststart',
-            '-y',
+            "-vn",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            "-y",
             outPath,
           ],
           workDir,
@@ -3360,24 +3687,33 @@ export async function handleGeneratePreviewProxyJob(
       );
       if (transcode.code !== 0) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
+          "INVALID_ARGUMENT",
           `Audio preview proxy transcode failed: ${transcode.stderr.slice(-500)}`,
           { status: 500 },
         );
       }
       const outStat = await stat(outPath);
       if (outStat.size === 0) {
-        throw new CloudError('STORAGE_ERROR', 'Audio preview proxy transcode produced empty output', {
-          status: 500,
-        });
+        throw new CloudError(
+          "STORAGE_ERROR",
+          "Audio preview proxy transcode produced empty output",
+          {
+            status: 500,
+          },
+        );
       }
       proxySizeBytes = outStat.size;
-      proxyCodec = 'aac';
-      await deps.storage.putObject(destKey, createReadStream(outPath), target.mimeType, proxySizeBytes);
+      proxyCodec = "aac";
+      await deps.storage.putObject(
+        destKey,
+        createReadStream(outPath),
+        target.mimeType,
+        proxySizeBytes,
+      );
     }
 
     const previewProxy: PreviewProxyMetadata = {
-      status: 'ready',
+      status: "ready",
       s3Key: destKey,
       mimeType: target.mimeType,
       sizeBytes: proxySizeBytes,
@@ -3392,16 +3728,16 @@ export async function handleGeneratePreviewProxyJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'proxy',
-      status: 'ready',
+      kind: "proxy",
+      status: "ready",
       projectId: payload.projectId,
     });
 
-    return { status: 'ready', previewProxy };
+    return { status: "ready", previewProxy };
   } catch (error) {
     const failedProxy: PreviewProxyMetadata = {
-      status: 'failed',
-      s3Key: '',
+      status: "failed",
+      s3Key: "",
       mimeType: target.mimeType,
       sizeBytes: 0,
       codec: target.codec,
@@ -3413,11 +3749,11 @@ export async function handleGeneratePreviewProxyJob(
     await publishMediaDerivedReady(deps, {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
-      kind: 'proxy',
-      status: 'failed',
+      kind: "proxy",
+      status: "failed",
       projectId: payload.projectId,
     }).catch(() => {});
-    deps.logger.warn('Preview proxy generation failed', {
+    deps.logger.warn("Preview proxy generation failed", {
       workspaceId: payload.workspaceId,
       sha256: payload.sha256,
       mimeType: payload.mimeType,
@@ -3435,28 +3771,46 @@ export async function processMediaIngestJob<K extends MediaIngestJobName>(
   payload: MediaIngestPayloadMap[K],
 ): Promise<unknown> {
   switch (name) {
-    case 'upload_commit':
-      return handleUploadCommitJob(deps, payload as MediaIngestPayloadMap['upload_commit']);
-    case 'url_fetch':
-      return handleUrlFetchJob(deps, payload as MediaIngestPayloadMap['url_fetch']);
-    case 'media_probe':
-      return handleMediaProbeJob(deps, payload as MediaIngestPayloadMap['media_probe']);
-    case 'image_thumbnail':
-      return handleImageThumbnailJob(deps, payload as MediaIngestPayloadMap['image_thumbnail']);
-    case 'generate_video_sprite':
-      return handleGenerateVideoSpriteJob(deps, payload as MediaIngestPayloadMap['generate_video_sprite']);
-    case 'extract_waveform_peaks':
-      return handleExtractWaveformPeaksJob(deps, payload as MediaIngestPayloadMap['extract_waveform_peaks']);
-    case 'loudness_normalize':
-      return handleLoudnessNormalizeJob(deps, payload as MediaIngestPayloadMap['loudness_normalize']);
-    case 'freeze_frame':
-      return handleFreezeFrameJob(deps, payload as MediaIngestPayloadMap['freeze_frame']);
-    case 'extract_asset_read':
-      return handleExtractAssetReadJob(deps, payload as MediaIngestPayloadMap['extract_asset_read']);
-    case 'inline_video_preview':
-      return handleInlineVideoPreviewJob(deps, payload as MediaIngestPayloadMap['inline_video_preview']);
-    case 'generate_preview_proxy':
-      return handleGeneratePreviewProxyJob(deps, payload as MediaIngestPayloadMap['generate_preview_proxy']);
+    case "upload_commit":
+      return handleUploadCommitJob(deps, payload as MediaIngestPayloadMap["upload_commit"]);
+    case "url_fetch":
+      return handleUrlFetchJob(deps, payload as MediaIngestPayloadMap["url_fetch"]);
+    case "media_probe":
+      return handleMediaProbeJob(deps, payload as MediaIngestPayloadMap["media_probe"]);
+    case "image_thumbnail":
+      return handleImageThumbnailJob(deps, payload as MediaIngestPayloadMap["image_thumbnail"]);
+    case "generate_video_sprite":
+      return handleGenerateVideoSpriteJob(
+        deps,
+        payload as MediaIngestPayloadMap["generate_video_sprite"],
+      );
+    case "extract_waveform_peaks":
+      return handleExtractWaveformPeaksJob(
+        deps,
+        payload as MediaIngestPayloadMap["extract_waveform_peaks"],
+      );
+    case "loudness_normalize":
+      return handleLoudnessNormalizeJob(
+        deps,
+        payload as MediaIngestPayloadMap["loudness_normalize"],
+      );
+    case "freeze_frame":
+      return handleFreezeFrameJob(deps, payload as MediaIngestPayloadMap["freeze_frame"]);
+    case "extract_asset_read":
+      return handleExtractAssetReadJob(
+        deps,
+        payload as MediaIngestPayloadMap["extract_asset_read"],
+      );
+    case "inline_video_preview":
+      return handleInlineVideoPreviewJob(
+        deps,
+        payload as MediaIngestPayloadMap["inline_video_preview"],
+      );
+    case "generate_preview_proxy":
+      return handleGeneratePreviewProxyJob(
+        deps,
+        payload as MediaIngestPayloadMap["generate_preview_proxy"],
+      );
   }
 }
 

@@ -24,7 +24,7 @@
 }
 
 .om-game-targets-featured li,
-.om-game-targets-featured [role='img'] {
+.om-game-targets-featured [role="img"] {
   display: flex;
 }
 

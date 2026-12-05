@@ -9,7 +9,7 @@
 import {
   CONNECT_SCRIPT_DEFAULT_PORT,
   CONNECT_SCRIPT_PROTOCOL_VERSION,
-} from '../../shared/connect-script-protocol.ts';
+} from "../../shared/connect-script-protocol.ts";
 import {
   BUILTIN_TEMPLATE_MAP,
   BUILTIN_THIRD_PARTY_PROGRAMS,
@@ -18,7 +18,7 @@ import {
   isUrlInAllowedDomainScope,
   validateTypedPlaceholderValue,
   type BuiltinThirdPartyProgram,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_VERSIONS,
@@ -36,22 +36,22 @@ import {
   type HostReleaseChannel,
   type HostRuntimeInfo,
   type UniversalHostBridge,
-} from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-contract.ts";
 import {
   buildStudioPairingUrl,
   startConnectScriptServer,
   type ConnectScriptServerHandle,
-} from './server.ts';
-import { createTerminalConfirm, type ConfirmFn } from './terminal-confirm.ts';
+} from "./server.ts";
+import { createTerminalConfirm, type ConfirmFn } from "./terminal-confirm.ts";
 
-export const CONNECT_SCRIPT_VERSION = '1.0.0' as const;
-export const CONNECT_FEATURE_ID = 'mcp_connect' as const;
-export const CONNECT_FEATURE_VERSION = '1.0.0' as const;
+export const CONNECT_SCRIPT_VERSION = "1.0.0" as const;
+export const CONNECT_FEATURE_ID = "mcp_connect" as const;
+export const CONNECT_FEATURE_VERSION = "1.0.0" as const;
 
-export type ConnectAgentTarget = BuiltinThirdPartyProgram | 'all';
+export type ConnectAgentTarget = BuiltinThirdPartyProgram | "all";
 
 export type ConnectCliArgs = {
-  mode: 'connect' | 'serve' | 'help';
+  mode: "connect" | "serve" | "help";
   target: ConnectAgentTarget;
   port: number;
   channel: HostReleaseChannel;
@@ -84,12 +84,12 @@ export type ConnectBridgeFactory = (
 export type ConnectAgentOutcome = {
   agentId: BuiltinThirdPartyProgram;
   status:
-    | 'connected'
-    | 'already_connected'
-    | 'not_installed'
-    | 'conflict_skipped'
-    | 'failed'
-    | 'cancelled';
+    | "connected"
+    | "already_connected"
+    | "not_installed"
+    | "conflict_skipped"
+    | "failed"
+    | "cancelled";
   message: string;
   nextStep?: string;
 };
@@ -117,30 +117,30 @@ export type ConnectCliRuntime = {
 };
 
 const AGENT_ADD_TEMPLATES: Record<BuiltinThirdPartyProgram, string> = {
-  codex: 'codex.mcp.add_remote',
-  claude: 'claude.mcp.add_remote',
+  codex: "codex.mcp.add_remote",
+  claude: "claude.mcp.add_remote",
 };
 
 function isValidTarget(value: string): value is ConnectAgentTarget {
-  return value === 'all' || value === 'codex' || value === 'claude';
+  return value === "all" || value === "codex" || value === "claude";
 }
 
 function isValidChannel(value: string): value is HostReleaseChannel {
-  return value === 'stable' || value === 'test' || value === 'dev';
+  return value === "stable" || value === "test" || value === "dev";
 }
 
 function normalizeUrlForCompare(raw: string): string {
   try {
     const parsed = new URL(raw);
-    const pathname = parsed.pathname.replace(/\/+$/, '') || '/';
+    const pathname = parsed.pathname.replace(/\/+$/, "") || "/";
     return `${parsed.origin}${pathname}${parsed.search}`;
   } catch {
-    return raw.trim().replace(/\/+$/, '');
+    return raw.trim().replace(/\/+$/, "");
   }
 }
 
 function buildDefaultMcpUrl(studioUrl: string): string {
-  return `${studioUrl.replace(/\/+$/, '')}/mcp`;
+  return `${studioUrl.replace(/\/+$/, "")}/mcp`;
 }
 
 /**
@@ -148,26 +148,26 @@ function buildDefaultMcpUrl(studioUrl: string): string {
  */
 export function formatConnectCliHelp(): string {
   return [
-    'OpenMotion Local Agent Connect Script',
-    '',
-    'Usage:',
-    '  node --experimental-strip-types scripts/connect-local-agent.mjs [options]',
-    '',
-    'Modes:',
-    '  --connect [codex|claude|all]   One-shot local CLI registration (default: all)',
-    '  --serve                        Start localhost (127.0.0.1) bridge server for Cloud Studio',
-    '  --help, -h                     Show this help message',
-    '',
-    'Options:',
+    "OpenMotion Local Agent Connect Script",
+    "",
+    "Usage:",
+    "  node --experimental-strip-types scripts/connect-local-agent.mjs [options]",
+    "",
+    "Modes:",
+    "  --connect [codex|claude|all]   One-shot local CLI registration (default: all)",
+    "  --serve                        Start localhost (127.0.0.1) bridge server for Cloud Studio",
+    "  --help, -h                     Show this help message",
+    "",
+    "Options:",
     `  --port <number>                Loopback port for --serve (default: ${CONNECT_SCRIPT_DEFAULT_PORT})`,
-    '  --channel <stable|test|dev>    Allowed Studio domain channel (default: stable)',
-    '  --allow-dev-loopback           Allow http://127.0.0.1 / localhost origin (dev channel only)',
-    '  --studio-url <url>             Override Cloud Studio base URL (within channel scope)',
-    '  --mcp-url <url>                Override Cloud MCP URL (default: <studio-url>/mcp)',
+    "  --channel <stable|test|dev>    Allowed Studio domain channel (default: stable)",
+    "  --allow-dev-loopback           Allow http://127.0.0.1 / localhost origin (dev channel only)",
+    "  --studio-url <url>             Override Cloud Studio base URL (within channel scope)",
+    "  --mcp-url <url>                Override Cloud MCP URL (default: <studio-url>/mcp)",
     `  --server-name <name>           MCP server name (default: ${DEFAULT_MCP_SERVER_NAME})`,
-    '  --replace-conflict             Replace an existing conflicting MCP server entry',
-    '  --yes, -y                      Skip interactive [y/N] prompt (facts are still printed)',
-  ].join('\n');
+    "  --replace-conflict             Replace an existing conflicting MCP server entry",
+    "  --yes, -y                      Skip interactive [y/N] prompt (facts are still printed)",
+  ].join("\n");
 }
 
 /**
@@ -175,12 +175,12 @@ export function formatConnectCliHelp(): string {
  * channels, and identifiers against the built-in shell security rules.
  */
 export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseResult {
-  let mode: 'connect' | 'serve' | 'help' = 'connect';
+  let mode: "connect" | "serve" | "help" = "connect";
   let explicitConnect = false;
   let explicitServe = false;
-  let target: ConnectAgentTarget = 'all';
+  let target: ConnectAgentTarget = "all";
   let port: number = CONNECT_SCRIPT_DEFAULT_PORT;
-  let channel: HostReleaseChannel = 'stable';
+  let channel: HostReleaseChannel = "stable";
   let allowDevLoopback = false;
   let studioUrlOverride: string | undefined;
   let mcpUrlOverride: string | undefined;
@@ -188,12 +188,15 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
   let replaceConflict = false;
   let yes = false;
 
-  const readOptionValue = (index: number, inlineValue?: string): { value: string; nextIndex: number } | null => {
+  const readOptionValue = (
+    index: number,
+    inlineValue?: string,
+  ): { value: string; nextIndex: number } | null => {
     if (inlineValue !== undefined) {
       return { value: inlineValue, nextIndex: index };
     }
     const next = argv[index + 1];
-    if (next === undefined || next.startsWith('-')) {
+    if (next === undefined || next.startsWith("-")) {
       return null;
     }
     return { value: next, nextIndex: index + 1 };
@@ -201,31 +204,37 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
 
   for (let i = 0; i < argv.length; i += 1) {
     const raw = argv[i]!;
-    if (raw === '--help' || raw === '-h') {
-      mode = 'help';
+    if (raw === "--help" || raw === "-h") {
+      mode = "help";
       continue;
     }
 
-    if (raw === '--serve') {
+    if (raw === "--serve") {
       explicitServe = true;
-      mode = 'serve';
+      mode = "serve";
       continue;
     }
 
-    if (raw === '--connect' || raw.startsWith('--connect=')) {
+    if (raw === "--connect" || raw.startsWith("--connect=")) {
       explicitConnect = true;
-      mode = 'connect';
-      const inline = raw.startsWith('--connect=') ? raw.slice('--connect='.length) : undefined;
+      mode = "connect";
+      const inline = raw.startsWith("--connect=") ? raw.slice("--connect=".length) : undefined;
       if (inline !== undefined) {
         if (!isValidTarget(inline)) {
-          return { ok: false, error: `Invalid --connect target "${inline}". Expected codex, claude, or all.` };
+          return {
+            ok: false,
+            error: `Invalid --connect target "${inline}". Expected codex, claude, or all.`,
+          };
         }
         target = inline;
       } else {
         const next = argv[i + 1];
-        if (next !== undefined && !next.startsWith('-')) {
+        if (next !== undefined && !next.startsWith("-")) {
           if (!isValidTarget(next)) {
-            return { ok: false, error: `Invalid --connect target "${next}". Expected codex, claude, or all.` };
+            return {
+              ok: false,
+              error: `Invalid --connect target "${next}". Expected codex, claude, or all.`,
+            };
           }
           target = next;
           i += 1;
@@ -234,73 +243,76 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
       continue;
     }
 
-    if (raw === '--allow-dev-loopback') {
+    if (raw === "--allow-dev-loopback") {
       allowDevLoopback = true;
       continue;
     }
 
-    if (raw === '--replace-conflict') {
+    if (raw === "--replace-conflict") {
       replaceConflict = true;
       continue;
     }
 
-    if (raw === '--yes' || raw === '-y') {
+    if (raw === "--yes" || raw === "-y") {
       yes = true;
       continue;
     }
 
-    const eqIdx = raw.indexOf('=');
+    const eqIdx = raw.indexOf("=");
     const flag = eqIdx === -1 ? raw : raw.slice(0, eqIdx);
     const inlineValue = eqIdx === -1 ? undefined : raw.slice(eqIdx + 1);
 
-    if (flag === '--port') {
+    if (flag === "--port") {
       const parsedOpt = readOptionValue(i, inlineValue);
       if (!parsedOpt) {
-        return { ok: false, error: 'Option --port requires a numeric port value.' };
+        return { ok: false, error: "Option --port requires a numeric port value." };
       }
       const parsedPort = Number(parsedOpt.value);
       if (!Number.isInteger(parsedPort) || parsedPort < 0 || parsedPort > 65535) {
-        return { ok: false, error: `Invalid --port "${parsedOpt.value}". Expected integer 0-65535.` };
+        return {
+          ok: false,
+          error: `Invalid --port "${parsedOpt.value}". Expected integer 0-65535.`,
+        };
       }
       port = parsedPort;
       i = parsedOpt.nextIndex;
       continue;
     }
 
-    if (flag === '--channel') {
+    if (flag === "--channel") {
       const parsedOpt = readOptionValue(i, inlineValue);
       if (!parsedOpt || !isValidChannel(parsedOpt.value)) {
-        return { ok: false, error: 'Option --channel must be one of: stable, test, dev.' };
+        return { ok: false, error: "Option --channel must be one of: stable, test, dev." };
       }
       channel = parsedOpt.value;
       i = parsedOpt.nextIndex;
       continue;
     }
 
-    if (flag === '--studio-url') {
+    if (flag === "--studio-url") {
       const parsedOpt = readOptionValue(i, inlineValue);
       if (!parsedOpt) {
-        return { ok: false, error: 'Option --studio-url requires a URL value.' };
+        return { ok: false, error: "Option --studio-url requires a URL value." };
       }
       studioUrlOverride = parsedOpt.value;
       i = parsedOpt.nextIndex;
       continue;
     }
 
-    if (flag === '--mcp-url') {
+    if (flag === "--mcp-url") {
       const parsedOpt = readOptionValue(i, inlineValue);
       if (!parsedOpt) {
-        return { ok: false, error: 'Option --mcp-url requires a URL value.' };
+        return { ok: false, error: "Option --mcp-url requires a URL value." };
       }
       mcpUrlOverride = parsedOpt.value;
       i = parsedOpt.nextIndex;
       continue;
     }
 
-    if (flag === '--server-name') {
+    if (flag === "--server-name") {
       const parsedOpt = readOptionValue(i, inlineValue);
       if (!parsedOpt) {
-        return { ok: false, error: 'Option --server-name requires a value.' };
+        return { ok: false, error: "Option --server-name requires a value." };
       }
       serverName = parsedOpt.value;
       i = parsedOpt.nextIndex;
@@ -310,16 +322,16 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
     return { ok: false, error: `Unknown argument: ${raw}` };
   }
 
-  if (mode === 'help') {
+  if (mode === "help") {
     const studioUrl = studioUrlOverride ?? DEFAULT_STUDIO_URLS[channel];
     return {
       ok: true,
       args: {
-        mode: 'help',
+        mode: "help",
         target,
         port,
         channel,
-        allowDevLoopback: allowDevLoopback && channel === 'dev',
+        allowDevLoopback: allowDevLoopback && channel === "dev",
         studioUrl,
         mcpUrl: mcpUrlOverride ?? buildDefaultMcpUrl(studioUrl),
         hasStudioUrlOverride: Boolean(studioUrlOverride),
@@ -332,10 +344,10 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
   }
 
   if (explicitServe && explicitConnect) {
-    return { ok: false, error: 'Cannot combine --serve and --connect in the same invocation.' };
+    return { ok: false, error: "Cannot combine --serve and --connect in the same invocation." };
   }
 
-  const effectiveAllowDevLoopback = allowDevLoopback && channel === 'dev';
+  const effectiveAllowDevLoopback = allowDevLoopback && channel === "dev";
   const studioUrl = studioUrlOverride ?? DEFAULT_STUDIO_URLS[channel];
   const mcpUrl = mcpUrlOverride ?? buildDefaultMcpUrl(studioUrl);
 
@@ -353,7 +365,7 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
     };
   }
 
-  const validatedName = validateTypedPlaceholderValue('identifier', serverName, scopeOpts);
+  const validatedName = validateTypedPlaceholderValue("identifier", serverName, scopeOpts);
   if (!validatedName.ok) {
     return { ok: false, error: `Invalid --server-name: ${validatedName.reason}` };
   }
@@ -378,10 +390,14 @@ export function parseConnectCliArgs(argv: readonly string[]): ConnectCliParseRes
 }
 
 function resolveHostPlatform(): HostPlatform {
-  if (process.platform === 'darwin' || process.platform === 'win32' || process.platform === 'linux') {
+  if (
+    process.platform === "darwin" ||
+    process.platform === "win32" ||
+    process.platform === "linux"
+  ) {
     return process.platform;
   }
-  return 'linux';
+  return "linux";
 }
 
 /**
@@ -389,17 +405,19 @@ function resolveHostPlatform(): HostPlatform {
  * Exposes accurate `info()` and `capabilities()` metadata while returning
  * `UNSUPPORTED` for any capability invocation.
  */
-export function createStubConnectBridge(options: {
-  channel?: HostReleaseChannel;
-  reason?: string;
-} = {}): UniversalHostBridge {
-  const channel = options.channel ?? 'stable';
+export function createStubConnectBridge(
+  options: {
+    channel?: HostReleaseChannel;
+    reason?: string;
+  } = {},
+): UniversalHostBridge {
+  const channel = options.channel ?? "stable";
   const reason =
     options.reason ??
-    'Local atoms engine (@openmotion/local-atoms) is not yet wired into this checkout.';
+    "Local atoms engine (@openmotion/local-atoms) is not yet wired into this checkout.";
 
   const infoPayload: HostRuntimeInfo = {
-    hostKind: 'connect-script',
+    hostKind: "connect-script",
     shellVersion: CONNECT_SCRIPT_VERSION,
     contractVersion: HOST_CONTRACT_VERSION,
     platform: resolveHostPlatform(),
@@ -415,10 +433,10 @@ export function createStubConnectBridge(options: {
     HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
     HOST_CAPABILITIES.ATOM_CREDENTIAL,
     HOST_CAPABILITIES.ATOM_CONFIG,
-  ].map(name => ({
+  ].map((name) => ({
     name,
     version: HOST_CAPABILITY_VERSIONS[name],
-    status: 'unavailable',
+    status: "unavailable",
     reason,
   }));
 
@@ -426,7 +444,7 @@ export function createStubConnectBridge(options: {
     info: async () => infoPayload,
     capabilities: async () => capabilityList,
     invoke: async <T = unknown>(capability: string, method: string): Promise<HostInvokeResult<T>> =>
-      hostErr('UNSUPPORTED', `${capability}.${method} is unavailable: ${reason}`),
+      hostErr("UNSUPPORTED", `${capability}.${method} is unavailable: ${reason}`),
     subscribe: () => () => {},
   };
 }
@@ -437,7 +455,7 @@ function resolveCapabilityMethod(
   preferred: string,
   fallbacks: readonly string[],
 ): string {
-  const descriptor = capabilities.find(item => item.name === capabilityName);
+  const descriptor = capabilities.find((item) => item.name === capabilityName);
   const methods = descriptor?.methods;
   if (!methods || methods.length === 0) {
     return preferred;
@@ -453,20 +471,17 @@ function resolveCapabilityMethod(
   return methods[0]!;
 }
 
-function renderTemplateCommandPreview(
-  templateId: string,
-  args: Record<string, string>,
-): string {
+function renderTemplateCommandPreview(templateId: string, args: Record<string, string>): string {
   const template = BUILTIN_TEMPLATE_MAP.get(templateId);
   if (!template) {
     return `${templateId}`;
   }
-  const renderedArgv = template.argv.map(token =>
+  const renderedArgv = template.argv.map((token) =>
     token.replace(/\{([a-zA-Z0-9_]+)\}/g, (_match, key: string) => {
       return args[key] ?? template.params[key]?.defaultValue ?? `{${key}}`;
     }),
   );
-  return [template.program, ...renderedArgv].join(' ');
+  return [template.program, ...renderedArgv].join(" ");
 }
 
 function buildNextOAuthStep(
@@ -474,7 +489,7 @@ function buildNextOAuthStep(
   serverName: string,
   studioUrl: string,
 ): string {
-  if (agentId === 'codex') {
+  if (agentId === "codex") {
     return `Run \`codex mcp login ${serverName}\` (or start Codex) to complete browser OAuth sign-in with ${studioUrl}.`;
   }
   return `Start \`claude\` and run \`/mcp\`, select "${serverName}", and complete browser OAuth sign-in with ${studioUrl}.`;
@@ -510,12 +525,14 @@ export async function runConnectFlow(options: {
   const { args, bridge, confirm } = options;
 
   const capabilities = await bridge.capabilities();
-  const detectMethod = resolveCapabilityMethod(capabilities, HOST_CAPABILITIES.ATOM_DETECT, 'detect', [
-    'scan',
-    'run',
-  ]);
-  const execMethod = resolveCapabilityMethod(capabilities, HOST_CAPABILITIES.ATOM_EXEC, 'run', [
-    'exec',
+  const detectMethod = resolveCapabilityMethod(
+    capabilities,
+    HOST_CAPABILITIES.ATOM_DETECT,
+    "detect",
+    ["scan", "run"],
+  );
+  const execMethod = resolveCapabilityMethod(capabilities, HOST_CAPABILITIES.ATOM_EXEC, "run", [
+    "exec",
   ]);
 
   out.write(`Detecting local Agent CLIs (target: ${args.target})...\n`);
@@ -539,9 +556,9 @@ export async function runConnectFlow(options: {
 
   const detectedAgents = detectResult.data.agents;
   const targetAgents: BuiltinThirdPartyProgram[] =
-    args.target === 'all' ? [...BUILTIN_THIRD_PARTY_PROGRAMS] : [args.target];
+    args.target === "all" ? [...BUILTIN_THIRD_PARTY_PROGRAMS] : [args.target];
 
-  const byId = new Map<string, DetectedAgentCli>(detectedAgents.map(a => [a.agentId, a]));
+  const byId = new Map<string, DetectedAgentCli>(detectedAgents.map((a) => [a.agentId, a]));
 
   const outcomes: ConnectAgentOutcome[] = [];
   const pendingRegistrations: Array<{
@@ -557,13 +574,13 @@ export async function runConnectFlow(options: {
       out.write(`  - ${agentId}: not installed\n`);
       outcomes.push({
         agentId,
-        status: 'not_installed',
+        status: "not_installed",
         message: `${agentId} CLI is not installed on this machine.`,
       });
       continue;
     }
 
-    const versionSuffix = detected.version ? ` (${detected.version})` : '';
+    const versionSuffix = detected.version ? ` (${detected.version})` : "";
     const conflict = isAgentConflict(detected, args.mcpUrl);
     const alreadyConnected = isAgentAlreadyConnected(detected, args.mcpUrl);
 
@@ -571,7 +588,7 @@ export async function runConnectFlow(options: {
       out.write(`  - ${agentId}${versionSuffix}: already configured for ${args.mcpUrl}\n`);
       outcomes.push({
         agentId,
-        status: 'already_connected',
+        status: "already_connected",
         message: `${agentId} is already configured for ${args.mcpUrl}.`,
         nextStep: buildNextOAuthStep(agentId, args.serverName, args.studioUrl),
       });
@@ -579,20 +596,20 @@ export async function runConnectFlow(options: {
     }
 
     if (conflict && !args.replaceConflict) {
-      const existingUrl = detected.mcpUrl ?? 'another endpoint';
+      const existingUrl = detected.mcpUrl ?? "another endpoint";
       out.write(
         `  - ${agentId}${versionSuffix}: CONFLICT — MCP server "${args.serverName}" already points to ${existingUrl}\n`,
       );
       outcomes.push({
         agentId,
-        status: 'conflict_skipped',
+        status: "conflict_skipped",
         message: `Existing MCP entry points to ${existingUrl}. Re-run with --replace-conflict to replace it.`,
       });
       continue;
     }
 
     out.write(
-      `  - ${agentId}${versionSuffix}: installed${conflict ? ' (conflict will be replaced)' : ''}\n`,
+      `  - ${agentId}${versionSuffix}: installed${conflict ? " (conflict will be replaced)" : ""}\n`,
     );
     pendingRegistrations.push({
       agentId,
@@ -602,18 +619,18 @@ export async function runConnectFlow(options: {
     });
   }
 
-  const hasUnresolvedConflict = outcomes.some(o => o.status === 'conflict_skipped');
-  const hasAlreadyConnected = outcomes.some(o => o.status === 'already_connected');
+  const hasUnresolvedConflict = outcomes.some((o) => o.status === "conflict_skipped");
+  const hasAlreadyConnected = outcomes.some((o) => o.status === "already_connected");
 
   if (pendingRegistrations.length === 0) {
     if (hasUnresolvedConflict) {
       errOut.write(
-        '\nSkipped conflicting MCP entries. Pass --replace-conflict to overwrite existing entries.\n',
+        "\nSkipped conflicting MCP entries. Pass --replace-conflict to overwrite existing entries.\n",
       );
       return { exitCode: 1, cancelled: false, detectedAgents, outcomes };
     }
     if (hasAlreadyConnected) {
-      out.write('\nAll detected target CLIs are already connected.\n');
+      out.write("\nAll detected target CLIs are already connected.\n");
       for (const outcome of outcomes) {
         if (outcome.nextStep) {
           out.write(`Next step (${outcome.agentId}): ${outcome.nextStep}\n`);
@@ -622,7 +639,7 @@ export async function runConnectFlow(options: {
       return { exitCode: 0, cancelled: false, detectedAgents, outcomes };
     }
 
-    errOut.write('\nNo matching local Agent CLIs were found.\n');
+    errOut.write("\nNo matching local Agent CLIs were found.\n");
     return { exitCode: 1, cancelled: false, detectedAgents, outcomes };
   }
 
@@ -633,40 +650,40 @@ export async function runConnectFlow(options: {
       mcpUrl: args.mcpUrl,
     });
     facts.push({
-      kind: 'exec_program',
+      kind: "exec_program",
       label: `${item.agentId} CLI`,
       value: commandPreview,
     });
     if (item.detected.configPath) {
       facts.push({
-        kind: 'modify_file',
+        kind: "modify_file",
         label: `${item.agentId} config`,
         value: item.detected.configPath,
       });
     }
   }
   facts.push({
-    kind: 'connect_url',
-    label: 'OpenMotion Cloud MCP',
+    kind: "connect_url",
+    label: "OpenMotion Cloud MCP",
     value: args.mcpUrl,
   });
 
   const confirmationRequest: HostConfirmationRequest = {
     featureId: CONNECT_FEATURE_ID,
     featureVersion: CONNECT_FEATURE_VERSION,
-    featureTitle: 'Connect Local Agent CLI to OpenMotion Cloud MCP',
+    featureTitle: "Connect Local Agent CLI to OpenMotion Cloud MCP",
     facts,
   };
 
-  out.write('\n');
+  out.write("\n");
   const approved = await confirm(confirmationRequest);
   if (!approved) {
-    out.write('Cancelled. No local changes were made.\n');
+    out.write("Cancelled. No local changes were made.\n");
     for (const item of pendingRegistrations) {
       outcomes.push({
         agentId: item.agentId,
-        status: 'cancelled',
-        message: 'Cancelled by user confirmation.',
+        status: "cancelled",
+        message: "Cancelled by user confirmation.",
       });
     }
     return { exitCode: 1, cancelled: true, detectedAgents, outcomes };
@@ -682,7 +699,7 @@ export async function runConnectFlow(options: {
         serverName: args.serverName,
         mcpUrl: args.mcpUrl,
       },
-      conflictPolicy: item.hasConflict ? 'replace' : 'abort',
+      conflictPolicy: item.hasConflict ? "replace" : "abort",
     };
 
     const execResult = await bridge.invoke<AtomExecResult>(
@@ -698,7 +715,7 @@ export async function runConnectFlow(options: {
       );
       outcomes.push({
         agentId: item.agentId,
-        status: 'failed',
+        status: "failed",
         message: `${execResult.error.code}: ${execResult.error.message}`,
       });
       continue;
@@ -706,11 +723,12 @@ export async function runConnectFlow(options: {
 
     if (execResult.data.exitCode !== 0) {
       anyFailure = true;
-      const stderrSummary = execResult.data.stderr.trim() || `exit code ${execResult.data.exitCode}`;
+      const stderrSummary =
+        execResult.data.stderr.trim() || `exit code ${execResult.data.exitCode}`;
       errOut.write(`Failed to configure ${item.agentId}: ${stderrSummary}\n`);
       outcomes.push({
         agentId: item.agentId,
-        status: 'failed',
+        status: "failed",
         message: stderrSummary,
       });
       continue;
@@ -720,15 +738,15 @@ export async function runConnectFlow(options: {
     out.write(`Connected ${item.agentId} to ${args.mcpUrl}.\n`);
     outcomes.push({
       agentId: item.agentId,
-      status: 'connected',
+      status: "connected",
       message: `Registered MCP server "${args.serverName}" -> ${args.mcpUrl}.`,
       nextStep,
     });
   }
 
-  const nextSteps = outcomes.filter(o => o.nextStep !== undefined);
+  const nextSteps = outcomes.filter((o) => o.nextStep !== undefined);
   if (nextSteps.length > 0) {
-    out.write('\nNext OAuth step:\n');
+    out.write("\nNext OAuth step:\n");
     for (const outcome of nextSteps) {
       out.write(`  - ${outcome.agentId}: ${outcome.nextStep}\n`);
     }
@@ -743,17 +761,17 @@ export async function runConnectFlow(options: {
 }
 
 function defaultWaitForShutdown(handle: ConnectScriptServerHandle): Promise<void> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     let stopping = false;
     const shutdown = () => {
       if (stopping) return;
       stopping = true;
-      process.off('SIGINT', shutdown);
-      process.off('SIGTERM', shutdown);
+      process.off("SIGINT", shutdown);
+      process.off("SIGTERM", shutdown);
       void handle.close().finally(() => resolve());
     };
-    process.once('SIGINT', shutdown);
-    process.once('SIGTERM', shutdown);
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
   });
 }
 
@@ -785,14 +803,14 @@ export async function runServeFlow(options: {
   out.write(
     [
       `OpenMotion Local Bridge listening on ${handle.baseUrl} (protocol v${CONNECT_SCRIPT_PROTOCOL_VERSION})`,
-      `Channel:       ${handle.channel}${handle.allowLocalDevLoopback ? ' (dev loopback origin allowed)' : ''}`,
+      `Channel:       ${handle.channel}${handle.allowLocalDevLoopback ? " (dev loopback origin allowed)" : ""}`,
       `Session token: ${handle.token}`,
       `Pairing URL:   ${pairingUrl}`,
-      '',
-      'Open the Pairing URL in your browser (or paste the Session token into Cloud Studio).',
-      'Press Ctrl+C to stop.',
-      '',
-    ].join('\n'),
+      "",
+      "Open the Pairing URL in your browser (or paste the Session token into Cloud Studio).",
+      "Press Ctrl+C to stop.",
+      "",
+    ].join("\n"),
   );
 
   if (options.onServerStarted) {
@@ -802,7 +820,7 @@ export async function runServeFlow(options: {
   const waiter = options.waitForShutdown ?? defaultWaitForShutdown;
   await waiter(handle);
   await handle.close();
-  out.write('OpenMotion Local Bridge stopped.\n');
+  out.write("OpenMotion Local Bridge stopped.\n");
   return 0;
 }
 
@@ -823,7 +841,7 @@ export async function runConnectCli(
   }
 
   const { args } = parsed;
-  if (args.mode === 'help') {
+  if (args.mode === "help") {
     out.write(`${formatConnectCliHelp()}\n`);
     return 0;
   }
@@ -837,12 +855,12 @@ export async function runConnectCli(
     });
 
   const confirmedFingerprints = new Set<string>();
-  const wrappedConfirm: ConfirmFn = async request => {
+  const wrappedConfirm: ConfirmFn = async (request) => {
     // Only deduplicate duplicate prompts within one-shot `connect` mode, and ONLY
     // when featureId, featureVersion, and all concrete facts match verbatim.
     // In long-lived `--serve` mode, always delegate to `confirm` so changed feature
     // versions or facts after a `signedConfig.refresh` never bypass user approval.
-    if (args.mode === 'serve') {
+    if (args.mode === "serve") {
       return confirm(request);
     }
     const fingerprint = JSON.stringify({
@@ -868,7 +886,7 @@ export async function runConnectCli(
     confirm: wrappedConfirm,
   });
 
-  if (args.mode === 'serve') {
+  if (args.mode === "serve") {
     return runServeFlow({
       args,
       bridge,

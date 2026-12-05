@@ -1,41 +1,41 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { validateExportExpectation, type ExportExpectation } from '../../shared/export-spec.ts';
+import { createHash, randomUUID } from "node:crypto";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { validateExportExpectation, type ExportExpectation } from "../../shared/export-spec.ts";
 import {
   STUDIO_MANIFESTS,
   isSha256Hex,
   isUuid,
   projectPath,
   validateStableRequestId,
-} from '../../shared/project-validation.ts';
-import type { CloudTrackingHandle } from '../cloud-tracking.ts';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError, revisionConflict } from '../contracts/errors.ts';
-import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
-import type { JobState } from '../contracts/jobs.ts';
-import type { StoragePort } from '../contracts/storage.ts';
-import { freezeProjectSnapshot } from './project-snapshot.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { jobs } from '../db/schema/jobs.ts';
-import { projectFiles, projectVersionFiles, projectVersions } from '../db/schema/project-files.ts';
-import { projects } from '../db/schema/projects.ts';
-import type { QueueService } from '../infra/queues.ts';
-import { cancelChannel, jobChannel, projectChannel, type RedisEventBus } from '../infra/redis.ts';
-import { assertTenantScopedKey } from '../infra/storage.ts';
-import { assertAgentProjectAccess, loadProjectOrThrow } from './project-files-service.ts';
+} from "../../shared/project-validation.ts";
+import type { CloudTrackingHandle } from "../cloud-tracking.ts";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError, revisionConflict } from "../contracts/errors.ts";
+import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from "../contracts/events.ts";
+import type { JobState } from "../contracts/jobs.ts";
+import type { StoragePort } from "../contracts/storage.ts";
+import { freezeProjectSnapshot } from "./project-snapshot.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { jobs } from "../db/schema/jobs.ts";
+import { projectFiles, projectVersionFiles, projectVersions } from "../db/schema/project-files.ts";
+import { projects } from "../db/schema/projects.ts";
+import type { QueueService } from "../infra/queues.ts";
+import { cancelChannel, jobChannel, projectChannel, type RedisEventBus } from "../infra/redis.ts";
+import { assertTenantScopedKey } from "../infra/storage.ts";
+import { assertAgentProjectAccess, loadProjectOrThrow } from "./project-files-service.ts";
 
-export type ExportFormat = 'mp4' | 'mov' | 'webm' | 'gif';
-const EXPORT_FORMATS: ReadonlySet<string> = new Set(['mp4', 'mov', 'webm', 'gif']);
-const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set(['completed', 'failed', 'cancelled']);
+export type ExportFormat = "mp4" | "mov" | "webm" | "gif";
+const EXPORT_FORMATS: ReadonlySet<string> = new Set(["mp4", "mov", "webm", "gif"]);
+const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set(["completed", "failed", "cancelled"]);
 const DEFAULT_EXPORT_PRESIGN_TTL_SEC = 300;
 const EXPORT_DEADLINE_MS = 30 * 60_000;
 
 export interface ExportServiceDeps {
   readonly db: Database;
   readonly storage: StoragePort;
-  readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport'>;
-  readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'>;
+  readonly queues: Pick<QueueService, "enqueueRenderExport" | "renderExport">;
+  readonly eventBus: Pick<RedisEventBus, "publish" | "subscribe">;
   readonly presignGetTtlSec?: number;
   readonly cloudTracking?: CloudTrackingHandle;
 }
@@ -52,7 +52,7 @@ export interface StartExportOptions {
   settings?: Record<string, unknown>;
   expected?: ExportExpectation;
   workId?: string;
-  exportRoute?: 'mcp' | 'studio';
+  exportRoute?: "mcp" | "studio";
 }
 
 export interface ExportJobRecord {
@@ -106,50 +106,59 @@ export interface ExportFileMetadata {
 
 export function mimeTypeForExportFormat(format: string): string {
   switch (format) {
-    case 'mov':
-      return 'video/quicktime';
-    case 'webm':
-      return 'video/webm';
-    case 'gif':
-      return 'image/gif';
+    case "mov":
+      return "video/quicktime";
+    case "webm":
+      return "video/webm";
+    case "gif":
+      return "image/gif";
     default:
-      return 'video/mp4';
+      return "video/mp4";
   }
 }
 
-export function sanitizeExportFilename(raw: string | undefined, projectTitle: string, format: ExportFormat): string {
-  const baseSource = (raw?.trim() || projectTitle.trim() || 'export')
-    .replace(/\.[^./\\]+$/, '')
-    .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/\.{2,}/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '')
+export function sanitizeExportFilename(
+  raw: string | undefined,
+  projectTitle: string,
+  format: ExportFormat,
+): string {
+  const baseSource = (raw?.trim() || projectTitle.trim() || "export")
+    .replace(/\.[^./\\]+$/, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/\.{2,}/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "")
     .slice(0, 120);
-  const stem = baseSource || 'export';
+  const stem = baseSource || "export";
   return `${stem}.${format}`;
 }
 
 function isPgUniqueViolation(error: unknown): { isUnique: boolean; constraint?: string } {
-  if (!error || typeof error !== 'object') return { isUnique: false };
-  const err = error as { code?: string; constraint?: string; cause?: { code?: string; constraint?: string } };
+  if (!error || typeof error !== "object") return { isUnique: false };
+  const err = error as {
+    code?: string;
+    constraint?: string;
+    cause?: { code?: string; constraint?: string };
+  };
   const code = err.code ?? err.cause?.code;
-  if (code !== '23505') return { isUnique: false };
+  if (code !== "23505") return { isUnique: false };
   return { isUnique: true, constraint: err.constraint ?? err.cause?.constraint };
 }
 
 function toExportJobRecord(row: typeof jobs.$inferSelect): ExportJobRecord {
   const input = (row.inputPayload ?? {}) as Record<string, unknown>;
   const result = (row.resultJson ?? {}) as Record<string, unknown>;
-  const formatCandidate = typeof input.format === 'string' && EXPORT_FORMATS.has(input.format)
-    ? (input.format as ExportFormat)
-    : 'mp4';
+  const formatCandidate =
+    typeof input.format === "string" && EXPORT_FORMATS.has(input.format)
+      ? (input.format as ExportFormat)
+      : "mp4";
   const outputName =
-    (typeof result.outputName === 'string' && result.outputName) ||
-    (typeof input.outputName === 'string' && input.outputName) ||
+    (typeof result.outputName === "string" && result.outputName) ||
+    (typeof input.outputName === "string" && input.outputName) ||
     `export.${formatCandidate}`;
   const compositionPath =
-    (typeof input.compositionPath === 'string' && input.compositionPath) || 'index.html';
-  const s3Key = typeof result.s3Key === 'string' ? result.s3Key : undefined;
-  const logS3Key = typeof result.logS3Key === 'string' ? result.logS3Key : undefined;
+    (typeof input.compositionPath === "string" && input.compositionPath) || "index.html";
+  const s3Key = typeof result.s3Key === "string" ? result.s3Key : undefined;
+  const logS3Key = typeof result.logS3Key === "string" ? result.logS3Key : undefined;
 
   return {
     id: row.id,
@@ -166,14 +175,14 @@ function toExportJobRecord(row: typeof jobs.$inferSelect): ExportJobRecord {
     outputName,
     format: formatCandidate,
     compositionPath,
-    ...(typeof result.bytes === 'number' ? { sizeBytes: result.bytes } : {}),
-    ...(typeof result.sha256 === 'string' ? { sha256: result.sha256 } : {}),
-    ...(typeof result.mimeType === 'string' ? { mimeType: result.mimeType } : {}),
+    ...(typeof result.bytes === "number" ? { sizeBytes: result.bytes } : {}),
+    ...(typeof result.sha256 === "string" ? { sha256: result.sha256 } : {}),
+    ...(typeof result.mimeType === "string" ? { mimeType: result.mimeType } : {}),
     ...(s3Key !== undefined ? { s3Key } : {}),
     ...(logS3Key !== undefined ? { logS3Key } : {}),
-    ...(typeof result.durationMs === 'number' ? { durationMs: result.durationMs } : {}),
-    ...(typeof result.audioLoweredDb === 'number' ? { audioLoweredDb: result.audioLoweredDb } : {}),
-    ...(result.verification && typeof result.verification === 'object'
+    ...(typeof result.durationMs === "number" ? { durationMs: result.durationMs } : {}),
+    ...(typeof result.audioLoweredDb === "number" ? { audioLoweredDb: result.audioLoweredDb } : {}),
+    ...(result.verification && typeof result.verification === "object"
       ? { verification: result.verification as Record<string, unknown> }
       : {}),
     errorCode: row.errorCode ?? null,
@@ -188,8 +197,8 @@ function toExportJobRecord(row: typeof jobs.$inferSelect): ExportJobRecord {
 export class ExportService {
   private readonly db: Database;
   private readonly storage: StoragePort;
-  private readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport'>;
-  private readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'>;
+  private readonly queues: Pick<QueueService, "enqueueRenderExport" | "renderExport">;
+  private readonly eventBus: Pick<RedisEventBus, "publish" | "subscribe">;
   private readonly presignGetTtlSec: number;
   private readonly cloudTracking?: CloudTrackingHandle;
 
@@ -215,33 +224,41 @@ export class ExportService {
     opts: StartExportOptions = {},
   ): Promise<StartExportResult> {
     if (!isUuid(projectId)) {
-      throw new CloudError('PROJECT_NOT_FOUND', 'projectId must be a valid UUID', { status: 404 });
+      throw new CloudError("PROJECT_NOT_FOUND", "projectId must be a valid UUID", { status: 404 });
     }
     if (opts.expectedRevision !== undefined && !isSha256Hex(opts.expectedRevision)) {
-      throw new CloudError('INVALID_ARGUMENT', 'expectedRevision must be a 64-character sha256 hex digest', {
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "expectedRevision must be a 64-character sha256 hex digest",
+        {
+          status: 400,
+        },
+      );
+    }
+    if (opts.expectedVersionId !== undefined && !isUuid(opts.expectedVersionId)) {
+      throw new CloudError("INVALID_ARGUMENT", "expectedVersionId must be a valid UUID", {
         status: 400,
       });
     }
-    if (opts.expectedVersionId !== undefined && !isUuid(opts.expectedVersionId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'expectedVersionId must be a valid UUID', { status: 400 });
-    }
     if (opts.workId !== undefined && !isUuid(opts.workId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'workId must be a valid UUID', { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", "workId must be a valid UUID", { status: 400 });
     }
 
-    const format: ExportFormat = opts.format ?? 'mp4';
+    const format: ExportFormat = opts.format ?? "mp4";
     if (!EXPORT_FORMATS.has(format)) {
-      throw new CloudError('INVALID_ARGUMENT', `Unsupported export format: ${String(format)}`, { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", `Unsupported export format: ${String(format)}`, {
+        status: 400,
+      });
     }
 
-    let compositionPath = 'index.html';
-    if (opts.compositionPath !== undefined && opts.compositionPath.trim() !== '') {
+    let compositionPath = "index.html";
+    if (opts.compositionPath !== undefined && opts.compositionPath.trim() !== "") {
       try {
         compositionPath = projectPath(opts.compositionPath.trim());
       } catch (error) {
         throw new CloudError(
-          'INVALID_PATH',
-          error instanceof Error ? error.message : 'Invalid compositionPath',
+          "INVALID_PATH",
+          error instanceof Error ? error.message : "Invalid compositionPath",
           { status: 400 },
         );
       }
@@ -253,20 +270,19 @@ export class ExportService {
         validatedExpected = validateExportExpectation(opts.expected);
       } catch (error) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
-          error instanceof Error ? error.message : 'Invalid export expectation',
+          "INVALID_ARGUMENT",
+          error instanceof Error ? error.message : "Invalid export expectation",
           { status: 400 },
         );
       }
     }
 
-    const requestId = opts.requestId !== undefined ? validateStableRequestId(opts.requestId) : undefined;
+    const requestId =
+      opts.requestId !== undefined ? validateStableRequestId(opts.requestId) : undefined;
     const idempotencyKey =
-      opts.idempotencyKey !== undefined
-        ? validateStableRequestId(opts.idempotencyKey)
-        : requestId;
+      opts.idempotencyKey !== undefined ? validateStableRequestId(opts.idempotencyKey) : requestId;
 
-    const requestHash = createHash('sha256')
+    const requestHash = createHash("sha256")
       .update(
         JSON.stringify({
           projectId,
@@ -279,7 +295,7 @@ export class ExportService {
           expected: validatedExpected ?? null,
         }),
       )
-      .digest('hex');
+      .digest("hex");
 
     let txOutcome: {
       replayed: boolean;
@@ -295,18 +311,24 @@ export class ExportService {
           .select()
           .from(projects)
           .where(and(eq(projects.id, projectId), eq(projects.workspaceId, ctx.workspaceId)))
-          .for('update')
+          .for("update")
           .limit(1);
 
         if (lockedProjects.length === 0) {
-          throw new CloudError('PROJECT_NOT_FOUND', 'Project not found in this workspace', { status: 404 });
+          throw new CloudError("PROJECT_NOT_FOUND", "Project not found in this workspace", {
+            status: 404,
+          });
         }
         const project = lockedProjects[0];
         await assertAgentProjectAccess(tx, ctx, project);
         if (project.trashed || project.trashedAt !== null) {
-          throw new CloudError('PROJECT_TRASHED', 'Restore this project from trash before exporting', {
-            status: 400,
-          });
+          throw new CloudError(
+            "PROJECT_TRASHED",
+            "Restore this project from trash before exporting",
+            {
+              status: 400,
+            },
+          );
         }
 
         // Idempotent replay check before enforcing revision conflict or creating new snapshot.
@@ -317,7 +339,7 @@ export class ExportService {
             .where(
               and(
                 eq(jobs.workspaceId, ctx.workspaceId),
-                eq(jobs.kind, 'export_render'),
+                eq(jobs.kind, "export_render"),
                 eq(jobs.idempotencyKey, idempotencyKey),
               ),
             )
@@ -326,19 +348,19 @@ export class ExportService {
             const existing = existingIdem[0];
             if (existing.requestHash && existing.requestHash !== requestHash) {
               throw new CloudError(
-                'REQUEST_ID_CONFLICT',
-                'Export requestId / idempotencyKey was already used with different export options',
+                "REQUEST_ID_CONFLICT",
+                "Export requestId / idempotencyKey was already used with different export options",
                 { status: 409, applied: false },
               );
             }
             const existingOutput =
-              typeof existing.inputPayload?.outputName === 'string'
+              typeof existing.inputPayload?.outputName === "string"
                 ? existing.inputPayload.outputName
                 : sanitizeExportFilename(opts.outputName, project.title, format);
             return {
               replayed: true,
               row: existing,
-              snapshotVersionId: existing.versionId ?? project.currentVersionId ?? '',
+              snapshotVersionId: existing.versionId ?? project.currentVersionId ?? "",
               includedStudioManifests: [],
               outputName: existingOutput,
             };
@@ -353,8 +375,8 @@ export class ExportService {
         }
         if (opts.expectedVersionId && project.currentVersionId !== opts.expectedVersionId) {
           throw new CloudError(
-            'VERSION_CONFLICT',
-            'Project version changed; reload the latest versionId before exporting.',
+            "VERSION_CONFLICT",
+            "Project version changed; reload the latest versionId before exporting.",
             {
               status: 409,
               applied: false,
@@ -370,11 +392,16 @@ export class ExportService {
         const liveFiles = await tx
           .select()
           .from(projectFiles)
-          .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, projectId)));
+          .where(
+            and(
+              eq(projectFiles.workspaceId, ctx.workspaceId),
+              eq(projectFiles.projectId, projectId),
+            ),
+          );
 
         if (!liveFiles.some((file) => file.path === compositionPath)) {
           throw new CloudError(
-            'INVALID_PATH',
+            "INVALID_PATH",
             `Composition entry "${compositionPath}" does not exist in this project`,
             { status: 400 },
           );
@@ -417,7 +444,9 @@ export class ExportService {
           } else if (verFileRows.length !== liveFiles.length) {
             needsNewSnapshot = true;
           } else {
-            const byPath = new Map(verFileRows.map((row) => [row.path, `${row.blobScope}:${row.sha256}`]));
+            const byPath = new Map(
+              verFileRows.map((row) => [row.path, `${row.blobScope}:${row.sha256}`]),
+            );
             for (const file of liveFiles) {
               if (byPath.get(file.path) !== `${file.blobScope}:${file.sha256}`) {
                 needsNewSnapshot = true;
@@ -428,7 +457,12 @@ export class ExportService {
         }
 
         if (needsNewSnapshot || !snapshotVersionId) {
-          snapshotVersionId = await freezeProjectSnapshot(tx, project, liveFiles, 'Frozen export snapshot');
+          snapshotVersionId = await freezeProjectSnapshot(
+            tx,
+            project,
+            liveFiles,
+            "Frozen export snapshot",
+          );
         }
 
         const outputName = sanitizeExportFilename(opts.outputName, project.title, format);
@@ -436,7 +470,8 @@ export class ExportService {
         const now = new Date();
         const deadlineAt = new Date(now.getTime() + EXPORT_DEADLINE_MS);
         const actorUserId = ctx.appUserId ?? ctx.userId;
-        const exportRoute: 'mcp' | 'studio' = opts.exportRoute ?? (ctx.entry === 'mcp' ? 'mcp' : 'studio');
+        const exportRoute: "mcp" | "studio" =
+          opts.exportRoute ?? (ctx.entry === "mcp" ? "mcp" : "studio");
 
         const inserted = await tx
           .insert(jobs)
@@ -445,9 +480,9 @@ export class ExportService {
               id: jobId,
               workspaceId: ctx.workspaceId,
               projectId,
-              kind: 'export_render',
-              state: 'queued',
-              stage: 'queued',
+              kind: "export_render",
+              state: "queued",
+              stage: "queued",
               progress: 0,
               versionId: snapshotVersionId,
               revision: project.revision,
@@ -484,21 +519,21 @@ export class ExportService {
     } catch (error) {
       const unique = isPgUniqueViolation(error);
       if (unique.isUnique) {
-        if (unique.constraint === 'uq_jobs_active_export_per_project') {
+        if (unique.constraint === "uq_jobs_active_export_per_project") {
           throw new CloudError(
-            'EXPORT_BUSY',
-            'An export render is already active for this project; wait for completion or cancel it first.',
+            "EXPORT_BUSY",
+            "An export render is already active for this project; wait for completion or cancel it first.",
             { status: 409, applied: false },
           );
         }
-        if (unique.constraint === 'uq_jobs_workspace_idempotency' && idempotencyKey) {
+        if (unique.constraint === "uq_jobs_workspace_idempotency" && idempotencyKey) {
           const existingRows = await this.db
             .select()
             .from(jobs)
             .where(
               and(
                 eq(jobs.workspaceId, ctx.workspaceId),
-                eq(jobs.kind, 'export_render'),
+                eq(jobs.kind, "export_render"),
                 eq(jobs.idempotencyKey, idempotencyKey),
               ),
             )
@@ -507,15 +542,15 @@ export class ExportService {
             const existing = existingRows[0];
             if (existing.requestHash && existing.requestHash !== requestHash) {
               throw new CloudError(
-                'REQUEST_ID_CONFLICT',
-                'Export requestId / idempotencyKey was already used with different export options',
+                "REQUEST_ID_CONFLICT",
+                "Export requestId / idempotencyKey was already used with different export options",
                 { status: 409, applied: false },
               );
             }
             return {
               job: toExportJobRecord(existing),
               replayed: true,
-              snapshotVersionId: existing.versionId ?? '',
+              snapshotVersionId: existing.versionId ?? "",
               includedStudioManifests: [],
             };
           }
@@ -526,35 +561,38 @@ export class ExportService {
 
     if (!txOutcome.replayed) {
       const actorUserId = ctx.appUserId ?? ctx.userId;
-      const exportRoute: 'mcp' | 'studio' = opts.exportRoute ?? (ctx.entry === 'mcp' ? 'mcp' : 'studio');
+      const exportRoute: "mcp" | "studio" =
+        opts.exportRoute ?? (ctx.entry === "mcp" ? "mcp" : "studio");
       try {
-        const enqueue = () => this.queues.enqueueRenderExport(
-          'export_render',
-          {
-            jobId: txOutcome.row.id,
-            workspaceId: ctx.workspaceId,
-            projectId,
-            versionId: txOutcome.snapshotVersionId,
-            revision: txOutcome.row.revision!,
-            compositionPath,
-            outputName: txOutcome.outputName,
-            format,
-            phase1: opts.phase1 ?? true,
-            userId: actorUserId,
-            ...(opts.workId ? { workId: opts.workId } : {}),
-            exportRoute,
-            ...(opts.settings ? { settings: opts.settings } : {}),
-            ...(validatedExpected ? { expected: validatedExpected } : {}),
-          },
-          { attempts: 1 },
-        );
+        const enqueue = () =>
+          this.queues.enqueueRenderExport(
+            "export_render",
+            {
+              jobId: txOutcome.row.id,
+              workspaceId: ctx.workspaceId,
+              projectId,
+              versionId: txOutcome.snapshotVersionId,
+              revision: txOutcome.row.revision!,
+              compositionPath,
+              outputName: txOutcome.outputName,
+              format,
+              phase1: opts.phase1 ?? true,
+              userId: actorUserId,
+              ...(opts.workId ? { workId: opts.workId } : {}),
+              exportRoute,
+              ...(opts.settings ? { settings: opts.settings } : {}),
+              ...(validatedExpected ? { expected: validatedExpected } : {}),
+            },
+            { attempts: 1 },
+          );
         try {
           await enqueue();
         } catch (error) {
           // BullMQ deduplicates exports by the persisted job ID, including when
           // Redis received the first request but the acknowledgment was lost.
           const code = (error as NodeJS.ErrnoException | undefined)?.code;
-          if (!code || !['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE'].includes(code)) throw error;
+          if (!code || !["ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE"].includes(code))
+            throw error;
           await enqueue();
         }
       } catch (error) {
@@ -563,48 +601,56 @@ export class ExportService {
           .update(jobs)
           .set(
             asUpdate(jobs, {
-              state: 'failed',
-              stage: 'failed',
-              failureStage: 'enqueue',
-              errorCode: 'QUEUE_ENQUEUE_FAILED',
-              errorMessage: error instanceof Error ? error.message : 'Failed to enqueue render job',
+              state: "failed",
+              stage: "failed",
+              failureStage: "enqueue",
+              errorCode: "QUEUE_ENQUEUE_FAILED",
+              errorMessage: error instanceof Error ? error.message : "Failed to enqueue render job",
               terminalAt: new Date(),
               updatedAt: new Date(),
             }),
           )
-          .where(and(eq(jobs.id, txOutcome.row.id), eq(jobs.workspaceId, ctx.workspaceId), eq(jobs.state, 'queued')));
+          .where(
+            and(
+              eq(jobs.id, txOutcome.row.id),
+              eq(jobs.workspaceId, ctx.workspaceId),
+              eq(jobs.state, "queued"),
+            ),
+          );
         throw error;
       }
 
       this.cloudTracking?.trackTaskAccepted({
         taskId: txOutcome.row.id,
-        taskType: 'export',
+        taskType: "export",
         projectId,
         acceptedAt: txOutcome.row.createdAt,
-        deadlineAt: txOutcome.row.deadlineAt ?? new Date(txOutcome.row.createdAt.getTime() + EXPORT_DEADLINE_MS),
+        deadlineAt:
+          txOutcome.row.deadlineAt ??
+          new Date(txOutcome.row.createdAt.getTime() + EXPORT_DEADLINE_MS),
         operationId: requestId,
         userId: actorUserId,
-        entrypoint: exportRoute === 'mcp' ? 'mcp' : 'worker',
+        entrypoint: exportRoute === "mcp" ? "mcp" : "worker",
       });
 
       const progressEvent: JobProgressEvent = {
         jobId: txOutcome.row.id,
         workspaceId: ctx.workspaceId,
         projectId,
-        kind: 'export_render',
-        state: 'queued',
-        stage: 'queued',
+        kind: "export_render",
+        state: "queued",
+        stage: "queued",
         progress: 0,
         ts: Date.now(),
       };
       const projectEvent: ProjectEvent = {
-        type: 'render-updated',
+        type: "render-updated",
         workspaceId: ctx.workspaceId,
         projectId,
         jobId: txOutcome.row.id,
-        state: 'queued',
+        state: "queued",
         progress: 0,
-        stage: 'queued',
+        stage: "queued",
         ts: Date.now(),
       };
       await Promise.allSettled([
@@ -624,7 +670,7 @@ export class ExportService {
   /** Fetch a single export job scoped strictly to `ctx.workspaceId`. */
   async getExport(ctx: AuthContext, jobId: string): Promise<ExportJobRecord> {
     if (!isUuid(jobId)) {
-      throw new CloudError('EXPORT_NOT_FOUND', 'Export job not found', { status: 404 });
+      throw new CloudError("EXPORT_NOT_FOUND", "Export job not found", { status: 404 });
     }
     const rows = await this.db
       .select()
@@ -633,16 +679,16 @@ export class ExportService {
         and(
           eq(jobs.id, jobId),
           eq(jobs.workspaceId, ctx.workspaceId),
-          eq(jobs.kind, 'export_render'),
+          eq(jobs.kind, "export_render"),
           isNull(jobs.deletedAt),
         ),
       )
       .limit(1);
 
     if (rows.length === 0) {
-      throw new CloudError('EXPORT_NOT_FOUND', 'Export job not found', { status: 404 });
+      throw new CloudError("EXPORT_NOT_FOUND", "Export job not found", { status: 404 });
     }
-    if (rows[0].projectId && ctx.authMethod === 'oauth_bearer') {
+    if (rows[0].projectId && ctx.authMethod === "oauth_bearer") {
       await loadProjectOrThrow(this.db, ctx.workspaceId, rows[0].projectId, {
         allowTrashed: true,
         auth: ctx,
@@ -658,9 +704,9 @@ export class ExportService {
     options: { limit?: number } = {},
   ): Promise<ExportJobRecord[]> {
     if (!isUuid(projectId)) {
-      throw new CloudError('PROJECT_NOT_FOUND', 'Project not found', { status: 404 });
+      throw new CloudError("PROJECT_NOT_FOUND", "Project not found", { status: 404 });
     }
-    if (ctx.authMethod === 'oauth_bearer') {
+    if (ctx.authMethod === "oauth_bearer") {
       await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
         allowTrashed: true,
         auth: ctx,
@@ -674,7 +720,7 @@ export class ExportService {
         and(
           eq(jobs.workspaceId, ctx.workspaceId),
           eq(jobs.projectId, projectId),
-          eq(jobs.kind, 'export_render'),
+          eq(jobs.kind, "export_render"),
           isNull(jobs.deletedAt),
         ),
       )
@@ -692,7 +738,7 @@ export class ExportService {
    */
   async cancelExport(ctx: AuthContext, jobId: string): Promise<ExportJobRecord> {
     if (!isUuid(jobId)) {
-      throw new CloudError('EXPORT_NOT_FOUND', 'Export job not found', { status: 404 });
+      throw new CloudError("EXPORT_NOT_FOUND", "Export job not found", { status: 404 });
     }
 
     const outcome = await this.db.transaction(async (tx) => {
@@ -703,18 +749,18 @@ export class ExportService {
           and(
             eq(jobs.id, jobId),
             eq(jobs.workspaceId, ctx.workspaceId),
-            eq(jobs.kind, 'export_render'),
+            eq(jobs.kind, "export_render"),
             isNull(jobs.deletedAt),
           ),
         )
-        .for('update')
+        .for("update")
         .limit(1);
 
       if (existing.length === 0) {
-        throw new CloudError('EXPORT_NOT_FOUND', 'Export job not found', { status: 404 });
+        throw new CloudError("EXPORT_NOT_FOUND", "Export job not found", { status: 404 });
       }
       const current = existing[0];
-      if (current.projectId && ctx.authMethod === 'oauth_bearer') {
+      if (current.projectId && ctx.authMethod === "oauth_bearer") {
         await loadProjectOrThrow(tx, ctx.workspaceId, current.projectId, {
           allowTrashed: true,
           auth: ctx,
@@ -725,13 +771,13 @@ export class ExportService {
       }
 
       const now = new Date();
-      if (current.state === 'queued') {
+      if (current.state === "queued") {
         const updated = await tx
           .update(jobs)
           .set(
             asUpdate(jobs, {
-              state: 'cancelled',
-              stage: 'cancelled',
+              state: "cancelled",
+              stage: "cancelled",
               terminalAt: now,
               updatedAt: now,
             }),
@@ -745,8 +791,8 @@ export class ExportService {
         .update(jobs)
         .set(
           asUpdate(jobs, {
-            state: 'cancelling',
-            stage: 'cancelling',
+            state: "cancelling",
+            stage: "cancelling",
             updatedAt: now,
           }),
         )
@@ -772,7 +818,7 @@ export class ExportService {
         jobId,
         workspaceId: ctx.workspaceId,
         projectId: outcome.row.projectId,
-        kind: 'export_render',
+        kind: "export_render",
         state: outcome.row.state,
         stage: outcome.row.stage ?? outcome.row.state,
         progress: Number(outcome.row.progress ?? 0),
@@ -784,7 +830,7 @@ export class ExportService {
       ];
       if (outcome.row.projectId) {
         const projectEvent: ProjectEvent = {
-          type: 'render-updated',
+          type: "render-updated",
           workspaceId: ctx.workspaceId,
           projectId: outcome.row.projectId,
           jobId,
@@ -793,7 +839,12 @@ export class ExportService {
           stage: outcome.row.stage ?? outcome.row.state,
           ts: Date.now(),
         };
-        publications.push(this.eventBus.publish(projectChannel(ctx.workspaceId, outcome.row.projectId), projectEvent));
+        publications.push(
+          this.eventBus.publish(
+            projectChannel(ctx.workspaceId, outcome.row.projectId),
+            projectEvent,
+          ),
+        );
       }
       await Promise.allSettled(publications);
     }
@@ -802,13 +853,18 @@ export class ExportService {
   }
 
   /** Soft-delete a terminal export job from the project render list. */
-  async deleteExport(ctx: AuthContext, jobId: string): Promise<{ jobId: string; deleted: boolean }> {
+  async deleteExport(
+    ctx: AuthContext,
+    jobId: string,
+  ): Promise<{ jobId: string; deleted: boolean }> {
     if (!isUuid(jobId)) {
-      throw new CloudError('EXPORT_NOT_FOUND', 'Export job not found', { status: 404 });
+      throw new CloudError("EXPORT_NOT_FOUND", "Export job not found", { status: 404 });
     }
     const existing = await this.getExport(ctx, jobId);
     if (!TERMINAL_JOB_STATES.has(existing.state)) {
-      throw new CloudError('EXPORT_BUSY', 'Cancel an active export before deleting it', { status: 409 });
+      throw new CloudError("EXPORT_BUSY", "Cancel an active export before deleting it", {
+        status: 409,
+      });
     }
     await this.db
       .update(jobs)
@@ -823,8 +879,10 @@ export class ExportService {
    */
   async getExportFileMetadata(ctx: AuthContext, jobId: string): Promise<ExportFileMetadata> {
     const job = await this.getExport(ctx, jobId);
-    if (job.state !== 'completed' || !job.s3Key || !job.sizeBytes || !job.sha256) {
-      throw new CloudError('EXPORT_NOT_FOUND', 'Export output artifact is not available yet', { status: 404 });
+    if (job.state !== "completed" || !job.s3Key || !job.sizeBytes || !job.sha256) {
+      throw new CloudError("EXPORT_NOT_FOUND", "Export output artifact is not available yet", {
+        status: 404,
+      });
     }
     assertTenantScopedKey(ctx.workspaceId, job.s3Key);
     return {
@@ -846,9 +904,9 @@ export class ExportService {
     filename: string,
   ): Promise<ExportFileMetadata> {
     if (!isUuid(projectId)) {
-      throw new CloudError('PROJECT_NOT_FOUND', 'Project not found', { status: 404 });
+      throw new CloudError("PROJECT_NOT_FOUND", "Project not found", { status: 404 });
     }
-    if (ctx.authMethod === 'oauth_bearer') {
+    if (ctx.authMethod === "oauth_bearer") {
       await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
         allowTrashed: true,
         auth: ctx,
@@ -861,8 +919,8 @@ export class ExportService {
         and(
           eq(jobs.workspaceId, ctx.workspaceId),
           eq(jobs.projectId, projectId),
-          eq(jobs.kind, 'export_render'),
-          eq(jobs.state, 'completed'),
+          eq(jobs.kind, "export_render"),
+          eq(jobs.state, "completed"),
           isNull(jobs.deletedAt),
           sql`COALESCE(${jobs.resultJson}->>'outputName', ${jobs.inputPayload}->>'outputName') = ${filename}`,
         ),
@@ -871,7 +929,7 @@ export class ExportService {
       .limit(1);
 
     if (rows.length === 0) {
-      throw new CloudError('EXPORT_NOT_FOUND', 'Export file not found', { status: 404 });
+      throw new CloudError("EXPORT_NOT_FOUND", "Export file not found", { status: 404 });
     }
     return this.getExportFileMetadata(ctx, rows[0].id);
   }
@@ -881,7 +939,7 @@ export class ExportService {
     ctx: AuthContext,
     jobId: string,
     options: {
-      disposition?: 'attachment' | 'inline';
+      disposition?: "attachment" | "inline";
       frame?: boolean;
       bypassCacheWindow?: boolean;
       expiresInSec?: number;
@@ -889,16 +947,18 @@ export class ExportService {
   ): Promise<{ url: string; metadata: ExportFileMetadata; expiresInSec: number }> {
     const metadata = await this.getExportFileMetadata(ctx, jobId);
     const expiresInSec = options.expiresInSec ?? this.presignGetTtlSec;
-    const mode = options.disposition ?? 'attachment';
+    const mode = options.disposition ?? "attachment";
     // Only allow CORS video frame extraction (`inline` bare disposition) when the caller explicitly
     // requests inline viewing; never let `frame: true` silently override an `attachment` download.
-    const isVideoFrame = Boolean(options.frame && mode === 'inline' && metadata.mimeType.startsWith('video/'));
-    const cleanFilename = metadata.filename.replace(/["\\\r\n]/g, '_') || 'export.mp4';
+    const isVideoFrame = Boolean(
+      options.frame && mode === "inline" && metadata.mimeType.startsWith("video/"),
+    );
+    const cleanFilename = metadata.filename.replace(/["\\\r\n]/g, "_") || "export.mp4";
     const bypassCacheWindow = isVideoFrame && Boolean(options.bypassCacheWindow);
     const url = await this.storage.presignGet(metadata.s3Key, {
       expiresInSec,
       responseContentType: metadata.mimeType,
-      responseContentDisposition: isVideoFrame ? 'inline' : `${mode}; filename="${cleanFilename}"`,
+      responseContentDisposition: isVideoFrame ? "inline" : `${mode}; filename="${cleanFilename}"`,
       ...(bypassCacheWindow ? { cacheWindowSec: 0 } : {}),
     });
     return { url, metadata, expiresInSec };
@@ -910,7 +970,7 @@ export class ExportService {
     listener: (event: JobProgressEvent) => void,
   ): Promise<() => Promise<void>> {
     return this.eventBus.subscribe(jobChannel(jobId), (payload) => {
-      if (payload && typeof payload === 'object') {
+      if (payload && typeof payload === "object") {
         listener(payload as JobProgressEvent);
       }
     });

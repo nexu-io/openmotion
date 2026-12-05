@@ -1,16 +1,16 @@
-import { randomUUID } from 'node:crypto';
-import { crc32 } from 'node:zlib';
-import { and, eq, lt } from 'drizzle-orm';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { HeadObjectResult, StoragePort } from '../contracts/storage.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { idempotencyReceipts } from '../db/schema/jobs.ts';
-import { projects } from '../db/schema/projects.ts';
-import { archiveKey, archiveMetaKey, assertTenantScopedKey } from '../infra/storage.ts';
-import { PROJECT_ARCHIVE_LIMITS } from '../../shared/project-archive.ts';
-import { firstFoldedDuplicate, unsafePortableSegment } from '../../shared/project-name.ts';
+import { randomUUID } from "node:crypto";
+import { crc32 } from "node:zlib";
+import { and, eq, lt } from "drizzle-orm";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { HeadObjectResult, StoragePort } from "../contracts/storage.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { idempotencyReceipts } from "../db/schema/jobs.ts";
+import { projects } from "../db/schema/projects.ts";
+import { archiveKey, archiveMetaKey, assertTenantScopedKey } from "../infra/storage.ts";
+import { PROJECT_ARCHIVE_LIMITS } from "../../shared/project-archive.ts";
+import { firstFoldedDuplicate, unsafePortableSegment } from "../../shared/project-name.ts";
 import {
   assertWritableProjectPath,
   computeProjectRevision,
@@ -18,11 +18,11 @@ import {
   projectPath,
   validateProjectTitle,
   validateStableRequestId,
-} from '../../shared/project-validation.ts';
-import { readProjectZip } from '../../shared/project-zip.ts';
-import { buildContentDisposition, getMimeType, sha256Hex } from '../studio/etag.ts';
-import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
-import { InMemoryVirtualProject, type VirtualFileRecord } from '../studio/virtual-project-store.ts';
+} from "../../shared/project-validation.ts";
+import { readProjectZip } from "../../shared/project-zip.ts";
+import { buildContentDisposition, getMimeType, sha256Hex } from "../studio/etag.ts";
+import { lintProjectInMemory } from "../studio/engine/lint-project.ts";
+import { InMemoryVirtualProject, type VirtualFileRecord } from "../studio/virtual-project-store.ts";
 import {
   assertAgentProjectAccess,
   assertValidUuid,
@@ -30,10 +30,10 @@ import {
   isBinaryBuffer,
   loadProjectOrThrow,
   type ProjectFilesService,
-} from './project-files-service.ts';
-import type { InitialProjectFile, WorkspaceService } from './workspace-service.ts';
+} from "./project-files-service.ts";
+import type { InitialProjectFile, WorkspaceService } from "./workspace-service.ts";
 
-const ARCHIVE_MANIFEST_NAME = 'openmotion-projects.json';
+const ARCHIVE_MANIFEST_NAME = "openmotion-projects.json";
 const ARCHIVE_SCHEMA_VERSION = 1;
 const PENDING_IMPORT_LEASE_MS = 5 * 60 * 1000;
 const PENDING_IMPORT_HEARTBEAT_MS = 60 * 1000;
@@ -122,7 +122,7 @@ export function buildProjectZip(entries: ReadonlyMap<string, Buffer>): Buffer {
 
   for (const name of sortedNames) {
     const data = entries.get(name)!;
-    const nameBytes = Buffer.from(name, 'utf8');
+    const nameBytes = Buffer.from(name, "utf8");
     const crc = crc32(data) >>> 0;
     const size = data.byteLength;
 
@@ -183,11 +183,11 @@ export function buildProjectZip(entries: ReadonlyMap<string, Buffer>): Buffer {
 function sanitizeFolderSegment(raw: string, used: Set<string>): string {
   const base =
     raw
-      .normalize('NFC')
-      .replace(/[^a-zA-Z0-9._-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .replace(/[. ]+$/g, '')
-      .slice(0, 60) || 'project';
+      .normalize("NFC")
+      .replace(/[^a-zA-Z0-9._-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .replace(/[. ]+$/g, "")
+      .slice(0, 60) || "project";
   const safeBase = unsafePortableSegment(base) ? `p-${base}` : base;
   let candidate = safeBase;
   let suffix = 2;
@@ -198,12 +198,19 @@ function sanitizeFolderSegment(raw: string, used: Set<string>): string {
   return candidate;
 }
 
-async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyMap<string, Buffer>): Promise<void> {
-  if (!files.has('index.html')) {
-    throw new CloudError('INVALID_ARGUMENT', `Project "${projectTitle}" is missing required index.html.`, {
-      status: 400,
-      applied: false,
-    });
+async function validateZipProjectInMemory(
+  projectTitle: string,
+  files: ReadonlyMap<string, Buffer>,
+): Promise<void> {
+  if (!files.has("index.html")) {
+    throw new CloudError(
+      "INVALID_ARGUMENT",
+      `Project "${projectTitle}" is missing required index.html.`,
+      {
+        status: 400,
+        applied: false,
+      },
+    );
   }
   const now = new Date();
   const records: VirtualFileRecord[] = [];
@@ -211,10 +218,10 @@ async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyM
 
   for (const [filePath, buf] of files) {
     const isText = isTextProjectPath(filePath) && !isBinaryBuffer(buf);
-    if (isText) textContents.set(filePath, buf.toString('utf8'));
+    if (isText) textContents.set(filePath, buf.toString("utf8"));
     records.push({
       path: filePath,
-      blobScope: 'workspace',
+      blobScope: "workspace",
       sha256: sha256Hex(buf),
       sizeBytes: buf.byteLength,
       mimeType: getMimeType(filePath),
@@ -224,9 +231,9 @@ async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyM
   }
 
   const virtual = new InMemoryVirtualProject({
-    projectId: 'archive-validation',
+    projectId: "archive-validation",
     projectName: projectTitle,
-    revision: '0'.repeat(64),
+    revision: "0".repeat(64),
     files: records,
     textContents,
   });
@@ -251,7 +258,10 @@ export class ProjectArchiveService {
     this.files = deps.files;
     this.publicOrigin = deps.publicOrigin;
     this.pendingImportLeaseMs = Math.max(10, deps.pendingImportLeaseMs ?? PENDING_IMPORT_LEASE_MS);
-    const defaultHeartbeat = Math.max(5, Math.min(PENDING_IMPORT_HEARTBEAT_MS, Math.floor(this.pendingImportLeaseMs / 3)));
+    const defaultHeartbeat = Math.max(
+      5,
+      Math.min(PENDING_IMPORT_HEARTBEAT_MS, Math.floor(this.pendingImportLeaseMs / 3)),
+    );
     this.pendingImportHeartbeatMs = Math.max(5, deps.pendingImportHeartbeatMs ?? defaultHeartbeat);
   }
 
@@ -259,13 +269,20 @@ export class ProjectArchiveService {
     return new URL(`/motion-api/project-archives/${archiveId}/file`, this.publicOrigin).href;
   }
 
-  private async assertArchiveProjectsAccess(ctx: AuthContext, projectIds: readonly string[]): Promise<void> {
-    if (ctx.authMethod !== 'oauth_bearer') return;
+  private async assertArchiveProjectsAccess(
+    ctx: AuthContext,
+    projectIds: readonly string[],
+  ): Promise<void> {
+    if (ctx.authMethod !== "oauth_bearer") return;
     if (projectIds.length === 0) {
-      throw new CloudError('PROJECT_NOT_FOUND', 'Archive is not accessible to this OAuth session.', {
-        status: 404,
-        applied: false,
-      });
+      throw new CloudError(
+        "PROJECT_NOT_FOUND",
+        "Archive is not accessible to this OAuth session.",
+        {
+          status: 404,
+          applied: false,
+        },
+      );
     }
     for (const pid of projectIds) {
       await loadProjectOrThrow(this.db, ctx.workspaceId, pid, { allowTrashed: true, auth: ctx });
@@ -281,21 +298,26 @@ export class ProjectArchiveService {
   private async assertReceiptProjectsReadable(
     ctx: AuthContext,
     payload: unknown,
-    listKey: 'projects' | 'imported',
+    listKey: "projects" | "imported",
   ): Promise<void> {
-    if (ctx.authMethod !== 'oauth_bearer') return;
-    const record = payload && typeof payload === 'object' ? (payload as Record<string, unknown>) : null;
+    if (ctx.authMethod !== "oauth_bearer") return;
+    const record =
+      payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
     const ownerUserId =
-      typeof record?.ownerUserId === 'string' && record.ownerUserId.length > 0 ? record.ownerUserId : null;
+      typeof record?.ownerUserId === "string" && record.ownerUserId.length > 0
+        ? record.ownerUserId
+        : null;
     // The exporting/importing user keeps access to their own archive receipt even if an
     // underlying project is permanently deleted afterwards.
     if (ownerUserId && ctx.userId && ownerUserId === ctx.userId) {
       return;
     }
-    const entries = Array.isArray(record?.[listKey]) ? (record[listKey] as Array<{ projectId?: unknown }>) : [];
+    const entries = Array.isArray(record?.[listKey])
+      ? (record[listKey] as Array<{ projectId?: unknown }>)
+      : [];
     const projectIds = entries
       .map((entry) => entry?.projectId)
-      .filter((pid): pid is string => typeof pid === 'string' && pid.length > 0);
+      .filter((pid): pid is string => typeof pid === "string" && pid.length > 0);
     await this.assertArchiveProjectsAccess(ctx, projectIds);
   }
 
@@ -310,8 +332,8 @@ export class ProjectArchiveService {
       for await (const chunk of stream) {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
       }
-      const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-      return parsed && typeof parsed === 'object'
+      const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+      return parsed && typeof parsed === "object"
         ? (parsed as { ownerUserId?: string | null; projects?: Array<{ projectId?: string }> })
         : null;
     } catch {
@@ -320,28 +342,28 @@ export class ProjectArchiveService {
   }
 
   private async canReadArchive(ctx: AuthContext, archiveId: string): Promise<boolean> {
-    if (ctx.authMethod !== 'oauth_bearer') return true;
+    if (ctx.authMethod !== "oauth_bearer") return true;
     const receipts = await this.db
       .select()
       .from(idempotencyReceipts)
       .where(
         and(
           eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
-          eq(idempotencyReceipts.scope, 'archive:export'),
+          eq(idempotencyReceipts.scope, "archive:export"),
           eq(idempotencyReceipts.resourceId, archiveId),
-          eq(idempotencyReceipts.state, 'completed'),
+          eq(idempotencyReceipts.state, "completed"),
         ),
       );
     const receipt = receipts[0];
     const aclSource =
-      receipt?.responsePayload && typeof receipt.responsePayload === 'object'
+      receipt?.responsePayload && typeof receipt.responsePayload === "object"
         ? receipt.responsePayload
         : await this.readArchiveMetadata(ctx.workspaceId, archiveId);
     if (!aclSource) {
       return false;
     }
     try {
-      await this.assertReceiptProjectsReadable(ctx, aclSource, 'projects');
+      await this.assertReceiptProjectsReadable(ctx, aclSource, "projects");
       return true;
     } catch {
       return false;
@@ -353,18 +375,22 @@ export class ProjectArchiveService {
    * (`workspaces/{wid}/archives/{archiveId}.zip`), strictly in memory without local disk state.
    */
   async exportProjects(ctx: AuthContext, input: ArchiveExportInput): Promise<ArchiveExportResult> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
     let requestId: string;
     try {
       requestId = validateStableRequestId(input.requestId);
     } catch (error) {
-      throw new CloudError('INVALID_ARGUMENT', error instanceof Error ? error.message : 'Invalid requestId.', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        error instanceof Error ? error.message : "Invalid requestId.",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
-    const scope = 'archive:export';
+    const scope = "archive:export";
     const inputHash = canonicalInputHash({
       projectIds: input.projectIds ? [...input.projectIds] : null,
       all: Boolean(input.all),
@@ -383,15 +409,29 @@ export class ProjectArchiveService {
       );
     if (existingReceipt[0]) {
       if (existingReceipt[0].inputHash.trim() !== inputHash) {
-        throw new CloudError('REQUEST_ID_CONFLICT', `requestId "${requestId}" was used for a different export.`, {
-          status: 409,
-          applied: false,
-        });
+        throw new CloudError(
+          "REQUEST_ID_CONFLICT",
+          `requestId "${requestId}" was used for a different export.`,
+          {
+            status: 409,
+            applied: false,
+          },
+        );
       }
-      if (existingReceipt[0].state === 'completed' && existingReceipt[0].responsePayload) {
-        await this.assertReceiptProjectsReadable(ctx, existingReceipt[0].responsePayload, 'projects');
-        const result = this.stripReceiptOwnerMeta<ArchiveExportResult>(existingReceipt[0].responsePayload);
-        return { ...result, downloadUrl: this.archiveDownloadUrl(result.archiveId), replayed: true };
+      if (existingReceipt[0].state === "completed" && existingReceipt[0].responsePayload) {
+        await this.assertReceiptProjectsReadable(
+          ctx,
+          existingReceipt[0].responsePayload,
+          "projects",
+        );
+        const result = this.stripReceiptOwnerMeta<ArchiveExportResult>(
+          existingReceipt[0].responsePayload,
+        );
+        return {
+          ...result,
+          downloadUrl: this.archiveDownloadUrl(result.archiveId),
+          replayed: true,
+        };
       }
     }
 
@@ -405,7 +445,7 @@ export class ProjectArchiveService {
     const skippedProjectIds: string[] = [];
 
     if (input.all) {
-      if (ctx.authMethod === 'oauth_bearer') {
+      if (ctx.authMethod === "oauth_bearer") {
         targets = [];
         for (const project of workspaceProjects) {
           try {
@@ -431,28 +471,28 @@ export class ProjectArchiveService {
         }
       }
     } else {
-      throw new CloudError('INVALID_ARGUMENT', 'Specify either projectIds or all=true to export.', {
+      throw new CloudError("INVALID_ARGUMENT", "Specify either projectIds or all=true to export.", {
         status: 400,
         applied: false,
       });
     }
 
     if (targets.length === 0) {
-      throw new CloudError('PROJECT_NOT_FOUND', 'No exportable projects were found.', {
+      throw new CloudError("PROJECT_NOT_FOUND", "No exportable projects were found.", {
         status: 404,
         applied: false,
       });
     }
     if (targets.length > PROJECT_ARCHIVE_LIMITS.projects) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
+        "INVALID_ARGUMENT",
         `Cannot export more than ${PROJECT_ARCHIVE_LIMITS.projects} projects in one archive.`,
         { status: 400, applied: false },
       );
     }
 
     const zipEntries = new Map<string, Buffer>();
-    const manifestProjects: ArchiveManifest['projects'] = [];
+    const manifestProjects: ArchiveManifest["projects"] = [];
     const exportedEntries: ArchiveExportedProjectEntry[] = [];
     const usedFolders = new Set<string>();
     let totalFiles = 0;
@@ -463,12 +503,24 @@ export class ProjectArchiveService {
       const fileRows = await this.files.listFiles(ctx, target.id, { allowTrashed: false });
       // This manifest may have advanced since project selection. Every ZIP member and
       // the revision we return must describe the same captured set of file references.
-      const revision = computeProjectRevision(fileRows.map(f => ({ path: f.path, size: f.sizeBytes, hash: f.sha256 })));
+      const revision = computeProjectRevision(
+        fileRows.map((f) => ({ path: f.path, size: f.sizeBytes, hash: f.sha256 })),
+      );
       const expected = input.expectedRevisions?.[target.id];
       if (expected !== undefined && expected.trim() !== revision) {
-        throw new CloudError('VERSION_CONFLICT', `Project "${target.title}" changed before export.`, {
-          status: 409, applied: false, details: { projectId: target.id, expectedRevision: expected, currentRevision: revision },
-        });
+        throw new CloudError(
+          "VERSION_CONFLICT",
+          `Project "${target.title}" changed before export.`,
+          {
+            status: 409,
+            applied: false,
+            details: {
+              projectId: target.id,
+              expectedRevision: expected,
+              currentRevision: revision,
+            },
+          },
+        );
       }
       const projectBuffers = new Map<string, Buffer>();
       let projectBytes = 0;
@@ -477,7 +529,7 @@ export class ProjectArchiveService {
         totalFiles++;
         if (totalFiles > PROJECT_ARCHIVE_LIMITS.files) {
           throw new CloudError(
-            'INVALID_ARGUMENT',
+            "INVALID_ARGUMENT",
             `Archive exceeds maximum ${PROJECT_ARCHIVE_LIMITS.files} files.`,
             { status: 413, applied: false },
           );
@@ -492,7 +544,7 @@ export class ProjectArchiveService {
         projectBytes += buf.byteLength;
         if (totalBytes > PROJECT_ARCHIVE_LIMITS.bytes) {
           throw new CloudError(
-            'INVALID_ARGUMENT',
+            "INVALID_ARGUMENT",
             `Archive exceeds maximum ${PROJECT_ARCHIVE_LIMITS.bytes} bytes.`,
             { status: 413, applied: false },
           );
@@ -526,11 +578,14 @@ export class ProjectArchiveService {
       exportedAt: new Date().toISOString(),
       projects: manifestProjects,
     };
-    zipEntries.set(ARCHIVE_MANIFEST_NAME, Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8'));
+    zipEntries.set(
+      ARCHIVE_MANIFEST_NAME,
+      Buffer.from(JSON.stringify(manifest, null, 2) + "\n", "utf8"),
+    );
 
     const zipBytes = buildProjectZip(zipEntries);
     if (zipBytes.byteLength > PROJECT_ARCHIVE_LIMITS.bytes) {
-      throw new CloudError('INVALID_ARGUMENT', 'Finished archive exceeds 500 MB limit.', {
+      throw new CloudError("INVALID_ARGUMENT", "Finished archive exceeds 500 MB limit.", {
         status: 413,
         applied: false,
       });
@@ -541,7 +596,7 @@ export class ProjectArchiveService {
 
     const archiveId = randomUUID();
     const s3Key = assertTenantScopedKey(ctx.workspaceId, archiveKey(ctx.workspaceId, archiveId));
-    await this.storage.putObject(s3Key, zipBytes, 'application/zip', zipBytes.byteLength);
+    await this.storage.putObject(s3Key, zipBytes, "application/zip", zipBytes.byteLength);
     // Persist durable archive ownership metadata alongside the ZIP so OAuth download
     // authorization survives after the 30-day idempotency receipt is swept.
     const metaBytes = Buffer.from(
@@ -551,10 +606,13 @@ export class ProjectArchiveService {
         projects: exportedEntries.map((entry) => ({ projectId: entry.projectId })),
         createdAt: new Date().toISOString(),
       }),
-      'utf8',
+      "utf8",
     );
-    const metaKey = assertTenantScopedKey(ctx.workspaceId, archiveMetaKey(ctx.workspaceId, archiveId));
-    await this.storage.putObject(metaKey, metaBytes, 'application/json', metaBytes.byteLength);
+    const metaKey = assertTenantScopedKey(
+      ctx.workspaceId,
+      archiveMetaKey(ctx.workspaceId, archiveId),
+    );
+    await this.storage.putObject(metaKey, metaBytes, "application/json", metaBytes.byteLength);
 
     const filename =
       exportedEntries.length === 1
@@ -585,16 +643,20 @@ export class ProjectArchiveService {
           scope,
           requestId,
           inputHash,
-          state: 'completed',
+          state: "completed",
           resourceId: archiveId,
           responsePayload: storedExportPayload,
           updatedAt: new Date(),
         }),
       )
       .onConflictDoUpdate({
-        target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+        target: [
+          idempotencyReceipts.workspaceId,
+          idempotencyReceipts.scope,
+          idempotencyReceipts.requestId,
+        ],
         set: asUpdate(idempotencyReceipts, {
-          state: 'completed',
+          state: "completed",
           resourceId: archiveId,
           responsePayload: storedExportPayload,
           updatedAt: new Date(),
@@ -609,19 +671,23 @@ export class ProjectArchiveService {
    * from memory into S3 CAS + PostgreSQL as independent new projects (never overwriting existing ones).
    */
   async importProjects(ctx: AuthContext, input: ArchiveImportInput): Promise<ArchiveImportResult> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
     let requestId: string;
     try {
       requestId = validateStableRequestId(input.requestId);
     } catch (error) {
-      throw new CloudError('INVALID_ARGUMENT', error instanceof Error ? error.message : 'Invalid requestId.', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        error instanceof Error ? error.message : "Invalid requestId.",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
     const zipSha = sha256Hex(input.zipBytes);
-    const scope = 'archive:import';
+    const scope = "archive:import";
     const inputHash = canonicalInputHash({ zipSha, bytes: input.zipBytes.byteLength });
 
     const existingReceipt = await this.db
@@ -636,29 +702,39 @@ export class ProjectArchiveService {
       );
     if (existingReceipt[0]) {
       if (existingReceipt[0].inputHash.trim() !== inputHash) {
-        throw new CloudError('REQUEST_ID_CONFLICT', `requestId "${requestId}" was used for a different import.`, {
-          status: 409,
-          applied: false,
-        });
+        throw new CloudError(
+          "REQUEST_ID_CONFLICT",
+          `requestId "${requestId}" was used for a different import.`,
+          {
+            status: 409,
+            applied: false,
+          },
+        );
       }
-      if (existingReceipt[0].state === 'completed' && existingReceipt[0].responsePayload) {
-        await this.assertReceiptProjectsReadable(ctx, existingReceipt[0].responsePayload, 'imported');
-        const replayedResult = this.stripReceiptOwnerMeta<ArchiveImportResult>(existingReceipt[0].responsePayload);
+      if (existingReceipt[0].state === "completed" && existingReceipt[0].responsePayload) {
+        await this.assertReceiptProjectsReadable(
+          ctx,
+          existingReceipt[0].responsePayload,
+          "imported",
+        );
+        const replayedResult = this.stripReceiptOwnerMeta<ArchiveImportResult>(
+          existingReceipt[0].responsePayload,
+        );
         return {
           ...replayedResult,
           replayed: true,
         };
       }
-      if (existingReceipt[0].state === 'pending') {
+      if (existingReceipt[0].state === "pending") {
         const updatedMs =
           existingReceipt[0].updatedAt instanceof Date
             ? existingReceipt[0].updatedAt.getTime()
             : Date.parse(String(existingReceipt[0].updatedAt));
         if (!Number.isNaN(updatedMs) && updatedMs >= Date.now() - this.pendingImportLeaseMs) {
           throw new CloudError(
-            'REQUEST_ID_CONFLICT',
+            "REQUEST_ID_CONFLICT",
             `Import request "${requestId}" is already in progress. Retry shortly with the same requestId.`,
-            { status: 409, applied: 'unknown' },
+            { status: 409, applied: "unknown" },
           );
         }
       }
@@ -669,22 +745,26 @@ export class ProjectArchiveService {
       rawFiles = readProjectZip(input.zipBytes);
     } catch (error) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
-        error instanceof Error ? error.message : 'Invalid or unsupported project archive ZIP.',
+        "INVALID_ARGUMENT",
+        error instanceof Error ? error.message : "Invalid or unsupported project archive ZIP.",
         { status: 400, applied: false },
       );
     }
 
     const extractedProjects = this.extractProjectsFromZip(rawFiles, input.filename);
     if (extractedProjects.length === 0) {
-      throw new CloudError('INVALID_ARGUMENT', 'Archive does not contain any valid project with index.html.', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "Archive does not contain any valid project with index.html.",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
     if (extractedProjects.length > PROJECT_ARCHIVE_LIMITS.projects) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
+        "INVALID_ARGUMENT",
         `Archive contains more than ${PROJECT_ARCHIVE_LIMITS.projects} projects.`,
         { status: 400, applied: false },
       );
@@ -697,10 +777,14 @@ export class ProjectArchiveService {
       const names = [...proj.files.keys()];
       const dup = firstFoldedDuplicate(names, true);
       if (dup) {
-        throw new CloudError('INVALID_PATH', `Duplicate case/Unicode folded path "${dup}" in "${proj.title}".`, {
-          status: 400,
-          applied: false,
-        });
+        throw new CloudError(
+          "INVALID_PATH",
+          `Duplicate case/Unicode folded path "${dup}" in "${proj.title}".`,
+          {
+            status: 400,
+            applied: false,
+          },
+        );
       }
       for (const [filePath, buf] of proj.files) {
         try {
@@ -708,7 +792,7 @@ export class ProjectArchiveService {
           assertWritableProjectPath(checked);
         } catch (error) {
           throw new CloudError(
-            'INVALID_PATH',
+            "INVALID_PATH",
             error instanceof Error ? error.message : `Invalid path "${filePath}" in archive.`,
             { status: 400, applied: false },
           );
@@ -731,14 +815,18 @@ export class ProjectArchiveService {
           scope,
           requestId,
           inputHash,
-          state: 'pending',
+          state: "pending",
           resourceId: leaseToken,
           responsePayload: null,
           updatedAt: new Date(),
         }),
       )
       .onConflictDoNothing({
-        target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+        target: [
+          idempotencyReceipts.workspaceId,
+          idempotencyReceipts.scope,
+          idempotencyReceipts.requestId,
+        ],
       })
       .returning();
 
@@ -754,7 +842,7 @@ export class ProjectArchiveService {
             eq(idempotencyReceipts.scope, scope),
             eq(idempotencyReceipts.requestId, requestId),
             eq(idempotencyReceipts.inputHash, inputHash),
-            eq(idempotencyReceipts.state, 'pending'),
+            eq(idempotencyReceipts.state, "pending"),
             lt(idempotencyReceipts.updatedAt, staleCutoff),
           ),
         )
@@ -772,23 +860,29 @@ export class ProjectArchiveService {
             ),
           );
         if (current && current.inputHash.trim() !== inputHash) {
-          throw new CloudError('REQUEST_ID_CONFLICT', `requestId "${requestId}" was used for a different import.`, {
-            status: 409,
-            applied: false,
-          });
+          throw new CloudError(
+            "REQUEST_ID_CONFLICT",
+            `requestId "${requestId}" was used for a different import.`,
+            {
+              status: 409,
+              applied: false,
+            },
+          );
         }
-        if (current && current.state === 'completed' && current.responsePayload) {
-          await this.assertReceiptProjectsReadable(ctx, current.responsePayload, 'imported');
-          const replayedResult = this.stripReceiptOwnerMeta<ArchiveImportResult>(current.responsePayload);
+        if (current && current.state === "completed" && current.responsePayload) {
+          await this.assertReceiptProjectsReadable(ctx, current.responsePayload, "imported");
+          const replayedResult = this.stripReceiptOwnerMeta<ArchiveImportResult>(
+            current.responsePayload,
+          );
           return {
             ...replayedResult,
             replayed: true,
           };
         }
         throw new CloudError(
-          'REQUEST_ID_CONFLICT',
+          "REQUEST_ID_CONFLICT",
           `Import request "${requestId}" is already in progress. Retry shortly with the same requestId.`,
-          { status: 409, applied: 'unknown' },
+          { status: 409, applied: "unknown" },
         );
       }
     }
@@ -808,7 +902,7 @@ export class ProjectArchiveService {
             eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
             eq(idempotencyReceipts.scope, scope),
             eq(idempotencyReceipts.requestId, requestId),
-            eq(idempotencyReceipts.state, 'pending'),
+            eq(idempotencyReceipts.state, "pending"),
             eq(idempotencyReceipts.resourceId, leaseToken),
           ),
         )
@@ -838,21 +932,23 @@ export class ProjectArchiveService {
       for (let i = 0; i < extractedProjects.length; i++) {
         if (i > 0 && (leaseLost || !(await refreshImportLease()))) {
           throw new CloudError(
-            'REQUEST_ID_CONFLICT',
+            "REQUEST_ID_CONFLICT",
             `Import request "${requestId}" lost its active lease before finishing. Retry with the same requestId.`,
-            { status: 409, applied: 'unknown' },
+            { status: 409, applied: "unknown" },
           );
         }
         const proj = extractedProjects[i];
-        const initialFiles: InitialProjectFile[] = [...proj.files.entries()].map(([filePath, buf]) => {
-          const isText = isTextProjectPath(filePath) && !isBinaryBuffer(buf);
-          return {
-            path: filePath,
-            data: buf,
-            mimeType: getMimeType(filePath),
-            isText,
-          };
-        });
+        const initialFiles: InitialProjectFile[] = [...proj.files.entries()].map(
+          ([filePath, buf]) => {
+            const isText = isTextProjectPath(filePath) && !isBinaryBuffer(buf);
+            return {
+              path: filePath,
+              data: buf,
+              mimeType: getMimeType(filePath),
+              isText,
+            };
+          },
+        );
 
         const created = await this.workspace.createProject(ctx, {
           title: proj.title,
@@ -890,7 +986,7 @@ export class ProjectArchiveService {
         .update(idempotencyReceipts)
         .set(
           asUpdate(idempotencyReceipts, {
-            state: 'completed',
+            state: "completed",
             resourceId: imported[0]?.projectId ?? null,
             responsePayload: storedImportPayload,
             updatedAt: new Date(),
@@ -901,7 +997,7 @@ export class ProjectArchiveService {
             eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
             eq(idempotencyReceipts.scope, scope),
             eq(idempotencyReceipts.requestId, requestId),
-            eq(idempotencyReceipts.state, 'pending'),
+            eq(idempotencyReceipts.state, "pending"),
             eq(idempotencyReceipts.resourceId, leaseToken),
           ),
         )
@@ -909,9 +1005,9 @@ export class ProjectArchiveService {
 
       if (completed.length === 0) {
         throw new CloudError(
-          'REQUEST_ID_CONFLICT',
+          "REQUEST_ID_CONFLICT",
           `Import request "${requestId}" lost its active lease before completion. Retry with the same requestId.`,
-          { status: 409, applied: 'unknown' },
+          { status: 409, applied: "unknown" },
         );
       }
 
@@ -925,7 +1021,7 @@ export class ProjectArchiveService {
             eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
             eq(idempotencyReceipts.scope, scope),
             eq(idempotencyReceipts.requestId, requestId),
-            eq(idempotencyReceipts.state, 'pending'),
+            eq(idempotencyReceipts.state, "pending"),
             eq(idempotencyReceipts.resourceId, leaseToken),
           ),
         )
@@ -946,7 +1042,10 @@ export class ProjectArchiveService {
     projectId: string,
     input: { requestId?: string; title?: string; selectActive?: boolean } = {},
   ) {
-    const source = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: false, auth: ctx });
+    const source = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: false,
+      auth: ctx,
+    });
     const sourceFiles = await this.files.listFiles(ctx, source.id, { allowTrashed: false });
 
     const copyTitle = input.title?.trim()
@@ -958,13 +1057,21 @@ export class ProjectArchiveService {
       // A copy must survive permanent deletion of the source project. Only cross-project
       // copies materialize patch revisions; normal snapshots within a project share them.
       let sha256 = f.sha256;
-      if (f.blobScope === 'patch') {
-        if (!this.storage.ensureTextCheckpoint) throw new CloudError('STORAGE_ERROR', 'Text revision store unavailable.', { status: 503 });
+      if (f.blobScope === "patch") {
+        if (!this.storage.ensureTextCheckpoint)
+          throw new CloudError("STORAGE_ERROR", "Text revision store unavailable.", {
+            status: 503,
+          });
         sha256 = await this.storage.ensureTextCheckpoint(ctx.workspaceId, f.sha256);
       }
       initialFiles.push({
-        path: f.path, blobScope: f.blobScope === 'patch' ? 'workspace' : f.blobScope, sha256,
-        sizeBytes: f.sizeBytes, mimeType: f.mimeType, isText: f.isText, metadata: f.metadata,
+        path: f.path,
+        blobScope: f.blobScope === "patch" ? "workspace" : f.blobScope,
+        sha256,
+        sizeBytes: f.sizeBytes,
+        mimeType: f.mimeType,
+        isText: f.isText,
+        metadata: f.metadata,
       });
     }
 
@@ -982,8 +1089,8 @@ export class ProjectArchiveService {
 
   /** Answer `HEAD /motion-api/project-archives/:archiveId/file` directly without redirecting HEAD. */
   async headArchive(ctx: AuthContext, archiveId: string): Promise<HeadObjectResult | null> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(archiveId, 'archiveId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(archiveId, "archiveId");
     if (!(await this.canReadArchive(ctx, archiveId))) return null;
     const s3Key = assertTenantScopedKey(ctx.workspaceId, archiveKey(ctx.workspaceId, archiveId));
     return this.storage.headObject(s3Key);
@@ -995,8 +1102,8 @@ export class ProjectArchiveService {
     archiveId: string,
     filename?: string,
   ): Promise<{ url: string; contentLength: number; filename: string } | null> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(archiveId, 'archiveId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(archiveId, "archiveId");
     if (!(await this.canReadArchive(ctx, archiveId))) return null;
     const s3Key = assertTenantScopedKey(ctx.workspaceId, archiveKey(ctx.workspaceId, archiveId));
     const head = await this.storage.headObject(s3Key);
@@ -1005,8 +1112,8 @@ export class ProjectArchiveService {
     const downloadName = filename || `openmotion-archive-${archiveId.slice(0, 8)}.zip`;
     const url = await this.storage.presignGet(s3Key, {
       expiresInSec: 300,
-      responseContentType: 'application/zip',
-      responseContentDisposition: buildContentDisposition('attachment', downloadName),
+      responseContentType: "application/zip",
+      responseContentDisposition: buildContentDisposition("attachment", downloadName),
     });
     return {
       url,
@@ -1028,22 +1135,30 @@ export class ProjectArchiveService {
     if (manifestBuf) {
       let manifest: ArchiveManifest;
       try {
-        manifest = JSON.parse(manifestBuf.toString('utf8')) as ArchiveManifest;
+        manifest = JSON.parse(manifestBuf.toString("utf8")) as ArchiveManifest;
       } catch {
-        throw new CloudError('INVALID_ARGUMENT', 'Malformed openmotion-projects.json manifest in archive.', {
-          status: 400,
-          applied: false,
-        });
+        throw new CloudError(
+          "INVALID_ARGUMENT",
+          "Malformed openmotion-projects.json manifest in archive.",
+          {
+            status: 400,
+            applied: false,
+          },
+        );
       }
       if (!manifest || !Array.isArray(manifest.projects)) {
-        throw new CloudError('INVALID_ARGUMENT', 'openmotion-projects.json missing projects array.', {
-          status: 400,
-          applied: false,
-        });
+        throw new CloudError(
+          "INVALID_ARGUMENT",
+          "openmotion-projects.json missing projects array.",
+          {
+            status: 400,
+            applied: false,
+          },
+        );
       }
 
       return manifest.projects.map((entry) => {
-        const prefix = `${entry.folder.replace(/^\/+|\/+$/g, '')}/`;
+        const prefix = `${entry.folder.replace(/^\/+|\/+$/g, "")}/`;
         const files = new Map<string, Buffer>();
         for (const [zipPath, buf] of rawFiles) {
           if (zipPath.startsWith(prefix)) {
@@ -1061,7 +1176,7 @@ export class ProjectArchiveService {
     }
 
     // Standalone Hyperframes composition ZIP (root index.html or single top-level directory).
-    if (rawFiles.has('index.html')) {
+    if (rawFiles.has("index.html")) {
       const files = new Map<string, Buffer>(rawFiles);
       const title = this.inferStandaloneTitle(files, fallbackFilename);
       return [{ title, files }];
@@ -1069,7 +1184,7 @@ export class ProjectArchiveService {
 
     const topDirs = new Set<string>();
     for (const key of rawFiles.keys()) {
-      const slash = key.indexOf('/');
+      const slash = key.indexOf("/");
       if (slash > 0) topDirs.add(key.slice(0, slash));
     }
 
@@ -1080,7 +1195,7 @@ export class ProjectArchiveService {
       for (const [key, buf] of rawFiles) {
         if (key.startsWith(prefix)) files.set(key.slice(prefix.length), buf);
       }
-      if (files.has('index.html')) {
+      if (files.has("index.html")) {
         const title = this.inferStandaloneTitle(files, singleDir);
         return [{ title, files }];
       }
@@ -1090,12 +1205,17 @@ export class ProjectArchiveService {
   }
 
   private inferStandaloneTitle(files: ReadonlyMap<string, Buffer>, fallback?: string): string {
-    for (const marker of ['motion-project.json', 'hyperframes.json', 'project.json', 'meta.json']) {
+    for (const marker of ["motion-project.json", "hyperframes.json", "project.json", "meta.json"]) {
       const buf = files.get(marker);
       if (!buf) continue;
       try {
-        const parsed = JSON.parse(buf.toString('utf8')) as { title?: unknown; name?: unknown };
-        const candidate = typeof parsed.title === 'string' ? parsed.title : typeof parsed.name === 'string' ? parsed.name : null;
+        const parsed = JSON.parse(buf.toString("utf8")) as { title?: unknown; name?: unknown };
+        const candidate =
+          typeof parsed.title === "string"
+            ? parsed.title
+            : typeof parsed.name === "string"
+              ? parsed.name
+              : null;
         if (candidate && candidate.trim()) {
           return this.safeImportedTitle(candidate, fallback);
         }
@@ -1103,12 +1223,15 @@ export class ProjectArchiveService {
         // Continue checking fallback markers.
       }
     }
-    const stem = fallback?.replace(/\.zip$/i, '').trim() || 'Imported Project';
-    return this.safeImportedTitle(stem, 'Imported Project');
+    const stem = fallback?.replace(/\.zip$/i, "").trim() || "Imported Project";
+    return this.safeImportedTitle(stem, "Imported Project");
   }
 
-  private safeImportedTitle(candidate: string, fallback = 'Imported Project'): string {
-    const cleaned = candidate.replace(/[\x00-\x1f]/g, ' ').trim().slice(0, 100);
+  private safeImportedTitle(candidate: string, fallback = "Imported Project"): string {
+    const cleaned = candidate
+      .replace(/[\x00-\x1f]/g, " ")
+      .trim()
+      .slice(0, 100);
     if (!cleaned) return fallback;
     try {
       return validateProjectTitle(cleaned);

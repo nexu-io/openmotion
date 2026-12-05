@@ -11,37 +11,41 @@
  *   3. Bundled default v1 configuration for the current release channel.
  */
 
-import { randomBytes, type KeyObject } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import { DEFAULT_SIGNED_CONFIG_BASE_URL } from '../../shared/desktop-builtin-rules.ts';
-import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
+import { randomBytes, type KeyObject } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { DEFAULT_SIGNED_CONFIG_BASE_URL } from "../../shared/desktop-builtin-rules.ts";
+import type { HostReleaseChannel } from "../../shared/desktop-contract.ts";
 import {
   SIGNED_CONFIG_FORMAT_VERSION,
   type SignedConfigEnvelope,
   type SignedConfigPayload,
   type SignedConfigValidationIssue,
-} from '../../shared/signed-config.ts';
-import { canonicalJson } from './canonical.ts';
+} from "../../shared/signed-config.ts";
+import { canonicalJson } from "./canonical.ts";
 import {
   BUILTIN_REVOKED_KEY_IDS,
   createBundledDefaultConfigPayload,
   resolveEmbeddedRootPublicKeySpki,
-} from './default-config.ts';
-import {
-  verifySignedConfigEnvelope,
-  type SignedConfigFailureCode,
-} from './verifier.ts';
+} from "./default-config.ts";
+import { verifySignedConfigEnvelope, type SignedConfigFailureCode } from "./verifier.ts";
 
-export type ActiveConfigSource = 'verified' | 'last-known-good' | 'bundled-default';
+export type ActiveConfigSource = "verified" | "last-known-good" | "bundled-default";
 
 export type SignedConfigManagerErrorCode =
   | SignedConfigFailureCode
-  | 'FETCH_TIMEOUT'
-  | 'FETCH_FAILED'
-  | 'HTTP_ERROR'
-  | 'INVALID_JSON'
-  | 'STATE_CORRUPT';
+  | "FETCH_TIMEOUT"
+  | "FETCH_FAILED"
+  | "HTTP_ERROR"
+  | "INVALID_JSON"
+  | "STATE_CORRUPT";
 
 export type SignedConfigLastError = {
   code: SignedConfigManagerErrorCode;
@@ -136,7 +140,7 @@ const STATE_SCHEMA_VERSION = 1 as const;
 const DEFAULT_FETCH_TIMEOUT_MS = 10_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export class SignedConfigManager {
@@ -155,13 +159,13 @@ export class SignedConfigManager {
   private revokedKeyIds: Set<string>;
   private activeEnvelope: SignedConfigEnvelope | null = null;
   private activePayload: SignedConfigPayload;
-  private source: ActiveConfigSource = 'bundled-default';
+  private source: ActiveConfigSource = "bundled-default";
   private lastCheckedAt: string | null = null;
   private lastUpdatedAt: string | null = null;
   private lastError: SignedConfigLastError | null = null;
 
   constructor(options: SignedConfigManagerOptions) {
-    this.channel = options.channel ?? 'stable';
+    this.channel = options.channel ?? "stable";
     this.allowLocalDevLoopback = Boolean(options.allowLocalDevLoopback);
     this.rootPublicKey =
       options.rootPublicKey ?? options.rootPublicKeyPem ?? resolveEmbeddedRootPublicKeySpki();
@@ -170,8 +174,8 @@ export class SignedConfigManager {
     this.now = options.now ?? (() => Date.now());
     this.defaultConfigUrl =
       options.defaultConfigUrl ?? `${DEFAULT_SIGNED_CONFIG_BASE_URL}/${this.channel}.json`;
-    this.stateDir = path.join(options.dataDir, 'signed-config');
-    this.stateFilePath = path.join(this.stateDir, 'state.json');
+    this.stateDir = path.join(options.dataDir, "signed-config");
+    this.stateFilePath = path.join(this.stateDir, "state.json");
 
     this.bundledDefault = createBundledDefaultConfigPayload(this.channel);
     this.activePayload = this.bundledDefault;
@@ -205,11 +209,12 @@ export class SignedConfigManager {
   getStatus(): SignedConfigStatus {
     const cert = this.activeEnvelope?.certificate;
     const notAfterMs = cert ? Date.parse(cert.notAfter) : NaN;
-    const certificateExpired = cert !== undefined && Number.isFinite(notAfterMs) && this.now() > notAfterMs;
+    const certificateExpired =
+      cert !== undefined && Number.isFinite(notAfterMs) && this.now() > notAfterMs;
 
     const featureMinShellVersions: Record<string, string> = {};
     for (const [featureId, def] of Object.entries(this.activePayload.features ?? {})) {
-      if (typeof def?.minShellVersion === 'string' && def.minShellVersion.trim()) {
+      if (typeof def?.minShellVersion === "string" && def.minShellVersion.trim()) {
         featureMinShellVersions[featureId] = def.minShellVersion.trim();
       }
     }
@@ -231,7 +236,8 @@ export class SignedConfigManager {
       lastError: this.lastError ? structuredClone(this.lastError) : null,
       stateFilePath: this.stateFilePath,
       minShellVersion:
-        typeof this.activePayload.minShellVersion === 'string' && this.activePayload.minShellVersion.trim()
+        typeof this.activePayload.minShellVersion === "string" &&
+        this.activePayload.minShellVersion.trim()
           ? this.activePayload.minShellVersion.trim()
           : null,
       featureMinShellVersions,
@@ -284,11 +290,12 @@ export class SignedConfigManager {
 
     // Reject equivocation: same sequence number with a different payload.
     if (this.activeEnvelope && result.sequence === this.highestAcceptedSequence) {
-      const samePayload = canonicalJson(this.activeEnvelope.payload) === canonicalJson(result.payload);
+      const samePayload =
+        canonicalJson(this.activeEnvelope.payload) === canonicalJson(result.payload);
       if (!samePayload) {
         const message = `Rejected conflicting payload at already-accepted sequence ${result.sequence}`;
         this.lastError = {
-          code: 'SEQUENCE_ROLLBACK',
+          code: "SEQUENCE_ROLLBACK",
           message,
           at: nowIso,
         };
@@ -296,14 +303,14 @@ export class SignedConfigManager {
           applied: false,
           source: this.source,
           activeSequence: this.activeEnvelope.sequence,
-          code: 'SEQUENCE_ROLLBACK',
+          code: "SEQUENCE_ROLLBACK",
           message,
         };
       }
 
       this.activeEnvelope = structuredClone(result.envelope);
       this.activePayload = structuredClone(result.payload);
-      this.source = 'verified';
+      this.source = "verified";
       this.lastError = null;
       this.persistState();
       return {
@@ -319,7 +326,7 @@ export class SignedConfigManager {
     this.highestAcceptedSequence = Math.max(this.highestAcceptedSequence, result.sequence);
     this.activeEnvelope = structuredClone(result.envelope);
     this.activePayload = structuredClone(result.payload);
-    this.source = 'verified';
+    this.source = "verified";
     this.lastUpdatedAt = nowIso;
     this.lastError = null;
     this.persistState();
@@ -356,29 +363,29 @@ export class SignedConfigManager {
       const response = await this.fetchFn(targetUrl, {
         signal: controller.signal,
         headers: {
-          accept: 'application/json',
+          accept: "application/json",
         },
       });
       if (!response.ok) {
-        const message = `Signed config fetch returned HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`;
-        this.lastError = { code: 'HTTP_ERROR', message, at: nowIso };
+        const message = `Signed config fetch returned HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`;
+        this.lastError = { code: "HTTP_ERROR", message, at: nowIso };
         return {
           applied: false,
           source: this.source,
           activeSequence: this.activeEnvelope?.sequence ?? null,
-          code: 'HTTP_ERROR',
+          code: "HTTP_ERROR",
           message,
         };
       }
       rawText = await response.text();
     } catch (err) {
-      const isAbort = timedOut || (err instanceof Error && err.name === 'AbortError');
-      const code: SignedConfigManagerErrorCode = isAbort ? 'FETCH_TIMEOUT' : 'FETCH_FAILED';
+      const isAbort = timedOut || (err instanceof Error && err.name === "AbortError");
+      const code: SignedConfigManagerErrorCode = isAbort ? "FETCH_TIMEOUT" : "FETCH_FAILED";
       const message = isAbort
         ? `Signed config fetch timed out after ${this.fetchTimeoutMs}ms`
         : err instanceof Error
           ? `Signed config fetch failed: ${err.message}`
-          : 'Signed config fetch failed';
+          : "Signed config fetch failed";
       this.lastError = { code, message, at: nowIso };
       return {
         applied: false,
@@ -395,13 +402,16 @@ export class SignedConfigManager {
     try {
       parsed = JSON.parse(rawText);
     } catch (err) {
-      const message = err instanceof Error ? `Invalid signed config JSON: ${err.message}` : 'Invalid signed config JSON';
-      this.lastError = { code: 'INVALID_JSON', message, at: nowIso };
+      const message =
+        err instanceof Error
+          ? `Invalid signed config JSON: ${err.message}`
+          : "Invalid signed config JSON";
+      this.lastError = { code: "INVALID_JSON", message, at: nowIso };
       return {
         applied: false,
         source: this.source,
         activeSequence: this.activeEnvelope?.sequence ?? null,
-        code: 'INVALID_JSON',
+        code: "INVALID_JSON",
         message,
       };
     }
@@ -413,7 +423,7 @@ export class SignedConfigManager {
     if (!incoming || incoming.length === 0) return false;
     let added = false;
     for (const id of incoming) {
-      if (typeof id === 'string' && id.trim() && !this.revokedKeyIds.has(id)) {
+      if (typeof id === "string" && id.trim() && !this.revokedKeyIds.has(id)) {
         this.revokedKeyIds.add(id);
         added = true;
       }
@@ -426,7 +436,7 @@ export class SignedConfigManager {
     if (this.revokedKeyIds.has(this.activeEnvelope.certificate.keyId)) {
       this.activeEnvelope = null;
       this.activePayload = this.bundledDefault;
-      this.source = 'bundled-default';
+      this.source = "bundled-default";
       return true;
     }
     return false;
@@ -440,12 +450,15 @@ export class SignedConfigManager {
     const nowIso = new Date(this.now()).toISOString();
     let parsed: unknown;
     try {
-      const content = readFileSync(this.stateFilePath, 'utf8');
+      const content = readFileSync(this.stateFilePath, "utf8");
       parsed = JSON.parse(content);
     } catch (err) {
       this.lastError = {
-        code: 'STATE_CORRUPT',
-        message: err instanceof Error ? `Failed to read persisted signed config state: ${err.message}` : 'Corrupt persisted signed config state',
+        code: "STATE_CORRUPT",
+        message:
+          err instanceof Error
+            ? `Failed to read persisted signed config state: ${err.message}`
+            : "Corrupt persisted signed config state",
         at: nowIso,
       };
       return;
@@ -453,15 +466,15 @@ export class SignedConfigManager {
 
     if (!isRecord(parsed) || parsed.schemaVersion !== STATE_SCHEMA_VERSION) {
       this.lastError = {
-        code: 'STATE_CORRUPT',
-        message: 'Persisted signed config state has unsupported schemaVersion',
+        code: "STATE_CORRUPT",
+        message: "Persisted signed config state has unsupported schemaVersion",
         at: nowIso,
       };
       return;
     }
 
     if (
-      typeof parsed.highestAcceptedSequence === 'number' &&
+      typeof parsed.highestAcceptedSequence === "number" &&
       Number.isSafeInteger(parsed.highestAcceptedSequence) &&
       parsed.highestAcceptedSequence >= 0
     ) {
@@ -470,13 +483,13 @@ export class SignedConfigManager {
 
     if (Array.isArray(parsed.revokedKeyIds)) {
       for (const id of parsed.revokedKeyIds) {
-        if (typeof id === 'string' && id.trim()) {
+        if (typeof id === "string" && id.trim()) {
           this.revokedKeyIds.add(id);
         }
       }
     }
 
-    if (typeof parsed.acceptedAt === 'string' && parsed.acceptedAt.trim()) {
+    if (typeof parsed.acceptedAt === "string" && parsed.acceptedAt.trim()) {
       this.lastUpdatedAt = parsed.acceptedAt;
     }
 
@@ -500,12 +513,12 @@ export class SignedConfigManager {
       if (check.ok) {
         this.activeEnvelope = structuredClone(check.envelope);
         this.activePayload = structuredClone(check.payload);
-        this.source = 'last-known-good';
+        this.source = "last-known-good";
         this.highestAcceptedSequence = Math.max(this.highestAcceptedSequence, check.sequence);
       } else {
         this.activeEnvelope = null;
         this.activePayload = this.bundledDefault;
-        this.source = 'bundled-default';
+        this.source = "bundled-default";
         this.lastError = {
           code: check.code,
           message: `Persisted last-known-good config rejected: ${check.message}`,
@@ -528,11 +541,11 @@ export class SignedConfigManager {
 
     const tmpPath = path.join(
       this.stateDir,
-      `state.${process.pid}.${randomBytes(6).toString('hex')}.tmp`,
+      `state.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
     );
     try {
-      writeFileSync(tmpPath, JSON.stringify(state, null, 2) + '\n', {
-        encoding: 'utf8',
+      writeFileSync(tmpPath, JSON.stringify(state, null, 2) + "\n", {
+        encoding: "utf8",
         mode: 0o600,
       });
       renameSync(tmpPath, this.stateFilePath);

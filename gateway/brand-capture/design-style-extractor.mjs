@@ -12,7 +12,6 @@ import { browserHelpers } from "./browser-helpers.mjs";
  * tsx/esbuild __name injection (see esbuild issue #1031).
  */
 
-
 export const designStyleScript = `(() => {
   ${browserHelpers}
 

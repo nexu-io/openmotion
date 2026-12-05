@@ -3,28 +3,32 @@
  * Adapted in part from Open Design (Apache-2.0) deck protocol and speaker-notes extraction.
  * Uses an ephemeral token so only messages from the active preview iframe are accepted.
  */
-import type { DesignCommentAnchor } from '../../../shared/design-project';
+import type { DesignCommentAnchor } from "../../../shared/design-project";
 
-export type PickedElement = NonNullable<DesignCommentAnchor['element']>;
+export type PickedElement = NonNullable<DesignCommentAnchor["element"]>;
 export type DeckStateMessage = { active: number; count: number };
 
-const SLIDE_SELECTORS = '.slide, [data-screen-label], .deck-slide, .ppt-slide, .slide-frame';
+const SLIDE_SELECTORS = ".slide, [data-screen-label], .deck-slide, .ppt-slide, .slide-frame";
 
 /** Extract speaker notes from raw deck HTML (<script id="speaker-notes"> or aside.notes). */
 export function parseSpeakerNotes(html: string): string[] {
-  const scriptMatch = /<script\b[^>]*id=["']speaker-notes["'][^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  const scriptMatch = /<script\b[^>]*id=["']speaker-notes["'][^>]*>([\s\S]*?)<\/script>/i.exec(
+    html,
+  );
   if (scriptMatch) {
     try {
       const parsed = JSON.parse(scriptMatch[1].trim());
       if (Array.isArray(parsed)) return parsed.map(String);
       if (Array.isArray(parsed?.notes)) return parsed.notes.map(String);
-    } catch { /* ignore malformed JSON */ }
+    } catch {
+      /* ignore malformed JSON */
+    }
   }
   const notes: string[] = [];
   const asideRe = /<(?:aside|div)\b[^>]*\bnotes\b[^>]*>([\s\S]*?)<\/(?:aside|div)>/gi;
   let match: RegExpExecArray | null;
   while ((match = asideRe.exec(html)) !== null) {
-    notes.push(match[1].replace(/<[^>]+>/g, '').trim());
+    notes.push(match[1].replace(/<[^>]+>/g, "").trim());
   }
   return notes;
 }
@@ -32,11 +36,11 @@ export function parseSpeakerNotes(html: string): string[] {
 /** Extract slide titles/labels and lightweight count from deck HTML for the thumbnail rail. */
 export function parseDeckSlides(html: string): { index: number; label: string }[] {
   try {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const doc = new DOMParser().parseFromString(html, "text/html");
     const nodes = Array.from(doc.querySelectorAll(SLIDE_SELECTORS));
     return nodes.map((node, index) => {
-      const explicit = node.getAttribute('data-screen-label');
-      const heading = node.querySelector('h1, h2, h3')?.textContent?.trim();
+      const explicit = node.getAttribute("data-screen-label");
+      const heading = node.querySelector("h1, h2, h3")?.textContent?.trim();
       const label = (explicit || heading || `Slide ${index + 1}`).slice(0, 48);
       return { index, label };
     });
@@ -47,20 +51,27 @@ export function parseDeckSlides(html: string): { index: number; label: string }[
 
 /** Detect whether an HTML document looks like a multi-slide deck. */
 export function looksLikeDeck(html: string): boolean {
-  return /od:slide|data-screen-label|["'][^"']*\b(?:slide|deck-slide|ppt-slide|slide-frame)\b/.test(html);
+  return /od:slide|data-screen-label|["'][^"']*\b(?:slide|deck-slide|ppt-slide|slide-frame)\b/.test(
+    html,
+  );
 }
 
 /**
  * Wrap raw HTML for srcdoc rendering with a <base href> pointing at the project's raw asset URL
  * and a tiny postMessage bridge for element picking, hover highlighting and deck navigation.
  */
-export function buildBridgeSrcDoc(rawHtml: string, baseHref: string, token: string, pickEnabled: boolean): string {
-  const escapedBase = baseHref.replace(/"/g, '&quot;');
+export function buildBridgeSrcDoc(
+  rawHtml: string,
+  baseHref: string,
+  token: string,
+  pickEnabled: boolean,
+): string {
+  const escapedBase = baseHref.replace(/"/g, "&quot;");
   const safeToken = JSON.stringify(token);
   const bridge = `<script data-om-design-bridge>
 (function(){
   const TOKEN = ${safeToken};
-  let pick = ${pickEnabled ? 'true' : 'false'};
+  let pick = ${pickEnabled ? "true" : "false"};
   const box = document.createElement('div');
   box.setAttribute('data-om-hover', '1');
   box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;outline:2px solid Highlight;background:color-mix(in srgb, Highlight 14%, transparent);border-radius:4px;display:none;transition:all 60ms ease;';
@@ -174,7 +185,7 @@ export function buildBridgeSrcDoc(rawHtml: string, baseHref: string, token: stri
 
   const baseTag = `<base href="${escapedBase}" />`;
   let out = rawHtml;
-  if (/<head\b[^>]*>/i.test(out)) out = out.replace(/<head\b[^>]*>/i, m => `${m}\n${baseTag}`);
+  if (/<head\b[^>]*>/i.test(out)) out = out.replace(/<head\b[^>]*>/i, (m) => `${m}\n${baseTag}`);
   else out = `${baseTag}\n${out}`;
   if (/<\/body>/i.test(out)) out = out.replace(/<\/body>/i, `${bridge}\n</body>`);
   else out += `\n${bridge}`;

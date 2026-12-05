@@ -14,22 +14,13 @@
  * `~/.local/share/openmotion` directories.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import {
-  DESKTOP_APP_ID,
-  DESKTOP_DATA_LAYOUT_VERSION,
-} from '../../shared/desktop-builtin-rules.ts';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { DESKTOP_APP_ID, DESKTOP_DATA_LAYOUT_VERSION } from "../../shared/desktop-builtin-rules.ts";
 
-export const DESKTOP_LAYOUT_FILENAME = 'layout.json' as const;
+export const DESKTOP_LAYOUT_FILENAME = "layout.json" as const;
 
-export const DESKTOP_DATA_SUBDIRS = [
-  'config',
-  'components',
-  'approvals',
-  'logs',
-  'cache',
-] as const;
+export const DESKTOP_DATA_SUBDIRS = ["config", "components", "approvals", "logs", "cache"] as const;
 
 export type DesktopDataSubdir = (typeof DESKTOP_DATA_SUBDIRS)[number];
 
@@ -66,7 +57,7 @@ export class DesktopDataLayoutVersionError extends Error {
     super(
       `Unsupported desktop data layout formatVersion ${foundVersion} in ${layoutFile} (supported <= ${supportedVersion})`,
     );
-    this.name = 'DesktopDataLayoutVersionError';
+    this.name = "DesktopDataLayoutVersionError";
     this.layoutFile = layoutFile;
     this.foundVersion = foundVersion;
     this.supportedVersion = supportedVersion;
@@ -74,17 +65,17 @@ export class DesktopDataLayoutVersionError extends Error {
 }
 
 function isValidMetadataRecord(raw: unknown): raw is DesktopDataLayoutMetadata {
-  if (!raw || typeof raw !== 'object') return false;
+  if (!raw || typeof raw !== "object") return false;
   const candidate = raw as Record<string, unknown>;
   return (
-    typeof candidate.formatVersion === 'number' &&
+    typeof candidate.formatVersion === "number" &&
     Number.isInteger(candidate.formatVersion) &&
     candidate.formatVersion >= 1 &&
-    typeof candidate.appId === 'string' &&
+    typeof candidate.appId === "string" &&
     candidate.appId.length > 0 &&
-    typeof candidate.createdAt === 'string' &&
+    typeof candidate.createdAt === "string" &&
     candidate.createdAt.length > 0 &&
-    typeof candidate.updatedAt === 'string' &&
+    typeof candidate.updatedAt === "string" &&
     candidate.updatedAt.length > 0
   );
 }
@@ -95,9 +86,9 @@ function writeJsonAtomically(targetPath: string, payload: DesktopDataLayoutMetad
     dir,
     `.${path.basename(targetPath)}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`,
   );
-  const serialized = JSON.stringify(payload, null, 2) + '\n';
+  const serialized = JSON.stringify(payload, null, 2) + "\n";
   try {
-    writeFileSync(tempPath, serialized, 'utf8');
+    writeFileSync(tempPath, serialized, "utf8");
     renameSync(tempPath, targetPath);
   } catch (error) {
     try {
@@ -115,28 +106,30 @@ function writeJsonAtomically(targetPath: string, payload: DesktopDataLayoutMetad
 export function resolveDesktopDataLayoutPaths(userDataDir: string): DesktopDataLayoutPaths {
   const trimmed = userDataDir.trim();
   if (!trimmed) {
-    throw new Error('userDataDir must be a non-empty path');
+    throw new Error("userDataDir must be a non-empty path");
   }
   const rootDir = path.resolve(trimmed);
   return {
     rootDir,
     layoutFile: path.join(rootDir, DESKTOP_LAYOUT_FILENAME),
-    configDir: path.join(rootDir, 'config'),
-    componentsDir: path.join(rootDir, 'components'),
-    approvalsDir: path.join(rootDir, 'approvals'),
-    logsDir: path.join(rootDir, 'logs'),
-    cacheDir: path.join(rootDir, 'cache'),
+    configDir: path.join(rootDir, "config"),
+    componentsDir: path.join(rootDir, "components"),
+    approvalsDir: path.join(rootDir, "approvals"),
+    logsDir: path.join(rootDir, "logs"),
+    cacheDir: path.join(rootDir, "cache"),
   };
 }
 
 /**
  * Reads `layout.json` from `<userData>` if present and valid; returns `null` otherwise.
  */
-export function readDesktopDataLayoutMetadata(userDataDir: string): DesktopDataLayoutMetadata | null {
+export function readDesktopDataLayoutMetadata(
+  userDataDir: string,
+): DesktopDataLayoutMetadata | null {
   const paths = resolveDesktopDataLayoutPaths(userDataDir);
   if (!existsSync(paths.layoutFile)) return null;
   try {
-    const parsed: unknown = JSON.parse(readFileSync(paths.layoutFile, 'utf8'));
+    const parsed: unknown = JSON.parse(readFileSync(paths.layoutFile, "utf8"));
     return isValidMetadataRecord(parsed) ? parsed : null;
   } catch {
     return null;
@@ -216,8 +209,8 @@ export function resolveLayoutSubpath(
   const baseDir = path.resolve(layout.rootDir, subdir);
   const resolved = path.resolve(baseDir, ...segments);
   const relative = path.relative(baseDir, resolved);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
-    throw new Error(`Path escapes desktop data subdir "${subdir}": ${segments.join('/')}`);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error(`Path escapes desktop data subdir "${subdir}": ${segments.join("/")}`);
   }
   return resolved;
 }

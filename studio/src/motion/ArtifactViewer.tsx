@@ -1,13 +1,13 @@
-import { Fragment, Suspense, useMemo, type ComponentType } from 'react';
-import type { ArtifactKind, SessionArtifact } from '../../../shared/session';
-import { SuspenseOpeningGateMarker } from './editorOpeningGate';
-import { getMotionProjectEditor } from './MotionProjectEditor';
-import { useStudioHost } from './StudioHost';
+import { Fragment, Suspense, useMemo, type ComponentType } from "react";
+import type { ArtifactKind, SessionArtifact } from "../../../shared/session";
+import { SuspenseOpeningGateMarker } from "./editorOpeningGate";
+import { getMotionProjectEditor } from "./MotionProjectEditor";
+import { useStudioHost } from "./StudioHost";
 
 // Add a viewer adapter here when a mode introduces a new artifact kind.
 // The session and browser shell do not own the editor's internal state.
 const viewers: Record<ArtifactKind, () => ComponentType<{ resolvedProjectId: string }>> = {
-  'motion-project': getMotionProjectEditor,
+  "motion-project": getMotionProjectEditor,
 };
 
 export function ArtifactViewer({ artifact }: { artifact: SessionArtifact }) {

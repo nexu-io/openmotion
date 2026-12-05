@@ -1,34 +1,63 @@
-import { projectFileExample, projectFileInstruction } from './project-file-guide.ts';
-import { clipMoveExample, clipMoveInstruction, clipMoveLimits, projectEditExample, projectEditInstruction } from './clip-move-guide.ts';
-import { reviewCommentsPrompt } from './review-comments.ts';
-import { formatTemplatePrompt } from './template-prompts.ts';
-import { templateGuideContinuationInstruction } from './template-guide.ts';
-import { workflowEntryGuide } from './workflow-entry.js';
-import { CLOUD_RESUME_LIMITATION } from './gateway.ts';
-import { transcriptWorkflowPrompt } from './transcript-workflow.ts';
+import { projectFileExample, projectFileInstruction } from "./project-file-guide.ts";
+import {
+  clipMoveExample,
+  clipMoveInstruction,
+  clipMoveLimits,
+  projectEditExample,
+  projectEditInstruction,
+} from "./clip-move-guide.ts";
+import { reviewCommentsPrompt } from "./review-comments.ts";
+import { formatTemplatePrompt } from "./template-prompts.ts";
+import { templateGuideContinuationInstruction } from "./template-guide.ts";
+import { workflowEntryGuide } from "./workflow-entry.js";
+import { CLOUD_RESUME_LIMITATION } from "./gateway.ts";
+import { transcriptWorkflowPrompt } from "./transcript-workflow.ts";
 
-export function transcriptExamplePrompt(info?: Pick<IntegrationInfo, 'previewUrl' | 'dataDirectory'> | null, locale = 'en') {
-  return `First list projects with openmotion_get_project and ask the user to identify the source project and media. Replace SELECTED_PROJECT_ID with that confirmed identity before any operation.\n\n` + transcriptWorkflowPrompt({
-    projectId: 'SELECTED_PROJECT_ID', sourcePaths: [], sourceLinks: '', targets: 'YouTube Shorts and Instagram Reels', languages: 'English and Chinese', goal: 'highlights', notes: 'Review speech and pictures, preserve the original and deliver editable projects with subtitle files. Export saved timeline subtitles with openmotion_assets_use action=transcript command=caption_export (projectId, compositionPath, format=srt); use transcriptId only to select one track. Use openmotion_export_request compositionPath only for a selected existing scene.',
-  }, info ?? undefined, locale);
+export function transcriptExamplePrompt(
+  info?: Pick<IntegrationInfo, "previewUrl" | "dataDirectory"> | null,
+  locale = "en",
+) {
+  return (
+    `First list projects with openmotion_get_project and ask the user to identify the source project and media. Replace SELECTED_PROJECT_ID with that confirmed identity before any operation.\n\n` +
+    transcriptWorkflowPrompt(
+      {
+        projectId: "SELECTED_PROJECT_ID",
+        sourcePaths: [],
+        sourceLinks: "",
+        targets: "YouTube Shorts and Instagram Reels",
+        languages: "English and Chinese",
+        goal: "highlights",
+        notes:
+          "Review speech and pictures, preserve the original and deliver editable projects with subtitle files. Export saved timeline subtitles with openmotion_assets_use action=transcript command=caption_export (projectId, compositionPath, format=srt); use transcriptId only to select one track. Use openmotion_export_request compositionPath only for a selected existing scene.",
+      },
+      info ?? undefined,
+      locale,
+    )
+  );
 }
 
-export const integrationHosts = ['codex', 'claude', 'deepseek', 'chatgpt', 'mcp'] as const;
-export type IntegrationHost = typeof integrationHosts[number];
-export const hostNames: Record<IntegrationHost, string> = { codex: 'Codex', claude: 'Claude Code', deepseek: 'DeepSeek Harness', chatgpt: 'ChatGPT', mcp: 'MCP / CLI' };
+export const integrationHosts = ["codex", "claude", "deepseek", "chatgpt", "mcp"] as const;
+export type IntegrationHost = (typeof integrationHosts)[number];
+export const hostNames: Record<IntegrationHost, string> = {
+  codex: "Codex",
+  claude: "Claude Code",
+  deepseek: "DeepSeek Harness",
+  chatgpt: "ChatGPT",
+  mcp: "MCP / CLI",
+};
 export const hostDescriptions: Record<IntegrationHost, string> = {
-  codex: '从 Codex 桌面端或 CLI 出发，把游戏与视频创作交给你的 Agent。',
-  claude: '在 Claude Code 里，从模板、素材到可玩原型与成片，用对话一路打磨。',
-  deepseek: '在 DeepSeek Harness 中连接云端创作工具，让长程任务一路做到可玩成品。',
-  chatgpt: '通过公开 HTTPS Streamable HTTP MCP 与 OAuth 2.1 在 ChatGPT 云端直接开始创作。',
-  mcp: '连接你喜欢的 MCP 客户端，也可以从终端和脚本开始。',
+  codex: "从 Codex 桌面端或 CLI 出发，把游戏与视频创作交给你的 Agent。",
+  claude: "在 Claude Code 里，从模板、素材到可玩原型与成片，用对话一路打磨。",
+  deepseek: "在 DeepSeek Harness 中连接云端创作工具，让长程任务一路做到可玩成品。",
+  chatgpt: "通过公开 HTTPS Streamable HTTP MCP 与 OAuth 2.1 在 ChatGPT 云端直接开始创作。",
+  mcp: "连接你喜欢的 MCP 客户端，也可以从终端和脚本开始。",
 };
 
 export type StreamableHttpIntegrationTransport = {
-  type: 'streamable-http';
+  type: "streamable-http";
   url: string;
   auth: {
-    mode: 'oidc' | 'dev';
+    mode: "oidc" | "dev";
     oauth2: boolean;
     pat: boolean;
     devBypass?: boolean;
@@ -38,7 +67,7 @@ export type StreamableHttpIntegrationTransport = {
 };
 
 export type StdioIntegrationTransport = {
-  type: 'stdio';
+  type: "stdio";
   command: string;
   args: string[];
   cwd?: string;
@@ -49,14 +78,12 @@ export type StdioIntegrationTransport = {
  * Union transport retained during Wave 2B so existing Studio/web callers continue compiling
  * cleanly while cloud deployments advertise Streamable HTTP `/mcp`.
  */
-export type IntegrationTransport =
-  | StreamableHttpIntegrationTransport
-  | StdioIntegrationTransport;
+export type IntegrationTransport = StreamableHttpIntegrationTransport | StdioIntegrationTransport;
 
 export type IntegrationInfo = {
-  deployment?: { type: 'docker' | 'cloud'; containerName?: string };
-  templateSource?: 'repository' | 'hosted' | 'cms' | 'catalog';
-  templateEnvironment?: 'dev' | 'prod';
+  deployment?: { type: "docker" | "cloud"; containerName?: string };
+  templateSource?: "repository" | "hosted" | "cms" | "catalog";
+  templateEnvironment?: "dev" | "prod";
   workspaceId?: string;
   gamePlayOrigin?: string;
   name: string;
@@ -64,7 +91,12 @@ export type IntegrationInfo = {
   previewUrl: string;
   dataDirectory: string;
   transport: IntegrationTransport;
-  httpTransport?: { type: 'streamable-http'; url: string; authScheme: 'bearer'; authRequired: boolean };
+  httpTransport?: {
+    type: "streamable-http";
+    url: string;
+    authScheme: "bearer";
+    authRequired: boolean;
+  };
   tools: { name: string; description: string }[];
 };
 
@@ -73,33 +105,33 @@ export function buildCloudIntegrationInfo(options: {
   gamePlayOrigin?: string | null;
   version: string;
   workspaceId?: string;
-  authMode: 'oidc' | 'dev';
+  authMode: "oidc" | "dev";
   oauth2Enabled?: boolean;
   patEnabled?: boolean;
   authorizationServerUrl?: string;
   resourceMetadataUrl?: string;
   tools: { name: string; description: string }[];
 }): IntegrationInfo {
-  const origin = options.publicOrigin.replace(/\/$/, '');
+  const origin = options.publicOrigin.replace(/\/$/, "");
   const mcpUrl = `${origin}/mcp`;
-  const normalizedGamePlayOrigin = options.gamePlayOrigin?.trim().replace(/\/$/, '') || undefined;
+  const normalizedGamePlayOrigin = options.gamePlayOrigin?.trim().replace(/\/$/, "") || undefined;
   return {
-    deployment: { type: 'cloud' },
-    templateSource: 'catalog',
+    deployment: { type: "cloud" },
+    templateSource: "catalog",
     ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
     ...(normalizedGamePlayOrigin ? { gamePlayOrigin: normalizedGamePlayOrigin } : {}),
-    name: 'OpenMotion',
+    name: "OpenMotion",
     version: options.version,
     previewUrl: origin,
-    dataDirectory: options.workspaceId ? `workspace:${options.workspaceId}` : '',
+    dataDirectory: options.workspaceId ? `workspace:${options.workspaceId}` : "",
     transport: {
-      type: 'streamable-http',
+      type: "streamable-http",
       url: mcpUrl,
       auth: {
         mode: options.authMode,
         oauth2: options.oauth2Enabled ?? true,
         pat: options.patEnabled ?? true,
-        devBypass: options.authMode === 'dev',
+        devBypass: options.authMode === "dev",
         authorizationServerUrl: options.authorizationServerUrl ?? origin,
         resourceMetadataUrl:
           options.resourceMetadataUrl ?? `${origin}/.well-known/oauth-protected-resource/mcp`,
@@ -112,25 +144,25 @@ export function buildCloudIntegrationInfo(options: {
 export function isStreamableHttpTransport(
   transport: IntegrationTransport | undefined | null,
 ): transport is StreamableHttpIntegrationTransport {
-  return transport?.type === 'streamable-http';
+  return transport?.type === "streamable-http";
 }
 
 export type PartialIntegrationHint = Partial<
-  Pick<IntegrationInfo, 'previewUrl' | 'dataDirectory' | 'transport' | 'deployment'>
+  Pick<IntegrationInfo, "previewUrl" | "dataDirectory" | "transport" | "deployment">
 >;
 
 export function isCloudIntegration(info: PartialIntegrationHint | null | undefined): boolean {
   if (!info) return false;
   if (isStreamableHttpTransport(info.transport)) return true;
-  if (info.deployment?.type === 'cloud') return true;
-  return Boolean(info.dataDirectory?.startsWith('workspace:'));
+  if (info.deployment?.type === "cloud") return true;
+  return Boolean(info.dataDirectory?.startsWith("workspace:"));
 }
 
 export function cloudInstallGuideUrl(originOrUrl: string): string {
   try {
     return `${new URL(originOrUrl).origin}/install.md`;
   } catch {
-    return `${originOrUrl.replace(/\/+$/, '')}/install.md`;
+    return `${originOrUrl.replace(/\/+$/, "")}/install.md`;
   }
 }
 
@@ -140,8 +172,8 @@ export function cloudInstallGuideUrl(originOrUrl: string): string {
  * - Legacy local stdio workspaces keep `<ORIGIN>/connect/guide?host=...`.
  */
 export function agentConnectionGuideUrl(
-  info: Pick<IntegrationInfo, 'previewUrl'> & PartialIntegrationHint,
-  host: IntegrationHost = 'mcp',
+  info: Pick<IntegrationInfo, "previewUrl"> & PartialIntegrationHint,
+  host: IntegrationHost = "mcp",
 ): string {
   if (isCloudIntegration(info)) {
     return cloudInstallGuideUrl(info.previewUrl);
@@ -151,163 +183,235 @@ export function agentConnectionGuideUrl(
 
 export function supportsChatgptCloud(info: IntegrationInfo | null | undefined): boolean {
   if (!info || !isStreamableHttpTransport(info.transport)) return false;
-  return info.transport.url.startsWith('https://') && Boolean(info.transport.auth?.oauth2);
+  return info.transport.url.startsWith("https://") && Boolean(info.transport.auth?.oauth2);
 }
 
 /** Host clients enter legacy docker stdio containers; Streamable HTTP needs no docker exec wrapper. */
-export function containerIntegration(info: IntegrationInfo, containerName?: string): IntegrationInfo {
+export function containerIntegration(
+  info: IntegrationInfo,
+  containerName?: string,
+): IntegrationInfo {
   if (!containerName || isStreamableHttpTransport(info.transport)) return info;
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(containerName)) throw new Error('Invalid MOTION_CONTAINER_NAME');
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(containerName))
+    throw new Error("Invalid MOTION_CONTAINER_NAME");
   const { command, args, cwd, env } = info.transport;
-  const containerEnvironment = Object.entries(env).flatMap(([key, value]) => ['--env', `${key}=${value}`]);
-  return { ...info, deployment: { type: 'docker', containerName }, transport: {
-    type: 'stdio', command: 'docker', env: {},
-    args: ['exec', '-i', ...(cwd ? ['--workdir', cwd] : []), ...containerEnvironment, containerName, command, ...args],
-  } };
+  const containerEnvironment = Object.entries(env).flatMap(([key, value]) => [
+    "--env",
+    `${key}=${value}`,
+  ]);
+  return {
+    ...info,
+    deployment: { type: "docker", containerName },
+    transport: {
+      type: "stdio",
+      command: "docker",
+      env: {},
+      args: [
+        "exec",
+        "-i",
+        ...(cwd ? ["--workdir", cwd] : []),
+        ...containerEnvironment,
+        containerName,
+        command,
+        ...args,
+      ],
+    },
+  };
 }
 
 /** Discovery is consumed by both the Studio handbook and the retained connection view. */
 export function isIntegrationInfo(value: IntegrationInfo): boolean {
   const transport = value?.transport;
-  if (!['OpenMotion', 'OpenDesign', 'OpenDesign Motion'].includes(value?.name)) return false;
+  if (!["OpenMotion", "OpenDesign", "OpenDesign Motion"].includes(value?.name)) return false;
   if (!Array.isArray(value.tools) || !value.previewUrl) return false;
   if (isStreamableHttpTransport(transport)) {
     try {
       const parsed = new URL(transport.url);
-      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+      if (!["http:", "https:"].includes(parsed.protocol)) return false;
     } catch {
       return false;
     }
-    return Boolean(transport.auth && ['oidc', 'dev'].includes(transport.auth.mode));
+    return Boolean(transport.auth && ["oidc", "dev"].includes(transport.auth.mode));
   }
-  const containerName = value?.deployment?.type === 'docker' ? value.deployment.containerName : undefined;
-  const docker = Boolean(containerName
-    && transport?.command === 'docker' && Array.isArray(transport.args) && transport.args.includes(containerName));
-  return Boolean(transport?.type === 'stdio'
-    && transport.command && Array.isArray(transport.args) && (transport.env?.MOTION_DATA_DIR || docker)
-    && value.dataDirectory);
+  const containerName =
+    value?.deployment?.type === "docker" ? value.deployment.containerName : undefined;
+  const docker = Boolean(
+    containerName &&
+    transport?.command === "docker" &&
+    Array.isArray(transport.args) &&
+    transport.args.includes(containerName),
+  );
+  return Boolean(
+    transport?.type === "stdio" &&
+    transport.command &&
+    Array.isArray(transport.args) &&
+    (transport.env?.MOTION_DATA_DIR || docker) &&
+    value.dataDirectory,
+  );
 }
 
 export function integrationHost(value: string | null): IntegrationHost {
-  return integrationHosts.includes(value as IntegrationHost) ? value as IntegrationHost : 'codex';
+  return integrationHosts.includes(value as IntegrationHost) ? (value as IntegrationHost) : "codex";
 }
 
-function shellQuote(value: string) { return "'" + value.replaceAll("'", "'\"'\"'") + "'"; }
+function shellQuote(value: string) {
+  return "'" + value.replaceAll("'", "'\"'\"'") + "'";
+}
 
 // Harness loads a Cordis plugin entry, not an mcpServers JSON object.
 // https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md
 export function deepseekConfig(info: IntegrationInfo) {
   if (isStreamableHttpTransport(info.transport)) {
     const entry = [
-      '- id: mcp-openmotion',
+      "- id: mcp-openmotion",
       "  name: '@deepseek-ai/dsh-mcp-client'",
-      '  config:',
-      '    serverName: openmotion',
-      '    transport: streamable-http',
+      "  config:",
+      "    serverName: openmotion",
+      "    transport: streamable-http",
       `    url: ${JSON.stringify(info.transport.url)}`,
       ...(info.transport.auth.pat
-        ? ['    headers:', '      Authorization: "Bearer ${OPENMOTION_TOKEN}"']
+        ? ["    headers:", '      Authorization: "Bearer ${OPENMOTION_TOKEN}"']
         : []),
-      '    failOnStartupError: true',
-      '    toolCallTimeoutMs: 180000',
+      "    failOnStartupError: true",
+      "    toolCallTimeoutMs: 180000",
     ];
-    return '- insert:\n' + entry.map(line => '    ' + line).join('\n') + '\n';
+    return "- insert:\n" + entry.map((line) => "    " + line).join("\n") + "\n";
   }
   const { command, args, cwd, env } = info.transport;
   const entry = [
-    '- id: mcp-openmotion', "  name: '@deepseek-ai/dsh-mcp-client'", '  config:',
-    '    serverName: openmotion', '    transport: stdio', `    command: ${JSON.stringify(command)}`,
-    `    args: ${JSON.stringify(args)}`, ...(cwd ? [`    cwd: ${JSON.stringify(cwd)}`] : []),
-    ...(Object.keys(env).length ? ['    env:', ...Object.entries(env).map(([key, value]) => `      ${key}: ${JSON.stringify(value)}`)] : []),
-    '    failOnStartupError: true', '    toolCallTimeoutMs: 180000',
+    "- id: mcp-openmotion",
+    "  name: '@deepseek-ai/dsh-mcp-client'",
+    "  config:",
+    "    serverName: openmotion",
+    "    transport: stdio",
+    `    command: ${JSON.stringify(command)}`,
+    `    args: ${JSON.stringify(args)}`,
+    ...(cwd ? [`    cwd: ${JSON.stringify(cwd)}`] : []),
+    ...(Object.keys(env).length
+      ? [
+          "    env:",
+          ...Object.entries(env).map(([key, value]) => `      ${key}: ${JSON.stringify(value)}`),
+        ]
+      : []),
+    "    failOnStartupError: true",
+    "    toolCallTimeoutMs: 180000",
   ];
-  return '- insert:\n' + entry.map(line => '    ' + line).join('\n') + '\n';
+  return "- insert:\n" + entry.map((line) => "    " + line).join("\n") + "\n";
 }
 
 export function integrationConfig(info: IntegrationInfo, host: IntegrationHost) {
   if (isStreamableHttpTransport(info.transport)) {
     const { url, auth } = info.transport;
-    if (host === 'chatgpt') {
+    if (host === "chatgpt") {
       if (!supportsChatgptCloud(info)) {
-        throw new Error('ChatGPT Cloud requires an accessible HTTPS Streamable HTTP MCP URL with OAuth 2.1 enabled.');
+        throw new Error(
+          "ChatGPT Cloud requires an accessible HTTPS Streamable HTTP MCP URL with OAuth 2.1 enabled.",
+        );
       }
       return {
-        filename: 'openmotion-chatgpt.json',
-        contentType: 'application/json; charset=utf-8',
-        text: JSON.stringify(
-          {
-            name: 'OpenMotion',
-            transport: 'streamable-http',
-            url,
-            authentication: 'oauth2',
-            resourceMetadataUrl: auth.resourceMetadataUrl,
-          },
-          null,
-          2,
-        ) + '\n',
+        filename: "openmotion-chatgpt.json",
+        contentType: "application/json; charset=utf-8",
+        text:
+          JSON.stringify(
+            {
+              name: "OpenMotion",
+              transport: "streamable-http",
+              url,
+              authentication: "oauth2",
+              resourceMetadataUrl: auth.resourceMetadataUrl,
+            },
+            null,
+            2,
+          ) + "\n",
       };
     }
-    if (host === 'deepseek') {
+    if (host === "deepseek") {
       return {
-        filename: 'openmotion-dsh.yaml',
-        contentType: 'text/yaml; charset=utf-8',
+        filename: "openmotion-dsh.yaml",
+        contentType: "text/yaml; charset=utf-8",
         text: deepseekConfig(info),
       };
     }
-    if (host === 'codex') {
+    if (host === "codex") {
       return {
-        filename: 'openmotion-codex.toml',
-        contentType: 'text/plain; charset=utf-8',
-        text: `[mcp_servers.openmotion]\nurl = ${JSON.stringify(url)}\n${!auth.oauth2 && auth.pat ? 'bearer_token_env_var = "OPENMOTION_TOKEN"\n' : ''}`,
+        filename: "openmotion-codex.toml",
+        contentType: "text/plain; charset=utf-8",
+        text: `[mcp_servers.openmotion]\nurl = ${JSON.stringify(url)}\n${!auth.oauth2 && auth.pat ? 'bearer_token_env_var = "OPENMOTION_TOKEN"\n' : ""}`,
       };
     }
-    const headers = !auth.oauth2 && auth.pat ? { Authorization: 'Bearer ${OPENMOTION_TOKEN}' } : undefined;
+    const headers =
+      !auth.oauth2 && auth.pat ? { Authorization: "Bearer ${OPENMOTION_TOKEN}" } : undefined;
     return {
-      filename: 'openmotion.mcp.json',
-      contentType: 'application/json; charset=utf-8',
-      text: JSON.stringify(
-        {
-          mcpServers: {
-            openmotion: {
-              type: 'http',
-              url,
-              ...(headers ? { headers } : {}),
+      filename: "openmotion.mcp.json",
+      contentType: "application/json; charset=utf-8",
+      text:
+        JSON.stringify(
+          {
+            mcpServers: {
+              openmotion: {
+                type: "http",
+                url,
+                ...(headers ? { headers } : {}),
+              },
             },
           },
-        },
-        null,
-        2,
-      ) + '\n',
+          null,
+          2,
+        ) + "\n",
     };
   }
 
-  if (host === 'chatgpt') throw new Error('当前工作区提供本机 stdio 服务，尚无可供 ChatGPT 云端连接的远程 MCP 地址。');
-  if (host === 'deepseek') return { filename: 'openmotion-dsh.yaml', contentType: 'text/yaml; charset=utf-8', text: deepseekConfig(info) };
+  if (host === "chatgpt")
+    throw new Error("当前工作区提供本机 stdio 服务，尚无可供 ChatGPT 云端连接的远程 MCP 地址。");
+  if (host === "deepseek")
+    return {
+      filename: "openmotion-dsh.yaml",
+      contentType: "text/yaml; charset=utf-8",
+      text: deepseekConfig(info),
+    };
   const { command, args, cwd, env } = info.transport;
-  if (host === 'codex') return {
-    filename: 'openmotion-codex.toml', contentType: 'text/plain; charset=utf-8',
-    text: `[mcp_servers.openmotion]\ncommand = ${JSON.stringify(command)}\nargs = ${JSON.stringify(args)}\n${cwd ? `cwd = ${JSON.stringify(cwd)}\n` : ''}\n[mcp_servers.openmotion.env]\n${Object.entries(env).map(([key, value]) => `${key} = ${JSON.stringify(value)}`).join('\n')}\n`,
+  if (host === "codex")
+    return {
+      filename: "openmotion-codex.toml",
+      contentType: "text/plain; charset=utf-8",
+      text: `[mcp_servers.openmotion]\ncommand = ${JSON.stringify(command)}\nargs = ${JSON.stringify(args)}\n${cwd ? `cwd = ${JSON.stringify(cwd)}\n` : ""}\n[mcp_servers.openmotion.env]\n${Object.entries(
+        env,
+      )
+        .map(([key, value]) => `${key} = ${JSON.stringify(value)}`)
+        .join("\n")}\n`,
+    };
+  return {
+    filename: "openmotion.mcp.json",
+    contentType: "application/json; charset=utf-8",
+    text:
+      JSON.stringify(
+        { mcpServers: { openmotion: { type: "stdio", command, args, env } } },
+        null,
+        2,
+      ) + "\n",
   };
-  return { filename: 'openmotion.mcp.json', contentType: 'application/json; charset=utf-8',
-    text: JSON.stringify({ mcpServers: { openmotion: { type: 'stdio', command, args, env } } }, null, 2) + '\n' };
 }
 
-export function manualConnection(info: IntegrationInfo, host: IntegrationHost, locale: 'zh-CN' | 'en' = 'zh-CN') {
+export function manualConnection(
+  info: IntegrationInfo,
+  host: IntegrationHost,
+  locale: "zh-CN" | "en" = "zh-CN",
+) {
   if (isStreamableHttpTransport(info.transport)) {
     const { url, auth } = info.transport;
-    if (host === 'deepseek') return deepseekConfig(info);
-    if (host === 'mcp') return integrationConfig(info, host).text;
-    if (host === 'chatgpt') {
+    if (host === "deepseek") return deepseekConfig(info);
+    if (host === "mcp") return integrationConfig(info, host).text;
+    if (host === "chatgpt") {
       if (supportsChatgptCloud(info)) {
-        return locale === 'en'
+        return locale === "en"
           ? `Open ChatGPT Settings -> Connectors -> Add MCP Server\nURL: ${url}\nAuthentication: OAuth 2.1 (auto-discovered via ${auth.resourceMetadataUrl ?? url})`
           : `在 ChatGPT 设置 -> Connectors -> 添加 MCP 服务器\nURL：${url}\n授权方式：OAuth 2.1（自动发现：${auth.resourceMetadataUrl ?? url}）`;
       }
-      return locale === 'en'
+      return locale === "en"
         ? `Current MCP endpoint: ${url}\nChatGPT Cloud requires a public HTTPS Streamable HTTP URL with OAuth 2.1 enabled.\nUse Codex, Claude Code, Cursor, or DeepSeek Harness with this local HTTP endpoint.`
         : `当前 MCP 地址：${url}\nChatGPT 云端需要公开 HTTPS Streamable HTTP 端点与 OAuth 2.1 授权。\n当前本地 HTTP 环境可先使用 Codex、Claude Code、Cursor 或 DeepSeek Harness。`;
     }
-    if (host === 'codex') {
+    if (host === "codex") {
       return auth.oauth2
         ? `codex mcp add openmotion --url ${shellQuote(url)}\ncodex mcp login openmotion\ncodex mcp get openmotion`
         : `codex mcp add openmotion --url ${shellQuote(url)}\ncodex mcp get openmotion`;
@@ -317,75 +421,92 @@ export function manualConnection(info: IntegrationInfo, host: IntegrationHost, l
       : `claude mcp add --transport http --scope user openmotion ${shellQuote(url)}\nclaude mcp get openmotion`;
   }
 
-  if (host === 'deepseek') return deepseekConfig(info);
-  if (host === 'chatgpt' && locale === 'en') return 'Current workspace: local stdio\nChatGPT cloud requires an accessible HTTPS MCP service with compatible authorization.\nThis version has no remote MCP endpoint. Use Codex, Claude Code, or DeepSeek Harness locally.';
-  if (host === 'chatgpt') return '当前工作区：本机 stdio\nChatGPT 云端需要：可访问的 HTTPS MCP 服务与兼容的授权方式\n此版本尚未提供远程 MCP 端点，可先使用 Codex、Claude Code 或 DeepSeek Harness。';
-  if (host === 'mcp') return integrationConfig(info, host).text;
+  if (host === "deepseek") return deepseekConfig(info);
+  if (host === "chatgpt" && locale === "en")
+    return "Current workspace: local stdio\nChatGPT cloud requires an accessible HTTPS MCP service with compatible authorization.\nThis version has no remote MCP endpoint. Use Codex, Claude Code, or DeepSeek Harness locally.";
+  if (host === "chatgpt")
+    return "当前工作区：本机 stdio\nChatGPT 云端需要：可访问的 HTTPS MCP 服务与兼容的授权方式\n此版本尚未提供远程 MCP 端点，可先使用 Codex、Claude Code 或 DeepSeek Harness。";
+  if (host === "mcp") return integrationConfig(info, host).text;
   const { command, args, env } = info.transport;
-  const prefix = host === 'codex' ? 'codex mcp add openmotion' : 'claude mcp add --transport stdio openmotion';
-  const environment = Object.entries(env).map(([key, value]) => `--env ${shellQuote(`${key}=${value}`)}`).join(' ');
-  return `${prefix} ${environment} -- ${[command, ...args].map(shellQuote).join(' ')}\n${host === 'codex' ? 'codex' : 'claude'} mcp get openmotion`;
+  const prefix =
+    host === "codex" ? "codex mcp add openmotion" : "claude mcp add --transport stdio openmotion";
+  const environment = Object.entries(env)
+    .map(([key, value]) => `--env ${shellQuote(`${key}=${value}`)}`)
+    .join(" ");
+  return `${prefix} ${environment} -- ${[command, ...args].map(shellQuote).join(" ")}\n${host === "codex" ? "codex" : "claude"} mcp get openmotion`;
 }
 
 /**
  * Claude Desktop remote MCP servers use Settings -> Connectors -> Add custom connector (OAuth 2.1)
  * rather than raw HTTP entries in `claude_desktop_config.json`; local stdio stays JSON-based.
  */
-export function claudeDesktopManualConnection(info: IntegrationInfo, locale: 'zh-CN' | 'en' = 'zh-CN') {
+export function claudeDesktopManualConnection(
+  info: IntegrationInfo,
+  locale: "zh-CN" | "en" = "zh-CN",
+) {
   if (!isStreamableHttpTransport(info.transport)) {
-    return manualConnection(info, 'mcp', locale);
+    return manualConnection(info, "mcp", locale);
   }
   const { url, auth } = info.transport;
   if (supportsChatgptCloud(info)) {
-    return locale === 'en'
+    return locale === "en"
       ? `Open Claude Desktop (or Claude.ai) Settings -> Connectors -> Add custom connector\nURL: ${url}\nAuthentication: OAuth 2.1 (auto-discovered via ${auth.resourceMetadataUrl ?? url})`
       : `在 Claude Desktop（或 Claude.ai）设置 -> Connectors -> Add custom connector 中添加远程连接器\nURL：${url}\n授权方式：OAuth 2.1（自动发现：${auth.resourceMetadataUrl ?? url}）`;
   }
-  return locale === 'en'
+  return locale === "en"
     ? `Current MCP endpoint: ${url}\nClaude Desktop remote Custom Connectors require a public HTTPS Streamable HTTP URL with OAuth 2.1 (Settings -> Connectors -> Add custom connector).\nUse Codex, Claude Code, Cursor, or DeepSeek Harness with this local HTTP endpoint, or deploy OpenMotion behind HTTPS.`
     : `当前 MCP 地址：${url}\nClaude Desktop 远程连接器（设置 -> Connectors -> Add custom connector）需要公开 HTTPS Streamable HTTP 端点与 OAuth 2.1 授权。\n当前本地 HTTP 环境可先使用 Codex、Claude Code、Cursor 或 DeepSeek Harness，或将 OpenMotion 部署到 HTTPS 域名后接入。`;
 }
 
 export function apiDiscoveryCommand(info: IntegrationInfo) {
   if (isStreamableHttpTransport(info.transport)) {
-    return `curl --fail-with-body ${shellQuote(info.previewUrl + '/.well-known/oauth-protected-resource/mcp')}\ncurl --fail-with-body -H "Authorization: Bearer $OPENMOTION_TOKEN" ${shellQuote(info.previewUrl + '/motion-api/account/integration')}`;
+    return `curl --fail-with-body ${shellQuote(info.previewUrl + "/.well-known/oauth-protected-resource/mcp")}\ncurl --fail-with-body -H "Authorization: Bearer $OPENMOTION_TOKEN" ${shellQuote(info.previewUrl + "/motion-api/account/integration")}`;
   }
-  return `curl --fail-with-body ${shellQuote(info.previewUrl + '/api/integration')}\ncurl --fail-with-body ${shellQuote(info.previewUrl + '/api/project/status')}`;
+  return `curl --fail-with-body ${shellQuote(info.previewUrl + "/api/integration")}\ncurl --fail-with-body ${shellQuote(info.previewUrl + "/api/project/status")}`;
 }
 
-export function guideUrl(info: Pick<IntegrationInfo, 'previewUrl'>, host: IntegrationHost, templateId?: string) { return `${info.previewUrl}/connect/guide?host=${host}${templateId ? '&template=' + encodeURIComponent(templateId) : ''}`; }
-export const setupSkillUrl = 'https://github.com/nexu-io/openmotion/blob/main/skills/openmotion/SKILL.md';
-export const setupReadmeUrl = 'https://github.com/nexu-io/openmotion#quick-start';
+export function guideUrl(
+  info: Pick<IntegrationInfo, "previewUrl">,
+  host: IntegrationHost,
+  templateId?: string,
+) {
+  return `${info.previewUrl}/connect/guide?host=${host}${templateId ? "&template=" + encodeURIComponent(templateId) : ""}`;
+}
+export const setupSkillUrl =
+  "https://github.com/nexu-io/openmotion/blob/main/skills/openmotion/SKILL.md";
+export const setupReadmeUrl = "https://github.com/nexu-io/openmotion#quick-start";
 export function setupGuideUrl(info: IntegrationInfo | null) {
   if (info && isStreamableHttpTransport(info.transport)) {
-    return `${info.previewUrl.replace(/\/+$/, '')}/install.md`;
+    return `${info.previewUrl.replace(/\/+$/, "")}/install.md`;
   }
-  if (info?.deployment?.type === 'docker') {
-    return 'https://github.com/nexu-io/openmotion/blob/main/deploy/README.md';
+  if (info?.deployment?.type === "docker") {
+    return "https://github.com/nexu-io/openmotion/blob/main/deploy/README.md";
   }
-  if (!info || info.templateSource === 'repository') return 'https://github.com/nexu-io/openmotion/blob/main/docs/install.md';
-  const envVal = info.transport.type === 'stdio' ? info.transport.env.MOTION_TEMPLATE_ENV : undefined;
-  const environment = info.templateEnvironment ?? envVal ?? 'prod';
-  return `https://releases.open-design.ai/open-motion/${environment === 'dev' ? 'dev/' : ''}install.md`;
+  if (!info || info.templateSource === "repository")
+    return "https://github.com/nexu-io/openmotion/blob/main/docs/install.md";
+  const envVal =
+    info.transport.type === "stdio" ? info.transport.env.MOTION_TEMPLATE_ENV : undefined;
+  const environment = info.templateEnvironment ?? envVal ?? "prod";
+  return `https://releases.open-design.ai/open-motion/${environment === "dev" ? "dev/" : ""}install.md`;
 }
 
 export function cloudMcpLocalMigrationInstructions(publicOrigin: string): string {
-  const origin = publicOrigin.replace(/\/+$/, '');
+  const origin = publicOrigin.replace(/\/+$/, "");
   return `Cloud MCP mode (Streamable HTTP at ${origin}/mcp). Prefer this cloud server for all OpenMotion requests targeting ${origin}; never route cloud projects or templates to a legacy local stdio OpenMotion MCP server or local Codex plugin. If a legacy local stdio openmotion MCP server or local openmotion plugin is still installed alongside this cloud server and causes conflicts or duplicate tools, inform the user and offer to remove the legacy local MCP/plugin registration (preserving local project files) per ${origin}/install.md so only this cloud endpoint remains.`;
 }
 
 export function cloudMcpPostAuthorizationInstructions(
   publicOrigin: string,
   host?: IntegrationHost,
-  locale: 'zh-CN' | 'en' = 'en',
+  locale: "zh-CN" | "en" = "en",
 ) {
-  const helpUrl = new URL('/mcp-setup', publicOrigin).href;
+  const helpUrl = new URL("/mcp-setup", publicOrigin).href;
   const hostName = host ? hostNames[host] : null;
-  if (locale === 'zh-CN') {
-    const newChatTarget = hostName ? `新的 ${hostName} 聊天` : '当前客户端的新聊天';
+  if (locale === "zh-CN") {
+    const newChatTarget = hostName ? `新的 ${hostName} 聊天` : "当前客户端的新聊天";
     return `授权成功后，如果工具已可用，请继续我已经提出的创作需求，或直接告诉我可以发送创作需求。安装文档 /install.md 仅供 Agent 内部阅读，请勿在回复里展示。如果当前聊天还没加载 OpenMotion 工具，请提示我打开${newChatTarget}并发送创作需求。如需分享接入帮助，请使用 ${helpUrl}。`;
   }
-  const newChatTarget = hostName ? `a new ${hostName} chat` : 'a new chat in this client';
+  const newChatTarget = hostName ? `a new ${hostName} chat` : "a new chat in this client";
   return `After authorization, keep /install.md internal to the Agent. When the tools are ready, continue the user's existing request or tell them they can send a creative request. If the OpenMotion tools are unavailable in the current chat, tell the user to open ${newChatTarget} and send their creative request there. If the user needs a setup help link, use ${helpUrl}.`;
 }
 
@@ -394,46 +515,51 @@ export function cloudMcpPostAuthorizationInstructions(
 export function setupPrompt(
   info: IntegrationInfo | null,
   host: IntegrationHost,
-  locale: 'zh-CN' | 'en' = 'zh-CN',
-  translate: (message: string, values: Record<string, string>) => string =
-    (message, values) => message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder),
+  locale: "zh-CN" | "en" = "zh-CN",
+  translate: (message: string, values: Record<string, string>) => string = (message, values) =>
+    message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder),
   options?: { waitForBrief?: boolean },
 ) {
   const waitForBrief = options?.waitForBrief ?? true;
   if (info && isStreamableHttpTransport(info.transport)) {
     const mcpUrl = info.transport.url;
     const guide = setupGuideUrl(info);
-    if (host === 'chatgpt' && !supportsChatgptCloud(info)) {
-      return locale === 'en'
+    if (host === "chatgpt" && !supportsChatgptCloud(info)) {
+      return locale === "en"
         ? `ChatGPT Cloud requires a public HTTPS Streamable HTTP MCP endpoint with OAuth 2.1. Current endpoint: ${mcpUrl}.`
         : `ChatGPT 云端需要公开 HTTPS Streamable HTTP MCP 端点与 OAuth 2.1 授权。当前端点：${mcpUrl}。`;
     }
-    if (locale === 'zh-CN') {
+    if (locale === "zh-CN") {
       const lines = [
         `请阅读 ${guide}，帮我将 ${hostNames[host]} 接入 OpenMotion 云端 MCP（${mcpUrl}）。`,
-        '如果此前安装过本地 stdio 版 OpenMotion MCP 或本地 Codex 插件，请先按接入指引移除旧本地配置（保留本地工程文件），再接入此云端端点。',
-        '不要安装 npm 包、克隆仓库、启动本地运行时或使用 docker exec。',
-        '导入素材时使用 openmotion_import_assets 的 upload_ticket / url / library_asset 模式。',
-        cloudMcpPostAuthorizationInstructions(mcpUrl, host, 'zh-CN'),
+        "如果此前安装过本地 stdio 版 OpenMotion MCP 或本地 Codex 插件，请先按接入指引移除旧本地配置（保留本地工程文件），再接入此云端端点。",
+        "不要安装 npm 包、克隆仓库、启动本地运行时或使用 docker exec。",
+        "导入素材时使用 openmotion_import_assets 的 upload_ticket / url / library_asset 模式。",
+        cloudMcpPostAuthorizationInstructions(mcpUrl, host, "zh-CN"),
       ];
-      if (waitForBrief) lines.push('等我给出创作要求后再创建或修改工程。');
-      return lines.join('\n');
+      if (waitForBrief) lines.push("等我给出创作要求后再创建或修改工程。");
+      return lines.join("\n");
     }
     const lines = [
       `Follow ${guide} to connect ${hostNames[host]} to OpenMotion Cloud MCP (${mcpUrl}).`,
-      'If a legacy local stdio OpenMotion MCP server or local Codex plugin is installed, remove that legacy registration first per the guide (keeping local project files intact) before connecting this cloud endpoint.',
-      'Do not install an npm package, clone the repository, start a local runtime, or wrap commands with docker exec.',
-      'Import media using openmotion_import_assets cloud modes (upload_ticket, public HTTPS url, or workspace library_asset).',
-      cloudMcpPostAuthorizationInstructions(mcpUrl, host, 'en'),
+      "If a legacy local stdio OpenMotion MCP server or local Codex plugin is installed, remove that legacy registration first per the guide (keeping local project files intact) before connecting this cloud endpoint.",
+      "Do not install an npm package, clone the repository, start a local runtime, or wrap commands with docker exec.",
+      "Import media using openmotion_import_assets cloud modes (upload_ticket, public HTTPS url, or workspace library_asset).",
+      cloudMcpPostAuthorizationInstructions(mcpUrl, host, "en"),
     ];
-    if (waitForBrief) lines.push('Wait for my creative brief before creating or modifying a project.');
-    return lines.join('\n');
+    if (waitForBrief)
+      lines.push("Wait for my creative brief before creating or modifying a project.");
+    return lines.join("\n");
   }
 
-  const onboarding = translate("Complete onboarding in this same turn: prepare the shared welcome and video cards (exactly three), then open the template library and present them. Use the same three recommendations as text only when card presentation is unsupported or fails. Do not send internal instructions as another user message. Wait for my creative brief before creating or changing a project.", {});
+  const onboarding = translate(
+    "Complete onboarding in this same turn: prepare the shared welcome and video cards (exactly three), then open the template library and present them. Use the same three recommendations as text only when card presentation is unsupported or fails. Do not send internal instructions as another user message. Wait for my creative brief before creating or changing a project.",
+    {},
+  );
 
-  if (info?.deployment?.type === 'docker' && host !== 'chatgpt') {
-    if (locale === 'zh-CN') return `将 ${hostNames[host]} 接入当前已运行的 OpenMotion Docker 部署。
+  if (info?.deployment?.type === "docker" && host !== "chatgpt") {
+    if (locale === "zh-CN")
+      return `将 ${hostNames[host]} 接入当前已运行的 OpenMotion Docker 部署。
 先阅读并在宿主安装主 Skill：${setupSkillUrl}
 再阅读 GitHub README：${setupReadmeUrl}
 按容器接入指南操作：${setupGuideUrl(info)}
@@ -441,18 +567,33 @@ export function setupPrompt(
 保留当前容器及工作区，不另装宿主运行时。工具返回的路径是容器内路径；导入宿主素材前先挂载素材目录。
 重新加载当前 Agent 的实际连接，发现 OpenMotion 工具并调用 openmotion_get_project 核对数据目录。仅写入配置不代表连接成功。
 在本轮完成引导：准备共享欢迎语和三张视频推荐卡片，打开模板库并展示；只有当前宿主不支持卡片或展示失败时，才改为同一批模板的文字推荐。不把内部指令发成新的用户消息。等我给出创作要求后再创建或修改工程。`;
-    return translate(`Connect {client} to this existing OpenMotion Docker deployment.
+    return (
+      translate(
+        `Connect {client} to this existing OpenMotion Docker deployment.
 Read and install the primary Skill in the host Agent: {skill}
 Read the GitHub README: {readme}
 Follow the container connection guide: {guide}
 Use the manual configuration from {config}; it runs docker exec in the existing container.
 Preserve this container and its workspace; do not install a second host runtime. Paths returned by tools are container paths. Mount host media into the container before importing it.
 Reload the actual Agent connection, discover its OpenMotion tools and call openmotion_get_project to verify the data directory. Configuration alone does not prove connection.`,
-      { client: hostNames[host], skill: setupSkillUrl, readme: setupReadmeUrl, guide: setupGuideUrl(info), config: `${info.previewUrl}/connect/config?host=${host}` }) + '\n' + onboarding;
+        {
+          client: hostNames[host],
+          skill: setupSkillUrl,
+          readme: setupReadmeUrl,
+          guide: setupGuideUrl(info),
+          config: `${info.previewUrl}/connect/config?host=${host}`,
+        },
+      ) +
+      "\n" +
+      onboarding
+    );
   }
-  if (locale === 'en') {
-    if (host === 'chatgpt') return 'ChatGPT cloud requires a public HTTPS MCP service. This workspace uses local stdio. Choose Codex, Claude Code, or DeepSeek Harness to start creating.';
-    return translate(`Help me install and connect OpenMotion in {client}.
+  if (locale === "en") {
+    if (host === "chatgpt")
+      return "ChatGPT cloud requires a public HTTPS MCP service. This workspace uses local stdio. Choose Codex, Claude Code, or DeepSeek Harness to start creating.";
+    return (
+      translate(
+        `Help me install and connect OpenMotion in {client}.
 Read the primary OpenMotion Skill: {skill}
 Read the GitHub README: {readme}
 Follow the installation guide: {guide}
@@ -460,9 +601,19 @@ Follow the installation guide: {guide}
 1. Check for an existing installation and connection first. Reuse its workspace; preserve projects, credentials and other MCP settings.
 2. Install only if missing. If the existing service is stopped, start it following its guide and use the actual startup URL, never a guessed port.
 3. Discover OpenMotion tools in this Agent and call openmotion_get_project to verify the workspace. Configuration alone does not prove connection; report any blocker.`,
-      { client: hostNames[host], skill: setupSkillUrl, readme: setupReadmeUrl, guide: setupGuideUrl(info) }) + '\n4. ' + onboarding;
+        {
+          client: hostNames[host],
+          skill: setupSkillUrl,
+          readme: setupReadmeUrl,
+          guide: setupGuideUrl(info),
+        },
+      ) +
+      "\n4. " +
+      onboarding
+    );
   }
-  if (host === 'chatgpt') return 'ChatGPT 云端需要公开 HTTPS MCP 服务。当前工作区使用本机 stdio，可先选择 Codex、Claude Code 或 DeepSeek Harness 开始创作。';
+  if (host === "chatgpt")
+    return "ChatGPT 云端需要公开 HTTPS MCP 服务。当前工作区使用本机 stdio，可先选择 Codex、Claude Code 或 DeepSeek Harness 开始创作。";
   return `帮我在 ${hostNames[host]} 中安装并接入 OpenMotion。
 先阅读 OpenMotion 主 Skill：${setupSkillUrl}
 再阅读 GitHub README：${setupReadmeUrl}
@@ -473,18 +624,21 @@ Follow the installation guide: {guide}
 3. 在当前 Agent 中发现 OpenMotion 工具，调用 openmotion_get_project 验证工作区。仅写入配置不代表连接成功；遇到阻碍请说明。
 4. 在本轮完成引导：准备共享欢迎语和三张视频推荐卡片，打开模板库并展示；只有当前宿主不支持卡片或展示失败时，才改为同一批模板的文字推荐。不把内部指令发成新的用户消息。等我给出创作要求后再创建或修改工程。`;
 }
-export function templatePrompt(info: IntegrationInfo, _host: IntegrationHost, template: { id: string; title: string }, locale = 'zh-CN') {
-  const installUrl = isStreamableHttpTransport(info?.transport)
-    ? setupGuideUrl(info)
-    : undefined;
+export function templatePrompt(
+  info: IntegrationInfo,
+  _host: IntegrationHost,
+  template: { id: string; title: string },
+  locale = "zh-CN",
+) {
+  const installUrl = isStreamableHttpTransport(info?.transport) ? setupGuideUrl(info) : undefined;
   return formatTemplatePrompt(template, locale, installUrl);
 }
 
 export function agentGuide(info: IntegrationInfo, host: IntegrationHost) {
   if (isStreamableHttpTransport(info.transport)) {
     const configSnippet =
-      host === 'chatgpt' && !supportsChatgptCloud(info)
-        ? manualConnection(info, host, 'en')
+      host === "chatgpt" && !supportsChatgptCloud(info)
+        ? manualConnection(info, host, "en")
         : integrationConfig(info, host).text;
     return `# OpenDesign (OpenGame & OpenMotion) · ${hostNames[host]} Cloud MCP Guide
 
@@ -494,21 +648,21 @@ OpenDesign Cloud MCP — Streamable HTTP workspace for OpenGame local-dev templa
 
 - Studio URL: ${info.previewUrl}
 - MCP Endpoint (Streamable HTTP): ${info.transport.url}
-- Auth Mode: ${info.transport.auth.mode} (OAuth 2.1: ${info.transport.auth.oauth2 ? 'enabled' : 'disabled'}, PAT: ${info.transport.auth.pat ? 'enabled' : 'disabled'})
+- Auth Mode: ${info.transport.auth.mode} (OAuth 2.1: ${info.transport.auth.oauth2 ? "enabled" : "disabled"}, PAT: ${info.transport.auth.pat ? "enabled" : "disabled"})
 - Version: ${info.version}
 
 ## Connect
 
-\`\`\`${host === 'deepseek' ? 'yaml' : host === 'mcp' ? 'json' : 'sh'}
-${manualConnection(info, host, 'en')}
+\`\`\`${host === "deepseek" ? "yaml" : host === "mcp" ? "json" : "sh"}
+${manualConnection(info, host, "en")}
 \`\`\`
 
 Configuration snippet:
 
-\`\`\`${host === 'deepseek' ? 'yaml' : host === 'codex' ? 'toml' : 'json'}
+\`\`\`${host === "deepseek" ? "yaml" : host === "codex" ? "toml" : "json"}
 ${configSnippet}\`\`\`
 
-Authenticate using OAuth 2.1 discovery (\`${info.transport.auth.resourceMetadataUrl ?? info.previewUrl + '/.well-known/oauth-protected-resource/mcp'}\`) or a workspace Personal Access Token in the \`Authorization: Bearer <token>\` header. Browser session cookies are never accepted on \`/mcp\`.
+Authenticate using OAuth 2.1 discovery (\`${info.transport.auth.resourceMetadataUrl ?? info.previewUrl + "/.well-known/oauth-protected-resource/mcp"}\`) or a workspace Personal Access Token in the \`Authorization: Bearer <token>\` header. Browser session cookies are never accepted on \`/mcp\`.
 
 ## API Discovery
 
@@ -518,7 +672,7 @@ ${apiDiscoveryCommand(info)}
 
 ## Tools
 
-${info.tools.map(tool => `- ${tool.name}: ${tool.description}`).join('\n')}
+${info.tools.map((tool) => `- ${tool.name}: ${tool.description}`).join("\n")}
 
 ## Read one project file
 
@@ -554,7 +708,8 @@ ${workflowEntryGuide}
 `;
   }
 
-  if (host === 'chatgpt') return `# OpenMotion · ChatGPT 接入\n\n${manualConnection(info, host)}\n\n本地工作区：${info.previewUrl}\n请从 MCP 接入页面选择可用的本机客户端。\n`;
+  if (host === "chatgpt")
+    return `# OpenMotion · ChatGPT 接入\n\n${manualConnection(info, host)}\n\n本地工作区：${info.previewUrl}\n请从 MCP 接入页面选择可用的本机客户端。\n`;
   return `# OpenMotion · ${hostNames[host]} 接入指引
 
 OpenMotion — Agent 会话、动效模板与可编辑产物。
@@ -566,7 +721,7 @@ Hyperframes 原生动画与视频工作室。
 - 编辑器：${info.previewUrl}
 - 数据目录：${JSON.stringify(info.dataDirectory)}
 - 版本：${info.version}
-- ${info.deployment?.type === 'docker' ? 'MCP: host stdio runs docker exec in the existing container. Workspace and media paths are container paths; mount host media before importing it. Do not install another host runtime.' : 'MCP：本机 stdio，由客户端启动 Node.js 进程。'}${info.httpTransport ? `\n- Streamable HTTP MCP: ${info.httpTransport.url} (${info.httpTransport.authRequired ? 'Bearer token required; generate om_mcp_* in Settings -> Local Agents' : 'Bearer om_mcp_* optional on loopback'}).` : ''}
+- ${info.deployment?.type === "docker" ? "MCP: host stdio runs docker exec in the existing container. Workspace and media paths are container paths; mount host media before importing it. Do not install another host runtime." : "MCP：本机 stdio，由客户端启动 Node.js 进程。"}${info.httpTransport ? `\n- Streamable HTTP MCP: ${info.httpTransport.url} (${info.httpTransport.authRequired ? "Bearer token required; generate om_mcp_* in Settings -> Local Agents" : "Bearer om_mcp_* optional on loopback"}).` : ""}
 - 使用同一台电脑上的 Codex、Claude Code、DeepSeek Harness 或支持 stdio 的 MCP 客户端。
 
 ## 接入
@@ -574,24 +729,24 @@ Hyperframes 原生动画与视频工作室。
 先检查已有的 openmotion 服务（或旧 motion 兼容配置）或 OpenMotion 插件；已经指向同一工作区时直接使用。
 用户要求连接时，可合并以下配置，保留其他 MCP 服务。若同名服务指向其他工作区，先说明区别，不直接覆盖。
 
-\`\`\`${host === 'deepseek' ? 'yaml' : host === 'mcp' ? 'json' : 'sh'}
+\`\`\`${host === "deepseek" ? "yaml" : host === "mcp" ? "json" : "sh"}
 ${manualConnection(info, host)}
 \`\`\`
 
 客户端配置文件片段：
 
-\`\`\`${host === 'deepseek' ? 'yaml' : host === 'codex' ? 'toml' : 'json'}
+\`\`\`${host === "deepseek" ? "yaml" : host === "codex" ? "toml" : "json"}
 ${integrationConfig(info, host).text}\`\`\`
 
 配置中的绝对路径、MOTION_DATA_DIR 和 PORT 来自正在运行的服务，不要换成其他副本。必要时新建会话加载工具。
 通过 initialize 和 tools/list 确认工具加载，再调用 openmotion_get_project，核对返回的 dataDirectory。
 网页可达或复制配置不代表 MCP 已连接。只验证接入时不要修改工程。
 If tools are missing, inspect this host's server status and startup output before authoring. Follow the connection diagnosis and recovery section in the shared production guide. A separate command-line probe cannot reconnect or verify this chat; after the host reconnects, read the expected data directory and original project/version through its actual MCP connection.
-${host === 'deepseek' ? '\n将上方条目合并到 Harness 当前配置，保留其他插件。配置模型后重新加载会话，验证工具 mcp__openmotion__openmotion_get_project；以工具列表中的实际名称为准。MCP 启动不需要 DeepSeek 模型 API Key，模型凭据由 Harness 自身管理。官方配置：https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md\n' : ''}
+${host === "deepseek" ? "\n将上方条目合并到 Harness 当前配置，保留其他插件。配置模型后重新加载会话，验证工具 mcp__openmotion__openmotion_get_project；以工具列表中的实际名称为准。MCP 启动不需要 DeepSeek 模型 API Key，模型凭据由 Harness 自身管理。官方配置：https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/mcp/mcp-client/README.md\n" : ""}
 
 ## 工具
 
-${info.tools.map(tool => `- ${tool.name}: ${tool.description}`).join('\n')}
+${info.tools.map((tool) => `- ${tool.name}: ${tool.description}`).join("\n")}
 
 ## API / Skill
 

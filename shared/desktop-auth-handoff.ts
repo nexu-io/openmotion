@@ -11,8 +11,8 @@
  *    response writes `om_session` directly into the window cookie jar.
  */
 
-export const DESKTOP_HANDOFF_START_PATH = '/auth/desktop/start' as const;
-export const DESKTOP_HANDOFF_EXCHANGE_PATH = '/auth/desktop/exchange' as const;
+export const DESKTOP_HANDOFF_START_PATH = "/auth/desktop/start" as const;
+export const DESKTOP_HANDOFF_EXCHANGE_PATH = "/auth/desktop/exchange" as const;
 export const DESKTOP_HANDOFF_TTL_SEC = 60 as const;
 
 export type DesktopHandoffExchangeRequest = {
@@ -21,22 +21,22 @@ export type DesktopHandoffExchangeRequest = {
   redirectUri: string;
 };
 
-export const DESKTOP_HANDOFF_PLAN_TIERS = ['free', 'go', 'plus', 'pro', 'max', 'unknown'] as const;
+export const DESKTOP_HANDOFF_PLAN_TIERS = ["free", "go", "plus", "pro", "max", "unknown"] as const;
 export type DesktopHandoffPlanTier = (typeof DESKTOP_HANDOFF_PLAN_TIERS)[number];
 
 export function normalizeDesktopHandoffPlanTier(raw: unknown): DesktopHandoffPlanTier {
-  if (typeof raw !== 'string') return 'unknown';
+  if (typeof raw !== "string") return "unknown";
   const normalized = raw.trim().toLowerCase();
   if (
-    normalized === 'free' ||
-    normalized === 'go' ||
-    normalized === 'plus' ||
-    normalized === 'pro' ||
-    normalized === 'max'
+    normalized === "free" ||
+    normalized === "go" ||
+    normalized === "plus" ||
+    normalized === "pro" ||
+    normalized === "max"
   ) {
     return normalized;
   }
-  return 'unknown';
+  return "unknown";
 }
 
 export type DesktopHandoffExchangeResponse = {
@@ -61,17 +61,17 @@ export type DesktopHandoffExchangeResponse = {
 export function isValidDesktopLoopbackRedirectUri(rawUri: string): boolean {
   try {
     const parsed = new URL(rawUri);
-    if (parsed.protocol !== 'http:') return false;
+    if (parsed.protocol !== "http:") return false;
     if (parsed.username || parsed.password || parsed.hash) return false;
     const host = parsed.hostname.toLowerCase();
-    if (host !== '127.0.0.1' && host !== 'localhost' && host !== '[::1]') {
+    if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") {
       return false;
     }
     const port = Number.parseInt(parsed.port, 10);
     if (!Number.isInteger(port) || port < 1024 || port > 65535) {
       return false;
     }
-    return parsed.pathname.startsWith('/');
+    return parsed.pathname.startsWith("/");
   } catch {
     return false;
   }

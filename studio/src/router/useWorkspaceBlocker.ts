@@ -1,9 +1,9 @@
-import { useEffect, useRef, type RefObject } from 'react';
-import { useBlocker, useLocation } from 'react-router';
-import { editorProjectIdFromPath } from '../../../shared/spa-routes';
-import { useI18n } from '../i18n/I18n';
-import { requestedProject } from '../motion/workspaceRouting';
-import { readWorkspacePage } from '../motion/workspacePageRouting';
+import { useEffect, useRef, type RefObject } from "react";
+import { useBlocker, useLocation } from "react-router";
+import { editorProjectIdFromPath } from "../../../shared/spa-routes";
+import { useI18n } from "../i18n/I18n";
+import { requestedProject } from "../motion/workspaceRouting";
+import { readWorkspacePage } from "../motion/workspacePageRouting";
 
 export type WorkspaceBlockerOptions = {
   enabled: boolean;
@@ -20,10 +20,12 @@ function locationKey(loc: LocationLike): string {
 }
 
 function isSameProjectAndSession(current: LocationLike, next: LocationLike): boolean {
-  const prevProject = editorProjectIdFromPath(current.pathname) ?? requestedProject(current.search, current.hash);
-  const nextProject = editorProjectIdFromPath(next.pathname) ?? requestedProject(next.search, next.hash);
-  const prevSession = new URLSearchParams(current.search).get('session');
-  const nextSession = new URLSearchParams(next.search).get('session');
+  const prevProject =
+    editorProjectIdFromPath(current.pathname) ?? requestedProject(current.search, current.hash);
+  const nextProject =
+    editorProjectIdFromPath(next.pathname) ?? requestedProject(next.search, next.hash);
+  const prevSession = new URLSearchParams(current.search).get("session");
+  const nextSession = new URLSearchParams(next.search).get("session");
   return prevProject === nextProject && prevSession === nextSession;
 }
 
@@ -57,10 +59,11 @@ export function useWorkspaceBlocker({
   const lastLocationKey = useRef(locationKey(routerLocation));
 
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
-    if (!enabled || historyAction !== 'POP') return false;
+    if (!enabled || historyAction !== "POP") return false;
     const sameProject = isSameProjectAndSession(currentLocation, nextLocation);
     const leavingTemplates =
-      readWorkspacePage(currentLocation.search, currentLocation.hash, currentLocation.pathname).templates &&
+      readWorkspacePage(currentLocation.search, currentLocation.hash, currentLocation.pathname)
+        .templates &&
       !readWorkspacePage(nextLocation.search, nextLocation.hash, nextLocation.pathname).templates;
     return actingRef.current || !sameProject || leavingTemplates;
   });
@@ -71,14 +74,14 @@ export function useWorkspaceBlocker({
     if (currentKey === lastLocationKey.current) return;
     lastLocationKey.current = currentKey;
     attemptRef.current += 1;
-    if (blocker.state === 'blocked') {
+    if (blocker.state === "blocked") {
       pendingProceedKey.current = null;
       blocker.reset();
     }
   }, [routerLocation, blocker]);
 
   useEffect(() => {
-    if (blocker.state !== 'blocked') return;
+    if (blocker.state !== "blocked") return;
     let cancelled = false;
     const attempt = ++attemptRef.current;
     const sameProject = isSameProjectAndSession(latestLocation.current, blocker.location);
@@ -86,7 +89,8 @@ export function useWorkspaceBlocker({
 
     void (async () => {
       try {
-        if (actingRef.current) throw new Error(latestTranslate.current('Switching projects. Please try again shortly.'));
+        if (actingRef.current)
+          throw new Error(latestTranslate.current("Switching projects. Please try again shortly."));
         await latestWait.current();
         if (cancelled || attempt !== attemptRef.current) return;
         latestOnError.current(null);
@@ -107,7 +111,7 @@ export function useWorkspaceBlocker({
 
   useEffect(() => {
     const targetKey = pendingProceedKey.current;
-    if (!targetKey || blocker.state !== 'unblocked') return;
+    if (!targetKey || blocker.state !== "unblocked") return;
     if (locationKey(routerLocation) !== targetKey) return;
     pendingProceedKey.current = null;
     latestOnProceed.current?.(targetKey);

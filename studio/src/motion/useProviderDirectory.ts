@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DirectoryModel, ModelKind, ProviderConnection, ProviderDirectory } from '../../../shared/provider-directory';
-import type { GatewayStatus, Model } from '../../../shared/gateway';
-import { gatewayRequest, type CloudApiError } from './gatewayClient';
-import { resolveDefaultConsoleUrl } from './accountOffer';
+import { useCallback, useEffect, useRef, useState } from "react";
+import type {
+  DirectoryModel,
+  ModelKind,
+  ProviderConnection,
+  ProviderDirectory,
+} from "../../../shared/provider-directory";
+import type { GatewayStatus, Model } from "../../../shared/gateway";
+import { gatewayRequest, type CloudApiError } from "./gatewayClient";
+import { resolveDefaultConsoleUrl } from "./accountOffer";
 
 export type CloudProviderDirectory = ProviderDirectory & {
-  gatewayMode?: 'opendesign' | 'mock';
+  gatewayMode?: "opendesign" | "mock";
   consoleUrl?: string;
   billing?: {
     plan?: string;
-    mediaEntitlement?: 'included' | 'not-included' | 'unknown';
+    mediaEntitlement?: "included" | "not-included" | "unknown";
     hasBalance?: boolean;
   };
 };
 
 interface CloudCatalogResponse {
   provider?: string;
-  mode?: 'opendesign' | 'mock';
+  mode?: "opendesign" | "mock";
   defaults?: Partial<Record<ModelKind, string>>;
   models?: Model[];
   // Legacy ProviderDirectory fields (for mocked tests)
@@ -24,15 +29,15 @@ interface CloudCatalogResponse {
 }
 
 function toDirectoryModel(model: Model | DirectoryModel): DirectoryModel {
-  if ('kind' in model) return model;
+  if ("kind" in model) return model;
   return {
     id: model.id,
-    provider: model.provider || 'opendesign',
+    provider: model.provider || "opendesign",
     modelId: model.modelId,
     label: model.label,
     kind: model.modality,
     enabled: true,
-    source: model.source ?? 'live',
+    source: model.source ?? "live",
     mode: model.mode,
     defaults: model.defaults,
     supportsImageReference: model.supportsImageReference,
@@ -54,31 +59,34 @@ function normalizeDirectory(
     };
   }
   const models = Array.isArray(catalog.models) ? catalog.models.map(toDirectoryModel) : [];
-  const gatewayProvider = status?.providers?.find(item => item.id === 'opendesign') ?? status?.providers?.[0];
+  const gatewayProvider =
+    status?.providers?.find((item) => item.id === "opendesign") ?? status?.providers?.[0];
   const provider: ProviderConnection = {
-    id: 'opendesign',
-    label: gatewayProvider?.label ?? 'OpenDesign',
-    protocol: 'media',
-    baseUrl: '',
-    kinds: ['image', 'video', 'audio'],
-    category: 'multimodal',
+    id: "opendesign",
+    label: gatewayProvider?.label ?? "OpenDesign",
+    protocol: "media",
+    baseUrl: "",
+    kinds: ["image", "video", "audio"],
+    category: "multimodal",
     website: status?.consoleUrl || resolveDefaultConsoleUrl(),
     configured: gatewayProvider?.configured ?? true,
     enabled: gatewayProvider?.enabled ?? true,
     available: gatewayProvider?.available ?? models.length > 0,
     custom: false,
-    credentialSource: 'environment',
-    reason: gatewayProvider?.reason ?? (catalog.mode === 'mock'
-      ? 'Local mock model gateway (deterministic fixtures)'
-      : models.length > 0
-        ? 'Unified OpenDesign platform gateway'
-        : 'No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.'),
+    credentialSource: "environment",
+    reason:
+      gatewayProvider?.reason ??
+      (catalog.mode === "mock"
+        ? "Local mock model gateway (deterministic fixtures)"
+        : models.length > 0
+          ? "Unified OpenDesign platform gateway"
+          : "No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models."),
   };
   return {
     providers: [provider],
     models,
     defaults: catalog.defaults ?? {},
-    gatewayMode: catalog.mode ?? 'opendesign',
+    gatewayMode: catalog.mode ?? "opendesign",
     consoleUrl: status?.consoleUrl,
     billing: gatewayProvider
       ? {
@@ -90,7 +98,8 @@ function normalizeDirectory(
   };
 }
 
-export const notifyProvidersChanged = () => window.dispatchEvent(new Event('motion:gateway-changed'));
+export const notifyProvidersChanged = () =>
+  window.dispatchEvent(new Event("motion:gateway-changed"));
 
 export function useProviderDirectory() {
   const [data, setData] = useState<CloudProviderDirectory | null>(null);
@@ -100,7 +109,7 @@ export function useProviderDirectory() {
   const forceRefresh = useRef(false);
   const refresh = useCallback(() => {
     forceRefresh.current = true;
-    setRevision(value => value + 1);
+    setRevision((value) => value + 1);
   }, []);
   useEffect(() => {
     let active = true;
@@ -108,14 +117,17 @@ export function useProviderDirectory() {
     setAuthRequired(false);
     const shouldRefresh = forceRefresh.current;
     forceRefresh.current = false;
-    const suffix = shouldRefresh ? '?refresh=true' : '';
+    const suffix = shouldRefresh ? "?refresh=true" : "";
     void (async () => {
       try {
         const [catalog, status] = await Promise.all([
-          gatewayRequest<CloudCatalogResponse>(`models/catalog${suffix}`).catch(async (err: CloudApiError) => {
-            if (err.status === 404) return gatewayRequest<CloudCatalogResponse>(`models${suffix}`);
-            throw err;
-          }),
+          gatewayRequest<CloudCatalogResponse>(`models/catalog${suffix}`).catch(
+            async (err: CloudApiError) => {
+              if (err.status === 404)
+                return gatewayRequest<CloudCatalogResponse>(`models${suffix}`);
+              throw err;
+            },
+          ),
           gatewayRequest<GatewayStatus>(`models/status${suffix}`).catch(() => null),
         ]);
         const normalized = normalizeDirectory(catalog, status);
@@ -132,14 +144,16 @@ export function useProviderDirectory() {
         }
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [revision]);
   useEffect(() => {
-    window.addEventListener('motion:gateway-changed', refresh);
-    window.addEventListener('motion:account-changed', refresh);
+    window.addEventListener("motion:gateway-changed", refresh);
+    window.addEventListener("motion:account-changed", refresh);
     return () => {
-      window.removeEventListener('motion:gateway-changed', refresh);
-      window.removeEventListener('motion:account-changed', refresh);
+      window.removeEventListener("motion:gateway-changed", refresh);
+      window.removeEventListener("motion:account-changed", refresh);
     };
   }, [refresh]);
   return { data, error, authRequired, refresh };

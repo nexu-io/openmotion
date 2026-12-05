@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { resampleWaveform } from './soundPresets';
+import { useEffect, useState } from "react";
+import { resampleWaveform } from "./soundPresets";
 
 const TARGET_BARS = 128;
 const MAX_CONCURRENCY = 2;
@@ -26,9 +26,12 @@ function schedule<T>(task: () => Promise<T>): Promise<T> {
   });
 }
 
-function getAudioContextCtor(): (typeof AudioContext) | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+function getAudioContextCtor(): typeof AudioContext | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  );
 }
 
 function computePeaksFromBuffer(audioBuffer: AudioBuffer, barCount = TARGET_BARS): number[] {
@@ -56,7 +59,7 @@ function computePeaksFromBuffer(audioBuffer: AudioBuffer, barCount = TARGET_BARS
     raw.push(rms * 0.7 + peak * 0.3);
   }
   const maxVal = Math.max(...raw, 0.001);
-  const normalized = raw.map(v => {
+  const normalized = raw.map((v) => {
     const ratio = v / maxVal;
     return ratio < 0.045 ? 0 : Math.pow((ratio - 0.045) / 0.955, 0.88);
   });
@@ -73,7 +76,7 @@ async function decodeWaveform(src: string): Promise<number[] | null> {
   const existing = inFlight.get(src);
   if (existing) return existing;
   const Ctor = getAudioContextCtor();
-  if (!Ctor || typeof fetch !== 'function') return null;
+  if (!Ctor || typeof fetch !== "function") return null;
 
   const promise = schedule(async () => {
     const controller = new AbortController();
@@ -116,12 +119,13 @@ export function useAudioWaveforms(
     const initial = new Map<string, number[]>();
     for (const item of items) {
       if (item.stored?.length) initial.set(item.id, resampleWaveform(item.stored, barCount));
-      else if (waveformCache.has(item.src)) initial.set(item.id, resampleWaveform(waveformCache.get(item.src)!, barCount));
+      else if (waveformCache.has(item.src))
+        initial.set(item.id, resampleWaveform(waveformCache.get(item.src)!, barCount));
     }
     return initial;
   });
 
-  const signature = items.map(i => `${i.id}:${i.src}:${i.stored?.length ?? 0}`).join('|');
+  const signature = items.map((i) => `${i.id}:${i.src}:${i.stored?.length ?? 0}`).join("|");
 
   useEffect(() => {
     let cancelled = false;
@@ -139,21 +143,24 @@ export function useAudioWaveforms(
     }
 
     if (immediate.size > 0) {
-      setDecoded(prev => {
+      setDecoded((prev) => {
         let changed = false;
         const next = new Map(prev);
         for (const [id, bars] of immediate) {
-          if (!next.has(id)) { next.set(id, bars); changed = true; }
+          if (!next.has(id)) {
+            next.set(id, bars);
+            changed = true;
+          }
         }
         return changed ? next : prev;
       });
     }
 
     for (const item of pending) {
-      void decodeWaveform(item.src).then(bars => {
+      void decodeWaveform(item.src).then((bars) => {
         if (cancelled || !bars) return;
         const resampled = resampleWaveform(bars, barCount);
-        setDecoded(prev => {
+        setDecoded((prev) => {
           const next = new Map(prev);
           next.set(item.id, resampled);
           return next;
@@ -161,7 +168,9 @@ export function useAudioWaveforms(
       });
     }
 
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature, barCount]);
 

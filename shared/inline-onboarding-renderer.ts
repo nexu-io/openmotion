@@ -1,18 +1,18 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { createHash, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 export const ONBOARDING_HTML_BUDGET_BYTES = 1_000_000;
-export const SUPPORTED_ONBOARDING_LANGUAGES = ['zh', 'en', 'ja', 'ko', 'fr', 'es', 'pt'] as const;
+export const SUPPORTED_ONBOARDING_LANGUAGES = ["zh", "en", "ja", "ko", "fr", "es", "pt"] as const;
 export type OnboardingLanguage = (typeof SUPPORTED_ONBOARDING_LANGUAGES)[number];
 
 export interface InlineProjectPreview {
   readonly id: string;
   readonly durationSeconds: number;
   readonly videoBase64: string;
-  readonly videoMimeType: 'video/webm';
+  readonly videoMimeType: "video/webm";
   readonly posterBase64: string;
-  readonly posterMimeType: 'image/jpeg';
+  readonly posterMimeType: "image/jpeg";
 }
 
 export interface InlineOnboardingStaticAssets {
@@ -34,7 +34,7 @@ export interface InlineOnboardingCard {
   description: string;
   durationSeconds: number;
   actionRequestId: string;
-  templateKind?: 'reference';
+  templateKind?: "reference";
   createArgs?: Record<string, unknown>;
 }
 
@@ -80,19 +80,19 @@ interface BootstrapPayload {
 
 export type RenderInlineOnboardingResult =
   | {
-      readonly status: 'native_required';
-      readonly reason: 'INLINE_EXTERNAL_MEDIA_BLOCKED';
+      readonly status: "native_required";
+      readonly reason: "INLINE_EXTERNAL_MEDIA_BLOCKED";
       readonly resourceVersion: string;
       readonly resourceUri: string;
       readonly templateIds: readonly string[];
       readonly language: OnboardingLanguage;
     }
   | {
-      readonly status: 'prepared';
+      readonly status: "prepared";
       readonly html: string;
       readonly bytes: number;
       readonly sha256: string;
-      readonly previewSource: 'project' | 'builtin';
+      readonly previewSource: "project" | "builtin";
       readonly resourceVersion: string;
       readonly resourceUri: string;
       readonly templateIds: readonly string[];
@@ -104,7 +104,7 @@ export interface RenderInlineOnboardingOptions {
   readonly directory: string;
   readonly language?: string | null;
   readonly templateIds: readonly string[];
-  readonly previewSource?: 'project' | 'reference';
+  readonly previewSource?: "project" | "reference";
   readonly presentation: InlineOnboardingPresentationLike;
   readonly recommendation: InlineOnboardingRecommendation;
   readonly inlineDescriptionPrefixes: Readonly<Record<OnboardingLanguage, string>>;
@@ -117,29 +117,29 @@ export interface RenderInlineOnboardingOptions {
 }
 
 export function normalizeOnboardingLanguage(raw?: string | null): OnboardingLanguage {
-  if (typeof raw !== 'string' || !raw.trim()) return 'en';
+  if (typeof raw !== "string" || !raw.trim()) return "en";
   const base = raw.trim().toLowerCase().split(/[-_]/)[0];
   return (SUPPORTED_ONBOARDING_LANGUAGES as readonly string[]).includes(base)
     ? (base as OnboardingLanguage)
-    : 'en';
+    : "en";
 }
 
 export async function loadInlineOnboardingStaticAssets(
   directory: string,
 ): Promise<InlineOnboardingStaticAssets> {
   const [fragmentTemplate, inlineCss, inlineJs] = await Promise.all([
-    readFile(path.join(directory, 'inline.fragment.html'), 'utf8'),
-    readFile(path.join(directory, 'build/app.css'), 'utf8'),
-    readFile(path.join(directory, 'build/inline.js'), 'utf8'),
+    readFile(path.join(directory, "inline.fragment.html"), "utf8"),
+    readFile(path.join(directory, "build/app.css"), "utf8"),
+    readFile(path.join(directory, "build/inline.js"), "utf8"),
   ]);
   return { fragmentTemplate, inlineCss, inlineJs };
 }
 
 function safeJson(value: unknown): string {
   return JSON.stringify(value)
-    .replaceAll('<', '\\u003c')
-    .replaceAll('\u2028', '\\u2028')
-    .replaceAll('\u2029', '\\u2029');
+    .replaceAll("<", "\\u003c")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
 }
 
 /**
@@ -150,8 +150,8 @@ function safeJson(value: unknown): string {
 export async function renderInlineOnboardingDocument(
   options: RenderInlineOnboardingOptions,
 ): Promise<RenderInlineOnboardingResult> {
-  const previewSource = options.previewSource ?? 'project';
-  if (previewSource !== 'project' && previewSource !== 'reference') {
+  const previewSource = options.previewSource ?? "project";
+  if (previewSource !== "project" && previewSource !== "reference") {
     throw new Error(`Unknown preview source: ${String(previewSource)}`);
   }
 
@@ -163,7 +163,7 @@ export async function renderInlineOnboardingDocument(
     /window\.__OPENMOTION_TEMPLATE_CARDS__=(.*?);<\/script>/s,
   );
   if (!bootstrapMatch) {
-    throw new Error('Verified production bootstrap is missing');
+    throw new Error("Verified production bootstrap is missing");
   }
 
   const bootstrap = JSON.parse(bootstrapMatch[1]) as BootstrapPayload;
@@ -174,13 +174,16 @@ export async function renderInlineOnboardingDocument(
 
   // Capture original reference media URLs and localized summaries before substituting
   // inline project previews into the HTML bootstrap.
-  const mediaById = new Map<string, { posterUrl: string | null; videoUrl: string | null; summary: string }>();
+  const mediaById = new Map<
+    string,
+    { posterUrl: string | null; videoUrl: string | null; summary: string }
+  >();
   for (const tpl of bootstrap.templates) {
     if (!templateIds.includes(tpl.id)) continue;
     const localizedSummary = tpl.descriptions?.[language] ?? tpl.description;
     mediaById.set(tpl.id, {
-      posterUrl: typeof tpl.posterUrl === 'string' ? tpl.posterUrl : null,
-      videoUrl: typeof tpl.videoUrl === 'string' ? tpl.videoUrl : null,
+      posterUrl: typeof tpl.posterUrl === "string" ? tpl.posterUrl : null,
+      videoUrl: typeof tpl.videoUrl === "string" ? tpl.videoUrl : null,
       summary: localizedSummary,
     });
   }
@@ -188,8 +191,8 @@ export async function renderInlineOnboardingDocument(
   // Only the selected three enter the document budget. Native recommendations
   // retain the original reference films; inline documents embed silent project renders.
   bootstrap.templates = bootstrap.templates.filter((tpl) => templateIds.includes(tpl.id));
-  const references = bootstrap.templates.filter((tpl) => tpl.kind === 'reference');
-  if (references.length > 0 && previewSource === 'project') {
+  const references = bootstrap.templates.filter((tpl) => tpl.kind === "reference");
+  if (references.length > 0 && previewSource === "project") {
     const previews = await options.loadProjectPreviews(references.map((item) => item.id));
     const prefix = options.inlineDescriptionPrefixes[language];
     for (const tpl of references) {
@@ -223,8 +226,8 @@ export async function renderInlineOnboardingDocument(
     )
   ) {
     return {
-      status: 'native_required',
-      reason: 'INLINE_EXTERNAL_MEDIA_BLOCKED',
+      status: "native_required",
+      reason: "INLINE_EXTERNAL_MEDIA_BLOCKED",
       resourceVersion: options.presentation.resourceVersion,
       resourceUri: options.presentation.uri,
       templateIds: recommendation.cards.map((card) => card.templateId),
@@ -238,11 +241,11 @@ export async function renderInlineOnboardingDocument(
 
   const rootDomId = options.rootDomId ?? `openmotion-onboarding-${randomUUID()}`;
   const replacements: Record<string, string> = {
-    '__OPENMOTION_INLINE_ROOT__': rootDomId,
-    '/*__OPENMOTION_INLINE_STYLE__*/': assets.inlineCss.replace(/<\/style/gi, '<\\/style'),
-    '/*__OPENMOTION_INLINE_APP__*/': assets.inlineJs.replace(/<\/script/gi, '<\\/script'),
-    '/*__OPENMOTION_INLINE_BOOTSTRAP__*/': safeJson(bootstrap),
-    '/*__OPENMOTION_INLINE_RECOMMENDATION__*/': safeJson({ ...recommendation, onboarding: false }),
+    __OPENMOTION_INLINE_ROOT__: rootDomId,
+    "/*__OPENMOTION_INLINE_STYLE__*/": assets.inlineCss.replace(/<\/style/gi, "<\\/style"),
+    "/*__OPENMOTION_INLINE_APP__*/": assets.inlineJs.replace(/<\/script/gi, "<\\/script"),
+    "/*__OPENMOTION_INLINE_BOOTSTRAP__*/": safeJson(bootstrap),
+    "/*__OPENMOTION_INLINE_RECOMMENDATION__*/": safeJson({ ...recommendation, onboarding: false }),
   };
 
   let html = assets.fragmentTemplate;
@@ -252,16 +255,18 @@ export async function renderInlineOnboardingDocument(
     }
     html = html.replaceAll(marker, () => value);
   }
-  if (html.includes('__OPENMOTION_INLINE_')) {
-    throw new Error('Inline template contains unresolved markers');
+  if (html.includes("__OPENMOTION_INLINE_")) {
+    throw new Error("Inline template contains unresolved markers");
   }
 
-  const bytes = Buffer.byteLength(html, 'utf8');
+  const bytes = Buffer.byteLength(html, "utf8");
   if (bytes >= maxBytes) {
-    throw new Error(`Inline onboarding document (${bytes} bytes) exceeds ${maxBytes}-byte host budget`);
+    throw new Error(
+      `Inline onboarding document (${bytes} bytes) exceeds ${maxBytes}-byte host budget`,
+    );
   }
 
-  const sha256 = createHash('sha256').update(html, 'utf8').digest('hex');
+  const sha256 = createHash("sha256").update(html, "utf8").digest("hex");
   const templates: InlineOnboardingTemplateSummary[] = recommendation.cards.map((card) => {
     const orig = mediaById.get(card.templateId);
     return {
@@ -276,11 +281,11 @@ export async function renderInlineOnboardingDocument(
   });
 
   return {
-    status: 'prepared',
+    status: "prepared",
     html,
     bytes,
     sha256,
-    previewSource: references.length > 0 ? 'project' : 'builtin',
+    previewSource: references.length > 0 ? "project" : "builtin",
     resourceVersion: options.presentation.resourceVersion,
     resourceUri: options.presentation.uri,
     templateIds: recommendation.cards.map((card) => card.templateId),

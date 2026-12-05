@@ -9,9 +9,17 @@ import {
   SYNONYM_CLUSTERS,
   TRADITIONAL_TO_SIMPLIFIED,
   ZH_FILLER_PHRASES,
-} from './search-synonyms.ts';
+} from "./search-synonyms.ts";
 
-export type SearchFieldWeightKey = 'title' | 'tags' | 'aliases' | 'subtitle' | 'id' | 'author' | 'description' | 'extra';
+export type SearchFieldWeightKey =
+  | "title"
+  | "tags"
+  | "aliases"
+  | "subtitle"
+  | "id"
+  | "author"
+  | "description"
+  | "extra";
 
 export interface SearchFieldInput {
   readonly weight?: number;
@@ -97,7 +105,7 @@ const ASCII_TOKEN_RE = /[a-z0-9]+/g;
 const NON_LATIN_RUN_RE = /[^\s\u4e00-\u9fffa-z0-9]+/g;
 
 function foldTraditional(text: string): string {
-  let out = '';
+  let out = "";
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     out += TRADITIONAL_TO_SIMPLIFIED[ch] ?? ch;
@@ -106,43 +114,43 @@ function foldTraditional(text: string): string {
 }
 
 export function normalizeSearchText(input: string): string {
-  if (!input) return '';
+  if (!input) return "";
   const foldedLatin = input
-    .normalize('NFD')
-    .replace(COMBINING_LATIN_RE, '')
-    .normalize('NFC')
-    .normalize('NFKC')
+    .normalize("NFD")
+    .replace(COMBINING_LATIN_RE, "")
+    .normalize("NFC")
+    .normalize("NFKC")
     .toLowerCase()
-    .replace(/\u0131/g, 'i');
+    .replace(/\u0131/g, "i");
   const simplified = foldTraditional(foldedLatin);
-  return simplified.replace(SEPARATOR_RE, ' ').replace(/\s+/g, ' ').trim();
+  return simplified.replace(SEPARATOR_RE, " ").replace(/\s+/g, " ").trim();
 }
 
 export function stemEnglishToken(token: string): string {
   if (!/^[a-z][a-z0-9]*$/.test(token) || token.length < 4) return token;
   let w = token;
-  if (w.endsWith('ies') && w.length >= 5) return w.slice(0, -3) + 'y';
+  if (w.endsWith("ies") && w.length >= 5) return w.slice(0, -3) + "y";
   if (/(ch|sh|x|z|ss)es$/.test(w) && w.length >= 5) return w.slice(0, -2);
-  if (w.endsWith('ations') && w.length >= 8) return w.slice(0, -6) + 'at';
-  if (w.endsWith('ation') && w.length >= 7) return w.slice(0, -5) + 'at';
-  if (w.endsWith('ating') && w.length >= 7) return w.slice(0, -5) + 'at';
-  if (w.endsWith('ated') && w.length >= 6) return w.slice(0, -4) + 'at';
-  if (w.endsWith('ates') && w.length >= 6) return w.slice(0, -4) + 'at';
-  if (w.endsWith('ate') && w.length >= 6) return w.slice(0, -3) + 'at';
-  if (w.endsWith('ers') && w.length >= 7) return w.slice(0, -3);
-  if (w.endsWith('er') && w.length >= 6) return w.slice(0, -2);
-  if (w.endsWith('s') && w.length >= 4 && !/(ss|us|is)$/.test(w)) {
+  if (w.endsWith("ations") && w.length >= 8) return w.slice(0, -6) + "at";
+  if (w.endsWith("ation") && w.length >= 7) return w.slice(0, -5) + "at";
+  if (w.endsWith("ating") && w.length >= 7) return w.slice(0, -5) + "at";
+  if (w.endsWith("ated") && w.length >= 6) return w.slice(0, -4) + "at";
+  if (w.endsWith("ates") && w.length >= 6) return w.slice(0, -4) + "at";
+  if (w.endsWith("ate") && w.length >= 6) return w.slice(0, -3) + "at";
+  if (w.endsWith("ers") && w.length >= 7) return w.slice(0, -3);
+  if (w.endsWith("er") && w.length >= 6) return w.slice(0, -2);
+  if (w.endsWith("s") && w.length >= 4 && !/(ss|us|is)$/.test(w)) {
     w = w.slice(0, -1);
   }
-  if (w.endsWith('ing') && w.length >= 6) {
+  if (w.endsWith("ing") && w.length >= 6) {
     let base = w.slice(0, -3);
     if (base.length >= 4 && base[base.length - 1] === base[base.length - 2]) {
       base = base.slice(0, -1);
     }
     return base;
   }
-  if (w.endsWith('ied') && w.length >= 5) return w.slice(0, -3) + 'y';
-  if (w.endsWith('ed') && w.length >= 5) {
+  if (w.endsWith("ied") && w.length >= 5) return w.slice(0, -3) + "y";
+  if (w.endsWith("ed") && w.length >= 5) {
     let base = w.slice(0, -2);
     if (base.length >= 4 && base[base.length - 1] === base[base.length - 2]) {
       base = base.slice(0, -1);
@@ -209,7 +217,7 @@ export function segmentSearchTokens(normalizedInput: string): string[] {
     rawMatches.push({ index: m.index ?? 0, text: m[0] });
   }
   rawMatches.sort((a, b) => a.index - b.index);
-  return rawMatches.map(m => m.text).filter(Boolean);
+  return rawMatches.map((m) => m.text).filter(Boolean);
 }
 
 // Precompute normalized cluster index once at startup for O(1) synonym lookups.
@@ -225,18 +233,18 @@ function makeVariant(raw: string): NormalizedVariant | null {
   const text = normalizeSearchText(raw);
   if (!text) return null;
   const isAscii = /^[a-z0-9 ]+$/.test(text);
-  const compact = text.replace(/\s+/g, '');
-  const stem = isAscii && !text.includes(' ') ? stemEnglishToken(text) : text;
+  const compact = text.replace(/\s+/g, "");
+  const stem = isAscii && !text.includes(" ") ? stemEnglishToken(text) : text;
   return {
     text,
     stem,
     isAscii,
-    isShortAscii: isAscii && !text.includes(' ') && compact.length <= 3,
-    hasSpace: text.includes(' '),
+    isShortAscii: isAscii && !text.includes(" ") && compact.length <= 3,
+    hasSpace: text.includes(" "),
   };
 }
 
-const CLUSTERS_NORMALIZED: readonly ClusterNormalized[] = SYNONYM_CLUSTERS.map(cluster => {
+const CLUSTERS_NORMALIZED: readonly ClusterNormalized[] = SYNONYM_CLUSTERS.map((cluster) => {
   const tightSet = new Set<string>();
   const tightVariants: NormalizedVariant[] = [];
   for (const term of cluster.terms) {
@@ -259,14 +267,14 @@ const CLUSTERS_NORMALIZED: readonly ClusterNormalized[] = SYNONYM_CLUSTERS.map(c
 // Multi-word / special compound phrases sorted longest first so "product promo" is matched as one unit.
 const REGISTERED_PHRASES: readonly string[] = Array.from(
   new Set(
-    CLUSTERS_NORMALIZED.flatMap(c =>
-      [...c.tightVariants, ...c.relatedVariants].filter(v => v.hasSpace).map(v => v.text),
+    CLUSTERS_NORMALIZED.flatMap((c) =>
+      [...c.tightVariants, ...c.relatedVariants].filter((v) => v.hasSpace).map((v) => v.text),
     ),
   ),
 ).sort((a, b) => b.length - a.length);
 
 const FILLER_PHRASES_SORTED: readonly string[] = [...ZH_FILLER_PHRASES]
-  .map(p => normalizeSearchText(p))
+  .map((p) => normalizeSearchText(p))
   .filter(Boolean)
   .sort((a, b) => b.length - a.length);
 
@@ -274,14 +282,17 @@ function stripFillersIfContentRemains(normalized: string): string {
   let stripped = normalized;
   for (const filler of FILLER_PHRASES_SORTED) {
     if (stripped.includes(filler)) {
-      stripped = stripped.split(filler).join(' ');
+      stripped = stripped.split(filler).join(" ");
     }
   }
-  stripped = stripped.replace(/\s+/g, ' ').trim();
+  stripped = stripped.replace(/\s+/g, " ").trim();
   return stripped || normalized;
 }
 
-function collectSynonymsForTerm(normalizedTerm: string, stem: string): {
+function collectSynonymsForTerm(
+  normalizedTerm: string,
+  stem: string,
+): {
   tightTerms: NormalizedVariant[];
   relatedTerms: NormalizedVariant[];
 } {
@@ -292,7 +303,9 @@ function collectSynonymsForTerm(normalizedTerm: string, stem: string): {
     const matchesStem =
       !matchesExact &&
       stem.length >= 4 &&
-      cluster.tightVariants.some(v => !v.hasSpace && v.isAscii && v.text.length >= 4 && v.stem === stem);
+      cluster.tightVariants.some(
+        (v) => !v.hasSpace && v.isAscii && v.text.length >= 4 && v.stem === stem,
+      );
     if (!matchesExact && !matchesStem) continue;
     for (const v of cluster.tightVariants) {
       if (v.text !== normalizedTerm && !tightMap.has(v.text)) tightMap.set(v.text, v);
@@ -310,7 +323,7 @@ function collectSynonymsForTerm(normalizedTerm: string, stem: string): {
 }
 
 function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const QUERY_CACHE = new Map<string, ParsedSearchQuery>();
@@ -328,7 +341,13 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
   const normalized = normalizeSearchText(rawQuery);
   const isIdentifier = /^[a-z0-9][a-z0-9._:/-]+$/i.test(trimmedRaw) && /[-_./:]/.test(trimmedRaw);
   if (!normalized) {
-    const empty: ParsedSearchQuery = { raw: rawQuery, normalized: '', isIdentifier: false, groups: [], highlightTerms: [] };
+    const empty: ParsedSearchQuery = {
+      raw: rawQuery,
+      normalized: "",
+      isIdentifier: false,
+      groups: [],
+      highlightTerms: [],
+    };
     return empty;
   }
 
@@ -340,9 +359,9 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
   // Step 1: Consume registered multi-word phrases at boundaries before single-word splitting.
   for (const phrase of REGISTERED_PHRASES) {
     if (!working.includes(phrase)) continue;
-    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegex(phrase)}($|[^a-z0-9])`, 'g');
+    const pattern = new RegExp(`(^|[^a-z0-9])${escapeRegex(phrase)}($|[^a-z0-9])`, "g");
     if (!pattern.test(working)) continue;
-    working = working.replace(pattern, '$1 $2').replace(/\s+/g, ' ').trim();
+    working = working.replace(pattern, "$1 $2").replace(/\s+/g, " ").trim();
     if (seenGroupKeys.has(phrase)) continue;
     seenGroupKeys.add(phrase);
     const literalSubTerms = segmentSearchTokens(phrase);
@@ -366,9 +385,10 @@ export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
   // Step 2: Tokenize remaining text cleanly.
   const remainingTokens = segmentSearchTokens(working);
   const contentTokens = remainingTokens.filter(
-    tok => !SEARCH_STOPWORDS_ZH.has(tok) && !SEARCH_STOPWORDS_EN.has(tok),
+    (tok) => !SEARCH_STOPWORDS_ZH.has(tok) && !SEARCH_STOPWORDS_EN.has(tok),
   );
-  const finalTokens = contentTokens.length > 0 || groups.length > 0 ? contentTokens : remainingTokens;
+  const finalTokens =
+    contentTokens.length > 0 || groups.length > 0 ? contentTokens : remainingTokens;
 
   for (const tok of finalTokens) {
     if (seenGroupKeys.has(tok)) continue;
@@ -418,7 +438,7 @@ export function extractHighlightTerms(query: string): string[] {
 
 function indexField(text: string, weight: number): IndexedField {
   const norm = normalizeSearchText(text);
-  const compact = norm.replace(/\s+/g, '');
+  const compact = norm.replace(/\s+/g, "");
   const words: string[] = [];
   const wordSet = new Set<string>();
   const stemSet = new Set<string>();
@@ -436,11 +456,11 @@ export function prepareSearchDocument(input: SearchDocumentInput): PreparedSearc
   const fieldInputs: [string, number][] = [];
   if (input.title) fieldInputs.push([input.title, FIELD_WEIGHTS.title]);
   if (input.tags?.length) {
-    const joined = input.tags.filter((v): v is string => Boolean(v && v.trim())).join(' ');
+    const joined = input.tags.filter((v): v is string => Boolean(v && v.trim())).join(" ");
     if (joined) fieldInputs.push([joined, FIELD_WEIGHTS.tags]);
   }
   if (input.aliases?.length) {
-    const joined = input.aliases.filter((v): v is string => Boolean(v && v.trim())).join(' ');
+    const joined = input.aliases.filter((v): v is string => Boolean(v && v.trim())).join(" ");
     if (joined) fieldInputs.push([joined, FIELD_WEIGHTS.aliases]);
   }
   if (input.subtitle) fieldInputs.push([input.subtitle, FIELD_WEIGHTS.subtitle]);
@@ -448,7 +468,7 @@ export function prepareSearchDocument(input: SearchDocumentInput): PreparedSearc
   if (input.author) fieldInputs.push([input.author, FIELD_WEIGHTS.author]);
   if (input.description) fieldInputs.push([input.description, FIELD_WEIGHTS.description]);
   if (input.extra?.length) {
-    const joined = input.extra.filter((v): v is string => Boolean(v && v.trim())).join(' ');
+    const joined = input.extra.filter((v): v is string => Boolean(v && v.trim())).join(" ");
     if (joined) fieldInputs.push([joined, FIELD_WEIGHTS.extra]);
   }
 
@@ -462,10 +482,10 @@ export function prepareSearchDocument(input: SearchDocumentInput): PreparedSearc
     for (const w of f.wordSet) allWordSet.add(w);
     for (const st of f.stemSet) allStemSet.add(st);
   }
-  const allText = texts.join(' ');
-  const allCompact = allText.replace(/\s+/g, '');
+  const allText = texts.join(" ");
+  const allCompact = allText.replace(/\s+/g, "");
   return {
-    normalizedTitle: input.title ? normalizeSearchText(input.title) : '',
+    normalizedTitle: input.title ? normalizeSearchText(input.title) : "",
     fields,
     allWordSet,
     allStemSet,
@@ -690,16 +710,19 @@ export function scoreSearchDocument(
   docInput: SearchDocumentInput | PreparedSearchDocument,
   queryOrParsed: string | ParsedSearchQuery,
 ): number {
-  const parsed = typeof queryOrParsed === 'string' ? parseSearchQuery(queryOrParsed) : queryOrParsed;
+  const parsed =
+    typeof queryOrParsed === "string" ? parseSearchQuery(queryOrParsed) : queryOrParsed;
   if (!parsed.groups.length) return 1;
 
-  const doc = 'fields' in docInput ? docInput : prepareSearchDocument(docInput);
+  const doc = "fields" in docInput ? docInput : prepareSearchDocument(docInput);
   if (!doc.fields.length) return 0;
 
   if (parsed.isIdentifier) {
-    const compactNeedle = parsed.normalized.replace(/\s+/g, '');
+    const compactNeedle = parsed.normalized.replace(/\s+/g, "");
     const contiguousMatch = doc.fields.some(
-      field => field.text.includes(parsed.normalized) || (compactNeedle.length >= 4 && field.compact.includes(compactNeedle)),
+      (field) =>
+        field.text.includes(parsed.normalized) ||
+        (compactNeedle.length >= 4 && field.compact.includes(compactNeedle)),
     );
     if (!contiguousMatch) return 0;
   }
@@ -716,7 +739,10 @@ export function scoreSearchDocument(
   }
 
   const totalGroups = parsed.groups.length;
-  const required = parsed.isIdentifier || totalGroups <= 2 ? totalGroups : Math.max(2, Math.ceil(totalGroups * 0.6));
+  const required =
+    parsed.isIdentifier || totalGroups <= 2
+      ? totalGroups
+      : Math.max(2, Math.ceil(totalGroups * 0.6));
   if (matchedGroups < required) return 0;
 
   const coordMultiplier = totalGroups > 1 ? Math.pow(matchedGroups / totalGroups, 1.5) : 1;
@@ -756,7 +782,7 @@ export function rankPreparedSearchResults<T>(
     const score = scoreSearchDocument(entry.doc, parsed);
     if (score > 0) ranked.push({ item: entry.item, score, index: i });
   }
-  ranked.sort((a, b) => (b.score - a.score) || (a.index - b.index));
+  ranked.sort((a, b) => b.score - a.score || a.index - b.index);
   return ranked.map(({ item, score }) => ({ item, score }));
 }
 
@@ -767,7 +793,7 @@ export function rankSearchResults<T>(
 ): RankedResult<T>[] {
   const parsed = parseSearchQuery(query);
   if (!parsed.groups.length) {
-    return items.map(item => ({ item, score: 1 }));
+    return items.map((item) => ({ item, score: 1 }));
   }
   const ranked: { item: T; score: number; index: number }[] = [];
   for (let i = 0; i < items.length; i++) {
@@ -775,6 +801,6 @@ export function rankSearchResults<T>(
     const score = scoreSearchDocument(toDoc(item), parsed);
     if (score > 0) ranked.push({ item, score, index: i });
   }
-  ranked.sort((a, b) => (b.score - a.score) || (a.index - b.index));
+  ranked.sort((a, b) => b.score - a.score || a.index - b.index);
   return ranked.map(({ item, score }) => ({ item, score }));
 }

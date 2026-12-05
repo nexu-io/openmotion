@@ -21,7 +21,9 @@ export function timelineSpansOverlap(
   bEnd: number,
 ): boolean {
   return (
-    aStart < bEnd && !timelineTimesTouch(aStart, bEnd) &&
-    bStart < aEnd && !timelineTimesTouch(bStart, aEnd)
+    aStart < bEnd &&
+    !timelineTimesTouch(aStart, bEnd) &&
+    bStart < aEnd &&
+    !timelineTimesTouch(bStart, aEnd)
   );
 }

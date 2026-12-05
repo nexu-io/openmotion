@@ -1,5 +1,5 @@
-export type GameAssetDimension = '2d' | '3d';
-export type GameAssetKind = 'sprite' | 'ui' | 'model';
+export type GameAssetDimension = "2d" | "3d";
+export type GameAssetKind = "sprite" | "ui" | "model";
 
 /** Longest asset-search query, counted in UTF-16 code units like `String.prototype.length`. */
 export const GAME_ASSET_SEARCH_MAX_QUERY_LENGTH = 200;
@@ -13,36 +13,32 @@ export const GAME_ASSET_SEARCH_CURSOR_MAX_LENGTH =
   Math.ceil((GAME_ASSET_SEARCH_MAX_QUERY_LENGTH * 6 + 256) / 3) * 4;
 
 export const FREE_GAME_ASSET_3D_PROVIDERS = [
-  'polyhaven',
-  'polyfork',
-  'threedassets',
-  'grab3d',
-  'blenderkit',
-  'gazebofuel',
-  'wikimediacommons',
-  'opengameart',
+  "polyhaven",
+  "polyfork",
+  "threedassets",
+  "grab3d",
+  "blenderkit",
+  "gazebofuel",
+  "wikimediacommons",
+  "opengameart",
 ] as const;
 
-export const FREE_GAME_ASSET_2D_PROVIDERS = [
-  'opengameart',
-  'kenney',
-  'itchio',
-] as const;
+export const FREE_GAME_ASSET_2D_PROVIDERS = ["opengameart", "kenney", "itchio"] as const;
 
 export const FREE_GAME_ASSET_ALL_PROVIDERS = [
-  'polyhaven',
-  'polyfork',
-  'threedassets',
-  'grab3d',
-  'blenderkit',
-  'gazebofuel',
-  'wikimediacommons',
-  'opengameart',
-  'kenney',
-  'itchio',
+  "polyhaven",
+  "polyfork",
+  "threedassets",
+  "grab3d",
+  "blenderkit",
+  "gazebofuel",
+  "wikimediacommons",
+  "opengameart",
+  "kenney",
+  "itchio",
 ] as const;
 
-export type FreeGameAssetProvider = typeof FREE_GAME_ASSET_ALL_PROVIDERS[number];
+export type FreeGameAssetProvider = (typeof FREE_GAME_ASSET_ALL_PROVIDERS)[number];
 
 export interface CatalogModel {
   id: string;
@@ -59,4 +55,3 @@ export interface CatalogModel {
   formats?: string[];
   downloadable: boolean;
 }
-

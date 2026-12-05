@@ -13,7 +13,9 @@
   color: var(--motion-muted);
   font-size: var(--motion-text-xs);
   text-transform: capitalize;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-sa-popover-pill:hover:not([data-active]) {
@@ -54,7 +56,11 @@
   line-height: 1;
   white-space: nowrap;
   box-shadow: var(--motion-shadow-xs);
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out), box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-game-composer .om-sa-composer-top-pill {
@@ -85,7 +91,9 @@
   color: var(--motion-neutral-n1);
 }
 
-:where([data-motion-studio][data-theme='paper']) .om-game-composer .om-sa-composer-top-pill[data-active] {
+:where([data-motion-studio][data-theme="paper"])
+  .om-game-composer
+  .om-sa-composer-top-pill[data-active] {
   background: var(--motion-neutral-n3);
   border-color: var(--motion-neutral-n4);
   color: var(--motion-neutral-n11);
@@ -188,7 +196,9 @@
   font-weight: var(--motion-weight-medium);
   line-height: 1.25;
   text-align: center;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-sa-game-art-option:hover {
@@ -241,7 +251,10 @@
   background: transparent;
   color: var(--motion-text);
   text-align: left;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out), transform var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-sa-game-choice-row:hover {
@@ -263,7 +276,10 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out), transform var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-sa-game-choice-row:hover .om-sa-game-choice-visual {
@@ -284,18 +300,18 @@
   transition: transform var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-.om-sa-ratio-glyph[data-ratio='16:9'] {
+.om-sa-ratio-glyph[data-ratio="16:9"] {
   width: 22px;
   height: 14px;
 }
 
-.om-sa-ratio-glyph[data-ratio='9:16'] {
+.om-sa-ratio-glyph[data-ratio="9:16"] {
   width: 13px;
   height: 21px;
 }
 
 .om-sa-ratio-glyph::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 50%;
   bottom: 2px;
@@ -400,6 +416,6 @@
 }
 
 /* The collapsed dock keeps only the prompt line and the send button. */
-.om-game-dock .om-sa-composer-top-bar[data-collapsed='true'] {
+.om-game-dock .om-sa-composer-top-bar[data-collapsed="true"] {
   display: none;
 }

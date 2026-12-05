@@ -12,8 +12,8 @@
  *   only when the existing release is a draft or matches `targetSha`.
  */
 
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
@@ -22,21 +22,21 @@ import {
   rmSync,
   statSync,
   writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { formatStructuredReleaseChangelog } from './notify-feishu-release.mjs';
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { formatStructuredReleaseChangelog } from "./notify-feishu-release.mjs";
 
 const STRICT_STABLE_SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-export function resolveDesktopReleaseTag(version, channel = 'stable') {
-  if (channel !== 'stable') {
+export function resolveDesktopReleaseTag(version, channel = "stable") {
+  if (channel !== "stable") {
     throw new Error(
-      `GitHub Release publishing is restricted to the "stable" channel (got "${String(channel ?? '')}")`,
+      `GitHub Release publishing is restricted to the "stable" channel (got "${String(channel ?? "")}")`,
     );
   }
-  const normalizedVersion = String(version ?? '').trim();
+  const normalizedVersion = String(version ?? "").trim();
   if (!STRICT_STABLE_SEMVER_RE.test(normalizedVersion)) {
     throw new Error(
       `Invalid stable desktop version "${normalizedVersion}" (expected strict MAJOR.MINOR.PATCH)`,
@@ -46,7 +46,7 @@ export function resolveDesktopReleaseTag(version, channel = 'stable') {
 }
 
 export function expectedStableInstallerNames(version) {
-  const normalizedVersion = String(version ?? '').trim();
+  const normalizedVersion = String(version ?? "").trim();
   if (!STRICT_STABLE_SEMVER_RE.test(normalizedVersion)) {
     throw new Error(
       `Invalid stable desktop version "${normalizedVersion}" (expected strict MAJOR.MINOR.PATCH)`,
@@ -61,35 +61,35 @@ export function expectedStableInstallerNames(version) {
 }
 
 export function computeFileSha256(filePath) {
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   hash.update(readFileSync(filePath));
-  return hash.digest('hex');
+  return hash.digest("hex");
 }
 
 export function buildSha256SumsContent(entries) {
   const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
-  return sorted.map(({ sha256, name }) => `${sha256}  ${name}`).join('\n') + '\n';
+  return sorted.map(({ sha256, name }) => `${sha256}  ${name}`).join("\n") + "\n";
 }
 
 function formatByteSize(bytes) {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(1)} MB`;
 }
 
 export function buildGithubReleaseNotes({
   version,
-  buildVersion = '',
-  publicOrigin = 'https://releases.open-design.ai',
-  repository = 'nexu-io/openmotion',
+  buildVersion = "",
+  publicOrigin = "https://releases.open-design.ai",
+  repository = "nexu-io/openmotion",
   commits = [],
-  manualNotes = '',
-  commitSubject = '',
-  compareUrl = '',
+  manualNotes = "",
+  commitSubject = "",
+  compareUrl = "",
   checksums = [],
 }) {
-  const tag = resolveDesktopReleaseTag(version, 'stable');
-  const origin = String(publicOrigin || 'https://releases.open-design.ai').replace(/\/+$/, '');
+  const tag = resolveDesktopReleaseTag(version, "stable");
+  const origin = String(publicOrigin || "https://releases.open-design.ai").replace(/\/+$/, "");
   const cdnBase = `${origin}/open-motion/desktop/stable`;
   const ghDownloadBase = `https://github.com/${repository}/releases/download/${tag}`;
 
@@ -98,32 +98,32 @@ export function buildGithubReleaseNotes({
 
   const rows = [
     {
-      platform: 'macOS (Apple Silicon · arm64)',
+      platform: "macOS (Apple Silicon · arm64)",
       file: arm64Dmg,
-      note: 'Signed & notarized `.dmg`',
+      note: "Signed & notarized `.dmg`",
     },
     {
-      platform: 'macOS (Intel · x64)',
+      platform: "macOS (Intel · x64)",
       file: x64Dmg,
-      note: 'Signed & notarized `.dmg`',
+      note: "Signed & notarized `.dmg`",
     },
     {
-      platform: 'Windows (x64 Installer)',
+      platform: "Windows (x64 Installer)",
       file: winSetup,
-      note: 'Recommended installer with auto-updates',
+      note: "Recommended installer with auto-updates",
     },
     {
-      platform: 'Windows (x64 Portable)',
+      platform: "Windows (x64 Portable)",
       file: winPortable,
-      note: 'No-install portable executable',
+      note: "No-install portable executable",
     },
   ];
 
   const tableLines = [
-    '| Platform | Installer | CDN Mirror | Size | Notes |',
-    '| --- | --- | --- | --- | --- |',
+    "| Platform | Installer | CDN Mirror | Size | Notes |",
+    "| --- | --- | --- | --- | --- |",
     ...rows.map((row) => {
-      const size = sizeByName.get(row.file) || '—';
+      const size = sizeByName.get(row.file) || "—";
       return `| **${row.platform}** | [\`${row.file}\`](${ghDownloadBase}/${row.file}) | [Direct CDN](${cdnBase}/${row.file}) | ${size} | ${row.note} |`;
     }),
   ];
@@ -132,53 +132,55 @@ export function buildGithubReleaseNotes({
     commits,
     manualNotes,
     commitSubject,
-    locale: 'en',
+    locale: "en",
   });
 
   const sections = [
     `## OpenMotion Desktop v${version}`,
-    '',
-    'Cloud-first native desktop client (`OpenDesign`) for OpenMotion Studio on macOS and Windows, with built-in local Agent MCP connection and automatic updates.',
-    '',
-    buildVersion ? `- **Version:** \`v${version}\` (\`Build ${buildVersion}\`)` : `- **Version:** \`v${version}\``,
+    "",
+    "Cloud-first native desktop client (`OpenDesign`) for OpenMotion Studio on macOS and Windows, with built-in local Agent MCP connection and automatic updates.",
+    "",
+    buildVersion
+      ? `- **Version:** \`v${version}\` (\`Build ${buildVersion}\`)`
+      : `- **Version:** \`v${version}\``,
     `- **Release tag:** \`${tag}\` (decoupled from npm \`v*\` releases)`,
     `- **Auto-update feed:** \`${cdnBase}\``,
-    '',
-    '### Downloads',
-    '',
+    "",
+    "### Downloads",
+    "",
     ...tableLines,
-    '',
+    "",
     `SHA-256 verification checksums are attached in [\`SHA256SUMS.txt\`](${ghDownloadBase}/SHA256SUMS.txt).`,
   ];
 
-  if (changelog.source !== 'empty' && changelog.plainMarkdown) {
-    sections.push('', '### What Changed', '', changelog.plainMarkdown);
+  if (changelog.source !== "empty" && changelog.plainMarkdown) {
+    sections.push("", "### What Changed", "", changelog.plainMarkdown);
   }
 
   if (compareUrl) {
-    sections.push('', `**Full Diff:** ${compareUrl}`);
+    sections.push("", `**Full Diff:** ${compareUrl}`);
   }
 
-  return sections.join('\n') + '\n';
+  return sections.join("\n") + "\n";
 }
 
 export function publishDesktopGithubRelease({
   channel,
   version,
-  buildVersion = '',
+  buildVersion = "",
   assetsDir,
-  targetSha = '',
-  publicOrigin = 'https://releases.open-design.ai',
-  repository = 'nexu-io/openmotion',
+  targetSha = "",
+  publicOrigin = "https://releases.open-design.ai",
+  repository = "nexu-io/openmotion",
   commits = [],
-  manualNotes = '',
-  commitSubject = '',
-  compareUrl = '',
-  stepSummaryPath = '',
+  manualNotes = "",
+  commitSubject = "",
+  compareUrl = "",
+  stepSummaryPath = "",
   execFile = execFileSync,
 }) {
   const tag = resolveDesktopReleaseTag(version, channel);
-  const resolvedAssetsDir = path.resolve(String(assetsDir || ''));
+  const resolvedAssetsDir = path.resolve(String(assetsDir || ""));
   const installerNames = expectedStableInstallerNames(version);
 
   const checksumEntries = [];
@@ -200,8 +202,8 @@ export function publishDesktopGithubRelease({
     uploadPaths.push(filePath);
   }
 
-  const sumsPath = path.join(resolvedAssetsDir, 'SHA256SUMS.txt');
-  writeFileSync(sumsPath, buildSha256SumsContent(checksumEntries), 'utf8');
+  const sumsPath = path.join(resolvedAssetsDir, "SHA256SUMS.txt");
+  writeFileSync(sumsPath, buildSha256SumsContent(checksumEntries), "utf8");
   uploadPaths.push(sumsPath);
 
   const title = `OpenMotion Desktop v${version}`;
@@ -217,19 +219,19 @@ export function publishDesktopGithubRelease({
     checksums: checksumEntries,
   });
 
-  const tmpDir = mkdtempSync(path.join(os.tmpdir(), 'openmotion-gh-release-'));
-  const notesFile = path.join(tmpDir, 'release-notes.md');
-  writeFileSync(notesFile, notes, 'utf8');
+  const tmpDir = mkdtempSync(path.join(os.tmpdir(), "openmotion-gh-release-"));
+  const notesFile = path.join(tmpDir, "release-notes.md");
+  writeFileSync(notesFile, notes, "utf8");
 
   try {
-    const repoArgs = repository ? ['--repo', repository] : [];
-    const normalizedTargetSha = String(targetSha ?? '').trim();
+    const repoArgs = repository ? ["--repo", repository] : [];
+    const normalizedTargetSha = String(targetSha ?? "").trim();
     let existingReleaseRaw = null;
     try {
       existingReleaseRaw = execFile(
-        'gh',
-        ['release', 'view', tag, '--json', 'isDraft,targetCommitish', ...repoArgs],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+        "gh",
+        ["release", "view", tag, "--json", "isDraft,targetCommitish", ...repoArgs],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
       );
     } catch {
       existingReleaseRaw = null;
@@ -246,56 +248,56 @@ export function publishDesktopGithubRelease({
       }
 
       const isDraft = existingRelease?.isDraft === true;
-      const existingCommit = String(existingRelease?.targetCommitish ?? '').trim();
+      const existingCommit = String(existingRelease?.targetCommitish ?? "").trim();
       const commitMatches = Boolean(
         normalizedTargetSha && existingCommit && existingCommit === normalizedTargetSha,
       );
 
       if (!isDraft && !commitMatches) {
         throw new Error(
-          `Refusing to mutate published GitHub Release "${tag}" for a different commit (existing targetCommitish="${existingCommit || '(unknown)'}", requested targetSha="${normalizedTargetSha || '(unspecified)'}")`,
+          `Refusing to mutate published GitHub Release "${tag}" for a different commit (existing targetCommitish="${existingCommit || "(unknown)"}", requested targetSha="${normalizedTargetSha || "(unspecified)"}")`,
         );
       }
 
       // An interrupted `gh release create` leaves a draft behind (it creates
       // the draft before uploading), and a same-commit retry re-syncs assets/notes.
       // Keep `--latest=false` so editing/publishing never hijacks `/releases/latest`.
-      execFile('gh', ['release', 'upload', tag, ...uploadPaths, '--clobber', ...repoArgs], {
-        stdio: 'inherit',
+      execFile("gh", ["release", "upload", tag, ...uploadPaths, "--clobber", ...repoArgs], {
+        stdio: "inherit",
       });
       execFile(
-        'gh',
+        "gh",
         [
-          'release',
-          'edit',
+          "release",
+          "edit",
           tag,
-          '--title',
+          "--title",
           title,
-          '--notes-file',
+          "--notes-file",
           notesFile,
-          '--draft=false',
-          '--latest=false',
+          "--draft=false",
+          "--latest=false",
           ...repoArgs,
         ],
-        { stdio: 'inherit' },
+        { stdio: "inherit" },
       );
     } else {
       const createArgs = [
-        'release',
-        'create',
+        "release",
+        "create",
         tag,
         ...uploadPaths,
-        '--title',
+        "--title",
         title,
-        '--notes-file',
+        "--notes-file",
         notesFile,
-        '--latest=false',
+        "--latest=false",
         ...repoArgs,
       ];
       if (normalizedTargetSha) {
-        createArgs.push('--target', normalizedTargetSha);
+        createArgs.push("--target", normalizedTargetSha);
       }
-      execFile('gh', createArgs, { stdio: 'inherit' });
+      execFile("gh", createArgs, { stdio: "inherit" });
     }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
@@ -309,20 +311,20 @@ export function publishDesktopGithubRelease({
         `### Published GitHub Release · ${tag}`,
         `- Release page: [${title}](${releaseUrl})`,
         ...installerNames.map((name) => `- \`${name}\``),
-        '- `SHA256SUMS.txt`',
-        '',
-      ].join('\n'),
-      'utf8',
+        "- `SHA256SUMS.txt`",
+        "",
+      ].join("\n"),
+      "utf8",
     );
   }
-  return { tag, title, releaseUrl, assets: [...installerNames, 'SHA256SUMS.txt'] };
+  return { tag, title, releaseUrl, assets: [...installerNames, "SHA256SUMS.txt"] };
 }
 
 function parseJsonArrayEnv(raw) {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : [];
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === "string") : [];
   } catch {
     return [];
   }
@@ -333,18 +335,18 @@ const isCli =
 
 if (isCli) {
   const result = publishDesktopGithubRelease({
-    channel: process.env.CHANNEL || '',
-    version: process.env.EXPECTED_VERSION || '',
-    buildVersion: process.env.RELEASE_BUILD_VERSION || '',
-    assetsDir: process.env.RELEASE_ASSETS_DIR || '/tmp/gh-release-assets',
-    targetSha: process.env.GITHUB_SHA || '',
-    publicOrigin: process.env.RELEASE_PUBLIC_ORIGIN || 'https://releases.open-design.ai',
-    repository: process.env.GITHUB_REPOSITORY || 'nexu-io/openmotion',
-    commits: parseJsonArrayEnv(process.env.RELEASE_COMMITS_JSON || ''),
-    manualNotes: process.env.RELEASE_NOTES || '',
-    commitSubject: process.env.COMMIT_SUBJECT || '',
-    compareUrl: process.env.COMPARE_URL || '',
-    stepSummaryPath: process.env.GITHUB_STEP_SUMMARY || '',
+    channel: process.env.CHANNEL || "",
+    version: process.env.EXPECTED_VERSION || "",
+    buildVersion: process.env.RELEASE_BUILD_VERSION || "",
+    assetsDir: process.env.RELEASE_ASSETS_DIR || "/tmp/gh-release-assets",
+    targetSha: process.env.GITHUB_SHA || "",
+    publicOrigin: process.env.RELEASE_PUBLIC_ORIGIN || "https://releases.open-design.ai",
+    repository: process.env.GITHUB_REPOSITORY || "nexu-io/openmotion",
+    commits: parseJsonArrayEnv(process.env.RELEASE_COMMITS_JSON || ""),
+    manualNotes: process.env.RELEASE_NOTES || "",
+    commitSubject: process.env.COMMIT_SUBJECT || "",
+    compareUrl: process.env.COMPARE_URL || "",
+    stepSummaryPath: process.env.GITHUB_STEP_SUMMARY || "",
   });
   console.log(`Published GitHub Release: ${result.releaseUrl}`);
 }

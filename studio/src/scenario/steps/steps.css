@@ -296,12 +296,20 @@
   padding: var(--motion-space-8) var(--motion-space-10);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body :is(.om-step-input, .om-step-textarea):not(:disabled):hover {
+:root[data-motion-ui][data-motion-studio]
+  .om-step-body
+  :is(.om-step-input, .om-step-textarea):not(:disabled):hover {
   background: var(--motion-bg);
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body :is(.om-step-input, .om-step-textarea):not([aria-invalid="true"]):is(:focus, :focus-within, :focus-visible) {
+:root[data-motion-ui][data-motion-studio]
+  .om-step-body
+  :is(.om-step-input, .om-step-textarea):not([aria-invalid="true"]):is(
+    :focus,
+    :focus-within,
+    :focus-visible
+  ) {
   outline: none;
   background: var(--motion-bg);
   border-color: var(--motion-focus);
@@ -320,7 +328,9 @@
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .hf-od-field:is(:focus-within, :focus-visible, [data-popup-open]) {
+:root[data-motion-ui][data-motion-studio]
+  .om-step-body
+  .hf-od-field:is(:focus-within, :focus-visible, [data-popup-open]) {
   outline: none;
   border-color: var(--motion-focus);
   box-shadow: 0 0 0 2px var(--motion-accent-soft);
@@ -799,7 +809,8 @@
   border-radius: var(--motion-radius-md);
   background: var(--motion-panel);
   border: 1px solid var(--motion-border);
-  transition: border-color var(--motion-duration-fast) var(--motion-ease-out),
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
     box-shadow var(--motion-duration-fast) var(--motion-ease-out),
     background-color var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -899,7 +910,10 @@
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .om-blank-select .hf-od-field:is(:focus-within, :focus-visible, [data-popup-open]) {
+:root[data-motion-ui][data-motion-studio]
+  .om-step-body
+  .om-blank-select
+  .hf-od-field:is(:focus-within, :focus-visible, [data-popup-open]) {
   border-color: var(--motion-accent);
   background: var(--motion-panel);
   box-shadow: 0 0 0 2px var(--motion-accent-soft);

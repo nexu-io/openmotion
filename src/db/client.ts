@@ -1,12 +1,12 @@
-import pg from 'pg';
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import * as schema from './schema/index.ts';
+import pg from "pg";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import * as schema from "./schema/index.ts";
 
 const { Pool } = pg;
 
 export type DbSchema = typeof schema;
 export type Database = NodePgDatabase<DbSchema>;
-export type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type DbTransaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export type DbExecutor = Database | DbTransaction;
 
 export interface DbPoolOptions {
@@ -47,7 +47,7 @@ export function createDbHandle(options: DbPoolOptions): DbHandle {
     async checkHealth(): Promise<boolean> {
       const client = await pool.connect();
       try {
-        await client.query('SELECT 1');
+        await client.query("SELECT 1");
         return true;
       } finally {
         client.release();

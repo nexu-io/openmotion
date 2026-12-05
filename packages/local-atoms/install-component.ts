@@ -13,8 +13,8 @@
  *   installed by this host, and `atom.exec` only runs verified installed components.
  */
 
-import { execFile } from 'node:child_process';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { execFile } from "node:child_process";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -23,17 +23,17 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
-} from 'node:fs';
-import http from 'node:http';
-import https from 'node:https';
-import path from 'node:path';
+} from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import path from "node:path";
 import {
   BUILTIN_PUBLISHERS,
   compareSemver,
   isUrlInAllowedDomainScope,
   validateTypedPlaceholderValue,
   type BuiltinPublisherEntry,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   hostErr,
   hostOk,
@@ -43,31 +43,34 @@ import {
   type HostInvokeResult,
   type HostPlatform,
   type HostReleaseChannel,
-} from '../../shared/desktop-contract.ts';
-import { MURMUR_COMPONENT_ID } from '../../shared/engine-command-contract.ts';
+} from "../../shared/desktop-contract.ts";
+import { MURMUR_COMPONENT_ID } from "../../shared/engine-command-contract.ts";
 import type {
   SignedComponentManifest,
   SignedComponentPlatformArtifact,
   SignedConfigPayload,
-} from '../../shared/signed-config.ts';
-import { assertFeatureAllowsResource, type FeatureConfirmationGate } from './confirmation.ts';
-import type { CommandRunner } from './exec.ts';
-import type { SerialMutationQueue } from './serial-queue.ts';
+} from "../../shared/signed-config.ts";
+import { assertFeatureAllowsResource, type FeatureConfirmationGate } from "./confirmation.ts";
+import type { CommandRunner } from "./exec.ts";
+import type { SerialMutationQueue } from "./serial-queue.ts";
 
-const COMPONENTS_DIR_NAME = 'components';
-const REGISTRY_FILE_NAME = 'registry.json';
-const STAGING_DIR_NAME = '.staging';
+const COMPONENTS_DIR_NAME = "components";
+const REGISTRY_FILE_NAME = "registry.json";
+const STAGING_DIR_NAME = ".staging";
 const MAX_REDIRECTS = 5;
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 60_000;
 const SAFE_COMPONENT_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const APPLE_TEAM_ID_RE = /^[A-Z0-9]{10}$/;
 
 export function getUnifiedMurmurBinDir(homeDir: string): string {
-  return path.resolve(homeDir, '.murmurant', 'bin');
+  return path.resolve(homeDir, ".murmurant", "bin");
 }
 
-export function getUnifiedMurmurBinaryPath(homeDir: string, platform: HostPlatform = normalizePlatform(process.platform)): string {
-  const binaryName = platform === 'win32' ? 'murmur.exe' : 'murmur';
+export function getUnifiedMurmurBinaryPath(
+  homeDir: string,
+  platform: HostPlatform = normalizePlatform(process.platform),
+): string {
+  const binaryName = platform === "win32" ? "murmur.exe" : "murmur";
   return path.join(getUnifiedMurmurBinDir(homeDir), binaryName);
 }
 
@@ -83,7 +86,7 @@ export function buildMacOsDeveloperIdRequirement(teamId: string): string | null 
   return `=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "${trimmed}"`;
 }
 
-export type SupportedPlatformArch = 'darwin-arm64' | 'darwin-x64' | 'win32-x64';
+export type SupportedPlatformArch = "darwin-arm64" | "darwin-x64" | "win32-x64";
 
 export type InstalledComponentRecord = {
   componentId: string;
@@ -144,13 +147,13 @@ export type InstallComponentAtomDeps = {
 };
 
 function normalizePlatform(raw: NodeJS.Platform | HostPlatform): HostPlatform {
-  if (raw === 'darwin' || raw === 'win32' || raw === 'linux') return raw;
-  return 'linux';
+  if (raw === "darwin" || raw === "win32" || raw === "linux") return raw;
+  return "linux";
 }
 
 function getPlatformArchKey(platform: HostPlatform, arch: string): SupportedPlatformArch | null {
   const key = `${platform}-${arch}`;
-  if (key === 'darwin-arm64' || key === 'darwin-x64' || key === 'win32-x64') {
+  if (key === "darwin-arm64" || key === "darwin-x64" || key === "win32-x64") {
     return key;
   }
   return null;
@@ -160,15 +163,19 @@ function isPathInside(parentPath: string, candidatePath: string): boolean {
   const resolvedParent = path.resolve(parentPath);
   const resolvedCandidate = path.resolve(candidatePath);
   const rel = path.relative(resolvedParent, resolvedCandidate);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
 }
 
-function deriveExecutableFileName(componentId: string, artifactUrl: string, platform: HostPlatform): string {
+function deriveExecutableFileName(
+  componentId: string,
+  artifactUrl: string,
+  platform: HostPlatform,
+): string {
   try {
     const parsed = new URL(artifactUrl);
     const base = path.posix.basename(parsed.pathname);
     if (base && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(base)) {
-      if (platform === 'win32' && !base.toLowerCase().endsWith('.exe')) {
+      if (platform === "win32" && !base.toLowerCase().endsWith(".exe")) {
         return `${base}.exe`;
       }
       return base;
@@ -176,23 +183,30 @@ function deriveExecutableFileName(componentId: string, artifactUrl: string, plat
   } catch {
     // Fall back to componentId
   }
-  return platform === 'win32' ? `${componentId}.exe` : componentId;
+  return platform === "win32" ? `${componentId}.exe` : componentId;
 }
 
 function computeFileSha256(filePath: string): string {
   const bytes = readFileSync(filePath);
-  return createHash('sha256').update(bytes).digest('hex');
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 function hexDigestsEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a.toLowerCase(), 'utf8');
-  const bufB = Buffer.from(b.toLowerCase(), 'utf8');
+  const bufA = Buffer.from(a.toLowerCase(), "utf8");
+  const bufB = Buffer.from(b.toLowerCase(), "utf8");
   if (bufA.length !== bufB.length) return false;
   return timingSafeEqual(bufA, bufB);
 }
 
-export const defaultArtifactDownloader: ArtifactDownloader = async (url, destinationPath, options) => {
-  const downloadWithRedirects = (currentUrl: string, redirectsLeft: number): Promise<{ bytesWritten: number }> => {
+export const defaultArtifactDownloader: ArtifactDownloader = async (
+  url,
+  destinationPath,
+  options,
+) => {
+  const downloadWithRedirects = (
+    currentUrl: string,
+    redirectsLeft: number,
+  ): Promise<{ bytesWritten: number }> => {
     return new Promise((resolve, reject) => {
       if (!options.validateUrl(currentUrl)) {
         reject(new Error(`Download URL outside allowed domain scope: ${currentUrl}`));
@@ -202,7 +216,7 @@ export const defaultArtifactDownloader: ArtifactDownloader = async (url, destina
       const requestOpts = {
         timeout: options.timeoutMs,
         headers: {
-          'user-agent': 'OpenMotion-Host-ComponentInstaller/1.0',
+          "user-agent": "OpenMotion-Host-ComponentInstaller/1.0",
         },
       };
       const onResponse = (res: http.IncomingMessage) => {
@@ -210,7 +224,7 @@ export const defaultArtifactDownloader: ArtifactDownloader = async (url, destina
         if (status >= 300 && status < 400 && res.headers.location) {
           res.resume();
           if (redirectsLeft <= 0) {
-            reject(new Error('Too many HTTP redirects while downloading component'));
+            reject(new Error("Too many HTTP redirects while downloading component"));
             return;
           }
           const nextUrl = new URL(res.headers.location, currentUrl).toString();
@@ -226,11 +240,11 @@ export const defaultArtifactDownloader: ArtifactDownloader = async (url, destina
 
         const chunks: Buffer[] = [];
         let totalBytes = 0;
-        res.on('data', (chunk: Buffer) => {
+        res.on("data", (chunk: Buffer) => {
           chunks.push(chunk);
           totalBytes += chunk.length;
         });
-        res.on('end', () => {
+        res.on("end", () => {
           try {
             mkdirSync(path.dirname(destinationPath), { recursive: true });
             writeFileSync(destinationPath, Buffer.concat(chunks));
@@ -239,16 +253,16 @@ export const defaultArtifactDownloader: ArtifactDownloader = async (url, destina
             reject(error);
           }
         });
-        res.on('error', reject);
+        res.on("error", reject);
       };
       const req =
-        parsed.protocol === 'https:'
+        parsed.protocol === "https:"
           ? https.get(parsed, requestOpts, onResponse)
           : http.get(parsed, requestOpts, onResponse);
-      req.on('timeout', () => {
+      req.on("timeout", () => {
         req.destroy(new Error(`Component download timed out after ${options.timeoutMs}ms`));
       });
-      req.on('error', reject);
+      req.on("error", reject);
     });
   };
 
@@ -259,7 +273,7 @@ export function parseMacOsCodesignTeamId(output: string): string | null {
   const match = /^TeamIdentifier=(.+)$/m.exec(output);
   if (!match) return null;
   const value = match[1]!.trim();
-  if (!value || value.toLowerCase() === 'not set') {
+  if (!value || value.toLowerCase() === "not set") {
     return null;
   }
   return value;
@@ -285,38 +299,40 @@ export function evaluateWindowsAuthenticodeResult(
   expectedThumbprints: readonly string[],
 ): CodeSignatureVerificationResult {
   const validExpected = expectedThumbprints
-    .map(item => item.trim().toLowerCase())
-    .filter(item => WIN_THUMBPRINT_RE.test(item));
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => WIN_THUMBPRINT_RE.test(item));
   if (validExpected.length === 0) {
     return {
       ok: false,
-      reason: 'Windows Authenticode publisher thumbprint is not configured for this publisher',
+      reason: "Windows Authenticode publisher thumbprint is not configured for this publisher",
     };
   }
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== "object") {
     return {
       ok: false,
-      reason: 'Windows Authenticode signature probe returned empty output',
+      reason: "Windows Authenticode signature probe returned empty output",
     };
   }
-  const status = typeof raw.Status === 'string' ? raw.Status.trim() : '';
-  if (status !== 'Valid') {
-    const detail = typeof raw.StatusMessage === 'string' && raw.StatusMessage.trim()
-      ? ` (${raw.StatusMessage.trim()})`
-      : '';
+  const status = typeof raw.Status === "string" ? raw.Status.trim() : "";
+  if (status !== "Valid") {
+    const detail =
+      typeof raw.StatusMessage === "string" && raw.StatusMessage.trim()
+        ? ` (${raw.StatusMessage.trim()})`
+        : "";
     return {
       ok: false,
-      reason: `Windows Authenticode signature is not valid: status=${status || 'Unknown'}${detail}`,
+      reason: `Windows Authenticode signature is not valid: status=${status || "Unknown"}${detail}`,
     };
   }
 
-  const sha1 = typeof raw.Thumbprint === 'string' ? raw.Thumbprint.trim().toLowerCase() : '';
-  const sha256 = typeof raw.Sha256Thumbprint === 'string' ? raw.Sha256Thumbprint.trim().toLowerCase() : '';
-  const actualCandidates = [sha256, sha1].filter(candidate => WIN_THUMBPRINT_RE.test(candidate));
+  const sha1 = typeof raw.Thumbprint === "string" ? raw.Thumbprint.trim().toLowerCase() : "";
+  const sha256 =
+    typeof raw.Sha256Thumbprint === "string" ? raw.Sha256Thumbprint.trim().toLowerCase() : "";
+  const actualCandidates = [sha256, sha1].filter((candidate) => WIN_THUMBPRINT_RE.test(candidate));
   if (actualCandidates.length === 0) {
     return {
       ok: false,
-      reason: 'Windows Authenticode signature is missing signer certificate thumbprint',
+      reason: "Windows Authenticode signature is missing signer certificate thumbprint",
     };
   }
 
@@ -330,7 +346,8 @@ export function evaluateWindowsAuthenticodeResult(
 
   return {
     ok: false,
-    reason: 'Windows Authenticode signer certificate thumbprint does not match allowlisted publisher',
+    reason:
+      "Windows Authenticode signer certificate thumbprint does not match allowlisted publisher",
     actualTeamId: actualCandidates[0]!.toUpperCase(),
   };
 }
@@ -341,7 +358,7 @@ export const defaultCodeSignatureVerifier: CodeSignatureVerifier = async (
   platform,
   publisher,
 ) => {
-  if (platform === 'win32') {
+  if (platform === "win32") {
     const pinnedThumbprints = [
       ...(publisher?.windowsThumbprints ?? []),
       ...(WIN_THUMBPRINT_RE.test(expectedTeamId.trim()) ? [expectedTeamId.trim()] : []),
@@ -349,34 +366,34 @@ export const defaultCodeSignatureVerifier: CodeSignatureVerifier = async (
     if (pinnedThumbprints.length === 0) {
       return {
         ok: false,
-        reason: 'Windows Authenticode publisher thumbprint is not configured for this publisher',
+        reason: "Windows Authenticode publisher thumbprint is not configured for this publisher",
       };
     }
 
     const psScript = [
       '$ErrorActionPreference = "Stop"',
-      '$sig = Get-AuthenticodeSignature -LiteralPath $env:OM_VERIFY_FILE',
-      '$cert = $sig.SignerCertificate',
+      "$sig = Get-AuthenticodeSignature -LiteralPath $env:OM_VERIFY_FILE",
+      "$cert = $sig.SignerCertificate",
       '$sha256 = ""',
-      'if ($null -ne $cert) {',
-      '  $hasher = [System.Security.Cryptography.SHA256]::Create()',
+      "if ($null -ne $cert) {",
+      "  $hasher = [System.Security.Cryptography.SHA256]::Create()",
       '  try { $sha256 = ([System.BitConverter]::ToString($hasher.ComputeHash($cert.RawData)) -replace "-", "") } finally { $hasher.Dispose() }',
-      '}',
-      '[PSCustomObject]@{',
-      '  Status = [string]$sig.Status',
-      '  StatusMessage = [string]$sig.StatusMessage',
+      "}",
+      "[PSCustomObject]@{",
+      "  Status = [string]$sig.Status",
+      "  StatusMessage = [string]$sig.StatusMessage",
       '  Thumbprint = if ($null -ne $cert) { [string]$cert.Thumbprint } else { "" }',
-      '  Sha256Thumbprint = $sha256',
+      "  Sha256Thumbprint = $sha256",
       '  Subject = if ($null -ne $cert) { [string]$cert.Subject } else { "" }',
-      '} | ConvertTo-Json -Compress',
-    ].join('; ');
+      "} | ConvertTo-Json -Compress",
+    ].join("; ");
 
-    return new Promise(resolve => {
+    return new Promise((resolve) => {
       execFile(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', psScript],
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", psScript],
         {
-          encoding: 'utf8',
+          encoding: "utf8",
           timeout: 15_000,
           shell: false,
           maxBuffer: 256 * 1024,
@@ -388,7 +405,7 @@ export const defaultCodeSignatureVerifier: CodeSignatureVerifier = async (
         },
         (error, stdout, stderr) => {
           if (error) {
-            const errStr = typeof stderr === 'string' ? stderr.trim() : '';
+            const errStr = typeof stderr === "string" ? stderr.trim() : "";
             resolve({
               ok: false,
               reason: `Windows Authenticode verification failed: ${errStr || error.message}`,
@@ -396,7 +413,9 @@ export const defaultCodeSignatureVerifier: CodeSignatureVerifier = async (
             return;
           }
           try {
-            const parsed = JSON.parse(String(stdout || '').trim()) as WindowsAuthenticodeProbeOutput;
+            const parsed = JSON.parse(
+              String(stdout || "").trim(),
+            ) as WindowsAuthenticodeProbeOutput;
             resolve(evaluateWindowsAuthenticodeResult(parsed, pinnedThumbprints));
           } catch (parseErr) {
             resolve({
@@ -410,9 +429,9 @@ export const defaultCodeSignatureVerifier: CodeSignatureVerifier = async (
   }
 
   if (!expectedTeamId || !expectedTeamId.trim()) {
-    return { ok: false, reason: 'Expected publisher Team ID is empty' };
+    return { ok: false, reason: "Expected publisher Team ID is empty" };
   }
-  if (platform !== 'darwin') {
+  if (platform !== "darwin") {
     return {
       ok: false,
       reason: `No built-in code signature verifier configured for platform "${platform}"`,
@@ -428,18 +447,18 @@ export const defaultCodeSignatureVerifier: CodeSignatureVerifier = async (
     };
   }
 
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     execFile(
-      '/usr/bin/codesign',
-      ['--verify', '--strict', '-R', requirement, filePath],
+      "/usr/bin/codesign",
+      ["--verify", "--strict", "-R", requirement, filePath],
       {
-        encoding: 'utf8',
+        encoding: "utf8",
         timeout: 10_000,
         shell: false,
         maxBuffer: 256 * 1024,
       },
       (error, _stdout, stderr) => {
-        const errStr = typeof stderr === 'string' ? stderr : '';
+        const errStr = typeof stderr === "string" ? stderr : "";
         if (error) {
           resolve({
             ok: false,
@@ -460,7 +479,7 @@ export class ComponentInstallRegistry {
 
   constructor(dataDir: string, options?: { extraAllowedRoots?: readonly string[] }) {
     this.componentsRoot = path.resolve(dataDir, COMPONENTS_DIR_NAME);
-    this.extraAllowedRoots = (options?.extraAllowedRoots ?? []).map(root => path.resolve(root));
+    this.extraAllowedRoots = (options?.extraAllowedRoots ?? []).map((root) => path.resolve(root));
     this.registryPath = path.join(this.componentsRoot, REGISTRY_FILE_NAME);
   }
 
@@ -470,7 +489,7 @@ export class ComponentInstallRegistry {
 
   isAllowedInstallPath(candidatePath: string): boolean {
     if (isPathInside(this.componentsRoot, candidatePath)) return true;
-    return this.extraAllowedRoots.some(root => isPathInside(root, candidatePath));
+    return this.extraAllowedRoots.some((root) => isPathInside(root, candidatePath));
   }
 
   getInstalled(componentId: string): InstalledComponentRecord | null {
@@ -485,7 +504,7 @@ export class ComponentInstallRegistry {
 
   listInstalled(): InstalledComponentRecord[] {
     return Object.values(this.readAll()).filter(
-      record =>
+      (record) =>
         record.installedByHost &&
         this.isAllowedInstallPath(record.executablePath) &&
         existsSync(record.executablePath),
@@ -510,8 +529,10 @@ export class ComponentInstallRegistry {
   private readAll(): Record<string, InstalledComponentRecord> {
     if (!existsSync(this.registryPath)) return {};
     try {
-      const parsed = JSON.parse(readFileSync(this.registryPath, 'utf8')) as Partial<PersistedComponentRegistry>;
-      if (!parsed || typeof parsed.components !== 'object' || !parsed.components) {
+      const parsed = JSON.parse(
+        readFileSync(this.registryPath, "utf8"),
+      ) as Partial<PersistedComponentRegistry>;
+      if (!parsed || typeof parsed.components !== "object" || !parsed.components) {
         return {};
       }
       return { ...parsed.components };
@@ -526,8 +547,8 @@ export class ComponentInstallRegistry {
       schemaVersion: 1,
       components,
     };
-    const tmpPath = `${this.registryPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-    writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+    const tmpPath = `${this.registryPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+    writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
     renameSync(tmpPath, this.registryPath);
   }
 }
@@ -554,14 +575,15 @@ export class InstallComponentAtom {
     this.homeDir = deps.homeDir;
     this.platform = normalizePlatform(deps.platform ?? process.platform);
     this.arch = deps.arch ?? process.arch;
-    this.channel = deps.channel ?? 'stable';
+    this.channel = deps.channel ?? "stable";
     this.allowLocalDevLoopback = deps.allowLocalDevLoopback ?? false;
     this.appBundlePath = deps.appBundlePath;
     this.getSignedConfig = deps.getSignedConfig;
     this.confirmationGate = deps.confirmationGate;
     this.mutationQueue = deps.mutationQueue;
     const extraAllowedRoots = deps.homeDir ? [getUnifiedMurmurBinDir(deps.homeDir)] : undefined;
-    this.registry = deps.registry ?? new ComponentInstallRegistry(deps.dataDir, { extraAllowedRoots });
+    this.registry =
+      deps.registry ?? new ComponentInstallRegistry(deps.dataDir, { extraAllowedRoots });
     this.publishers = deps.publishers ?? BUILTIN_PUBLISHERS;
     this.downloader = deps.downloader ?? defaultArtifactDownloader;
     this.codeSignatureVerifier = deps.codeSignatureVerifier ?? defaultCodeSignatureVerifier;
@@ -597,7 +619,7 @@ export class InstallComponentAtom {
     record?: InstalledComponentRecord;
   }> {
     if (!params?.componentId || !SAFE_COMPONENT_ID_RE.test(params.componentId)) {
-      return hostErr('INVALID_PARAMS', 'Valid componentId is required');
+      return hostErr("INVALID_PARAMS", "Valid componentId is required");
     }
     const record = this.registry.getInstalled(params.componentId);
     return hostOk({
@@ -607,12 +629,14 @@ export class InstallComponentAtom {
     });
   }
 
-  async install(params: AtomInstallComponentParams): Promise<HostInvokeResult<AtomInstallComponentResult>> {
-    if (!params || typeof params !== 'object') {
-      return hostErr('INVALID_PARAMS', 'Install component params are required');
+  async install(
+    params: AtomInstallComponentParams,
+  ): Promise<HostInvokeResult<AtomInstallComponentResult>> {
+    if (!params || typeof params !== "object") {
+      return hostErr("INVALID_PARAMS", "Install component params are required");
     }
-    if (!params.featureId || typeof params.featureId !== 'string') {
-      return hostErr('INVALID_PARAMS', 'featureId is required');
+    if (!params.featureId || typeof params.featureId !== "string") {
+      return hostErr("INVALID_PARAMS", "featureId is required");
     }
 
     const resolved = this.resolveAndValidateManifest(params.componentId);
@@ -620,7 +644,7 @@ export class InstallComponentAtom {
     const { signedConfig, manifest, artifact, publisher, installDir } = resolved.data;
 
     const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-      kind: 'component',
+      kind: "component",
       id: manifest.componentId,
     });
     if (!authCheck.ok) return authCheck;
@@ -638,7 +662,8 @@ export class InstallComponentAtom {
       // `~/.murmurant/bin/murmur` (whether standalone or previously installed by this host;
       // Murmur's own updater owns upgrades). Always verify its live publisher signature AND
       // version on disk before reusing it (or return upgrade-required if older than manifest.minVersion).
-      const useUnifiedMurmurPath = manifest.componentId === MURMUR_COMPONENT_ID && Boolean(this.homeDir);
+      const useUnifiedMurmurPath =
+        manifest.componentId === MURMUR_COMPONENT_ID && Boolean(this.homeDir);
       if (useUnifiedMurmurPath) {
         const unifiedBinaryPath = getUnifiedMurmurBinaryPath(this.homeDir!, this.platform);
         if (existsSync(unifiedBinaryPath)) {
@@ -650,7 +675,7 @@ export class InstallComponentAtom {
           );
           if (!standaloneSig.ok) {
             return hostErr(
-              'VERIFICATION_FAILED',
+              "VERIFICATION_FAILED",
               `Standalone Murmur binary failed publisher signature verification: ${standaloneSig.reason}`,
               {
                 componentId: manifest.componentId,
@@ -667,22 +692,22 @@ export class InstallComponentAtom {
             if (this.commandRunner) {
               return this.commandRunner({
                 binaryPath: unifiedBinaryPath,
-                argv: ['version'],
+                argv: ["version"],
                 timeoutMs: 5_000,
               });
             }
-            return new Promise(resolve => {
+            return new Promise((resolve) => {
               execFile(
                 unifiedBinaryPath,
-                ['version'],
-                { encoding: 'utf8', shell: false, timeout: 5_000, maxBuffer: 64 * 1024 },
+                ["version"],
+                { encoding: "utf8", shell: false, timeout: 5_000, maxBuffer: 64 * 1024 },
                 (error, stdout) => {
                   const exitCode = !error
                     ? 0
-                    : typeof (error as { code?: unknown }).code === 'number'
+                    : typeof (error as { code?: unknown }).code === "number"
                       ? Number((error as { code: number }).code)
                       : 1;
-                  resolve({ exitCode, stdout: typeof stdout === 'string' ? stdout : '' });
+                  resolve({ exitCode, stdout: typeof stdout === "string" ? stdout : "" });
                 },
               );
             });
@@ -701,14 +726,14 @@ export class InstallComponentAtom {
 
           if (!detectedVersion) {
             return hostErr(
-              'VERIFICATION_FAILED',
+              "VERIFICATION_FAILED",
               `Could not determine version of standalone Murmur binary at ${unifiedBinaryPath}`,
               { componentId: manifest.componentId, installPath: unifiedBinaryPath },
             );
           }
           if (compareSemver(detectedVersion, manifest.minVersion) < 0) {
             return hostErr(
-              'VERIFICATION_FAILED',
+              "VERIFICATION_FAILED",
               `Standalone Murmur v${detectedVersion} is older than required v${manifest.minVersion}`,
               {
                 componentId: manifest.componentId,
@@ -755,7 +780,7 @@ export class InstallComponentAtom {
       mkdirSync(stagingDir, { recursive: true });
       const stagingFile = path.join(
         stagingDir,
-        `.${manifest.componentId}-${process.pid}-${randomBytes(6).toString('hex')}.bin`,
+        `.${manifest.componentId}-${process.pid}-${randomBytes(6).toString("hex")}.bin`,
       );
 
       const urlScopeOpts = {
@@ -766,12 +791,12 @@ export class InstallComponentAtom {
       try {
         await this.downloader(artifact.url, stagingFile, {
           timeoutMs: this.downloadTimeoutMs,
-          validateUrl: candidateUrl => isUrlInAllowedDomainScope(candidateUrl, urlScopeOpts),
+          validateUrl: (candidateUrl) => isUrlInAllowedDomainScope(candidateUrl, urlScopeOpts),
         });
       } catch (error) {
         rmSync(stagingFile, { force: true });
         return hostErr(
-          'EXEC_FAILED',
+          "EXEC_FAILED",
           `Component download failed: ${error instanceof Error ? error.message : String(error)}`,
           { componentId: manifest.componentId, url: artifact.url },
         );
@@ -781,7 +806,7 @@ export class InstallComponentAtom {
       const actualSha256 = computeFileSha256(stagingFile);
       if (!hexDigestsEqual(actualSha256, artifact.sha256)) {
         rmSync(stagingFile, { force: true });
-        return hostErr('VERIFICATION_FAILED', 'Downloaded component SHA-256 checksum mismatch', {
+        return hostErr("VERIFICATION_FAILED", "Downloaded component SHA-256 checksum mismatch", {
           componentId: manifest.componentId,
           expectedSha256: artifact.sha256.toLowerCase(),
           actualSha256,
@@ -789,10 +814,15 @@ export class InstallComponentAtom {
       }
 
       // 2. Strict code signature publisher verification (Apple Team ID / Windows Authenticode)
-      const sigResult = await this.codeSignatureVerifier(stagingFile, publisher.appleTeamId, this.platform, publisher);
+      const sigResult = await this.codeSignatureVerifier(
+        stagingFile,
+        publisher.appleTeamId,
+        this.platform,
+        publisher,
+      );
       if (!sigResult.ok) {
         rmSync(stagingFile, { force: true });
-        return hostErr('VERIFICATION_FAILED', sigResult.reason, {
+        return hostErr("VERIFICATION_FAILED", sigResult.reason, {
           componentId: manifest.componentId,
           publisherId: publisher.id,
           expectedTeamId: publisher.appleTeamId,
@@ -811,15 +841,19 @@ export class InstallComponentAtom {
 
       if (this.appBundlePath && isPathInside(this.appBundlePath, executablePath)) {
         rmSync(stagingFile, { force: true });
-        return hostErr('POLICY_DENIED', 'Component install path must remain outside the app bundle', {
-          componentId: manifest.componentId,
-          executablePath,
-        });
+        return hostErr(
+          "POLICY_DENIED",
+          "Component install path must remain outside the app bundle",
+          {
+            componentId: manifest.componentId,
+            executablePath,
+          },
+        );
       }
 
       mkdirSync(targetDir, { recursive: true });
       renameSync(stagingFile, executablePath);
-      if (this.platform !== 'win32') {
+      if (this.platform !== "win32") {
         chmodSync(executablePath, 0o755);
       }
 
@@ -854,24 +888,28 @@ export class InstallComponentAtom {
     }>
   > {
     if (!params?.featureId || !params?.componentId) {
-      return hostErr('INVALID_PARAMS', 'featureId and componentId are required');
+      return hostErr("INVALID_PARAMS", "featureId and componentId are required");
     }
     if (!SAFE_COMPONENT_ID_RE.test(params.componentId)) {
-      return hostErr('INVALID_PARAMS', `Invalid componentId: "${params.componentId}"`);
+      return hostErr("INVALID_PARAMS", `Invalid componentId: "${params.componentId}"`);
     }
 
     const signedConfig = this.getSignedConfig();
     const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-      kind: 'component',
+      kind: "component",
       id: params.componentId,
     });
     if (!authCheck.ok) return authCheck;
 
     const existing = this.registry.getInstalled(params.componentId);
     if (!existing) {
-      return hostErr('NOT_FOUND', `Component "${params.componentId}" was not installed by this host`, {
-        componentId: params.componentId,
-      });
+      return hostErr(
+        "NOT_FOUND",
+        `Component "${params.componentId}" was not installed by this host`,
+        {
+          componentId: params.componentId,
+        },
+      );
     }
 
     const approval = await this.confirmationGate.ensureApproved({
@@ -879,7 +917,7 @@ export class InstallComponentAtom {
       signedConfig,
       facts: [
         {
-          kind: 'modify_file',
+          kind: "modify_file",
           label: `Remove host-installed component (${params.componentId})`,
           value: existing.installDir,
         },
@@ -890,17 +928,28 @@ export class InstallComponentAtom {
     return this.mutationQueue.enqueue(async () => {
       const current = this.registry.getInstalled(params.componentId);
       if (!current || !current.installedByHost) {
-        return hostErr('NOT_FOUND', `Component "${params.componentId}" was not installed by this host`, {
-          componentId: params.componentId,
-        });
+        return hostErr(
+          "NOT_FOUND",
+          `Component "${params.componentId}" was not installed by this host`,
+          {
+            componentId: params.componentId,
+          },
+        );
       }
       if (!this.registry.isAllowedInstallPath(current.executablePath)) {
-        return hostErr('POLICY_DENIED', 'Refusing to remove component outside allowed install roots', {
-          componentId: params.componentId,
-          installDir: current.installDir,
-        });
+        return hostErr(
+          "POLICY_DENIED",
+          "Refusing to remove component outside allowed install roots",
+          {
+            componentId: params.componentId,
+            installDir: current.installDir,
+          },
+        );
       }
-      const inHostComponentsRoot = isPathInside(this.registry.getComponentsRoot(), current.installDir);
+      const inHostComponentsRoot = isPathInside(
+        this.registry.getComponentsRoot(),
+        current.installDir,
+      );
       if (inHostComponentsRoot) {
         rmSync(current.installDir, { recursive: true, force: true });
       } else {
@@ -923,49 +972,67 @@ export class InstallComponentAtom {
     publisher: BuiltinPublisherEntry;
     installDir: string;
   }> {
-    if (!componentId || typeof componentId !== 'string' || !SAFE_COMPONENT_ID_RE.test(componentId)) {
-      return hostErr('INVALID_PARAMS', `Invalid componentId: "${String(componentId)}"`);
+    if (
+      !componentId ||
+      typeof componentId !== "string" ||
+      !SAFE_COMPONENT_ID_RE.test(componentId)
+    ) {
+      return hostErr("INVALID_PARAMS", `Invalid componentId: "${String(componentId)}"`);
     }
 
     const signedConfig = this.getSignedConfig();
     const manifest = signedConfig.components?.[componentId];
     if (!manifest) {
-      return hostErr('POLICY_DENIED', `Unknown componentId in signed config: "${componentId}"`, { componentId });
+      return hostErr("POLICY_DENIED", `Unknown componentId in signed config: "${componentId}"`, {
+        componentId,
+      });
     }
     if (
-      typeof manifest.componentId !== 'string' ||
+      typeof manifest.componentId !== "string" ||
       !SAFE_COMPONENT_ID_RE.test(manifest.componentId) ||
       manifest.componentId !== componentId
     ) {
       return hostErr(
-        'POLICY_DENIED',
+        "POLICY_DENIED",
         `Signed manifest componentId "${String(manifest.componentId)}" is invalid or does not match "${componentId}"`,
         { componentId, manifestComponentId: manifest.componentId },
       );
     }
 
-    const versionCheck = validateTypedPlaceholderValue('semver', manifest.minVersion);
+    const versionCheck = validateTypedPlaceholderValue("semver", manifest.minVersion);
     if (!versionCheck.ok) {
-      return hostErr('POLICY_DENIED', `Component "${componentId}" has invalid minVersion: ${versionCheck.reason}`, {
-        componentId,
-        minVersion: manifest.minVersion,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Component "${componentId}" has invalid minVersion: ${versionCheck.reason}`,
+        {
+          componentId,
+          minVersion: manifest.minVersion,
+        },
+      );
     }
 
     const platformKey = getPlatformArchKey(this.platform, this.arch);
     if (!platformKey) {
-      return hostErr('UNSUPPORTED', `Unsupported platform/arch for component installation: ${this.platform}-${this.arch}`, {
-        platform: this.platform,
-        arch: this.arch,
-      });
+      return hostErr(
+        "UNSUPPORTED",
+        `Unsupported platform/arch for component installation: ${this.platform}-${this.arch}`,
+        {
+          platform: this.platform,
+          arch: this.arch,
+        },
+      );
     }
 
     const artifact = manifest.platforms?.[platformKey];
     if (!artifact) {
-      return hostErr('UNSUPPORTED', `Component "${componentId}" has no artifact for ${platformKey}`, {
-        componentId,
-        platformKey,
-      });
+      return hostErr(
+        "UNSUPPORTED",
+        `Component "${componentId}" has no artifact for ${platformKey}`,
+        {
+          componentId,
+          platformKey,
+        },
+      );
     }
 
     if (
@@ -974,24 +1041,32 @@ export class InstallComponentAtom {
         allowLocalDevLoopback: this.allowLocalDevLoopback,
       })
     ) {
-      return hostErr('POLICY_DENIED', `Component download URL is outside allowed domain scope: ${artifact.url}`, {
-        componentId,
-        url: artifact.url,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Component download URL is outside allowed domain scope: ${artifact.url}`,
+        {
+          componentId,
+          url: artifact.url,
+        },
+      );
     }
 
     if (!/^[a-fA-F0-9]{64}$/.test(artifact.sha256)) {
-      return hostErr('VERIFICATION_FAILED', 'Manifest sha256 must be a valid 64-char hex digest', {
+      return hostErr("VERIFICATION_FAILED", "Manifest sha256 must be a valid 64-char hex digest", {
         componentId,
       });
     }
 
-    const publisher = this.publishers.find(entry => entry.id === artifact.publisherId);
+    const publisher = this.publishers.find((entry) => entry.id === artifact.publisherId);
     if (!publisher) {
-      return hostErr('POLICY_DENIED', `Publisher "${artifact.publisherId}" is not in built-in allowlist`, {
-        componentId,
-        publisherId: artifact.publisherId,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Publisher "${artifact.publisherId}" is not in built-in allowlist`,
+        {
+          componentId,
+          publisherId: artifact.publisherId,
+        },
+      );
     }
 
     const installDir =
@@ -999,10 +1074,14 @@ export class InstallComponentAtom {
         ? getUnifiedMurmurBinDir(this.homeDir)
         : path.join(this.registry.getComponentsRoot(), manifest.componentId);
     if (this.appBundlePath && isPathInside(this.appBundlePath, installDir)) {
-      return hostErr('POLICY_DENIED', 'Component install directory must be outside the app bundle', {
-        componentId,
-        installDir,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        "Component install directory must be outside the app bundle",
+        {
+          componentId,
+          installDir,
+        },
+      );
     }
 
     return hostOk({
@@ -1021,18 +1100,18 @@ export class InstallComponentAtom {
   ): ConfirmationFact[] {
     return [
       {
-        kind: 'install_component',
+        kind: "install_component",
         label: `Install ${manifest.displayName} (${manifest.componentId} v${manifest.minVersion})`,
         value: `publisher=${artifact.publisherId}, sha256=${artifact.sha256.slice(0, 12)}…`,
       },
       {
-        kind: 'connect_url',
+        kind: "connect_url",
         label: `Download ${manifest.displayName}`,
         value: artifact.url,
       },
       {
-        kind: 'modify_file',
-        label: 'Install directory (outside app bundle)',
+        kind: "modify_file",
+        label: "Install directory (outside app bundle)",
         value: installDir,
       },
     ];

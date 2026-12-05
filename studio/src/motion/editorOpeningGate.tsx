@@ -134,9 +134,7 @@ export function UnifiedEditorOpeningCover({
     >
       <div className="motion-editor-cover-inner">
         <span className="motion-editor-cover-mark motion-loading-mark" aria-hidden="true" />
-        <p className="motion-editor-cover-label motion-loading-label">
-          {t("Opening project…")}
-        </p>
+        <p className="motion-editor-cover-label motion-loading-label">{t("Opening project…")}</p>
         {visible && escapeReady && onSkip && (
           <div className="motion-editor-cover-escape">
             <Button

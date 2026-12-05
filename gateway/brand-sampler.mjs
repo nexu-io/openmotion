@@ -1,6 +1,6 @@
-import { designStyleScript } from './brand-capture/design-style-extractor.mjs';
-import { designTokenScript } from './brand-capture/token-extractor.mjs';
-import { browserHelpers } from './brand-capture/browser-helpers.mjs';
+import { designStyleScript } from "./brand-capture/design-style-extractor.mjs";
+import { designTokenScript } from "./brand-capture/token-extractor.mjs";
+import { browserHelpers } from "./brand-capture/browser-helpers.mjs";
 
 // Preserve the upstream measurements alongside the fixed showcase's representative roles.
 export const brandSampleScript = `(() => {

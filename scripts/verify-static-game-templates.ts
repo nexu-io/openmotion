@@ -1,8 +1,8 @@
-import assert from 'node:assert/strict';
-import { access, lstat, readdir, readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { isMain } from '../shared/entry.ts';
+import assert from "node:assert/strict";
+import { access, lstat, readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { isMain } from "../shared/entry.ts";
 import {
   assertDistinctCookielessPlayOrigin,
   auditStaticGameFiles,
@@ -19,8 +19,11 @@ import {
   TOP_EARNING_TAG,
   WITHDRAWN_GAME_TEMPLATE_IDS,
   type StaticGameAuditResult,
-} from '../shared/game-static-play.ts';
-import { collectInRepoTemplateFiles, readGameDownloadsManifest } from './package-in-repo-game-templates.ts';
+} from "../shared/game-static-play.ts";
+import {
+  collectInRepoTemplateFiles,
+  readGameDownloadsManifest,
+} from "./package-in-repo-game-templates.ts";
 
 export type VerifyStaticGameTemplatesOptions = {
   templatesDir: string;
@@ -69,7 +72,12 @@ export type VerifyStaticGameTemplatesReport = {
 };
 
 function isLoopbackHost(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
 }
 
 async function fetchWithRetry(
@@ -98,18 +106,18 @@ async function fetchWithRetry(
 }
 
 function extractLiveReferencedAssets(html: string): string[] {
-  const htmlNoComments = html.replace(/<!--[\s\S]*?-->/g, '');
+  const htmlNoComments = html.replace(/<!--[\s\S]*?-->/g, "");
   const assets = new Set<string>();
   const mapMatches = htmlNoComments.matchAll(/\b(?:MAP|chunks)\s*=\s*(\{[\s\S]*?\});/g);
   for (const match of mapMatches) {
     try {
       const parsed = JSON.parse(match[1]) as Record<string, unknown>;
       for (const [key, parts] of Object.entries(parsed)) {
-        const cleanKey = key.replace(/^\.\//, '');
-        const dir = cleanKey.includes('/') ? cleanKey.slice(0, cleanKey.lastIndexOf('/') + 1) : '';
+        const cleanKey = key.replace(/^\.\//, "");
+        const dir = cleanKey.includes("/") ? cleanKey.slice(0, cleanKey.lastIndexOf("/") + 1) : "";
         if (Array.isArray(parts)) {
           for (const part of parts) {
-            if (typeof part === 'string' && part) assets.add(`${dir}${part}`);
+            if (typeof part === "string" && part) assets.add(`${dir}${part}`);
           }
         }
       }
@@ -117,22 +125,26 @@ function extractLiveReferencedAssets(html: string): string[] {
       // Ignore non-JSON literals.
     }
   }
-  const refPattern = /<(?:script|link|img|audio|video|source)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi;
+  const refPattern =
+    /<(?:script|link|img|audio|video|source)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi;
   for (const match of htmlNoComments.matchAll(refPattern)) {
     const rawRef = match[1].trim();
     if (!rawRef || /^(?:https?:|data:|blob:|#|\/\/|mailto:|javascript:)/i.test(rawRef)) continue;
-    const cleanRef = rawRef.split('?')[0].split('#')[0];
-    if (!cleanRef || cleanRef.startsWith('/')) continue;
-    assets.add(cleanRef.replace(/^\.\//, ''));
+    const cleanRef = rawRef.split("?")[0].split("#")[0];
+    if (!cleanRef || cleanRef.startsWith("/")) continue;
+    assets.add(cleanRef.replace(/^\.\//, ""));
   }
   return [...assets];
 }
 
 async function pathExists(target: string): Promise<boolean> {
-  return access(target).then(() => true, error => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-    throw error;
-  });
+  return access(target).then(
+    () => true,
+    (error) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    },
+  );
 }
 
 async function mapConcurrent<T>(
@@ -142,20 +154,24 @@ async function mapConcurrent<T>(
 ): Promise<void> {
   let cursor = 0;
   const count = Math.max(1, Math.min(concurrency, items.length));
-  await Promise.all(Array.from({ length: count }, async () => {
-    while (cursor < items.length) {
-      const index = cursor++;
-      await worker(items[index]);
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: count }, async () => {
+      while (cursor < items.length) {
+        const index = cursor++;
+        await worker(items[index]);
+      }
+    }),
+  );
 }
 
 async function readDirectoryFilesMap(rootDir: string): Promise<Map<string, Buffer>> {
   const files = new Map<string, Buffer>();
   async function walk(prefix: string): Promise<void> {
-    const entries = (await readdir(path.join(rootDir, prefix), { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name));
+    const entries = (await readdir(path.join(rootDir, prefix), { withFileTypes: true })).sort(
+      (a, b) => a.name.localeCompare(b.name),
+    );
     for (const entry of entries) {
-      if (entry.name.startsWith('.')) continue;
+      if (entry.name.startsWith(".")) continue;
       const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
       if (!includedGameBundlePath(relative)) continue;
       const fullPath = path.join(rootDir, relative);
@@ -166,7 +182,7 @@ async function readDirectoryFilesMap(rootDir: string): Promise<Map<string, Buffe
       }
     }
   }
-  await walk('');
+  await walk("");
   return files;
 }
 
@@ -181,7 +197,8 @@ export async function verifyStaticGameTemplates(
   const bundleOrigin = options.bundleOrigin ?? resolveGameBundleOriginFromEnv();
   const pathPrefix = options.pathPrefix ?? GAME_PLAY_PATH_PREFIX;
 
-  const rawPlayOrigin = options.playOrigin !== undefined ? options.playOrigin : resolveStaticPlayOriginFromEnv();
+  const rawPlayOrigin =
+    options.playOrigin !== undefined ? options.playOrigin : resolveStaticPlayOriginFromEnv();
   let normalizedPlayOrigin: string | null = null;
   if (rawPlayOrigin) {
     try {
@@ -193,13 +210,11 @@ export async function verifyStaticGameTemplates(
       errors.push(`Cookieless play origin check failed: ${(error as Error).message}`);
     }
   } else if (options.checkLive) {
-    errors.push('--check-live requires --play-origin or GAME_PLAY_PUBLIC_ORIGIN');
+    errors.push("--check-live requires --play-origin or GAME_PLAY_PUBLIC_ORIGIN");
   }
 
   const hosted = await readGameDownloadsManifest(options.downloadsIndexPath);
-  const dirs = (await readdir(options.templatesDir))
-    .filter(name => !name.startsWith('.'))
-    .sort();
+  const dirs = (await readdir(options.templatesDir)).filter((name) => !name.startsWith(".")).sort();
   const dirSet = new Set(dirs);
 
   for (const hostedId of Object.keys(hosted)) {
@@ -230,8 +245,8 @@ export async function verifyStaticGameTemplates(
     }
 
     listedIds.push(id);
-    const cardPath = path.join(dir, 'game.json');
-    if (!await pathExists(cardPath)) {
+    const cardPath = path.join(dir, "game.json");
+    if (!(await pathExists(cardPath))) {
       errors.push(`Missing game.json for listed template: ${id}`);
     } else {
       const cardBuf = await readFile(cardPath);
@@ -239,7 +254,7 @@ export async function verifyStaticGameTemplates(
         errors.push(`game.json is an unhydrated LFS pointer: ${id}`);
       } else {
         try {
-          const card = JSON.parse(cardBuf.toString('utf8')) as {
+          const card = JSON.parse(cardBuf.toString("utf8")) as {
             id?: unknown;
             cover?: unknown;
             tags?: unknown;
@@ -250,9 +265,13 @@ export async function verifyStaticGameTemplates(
           if (isTopEarningGameTags(card.tags as readonly string[] | null | undefined)) {
             topEarningIds.push(id);
           }
-          if (typeof card.cover === 'string' && card.cover && !/^(?:https?:|data:|\/)/i.test(card.cover)) {
+          if (
+            typeof card.cover === "string" &&
+            card.cover &&
+            !/^(?:https?:|data:|\/)/i.test(card.cover)
+          ) {
             const coverFile = path.join(dir, card.cover);
-            if (!await pathExists(coverFile)) {
+            if (!(await pathExists(coverFile))) {
               errors.push(`Missing cover image for ${id}: ${card.cover}`);
             } else {
               const coverBuf = await readFile(coverFile);
@@ -267,22 +286,31 @@ export async function verifyStaticGameTemplates(
       }
     }
 
-    const hasLocalIndex = await pathExists(path.join(dir, 'index.html'));
+    const hasLocalIndex = await pathExists(path.join(dir, "index.html"));
     const hasHostedLock = Object.hasOwn(hosted, id);
     if (hasLocalIndex && !hasHostedLock) {
       inRepoIds.push(id);
     } else if (hasHostedLock) {
       hostedListedIds.push(id);
     } else {
-      errors.push(`Template ${id} has neither local index.html nor an R2 lock in ${options.downloadsIndexPath}`);
+      errors.push(
+        `Template ${id} has neither local index.html nor an R2 lock in ${options.downloadsIndexPath}`,
+      );
     }
   }
 
   if (options.expectListedCount !== undefined && listedIds.length !== options.expectListedCount) {
-    errors.push(`Expected ${options.expectListedCount} listed official templates, found ${listedIds.length}`);
+    errors.push(
+      `Expected ${options.expectListedCount} listed official templates, found ${listedIds.length}`,
+    );
   }
-  if (options.expectTopEarningCount !== undefined && topEarningIds.length !== options.expectTopEarningCount) {
-    errors.push(`Expected ${options.expectTopEarningCount} ${TOP_EARNING_TAG} templates, found ${topEarningIds.length}`);
+  if (
+    options.expectTopEarningCount !== undefined &&
+    topEarningIds.length !== options.expectTopEarningCount
+  ) {
+    errors.push(
+      `Expected ${options.expectTopEarningCount} ${TOP_EARNING_TAG} templates, found ${topEarningIds.length}`,
+    );
   }
 
   const topSet = new Set(topEarningIds);
@@ -297,14 +325,20 @@ export async function verifyStaticGameTemplates(
   let auditedInRepoCount = 0;
   for (const id of inRepoIds.filter(matchesFilter)) {
     try {
-      const fallbackDir = options.fallbackSourceDir ? path.join(options.fallbackSourceDir, id) : undefined;
-      const { entries } = await collectInRepoTemplateFiles(path.join(options.templatesDir, id), id, fallbackDir);
-      const fileMap = new Map(entries.map(entry => [entry.name, entry.data]));
+      const fallbackDir = options.fallbackSourceDir
+        ? path.join(options.fallbackSourceDir, id)
+        : undefined;
+      const { entries } = await collectInRepoTemplateFiles(
+        path.join(options.templatesDir, id),
+        id,
+        fallbackDir,
+      );
+      const fileMap = new Map(entries.map((entry) => [entry.name, entry.data]));
       const audit = auditStaticGameFiles(id, fileMap, { checkCover: true, requireViewport: true });
       auditedInRepoCount += 1;
       if (!audit.ok) {
         failedTemplates.push(audit);
-        errors.push(`In-repo template ${id} failed audit: ${audit.errors.join('; ')}`);
+        errors.push(`In-repo template ${id} failed audit: ${audit.errors.join("; ")}`);
       }
       for (const warn of audit.warnings) warnings.push(`[in-repo:${id}] ${warn}`);
     } catch (error) {
@@ -316,11 +350,11 @@ export async function verifyStaticGameTemplates(
   let auditedStagedCount = 0;
   if (options.stagedDir) {
     const stagedGamesRoot = path.join(options.stagedDir, pathPrefix);
-    if (!await pathExists(stagedGamesRoot)) {
+    if (!(await pathExists(stagedGamesRoot))) {
       errors.push(`Staged games directory missing: ${stagedGamesRoot}`);
     } else {
       const stagedIds = (await readdir(stagedGamesRoot))
-        .filter(name => !name.startsWith('.'))
+        .filter((name) => !name.startsWith("."))
         .sort();
       for (const withdrawnId of WITHDRAWN_GAME_TEMPLATE_IDS) {
         if (stagedIds.includes(withdrawnId)) {
@@ -333,7 +367,7 @@ export async function verifyStaticGameTemplates(
         auditedStagedCount += 1;
         if (!audit.ok) {
           failedTemplates.push(audit);
-          errors.push(`Staged template ${id} failed audit: ${audit.errors.join('; ')}`);
+          errors.push(`Staged template ${id} failed audit: ${audit.errors.join("; ")}`);
         }
         for (const warn of audit.warnings) warnings.push(`[staged:${id}] ${warn}`);
       }
@@ -345,26 +379,42 @@ export async function verifyStaticGameTemplates(
 
   // 3. Verify community catalog excludes the 3 historical 503 Vercel games (and optionally probe live).
   let checkedCommunityCount = 0;
-  if (options.communityManifestPath && await pathExists(options.communityManifestPath)) {
-    const raw = await readFile(options.communityManifestPath, 'utf8');
+  if (options.communityManifestPath && (await pathExists(options.communityManifestPath))) {
+    const raw = await readFile(options.communityManifestPath, "utf8");
     const communityGames = JSON.parse(raw) as { id?: string; url?: string }[];
-    assert(Array.isArray(communityGames), `Invalid community manifest: ${options.communityManifestPath}`);
+    assert(
+      Array.isArray(communityGames),
+      `Invalid community manifest: ${options.communityManifestPath}`,
+    );
     for (const game of communityGames) {
       if (game.id && HISTORICAL_503_COMMUNITY_GAME_IDS.has(game.id)) {
-        errors.push(`Historical 503 community game still listed in ${options.communityManifestPath}: ${game.id} (${game.url ?? ''})`);
+        errors.push(
+          `Historical 503 community game still listed in ${options.communityManifestPath}: ${game.id} (${game.url ?? ""})`,
+        );
       }
     }
     if (options.checkCommunityLive) {
-      await mapConcurrent(communityGames, Math.min(8, concurrency), async game => {
+      await mapConcurrent(communityGames, Math.min(8, concurrency), async (game) => {
         if (!game.url) return;
         checkedCommunityCount += 1;
         try {
-          const response = await fetchWithRetry(fetcher, game.url, { method: 'GET', redirect: 'follow' }, retries, retryDelayMs, 15_000);
+          const response = await fetchWithRetry(
+            fetcher,
+            game.url,
+            { method: "GET", redirect: "follow" },
+            retries,
+            retryDelayMs,
+            15_000,
+          );
           if (response.status >= 400) {
-            errors.push(`Community game ${game.id ?? game.url} returned HTTP ${response.status} (${game.url})`);
+            errors.push(
+              `Community game ${game.id ?? game.url} returned HTTP ${response.status} (${game.url})`,
+            );
           }
         } catch (error) {
-          errors.push(`Community game ${game.id ?? game.url} fetch failed: ${(error as Error).message}`);
+          errors.push(
+            `Community game ${game.id ?? game.url} fetch failed: ${(error as Error).message}`,
+          );
         }
       });
     } else {
@@ -376,19 +426,28 @@ export async function verifyStaticGameTemplates(
   let checkedR2Count = 0;
   if (options.checkR2) {
     const targetIds = hostedListedIds.filter(matchesFilter);
-    await mapConcurrent(targetIds, concurrency, async id => {
+    await mapConcurrent(targetIds, concurrency, async (id) => {
       const lock = hosted[id];
       const url = buildGameBundleUrl(lock.sha256, bundleOrigin);
       checkedR2Count += 1;
       try {
-        const res = await fetchWithRetry(fetcher, url, { method: 'HEAD', redirect: 'error' }, retries, retryDelayMs, 20_000);
+        const res = await fetchWithRetry(
+          fetcher,
+          url,
+          { method: "HEAD", redirect: "error" },
+          retries,
+          retryDelayMs,
+          20_000,
+        );
         if (res.status !== 200) {
           errors.push(`R2 bundle HEAD failed for ${id}: HTTP ${res.status} (${url})`);
           return;
         }
-        const len = res.headers.get('content-length');
+        const len = res.headers.get("content-length");
         if (len !== null && Number(len) !== lock.bytes) {
-          errors.push(`R2 bundle size mismatch for ${id}: expected ${lock.bytes}, got ${len} (${url})`);
+          errors.push(
+            `R2 bundle size mismatch for ${id}: expected ${lock.bytes}, got ${len} (${url})`,
+          );
         }
       } catch (error) {
         errors.push(`R2 bundle HEAD error for ${id}: ${(error as Error).message}`);
@@ -402,44 +461,62 @@ export async function verifyStaticGameTemplates(
   let checkedWithdrawnLiveCount = 0;
   if (options.checkLive && normalizedPlayOrigin) {
     const playUrlObj = new URL(normalizedPlayOrigin);
-    const enforceEdgeSecurityHeaders = playUrlObj.protocol === 'https:' && !isLoopbackHost(playUrlObj.hostname);
+    const enforceEdgeSecurityHeaders =
+      playUrlObj.protocol === "https:" && !isLoopbackHost(playUrlObj.hostname);
     const targetIds = listedIds.filter(matchesFilter);
     const liveAssetQueue: { id: string; rel: string }[] = [];
 
-    await mapConcurrent(targetIds, concurrency, async id => {
+    await mapConcurrent(targetIds, concurrency, async (id) => {
       const url = buildStaticGamePlayUrl(normalizedPlayOrigin!, id, { prefix: pathPrefix });
       checkedLiveCount += 1;
       try {
-        const res = await fetchWithRetry(fetcher, url, { method: 'GET', redirect: 'error' }, retries, retryDelayMs, 20_000);
+        const res = await fetchWithRetry(
+          fetcher,
+          url,
+          { method: "GET", redirect: "error" },
+          retries,
+          retryDelayMs,
+          20_000,
+        );
         if (res.status !== 200) {
           errors.push(`Live static play failed for ${id}: HTTP ${res.status} (${url})`);
           return;
         }
-        const setCookie = res.headers.get('set-cookie');
+        const setCookie = res.headers.get("set-cookie");
         if (setCookie) {
-          errors.push(`Live static play for ${id} emitted Set-Cookie header (violates cookieless domain isolation): ${url}`);
+          errors.push(
+            `Live static play for ${id} emitted Set-Cookie header (violates cookieless domain isolation): ${url}`,
+          );
         }
-        const xfo = res.headers.get('x-frame-options');
+        const xfo = res.headers.get("x-frame-options");
         if (xfo && /^(?:deny|sameorigin)$/i.test(xfo.trim())) {
-          errors.push(`Live static play for ${id} blocks desktop iframe via X-Frame-Options: ${xfo}`);
+          errors.push(
+            `Live static play for ${id} blocks desktop iframe via X-Frame-Options: ${xfo}`,
+          );
         }
-        const csp = res.headers.get('content-security-policy');
+        const csp = res.headers.get("content-security-policy");
         if (csp && /frame-ancestors\s+['"]?(?:none|self)['"]?/i.test(csp)) {
           errors.push(`Live static play for ${id} blocks desktop iframe via CSP: ${csp}`);
         }
         if (enforceEdgeSecurityHeaders) {
-          if ((res.headers.get('x-content-type-options') ?? '').toLowerCase() !== 'nosniff') {
-            errors.push(`Live static play for ${id} missing X-Content-Type-Options: nosniff (${url})`);
+          if ((res.headers.get("x-content-type-options") ?? "").toLowerCase() !== "nosniff") {
+            errors.push(
+              `Live static play for ${id} missing X-Content-Type-Options: nosniff (${url})`,
+            );
           }
-          if ((res.headers.get('referrer-policy') ?? '').toLowerCase() !== 'no-referrer') {
+          if ((res.headers.get("referrer-policy") ?? "").toLowerCase() !== "no-referrer") {
             errors.push(`Live static play for ${id} missing Referrer-Policy: no-referrer (${url})`);
           }
-          if ((res.headers.get('cross-origin-resource-policy') ?? '').toLowerCase() !== 'cross-origin') {
-            errors.push(`Live static play for ${id} missing Cross-Origin-Resource-Policy: cross-origin (${url})`);
+          if (
+            (res.headers.get("cross-origin-resource-policy") ?? "").toLowerCase() !== "cross-origin"
+          ) {
+            errors.push(
+              `Live static play for ${id} missing Cross-Origin-Resource-Policy: cross-origin (${url})`,
+            );
           }
         }
-        const contentType = res.headers.get('content-type') ?? '';
-        if (!contentType.toLowerCase().includes('text/html')) {
+        const contentType = res.headers.get("content-type") ?? "";
+        if (!contentType.toLowerCase().includes("text/html")) {
           errors.push(`Live static play for ${id} returned non-HTML Content-Type (${contentType})`);
         }
         const body = await res.text();
@@ -457,38 +534,62 @@ export async function verifyStaticGameTemplates(
     });
 
     if (options.checkLiveAssets && liveAssetQueue.length > 0) {
-      const cleanPrefix = pathPrefix.replace(/^\/+|\/+$/g, '');
+      const cleanPrefix = pathPrefix.replace(/^\/+|\/+$/g, "");
       await mapConcurrent(liveAssetQueue, Math.max(concurrency, 16), async ({ id, rel }) => {
         checkedLiveAssetCount += 1;
-        const encodedRel = rel.split('/').map(encodeURIComponent).join('/');
-        const assetPath = cleanPrefix ? `${cleanPrefix}/${encodeURIComponent(id)}/${encodedRel}` : `${encodeURIComponent(id)}/${encodedRel}`;
+        const encodedRel = rel.split("/").map(encodeURIComponent).join("/");
+        const assetPath = cleanPrefix
+          ? `${cleanPrefix}/${encodeURIComponent(id)}/${encodedRel}`
+          : `${encodeURIComponent(id)}/${encodedRel}`;
         const assetUrl = `${normalizedPlayOrigin!}/${assetPath}`;
         try {
-          const res = await fetchWithRetry(fetcher, assetUrl, { method: 'HEAD', redirect: 'error' }, retries, retryDelayMs, 15_000);
+          const res = await fetchWithRetry(
+            fetcher,
+            assetUrl,
+            { method: "HEAD", redirect: "error" },
+            retries,
+            retryDelayMs,
+            15_000,
+          );
           if (res.status !== 200) {
-            errors.push(`Live static play asset missing for ${id}/${rel}: HTTP ${res.status} (${assetUrl})`);
+            errors.push(
+              `Live static play asset missing for ${id}/${rel}: HTTP ${res.status} (${assetUrl})`,
+            );
           }
         } catch (error) {
-          errors.push(`Live static play asset HEAD error for ${id}/${rel}: ${(error as Error).message}`);
+          errors.push(
+            `Live static play asset HEAD error for ${id}/${rel}: ${(error as Error).message}`,
+          );
         }
       });
     }
 
     // Confirm withdrawn templates return 404 on the live static play domain.
-    const cleanPrefix = pathPrefix.replace(/^\/+|\/+$/g, '');
-    await mapConcurrent([...WITHDRAWN_GAME_TEMPLATE_IDS], 3, async withdrawnId => {
+    const cleanPrefix = pathPrefix.replace(/^\/+|\/+$/g, "");
+    await mapConcurrent([...WITHDRAWN_GAME_TEMPLATE_IDS], 3, async (withdrawnId) => {
       checkedWithdrawnLiveCount += 1;
       const withdrawnPath = cleanPrefix
         ? `${cleanPrefix}/${encodeURIComponent(withdrawnId)}/index.html`
         : `${encodeURIComponent(withdrawnId)}/index.html`;
       const withdrawnUrl = `${normalizedPlayOrigin!}/${withdrawnPath}`;
       try {
-        const res = await fetchWithRetry(fetcher, withdrawnUrl, { method: 'HEAD', redirect: 'error' }, retries, retryDelayMs, 15_000);
+        const res = await fetchWithRetry(
+          fetcher,
+          withdrawnUrl,
+          { method: "HEAD", redirect: "error" },
+          retries,
+          retryDelayMs,
+          15_000,
+        );
         if (res.status !== 404) {
-          errors.push(`Withdrawn template ${withdrawnId} must return HTTP 404 on live play domain, got HTTP ${res.status} (${withdrawnUrl})`);
+          errors.push(
+            `Withdrawn template ${withdrawnId} must return HTTP 404 on live play domain, got HTTP ${res.status} (${withdrawnUrl})`,
+          );
         }
       } catch (error) {
-        errors.push(`Withdrawn template live check error for ${withdrawnId}: ${(error as Error).message}`);
+        errors.push(
+          `Withdrawn template live check error for ${withdrawnId}: ${(error as Error).message}`,
+        );
       }
     });
   }
@@ -517,11 +618,13 @@ export async function verifyStaticGameTemplates(
 }
 
 function parseCliArgs(argv: string[]): VerifyStaticGameTemplatesOptions & { json: boolean } {
-  let templatesDir = path.resolve('templates/games');
-  let downloadsIndexPath = path.resolve('templates/game-downloads.json');
+  let templatesDir = path.resolve("templates/games");
+  let downloadsIndexPath = path.resolve("templates/game-downloads.json");
   let fallbackSourceDir: string | undefined;
   let stagedDir: string | undefined;
-  let communityManifestPath: string | undefined = path.resolve('studio/src/motion/game/community/more-games.json');
+  let communityManifestPath: string | undefined = path.resolve(
+    "studio/src/motion/game/community/more-games.json",
+  );
   let playOrigin: string | null | undefined;
   let appOrigin: string | null | undefined;
   let bundleOrigin: string | undefined;
@@ -539,26 +642,32 @@ function parseCliArgs(argv: string[]): VerifyStaticGameTemplatesOptions & { json
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--templates-dir') templatesDir = path.resolve(argv[++i]);
-    else if (arg === '--downloads-index') downloadsIndexPath = path.resolve(argv[++i]);
-    else if (arg === '--fallback-source-dir') fallbackSourceDir = path.resolve(argv[++i]);
-    else if (arg === '--staged-dir') stagedDir = path.resolve(argv[++i]);
-    else if (arg === '--community-manifest') communityManifestPath = path.resolve(argv[++i]);
-    else if (arg === '--no-community-check') communityManifestPath = undefined;
-    else if (arg === '--play-origin') playOrigin = argv[++i];
-    else if (arg === '--app-origin') appOrigin = argv[++i];
-    else if (arg === '--bundle-origin') bundleOrigin = argv[++i];
-    else if (arg === '--path-prefix') pathPrefix = argv[++i];
-    else if (arg === '--ids') ids = argv[++i].split(',').map(s => s.trim()).filter(Boolean);
-    else if (arg === '--top-only') topOnly = true;
-    else if (arg === '--check-r2') checkR2 = true;
-    else if (arg === '--check-live') checkLive = true;
-    else if (arg === '--check-live-assets') { checkLive = true; checkLiveAssets = true; }
-    else if (arg === '--check-community') checkCommunityLive = true;
-    else if (arg === '--expect-listed') expectListedCount = Number(argv[++i]);
-    else if (arg === '--expect-top-earning') expectTopEarningCount = Number(argv[++i]);
-    else if (arg === '--concurrency') concurrency = Number(argv[++i]);
-    else if (arg === '--json') json = true;
+    if (arg === "--templates-dir") templatesDir = path.resolve(argv[++i]);
+    else if (arg === "--downloads-index") downloadsIndexPath = path.resolve(argv[++i]);
+    else if (arg === "--fallback-source-dir") fallbackSourceDir = path.resolve(argv[++i]);
+    else if (arg === "--staged-dir") stagedDir = path.resolve(argv[++i]);
+    else if (arg === "--community-manifest") communityManifestPath = path.resolve(argv[++i]);
+    else if (arg === "--no-community-check") communityManifestPath = undefined;
+    else if (arg === "--play-origin") playOrigin = argv[++i];
+    else if (arg === "--app-origin") appOrigin = argv[++i];
+    else if (arg === "--bundle-origin") bundleOrigin = argv[++i];
+    else if (arg === "--path-prefix") pathPrefix = argv[++i];
+    else if (arg === "--ids")
+      ids = argv[++i]
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    else if (arg === "--top-only") topOnly = true;
+    else if (arg === "--check-r2") checkR2 = true;
+    else if (arg === "--check-live") checkLive = true;
+    else if (arg === "--check-live-assets") {
+      checkLive = true;
+      checkLiveAssets = true;
+    } else if (arg === "--check-community") checkCommunityLive = true;
+    else if (arg === "--expect-listed") expectListedCount = Number(argv[++i]);
+    else if (arg === "--expect-top-earning") expectTopEarningCount = Number(argv[++i]);
+    else if (arg === "--concurrency") concurrency = Number(argv[++i]);
+    else if (arg === "--json") json = true;
     else throw new Error(`Unknown option: ${arg}`);
   }
 
@@ -593,10 +702,10 @@ if (isMain(import.meta.url)) {
   } else {
     const s = report.summary;
     console.log(
-      `[VERIFY ${report.ok ? 'PASS' : 'FAIL'}] ` +
-      `listed=${s.listedCount} (in-repo=${s.inRepoCount}, r2-hosted=${s.hostedListedCount}, TOP赚钱=${s.topEarningCount}, withdrawn=${s.withdrawnExcluded.length}) ` +
-      `auditedInRepo=${s.auditedInRepoCount} auditedStaged=${s.auditedStagedCount} checkedR2=${s.checkedR2Count} ` +
-      `checkedLive=${s.checkedLiveCount} checkedLiveAssets=${s.checkedLiveAssetCount} checkedWithdrawn404=${s.checkedWithdrawnLiveCount} community=${s.checkedCommunityCount}`,
+      `[VERIFY ${report.ok ? "PASS" : "FAIL"}] ` +
+        `listed=${s.listedCount} (in-repo=${s.inRepoCount}, r2-hosted=${s.hostedListedCount}, TOP赚钱=${s.topEarningCount}, withdrawn=${s.withdrawnExcluded.length}) ` +
+        `auditedInRepo=${s.auditedInRepoCount} auditedStaged=${s.auditedStagedCount} checkedR2=${s.checkedR2Count} ` +
+        `checkedLive=${s.checkedLiveCount} checkedLiveAssets=${s.checkedLiveAssetCount} checkedWithdrawn404=${s.checkedWithdrawnLiveCount} community=${s.checkedCommunityCount}`,
     );
     for (const warning of report.warnings) console.warn(`WARN: ${warning}`);
     for (const error of report.errors) console.error(`ERROR: ${error}`);

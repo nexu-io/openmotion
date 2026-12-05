@@ -1,10 +1,10 @@
-import { rotateBrowserTrackingDeviceId } from './trackingDeviceId.ts';
+import { rotateBrowserTrackingDeviceId } from "./trackingDeviceId.ts";
 import {
   isTracertEnabled,
   resetTracertIdentity,
   syncTracertIdentity,
   type TrackingUserIdentity,
-} from './tracertClient.ts';
+} from "./tracertClient.ts";
 
 export type { TrackingUserIdentity };
 
@@ -22,8 +22,8 @@ export function registerTrackingIdentityHooks(nextHooks: TrackingIdentityHooks):
 
 function identityKeyFor(identity: TrackingUserIdentity): string | null {
   if (!identity.signedIn) return null;
-  const trimmed = typeof identity.userId === 'string' ? identity.userId.trim() : '';
-  return trimmed || '__signed_in__';
+  const trimmed = typeof identity.userId === "string" ? identity.userId.trim() : "";
+  return trimmed || "__signed_in__";
 }
 
 export function syncMotionTrackingIdentity(identity: TrackingUserIdentity): void {

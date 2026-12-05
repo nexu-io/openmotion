@@ -8,7 +8,7 @@ const SIG_CENTRAL = 0x02014b50;
 const SIG_EOCD = 0x06054b50;
 
 type ReadableResponse = {
-  headers?: Pick<Headers, 'get'>;
+  headers?: Pick<Headers, "get">;
   arrayBuffer?: () => Promise<ArrayBuffer>;
   text?: () => Promise<string>;
   blob?: () => Promise<Blob>;
@@ -26,22 +26,26 @@ export function isZipBytes(bytes: Uint8Array): boolean {
 }
 
 function normalizedMediaType(contentType: string | null | undefined): string {
-  return (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  return (contentType ?? "").split(";")[0]?.trim().toLowerCase() ?? "";
 }
 
 export function isZipContentType(contentType: string | null | undefined): boolean {
   const media = normalizedMediaType(contentType);
-  return media === 'application/zip' || media === 'application/x-zip' || media === 'application/x-zip-compressed';
+  return (
+    media === "application/zip" ||
+    media === "application/x-zip" ||
+    media === "application/x-zip-compressed"
+  );
 }
 
 function isDisallowedTextContentType(contentType: string | null | undefined): boolean {
   const media = normalizedMediaType(contentType);
   if (!media) return false;
-  if (media.startsWith('text/')) return false;
+  if (media.startsWith("text/")) return false;
   if (
-    media === 'application/markdown' ||
-    media === 'application/x-markdown' ||
-    media === 'application/octet-stream'
+    media === "application/markdown" ||
+    media === "application/x-markdown" ||
+    media === "application/octet-stream"
   ) {
     return false;
   }
@@ -51,9 +55,9 @@ function isDisallowedTextContentType(contentType: string | null | undefined): bo
 export function looksLikeBinaryText(text: string): boolean {
   if (!text) return false;
   if (
-    text.startsWith('PK\u0003\u0004') ||
-    text.startsWith('PK\u0005\u0006') ||
-    text.startsWith('PK\u0007\u0008')
+    text.startsWith("PK\u0003\u0004") ||
+    text.startsWith("PK\u0005\u0006") ||
+    text.startsWith("PK\u0007\u0008")
   ) {
     return true;
   }
@@ -75,16 +79,19 @@ export function looksLikeBinaryText(text: string): boolean {
 }
 
 function normalizeZipEntryPath(rawPath: string): string | null {
-  const cleaned = rawPath.replace(/\\/g, '/').replace(/^(?:\.\/|\/)+/, '');
-  if (!cleaned || cleaned.endsWith('/')) return null;
-  const segments = cleaned.split('/');
-  if (segments.some(segment => !segment || segment === '.' || segment === '..')) return null;
+  const cleaned = rawPath.replace(/\\/g, "/").replace(/^(?:\.\/|\/)+/, "");
+  if (!cleaned || cleaned.endsWith("/")) return null;
+  const segments = cleaned.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) return null;
   return cleaned;
 }
 
-async function inflateRawBounded(compressed: Uint8Array, maxBytes: number): Promise<Uint8Array | null> {
-  if (typeof DecompressionStream !== 'function') return null;
-  const stream = new DecompressionStream('deflate-raw');
+async function inflateRawBounded(
+  compressed: Uint8Array,
+  maxBytes: number,
+): Promise<Uint8Array | null> {
+  if (typeof DecompressionStream !== "function") return null;
+  const stream = new DecompressionStream("deflate-raw");
   const writer = stream.writable.getWriter();
   const writePromise = writer
     .write(compressed as BufferSource)
@@ -168,7 +175,7 @@ export async function extractMotionMarkdownFromZip(bytes: Uint8Array): Promise<s
     return null;
   }
 
-  const utf8 = new TextDecoder('utf-8', { fatal: false });
+  const utf8 = new TextDecoder("utf-8", { fatal: false });
   let best: CandidateEntry | null = null;
   let cursor = cdOffset;
   const cdEnd = cdOffset + cdSize;
@@ -193,12 +200,12 @@ export async function extractMotionMarkdownFromZip(bytes: Uint8Array): Promise<s
 
     if (!normalized) continue;
     const lower = normalized.toLowerCase();
-    if (lower !== 'motion.md' && !lower.endsWith('/motion.md')) continue;
+    if (lower !== "motion.md" && !lower.endsWith("/motion.md")) continue;
     if ((flags & 1) !== 0) continue; // encrypted
     if (method !== 0 && method !== 8) continue;
     if (uncompressedSize > MAX_MARKDOWN_BYTES) continue;
 
-    const depth = normalized.split('/').length;
+    const depth = normalized.split("/").length;
     if (!best || depth < best.depth) {
       best = { path: normalized, depth, method, compressedSize, uncompressedSize, localOffset };
       if (depth === 1) break;
@@ -206,7 +213,8 @@ export async function extractMotionMarkdownFromZip(bytes: Uint8Array): Promise<s
   }
 
   if (!best) return null;
-  if (best.localOffset + 30 > cdOffset || view.getUint32(best.localOffset, true) !== SIG_LOCAL) return null;
+  if (best.localOffset + 30 > cdOffset || view.getUint32(best.localOffset, true) !== SIG_LOCAL)
+    return null;
 
   const localNameLength = view.getUint16(best.localOffset + 26, true);
   const localExtraLength = view.getUint16(best.localOffset + 28, true);
@@ -235,23 +243,24 @@ export async function extractMotionMarkdownFromZip(bytes: Uint8Array): Promise<s
  * Never returns raw ZIP/binary garbage.
  */
 export async function readMotionDocumentText(response: ReadableResponse): Promise<string | null> {
-  const contentType = response.headers?.get?.('content-type') ?? null;
-  const declaredLength = Number(response.headers?.get?.('content-length'));
+  const contentType = response.headers?.get?.("content-type") ?? null;
+  const declaredLength = Number(response.headers?.get?.("content-length"));
   if (Number.isFinite(declaredLength) && declaredLength > MAX_ARCHIVE_BYTES) return null;
 
-  if (typeof response.arrayBuffer === 'function') {
+  if (typeof response.arrayBuffer === "function") {
     const buffer = await response.arrayBuffer();
     if (buffer.byteLength > MAX_ARCHIVE_BYTES) return null;
     const bytes = new Uint8Array(buffer);
     if (isZipBytes(bytes) || isZipContentType(contentType)) {
       return extractMotionMarkdownFromZip(bytes);
     }
-    if (isDisallowedTextContentType(contentType) || bytes.byteLength > MAX_MARKDOWN_BYTES) return null;
-    const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    if (isDisallowedTextContentType(contentType) || bytes.byteLength > MAX_MARKDOWN_BYTES)
+      return null;
+    const text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
     return looksLikeBinaryText(text) ? null : text;
   }
 
-  if (typeof response.text === 'function') {
+  if (typeof response.text === "function") {
     if (isZipContentType(contentType) || isDisallowedTextContentType(contentType)) return null;
     const text = await response.text();
     if (text.length > MAX_MARKDOWN_BYTES || looksLikeBinaryText(text)) return null;
@@ -269,33 +278,33 @@ export async function readMotionDocumentText(response: ReadableResponse): Promis
 export async function prepareMotionDocumentDownload(
   response: ReadableResponse,
 ): Promise<{ blob: Blob; filename: string }> {
-  const contentType = response.headers?.get?.('content-type') ?? null;
-  if (typeof response.arrayBuffer === 'function') {
+  const contentType = response.headers?.get?.("content-type") ?? null;
+  if (typeof response.arrayBuffer === "function") {
     const buffer = await response.arrayBuffer();
     const bytes = new Uint8Array(buffer);
     if (isZipBytes(bytes) || isZipContentType(contentType)) {
       const markdown = await extractMotionMarkdownFromZip(bytes);
       if (markdown !== null) {
         return {
-          blob: new Blob([markdown], { type: 'text/markdown;charset=utf-8' }),
-          filename: 'motion.md',
+          blob: new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
+          filename: "motion.md",
         };
       }
       return {
-        blob: new Blob([bytes], { type: 'application/zip' }),
-        filename: 'motion-package.zip',
+        blob: new Blob([bytes], { type: "application/zip" }),
+        filename: "motion-package.zip",
       };
     }
     return {
-      blob: new Blob([bytes], { type: contentType || 'text/markdown;charset=utf-8' }),
-      filename: 'motion.md',
+      blob: new Blob([bytes], { type: contentType || "text/markdown;charset=utf-8" }),
+      filename: "motion.md",
     };
   }
 
-  if (typeof response.blob === 'function') {
-    return { blob: await response.blob(), filename: 'motion.md' };
+  if (typeof response.blob === "function") {
+    return { blob: await response.blob(), filename: "motion.md" };
   }
 
-  const text = typeof response.text === 'function' ? await response.text() : '';
-  return { blob: new Blob([text], { type: 'text/markdown;charset=utf-8' }), filename: 'motion.md' };
+  const text = typeof response.text === "function" ? await response.text() : "";
+  return { blob: new Blob([text], { type: "text/markdown;charset=utf-8" }), filename: "motion.md" };
 }

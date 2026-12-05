@@ -15,7 +15,9 @@ const results = [];
 async function sampleResize(page, sash, name) {
   const box = await sash.boundingBox();
   assert(box && box.width > 0 && box.height > 0, `${name} divider must be visible`);
-  const vertical = await sash.evaluate((node) => node.getAttribute("aria-orientation") === "vertical");
+  const vertical = await sash.evaluate(
+    (node) => node.getAttribute("aria-orientation") === "vertical",
+  );
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.evaluate(() => {
@@ -32,12 +34,18 @@ async function sampleResize(page, sash, name) {
       const view = viewport.getBoundingClientRect();
       const canvas = stage.getBoundingClientRect();
       const frame = iframe.getBoundingClientRect();
-      const expectedWidth = Math.min(view.width - 16, (view.height - 16) * authoredWidth / authoredHeight);
+      const expectedWidth = Math.min(
+        view.width - 16,
+        ((view.height - 16) * authoredWidth) / authoredHeight,
+      );
       state.samples.push({
         viewportWidth: view.width,
         viewportHeight: view.height,
         fitError: Math.abs(canvas.width - expectedWidth),
-        frameError: Math.max(Math.abs(frame.width - canvas.width), Math.abs(frame.height - canvas.height)),
+        frameError: Math.max(
+          Math.abs(frame.width - canvas.width),
+          Math.abs(frame.height - canvas.height),
+        ),
         centerError: Math.max(
           Math.abs(frame.x + frame.width / 2 - view.x - view.width / 2),
           Math.abs(frame.y + frame.height / 2 - view.y - view.height / 2),
@@ -55,11 +63,14 @@ async function sampleResize(page, sash, name) {
   }
   await page.mouse.up();
   // Observe several paints after release to catch a delayed scale or position jump.
-  await page.evaluate(() => new Promise((resolve) => {
-    let remaining = 12;
-    const frame = () => --remaining ? requestAnimationFrame(frame) : resolve();
-    requestAnimationFrame(frame);
-  }));
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        let remaining = 12;
+        const frame = () => (--remaining ? requestAnimationFrame(frame) : resolve());
+        requestAnimationFrame(frame);
+      }),
+  );
   const result = await page.evaluate(() => {
     const state = window.__dividerResize;
     cancelAnimationFrame(state.raf);
@@ -86,16 +97,32 @@ async function sampleResize(page, sash, name) {
   assert(maxFitError < 0.1, `${name} stage lags its viewport by ${maxFitError}px`);
   assert(maxCenterError < 0.1, `${name} picture moves away from center by ${maxCenterError}px`);
   const resting = result.samples.slice(-10);
-  assert(resting.every((sample) => Math.abs(sample.viewportWidth - resting[0].viewportWidth) < 0.1
-    && Math.abs(sample.viewportHeight - resting[0].viewportHeight) < 0.1), `${name} must settle after release`);
-  console.log(JSON.stringify({ name, samples: result.samples.length, maxFrameError, maxFitError, maxCenterError }));
+  assert(
+    resting.every(
+      (sample) =>
+        Math.abs(sample.viewportWidth - resting[0].viewportWidth) < 0.1 &&
+        Math.abs(sample.viewportHeight - resting[0].viewportHeight) < 0.1,
+    ),
+    `${name} must settle after release`,
+  );
+  console.log(
+    JSON.stringify({
+      name,
+      samples: result.samples.length,
+      maxFrameError,
+      maxFitError,
+      maxCenterError,
+    }),
+  );
 }
 
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
   await page.goto(studioUrl, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.querySelector("hyperframes-player")?.painted, { timeout: 30_000 });
+  await page.waitForFunction(() => document.querySelector("hyperframes-player")?.painted, {
+    timeout: 30_000,
+  });
   await page.evaluate(() => {
     const player = document.querySelector("hyperframes-player");
     player.pause();
@@ -109,6 +136,7 @@ try {
   assert.equal(rows.length, 1, "Fixture must show the timeline divider");
   await sampleResize(page, rows[0], "timeline-divider");
 } finally {
-  if (evidenceDir) await writeFile(join(evidenceDir, "resize-results.json"), JSON.stringify(results, null, 2));
+  if (evidenceDir)
+    await writeFile(join(evidenceDir, "resize-results.json"), JSON.stringify(results, null, 2));
   await browser.close();
 }

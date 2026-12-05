@@ -6,7 +6,6 @@ export interface ImportedFontAsset {
   style?: "normal" | "italic";
 }
 
-
 const FONT_EXT_RE = /\.(eot|otf|ttc|ttf|woff2?)$/i;
 const FONT_STYLE_SUFFIX_RE =
   /\s+(thin|extralight|extra light|light|regular|roman|medium|semibold|semi bold|bold|extrabold|extra bold|black|italic|oblique|variable)$/i;
@@ -17,8 +16,11 @@ function cssString(value: string): string {
 
 export function fontFamilyFromAssetPath(path: string): string {
   let basename = path.split(/[\\/]/).pop() ?? path;
-  try { basename = decodeURIComponent(basename); }
-  catch { /* Local filenames may contain literal percent signs rather than URL escapes. */ }
+  try {
+    basename = decodeURIComponent(basename);
+  } catch {
+    /* Local filenames may contain literal percent signs rather than URL escapes. */
+  }
   const fileName = basename.replace(FONT_EXT_RE, "");
   let family = fileName
     .replace(/[_-]+/g, " ")

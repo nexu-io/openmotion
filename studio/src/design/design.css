@@ -48,7 +48,8 @@
   font-weight: var(--motion-weight-semibold);
   letter-spacing: -0.01em;
   padding: var(--motion-space-4) var(--motion-space-8);
-  transition: border-color var(--motion-duration-fast) var(--motion-ease-out),
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
     background-color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -422,11 +423,24 @@
   white-space: pre;
 }
 
-.om-design-tok-tag { color: var(--motion-accent); font-weight: var(--motion-weight-medium); }
-.om-design-tok-string { color: var(--motion-success); }
-.om-design-tok-comment { color: var(--motion-muted); font-style: italic; }
-.om-design-tok-keyword { color: var(--motion-warning); font-weight: var(--motion-weight-medium); }
-.om-design-tok-number { color: var(--motion-accent); }
+.om-design-tok-tag {
+  color: var(--motion-accent);
+  font-weight: var(--motion-weight-medium);
+}
+.om-design-tok-string {
+  color: var(--motion-success);
+}
+.om-design-tok-comment {
+  color: var(--motion-muted);
+  font-style: italic;
+}
+.om-design-tok-keyword {
+  color: var(--motion-warning);
+  font-weight: var(--motion-weight-medium);
+}
+.om-design-tok-number {
+  color: var(--motion-accent);
+}
 
 /* --- Deck rail & speaker notes --- */
 .om-design-deck-rail {
@@ -618,7 +632,8 @@
   border: 1px solid var(--motion-border);
   box-shadow: var(--motion-shadow-md);
   overflow: hidden;
-  transition: border-color var(--motion-duration-fast) var(--motion-ease-out),
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
     box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -721,7 +736,8 @@
   border: 1px solid var(--motion-border-subtle);
   overflow: hidden;
   contain: layout paint style;
-  transition: border-color var(--motion-duration-control) var(--motion-ease-out),
+  transition:
+    border-color var(--motion-duration-control) var(--motion-ease-out),
     transform var(--motion-duration-control) var(--motion-ease-out),
     box-shadow var(--motion-duration-control) var(--motion-ease-out);
 }
@@ -830,7 +846,8 @@
   align-items: flex-start !important;
   text-align: left;
   white-space: normal !important;
-  transition: border-color var(--motion-duration-control) var(--motion-ease-out),
+  transition:
+    border-color var(--motion-duration-control) var(--motion-ease-out),
     transform var(--motion-duration-control) var(--motion-ease-out),
     box-shadow var(--motion-duration-control) var(--motion-ease-out);
 }

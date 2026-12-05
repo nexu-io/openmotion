@@ -1,10 +1,21 @@
-import { Button } from 'open-design-ui/button';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject, type PointerEvent } from 'react';
-import { isDesktopApp, openBillingAndRefreshOnFocus } from '../utils/platformHost';
-import { useI18n } from '../i18n/I18n';
-import styles from './ExploreBlackFridayHero.module.css';
-import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from './exploreModelLogos';
-import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from './blackFridayCorridorArtworks';
+import { Button } from "open-design-ui/button";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type MutableRefObject,
+  type PointerEvent,
+} from "react";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
+import { useI18n } from "../i18n/I18n";
+import styles from "./ExploreBlackFridayHero.module.css";
+import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "./exploreModelLogos";
+import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from "./blackFridayCorridorArtworks";
 import {
   BLACK_FRIDAY_CAMPAIGN,
   blackFridayHeroActive,
@@ -12,14 +23,14 @@ import {
   newCampaignEntryId,
   pricingLinkTargetProps,
   readBlackFridayCountdown,
-} from './campaignAttribution';
-import { markExternalCheckoutPending } from './entitlementModalBus';
+} from "./campaignAttribution";
+import { markExternalCheckoutPending } from "./entitlementModalBus";
 import {
   MAGI2_MODAL_OPEN_EVENT,
   isMagi2ModalOpen,
   shouldSkipExploreHeroIntro,
-} from './magi2LaunchModalConfig';
-import { trackMotion } from './tracking';
+} from "./magi2LaunchModalConfig";
+import { trackMotion } from "./tracking";
 
 let heroImpressionReported = false;
 /** Test hook: clear the page-load impression guard between renders. */
@@ -81,7 +92,10 @@ function buildCorridorRings(topCols: number): CorridorRingSpec[] {
     const bottomArtCount = 5 - topArtCount;
 
     // Keep the front-left center tile on the hero foreground ring as a clean model logo tile.
-    const leftSlots = ringIdx === FOREGROUND_RING_INDEX ? new Set([0, 2]) : pickArtSlots(SIDE_ROWS, 2, ringIdx * 2 + 1);
+    const leftSlots =
+      ringIdx === FOREGROUND_RING_INDEX
+        ? new Set([0, 2])
+        : pickArtSlots(SIDE_ROWS, 2, ringIdx * 2 + 1);
     const rightSlots = pickArtSlots(SIDE_ROWS, 2, ringIdx * 2 + 2);
     const topSlots = pickArtSlots(topCols, topArtCount, ringIdx * 3 + 1);
     const bottomSlots = pickArtSlots(topCols, bottomArtCount, ringIdx * 3 + 3);
@@ -155,9 +169,12 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
   useEffect(() => {
     if (!playing) return;
     const tick = () => {
-      if (!blackFridayHeroActive()) { onExpire?.(); return; }
+      if (!blackFridayHeroActive()) {
+        onExpire?.();
+        return;
+      }
       const next = readBlackFridayCountdown();
-      setTime(prev => (prev.datetime === next.datetime ? prev : next));
+      setTime((prev) => (prev.datetime === next.datetime ? prev : next));
     };
     const timer = window.setInterval(tick, 1000);
     tick();
@@ -171,9 +188,9 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
       return;
     }
     const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) {
       setDisplayDigits(null);
       return;
@@ -189,7 +206,7 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
       const elapsed = now - startAt;
       if (elapsed < startMs) {
         if (lastEmit === 0) {
-          setDisplayDigits(['00', '00', '00']);
+          setDisplayDigits(["00", "00", "00"]);
           lastEmit = now;
         }
         rafId = window.requestAnimationFrame(stepRoll);
@@ -207,19 +224,19 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
         const live = readBlackFridayCountdown();
         const targets = [Number(live.hours), Number(live.minutes), Number(live.seconds)];
         const ranges = [23, 59, 59];
-        const next: [string, string, string] = ['00', '00', '00'];
+        const next: [string, string, string] = ["00", "00", "00"];
 
         for (let idx = 0; idx < 3; idx++) {
           // Stagger lock-in left-to-right: HRS -> MIN -> SEC
           const unitEnd = durationMs * (0.64 + idx * 0.18);
           const p = clamp01(rel / unitEnd);
           if (p >= 1) {
-            next[idx] = String(targets[idx]).padStart(2, '0');
+            next[idx] = String(targets[idx]).padStart(2, "0");
           } else {
             const eased = easeOutQuart(p);
             const spinOffset = Math.round((1 - eased) * (ranges[idx] + 18 + idx * 7));
             const val = (targets[idx] + spinOffset) % (ranges[idx] + 1);
-            next[idx] = String(val).padStart(2, '0');
+            next[idx] = String(val).padStart(2, "0");
           }
         }
         setDisplayDigits(next);
@@ -232,16 +249,19 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
     return () => window.cancelAnimationFrame(rafId);
   }, [playing]);
 
-  const countdownAria = t('Black Friday round ends in {hours} hours {minutes} minutes {seconds} seconds', {
-    hours: time.hours,
-    minutes: time.minutes,
-    seconds: time.seconds,
-  });
+  const countdownAria = t(
+    "Black Friday round ends in {hours} hours {minutes} minutes {seconds} seconds",
+    {
+      hours: time.hours,
+      minutes: time.minutes,
+      seconds: time.seconds,
+    },
+  );
 
   const segments = [
-    { key: 'hours', value: displayDigits ? displayDigits[0] : time.hours, label: 'HRS' },
-    { key: 'minutes', value: displayDigits ? displayDigits[1] : time.minutes, label: 'MIN' },
-    { key: 'seconds', value: displayDigits ? displayDigits[2] : time.seconds, label: 'SEC' },
+    { key: "hours", value: displayDigits ? displayDigits[0] : time.hours, label: "HRS" },
+    { key: "minutes", value: displayDigits ? displayDigits[1] : time.minutes, label: "MIN" },
+    { key: "seconds", value: displayDigits ? displayDigits[2] : time.seconds, label: "SEC" },
   ] as const;
 
   return (
@@ -256,7 +276,9 @@ const BlackFridayCountdown = memo(function BlackFridayCountdown({
         <div key={seg.key} className={styles.thinClockItem}>
           <div className={styles.thinClockUnit}>
             <span className={styles.thinClockDigits}>{seg.value}</span>
-            <span className={styles.thinClockLabel} aria-hidden="true">{seg.label}</span>
+            <span className={styles.thinClockLabel} aria-hidden="true">
+              {seg.label}
+            </span>
           </div>
           {idx < segments.length - 1 && (
             <span className={styles.thinClockColon} aria-hidden="true">
@@ -285,10 +307,13 @@ const CorridorStage = memo(function CorridorStage({
   wallRefs: MutableRefObject<(HTMLDivElement | null)[][]>;
   onTileHoverChange: (hovering: boolean) => void;
 }) {
-  const handlePointerOver = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLElement | null;
-    onTileHoverChange(Boolean(target?.closest('[data-corridor-tile]')));
-  }, [onTileHoverChange]);
+  const handlePointerOver = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      const target = event.target as HTMLElement | null;
+      onTileHoverChange(Boolean(target?.closest("[data-corridor-tile]")));
+    },
+    [onTileHoverChange],
+  );
 
   const handlePointerLeave = useCallback(() => {
     onTileHoverChange(false);
@@ -301,7 +326,7 @@ const CorridorStage = memo(function CorridorStage({
           <div key={tile.id} className={styles.tileLogo} data-corridor-tile="logo">
             <div
               className={styles.tileLogoInner}
-              style={{ '--tile-rot': `${tile.rot ?? 0}deg` } as CSSProperties}
+              style={{ "--tile-rot": `${tile.rot ?? 0}deg` } as CSSProperties}
             >
               <div className={styles.tileLogoBadge}>
                 <img
@@ -325,11 +350,13 @@ const CorridorStage = memo(function CorridorStage({
           src={tile.src}
           alt=""
           draggable={false}
-          loading={eager ? 'eager' : 'lazy'}
+          loading={eager ? "eager" : "lazy"}
           fetchPriority="low"
           decoding="async"
           referrerPolicy="no-referrer"
-          onError={event => { event.currentTarget.style.display = 'none'; }}
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
         />
       </div>
     );
@@ -356,22 +383,22 @@ const CorridorStage = memo(function CorridorStage({
         {rings.map((ring, idx) => (
           <div
             key={ring.index}
-            ref={el => {
+            ref={(el) => {
               ringRefs.current[idx] = el;
             }}
             className={styles.ring}
           >
             <div ref={setWallRef(idx, 0)} className={`${styles.wall} ${styles.wallLeft}`}>
-              {ring.left.map(tile => renderTile(tile, ring.eager))}
+              {ring.left.map((tile) => renderTile(tile, ring.eager))}
             </div>
             <div ref={setWallRef(idx, 1)} className={`${styles.wall} ${styles.wallRight}`}>
-              {ring.right.map(tile => renderTile(tile, ring.eager))}
+              {ring.right.map((tile) => renderTile(tile, ring.eager))}
             </div>
             <div ref={setWallRef(idx, 2)} className={`${styles.wall} ${styles.wallTop}`}>
-              {ring.top.map(tile => renderTile(tile, ring.eager))}
+              {ring.top.map((tile) => renderTile(tile, ring.eager))}
             </div>
             <div ref={setWallRef(idx, 3)} className={`${styles.wall} ${styles.wallBottom}`}>
-              {ring.bottom.map(tile => renderTile(tile, ring.eager))}
+              {ring.bottom.map((tile) => renderTile(tile, ring.eager))}
             </div>
           </div>
         ))}
@@ -380,27 +407,35 @@ const CorridorStage = memo(function CorridorStage({
   );
 });
 
-export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: boolean; onExpire?: () => void } = {}) {
+export function ExploreBlackFridayHero({
+  active = true,
+  onExpire,
+}: { active?: boolean; onExpire?: () => void } = {}) {
   const { locale, t } = useI18n();
-  const script = locale.startsWith('zh') ? 'zh' : (locale === 'ja' || locale === 'ko') ? 'cjk' : 'latin';
+  const script = locale.startsWith("zh")
+    ? "zh"
+    : locale === "ja" || locale === "ko"
+      ? "cjk"
+      : "latin";
   const [entryId, setEntryId] = useState(newCampaignEntryId);
   useEffect(() => {
     if (!active || heroImpressionReported) return;
     heroImpressionReported = true;
-    void trackMotion('surface_view', {
-      page_name: 'explore',
-      area: 'campaign_banner',
-      element: 'banner',
+    void trackMotion("surface_view", {
+      page_name: "explore",
+      area: "campaign_banner",
+      element: "banner",
       campaign_id: BLACK_FRIDAY_CAMPAIGN,
-      hook_id: 'bf_hero',
+      hook_id: "bf_hero",
     });
   }, [active]);
-  const [startedCollapsed] = useState(() => (
-    (typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches) ||
-    shouldSkipExploreHeroIntro()
-  ));
+  const [startedCollapsed] = useState(
+    () =>
+      (typeof window !== "undefined" &&
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+      shouldSkipExploreHeroIntro(),
+  );
   const [magi2ModalOpen, setMagi2ModalOpen] = useState(() => isMagi2ModalOpen());
   const [collapsed, setCollapsed] = useState(startedCollapsed);
   const collapsedRef = useRef(collapsed);
@@ -415,7 +450,9 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   const collapseTimerStartRef = useRef<number>(0);
 
   const heroRef = useRef<HTMLElement>(null);
-  const heroRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+  const heroRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(
+    null,
+  );
   const stageRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef<HTMLDivElement>(null);
   const ringRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -423,7 +460,7 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   const [stageSize, setStageSize] = useState({ width: 1280, height: 660 });
   const [collapsedHeight, setCollapsedHeight] = useState<number | null>(null);
   const introStartRef = useRef<number>(
-    (typeof performance !== 'undefined' ? performance.now() : 0) - (startedCollapsed ? 10_000 : 0),
+    (typeof performance !== "undefined" ? performance.now() : 0) - (startedCollapsed ? 10_000 : 0),
   );
 
   // Sync with the MAGI-2 launch modal: immediately settle into the compact hero and pause background 3D motion while open.
@@ -431,14 +468,15 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     const applyModalState = (open: boolean) => {
       setMagi2ModalOpen(open);
       if (open) {
-        introStartRef.current = (typeof performance !== 'undefined' ? performance.now() : 0) - 10_000;
+        introStartRef.current =
+          (typeof performance !== "undefined" ? performance.now() : 0) - 10_000;
         setCollapsed(true);
       }
     };
     if (isMagi2ModalOpen()) applyModalState(true);
     const onModalChange = (event: Event) => {
       const detail = (event as CustomEvent<{ open?: boolean }>).detail;
-      applyModalState(typeof detail?.open === 'boolean' ? detail.open : isMagi2ModalOpen());
+      applyModalState(typeof detail?.open === "boolean" ? detail.open : isMagi2ModalOpen());
     };
     window.addEventListener(MAGI2_MODAL_OPEN_EVENT, onModalChange);
     return () => window.removeEventListener(MAGI2_MODAL_OPEN_EVENT, onModalChange);
@@ -450,14 +488,15 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     if (!active || introActivatedRef.current) return;
     introActivatedRef.current = true;
     introStartRef.current =
-      (typeof performance !== 'undefined' ? performance.now() : 0) - (startedCollapsed ? 10_000 : 0);
+      (typeof performance !== "undefined" ? performance.now() : 0) -
+      (startedCollapsed ? 10_000 : 0);
     collapseRemainingRef.current = AUTO_COLLAPSE_DELAY_MS;
     setIntroActivated(true);
   }, [active, startedCollapsed]);
 
   useEffect(() => {
     if (collapsed && collapseStartedAtRef.current === null) {
-      collapseStartedAtRef.current = typeof performance !== 'undefined' ? performance.now() : 0;
+      collapseStartedAtRef.current = typeof performance !== "undefined" ? performance.now() : 0;
     }
   }, [collapsed]);
 
@@ -467,14 +506,20 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     if (!hero || !active) return;
     let inView = true;
     const update = () => setVisible(inView && !document.hidden);
-    const observer = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver(entries => {
-      inView = entries[entries.length - 1].isIntersecting;
-      update();
-    });
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? undefined
+        : new IntersectionObserver((entries) => {
+            inView = entries[entries.length - 1].isIntersecting;
+            update();
+          });
     observer?.observe(hero);
-    document.addEventListener('visibilitychange', update);
+    document.addEventListener("visibilitychange", update);
     update();
-    return () => { observer?.disconnect(); document.removeEventListener('visibilitychange', update); };
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
   }, [active]);
   const playing = active && visible && !magi2ModalOpen;
 
@@ -498,12 +543,12 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   useEffect(() => {
     const heroEl = heroRef.current;
     if (!heroEl) return;
-    const scroller = heroEl.closest('.om-explore') as HTMLElement | null;
+    const scroller = heroEl.closest(".om-explore") as HTMLElement | null;
     if (!scroller) return;
 
     const measure = () => {
-      const discovery = scroller.querySelector('.om-discovery-page') as HTMLElement | null;
-      const features = discovery?.querySelector('.om-explore-features') as HTMLElement | null;
+      const discovery = scroller.querySelector(".om-discovery-page") as HTMLElement | null;
+      const features = discovery?.querySelector(".om-explore-features") as HTMLElement | null;
       const viewportH = scroller.clientHeight;
       if (!discovery || !features || viewportH <= 0) return;
 
@@ -513,14 +558,14 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
       const maxHero = Math.round(viewportH * 0.72);
       const minHero = viewportH < 720 ? 340 : 400;
       const next = Math.max(minHero, Math.min(maxHero, Math.round(viewportH - neededBelow)));
-      setCollapsedHeight(prev => (prev === next ? prev : next));
+      setCollapsedHeight((prev) => (prev === next ? prev : next));
     };
 
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(scroller);
-    const features = scroller.querySelector('.om-explore-features');
+    const features = scroller.querySelector(".om-explore-features");
     if (features) ro.observe(features);
     return () => ro.disconnect();
   }, []);
@@ -539,7 +584,13 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   }, []);
 
   const scheduleCollapseTimer = useCallback(() => {
-    if (collapseTimerRef.current !== null || !active || !introActivated || collapsedRef.current || ctaEngagedRef.current) {
+    if (
+      collapseTimerRef.current !== null ||
+      !active ||
+      !introActivated ||
+      collapsedRef.current ||
+      ctaEngagedRef.current
+    ) {
       return;
     }
     const waitMs = Math.max(700, collapseRemainingRef.current);
@@ -547,7 +598,7 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     collapseTimerStartRef.current = performance.now();
     collapseTimerRef.current = window.setTimeout(() => {
       collapseTimerRef.current = null;
-      const scroller = heroRef.current?.closest('.om-explore');
+      const scroller = heroRef.current?.closest(".om-explore");
       if (scroller && scroller.scrollTop > 20) return;
       setCollapsed(true);
     }, waitMs);
@@ -564,40 +615,45 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     return clearCollapseTimer;
   }, [active, introActivated, collapsed, clearCollapseTimer, scheduleCollapseTimer]);
 
-  const setCtaEngaged = useCallback((engaged: boolean) => {
-    if (ctaEngagedRef.current === engaged) return;
-    ctaEngagedRef.current = engaged;
-    if (engaged) clearCollapseTimer();
-    else scheduleCollapseTimer();
-  }, [clearCollapseTimer, scheduleCollapseTimer]);
+  const setCtaEngaged = useCallback(
+    (engaged: boolean) => {
+      if (ctaEngagedRef.current === engaged) return;
+      ctaEngagedRef.current = engaged;
+      if (engaged) clearCollapseTimer();
+      else scheduleCollapseTimer();
+    },
+    [clearCollapseTimer, scheduleCollapseTimer],
+  );
 
   // Invalidate cached hero bounds whenever collapse state or container scroll shifts the hero box.
   useEffect(() => {
     heroRectRef.current = null;
     const heroEl = heroRef.current;
     if (!heroEl) return;
-    const invalidate = () => { heroRectRef.current = null; };
-    const scroller = heroEl.closest('.om-explore') as HTMLElement | null;
-    heroEl.addEventListener('transitionend', invalidate);
-    scroller?.addEventListener('scroll', invalidate, { passive: true });
+    const invalidate = () => {
+      heroRectRef.current = null;
+    };
+    const scroller = heroEl.closest(".om-explore") as HTMLElement | null;
+    heroEl.addEventListener("transitionend", invalidate);
+    scroller?.addEventListener("scroll", invalidate, { passive: true });
     return () => {
-      heroEl.removeEventListener('transitionend', invalidate);
-      scroller?.removeEventListener('scroll', invalidate);
+      heroEl.removeEventListener("transitionend", invalidate);
+      scroller?.removeEventListener("scroll", invalidate);
     };
   }, [collapsed]);
 
   // If the user manually drags the scrollbar before auto-collapse fires, keep below-the-fold cards at full opacity.
   useEffect(() => {
     if (collapsed) return;
-    const scroller = heroRef.current?.closest('.om-explore') as HTMLElement | null;
+    const scroller = heroRef.current?.closest(".om-explore") as HTMLElement | null;
     if (!scroller) return;
     const onScroll = () => {
       if (scroller.scrollTop > 12) {
         setScrolledPastIntro(true);
       }
     };
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => scroller.removeEventListener('scroll', onScroll);
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
   }, [collapsed]);
 
   // Keep 3D corridor walls flush with viewport corners across resizes.
@@ -605,13 +661,15 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   // so the 3D tunnel never reflows or swaps rings during the height glide.
   useEffect(() => {
     const el = stageRef.current ?? heroRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === "undefined") return;
     const update = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
         const width = Math.round(rect.width);
         const height = Math.round(rect.height);
-        setStageSize(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
+        setStageSize((prev) =>
+          prev.width === width && prev.height === height ? prev : { width, height },
+        );
       }
       const heroRect = heroRef.current?.getBoundingClientRect();
       if (heroRect && heroRect.width > 0 && heroRect.height > 0) {
@@ -644,9 +702,9 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   useEffect(() => {
     if (!active || !visible) return;
     const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const { tileZ, totalDepth, perspective: basePerspective } = geometry;
     const zMax = tileZ + 6;
@@ -667,7 +725,7 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
         stageRef.current.style.perspective = `${basePerspective}px`;
       }
       if (cameraRef.current) {
-        cameraRef.current.style.transform = 'translate3d(0, 0, 0)';
+        cameraRef.current.style.transform = "translate3d(0, 0, 0)";
       }
       for (let i = 0; i < RING_COUNT; i++) {
         const el = ringRefs.current[i];
@@ -687,12 +745,12 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
       return;
     }
 
-    const scroller = heroRef.current?.closest('.om-explore');
+    const scroller = heroRef.current?.closest(".om-explore");
     let rafId = 0;
     let settleTimer: number | undefined;
     let lastTime = performance.now();
     let lastPerspective = -1;
-    let lastCamTransform = '';
+    let lastCamTransform = "";
     const lastRingOpacity = new Float32Array(RING_COUNT).fill(-1);
 
     const tick = (now: number) => {
@@ -705,8 +763,10 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
       const damp = 1 - Math.exp(-6.5 * dt);
       state.pointerX += (state.targetPointerX - state.pointerX) * damp;
       state.pointerY += (state.targetPointerY - state.pointerY) * damp;
-      if (Math.abs(state.targetPointerX - state.pointerX) < 0.0005) state.pointerX = state.targetPointerX;
-      if (Math.abs(state.targetPointerY - state.pointerY) < 0.0005) state.pointerY = state.targetPointerY;
+      if (Math.abs(state.targetPointerX - state.pointerX) < 0.0005)
+        state.pointerX = state.targetPointerX;
+      if (Math.abs(state.targetPointerY - state.pointerY) < 0.0005)
+        state.pointerY = state.targetPointerY;
 
       state.boostVelocity *= Math.exp(-4.5 * dt);
       if (Math.abs(state.boostVelocity) < 0.2) state.boostVelocity = 0;
@@ -718,13 +778,16 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
       const introRollDeg = introT < 1.15 ? -2.4 * (1 - easeOutQuart(introT / 1.15)) : 0;
 
       // Gentle momentum settle as the full-screen opening glides smoothly into the compact hero
-      const collapseT = collapseStartedAtRef.current !== null
-        ? Math.max(0, (now - collapseStartedAtRef.current) / 1000)
-        : null;
-      const collapseSpeedBoost = collapseT !== null && collapseT < 2.0 ? 1.45 * Math.exp(-3.2 * collapseT) : 0;
-      const collapseSettleZ = collapseT !== null && collapseT < 0.72
-        ? -18 * Math.sin(Math.min(1, collapseT / 0.72) * Math.PI)
-        : 0;
+      const collapseT =
+        collapseStartedAtRef.current !== null
+          ? Math.max(0, (now - collapseStartedAtRef.current) / 1000)
+          : null;
+      const collapseSpeedBoost =
+        collapseT !== null && collapseT < 2.0 ? 1.45 * Math.exp(-3.2 * collapseT) : 0;
+      const collapseSettleZ =
+        collapseT !== null && collapseT < 0.72
+          ? -18 * Math.sin(Math.min(1, collapseT / 0.72) * Math.PI)
+          : 0;
 
       const baseSpeed = collapsedRef.current ? BASE_CRUISE_SPEED * 0.58 : BASE_CRUISE_SPEED;
       const cruiseBase = state.hoveringTile ? baseSpeed * 0.28 : baseSpeed;
@@ -789,10 +852,10 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
       window.clearTimeout(settleTimer);
       settleTimer = window.setTimeout(resume, 160);
     };
-    scroller?.addEventListener('scroll', pauseWhileScrolling, { passive: true });
+    scroller?.addEventListener("scroll", pauseWhileScrolling, { passive: true });
     resume();
     return () => {
-      scroller?.removeEventListener('scroll', pauseWhileScrolling);
+      scroller?.removeEventListener("scroll", pauseWhileScrolling);
       window.clearTimeout(settleTimer);
       window.cancelAnimationFrame(rafId);
     };
@@ -809,20 +872,25 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
         Math.min(340, interactionRef.current.boostVelocity + impulse),
       );
       if (!collapsed && event.deltaY > 12) {
-        const scroller = el.closest('.om-explore');
+        const scroller = el.closest(".om-explore");
         if (!scroller || scroller.scrollTop <= 20) {
           setCollapsed(true);
         }
       }
     };
-    el.addEventListener('wheel', onWheel, { passive: true });
-    return () => el.removeEventListener('wheel', onWheel);
+    el.addEventListener("wheel", onWheel, { passive: true });
+    return () => el.removeEventListener("wheel", onWheel);
   }, [collapsed]);
 
   const handlePointerEnter = (event: PointerEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
-      heroRectRef.current = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+      heroRectRef.current = {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+      };
     }
   };
 
@@ -831,7 +899,12 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     if (!rect || rect.width <= 0 || rect.height <= 0) {
       const measured = event.currentTarget.getBoundingClientRect();
       if (measured.width <= 0 || measured.height <= 0) return;
-      rect = { left: measured.left, top: measured.top, width: measured.width, height: measured.height };
+      rect = {
+        left: measured.left,
+        top: measured.top,
+        width: measured.width,
+        height: measured.height,
+      };
       heroRectRef.current = rect;
     }
     const nx = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -846,20 +919,20 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
     interactionRef.current.hoveringTile = false;
   };
 
-  const pricingHref = campaignPricingUrl(locale, 'openmotion_bf_hero', entryId);
+  const pricingHref = campaignPricingUrl(locale, "openmotion_bf_hero", entryId);
   const claimOffer = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedEntryId = entryId;
-    markExternalCheckoutPending('bf_hero', clickedEntryId);
-    void trackMotion('ui_click', {
-      page_name: 'explore',
-      area: 'campaign_banner',
-      element: 'claim_offer',
+    markExternalCheckoutPending("bf_hero", clickedEntryId);
+    void trackMotion("ui_click", {
+      page_name: "explore",
+      area: "campaign_banner",
+      element: "claim_offer",
       campaign_id: BLACK_FRIDAY_CAMPAIGN,
       entry_id: clickedEntryId,
-      hook_id: 'bf_hero',
-      interaction_method: event.detail === 0 ? 'keyboard' : 'pointer',
+      hook_id: "bf_hero",
+      interaction_method: event.detail === 0 ? "keyboard" : "pointer",
     });
-    const targetUrl = campaignPricingUrl(locale, 'openmotion_bf_hero', clickedEntryId);
+    const targetUrl = campaignPricingUrl(locale, "openmotion_bf_hero", clickedEntryId);
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
     if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
@@ -869,20 +942,19 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
   };
 
   const copy = {
-    sectionLabel: t('Black Friday flagship image 7 days unlimited hero'),
-    campaign: 'Black Friday',
-    serifLead: 'Create',
-    serifItalic: 'Unlimited',
-    cnHeadline: t('Flagship Image · 7 Days Unlimited'),
-    modalities: [t('Annual Pro & Max'), t('API Supported')] as const,
-    offerNote: t('Up to 50% off annual'),
-    primaryCta: t('Claim 50% Off'),
-    scrollHintAria: t('Collapse hero to explore'),
+    sectionLabel: t("Black Friday flagship image 7 days unlimited hero"),
+    campaign: "Black Friday",
+    serifLead: "Create",
+    serifItalic: "Unlimited",
+    cnHeadline: t("Flagship Image · 7 Days Unlimited"),
+    modalities: [t("Annual Pro & Max"), t("API Supported")] as const,
+    offerNote: t("Up to 50% off annual"),
+    primaryCta: t("Claim 50% Off"),
+    scrollHintAria: t("Collapse hero to explore"),
   };
 
-  const collapsedEditorialScale = collapsedHeight !== null
-    ? Math.min(0.96, Math.max(0.78, (collapsedHeight - 36) / 480))
-    : 0.94;
+  const collapsedEditorialScale =
+    collapsedHeight !== null ? Math.min(0.96, Math.max(0.78, (collapsedHeight - 36) / 480)) : 0.94;
 
   const heroClassName = collapsed ? `${styles.hero} ${styles.heroCollapsed}` : styles.hero;
 
@@ -892,23 +964,25 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
       className={heroClassName}
       data-bf-hero="true"
       data-script={script}
-      data-intro-active={introActivated ? 'true' : 'false'}
-      data-playing={playing ? 'true' : 'false'}
-      data-collapsed={collapsed ? 'true' : 'false'}
-      data-instant={startedCollapsed ? 'true' : undefined}
-      data-curtain={collapsed || scrolledPastIntro ? 'open' : 'closed'}
+      data-intro-active={introActivated ? "true" : "false"}
+      data-playing={playing ? "true" : "false"}
+      data-collapsed={collapsed ? "true" : "false"}
+      data-instant={startedCollapsed ? "true" : undefined}
+      data-curtain={collapsed || scrolledPastIntro ? "open" : "closed"}
       aria-label={copy.sectionLabel}
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       style={
         {
-          '--corridor-perspective': `${geometry.perspective}px`,
-          '--corridor-tile-z': `${geometry.tileZ}px`,
-          '--corridor-cols': `${geometry.topCols}`,
-          '--corridor-rows': `${SIDE_ROWS}`,
-          ...(collapsedHeight !== null ? { '--hero-collapsed-height': `${collapsedHeight}px` } : {}),
-          '--hero-collapsed-scale': collapsedEditorialScale.toFixed(3),
+          "--corridor-perspective": `${geometry.perspective}px`,
+          "--corridor-tile-z": `${geometry.tileZ}px`,
+          "--corridor-cols": `${geometry.topCols}`,
+          "--corridor-rows": `${SIDE_ROWS}`,
+          ...(collapsedHeight !== null
+            ? { "--hero-collapsed-height": `${collapsedHeight}px` }
+            : {}),
+          "--hero-collapsed-scale": collapsedEditorialScale.toFixed(3),
         } as CSSProperties
       }
     >
@@ -937,7 +1011,11 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
           <span className={styles.cnHeadline}>{copy.cnHeadline}</span>
         </h2>
 
-        <BlackFridayCountdown playing={playing} skipIntro={startedCollapsed || collapsed} onExpire={onExpire} />
+        <BlackFridayCountdown
+          playing={playing}
+          skipIntro={startedCollapsed || collapsed}
+          onExpire={onExpire}
+        />
 
         <p className={styles.metaLine}>
           <span className={styles.metaGroup}>
@@ -957,7 +1035,7 @@ export function ExploreBlackFridayHero({ active = true, onExpire }: { active?: b
             href={pricingHref}
             {...pricingLinkTargetProps()}
             onClick={claimOffer}
-            onAuxClick={event => {
+            onAuxClick={(event) => {
               if (event.button === 1) claimOffer(event);
             }}
             onPointerEnter={() => setCtaEngaged(true)}

@@ -1,8 +1,13 @@
 import gsap from "gsap";
 import type { GsapAnimation } from "@hyperframes/core/gsap-parser";
 
-import {keyframedTweenEases} from "./playhead-edit.ts";
-export {keyframedTweenEases, ARRAY_STEP_EASE, PERCENTAGE_SEGMENT_EASE, MOTION_PATH_RUN_EASE} from "./playhead-edit.ts";
+import { keyframedTweenEases } from "./playhead-edit.ts";
+export {
+  keyframedTweenEases,
+  ARRAY_STEP_EASE,
+  PERCENTAGE_SEGMENT_EASE,
+  MOTION_PATH_RUN_EASE,
+} from "./playhead-edit.ts";
 
 export function easeFunction(name: string | undefined): ((progress: number) => number) | null {
   if (!name || name === "none" || name === "linear") return null;

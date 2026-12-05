@@ -1,4 +1,4 @@
-import { Readable } from 'node:stream';
+import { Readable } from "node:stream";
 import {
   ProviderError,
   publicProviderFetch,
@@ -6,14 +6,14 @@ import {
   retryRead,
   streamMedia,
   type Fetcher,
-} from '../../gateway/network.ts';
-import type { Modality, Model } from '../../shared/gateway.ts';
+} from "../../gateway/network.ts";
+import type { Modality, Model } from "../../shared/gateway.ts";
 import {
   generationOptions,
   resolveGenerationParameters,
   validateGenerationOptions,
-} from '../../shared/generation-options.ts';
-import { featureDeferredP2 } from '../contracts/errors.ts';
+} from "../../shared/generation-options.ts";
+import { featureDeferredP2 } from "../contracts/errors.ts";
 import {
   GatewayError,
   buildGatewayPollError,
@@ -26,7 +26,7 @@ import {
   type LinkModelEntry,
   type PlatformModelGateway,
   type TranscriptSegment,
-} from './model-gateway.ts';
+} from "./model-gateway.ts";
 
 const VALID_MODEL_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 const VALID_REMOTE_ID_REGEX = /^[a-zA-Z0-9_-]{1,180}$/;
@@ -45,11 +45,11 @@ export interface ModelCatalogCache {
 export function modelCatalogCacheKey(
   ctx: Pick<
     GatewayCallContext,
-    'externalWorkspaceId' | 'appUserId' | 'amrWorkspaceMemberId' | 'externalUserId'
+    "externalWorkspaceId" | "appUserId" | "amrWorkspaceMemberId" | "externalUserId"
   >,
 ): string {
-  const actorScope = ctx.appUserId || ctx.amrWorkspaceMemberId || ctx.externalUserId || 'anon';
-  return `om:gateway:models:${ctx.externalWorkspaceId || 'global'}:${actorScope}`;
+  const actorScope = ctx.appUserId || ctx.amrWorkspaceMemberId || ctx.externalUserId || "anon";
+  return `om:gateway:models:${ctx.externalWorkspaceId || "global"}:${actorScope}`;
 }
 
 export interface OpenDesignGatewayOptions {
@@ -77,31 +77,31 @@ export interface OpenDesignGatewayOptions {
 function normalizeCapabilities(row: Record<string, unknown>): Partial<Model> {
   const rawCaps = row.capabilities;
   const capabilities =
-    rawCaps && typeof rawCaps === 'object' && !Array.isArray(rawCaps)
+    rawCaps && typeof rawCaps === "object" && !Array.isArray(rawCaps)
       ? (rawCaps as Record<string, unknown>)
       : undefined;
   if (!capabilities) return {};
 
   const max =
-    typeof capabilities.max_input_images === 'number' &&
+    typeof capabilities.max_input_images === "number" &&
     Number.isInteger(capabilities.max_input_images) &&
     capabilities.max_input_images > 0
       ? capabilities.max_input_images
       : undefined;
 
-  if (row.kind === 'image' && capabilities.edits === true) {
+  if (row.kind === "image" && capabilities.edits === true) {
     return {
       nativeOptions: capabilities,
       supportsImageReference: true,
       maxInputImages: max ?? 1,
     };
   }
-  if (row.kind === 'video' && max) {
+  if (row.kind === "video" && max) {
     return { nativeOptions: capabilities, maxInputImages: max };
   }
   return {
     nativeOptions: capabilities,
-    ...(row.kind === 'image' && capabilities.edits === false
+    ...(row.kind === "image" && capabilities.edits === false
       ? { supportsImageReference: false }
       : {}),
   };
@@ -112,16 +112,16 @@ function parseErrorBody(rawText: string): { code?: string; retryable?: boolean }
   try {
     const parsed = JSON.parse(rawText) as Record<string, unknown>;
     const errObj =
-      parsed.error && typeof parsed.error === 'object' && !Array.isArray(parsed.error)
+      parsed.error && typeof parsed.error === "object" && !Array.isArray(parsed.error)
         ? (parsed.error as Record<string, unknown>)
         : undefined;
     const rawCode =
-      (typeof errObj?.code === 'string' && errObj.code) ||
-      (typeof parsed.code === 'string' && parsed.code) ||
-      (typeof parsed.error === 'string' && parsed.error) ||
+      (typeof errObj?.code === "string" && errObj.code) ||
+      (typeof parsed.code === "string" && parsed.code) ||
+      (typeof parsed.error === "string" && parsed.error) ||
       undefined;
     const code = rawCode && /^[a-zA-Z0-9_-]{1,100}$/.test(rawCode) ? rawCode : undefined;
-    const retryable = typeof errObj?.retryable === 'boolean' ? errObj.retryable : undefined;
+    const retryable = typeof errObj?.retryable === "boolean" ? errObj.retryable : undefined;
     return { code, retryable };
   } catch {
     return {};
@@ -136,47 +136,44 @@ function normalizePlanTier(
   },
 ): {
   plan: string;
-  mediaEntitlement: 'included' | 'not-included' | 'unknown';
+  mediaEntitlement: "included" | "not-included" | "unknown";
 } {
   const entitlementStatus =
-    typeof options?.subscriptionEntitlementStatus === 'string'
+    typeof options?.subscriptionEntitlementStatus === "string"
       ? options.subscriptionEntitlementStatus.trim().toLowerCase()
       : null;
-  if (entitlementStatus && entitlementStatus !== 'active') {
-    return { plan: 'free', mediaEntitlement: 'not-included' };
+  if (entitlementStatus && entitlementStatus !== "active") {
+    return { plan: "free", mediaEntitlement: "not-included" };
   }
-  if (typeof raw !== 'string' || !raw.trim()) {
+  if (typeof raw !== "string" || !raw.trim()) {
     // AMR `/api/internal/billing/summary/:appUserId` returns `membershipTier: null`
     // for accounts on the Free tier without an active paid subscription.
     if (options?.hasKnownBalance) {
-      return { plan: 'free', mediaEntitlement: 'not-included' };
+      return { plan: "free", mediaEntitlement: "not-included" };
     }
-    return { plan: 'unknown', mediaEntitlement: 'unknown' };
+    return { plan: "unknown", mediaEntitlement: "unknown" };
   }
   const tier = raw.trim().toLowerCase();
-  if (
-    ['plus', 'pro', 'max', 'team', 'enterprise'].includes(tier) ||
-    tier.startsWith('team_')
-  ) {
-    return { plan: tier, mediaEntitlement: 'included' };
+  if (["plus", "pro", "max", "team", "enterprise"].includes(tier) || tier.startsWith("team_")) {
+    return { plan: tier, mediaEntitlement: "included" };
   }
-  if (['free', 'go'].includes(tier)) {
-    return { plan: tier, mediaEntitlement: 'not-included' };
+  if (["free", "go"].includes(tier)) {
+    return { plan: tier, mediaEntitlement: "not-included" };
   }
-  return { plan: tier, mediaEntitlement: 'unknown' };
+  return { plan: tier, mediaEntitlement: "unknown" };
 }
 
 const DESIGN_PLAN_TIME_REGEX =
   /^((\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\d|3[01])|(0[469]|11)-(0[1-9]|[12]\d|30)|(02)-(0[1-9]|1\d|2[0-8])))T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
 export function designPlanQuota(
   snapshot: unknown,
   workspaceId: string,
-): GatewayBillingSummary['quota'] {
+): GatewayBillingSummary["quota"] {
   if (
     !isRecord(snapshot) ||
     snapshot.schemaVersion !== 1 ||
@@ -186,19 +183,19 @@ export function designPlanQuota(
     return undefined;
   }
   const seen = new Set<string>();
-  let tightest: GatewayBillingSummary['quota'];
+  let tightest: GatewayBillingSummary["quota"];
   for (const win of snapshot.designPlanWindows) {
     if (
       !isRecord(win) ||
-      (win.kind !== '5h' && win.kind !== '7d') ||
+      (win.kind !== "5h" && win.kind !== "7d") ||
       seen.has(win.kind) ||
-      typeof win.remainingCredits !== 'string' ||
+      typeof win.remainingCredits !== "string" ||
       !/^(0|[1-9]\d*)$/.test(win.remainingCredits) ||
-      typeof win.limitCredits !== 'string' ||
+      typeof win.limitCredits !== "string" ||
       !/^(0|[1-9]\d*)$/.test(win.limitCredits) ||
-      win.limitCredits === '0' ||
+      win.limitCredits === "0" ||
       ![win.windowStart, win.resetsAt].every(
-        (time) => time === null || (typeof time === 'string' && DESIGN_PLAN_TIME_REGEX.test(time)),
+        (time) => time === null || (typeof time === "string" && DESIGN_PLAN_TIME_REGEX.test(time)),
       )
     ) {
       return undefined;
@@ -228,8 +225,8 @@ function bufferToStream(buf: Buffer): ReadableStream<Uint8Array> {
  * Uses ZERO `vela-cli` subprocess spawning and ZERO BYOK secret storage.
  */
 export class OpenDesignModelGateway implements PlatformModelGateway {
-  readonly providerId = 'opendesign' as const;
-  readonly mode = 'opendesign' as const;
+  readonly providerId = "opendesign" as const;
+  readonly mode = "opendesign" as const;
 
   private readonly apiUrl: string;
   private readonly linkUrl: string;
@@ -246,24 +243,23 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
   private readonly allowHttpTargets: boolean;
 
   constructor(options: OpenDesignGatewayOptions) {
-    this.apiUrl = options.apiUrl.replace(/\/$/, '');
-    this.linkUrl = options.linkUrl.replace(/\/$/, '');
-    this.internalToken = options.internalToken ?? options.s2sApiKey ?? '';
-    this.asrUrl = options.asrUrl?.replace(/\/$/, '');
+    this.apiUrl = options.apiUrl.replace(/\/$/, "");
+    this.linkUrl = options.linkUrl.replace(/\/$/, "");
+    this.internalToken = options.internalToken ?? options.s2sApiKey ?? "";
+    this.asrUrl = options.asrUrl?.replace(/\/$/, "");
     this.billingSyncEnabled = options.billingSyncEnabled ?? false;
     this.billingSnapshotTimeoutMs =
       options.billingSnapshotTimeoutMs ?? DEFAULT_BILLING_SNAPSHOT_TIMEOUT_MS;
     this.maxRefImageBytes = options.maxRefImageBytes ?? DEFAULT_MAX_REF_IMAGE_BYTES;
-    this.workspaceHeaderName = options.workspaceHeaderName ?? 'x-vela-workspace-id';
-    this.userHeaderName = options.userHeaderName ?? 'X-OpenDesign-User-Id';
-    this.allowHttpTargets = Boolean(options.fetcher) || this.apiUrl.startsWith('http://');
+    this.workspaceHeaderName = options.workspaceHeaderName ?? "x-vela-workspace-id";
+    this.userHeaderName = options.userHeaderName ?? "X-OpenDesign-User-Id";
+    this.allowHttpTargets = Boolean(options.fetcher) || this.apiUrl.startsWith("http://");
     this.fetcher =
-      options.fetcher ??
-      (this.apiUrl.startsWith('https://') ? publicProviderFetch : fetch);
+      options.fetcher ?? (this.apiUrl.startsWith("https://") ? publicProviderFetch : fetch);
     this.mediaStreamer =
       options.mediaStreamer ??
       (options.fetcher
-        ? (url, init) => options.fetcher!(url, { ...init, redirect: 'follow' })
+        ? (url, init) => options.fetcher!(url, { ...init, redirect: "follow" })
         : (url, init) => streamMedia(url, init));
     this.cache = options.cache;
   }
@@ -278,21 +274,21 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     extra: Record<string, string> = {},
   ): Record<string, string> {
     const headers: Record<string, string> = {
-      'x-internal-token': this.internalToken,
-      Accept: 'application/json',
+      "x-internal-token": this.internalToken,
+      Accept: "application/json",
     };
     if (ctx.externalWorkspaceId) {
-      headers['x-workspace-team-id'] = ctx.externalWorkspaceId;
+      headers["x-workspace-team-id"] = ctx.externalWorkspaceId;
       headers[this.workspaceHeaderName] = ctx.externalWorkspaceId;
     }
     if (ctx.amrWorkspaceMemberId) {
-      headers['x-workspace-member-id'] = ctx.amrWorkspaceMemberId;
+      headers["x-workspace-member-id"] = ctx.amrWorkspaceMemberId;
     }
     if (ctx.amrWorkspaceRole) {
-      headers['x-workspace-role'] = ctx.amrWorkspaceRole;
+      headers["x-workspace-role"] = ctx.amrWorkspaceRole;
     }
     if (ctx.amrWorkspaceLifecycleState) {
-      headers['x-workspace-lifecycle-state'] = ctx.amrWorkspaceLifecycleState;
+      headers["x-workspace-lifecycle-state"] = ctx.amrWorkspaceLifecycleState;
     }
     if (ctx.externalUserId) {
       headers[this.userHeaderName] = ctx.externalUserId;
@@ -314,7 +310,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
     const response = await this.fetcher(url, {
       ...init,
-      redirect: 'error',
+      redirect: "error",
       signal,
     });
 
@@ -324,14 +320,14 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       const code =
         parsedErr.code ??
         (response.status === 401
-          ? 'unauthorized'
+          ? "unauthorized"
           : response.status === 403
-            ? 'forbidden_api_key'
+            ? "forbidden_api_key"
             : response.status === 429
-              ? 'rate_limited'
+              ? "rate_limited"
               : response.status >= 500
-                ? 'provider_error'
-                : 'invalid_request');
+                ? "provider_error"
+                : "invalid_request");
       throw new GatewayError(code, normalizeGatewayErrorMessage(code, response.status), {
         status: response.status,
         retryable: parsedErr.retryable ?? (response.status === 429 || response.status >= 500),
@@ -341,12 +337,12 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     if (!rawText.trim()) return {};
     try {
       const parsed = JSON.parse(rawText) as unknown;
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new Error('Expected JSON object');
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Expected JSON object");
       }
       return parsed as Record<string, unknown>;
     } catch {
-      throw new GatewayError('provider_error', 'OpenDesign gateway returned invalid JSON', {
+      throw new GatewayError("provider_error", "OpenDesign gateway returned invalid JSON", {
         status: response.status,
       });
     }
@@ -375,7 +371,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     const body = await retryRead(
       () =>
         this.requestJson(`${this.apiUrl}/api/v1/media/models?include_audio=true`, {
-          method: 'GET',
+          method: "GET",
           headers: this.buildHeaders(ctx),
           signal,
         }),
@@ -384,20 +380,20 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     );
 
     if (!Array.isArray(body.models)) {
-      throw new GatewayError('provider_error', 'OpenDesign media catalogue format changed');
+      throw new GatewayError("provider_error", "OpenDesign media catalogue format changed");
     }
 
     const liveModels: Model[] = [];
     const seen = new Set<string>();
 
     for (const raw of body.models) {
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
       const row = raw as Record<string, unknown>;
       if (row.enabled === false) continue;
-      if (typeof row.model !== 'string' || !VALID_MODEL_ID_REGEX.test(row.model)) continue;
+      if (typeof row.model !== "string" || !VALID_MODEL_ID_REGEX.test(row.model)) continue;
       if (
-        typeof row.kind !== 'string' ||
-        !['image', 'video', 'audio', 'audio_speech', 'audio_music'].includes(row.kind)
+        typeof row.kind !== "string" ||
+        !["image", "video", "audio", "audio_speech", "audio_music"].includes(row.kind)
       ) {
         continue;
       }
@@ -405,24 +401,24 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       const id = `opendesign:${row.model}`;
       if (seen.has(id)) continue;
 
-      const modality: Modality = row.kind.startsWith('audio')
-        ? 'audio'
-        : (row.kind as 'image' | 'video');
+      const modality: Modality = row.kind.startsWith("audio")
+        ? "audio"
+        : (row.kind as "image" | "video");
       const mode =
-        row.kind === 'audio_music'
-          ? 'text-to-audio'
-          : row.kind.startsWith('audio')
-            ? 'text-to-speech'
+        row.kind === "audio_music"
+          ? "text-to-audio"
+          : row.kind.startsWith("audio")
+            ? "text-to-speech"
             : `text-to-${row.kind}`;
 
       const model: Model = {
         id,
-        provider: 'opendesign',
+        provider: "opendesign",
         modelId: row.model,
-        label: typeof row.label === 'string' && row.label.trim() ? row.label.trim() : row.model,
+        label: typeof row.label === "string" && row.label.trim() ? row.label.trim() : row.model,
         modality,
         mode,
-        source: 'live',
+        source: "live",
         ...normalizeCapabilities(row),
       };
       const opts = generationOptions(model);
@@ -448,7 +444,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     const body = await retryRead(
       () =>
         this.requestJson(`${this.linkUrl}/v1/models`, {
-          method: 'GET',
+          method: "GET",
           headers: this.buildHeaders(ctx),
           signal,
         }),
@@ -459,11 +455,13 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     return body.data
       .filter(
         (item): item is Record<string, unknown> =>
-          Boolean(item) && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string',
+          Boolean(item) &&
+          typeof item === "object" &&
+          typeof (item as Record<string, unknown>).id === "string",
       )
       .map((item) => ({
         id: String(item.id),
-        label: typeof item.label === 'string' && item.label.trim() ? item.label : String(item.id),
+        label: typeof item.label === "string" && item.label.trim() ? item.label : String(item.id),
         enabled: item.enabled !== false,
       }));
   }
@@ -480,7 +478,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
   ): Promise<{ remoteAssetId: string }> {
     if (input.bytes.byteLength === 0 || input.bytes.byteLength > this.maxRefImageBytes) {
       throw new GatewayError(
-        'asset_too_large',
+        "asset_too_large",
         `Reference upload must be between 1 and ${this.maxRefImageBytes} bytes`,
         { status: 400 },
       );
@@ -488,10 +486,10 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
     const mediaApi = `${this.apiUrl}/api/v1/media`;
     const created = await this.requestJson(`${mediaApi}/uploads`, {
-      method: 'POST',
+      method: "POST",
       headers: this.buildHeaders(ctx, {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': `${input.idempotencyKey}-upload`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `${input.idempotencyKey}-upload`,
       }),
       body: JSON.stringify({
         size_bytes: input.bytes.byteLength,
@@ -503,28 +501,29 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     const assetId = created.asset_id;
     const uploadUrl = created.upload_url;
     if (
-      typeof assetId !== 'string' ||
+      typeof assetId !== "string" ||
       !VALID_REMOTE_ID_REGEX.test(assetId) ||
-      typeof uploadUrl !== 'string' ||
-      (!uploadUrl.startsWith('https://') && !(this.allowHttpTargets && uploadUrl.startsWith('http://')))
+      typeof uploadUrl !== "string" ||
+      (!uploadUrl.startsWith("https://") &&
+        !(this.allowHttpTargets && uploadUrl.startsWith("http://")))
     ) {
-      throw new GatewayError('provider_error', 'OpenDesign did not return a valid upload target');
+      throw new GatewayError("provider_error", "OpenDesign did not return a valid upload target");
     }
 
     // Step 2: Presigned PUT MUST NOT carry Authorization header!
     const putResponse = await this.fetcher(uploadUrl, {
-      method: 'PUT',
+      method: "PUT",
       headers: {
-        'Content-Type': input.mimeType,
-        'Content-Length': String(input.bytes.byteLength),
+        "Content-Type": input.mimeType,
+        "Content-Length": String(input.bytes.byteLength),
       },
       body: new Uint8Array(input.bytes),
-      redirect: 'error',
+      redirect: "error",
       signal: ctx.signal,
     });
     if (!putResponse.ok) {
       throw new GatewayError(
-        'provider_error',
+        "provider_error",
         `OpenDesign reference upload storage HTTP ${putResponse.status}; generation was not submitted`,
         { status: putResponse.status },
       );
@@ -532,16 +531,16 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
     // Step 3: Commit upload with Idempotency-Key.
     const committed = await this.requestJson(`${mediaApi}/uploads/${assetId}/commit`, {
-      method: 'POST',
+      method: "POST",
       headers: this.buildHeaders(ctx, {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': `${input.idempotencyKey}-commit`,
+        "Content-Type": "application/json",
+        "Idempotency-Key": `${input.idempotencyKey}-commit`,
       }),
-      body: '{}',
+      body: "{}",
       signal: ctx.signal,
     });
-    if (committed.status !== 'ready') {
-      throw new GatewayError('provider_error', 'OpenDesign did not accept the reference upload');
+    if (committed.status !== "ready") {
+      throw new GatewayError("provider_error", "OpenDesign did not accept the reference upload");
     }
 
     return { remoteAssetId: assetId };
@@ -557,12 +556,12 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
   ): Promise<{ remoteTaskId: string }> {
     const modelForValidation: Model = input.model ?? {
       id: `opendesign:${input.modelId}`,
-      provider: 'opendesign',
+      provider: "opendesign",
       modelId: input.modelId,
       label: input.modelId,
       modality: input.modality,
       mode: input.mode,
-      source: 'live',
+      source: "live",
     };
 
     const hasInputs = input.inputs.length > 0;
@@ -570,8 +569,8 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     validateGenerationOptions(modelForValidation, resolved, hasInputs);
 
     const mediaApi = `${this.apiUrl}/api/v1/media`;
-    const isAudio = input.modality === 'audio';
-    const isSpeech = isAudio && input.mode === 'text-to-speech';
+    const isAudio = input.modality === "audio";
+    const isSpeech = isAudio && input.mode === "text-to-speech";
 
     let endpoint: string;
     let payload: Record<string, unknown>;
@@ -579,16 +578,22 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     if (isAudio) {
       if (isSpeech) {
         const { voice, ...speechOptions } = resolved;
-        if (typeof voice !== 'string' || !voice.trim()) {
-          throw new GatewayError('invalid_request', 'Choose a provider voice ID in parameters.voice', {
-            status: 400,
-          });
+        if (typeof voice !== "string" || !voice.trim()) {
+          throw new GatewayError(
+            "invalid_request",
+            "Choose a provider voice ID in parameters.voice",
+            {
+              status: 400,
+            },
+          );
         }
-        endpoint = '/audio/speech';
-        if (input.modelId === 'elevenlabs-v3' && typeof speechOptions.speed === 'number') {
+        endpoint = "/audio/speech";
+        if (input.modelId === "elevenlabs-v3" && typeof speechOptions.speed === "number") {
           const settings = speechOptions.voice_settings ?? {};
-          if (typeof settings !== 'object' || Array.isArray(settings)) {
-            throw new GatewayError('invalid_request', 'voice_settings must be an object', { status: 400 });
+          if (typeof settings !== "object" || Array.isArray(settings)) {
+            throw new GatewayError("invalid_request", "voice_settings must be an object", {
+              status: 400,
+            });
           }
           speechOptions.voice_settings = { ...settings, speed: speechOptions.speed };
           delete speechOptions.speed;
@@ -599,18 +604,18 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
           parameters: { ...speechOptions, text: input.prompt },
         };
       } else {
-        endpoint = '/audio/music';
+        endpoint = "/audio/music";
         payload = {
           model: input.modelId,
           parameters: { ...resolved, prompt: input.prompt },
         };
       }
-    } else if (input.modality === 'image') {
+    } else if (input.modality === "image") {
       const wireParams = this.buildImageWireParameters(resolved);
       const imageIds = input.inputs.map((entry) => entry.remoteAssetId);
       const isEdit =
         imageIds.length > 0 || (Array.isArray(resolved.images) && resolved.images.length > 0);
-      endpoint = isEdit ? '/images/edits' : '/images/generations';
+      endpoint = isEdit ? "/images/edits" : "/images/generations";
       payload = {
         ...wireParams,
         model: input.modelId,
@@ -618,10 +623,10 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         ...(imageIds.length > 0 ? { images: imageIds } : {}),
       };
     } else {
-      endpoint = '/videos/tasks';
+      endpoint = "/videos/tasks";
       const videoImages = input.inputs.map((entry) => ({
         asset_id: entry.remoteAssetId,
-        role: entry.role ?? 'first_frame',
+        role: entry.role ?? "first_frame",
       }));
       payload = {
         ...resolved,
@@ -632,21 +637,21 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     }
 
     const submitted = await this.requestJson(`${mediaApi}${endpoint}`, {
-      method: 'POST',
+      method: "POST",
       headers: this.buildHeaders(ctx, {
-        'Content-Type': 'application/json',
-        'Idempotency-Key': ctx.idempotencyKey ?? input.jobId,
-        ...(this.apiUrl === 'https://amr-api.open-design.ai' && {
-          'X-Source-Product': 'openmotion',
-          'X-OpenMotion-Job-Id': input.jobId,
+        "Content-Type": "application/json",
+        "Idempotency-Key": ctx.idempotencyKey ?? input.jobId,
+        ...(this.apiUrl === "https://amr-api.open-design.ai" && {
+          "X-Source-Product": "openmotion",
+          "X-OpenMotion-Job-Id": input.jobId,
         }),
       }),
       body: JSON.stringify(payload),
       signal: ctx.signal,
     });
 
-    if (typeof submitted.task_id !== 'string' || !VALID_REMOTE_ID_REGEX.test(submitted.task_id)) {
-      throw new GatewayError('provider_error', 'OpenDesign gateway did not return a valid task ID');
+    if (typeof submitted.task_id !== "string" || !VALID_REMOTE_ID_REGEX.test(submitted.task_id)) {
+      throw new GatewayError("provider_error", "OpenDesign gateway did not return a valid task ID");
     }
 
     return { remoteTaskId: submitted.task_id };
@@ -657,24 +662,32 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     const hasResolution = parameters.resolution !== undefined;
     if (!hasRatio && !hasResolution) return parameters;
     if (parameters.size !== undefined) {
-      throw new GatewayError('invalid_request', 'Cannot combine size with aspect_ratio or resolution.', {
-        status: 400,
-      });
+      throw new GatewayError(
+        "invalid_request",
+        "Cannot combine size with aspect_ratio or resolution.",
+        {
+          status: 400,
+        },
+      );
     }
     if (parameters.output !== undefined) {
-      throw new GatewayError('invalid_request', 'Cannot combine output with aspect_ratio or resolution.', {
-        status: 400,
-      });
+      throw new GatewayError(
+        "invalid_request",
+        "Cannot combine output with aspect_ratio or resolution.",
+        {
+          status: 400,
+        },
+      );
     }
     if (
-      typeof parameters.aspect_ratio !== 'string' ||
+      typeof parameters.aspect_ratio !== "string" ||
       !parameters.aspect_ratio.trim() ||
-      typeof parameters.resolution !== 'string' ||
+      typeof parameters.resolution !== "string" ||
       !parameters.resolution.trim()
     ) {
       throw new GatewayError(
-        'invalid_request',
-        'OpenDesign Cloud image requests require both aspect_ratio and resolution together, or an explicit output object.',
+        "invalid_request",
+        "OpenDesign Cloud image requests require both aspect_ratio and resolution together, or an explicit output object.",
         { status: 400 },
       );
     }
@@ -687,18 +700,18 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     input: { modality: Modality; remoteTaskId: string },
   ): Promise<GatewayTaskPollResult> {
     if (!VALID_REMOTE_ID_REGEX.test(input.remoteTaskId)) {
-      throw new GatewayError('invalid_request', 'Invalid OpenDesign task ID', { status: 400 });
+      throw new GatewayError("invalid_request", "Invalid OpenDesign task ID", { status: 400 });
     }
 
     const segment =
-      input.modality === 'audio' ? 'audio' : input.modality === 'image' ? 'images' : 'videos';
+      input.modality === "audio" ? "audio" : input.modality === "image" ? "images" : "videos";
     const taskUrl = `${this.apiUrl}/api/v1/media/${segment}/tasks/${input.remoteTaskId}`;
     const signal = ctx.signal ?? new AbortController().signal;
 
     const result = await retryRead(
       () =>
         this.requestJson(taskUrl, {
-          method: 'GET',
+          method: "GET",
           headers: this.buildHeaders(ctx),
           signal,
         }),
@@ -706,27 +719,27 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       5,
     );
 
-    const status = typeof result.status === 'string' ? result.status : '';
-    if (['queued', 'pending', 'submitted'].includes(status)) {
-      return { remoteTaskId: input.remoteTaskId, status: 'pending' };
+    const status = typeof result.status === "string" ? result.status : "";
+    if (["queued", "pending", "submitted"].includes(status)) {
+      return { remoteTaskId: input.remoteTaskId, status: "pending" };
     }
-    if (['running', 'processing'].includes(status)) {
-      return { remoteTaskId: input.remoteTaskId, status: 'running' };
+    if (["running", "processing"].includes(status)) {
+      return { remoteTaskId: input.remoteTaskId, status: "running" };
     }
 
-    if (status === 'succeeded') {
+    if (status === "succeeded") {
       let metadata: Record<string, unknown> | undefined;
-      if (result.result && typeof result.result === 'object' && !Array.isArray(result.result)) {
+      if (result.result && typeof result.result === "object" && !Array.isArray(result.result)) {
         const serialized = JSON.stringify(result.result);
         if (serialized.length <= MAX_METADATA_BYTES) {
           metadata = result.result as Record<string, unknown>;
         }
       }
 
-      if (input.modality === 'video') {
+      if (input.modality === "video") {
         return {
           remoteTaskId: input.remoteTaskId,
-          status: 'succeeded',
+          status: "succeeded",
           outputs: [{ contentPath: `/api/v1/media/videos/tasks/${input.remoteTaskId}/content` }],
           ...(metadata ? { metadata } : {}),
         };
@@ -735,50 +748,53 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       const rawAssets = Array.isArray(result.assets) ? result.assets : [];
       const outputs: GatewayTaskOutput[] = [];
       for (const rawAsset of rawAssets) {
-        if (!rawAsset || typeof rawAsset !== 'object') continue;
+        if (!rawAsset || typeof rawAsset !== "object") continue;
         const asset = rawAsset as Record<string, unknown>;
-        if (typeof asset.url !== 'string') continue;
+        if (typeof asset.url !== "string") continue;
         outputs.push({
-          remoteAssetId: typeof asset.asset_id === 'string' ? asset.asset_id : undefined,
+          remoteAssetId: typeof asset.asset_id === "string" ? asset.asset_id : undefined,
           downloadUrl: asset.url,
-          mimeType: typeof asset.mime_type === 'string' ? asset.mime_type : undefined,
-          sizeBytes: typeof asset.size_bytes === 'number' ? asset.size_bytes : undefined,
+          mimeType: typeof asset.mime_type === "string" ? asset.mime_type : undefined,
+          sizeBytes: typeof asset.size_bytes === "number" ? asset.size_bytes : undefined,
         });
       }
       if (outputs.length === 0) {
-        throw new GatewayError('provider_error', 'OpenDesign completed without media outputs');
+        throw new GatewayError("provider_error", "OpenDesign completed without media outputs");
       }
       return {
         remoteTaskId: input.remoteTaskId,
-        status: 'succeeded',
+        status: "succeeded",
         outputs,
         ...(metadata ? { metadata } : {}),
       };
     }
 
-    if (status === 'failed' || status === 'cancelled' || status === 'canceled') {
+    if (status === "failed" || status === "cancelled" || status === "canceled") {
       const errObj =
-        result.error && typeof result.error === 'object' && !Array.isArray(result.error)
+        result.error && typeof result.error === "object" && !Array.isArray(result.error)
           ? (result.error as Record<string, unknown>)
           : undefined;
       const code =
-        typeof errObj?.code === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(errObj.code)
+        typeof errObj?.code === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(errObj.code)
           ? errObj.code
-          : status === 'failed'
-            ? 'provider_error'
-            : 'cancelled';
+          : status === "failed"
+            ? "provider_error"
+            : "cancelled";
       return {
         remoteTaskId: input.remoteTaskId,
-        status: status === 'failed' ? 'failed' : 'cancelled',
+        status: status === "failed" ? "failed" : "cancelled",
         error: buildGatewayPollError({
           modality: input.modality,
           code,
-          retryable: typeof errObj?.retryable === 'boolean' ? errObj.retryable : false,
+          retryable: typeof errObj?.retryable === "boolean" ? errObj.retryable : false,
         }),
       };
     }
 
-    throw new GatewayError('provider_error', `Unknown OpenDesign task status: ${status || '<empty>'}`);
+    throw new GatewayError(
+      "provider_error",
+      `Unknown OpenDesign task status: ${status || "<empty>"}`,
+    );
   }
 
   /**
@@ -799,39 +815,46 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       const contentUrl = `${this.apiUrl}${output.contentPath}`;
       const responseOrRedirect = await retryRead<
         { redirectUrl: string } | { stream: ReadableStream<Uint8Array> }
-      >(async () => {
-        const res = await this.fetcher(contentUrl, {
-          method: 'GET',
-          headers: this.buildHeaders(ctx),
-          redirect: 'manual',
-          signal,
-        });
-        if ([301, 302, 303, 307, 308].includes(res.status)) {
-          const location = res.headers.get('location');
-          if (!location) {
-            throw new ProviderError('OpenDesign content redirect missing Location header', res.status);
+      >(
+        async () => {
+          const res = await this.fetcher(contentUrl, {
+            method: "GET",
+            headers: this.buildHeaders(ctx),
+            redirect: "manual",
+            signal,
+          });
+          if ([301, 302, 303, 307, 308].includes(res.status)) {
+            const location = res.headers.get("location");
+            if (!location) {
+              throw new ProviderError(
+                "OpenDesign content redirect missing Location header",
+                res.status,
+              );
+            }
+            return { redirectUrl: new URL(location, contentUrl).href };
           }
-          return { redirectUrl: new URL(location, contentUrl).href };
-        }
-        if (!res.ok) {
-          throw new ProviderError(`OpenDesign content HTTP ${res.status}`, res.status);
-        }
-        if (res.body) return { stream: res.body };
-        return { stream: bufferToStream(Buffer.from(await res.arrayBuffer())) };
-      }, signal, 5);
+          if (!res.ok) {
+            throw new ProviderError(`OpenDesign content HTTP ${res.status}`, res.status);
+          }
+          if (res.body) return { stream: res.body };
+          return { stream: bufferToStream(Buffer.from(await res.arrayBuffer())) };
+        },
+        signal,
+        5,
+      );
 
-      if ('stream' in responseOrRedirect) {
+      if ("stream" in responseOrRedirect) {
         return responseOrRedirect.stream;
       }
 
       // Follow signed storage URL WITHOUT Authorization header.
       const mediaRes = await this.mediaStreamer(responseOrRedirect.redirectUrl, {
-        method: 'GET',
+        method: "GET",
         signal,
       });
       if (!mediaRes.ok || !mediaRes.body) {
         throw new GatewayError(
-          'provider_error',
+          "provider_error",
           `OpenDesign media download HTTP ${mediaRes.status}`,
           { status: mediaRes.status },
         );
@@ -841,12 +864,12 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
     if (output.downloadUrl) {
       const mediaRes = await this.mediaStreamer(output.downloadUrl, {
-        method: 'GET',
+        method: "GET",
         signal,
       });
       if (!mediaRes.ok || !mediaRes.body) {
         throw new GatewayError(
-          'provider_error',
+          "provider_error",
           `OpenDesign media download HTTP ${mediaRes.status}`,
           { status: mediaRes.status },
         );
@@ -854,7 +877,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       return mediaRes.body;
     }
 
-    throw new GatewayError('provider_error', 'Output contains no downloadable source');
+    throw new GatewayError("provider_error", "Output contains no downloadable source");
   }
 
   async getBillingSummary(
@@ -863,8 +886,8 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
   ): Promise<GatewayBillingSummary> {
     if (!this.billingSyncEnabled) {
       return {
-        plan: 'cloud',
-        mediaEntitlement: 'unknown',
+        plan: "cloud",
+        mediaEntitlement: "unknown",
         unavailable: true,
       };
     }
@@ -878,13 +901,13 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       ? `/api/internal/billing/summary/${encodeURIComponent(ctx.appUserId)}${
           ctx.externalWorkspaceId
             ? `?workspaceId=${encodeURIComponent(ctx.externalWorkspaceId)}`
-            : ''
+            : ""
         }`
-      : snapshotPath ?? '/api/v1/billing/summary';
+      : (snapshotPath ?? "/api/v1/billing/summary");
     try {
       const headers = this.buildHeaders(ctx);
       const summaryPromise = this.requestJson(`${this.apiUrl}${path}`, {
-        method: 'GET',
+        method: "GET",
         headers,
         signal,
       });
@@ -893,7 +916,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
           ? this.requestJson(
               `${this.apiUrl}${snapshotPath}`,
               {
-                method: 'GET',
+                method: "GET",
                 headers,
                 signal,
               },
@@ -904,11 +927,11 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       const rawBalance =
         body.totalAvailableCreditsUsd ??
         body.balanceUsd ??
-        (body.wallet && typeof body.wallet === 'object'
+        (body.wallet && typeof body.wallet === "object"
           ? (body.wallet as Record<string, unknown>).balanceUsd
           : undefined);
       const balanceStr =
-        typeof rawBalance === 'number' || typeof rawBalance === 'string'
+        typeof rawBalance === "number" || typeof rawBalance === "string"
           ? String(rawBalance)
           : null;
       const numericBalance = balanceStr !== null ? Number(balanceStr) : NaN;
@@ -931,8 +954,8 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     } catch (error) {
       const errorStatus = error instanceof GatewayError ? error.status : undefined;
       return {
-        plan: 'unknown',
-        mediaEntitlement: 'unknown',
+        plan: "unknown",
+        mediaEntitlement: "unknown",
         unavailable: true,
         ...(errorStatus ? { errorStatus } : {}),
       };
@@ -949,27 +972,27 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     },
   ): Promise<TranscriptSegment[]> {
     if (!this.asrUrl) {
-      throw featureDeferredP2('transcript.submit');
+      throw featureDeferredP2("transcript.submit");
     }
     const form = new FormData();
     form.set(
-      'file',
-      new Blob([new Uint8Array(input.audioWav)], { type: 'audio/wav' }),
-      'audio.wav',
+      "file",
+      new Blob([new Uint8Array(input.audioWav)], { type: "audio/wav" }),
+      "audio.wav",
     );
-    if (input.modelId) form.set('model', input.modelId);
-    if (input.language) form.set('language', input.language);
-    form.set('response_format', 'verbose_json');
+    if (input.modelId) form.set("model", input.modelId);
+    if (input.language) form.set("language", input.language);
+    form.set("response_format", "verbose_json");
 
     const response = await this.fetcher(this.asrUrl, {
-      method: 'POST',
+      method: "POST",
       headers: this.buildHeaders(ctx),
       body: form,
-      redirect: 'error',
+      redirect: "error",
       signal: ctx.signal,
     });
     if (!response.ok) {
-      throw new GatewayError('provider_error', `OpenDesign ASR HTTP ${response.status}`, {
+      throw new GatewayError("provider_error", `OpenDesign ASR HTTP ${response.status}`, {
         status: response.status,
       });
     }
@@ -979,11 +1002,11 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     };
     if (Array.isArray(json.segments)) {
       return json.segments
-        .filter((s) => typeof s.text === 'string')
+        .filter((s) => typeof s.text === "string")
         .map((s) => ({
           start: Number(s.start ?? 0),
           end: Number(s.end ?? 0),
-          text: String(s.text ?? '').trim(),
+          text: String(s.text ?? "").trim(),
         }));
     }
     return json.text ? [{ start: 0, end: 0, text: json.text.trim() }] : [];

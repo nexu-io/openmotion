@@ -1,4 +1,4 @@
-export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
+export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
 const LEVEL_RANK: Readonly<Record<LogLevel, number>> = {
@@ -14,26 +14,30 @@ const SENSITIVE_KEY_PATTERN =
 // Dashboard dimensions are registered route templates. Raw paths may carry
 // filenames or preview credentials and must still be redacted.
 const projectIoTemplates = new Set([
-  '/api/projects/:id/file-source', '/api/projects/:id/files/*',
-  '/api/projects/:id/text-edits', '/api/projects/:id/text-edits/batch',
+  "/api/projects/:id/file-source",
+  "/api/projects/:id/files/*",
+  "/api/projects/:id/text-edits",
+  "/api/projects/:id/text-edits/batch",
 ]);
 
 const URL_CREDENTIALS_PATTERN = /([a-z][a-z0-9+.-]*:\/\/[^/\s:@]*:)([^/\s@]+)(@)/gi;
 
 export function redactString(input: string): string {
-  return input.replace(URL_CREDENTIALS_PATTERN, '$1[REDACTED]$3').replace(/(?:om_pt_[\w-]+\.[\w-]+|om_pl_[\w-]{43})/g, '[REDACTED]');
+  return input
+    .replace(URL_CREDENTIALS_PATTERN, "$1[REDACTED]$3")
+    .replace(/(?:om_pt_[\w-]+\.[\w-]+|om_pl_[\w-]{43})/g, "[REDACTED]");
 }
 
 export function redactValue(value: unknown, depth = 0): unknown {
-  if (depth > 8) return '[TRUNCATED]';
-  if (typeof value === 'string') return redactString(value);
-  if (value === null || value === undefined || typeof value !== 'object') return value;
+  if (depth > 8) return "[TRUNCATED]";
+  if (typeof value === "string") return redactString(value);
+  if (value === null || value === undefined || typeof value !== "object") return value;
   if (value instanceof Error) {
     const code = (value as unknown as { code?: unknown }).code;
     return {
       name: value.name,
       message: redactString(value.message),
-      ...(typeof code === 'string' ? { code } : {}),
+      ...(typeof code === "string" ? { code } : {}),
       ...(value.stack ? { stack: redactString(value.stack) } : {}),
     };
   }
@@ -42,10 +46,10 @@ export function redactValue(value: unknown, depth = 0): unknown {
   }
   const output: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (key === 'path' && typeof entry === 'string' && projectIoTemplates.has(entry)) {
+    if (key === "path" && typeof entry === "string" && projectIoTemplates.has(entry)) {
       output[key] = entry;
     } else if (SENSITIVE_KEY_PATTERN.test(key)) {
-      output[key] = '[REDACTED]';
+      output[key] = "[REDACTED]";
     } else {
       output[key] = redactValue(entry, depth + 1);
     }
@@ -68,15 +72,15 @@ export interface CreateLoggerOptions {
 }
 
 export function createLogger(options: CreateLoggerOptions = {}): Logger {
-  const minLevel = options.level ?? 'info';
+  const minLevel = options.level ?? "info";
   const baseBindings = options.bindings ?? {};
   const sink =
     options.sink ??
     ((level: LogLevel, line: string) => {
-      if (level === 'error' || level === 'warn') {
-        process.stderr.write(line + '\n');
+      if (level === "error" || level === "warn") {
+        process.stderr.write(line + "\n");
       } else {
-        process.stdout.write(line + '\n');
+        process.stdout.write(line + "\n");
       }
     });
 
@@ -93,10 +97,10 @@ export function createLogger(options: CreateLoggerOptions = {}): Logger {
   };
 
   return {
-    debug: (msg, fields) => emit('debug', msg, fields),
-    info: (msg, fields) => emit('info', msg, fields),
-    warn: (msg, fields) => emit('warn', msg, fields),
-    error: (msg, fields) => emit('error', msg, fields),
+    debug: (msg, fields) => emit("debug", msg, fields),
+    info: (msg, fields) => emit("info", msg, fields),
+    warn: (msg, fields) => emit("warn", msg, fields),
+    error: (msg, fields) => emit("error", msg, fields),
     child: (bindings) =>
       createLogger({
         level: minLevel,

@@ -1,6 +1,6 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import type { DesktopPreferenceValues } from '../../shared/desktop-contract.ts';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { DesktopPreferenceValues } from "../../shared/desktop-contract.ts";
 
 export type DesktopPreferences = {
   confirmBeforeQuit?: boolean;
@@ -17,22 +17,22 @@ export type DesktopPreferencesPatch = {
 const LOCALE_TAG_RE = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
 function sanitizePreferences(raw: unknown): DesktopPreferences {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     return {};
   }
   const record = raw as Record<string, unknown>;
   const prefs: DesktopPreferences = {};
-  if (typeof record.confirmBeforeQuit === 'boolean') {
+  if (typeof record.confirmBeforeQuit === "boolean") {
     prefs.confirmBeforeQuit = record.confirmBeforeQuit;
   }
-  if (typeof record.autoCheckUpdates === 'boolean') {
+  if (typeof record.autoCheckUpdates === "boolean") {
     prefs.autoCheckUpdates = record.autoCheckUpdates;
   }
-  if (typeof record.hardwareAcceleration === 'boolean') {
+  if (typeof record.hardwareAcceleration === "boolean") {
     prefs.hardwareAcceleration = record.hardwareAcceleration;
   }
   if (
-    typeof record.locale === 'string' &&
+    typeof record.locale === "string" &&
     record.locale.trim().length >= 2 &&
     record.locale.trim().length <= 32 &&
     LOCALE_TAG_RE.test(record.locale.trim())
@@ -40,7 +40,7 @@ function sanitizePreferences(raw: unknown): DesktopPreferences {
     prefs.locale = record.locale.trim();
   }
   if (
-    typeof record.lastDownloadDir === 'string' &&
+    typeof record.lastDownloadDir === "string" &&
     record.lastDownloadDir.trim().length > 0 &&
     !/[\r\n\0]/.test(record.lastDownloadDir)
   ) {
@@ -67,7 +67,7 @@ export function readDesktopPreferences(filePath: string): DesktopPreferences {
   try {
     if (!existsSync(filePath)) return {};
     if (lstatSync(filePath).isSymbolicLink()) return {};
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+    const parsed = JSON.parse(readFileSync(filePath, "utf8"));
     return sanitizePreferences(parsed);
   } catch {
     return {};

@@ -5,8 +5,8 @@ import {
   type AuthContext,
   type AuthMode,
   type PatScope,
-} from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
+} from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
 import {
   intersectScopesWithRole,
   isValidPatScope,
@@ -18,7 +18,7 @@ import {
   type AuthKeyValueCache,
   type AuthStore,
   type PatRecord,
-} from './store.ts';
+} from "./store.ts";
 
 const PAT_FORMAT_REGEX = /^om_pat_([a-f0-9]{8})_([A-Za-z0-9_-]{32,96})$/;
 const PAT_TOUCH_THROTTLE_SEC = 60;
@@ -76,9 +76,9 @@ export async function createPat(
   auth: AuthContext,
   input: CreatePatInput,
 ): Promise<CreatedPatResult> {
-  const name = typeof input.name === 'string' ? input.name.trim() : '';
+  const name = typeof input.name === "string" ? input.name.trim() : "";
   if (!name || name.length > 100 || /[\x00-\x1f]/.test(name)) {
-    throw new CloudError('INVALID_ARGUMENT', 'Token name must be 1 to 100 printable characters', {
+    throw new CloudError("INVALID_ARGUMENT", "Token name must be 1 to 100 printable characters", {
       status: 400,
     });
   }
@@ -88,7 +88,7 @@ export async function createPat(
     const validated: PatScope[] = [];
     for (const raw of input.scopes) {
       if (!isValidPatScope(raw)) {
-        throw new CloudError('INVALID_ARGUMENT', `Unknown token scope: ${raw}`, { status: 400 });
+        throw new CloudError("INVALID_ARGUMENT", `Unknown token scope: ${raw}`, { status: 400 });
       }
       if (!validated.includes(raw)) validated.push(raw);
     }
@@ -102,7 +102,7 @@ export async function createPat(
   for (const scope of requestedScopes) {
     if (!roleCeiling.has(scope)) {
       throw new CloudError(
-        'FORBIDDEN',
+        "FORBIDDEN",
         `Workspace role '${auth.role}' is not permitted to mint scope '${scope}'`,
         { status: 403 },
       );
@@ -112,12 +112,12 @@ export async function createPat(
   let expiresAt: Date | null = null;
   if (input.expiresInDays !== undefined && input.expiresInDays !== null) {
     if (
-      typeof input.expiresInDays !== 'number' ||
+      typeof input.expiresInDays !== "number" ||
       !Number.isFinite(input.expiresInDays) ||
       input.expiresInDays < 1 ||
       input.expiresInDays > 365
     ) {
-      throw new CloudError('INVALID_ARGUMENT', 'expiresInDays must be between 1 and 365', {
+      throw new CloudError("INVALID_ARGUMENT", "expiresInDays must be between 1 and 365", {
         status: 400,
       });
     }
@@ -179,7 +179,7 @@ export async function verifyPat(
   if (options.cache) {
     const recentlyTouched = await options.cache.get(throttleKey);
     if (!recentlyTouched) {
-      await options.cache.set(throttleKey, '1', PAT_TOUCH_THROTTLE_SEC);
+      await options.cache.set(throttleKey, "1", PAT_TOUCH_THROTTLE_SEC);
       void store.touchPat(row.id).catch(() => {});
     }
   } else {
@@ -192,8 +192,8 @@ export async function verifyPat(
     role: membership.role,
     scopes: effectiveScopes,
     authMode: options.authMode,
-    authMethod: 'pat',
-    entry: 'api',
+    authMethod: "pat",
+    entry: "api",
     externalWorkspaceId: membership.workspace.externalWorkspaceId,
     authUserId: membership.user.oidcSub,
     appUserId: membership.user.appUserId ?? null,
@@ -205,7 +205,7 @@ export async function verifyPat(
 }
 
 export async function listPats(store: AuthStore, auth: AuthContext): Promise<PatSummary[]> {
-  const canViewAll = hasMinRole(auth, 'admin') && hasScope(auth, 'workspace:admin');
+  const canViewAll = hasMinRole(auth, "admin") && hasScope(auth, "workspace:admin");
   const rows = await store.listPats(auth.workspaceId, canViewAll ? undefined : auth.userId);
   return rows.map(toPatSummary);
 }
@@ -215,6 +215,6 @@ export async function revokePat(
   auth: AuthContext,
   tokenId: string,
 ): Promise<boolean> {
-  const canRevokeAny = hasMinRole(auth, 'admin') && hasScope(auth, 'workspace:admin');
+  const canRevokeAny = hasMinRole(auth, "admin") && hasScope(auth, "workspace:admin");
   return store.revokePat(auth.workspaceId, tokenId, canRevokeAny ? undefined : auth.userId);
 }

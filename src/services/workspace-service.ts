@@ -1,30 +1,30 @@
-import { randomUUID } from 'node:crypto';
-import { isUtf8 } from 'node:buffer';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
-import { stampHfIdsInPlace } from '@hyperframes/parsers/hf-ids';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError, featureDeferredP2 } from '../contracts/errors.ts';
-import type { BlobMetadata, BlobScope, StoragePort } from '../contracts/storage.ts';
-import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from '../db/cas.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { workspaces } from '../db/schema/auth.ts';
-import { idempotencyReceipts } from '../db/schema/jobs.ts';
+import { randomUUID } from "node:crypto";
+import { isUtf8 } from "node:buffer";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { stampHfIdsInPlace } from "@hyperframes/parsers/hf-ids";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError, featureDeferredP2 } from "../contracts/errors.ts";
+import type { BlobMetadata, BlobScope, StoragePort } from "../contracts/storage.ts";
+import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from "../db/cas.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { workspaces } from "../db/schema/auth.ts";
+import { idempotencyReceipts } from "../db/schema/jobs.ts";
 import {
   projectFiles,
   projectHistoryEntries,
   projectVersionFiles,
   projectVersions,
-} from '../db/schema/project-files.ts';
+} from "../db/schema/project-files.ts";
 import {
   projects,
   sessionMessages,
   sessions,
   type ProjectType,
   type SessionMessageRole,
-} from '../db/schema/projects.ts';
-import { projectCompThumbsPrefix, workspaceBlobKey } from '../infra/storage.ts';
-import { validateInstruction, type SessionMessage } from '../../shared/conversation.ts';
+} from "../db/schema/projects.ts";
+import { projectCompThumbsPrefix, workspaceBlobKey } from "../infra/storage.ts";
+import { validateInstruction, type SessionMessage } from "../../shared/conversation.ts";
 import {
   computeProjectRevision,
   isTextProjectPath,
@@ -33,16 +33,16 @@ import {
   type ProjectCatalog,
   type ProjectMutationResult,
   type SavedProject,
-} from '../../shared/project-validation.ts';
+} from "../../shared/project-validation.ts";
 import {
   availableSession,
   projectArtifact,
   creationMode,
   type CreativeSession,
   type SessionDetail,
-} from '../../shared/session.ts';
-import { getMimeType, sha256Hex } from '../studio/etag.ts';
-import { prepareFullBaseline } from './text-patch-boundaries.ts';
+} from "../../shared/session.ts";
+import { getMimeType, sha256Hex } from "../studio/etag.ts";
+import { prepareFullBaseline } from "./text-patch-boundaries.ts";
 import {
   agentProjectFilter,
   assertAgentProjectAccess,
@@ -54,12 +54,12 @@ import {
   normalizeSafeProjectPath,
   type HotTextCachePort,
   type ProjectFilesService,
-} from './project-files-service.ts';
+} from "./project-files-service.ts";
 
-export const DEFAULT_SESSION_TITLE = 'New Session';
+export const DEFAULT_SESSION_TITLE = "New Session";
 
 function sessionNotFound(sessionId: string): CloudError {
-  return new CloudError('SESSION_NOT_FOUND', `Session ${sessionId} was not found.`, {
+  return new CloudError("SESSION_NOT_FOUND", `Session ${sessionId} was not found.`, {
     status: 404,
     applied: false,
   });
@@ -80,7 +80,7 @@ export interface InitialProjectFile {
   readonly content?: string;
   readonly data?: Buffer;
   // A new project may share content-addressed blobs. Text revisions belong to their source project.
-  readonly blobScope?: 'workspace' | 'catalog';
+  readonly blobScope?: "workspace" | "catalog";
   readonly sha256?: string;
   readonly sizeBytes?: number;
   readonly mimeType?: string;
@@ -90,7 +90,7 @@ export interface InitialProjectFile {
 
 export interface CreateProjectInput {
   readonly title?: string;
-  readonly titleKey?: 'OpenMotion Sample Video' | null;
+  readonly titleKey?: "OpenMotion Sample Video" | null;
   readonly projectType?: ProjectType;
   readonly templateId?: string | null;
   readonly requirements?: string | null;
@@ -121,7 +121,7 @@ export interface ProjectSummaryDetail {
   readonly sessionId: string;
   readonly artifactId: string;
   readonly title: string;
-  readonly titleKey: 'OpenMotion Sample Video' | null;
+  readonly titleKey: "OpenMotion Sample Video" | null;
   readonly projectType: ProjectType;
   readonly templateId: string | null;
   readonly requirements: string | null;
@@ -144,9 +144,12 @@ export interface WorkspaceCatalogResult extends ProjectCatalog {
   readonly trashedProjects: SavedProject[];
 }
 
-export function buildBlankProjectFiles(title: string, namingLanguage?: string | null): InitialProjectFile[] {
+export function buildBlankProjectFiles(
+  title: string,
+  namingLanguage?: string | null,
+): InitialProjectFile[] {
   const safeTitle = title.replace(/[<>&"]/g, (ch) =>
-    ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : '&quot;',
+    ch === "<" ? "&lt;" : ch === ">" ? "&gt;" : ch === "&" ? "&amp;" : "&quot;",
   );
   const rawHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -168,33 +171,47 @@ export function buildBlankProjectFiles(title: string, namingLanguage?: string | 
 </html>
 `;
   const stampedHtml = stampHfIdsInPlace(rawHtml);
-  const hyperframesJson = JSON.stringify(
-    {
-      name: title,
-      entry: 'index.html',
-      width: 1920,
-      height: 1080,
-      fps: 30,
-      duration: 5,
-    },
-    null,
-    2,
-  ) + '\n';
-  const motionProjectJson = JSON.stringify(
-    {
-      title,
-      ...(namingLanguage ? { namingLanguage } : {}),
-    },
-    null,
-    2,
-  ) + '\n';
-  const motionAssetsJson = JSON.stringify({ assets: [] }, null, 2) + '\n';
+  const hyperframesJson =
+    JSON.stringify(
+      {
+        name: title,
+        entry: "index.html",
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        duration: 5,
+      },
+      null,
+      2,
+    ) + "\n";
+  const motionProjectJson =
+    JSON.stringify(
+      {
+        title,
+        ...(namingLanguage ? { namingLanguage } : {}),
+      },
+      null,
+      2,
+    ) + "\n";
+  const motionAssetsJson = JSON.stringify({ assets: [] }, null, 2) + "\n";
 
   return [
-    { path: 'index.html', content: stampedHtml, mimeType: 'text/html; charset=utf-8' },
-    { path: 'hyperframes.json', content: hyperframesJson, mimeType: 'application/json; charset=utf-8' },
-    { path: 'motion-project.json', content: motionProjectJson, mimeType: 'application/json; charset=utf-8' },
-    { path: 'motion-assets.json', content: motionAssetsJson, mimeType: 'application/json; charset=utf-8' },
+    { path: "index.html", content: stampedHtml, mimeType: "text/html; charset=utf-8" },
+    {
+      path: "hyperframes.json",
+      content: hyperframesJson,
+      mimeType: "application/json; charset=utf-8",
+    },
+    {
+      path: "motion-project.json",
+      content: motionProjectJson,
+      mimeType: "application/json; charset=utf-8",
+    },
+    {
+      path: "motion-assets.json",
+      content: motionAssetsJson,
+      mimeType: "application/json; charset=utf-8",
+    },
   ];
 }
 
@@ -202,7 +219,9 @@ function toSavedProject(row: typeof projects.$inferSelect): SavedProject {
   return {
     id: row.id,
     title: row.title,
-    ...(row.titleKey === 'OpenMotion Sample Video' ? { titleKey: 'OpenMotion Sample Video' as const } : {}),
+    ...(row.titleKey === "OpenMotion Sample Video"
+      ? { titleKey: "OpenMotion Sample Video" as const }
+      : {}),
     ...(row.templateId ? { templateId: row.templateId } : {}),
     createdAt: row.createdAt.getTime(),
     openedAt: row.openedAt.getTime(),
@@ -216,7 +235,7 @@ function toProjectSummaryDetail(row: typeof projects.$inferSelect): ProjectSumma
     sessionId: row.sessionId,
     artifactId: row.artifactId,
     title: row.title,
-    titleKey: row.titleKey === 'OpenMotion Sample Video' ? 'OpenMotion Sample Video' : null,
+    titleKey: row.titleKey === "OpenMotion Sample Video" ? "OpenMotion Sample Video" : null,
     projectType: row.projectType,
     templateId: row.templateId ?? null,
     requirements: row.requirements ?? null,
@@ -245,16 +264,16 @@ function toSessionMessage(row: typeof sessionMessages.$inferSelect): SessionMess
   };
 }
 
-function safeTitle(raw: unknown, fallback = 'Untitled Project'): string {
-  if (raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim())) {
+function safeTitle(raw: unknown, fallback = "Untitled Project"): string {
+  if (raw === undefined || raw === null || (typeof raw === "string" && !raw.trim())) {
     return fallback;
   }
   try {
     return validateProjectTitle(raw);
   } catch (error) {
     throw new CloudError(
-      'INVALID_ARGUMENT',
-      error instanceof Error ? error.message : 'Project title must be 1–100 characters.',
+      "INVALID_ARGUMENT",
+      error instanceof Error ? error.message : "Project title must be 1–100 characters.",
       { status: 400, applied: false },
     );
   }
@@ -266,7 +285,7 @@ export class WorkspaceService {
   private readonly textPatchWrites: boolean;
   private readonly hotTextCache?: HotTextCachePort;
 
-  private readonly onCatalogChange?: WorkspaceServiceDeps['onCatalogChange'];
+  private readonly onCatalogChange?: WorkspaceServiceDeps["onCatalogChange"];
 
   constructor(deps: WorkspaceServiceDeps) {
     this.onCatalogChange = deps.onCatalogChange;
@@ -278,7 +297,7 @@ export class WorkspaceService {
 
   /** Return the full multi-tenant workspace catalog (active project, projects, trashed projects, sessions). */
   async getCatalog(ctx: AuthContext): Promise<WorkspaceCatalogResult> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
 
     const [wsRow] = await this.db
       .select()
@@ -291,7 +310,9 @@ export class WorkspaceService {
       .from(projects)
       .where(eq(projects.workspaceId, ctx.workspaceId))
       .orderBy(desc(projects.createdAt), asc(projects.id));
-    const projectRows = agentFilter ? workspaceProjectRows.filter(agentFilter) : workspaceProjectRows;
+    const projectRows = agentFilter
+      ? workspaceProjectRows.filter(agentFilter)
+      : workspaceProjectRows;
 
     const sessionRows = await this.db
       .select()
@@ -318,11 +339,13 @@ export class WorkspaceService {
       const artifacts = (projectsBySession.get(sess.id) ?? []).map(projectArtifact);
       if (agentFilter && artifacts.length === 0) continue;
       const activeArtifactId =
-        agentFilter && !artifacts.some((a) => a.id === sess.activeArtifactId) ? artifacts[0].id : sess.activeArtifactId;
+        agentFilter && !artifacts.some((a) => a.id === sess.activeArtifactId)
+          ? artifacts[0].id
+          : sess.activeArtifactId;
       const fullSession: CreativeSession = {
         id: sess.id,
         title: sess.title,
-        mode: 'motion',
+        mode: "motion",
         artifacts,
         ...(activeArtifactId ? { activeArtifactId } : {}),
         createdAt: sess.createdAt.getTime(),
@@ -336,7 +359,7 @@ export class WorkspaceService {
     const activeId =
       (wsRow?.activeProjectId && activeProjects.some((p) => p.id === wsRow.activeProjectId)
         ? wsRow.activeProjectId
-        : activeProjects[0]?.id) ?? '';
+        : activeProjects[0]?.id) ?? "";
 
     const activeSessionId =
       (wsRow?.activeSessionId && creativeSessions.some((s) => s.id === wsRow.activeSessionId)
@@ -353,7 +376,11 @@ export class WorkspaceService {
   }
 
   /** Read full project metadata (without local disk access). */
-  async getProject(ctx: AuthContext, projectId: string, options: { allowTrashed?: boolean } = {}): Promise<ProjectSummaryDetail> {
+  async getProject(
+    ctx: AuthContext,
+    projectId: string,
+    options: { allowTrashed?: boolean } = {},
+  ): Promise<ProjectSummaryDetail> {
     const row = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
       allowTrashed: options.allowTrashed ?? true,
       auth: ctx,
@@ -365,9 +392,12 @@ export class WorkspaceService {
    * Create a brand-new project (and optional session) backed strictly by S3 CAS + PG v1 baseline.
    * Uploads all new workspace blobs to S3 CAS BEFORE starting the PostgreSQL transaction.
    */
-  async createProject(ctx: AuthContext, input: CreateProjectInput = {}): Promise<CreatedProjectResult> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    const title = safeTitle(input.title, 'Untitled Project');
+  async createProject(
+    ctx: AuthContext,
+    input: CreateProjectInput = {},
+  ): Promise<CreatedProjectResult> {
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    const title = safeTitle(input.title, "Untitled Project");
     const initialFiles =
       input.initialFiles && input.initialFiles.length > 0
         ? [...input.initialFiles]
@@ -387,7 +417,10 @@ export class WorkspaceService {
 
     const prepared: PreparedInitFile[] = [];
     const seenPaths = new Set<string>();
-    const toUpload = new Map<string, { s3Key: string; buffer: Buffer; mimeType: string; textContent?: string }>();
+    const toUpload = new Map<
+      string,
+      { s3Key: string; buffer: Buffer; mimeType: string; textContent?: string }
+    >();
 
     for (const file of initialFiles) {
       const safePath = normalizeSafeProjectPath(file.path, true);
@@ -395,7 +428,7 @@ export class WorkspaceService {
       seenPaths.add(safePath);
 
       if (file.sha256 && file.sizeBytes !== undefined) {
-        const scope: BlobScope = file.blobScope ?? 'workspace';
+        const scope: BlobScope = file.blobScope ?? "workspace";
         prepared.push({
           path: safePath,
           blobScope: scope,
@@ -407,13 +440,12 @@ export class WorkspaceService {
         });
       } else {
         const buffer =
-          file.data !== undefined
-            ? file.data
-            : Buffer.from(file.content ?? '', 'utf8');
+          file.data !== undefined ? file.data : Buffer.from(file.content ?? "", "utf8");
         const sha256 = sha256Hex(buffer);
         const mimeType = file.mimeType ?? getMimeType(safePath);
         const isText = file.isText ?? (file.content !== undefined || isTextProjectPath(safePath));
-        const textContent = file.content !== undefined ? file.content : isText ? buffer.toString('utf8') : undefined;
+        const textContent =
+          file.content !== undefined ? file.content : isText ? buffer.toString("utf8") : undefined;
         if (!toUpload.has(sha256)) {
           toUpload.set(sha256, {
             s3Key: workspaceBlobKey(ctx.workspaceId, sha256),
@@ -424,7 +456,7 @@ export class WorkspaceService {
         }
         prepared.push({
           path: safePath,
-          blobScope: 'workspace',
+          blobScope: "workspace",
           sha256,
           sizeBytes: buffer.byteLength,
           mimeType,
@@ -436,7 +468,7 @@ export class WorkspaceService {
       }
     }
 
-    const scope = 'project:create';
+    const scope = "project:create";
     const inputHash = input.requestId
       ? canonicalInputHash({
           title,
@@ -463,17 +495,17 @@ export class WorkspaceService {
               eq(idempotencyReceipts.requestId, input.requestId),
             ),
           )
-          .for('update');
+          .for("update");
         const receipt = receipts[0];
         if (receipt) {
           if (receipt.inputHash.trim() !== inputHash) {
             throw new CloudError(
-              'REQUEST_ID_CONFLICT',
+              "REQUEST_ID_CONFLICT",
               `requestId "${input.requestId}" was already used with a different project creation payload.`,
               { status: 409, applied: false },
             );
           }
-          if (receipt.state === 'completed' && receipt.responsePayload) {
+          if (receipt.state === "completed" && receipt.responsePayload) {
             return {
               ...(receipt.responsePayload as unknown as CreatedProjectResult),
               replayed: true,
@@ -485,14 +517,14 @@ export class WorkspaceService {
       const now = new Date();
       let sessionId: string;
       if (input.sessionId) {
-        assertValidUuid(input.sessionId, 'sessionId');
+        assertValidUuid(input.sessionId, "sessionId");
         const sessRows = await tx
           .select({ id: sessions.id })
           .from(sessions)
           .where(and(eq(sessions.workspaceId, ctx.workspaceId), eq(sessions.id, input.sessionId)))
-          .for('update');
+          .for("update");
         if (!sessRows[0]) {
-          throw new CloudError('SESSION_NOT_FOUND', `Session ${input.sessionId} was not found.`, {
+          throw new CloudError("SESSION_NOT_FOUND", `Session ${input.sessionId} was not found.`, {
             status: 404,
             applied: false,
           });
@@ -507,7 +539,7 @@ export class WorkspaceService {
             asInsert(sessions, {
               workspaceId: ctx.workspaceId,
               title,
-              mode: 'motion',
+              mode: "motion",
               templateId: input.templateId ?? null,
               createdAt: now,
               openedAt: now,
@@ -533,7 +565,7 @@ export class WorkspaceService {
             artifactId,
             title,
             titleKey: input.titleKey ?? null,
-            projectType: input.projectType ?? (input.templateId ? 'template' : 'natural_language'),
+            projectType: input.projectType ?? (input.templateId ? "template" : "natural_language"),
             templateId: input.templateId ?? null,
             requirements: input.requirements ?? null,
             namingLanguage: input.namingLanguage ?? null,
@@ -553,16 +585,25 @@ export class WorkspaceService {
 
       if (this.textPatchWrites) {
         for (const [id, upload] of toUpload) {
-          if (upload.textContent === undefined || upload.buffer.length > MAX_TEXT_FILE_BYTES || !isUtf8(upload.buffer)) continue;
+          if (
+            upload.textContent === undefined ||
+            upload.buffer.length > MAX_TEXT_FILE_BYTES ||
+            !isUtf8(upload.buffer)
+          )
+            continue;
           await prepareFullBaseline(tx, {
-            projectId: createdProject.id, workspaceId: ctx.workspaceId, scope: 'workspace', id, bytes: upload.buffer,
+            projectId: createdProject.id,
+            workspaceId: ctx.workspaceId,
+            scope: "workspace",
+            id,
+            bytes: upload.buffer,
           });
         }
       }
 
       // Apply +2 refcount per workspace blob (+1 live project_files +1 v1 project_version_files).
       const deltas: BlobRefDelta[] = prepared
-        .filter((f) => f.blobScope === 'workspace')
+        .filter((f) => f.blobScope === "workspace")
         .map((f) => ({
           sha256: f.sha256,
           delta: 2,
@@ -601,8 +642,8 @@ export class WorkspaceService {
             projectId: createdProject.id,
             versionNumber: 1,
             revision,
-            source: 'baseline',
-            summary: 'Initial project',
+            source: "baseline",
+            summary: "Initial project",
             requestId: input.requestId ?? null,
             pinned: false,
             createdAt: now,
@@ -634,9 +675,9 @@ export class WorkspaceService {
           seq: 1,
           versionId: baselineVersion.id,
           parentEntryId: null,
-          actorKind: 'system',
-          actorName: ctx.displayName?.trim() || 'system',
-          label: 'Initial project',
+          actorKind: "system",
+          actorName: ctx.displayName?.trim() || "system",
+          label: "Initial project",
           pinned: false,
           undone: false,
           startedAt: now,
@@ -661,7 +702,7 @@ export class WorkspaceService {
             id: randomUUID(),
             workspaceId: ctx.workspaceId,
             sessionId,
-            role: 'user',
+            role: "user",
             content: validated,
             createdAt: now,
           }),
@@ -710,16 +751,20 @@ export class WorkspaceService {
               scope,
               requestId: input.requestId,
               inputHash,
-              state: 'completed',
+              state: "completed",
               resourceId: createdProject.id,
               responsePayload: payload as unknown as Record<string, unknown>,
               updatedAt: now,
             }),
           )
           .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+            target: [
+              idempotencyReceipts.workspaceId,
+              idempotencyReceipts.scope,
+              idempotencyReceipts.requestId,
+            ],
             set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
+              state: "completed",
               resourceId: createdProject.id,
               responsePayload: payload as unknown as Record<string, unknown>,
               updatedAt: now,
@@ -743,7 +788,11 @@ export class WorkspaceService {
   }
 
   /** Set a non-trashed project as active in the workspace and session. */
-  async selectProject(ctx: AuthContext, projectId: string, sourceProjectId?: string): Promise<ProjectSummaryDetail> {
+  async selectProject(
+    ctx: AuthContext,
+    projectId: string,
+    sourceProjectId?: string,
+  ): Promise<ProjectSummaryDetail> {
     const updated = await this.db.transaction(async (tx) => {
       const project = await loadProjectOrThrow(tx, ctx.workspaceId, projectId, {
         allowTrashed: false,
@@ -751,7 +800,10 @@ export class WorkspaceService {
         auth: ctx,
       });
       if (sourceProjectId !== undefined && sourceProjectId !== project.id) {
-        await loadProjectOrThrow(tx, ctx.workspaceId, sourceProjectId, { auth: ctx, allowTrashed: true });
+        await loadProjectOrThrow(tx, ctx.workspaceId, sourceProjectId, {
+          auth: ctx,
+          allowTrashed: true,
+        });
       }
       const now = new Date();
       const [row] = await tx
@@ -762,12 +814,24 @@ export class WorkspaceService {
 
       await tx
         .update(sessions)
-        .set(asUpdate(sessions, { activeArtifactId: project.artifactId, openedAt: now, updatedAt: now }))
+        .set(
+          asUpdate(sessions, {
+            activeArtifactId: project.artifactId,
+            openedAt: now,
+            updatedAt: now,
+          }),
+        )
         .where(and(eq(sessions.id, project.sessionId), eq(sessions.workspaceId, ctx.workspaceId)));
 
       await tx
         .update(workspaces)
-        .set(asUpdate(workspaces, { activeProjectId: project.id, activeSessionId: project.sessionId, updatedAt: now }))
+        .set(
+          asUpdate(workspaces, {
+            activeProjectId: project.id,
+            activeSessionId: project.sessionId,
+            updatedAt: now,
+          }),
+        )
         .where(eq(workspaces.id, ctx.workspaceId));
 
       return row;
@@ -782,9 +846,13 @@ export class WorkspaceService {
     input: { title: string; expectedTitle?: string; requestId?: string },
   ): Promise<ProjectMutationResult> {
     const nextTitle = safeTitle(input.title);
-    const scope = 'project:rename';
+    const scope = "project:rename";
     const inputHash = input.requestId
-      ? canonicalInputHash({ projectId, title: nextTitle, expectedTitle: input.expectedTitle ?? null })
+      ? canonicalInputHash({
+          projectId,
+          title: nextTitle,
+          expectedTitle: input.expectedTitle ?? null,
+        })
       : null;
 
     const result: ProjectMutationResult = await this.db.transaction(async (tx) => {
@@ -799,17 +867,20 @@ export class WorkspaceService {
               eq(idempotencyReceipts.requestId, input.requestId),
             ),
           )
-          .for('update');
+          .for("update");
         const receipt = receipts[0];
         if (receipt) {
           if (receipt.inputHash.trim() !== inputHash) {
-            throw new CloudError('REQUEST_ID_CONFLICT', 'requestId conflict on renameProject.', {
+            throw new CloudError("REQUEST_ID_CONFLICT", "requestId conflict on renameProject.", {
               status: 409,
               applied: false,
             });
           }
-          if (receipt.state === 'completed' && receipt.responsePayload) {
-            return { ...(receipt.responsePayload as unknown as ProjectMutationResult), replayed: true };
+          if (receipt.state === "completed" && receipt.responsePayload) {
+            return {
+              ...(receipt.responsePayload as unknown as ProjectMutationResult),
+              replayed: true,
+            };
           }
         }
       }
@@ -822,7 +893,7 @@ export class WorkspaceService {
 
       if (input.expectedTitle !== undefined && project.title !== input.expectedTitle) {
         throw new CloudError(
-          'VERSION_CONFLICT',
+          "VERSION_CONFLICT",
           `Project title changed from "${input.expectedTitle}" to "${project.title}".`,
           { status: 409, applied: false, details: { currentTitle: project.title } },
         );
@@ -838,12 +909,16 @@ export class WorkspaceService {
       const siblings = await tx
         .select({ id: projects.id })
         .from(projects)
-        .where(and(eq(projects.workspaceId, ctx.workspaceId), eq(projects.sessionId, project.sessionId)));
+        .where(
+          and(eq(projects.workspaceId, ctx.workspaceId), eq(projects.sessionId, project.sessionId)),
+        );
       if (siblings.length <= 1) {
         await tx
           .update(sessions)
           .set(asUpdate(sessions, { title: nextTitle, updatedAt: now }))
-          .where(and(eq(sessions.id, project.sessionId), eq(sessions.workspaceId, ctx.workspaceId)));
+          .where(
+            and(eq(sessions.id, project.sessionId), eq(sessions.workspaceId, ctx.workspaceId)),
+          );
       }
 
       const [ws] = await tx
@@ -866,16 +941,20 @@ export class WorkspaceService {
               scope,
               requestId: input.requestId,
               inputHash,
-              state: 'completed',
+              state: "completed",
               resourceId: project.id,
               responsePayload: mutation as unknown as Record<string, unknown>,
               updatedAt: now,
             }),
           )
           .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+            target: [
+              idempotencyReceipts.workspaceId,
+              idempotencyReceipts.scope,
+              idempotencyReceipts.requestId,
+            ],
             set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
+              state: "completed",
               resourceId: project.id,
               responsePayload: mutation as unknown as Record<string, unknown>,
               updatedAt: now,
@@ -895,8 +974,8 @@ export class WorkspaceService {
     projectId: string,
     input: { requestId?: string; allowLastActive?: boolean } = {},
   ): Promise<ProjectMutationResult> {
-    const scope = 'project:trash';
-    const inputHash = input.requestId ? canonicalInputHash({ projectId, action: 'trash' }) : null;
+    const scope = "project:trash";
+    const inputHash = input.requestId ? canonicalInputHash({ projectId, action: "trash" }) : null;
 
     const result: ProjectMutationResult = await this.db.transaction(async (tx) => {
       if (input.requestId && inputHash) {
@@ -910,17 +989,20 @@ export class WorkspaceService {
               eq(idempotencyReceipts.requestId, input.requestId),
             ),
           )
-          .for('update');
+          .for("update");
         const receipt = receipts[0];
         if (receipt) {
           if (receipt.inputHash.trim() !== inputHash) {
-            throw new CloudError('REQUEST_ID_CONFLICT', 'requestId conflict on trashProject.', {
+            throw new CloudError("REQUEST_ID_CONFLICT", "requestId conflict on trashProject.", {
               status: 409,
               applied: false,
             });
           }
-          if (receipt.state === 'completed' && receipt.responsePayload) {
-            return { ...(receipt.responsePayload as unknown as ProjectMutationResult), replayed: true };
+          if (receipt.state === "completed" && receipt.responsePayload) {
+            return {
+              ...(receipt.responsePayload as unknown as ProjectMutationResult),
+              replayed: true,
+            };
           }
         }
       }
@@ -939,10 +1021,10 @@ export class WorkspaceService {
 
       const others = activeProjects.filter((p) => p.id !== project.id);
       if (!project.trashed && others.length === 0 && !input.allowLastActive) {
-        throw new CloudError('INVALID_ARGUMENT', 'Cannot move the last active project to trash.', {
+        throw new CloudError("INVALID_ARGUMENT", "Cannot move the last active project to trash.", {
           status: 400,
           applied: false,
-          details: { code: 'LAST_ACTIVE_PROJECT' },
+          details: { code: "LAST_ACTIVE_PROJECT" },
         });
       }
 
@@ -960,9 +1042,9 @@ export class WorkspaceService {
         .from(workspaces)
         .where(eq(workspaces.id, ctx.workspaceId));
 
-      let activeProjectId = ws?.activeProjectId ?? '';
+      let activeProjectId = ws?.activeProjectId ?? "";
       if (activeProjectId === project.id || !activeProjectId) {
-        activeProjectId = nextActive?.id ?? '';
+        activeProjectId = nextActive?.id ?? "";
         await tx
           .update(workspaces)
           .set(
@@ -991,16 +1073,20 @@ export class WorkspaceService {
               scope,
               requestId: input.requestId,
               inputHash,
-              state: 'completed',
+              state: "completed",
               resourceId: project.id,
               responsePayload: mutation as unknown as Record<string, unknown>,
               updatedAt: now,
             }),
           )
           .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+            target: [
+              idempotencyReceipts.workspaceId,
+              idempotencyReceipts.scope,
+              idempotencyReceipts.requestId,
+            ],
             set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
+              state: "completed",
               resourceId: project.id,
               responsePayload: mutation as unknown as Record<string, unknown>,
               updatedAt: now,
@@ -1020,8 +1106,8 @@ export class WorkspaceService {
     projectId: string,
     input: { requestId?: string } = {},
   ): Promise<ProjectMutationResult> {
-    const scope = 'project:restore-trash';
-    const inputHash = input.requestId ? canonicalInputHash({ projectId, action: 'restore' }) : null;
+    const scope = "project:restore-trash";
+    const inputHash = input.requestId ? canonicalInputHash({ projectId, action: "restore" }) : null;
 
     const result: ProjectMutationResult = await this.db.transaction(async (tx) => {
       if (input.requestId && inputHash) {
@@ -1035,17 +1121,20 @@ export class WorkspaceService {
               eq(idempotencyReceipts.requestId, input.requestId),
             ),
           )
-          .for('update');
+          .for("update");
         const receipt = receipts[0];
         if (receipt) {
           if (receipt.inputHash.trim() !== inputHash) {
-            throw new CloudError('REQUEST_ID_CONFLICT', 'requestId conflict on restoreProject.', {
+            throw new CloudError("REQUEST_ID_CONFLICT", "requestId conflict on restoreProject.", {
               status: 409,
               applied: false,
             });
           }
-          if (receipt.state === 'completed' && receipt.responsePayload) {
-            return { ...(receipt.responsePayload as unknown as ProjectMutationResult), replayed: true };
+          if (receipt.state === "completed" && receipt.responsePayload) {
+            return {
+              ...(receipt.responsePayload as unknown as ProjectMutationResult),
+              replayed: true,
+            };
           }
         }
       }
@@ -1086,16 +1175,20 @@ export class WorkspaceService {
               scope,
               requestId: input.requestId,
               inputHash,
-              state: 'completed',
+              state: "completed",
               resourceId: project.id,
               responsePayload: mutation as unknown as Record<string, unknown>,
               updatedAt: now,
             }),
           )
           .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+            target: [
+              idempotencyReceipts.workspaceId,
+              idempotencyReceipts.scope,
+              idempotencyReceipts.requestId,
+            ],
             set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
+              state: "completed",
               resourceId: project.id,
               responsePayload: mutation as unknown as Record<string, unknown>,
               updatedAt: now,
@@ -1121,177 +1214,197 @@ export class WorkspaceService {
     projectId: string,
     input: { requestId?: string } = {},
   ): Promise<ProjectMutationResult & { decrementedBlobRefs: number }> {
-    const scope = 'project:delete';
-    const inputHash = input.requestId ? canonicalInputHash({ projectId, action: 'delete' }) : null;
+    const scope = "project:delete";
+    const inputHash = input.requestId ? canonicalInputHash({ projectId, action: "delete" }) : null;
 
-    const result: ProjectMutationResult & { decrementedBlobRefs: number } = await this.db.transaction(async (tx) => {
-      if (input.requestId && inputHash) {
-        const receipts = await tx
-          .select()
-          .from(idempotencyReceipts)
-          .where(
-            and(
-              eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
-              eq(idempotencyReceipts.scope, scope),
-              eq(idempotencyReceipts.requestId, input.requestId),
-            ),
-          )
-          .for('update');
-        const receipt = receipts[0];
-        if (receipt) {
-          if (receipt.inputHash.trim() !== inputHash) {
-            throw new CloudError('REQUEST_ID_CONFLICT', 'requestId conflict on deleteProjectPermanently.', {
-              status: 409,
-              applied: false,
-            });
-          }
-          if (receipt.state === 'completed' && receipt.responsePayload) {
-            return {
-              ...(receipt.responsePayload as unknown as ProjectMutationResult & { decrementedBlobRefs: number }),
-              replayed: true,
-            };
+    const result: ProjectMutationResult & { decrementedBlobRefs: number } =
+      await this.db.transaction(async (tx) => {
+        if (input.requestId && inputHash) {
+          const receipts = await tx
+            .select()
+            .from(idempotencyReceipts)
+            .where(
+              and(
+                eq(idempotencyReceipts.workspaceId, ctx.workspaceId),
+                eq(idempotencyReceipts.scope, scope),
+                eq(idempotencyReceipts.requestId, input.requestId),
+              ),
+            )
+            .for("update");
+          const receipt = receipts[0];
+          if (receipt) {
+            if (receipt.inputHash.trim() !== inputHash) {
+              throw new CloudError(
+                "REQUEST_ID_CONFLICT",
+                "requestId conflict on deleteProjectPermanently.",
+                {
+                  status: 409,
+                  applied: false,
+                },
+              );
+            }
+            if (receipt.state === "completed" && receipt.responsePayload) {
+              return {
+                ...(receipt.responsePayload as unknown as ProjectMutationResult & {
+                  decrementedBlobRefs: number;
+                }),
+                replayed: true,
+              };
+            }
           }
         }
-      }
 
-      const project = await loadProjectOrThrow(tx, ctx.workspaceId, projectId, {
-        allowTrashed: true,
-        forUpdate: true,
-        auth: ctx,
-      });
+        const project = await loadProjectOrThrow(tx, ctx.workspaceId, projectId, {
+          allowTrashed: true,
+          forUpdate: true,
+          auth: ctx,
+        });
 
-      if (!project.trashed) {
-        throw new CloudError(
-          'INVALID_ARGUMENT',
-          'Project must be moved to trash before permanent deletion.',
-          { status: 400, applied: false, details: { code: 'PROJECT_NOT_TRASHED' } },
+        if (!project.trashed) {
+          throw new CloudError(
+            "INVALID_ARGUMENT",
+            "Project must be moved to trash before permanent deletion.",
+            { status: 400, applied: false, details: { code: "PROJECT_NOT_TRASHED" } },
+          );
+        }
+
+        // Aggregate every workspace-scoped blob reference across live files and every historical version snapshot.
+        const liveRefs = await tx
+          .select({ sha256: projectFiles.sha256 })
+          .from(projectFiles)
+          .where(
+            and(
+              eq(projectFiles.workspaceId, ctx.workspaceId),
+              eq(projectFiles.projectId, project.id),
+              eq(projectFiles.blobScope, "workspace"),
+            ),
+          );
+
+        const versionRefs = await tx
+          .select({ sha256: projectVersionFiles.sha256 })
+          .from(projectVersionFiles)
+          .where(
+            and(
+              eq(projectVersionFiles.workspaceId, ctx.workspaceId),
+              eq(projectVersionFiles.projectId, project.id),
+              eq(projectVersionFiles.blobScope, "workspace"),
+            ),
+          );
+
+        const countsBySha = new Map<string, number>();
+        for (const row of liveRefs) {
+          const sha = row.sha256.trim();
+          countsBySha.set(sha, (countsBySha.get(sha) ?? 0) + 1);
+        }
+        for (const row of versionRefs) {
+          const sha = row.sha256.trim();
+          countsBySha.set(sha, (countsBySha.get(sha) ?? 0) + 1);
+        }
+
+        const negativeDeltas: BlobRefDelta[] = [...countsBySha.entries()].map(
+          ([sha256, count]) => ({
+            sha256,
+            delta: -count,
+          }),
         );
-      }
+        const totalDecremented = [...countsBySha.values()].reduce((sum, n) => sum + n, 0);
 
-      // Aggregate every workspace-scoped blob reference across live files and every historical version snapshot.
-      const liveRefs = await tx
-        .select({ sha256: projectFiles.sha256 })
-        .from(projectFiles)
-        .where(
-          and(
-            eq(projectFiles.workspaceId, ctx.workspaceId),
-            eq(projectFiles.projectId, project.id),
-            eq(projectFiles.blobScope, 'workspace'),
-          ),
-        );
-
-      const versionRefs = await tx
-        .select({ sha256: projectVersionFiles.sha256 })
-        .from(projectVersionFiles)
-        .where(
-          and(
-            eq(projectVersionFiles.workspaceId, ctx.workspaceId),
-            eq(projectVersionFiles.projectId, project.id),
-            eq(projectVersionFiles.blobScope, 'workspace'),
-          ),
-        );
-
-      const countsBySha = new Map<string, number>();
-      for (const row of liveRefs) {
-        const sha = row.sha256.trim();
-        countsBySha.set(sha, (countsBySha.get(sha) ?? 0) + 1);
-      }
-      for (const row of versionRefs) {
-        const sha = row.sha256.trim();
-        countsBySha.set(sha, (countsBySha.get(sha) ?? 0) + 1);
-      }
-
-      const negativeDeltas: BlobRefDelta[] = [...countsBySha.entries()].map(([sha256, count]) => ({
-        sha256,
-        delta: -count,
-      }));
-      const totalDecremented = [...countsBySha.values()].reduce((sum, n) => sum + n, 0);
-
-      // Delete project row (cascades project_files, project_versions, project_version_files, history, work_rounds).
-      await tx
-        .delete(projects)
-        .where(and(eq(projects.id, project.id), eq(projects.workspaceId, ctx.workspaceId)));
-
-      // Decrement workspace_blobs refcounts in deterministic sorted sha256 order.
-      if (negativeDeltas.length > 0) {
-        await applyWorkspaceBlobRefDeltas(tx, ctx.workspaceId, negativeDeltas);
-      }
-
-      // Prune orphaned session if it has no remaining projects.
-      const remainingInSession = await tx
-        .select({ id: projects.id })
-        .from(projects)
-        .where(and(eq(projects.workspaceId, ctx.workspaceId), eq(projects.sessionId, project.sessionId)))
-        .limit(1);
-      if (remainingInSession.length === 0) {
+        // Delete project row (cascades project_files, project_versions, project_version_files, history, work_rounds).
         await tx
-          .delete(sessions)
-          .where(and(eq(sessions.id, project.sessionId), eq(sessions.workspaceId, ctx.workspaceId)));
-      }
+          .delete(projects)
+          .where(and(eq(projects.id, project.id), eq(projects.workspaceId, ctx.workspaceId)));
 
-      const remainingActive = await tx
-        .select({ id: projects.id, sessionId: projects.sessionId })
-        .from(projects)
-        .where(and(eq(projects.workspaceId, ctx.workspaceId), eq(projects.trashed, false)))
-        .orderBy(desc(projects.openedAt))
-        .limit(1);
+        // Decrement workspace_blobs refcounts in deterministic sorted sha256 order.
+        if (negativeDeltas.length > 0) {
+          await applyWorkspaceBlobRefDeltas(tx, ctx.workspaceId, negativeDeltas);
+        }
 
-      const [ws] = await tx
-        .select({ activeProjectId: workspaces.activeProjectId })
-        .from(workspaces)
-        .where(eq(workspaces.id, ctx.workspaceId));
-
-      let activeProjectId = ws?.activeProjectId ?? '';
-      if (!activeProjectId || activeProjectId === project.id) {
-        activeProjectId = remainingActive[0]?.id ?? '';
-        await tx
-          .update(workspaces)
-          .set(
-            asUpdate(workspaces, {
-              activeProjectId: remainingActive[0]?.id ?? null,
-              activeSessionId: remainingActive[0]?.sessionId ?? null,
-              updatedAt: new Date(),
-            }),
+        // Prune orphaned session if it has no remaining projects.
+        const remainingInSession = await tx
+          .select({ id: projects.id })
+          .from(projects)
+          .where(
+            and(
+              eq(projects.workspaceId, ctx.workspaceId),
+              eq(projects.sessionId, project.sessionId),
+            ),
           )
+          .limit(1);
+        if (remainingInSession.length === 0) {
+          await tx
+            .delete(sessions)
+            .where(
+              and(eq(sessions.id, project.sessionId), eq(sessions.workspaceId, ctx.workspaceId)),
+            );
+        }
+
+        const remainingActive = await tx
+          .select({ id: projects.id, sessionId: projects.sessionId })
+          .from(projects)
+          .where(and(eq(projects.workspaceId, ctx.workspaceId), eq(projects.trashed, false)))
+          .orderBy(desc(projects.openedAt))
+          .limit(1);
+
+        const [ws] = await tx
+          .select({ activeProjectId: workspaces.activeProjectId })
+          .from(workspaces)
           .where(eq(workspaces.id, ctx.workspaceId));
-      }
 
-      const mutation = {
-        projectId: project.id,
-        title: project.title,
-        deleted: true,
-        activeProjectId,
-        decrementedBlobRefs: totalDecremented,
-      };
+        let activeProjectId = ws?.activeProjectId ?? "";
+        if (!activeProjectId || activeProjectId === project.id) {
+          activeProjectId = remainingActive[0]?.id ?? "";
+          await tx
+            .update(workspaces)
+            .set(
+              asUpdate(workspaces, {
+                activeProjectId: remainingActive[0]?.id ?? null,
+                activeSessionId: remainingActive[0]?.sessionId ?? null,
+                updatedAt: new Date(),
+              }),
+            )
+            .where(eq(workspaces.id, ctx.workspaceId));
+        }
 
-      if (input.requestId && inputHash) {
-        await tx
-          .insert(idempotencyReceipts)
-          .values(
-            asInsert(idempotencyReceipts, {
-              workspaceId: ctx.workspaceId,
-              scope,
-              requestId: input.requestId,
-              inputHash,
-              state: 'completed',
-              resourceId: null,
-              responsePayload: mutation as unknown as Record<string, unknown>,
-              updatedAt: new Date(),
-            }),
-          )
-          .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
-            set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
-              resourceId: null,
-              responsePayload: mutation as unknown as Record<string, unknown>,
-              updatedAt: new Date(),
-            }),
-          });
-      }
+        const mutation = {
+          projectId: project.id,
+          title: project.title,
+          deleted: true,
+          activeProjectId,
+          decrementedBlobRefs: totalDecremented,
+        };
 
-      return mutation;
-    });
+        if (input.requestId && inputHash) {
+          await tx
+            .insert(idempotencyReceipts)
+            .values(
+              asInsert(idempotencyReceipts, {
+                workspaceId: ctx.workspaceId,
+                scope,
+                requestId: input.requestId,
+                inputHash,
+                state: "completed",
+                resourceId: null,
+                responsePayload: mutation as unknown as Record<string, unknown>,
+                updatedAt: new Date(),
+              }),
+            )
+            .onConflictDoUpdate({
+              target: [
+                idempotencyReceipts.workspaceId,
+                idempotencyReceipts.scope,
+                idempotencyReceipts.requestId,
+              ],
+              set: asUpdate(idempotencyReceipts, {
+                state: "completed",
+                resourceId: null,
+                responsePayload: mutation as unknown as Record<string, unknown>,
+                updatedAt: new Date(),
+              }),
+            });
+        }
+
+        return mutation;
+      });
     if (!result.replayed) {
       this.onCatalogChange?.(ctx.workspaceId);
     }
@@ -1300,7 +1413,7 @@ export class WorkspaceService {
     await this.storage
       .deletePrefix(projectCompThumbsPrefix(ctx.workspaceId, result.projectId))
       .catch((err) => {
-        console.warn('[workspace-service] Failed to clean project composition filmstrips in S3', {
+        console.warn("[workspace-service] Failed to clean project composition filmstrips in S3", {
           workspaceId: ctx.workspaceId,
           projectId: result.projectId,
           error: err instanceof Error ? err.message : String(err),
@@ -1315,7 +1428,10 @@ export class WorkspaceService {
     projectId: string,
     payload: Record<string, unknown>,
   ): Promise<{ ok: true; projectId: string; previewDisplay: Record<string, unknown> }> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: false, auth: ctx });
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: false,
+      auth: ctx,
+    });
     const merged = {
       ...(project.previewDisplay ?? {}),
       ...payload,
@@ -1361,34 +1477,34 @@ export class WorkspaceService {
   async manageProject(
     ctx: AuthContext,
     input: {
-      action: 'rename' | 'trash' | 'restore' | 'delete' | 'reveal' | 'comments';
+      action: "rename" | "trash" | "restore" | "delete" | "reveal" | "comments";
       projectId: string;
       title?: string;
       expectedTitle?: string;
       requestId?: string;
     },
   ): Promise<ProjectMutationResult> {
-    if (input.action === 'reveal') {
+    if (input.action === "reveal") {
       throw new CloudError(
-        'INVALID_ARGUMENT',
-        'REVEAL_UNAVAILABLE: Local folder reveal is unavailable in cloud container mode.',
-        { status: 400, applied: false, details: { code: 'REVEAL_UNAVAILABLE' } },
+        "INVALID_ARGUMENT",
+        "REVEAL_UNAVAILABLE: Local folder reveal is unavailable in cloud container mode.",
+        { status: 400, applied: false, details: { code: "REVEAL_UNAVAILABLE" } },
       );
     }
-    if (input.action === 'comments') {
-      throw featureDeferredP2('project_comments');
+    if (input.action === "comments") {
+      throw featureDeferredP2("project_comments");
     }
-    if (input.action === 'rename') {
+    if (input.action === "rename") {
       return this.renameProject(ctx, input.projectId, {
-        title: input.title ?? '',
+        title: input.title ?? "",
         expectedTitle: input.expectedTitle,
         requestId: input.requestId,
       });
     }
-    if (input.action === 'trash') {
+    if (input.action === "trash") {
       return this.trashProject(ctx, input.projectId, { requestId: input.requestId });
     }
-    if (input.action === 'restore') {
+    if (input.action === "restore") {
       return this.restoreProject(ctx, input.projectId, { requestId: input.requestId });
     }
     return this.deleteProjectPermanently(ctx, input.projectId, { requestId: input.requestId });
@@ -1404,15 +1520,15 @@ export class WorkspaceService {
   }
 
   async getSession(ctx: AuthContext, sessionId: string): Promise<SessionDetail> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(sessionId, 'sessionId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(sessionId, "sessionId");
 
     const [sess] = await this.db
       .select()
       .from(sessions)
       .where(and(eq(sessions.workspaceId, ctx.workspaceId), eq(sessions.id, sessionId)));
     if (!sess) {
-      throw new CloudError('SESSION_NOT_FOUND', `Session ${sessionId} was not found.`, {
+      throw new CloudError("SESSION_NOT_FOUND", `Session ${sessionId} was not found.`, {
         status: 404,
         applied: false,
       });
@@ -1426,17 +1542,21 @@ export class WorkspaceService {
     const agentFilter = await agentProjectFilter(this.db, ctx);
     const projRows = agentFilter ? sessionProjectRows.filter(agentFilter) : sessionProjectRows;
     // The conversation belongs to its projects: agents need a grant on at least one of them.
-    if (agentFilter && sessionProjectRows.length > 0 && projRows.length === 0) throw sessionNotFound(sessionId);
+    if (agentFilter && sessionProjectRows.length > 0 && projRows.length === 0)
+      throw sessionNotFound(sessionId);
 
     const msgRows = await this.db
       .select()
       .from(sessionMessages)
-      .where(and(eq(sessionMessages.workspaceId, ctx.workspaceId), eq(sessionMessages.sessionId, sess.id)))
+      .where(
+        and(
+          eq(sessionMessages.workspaceId, ctx.workspaceId),
+          eq(sessionMessages.sessionId, sess.id),
+        ),
+      )
       .orderBy(asc(sessionMessages.createdAt));
 
-    const activeArtifacts = projRows
-      .filter((p) => !p.trashed)
-      .map(projectArtifact);
+    const activeArtifacts = projRows.filter((p) => !p.trashed).map(projectArtifact);
     const activeArtifactId =
       agentFilter && !activeArtifacts.some((a) => a.id === sess.activeArtifactId)
         ? activeArtifacts[0]?.id
@@ -1445,7 +1565,7 @@ export class WorkspaceService {
     return {
       id: sess.id,
       title: sess.title,
-      mode: 'motion',
+      mode: "motion",
       artifacts: activeArtifacts,
       ...(activeArtifactId ? { activeArtifactId } : {}),
       createdAt: sess.createdAt.getTime(),
@@ -1457,19 +1577,30 @@ export class WorkspaceService {
 
   async createSession(
     ctx: AuthContext,
-    input: { id?: string; title?: string; mode?: string; templateId?: string | null; prompt?: string; instruction?: string } = {},
+    input: {
+      id?: string;
+      title?: string;
+      mode?: string;
+      templateId?: string | null;
+      prompt?: string;
+      instruction?: string;
+    } = {},
   ): Promise<SessionDetail> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
     try {
-      creationMode(input.mode ?? 'motion');
+      creationMode(input.mode ?? "motion");
     } catch (error) {
-      throw new CloudError('INVALID_ARGUMENT', error instanceof Error ? error.message : 'Unsupported creation mode.', {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        error instanceof Error ? error.message : "Unsupported creation mode.",
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
-    const requestedId = typeof input.id === 'string' && isUuid(input.id) ? input.id : undefined;
+    const requestedId = typeof input.id === "string" && isUuid(input.id) ? input.id : undefined;
     const promptText = input.prompt ?? input.instruction;
     const title = safeTitle(input.title, DEFAULT_SESSION_TITLE);
     const now = new Date();
@@ -1492,7 +1623,7 @@ export class WorkspaceService {
             ...(requestedId ? { id: requestedId } : {}),
             workspaceId: ctx.workspaceId,
             title,
-            mode: 'motion',
+            mode: "motion",
             templateId: input.templateId ?? null,
             createdAt: now,
             openedAt: now,
@@ -1508,7 +1639,7 @@ export class WorkspaceService {
             id: randomUUID(),
             workspaceId: ctx.workspaceId,
             sessionId: sess.id,
-            role: 'user',
+            role: "user",
             content,
             createdAt: now,
           }),
@@ -1528,8 +1659,8 @@ export class WorkspaceService {
   }
 
   async renameSession(ctx: AuthContext, sessionId: string, title: string): Promise<SessionDetail> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(sessionId, 'sessionId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(sessionId, "sessionId");
     await assertAgentSessionAccess(this.db, ctx, sessionId);
     const clean = safeTitle(title);
 
@@ -1540,7 +1671,7 @@ export class WorkspaceService {
       .returning({ id: sessions.id });
 
     if (!rows[0]) {
-      throw new CloudError('SESSION_NOT_FOUND', `Session ${sessionId} was not found.`, {
+      throw new CloudError("SESSION_NOT_FOUND", `Session ${sessionId} was not found.`, {
         status: 404,
         applied: false,
       });
@@ -1549,29 +1680,47 @@ export class WorkspaceService {
     return this.getSession(ctx, sessionId);
   }
 
-  async openSession(ctx: AuthContext, sessionId: string, projectId?: string): Promise<SessionDetail> {
+  async openSession(
+    ctx: AuthContext,
+    sessionId: string,
+    projectId?: string,
+  ): Promise<SessionDetail> {
     await this.activateSession(ctx, sessionId, projectId);
     return this.getSession(ctx, sessionId);
   }
 
-  async openSessionForEditor(ctx: AuthContext, sessionId: string, projectId?: string, sourceProjectId?: string) {
+  async openSessionForEditor(
+    ctx: AuthContext,
+    sessionId: string,
+    projectId?: string,
+    sourceProjectId?: string,
+  ) {
     const selected = await this.activateSession(ctx, sessionId, projectId, { sourceProjectId });
-    return { projectId: selected?.id ?? '', sessionId, artifact: selected ? projectArtifact(selected) : null };
+    return {
+      projectId: selected?.id ?? "",
+      sessionId,
+      artifact: selected ? projectArtifact(selected) : null,
+    };
   }
 
-  private async activateSession(ctx: AuthContext, sessionId: string, projectId?: string, editor?: { sourceProjectId?: string }) {
-    if (editor && projectId !== undefined) assertValidUuid(projectId, 'projectId');
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(sessionId, 'sessionId');
+  private async activateSession(
+    ctx: AuthContext,
+    sessionId: string,
+    projectId?: string,
+    editor?: { sourceProjectId?: string },
+  ) {
+    if (editor && projectId !== undefined) assertValidUuid(projectId, "projectId");
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(sessionId, "sessionId");
 
     return this.db.transaction(async (tx) => {
       const [sess] = await tx
         .select()
         .from(sessions)
         .where(and(eq(sessions.workspaceId, ctx.workspaceId), eq(sessions.id, sessionId)))
-        .for('update');
+        .for("update");
       if (!sess) {
-        throw new CloudError('SESSION_NOT_FOUND', `Session ${sessionId} was not found.`, {
+        throw new CloudError("SESSION_NOT_FOUND", `Session ${sessionId} was not found.`, {
           status: 404,
           applied: false,
         });
@@ -1602,11 +1751,17 @@ export class WorkspaceService {
       if (!editor && agentFilter && activeProj) await assertAgentProjectAccess(tx, ctx, activeProj);
       if (editor) {
         if (projectId !== undefined && activeProj?.id !== projectId) {
-          throw new CloudError('PROJECT_NOT_FOUND', 'Project is unavailable in this session.', { status: 404, applied: false });
+          throw new CloudError("PROJECT_NOT_FOUND", "Project is unavailable in this session.", {
+            status: 404,
+            applied: false,
+          });
         }
         if (activeProj) await assertAgentProjectAccess(tx, ctx, activeProj);
         if (editor.sourceProjectId !== undefined && editor.sourceProjectId !== activeProj?.id) {
-          await loadProjectOrThrow(tx, ctx.workspaceId, editor.sourceProjectId, { auth: ctx, allowTrashed: true });
+          await loadProjectOrThrow(tx, ctx.workspaceId, editor.sourceProjectId, {
+            auth: ctx,
+            allowTrashed: true,
+          });
         }
       }
       const now = new Date();
@@ -1636,12 +1791,23 @@ export class WorkspaceService {
     });
   }
 
-  async listProjectConversation(ctx: AuthContext, projectId: string): Promise<{ projectId: string; messages: SessionMessage[] }> {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { allowTrashed: true, auth: ctx });
+  async listProjectConversation(
+    ctx: AuthContext,
+    projectId: string,
+  ): Promise<{ projectId: string; messages: SessionMessage[] }> {
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      allowTrashed: true,
+      auth: ctx,
+    });
     const rows = await this.db
       .select()
       .from(sessionMessages)
-      .where(and(eq(sessionMessages.workspaceId, ctx.workspaceId), eq(sessionMessages.sessionId, project.sessionId)))
+      .where(
+        and(
+          eq(sessionMessages.workspaceId, ctx.workspaceId),
+          eq(sessionMessages.sessionId, project.sessionId),
+        ),
+      )
       .orderBy(asc(sessionMessages.createdAt));
     return {
       projectId: project.id,
@@ -1657,18 +1823,18 @@ export class WorkspaceService {
     sessionId: string,
     input: { id?: string; role?: SessionMessageRole; content: string },
   ): Promise<{ message: SessionMessage; messages: SessionMessage[]; replayed: boolean }> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(sessionId, 'sessionId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(sessionId, "sessionId");
     await assertAgentSessionAccess(this.db, ctx, sessionId);
 
-    const role: SessionMessageRole = input.role === 'assistant' ? 'assistant' : 'user';
+    const role: SessionMessageRole = input.role === "assistant" ? "assistant" : "user";
     let cleanContent: string;
     try {
       cleanContent = validateInstruction(input.content);
     } catch (error) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
-        error instanceof Error ? error.message : 'Message content must be 1–8000 characters.',
+        "INVALID_ARGUMENT",
+        error instanceof Error ? error.message : "Message content must be 1–8000 characters.",
         { status: 400, applied: false },
       );
     }
@@ -1680,9 +1846,9 @@ export class WorkspaceService {
         .select({ id: sessions.id })
         .from(sessions)
         .where(and(eq(sessions.workspaceId, ctx.workspaceId), eq(sessions.id, sessionId)))
-        .for('update');
+        .for("update");
       if (!sess) {
-        throw new CloudError('SESSION_NOT_FOUND', `Session ${sessionId} was not found.`, {
+        throw new CloudError("SESSION_NOT_FOUND", `Session ${sessionId} was not found.`, {
           status: 404,
           applied: false,
         });
@@ -1731,23 +1897,26 @@ export class WorkspaceService {
       const allRows = await tx
         .select()
         .from(sessionMessages)
-        .where(and(eq(sessionMessages.workspaceId, ctx.workspaceId), eq(sessionMessages.sessionId, sessionId)))
+        .where(
+          and(
+            eq(sessionMessages.workspaceId, ctx.workspaceId),
+            eq(sessionMessages.sessionId, sessionId),
+          ),
+        )
         .orderBy(asc(sessionMessages.createdAt));
 
       let kept = allRows;
       if (allRows.length > MAX_SESSION_MESSAGES) {
         const overflow = allRows.slice(0, allRows.length - MAX_SESSION_MESSAGES);
-        await tx
-          .delete(sessionMessages)
-          .where(
-            and(
-              eq(sessionMessages.workspaceId, ctx.workspaceId),
-              inArray(
-                sessionMessages.id,
-                overflow.map((m) => m.id),
-              ),
+        await tx.delete(sessionMessages).where(
+          and(
+            eq(sessionMessages.workspaceId, ctx.workspaceId),
+            inArray(
+              sessionMessages.id,
+              overflow.map((m) => m.id),
             ),
-          );
+          ),
+        );
         kept = allRows.slice(allRows.length - MAX_SESSION_MESSAGES);
       }
 

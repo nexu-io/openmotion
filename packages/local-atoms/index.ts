@@ -6,8 +6,8 @@
  * - Web Connect Script loopback host (K9)
  */
 
-import os from 'node:os';
-import type { BuiltinPublisherEntry } from '../../shared/desktop-builtin-rules.ts';
+import os from "node:os";
+import type { BuiltinPublisherEntry } from "../../shared/desktop-builtin-rules.ts";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_VERSIONS,
@@ -21,19 +21,15 @@ import {
   type HostInvokeResult,
   type HostPlatform,
   type HostReleaseChannel,
-} from '../../shared/desktop-contract.ts';
-import type { SignedConfigPayload } from '../../shared/signed-config.ts';
-import { validateHostMethodParams } from '../../shared/desktop-schemas.ts';
-import {
-  ConfigAtom,
-  createConfigAtom,
-  type AtomConfigRestoreParams,
-} from './config.ts';
+} from "../../shared/desktop-contract.ts";
+import type { SignedConfigPayload } from "../../shared/signed-config.ts";
+import { validateHostMethodParams } from "../../shared/desktop-schemas.ts";
+import { ConfigAtom, createConfigAtom, type AtomConfigRestoreParams } from "./config.ts";
 import {
   FeatureConfirmationGate,
   createFeatureConfirmationGate,
   type ConfirmCallback,
-} from './confirmation.ts';
+} from "./confirmation.ts";
 import {
   CredentialAtom,
   createCredentialAtom,
@@ -43,18 +39,14 @@ import {
   type AtomCredentialRevokeParams,
   type CredentialHttpClient,
   type SecretStore,
-} from './credential.ts';
+} from "./credential.ts";
 import {
   DetectAtom,
   createDetectAtom,
   type AtomDetectParams,
   type EngineHttpProbe,
-} from './detect.ts';
-import {
-  ExecAtom,
-  createExecAtom,
-  type CommandRunner,
-} from './exec.ts';
+} from "./detect.ts";
+import { ExecAtom, createExecAtom, type CommandRunner } from "./exec.ts";
 import {
   ComponentInstallRegistry,
   getUnifiedMurmurBinDir,
@@ -62,23 +54,23 @@ import {
   createInstallComponentAtom,
   type ArtifactDownloader,
   type CodeSignatureVerifier,
-} from './install-component.ts';
+} from "./install-component.ts";
 import {
   PathResolver,
   createPathResolver,
   type LoginShellRunner,
   type PathResolverFs,
-} from './path-resolver.ts';
-import { SerialMutationQueue, createSerialMutationQueue } from './serial-queue.ts';
+} from "./path-resolver.ts";
+import { SerialMutationQueue, createSerialMutationQueue } from "./serial-queue.ts";
 
-export * from './path-resolver.ts';
-export * from './serial-queue.ts';
-export * from './confirmation.ts';
-export * from './config.ts';
-export * from './install-component.ts';
-export * from './exec.ts';
-export * from './credential.ts';
-export * from './detect.ts';
+export * from "./path-resolver.ts";
+export * from "./serial-queue.ts";
+export * from "./confirmation.ts";
+export * from "./config.ts";
+export * from "./install-component.ts";
+export * from "./exec.ts";
+export * from "./credential.ts";
+export * from "./detect.ts";
 
 export type LocalAtomCapabilityName =
   | typeof HOST_CAPABILITIES.ATOM_DETECT
@@ -126,7 +118,11 @@ export type LocalAtomsRuntimeDeps = {
 export type LocalAtomsRuntime = {
   capabilities: Record<LocalAtomCapabilityName, LocalAtomCapabilityHandler>;
   descriptors: () => HostCapabilityDescriptor[];
-  invoke: (capability: string, method: string, params?: Record<string, unknown>) => Promise<HostInvokeResult>;
+  invoke: (
+    capability: string,
+    method: string,
+    params?: Record<string, unknown>,
+  ) => Promise<HostInvokeResult>;
   pathResolver: PathResolver;
   mutationQueue: SerialMutationQueue;
   confirmationGate: FeatureConfirmationGate;
@@ -171,7 +167,7 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
     });
 
   const isAllowedPublisherId = deps.publishers
-    ? (publisherId: string) => deps.publishers!.some(entry => entry.id === publisherId)
+    ? (publisherId: string) => deps.publishers!.some((entry) => entry.id === publisherId)
     : undefined;
 
   const configAtom = createConfigAtom({
@@ -258,17 +254,24 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
       descriptor: {
         name: HOST_CAPABILITIES.ATOM_DETECT,
         version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.ATOM_DETECT],
-        status: 'available',
-        methods: ['scan'],
+        status: "available",
+        methods: ["scan"],
         events: [],
       },
       async invoke(method, params) {
-        if (method === 'scan' || method === 'detect') {
-          const checked = validateHostMethodParams<AtomDetectParams>(HOST_CAPABILITIES.ATOM_DETECT, method, params);
+        if (method === "scan" || method === "detect") {
+          const checked = validateHostMethodParams<AtomDetectParams>(
+            HOST_CAPABILITIES.ATOM_DETECT,
+            method,
+            params,
+          );
           if (!checked.ok) return checked;
           return detectAtom.scan(checked.data);
         }
-        return hostErr('UNSUPPORTED', `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_DETECT}`);
+        return hostErr(
+          "UNSUPPORTED",
+          `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_DETECT}`,
+        );
       },
     },
 
@@ -276,17 +279,24 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
       descriptor: {
         name: HOST_CAPABILITIES.ATOM_EXEC,
         version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.ATOM_EXEC],
-        status: 'available',
-        methods: ['run', 'preview'],
+        status: "available",
+        methods: ["run", "preview"],
         events: [],
       },
       async invoke(method, params) {
-        if (method === 'run' || method === 'preview') {
-          const checked = validateHostMethodParams<AtomExecParams>(HOST_CAPABILITIES.ATOM_EXEC, method, params);
+        if (method === "run" || method === "preview") {
+          const checked = validateHostMethodParams<AtomExecParams>(
+            HOST_CAPABILITIES.ATOM_EXEC,
+            method,
+            params,
+          );
           if (!checked.ok) return checked;
-          return method === 'run' ? execAtom.run(checked.data) : execAtom.preview(checked.data);
+          return method === "run" ? execAtom.run(checked.data) : execAtom.preview(checked.data);
         }
-        return hostErr('UNSUPPORTED', `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_EXEC}`);
+        return hostErr(
+          "UNSUPPORTED",
+          `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_EXEC}`,
+        );
       },
     },
 
@@ -294,23 +304,23 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
       descriptor: {
         name: HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
         version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT],
-        status: 'available',
-        methods: ['install', 'preview', 'status', 'uninstall'],
+        status: "available",
+        methods: ["install", "preview", "status", "uninstall"],
         events: [],
       },
       async invoke(method, params) {
-        if (method === 'install' || method === 'preview' || method === 'uninstall') {
+        if (method === "install" || method === "preview" || method === "uninstall") {
           const checked = validateHostMethodParams<AtomInstallComponentParams>(
             HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
             method,
             params,
           );
           if (!checked.ok) return checked;
-          if (method === 'install') return installComponentAtom.install(checked.data);
-          if (method === 'preview') return installComponentAtom.preview(checked.data);
+          if (method === "install") return installComponentAtom.install(checked.data);
+          if (method === "preview") return installComponentAtom.preview(checked.data);
           return installComponentAtom.uninstall(checked.data);
         }
-        if (method === 'status') {
+        if (method === "status") {
           const checked = validateHostMethodParams<{ componentId: string }>(
             HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
             method,
@@ -319,7 +329,10 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return installComponentAtom.status(checked.data);
         }
-        return hostErr('UNSUPPORTED', `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT}`);
+        return hostErr(
+          "UNSUPPORTED",
+          `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT}`,
+        );
       },
     },
 
@@ -327,12 +340,12 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
       descriptor: {
         name: HOST_CAPABILITIES.ATOM_CREDENTIAL,
         version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.ATOM_CREDENTIAL],
-        status: 'available',
-        methods: ['start', 'poll', 'status', 'inject', 'revoke', 'retryPendingRevokes'],
+        status: "available",
+        methods: ["start", "poll", "status", "inject", "revoke", "retryPendingRevokes"],
         events: [],
       },
       async invoke(method, params) {
-        if (method === 'start') {
+        if (method === "start") {
           const checked = validateHostMethodParams<AtomCredentialStartParams>(
             HOST_CAPABILITIES.ATOM_CREDENTIAL,
             method,
@@ -341,7 +354,7 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return credentialAtom.start(checked.data);
         }
-        if (method === 'poll') {
+        if (method === "poll") {
           const checked = validateHostMethodParams<AtomCredentialPollParams>(
             HOST_CAPABILITIES.ATOM_CREDENTIAL,
             method,
@@ -350,16 +363,15 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return credentialAtom.poll(checked.data);
         }
-        if (method === 'status') {
-          const checked = validateHostMethodParams<{ credentialId: string; installationId?: string }>(
-            HOST_CAPABILITIES.ATOM_CREDENTIAL,
-            method,
-            params,
-          );
+        if (method === "status") {
+          const checked = validateHostMethodParams<{
+            credentialId: string;
+            installationId?: string;
+          }>(HOST_CAPABILITIES.ATOM_CREDENTIAL, method, params);
           if (!checked.ok) return checked;
           return credentialAtom.status(checked.data);
         }
-        if (method === 'inject') {
+        if (method === "inject") {
           const checked = validateHostMethodParams<AtomCredentialInjectParams>(
             HOST_CAPABILITIES.ATOM_CREDENTIAL,
             method,
@@ -368,7 +380,7 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return credentialAtom.inject(checked.data);
         }
-        if (method === 'revoke') {
+        if (method === "revoke") {
           const checked = validateHostMethodParams<AtomCredentialRevokeParams>(
             HOST_CAPABILITIES.ATOM_CREDENTIAL,
             method,
@@ -377,7 +389,7 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return credentialAtom.revoke(checked.data);
         }
-        if (method === 'retryPendingRevokes') {
+        if (method === "retryPendingRevokes") {
           const checked = validateHostMethodParams<AtomCredentialRetryPendingRevokesParams>(
             HOST_CAPABILITIES.ATOM_CREDENTIAL,
             method,
@@ -386,7 +398,10 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return credentialAtom.retryPendingRevokes(checked.data);
         }
-        return hostErr('UNSUPPORTED', `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_CREDENTIAL}`);
+        return hostErr(
+          "UNSUPPORTED",
+          `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_CREDENTIAL}`,
+        );
       },
     },
 
@@ -394,26 +409,32 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
       descriptor: {
         name: HOST_CAPABILITIES.ATOM_CONFIG,
         version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.ATOM_CONFIG],
-        status: 'available',
-        methods: ['read', 'write', 'previewWrite', 'restoreBackup'],
+        status: "available",
+        methods: ["read", "write", "previewWrite", "restoreBackup"],
         events: [],
       },
       async invoke(method, params) {
-        if (method === 'read') {
-          const checked = validateHostMethodParams<AtomConfigReadParams>(HOST_CAPABILITIES.ATOM_CONFIG, method, params);
+        if (method === "read") {
+          const checked = validateHostMethodParams<AtomConfigReadParams>(
+            HOST_CAPABILITIES.ATOM_CONFIG,
+            method,
+            params,
+          );
           if (!checked.ok) return checked;
           return configAtom.read(checked.data);
         }
-        if (method === 'write' || method === 'previewWrite') {
+        if (method === "write" || method === "previewWrite") {
           const checked = validateHostMethodParams<AtomConfigWriteParams>(
             HOST_CAPABILITIES.ATOM_CONFIG,
             method,
             params,
           );
           if (!checked.ok) return checked;
-          return method === 'write' ? configAtom.write(checked.data) : configAtom.previewWrite(checked.data);
+          return method === "write"
+            ? configAtom.write(checked.data)
+            : configAtom.previewWrite(checked.data);
         }
-        if (method === 'restoreBackup') {
+        if (method === "restoreBackup") {
           const checked = validateHostMethodParams<AtomConfigRestoreParams>(
             HOST_CAPABILITIES.ATOM_CONFIG,
             method,
@@ -422,18 +443,21 @@ export function createLocalAtomsRuntime(deps: LocalAtomsRuntimeDeps): LocalAtoms
           if (!checked.ok) return checked;
           return configAtom.restoreBackup(checked.data);
         }
-        return hostErr('UNSUPPORTED', `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_CONFIG}`);
+        return hostErr(
+          "UNSUPPORTED",
+          `Unknown method "${method}" for ${HOST_CAPABILITIES.ATOM_CONFIG}`,
+        );
       },
     },
   };
 
   return {
     capabilities,
-    descriptors: () => Object.values(capabilities).map(entry => entry.descriptor),
+    descriptors: () => Object.values(capabilities).map((entry) => entry.descriptor),
     async invoke(capability, method, params) {
       const handler = capabilities[capability as LocalAtomCapabilityName];
       if (!handler) {
-        return hostErr('UNSUPPORTED', `Unknown local atom capability: "${capability}"`);
+        return hostErr("UNSUPPORTED", `Unknown local atom capability: "${capability}"`);
       }
       return handler.invoke(method, params);
     },

@@ -4,12 +4,12 @@ import {
   rankSearchResults,
   scoreSearchDocument,
   type SearchDocumentInput,
-} from '../../../../shared/fuzzy-search';
-import { compareGameCatalogOrder, type GameCard } from '../../../../shared/game-contract';
-import type { Translate } from '../../i18n/messages';
-import { genreLabels, isTopEarningGame, TOP_EARNING_TAG } from './gameCatalog';
+} from "../../../../shared/fuzzy-search";
+import { compareGameCatalogOrder, type GameCard } from "../../../../shared/game-contract";
+import type { Translate } from "../../i18n/messages";
+import { genreLabels, isTopEarningGame, TOP_EARNING_TAG } from "./gameCatalog";
 
-export type GameSearchFallbackKind = 'none' | 'cross-category' | 'similar' | 'popular';
+export type GameSearchFallbackKind = "none" | "cross-category" | "similar" | "popular";
 
 export interface GameSearchResult<T extends GameCard = GameCard> {
   /** Primary exact/synonym/fuzzy matches inside the current filtered scope. */
@@ -20,20 +20,24 @@ export interface GameSearchResult<T extends GameCard = GameCard> {
 }
 
 const GAME_POPULAR_SEARCH_TOPICS = [
-  'Tower Defense',
-  '3D Racing',
-  'Roguelike',
-  'Match & Merge',
-  'Parkour',
-  'Tycoon',
+  "Tower Defense",
+  "3D Racing",
+  "Roguelike",
+  "Match & Merge",
+  "Parkour",
+  "Tycoon",
 ] as const;
 
 /** Query suggestions use OpenGame's canonical English/Chinese search terms. */
 export function popularGameSearchTopics(t: Translate): readonly string[] {
-  return GAME_POPULAR_SEARCH_TOPICS.map(topic => t(topic));
+  return GAME_POPULAR_SEARCH_TOPICS.map((topic) => t(topic));
 }
 
-export function buildGameSearchDoc(game: GameCard, locale: string, t: Translate): SearchDocumentInput {
+export function buildGameSearchDoc(
+  game: GameCard,
+  locale: string,
+  t: Translate,
+): SearchDocumentInput {
   return {
     id: game.id,
     title: game.i18n?.[locale]?.title ?? game.title,
@@ -50,13 +54,16 @@ export function buildGameSearchDoc(game: GameCard, locale: string, t: Translate)
     aliases: [
       game.title,
       game.description,
-      ...Object.values(game.i18n ?? {}).flatMap(loc => [loc?.title ?? '', loc?.description ?? '']),
+      ...Object.values(game.i18n ?? {}).flatMap((loc) => [
+        loc?.title ?? "",
+        loc?.description ?? "",
+      ]),
     ],
   };
 }
 
 function charBigrams(text: string): Set<string> {
-  const compact = text.replace(/\s+/g, '');
+  const compact = text.replace(/\s+/g, "");
   if (!compact) return new Set();
   if (compact.length === 1) return new Set([compact]);
   const out = new Set<string>();
@@ -73,15 +80,17 @@ function relaxedGameSimilarity(doc: SearchDocumentInput, query: string): number 
   const normalized = normalizeSearchText(query);
   if (!normalized) return 0;
 
-  const haystack = normalizeSearchText([
-    doc.title ?? '',
-    doc.subtitle ?? '',
-    doc.description ?? '',
-    ...(doc.tags ?? []),
-    ...(doc.aliases ?? []),
-  ].join(' '));
+  const haystack = normalizeSearchText(
+    [
+      doc.title ?? "",
+      doc.subtitle ?? "",
+      doc.description ?? "",
+      ...(doc.tags ?? []),
+      ...(doc.aliases ?? []),
+    ].join(" "),
+  );
   if (!haystack) return 0;
-  const compactHay = haystack.replace(/\s+/g, '');
+  const compactHay = haystack.replace(/\s+/g, "");
 
   let score = 0;
   const parsed = parseSearchQuery(query);
@@ -103,7 +112,7 @@ function relaxedGameSimilarity(doc: SearchDocumentInput, query: string): number 
     }
     if (charHits > 0) score += (charHits / cjkChars.length) * 1.4;
 
-    const qBigrams = charBigrams(cjkChars.join(''));
+    const qBigrams = charBigrams(cjkChars.join(""));
     let bigramHits = 0;
     for (const bg of qBigrams) {
       if (compactHay.includes(bg)) bigramHits++;
@@ -115,9 +124,14 @@ function relaxedGameSimilarity(doc: SearchDocumentInput, query: string): number 
   const hayTokens = haystack.match(/[a-z0-9]{3,}/g) ?? [];
   const asciiTokens = normalized.match(/[a-z0-9]{3,}/g) ?? [];
   for (const tok of asciiTokens) {
-    if (hayTokens.some(ht => ht === tok)) {
+    if (hayTokens.some((ht) => ht === tok)) {
       score += 0.9;
-    } else if (tok.length >= 4 && hayTokens.some(ht => ht.startsWith(tok.slice(0, 4)) || (ht.length >= 4 && tok.startsWith(ht)))) {
+    } else if (
+      tok.length >= 4 &&
+      hayTokens.some(
+        (ht) => ht.startsWith(tok.slice(0, 4)) || (ht.length >= 4 && tok.startsWith(ht)),
+      )
+    ) {
       score += 0.45;
     }
   }
@@ -141,7 +155,7 @@ function pickPopularFallbackGames<T extends GameCard>(pool: readonly T[], limit:
     genreCounts.set(game.genre, count + 1);
   }
   if (picked.length < limit) {
-    const used = new Set(picked.map(g => g.id));
+    const used = new Set(picked.map((g) => g.id));
     for (const game of ordered) {
       if (picked.length >= limit) break;
       if (used.has(game.id)) continue;
@@ -166,22 +180,22 @@ export function searchGamesWithFallback<T extends GameCard>(
   const needle = query.trim();
   const limit = options.fallbackLimit ?? 6;
   if (!needle) {
-    return { matches: [...scopedGames], fallbackKind: 'none', fallbackGames: [] };
+    return { matches: [...scopedGames], fallbackKind: "none", fallbackGames: [] };
   }
 
   const toDoc = (game: GameCard) => buildGameSearchDoc(game, options.locale, options.t);
-  const primary = rankSearchResults(scopedGames, needle, toDoc).map(r => r.item);
+  const primary = rankSearchResults(scopedGames, needle, toDoc).map((r) => r.item);
   if (primary.length > 0) {
-    return { matches: primary, fallbackKind: 'none', fallbackGames: [] };
+    return { matches: primary, fallbackKind: "none", fallbackGames: [] };
   }
 
   // Fallback 1: If user searched inside a single category tab, check all published games.
   if (options.isFilteredCategory && allPublishedGames.length > scopedGames.length) {
-    const cross = rankSearchResults(allPublishedGames, needle, toDoc).map(r => r.item);
+    const cross = rankSearchResults(allPublishedGames, needle, toDoc).map((r) => r.item);
     if (cross.length > 0) {
       return {
         matches: [],
-        fallbackKind: 'cross-category',
+        fallbackKind: "cross-category",
         fallbackGames: cross.slice(0, Math.max(limit, 8)),
       };
     }
@@ -191,25 +205,28 @@ export function searchGamesWithFallback<T extends GameCard>(
   const searchPool = allPublishedGames.length > 0 ? allPublishedGames : scopedGames;
   const relaxed = searchPool
     .map((game, index) => ({ game, score: relaxedGameSimilarity(toDoc(game), needle), index }))
-    .filter(entry => entry.score >= 0.45)
-    .sort((a, b) => (b.score - a.score) || (a.index - b.index))
+    .filter((entry) => entry.score >= 0.45)
+    .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, limit)
-    .map(entry => entry.game);
+    .map((entry) => entry.game);
 
   if (relaxed.length > 0) {
-    return { matches: [], fallbackKind: 'similar', fallbackGames: relaxed };
+    return { matches: [], fallbackKind: "similar", fallbackGames: relaxed };
   }
 
   // Fallback 3: Curated diverse popular games so the user never hits a dead blank wall.
   return {
     matches: [],
-    fallbackKind: 'popular',
+    fallbackKind: "popular",
     fallbackGames: pickPopularFallbackGames(searchPool, limit),
   };
 }
 
 export function buildGameSearchCreatePrompt(query: string, t: Translate): string {
   const q = query.trim();
-  if (!q) return '';
-  return t('Create a playable "{query}" game with crisp controls, clear goals, and polished visuals.', { query: q });
+  if (!q) return "";
+  return t(
+    'Create a playable "{query}" game with crisp controls, clear goals, and polished visuals.',
+    { query: q },
+  );
 }

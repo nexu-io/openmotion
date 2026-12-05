@@ -1,24 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
-import { normalizeDesktopHandoffPlanTier } from '../../../shared/desktop-auth-handoff';
-import { isDesktopApp } from '../utils/platformHost';
-import { isOdSilentSignInOptedOut } from './odSilentSignIn';
-import type { CloudAccountSummary } from './AccountSettings';
-import { campaignPricingHref, newCampaignEntryId } from './campaignAttribution';
-import { clearPrivateSwrCache } from './swrCache';
-import { trackMotion } from './tracking';
-import { syncMotionTrackingIdentity } from './trackingIdentity';
+import { useEffect, useRef, useState } from "react";
+import { normalizeDesktopHandoffPlanTier } from "../../../shared/desktop-auth-handoff";
+import { isDesktopApp } from "../utils/platformHost";
+import { isOdSilentSignInOptedOut } from "./odSilentSignIn";
+import type { CloudAccountSummary } from "./AccountSettings";
+import { campaignPricingHref, newCampaignEntryId } from "./campaignAttribution";
+import { clearPrivateSwrCache } from "./swrCache";
+import { trackMotion } from "./tracking";
+import { syncMotionTrackingIdentity } from "./trackingIdentity";
 
-export const GOOGLE_GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client' as const;
+export const GOOGLE_GIS_SCRIPT_URL = "https://accounts.google.com/gsi/client" as const;
 export const GOOGLE_GIS_LOAD_TIMEOUT_MS = 5000;
 export const MOTION_ONETAP_DELAY_MS = 2000;
 export const ONETAP_EXCHANGE_TIMEOUT_MS = 15_000;
-export const ONETAP_SUPPRESSED_ONCE_KEY = 'od_onetap_suppressed_once' as const;
-export const ONETAP_SUPPRESS_QUERY_PARAM = 'od_onetap_suppress' as const;
-export const ONETAP_SYNC_STORAGE_KEY = 'om_onetap_logout_sync' as const;
-export const ONETAP_SYNC_CHANNEL_NAME = 'om_onetap_sync' as const;
-export const ONETAP_ATTRIBUTION_STORAGE_ENTRY = 'om_onetap_attribution_v1' as const;
-export const ONETAP_RETRY_EVENT = 'motion:onetap-retry' as const;
-export const ONETAP_ANCHOR_ID = 'od-onetap-anchor' as const;
+export const ONETAP_SUPPRESSED_ONCE_KEY = "od_onetap_suppressed_once" as const;
+export const ONETAP_SUPPRESS_QUERY_PARAM = "od_onetap_suppress" as const;
+export const ONETAP_SYNC_STORAGE_KEY = "om_onetap_logout_sync" as const;
+export const ONETAP_SYNC_CHANNEL_NAME = "om_onetap_sync" as const;
+export const ONETAP_ATTRIBUTION_STORAGE_ENTRY = "om_onetap_attribution_v1" as const;
+export const ONETAP_RETRY_EVENT = "motion:onetap-retry" as const;
+export const ONETAP_ANCHOR_ID = "od-onetap-anchor" as const;
 export const ONETAP_DESKTOP_MIN_WIDTH = 768;
 export const ONETAP_ANCHOR_TOP_WITH_BANNER_PX = 112;
 export const ONETAP_ANCHOR_TOP_WITHOUT_BANNER_PX = 64;
@@ -26,31 +26,31 @@ export const ONETAP_ANCHOR_TOP_WITHOUT_BANNER_PX = 64;
 const CODE_RE = /^[A-Za-z0-9_.-]{1,128}$/;
 
 const REGISTERED_LOGIN_ERROR_CODES = new Set([
-  'INVALID_ID_TOKEN',
-  'CHALLENGE_INVALID',
-  'ORIGIN_NOT_ALLOWED',
-  'ACCOUNT_BANNED',
-  'ACCOUNT_FROZEN',
-  'EMAIL_DOMAIN_BLOCKED',
-  'LINK_CONFIRM_REQUIRED',
-  'NETWORK_TIMEOUT',
-  'AUTH_UNAVAILABLE',
-  'ONE_TAP_UNAVAILABLE',
-  'UNKNOWN',
+  "INVALID_ID_TOKEN",
+  "CHALLENGE_INVALID",
+  "ORIGIN_NOT_ALLOWED",
+  "ACCOUNT_BANNED",
+  "ACCOUNT_FROZEN",
+  "EMAIL_DOMAIN_BLOCKED",
+  "LINK_CONFIRM_REQUIRED",
+  "NETWORK_TIMEOUT",
+  "AUTH_UNAVAILABLE",
+  "ONE_TAP_UNAVAILABLE",
+  "UNKNOWN",
 ] as const);
 
 export type RegisteredLoginErrorCode =
-  | 'INVALID_ID_TOKEN'
-  | 'CHALLENGE_INVALID'
-  | 'ORIGIN_NOT_ALLOWED'
-  | 'ACCOUNT_BANNED'
-  | 'ACCOUNT_FROZEN'
-  | 'EMAIL_DOMAIN_BLOCKED'
-  | 'LINK_CONFIRM_REQUIRED'
-  | 'NETWORK_TIMEOUT'
-  | 'AUTH_UNAVAILABLE'
-  | 'ONE_TAP_UNAVAILABLE'
-  | 'UNKNOWN';
+  | "INVALID_ID_TOKEN"
+  | "CHALLENGE_INVALID"
+  | "ORIGIN_NOT_ALLOWED"
+  | "ACCOUNT_BANNED"
+  | "ACCOUNT_FROZEN"
+  | "EMAIL_DOMAIN_BLOCKED"
+  | "LINK_CONFIRM_REQUIRED"
+  | "NETWORK_TIMEOUT"
+  | "AUTH_UNAVAILABLE"
+  | "ONE_TAP_UNAVAILABLE"
+  | "UNKNOWN";
 
 export interface GooglePromptMomentNotification {
   isDisplayed?: () => boolean;
@@ -115,19 +115,19 @@ let suppressedAfterLogoutInPage = false;
 const activeCancelHooks = new Set<() => void>();
 
 function sanitizeTelemetryCode(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
+  if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
   return CODE_RE.test(trimmed) ? trimmed : undefined;
 }
 
 function normalizeLoginErrorCode(raw: unknown): RegisteredLoginErrorCode {
-  if (typeof raw === 'string') {
+  if (typeof raw === "string") {
     const trimmed = raw.trim().toUpperCase();
     if (REGISTERED_LOGIN_ERROR_CODES.has(trimmed as RegisteredLoginErrorCode)) {
       return trimmed as RegisteredLoginErrorCode;
     }
   }
-  return 'UNKNOWN';
+  return "UNKNOWN";
 }
 
 function createFetchSignal(parentSignal: AbortSignal, timeoutMs: number): AbortSignal {
@@ -176,16 +176,16 @@ export function suppressOneTapAfterConfirmedLogout(): void {
   cancelLocalOneTapRuntime();
 
   try {
-    window.sessionStorage.setItem(ONETAP_SUPPRESSED_ONCE_KEY, '1');
+    window.sessionStorage.setItem(ONETAP_SUPPRESSED_ONCE_KEY, "1");
   } catch {
     // Ignore storage unavailability (private browsing, etc.).
   }
 
   // Notify sibling tabs on the same origin so queued prompts and late callbacks are discarded there too.
   try {
-    if (typeof BroadcastChannel !== 'undefined') {
+    if (typeof BroadcastChannel !== "undefined") {
       const channel = new BroadcastChannel(ONETAP_SYNC_CHANNEL_NAME);
-      channel.postMessage({ type: 'logout', at: Date.now() });
+      channel.postMessage({ type: "logout", at: Date.now() });
       channel.close();
     }
   } catch {
@@ -204,7 +204,7 @@ export function suppressOneTapAfterConfirmedLogout(): void {
  * without reloading the page or losing local drafts/filters.
  */
 export function retryMotionOneTap(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(ONETAP_RETRY_EVENT));
 }
 
@@ -220,14 +220,14 @@ export function consumeOneTapLogoutSuppression(): boolean {
   }
 
   try {
-    if (window.sessionStorage.getItem(ONETAP_SUPPRESSED_ONCE_KEY) === '1') {
+    if (window.sessionStorage.getItem(ONETAP_SUPPRESSED_ONCE_KEY) === "1") {
       let isManualReload = false;
       try {
         const navEntries =
-          typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
-            ? (performance.getEntriesByType('navigation') as Array<{ type?: string }>)
+          typeof performance !== "undefined" && typeof performance.getEntriesByType === "function"
+            ? (performance.getEntriesByType("navigation") as Array<{ type?: string }>)
             : [];
-        isManualReload = Boolean(navEntries[0] && navEntries[0].type === 'reload');
+        isManualReload = Boolean(navEntries[0] && navEntries[0].type === "reload");
       } catch {
         isManualReload = false;
       }
@@ -243,10 +243,10 @@ export function consumeOneTapLogoutSuppression(): boolean {
 
   try {
     const currentUrl = new URL(window.location.href);
-    if (currentUrl.searchParams.get(ONETAP_SUPPRESS_QUERY_PARAM) === '1') {
+    if (currentUrl.searchParams.get(ONETAP_SUPPRESS_QUERY_PARAM) === "1") {
       currentUrl.searchParams.delete(ONETAP_SUPPRESS_QUERY_PARAM);
       const nextRelative = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
-      window.history.replaceState(window.history.state, '', nextRelative || '/');
+      window.history.replaceState(window.history.state, "", nextRelative || "/");
       suppressed = true;
     }
   } catch {
@@ -257,7 +257,7 @@ export function consumeOneTapLogoutSuppression(): boolean {
 }
 
 export function removeOneTapAnchor(): void {
-  if (typeof document === 'undefined') return;
+  if (typeof document === "undefined") return;
   const existing = document.getElementById(ONETAP_ANCHOR_ID);
   if (existing) {
     existing.remove();
@@ -265,7 +265,7 @@ export function removeOneTapAnchor(): void {
 }
 
 export function syncOneTapAnchorPosition(bfBannerVisible: boolean): HTMLElement | null {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  if (typeof window === "undefined" || typeof document === "undefined") return null;
   if (window.innerWidth < ONETAP_DESKTOP_MIN_WIDTH) {
     removeOneTapAnchor();
     return null;
@@ -273,25 +273,27 @@ export function syncOneTapAnchorPosition(bfBannerVisible: boolean): HTMLElement 
 
   let anchor = document.getElementById(ONETAP_ANCHOR_ID);
   if (!anchor) {
-    anchor = document.createElement('div');
+    anchor = document.createElement("div");
     anchor.id = ONETAP_ANCHOR_ID;
     document.body.appendChild(anchor);
   }
   const topPx = bfBannerVisible
     ? ONETAP_ANCHOR_TOP_WITH_BANNER_PX
     : ONETAP_ANCHOR_TOP_WITHOUT_BANNER_PX;
-  anchor.style.position = 'fixed';
-  anchor.style.right = '16px';
+  anchor.style.position = "fixed";
+  anchor.style.right = "16px";
   anchor.style.top = `${topPx}px`;
-  anchor.style.zIndex = '900';
-  anchor.style.colorScheme = 'normal';
-  anchor.style.background = 'transparent';
+  anchor.style.zIndex = "900";
+  anchor.style.colorScheme = "normal";
+  anchor.style.background = "transparent";
   return anchor;
 }
 
-export function loadGoogleGisScript(timeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS): Promise<GoogleAccountsIdApi> {
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return Promise.reject(new Error('script_load_failed'));
+export function loadGoogleGisScript(
+  timeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS,
+): Promise<GoogleAccountsIdApi> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return Promise.reject(new Error("script_load_failed"));
   }
   const existingApi = window.google?.accounts?.id;
   if (existingApi) {
@@ -306,15 +308,15 @@ export function loadGoogleGisScript(timeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS): Pro
 
     const cleanup = () => {
       window.clearTimeout(timer);
-      scriptEl?.removeEventListener('load', onLoad);
-      scriptEl?.removeEventListener('error', onError);
+      scriptEl?.removeEventListener("load", onLoad);
+      scriptEl?.removeEventListener("error", onError);
     };
 
     const fail = () => {
       if (settled) return;
       settled = true;
       cleanup();
-      reject(new Error('script_load_failed'));
+      reject(new Error("script_load_failed"));
     };
 
     const onLoad = () => {
@@ -336,16 +338,16 @@ export function loadGoogleGisScript(timeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS): Pro
     const timer = window.setTimeout(fail, timeoutMs);
 
     if (!scriptEl) {
-      scriptEl = document.createElement('script');
+      scriptEl = document.createElement("script");
       scriptEl.src = GOOGLE_GIS_SCRIPT_URL;
       scriptEl.async = true;
       scriptEl.defer = true;
-      scriptEl.addEventListener('load', onLoad);
-      scriptEl.addEventListener('error', onError);
+      scriptEl.addEventListener("load", onLoad);
+      scriptEl.addEventListener("error", onError);
       document.head.appendChild(scriptEl);
     } else {
-      scriptEl.addEventListener('load', onLoad);
-      scriptEl.addEventListener('error', onError);
+      scriptEl.addEventListener("load", onLoad);
+      scriptEl.addEventListener("error", onError);
       if (window.google?.accounts?.id) {
         onLoad();
       }
@@ -354,7 +356,7 @@ export function loadGoogleGisScript(timeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS): Pro
 }
 
 function readCleanString(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined;
+  if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
   return trimmed.length > 0 && trimmed.length <= 256 ? trimmed : undefined;
 }
@@ -363,7 +365,7 @@ function parseStoredAttribution(raw: string | null): StoredAttribution {
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     return {
       utmSource: readCleanString(parsed.utmSource ?? parsed.utm_source),
       utmMedium: readCleanString(parsed.utmMedium ?? parsed.utm_medium),
@@ -374,10 +376,16 @@ function parseStoredAttribution(raw: string | null): StoredAttribution {
       landingPath: readCleanString(parsed.landingPath ?? parsed.landing_path),
       odOrigin: readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct),
       odEntryId: readCleanString(parsed.odEntryId ?? parsed.od_entry_id ?? parsed.entryId),
-      odEntrySource: readCleanString(parsed.odEntrySource ?? parsed.od_entry_source ?? parsed.sourceDetail),
+      odEntrySource: readCleanString(
+        parsed.odEntrySource ?? parsed.od_entry_source ?? parsed.sourceDetail,
+      ),
       odEntryAt: readCleanString(parsed.odEntryAt ?? parsed.od_entry_at ?? parsed.entryOccurredAt),
-      odCampaignId: readCleanString(parsed.odCampaignId ?? parsed.od_campaign_id ?? parsed.campaignId),
-      odPlacementId: readCleanString(parsed.odPlacementId ?? parsed.od_placement_id ?? parsed.placementId),
+      odCampaignId: readCleanString(
+        parsed.odCampaignId ?? parsed.od_campaign_id ?? parsed.campaignId,
+      ),
+      odPlacementId: readCleanString(
+        parsed.odPlacementId ?? parsed.od_placement_id ?? parsed.placementId,
+      ),
       odConversionSource: readCleanString(
         parsed.odConversionSource ?? parsed.od_conversion_source ?? parsed.conversionSource,
       ),
@@ -391,7 +399,7 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     // od-landing writes compact keys { s, m, c, ct, tm, lp, ref } where `ref` is the
     // organic referrer hostname (NOT an invite referralCode).
     let utmSource = readCleanString(parsed.utmSource ?? parsed.utm_source ?? parsed.s);
@@ -404,7 +412,7 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
       const refHost = readCleanString(parsed.ref);
       if (refHost) {
         utmSource = refHost;
-        utmMedium = 'referrer';
+        utmMedium = "referrer";
       }
     }
     return {
@@ -415,7 +423,9 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
       ...(utmTerm ? { utmTerm } : {}),
       ...(landingPath ? { landingPath } : {}),
       // Only honor explicit referralCode in cookie (never `ref`, which is organic referrer host).
-      ...(readCleanString(parsed.referralCode) ? { referralCode: readCleanString(parsed.referralCode) } : {}),
+      ...(readCleanString(parsed.referralCode)
+        ? { referralCode: readCleanString(parsed.referralCode) }
+        : {}),
       ...(readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct)
         ? { odOrigin: readCleanString(parsed.odOrigin ?? parsed.od_origin ?? parsed.sourceProduct) }
         : {}),
@@ -423,18 +433,36 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
         ? { odEntryId: readCleanString(parsed.odEntryId ?? parsed.od_entry_id ?? parsed.entryId) }
         : {}),
       ...(readCleanString(parsed.odEntrySource ?? parsed.od_entry_source ?? parsed.sourceDetail)
-        ? { odEntrySource: readCleanString(parsed.odEntrySource ?? parsed.od_entry_source ?? parsed.sourceDetail) }
+        ? {
+            odEntrySource: readCleanString(
+              parsed.odEntrySource ?? parsed.od_entry_source ?? parsed.sourceDetail,
+            ),
+          }
         : {}),
       ...(readCleanString(parsed.odEntryAt ?? parsed.od_entry_at ?? parsed.entryOccurredAt)
-        ? { odEntryAt: readCleanString(parsed.odEntryAt ?? parsed.od_entry_at ?? parsed.entryOccurredAt) }
+        ? {
+            odEntryAt: readCleanString(
+              parsed.odEntryAt ?? parsed.od_entry_at ?? parsed.entryOccurredAt,
+            ),
+          }
         : {}),
       ...(readCleanString(parsed.odCampaignId ?? parsed.od_campaign_id ?? parsed.campaignId)
-        ? { odCampaignId: readCleanString(parsed.odCampaignId ?? parsed.od_campaign_id ?? parsed.campaignId) }
+        ? {
+            odCampaignId: readCleanString(
+              parsed.odCampaignId ?? parsed.od_campaign_id ?? parsed.campaignId,
+            ),
+          }
         : {}),
       ...(readCleanString(parsed.odPlacementId ?? parsed.od_placement_id ?? parsed.placementId)
-        ? { odPlacementId: readCleanString(parsed.odPlacementId ?? parsed.od_placement_id ?? parsed.placementId) }
+        ? {
+            odPlacementId: readCleanString(
+              parsed.odPlacementId ?? parsed.od_placement_id ?? parsed.placementId,
+            ),
+          }
         : {}),
-      ...(readCleanString(parsed.odConversionSource ?? parsed.od_conversion_source ?? parsed.conversionSource)
+      ...(readCleanString(
+        parsed.odConversionSource ?? parsed.od_conversion_source ?? parsed.conversionSource,
+      )
         ? {
             odConversionSource: readCleanString(
               parsed.odConversionSource ?? parsed.od_conversion_source ?? parsed.conversionSource,
@@ -448,12 +476,12 @@ function parseOdAttrCookie(raw: string | null): StoredAttribution {
 }
 
 function readOdAttrCookie(): StoredAttribution {
-  if (typeof document === 'undefined' || !document.cookie) return {};
-  for (const part of document.cookie.split(';')) {
-    const idx = part.indexOf('=');
+  if (typeof document === "undefined" || !document.cookie) return {};
+  for (const part of document.cookie.split(";")) {
+    const idx = part.indexOf("=");
     if (idx <= 0) continue;
     const name = part.slice(0, idx).trim();
-    if (name !== 'od_attr') continue;
+    if (name !== "od_attr") continue;
     const value = part.slice(idx + 1).trim();
     try {
       return parseOdAttrCookie(decodeURIComponent(value));
@@ -465,35 +493,35 @@ function readOdAttrCookie(): StoredAttribution {
 }
 
 function readUrlAttribution(): StoredAttribution {
-  if (typeof window === 'undefined') return {};
+  if (typeof window === "undefined") return {};
   const params = new URLSearchParams(window.location.search);
-  const utmSource = readCleanString(params.get('utm_source'));
-  const utmMedium = readCleanString(params.get('utm_medium'));
-  const utmCampaign = readCleanString(params.get('utm_campaign'));
-  const utmContent = readCleanString(params.get('utm_content'));
-  const utmTerm = readCleanString(params.get('utm_term'));
-  const referralCode = readCleanString(params.get('ref'));
-  const odOrigin = readCleanString(params.get('od_origin'));
-  const odEntryId = readCleanString(params.get('od_entry_id'));
-  const odEntrySource = readCleanString(params.get('od_entry_source'));
-  const odEntryAt = readCleanString(params.get('od_entry_at'));
-  const odCampaignId = readCleanString(params.get('od_campaign_id'));
-  const odPlacementId = readCleanString(params.get('od_placement_id'));
-  const odConversionSource = readCleanString(params.get('od_conversion_source'));
+  const utmSource = readCleanString(params.get("utm_source"));
+  const utmMedium = readCleanString(params.get("utm_medium"));
+  const utmCampaign = readCleanString(params.get("utm_campaign"));
+  const utmContent = readCleanString(params.get("utm_content"));
+  const utmTerm = readCleanString(params.get("utm_term"));
+  const referralCode = readCleanString(params.get("ref"));
+  const odOrigin = readCleanString(params.get("od_origin"));
+  const odEntryId = readCleanString(params.get("od_entry_id"));
+  const odEntrySource = readCleanString(params.get("od_entry_source"));
+  const odEntryAt = readCleanString(params.get("od_entry_at"));
+  const odCampaignId = readCleanString(params.get("od_campaign_id"));
+  const odPlacementId = readCleanString(params.get("od_placement_id"));
+  const odConversionSource = readCleanString(params.get("od_conversion_source"));
   const hasAny = Boolean(
     utmSource ||
-      utmMedium ||
-      utmCampaign ||
-      utmContent ||
-      utmTerm ||
-      referralCode ||
-      odOrigin ||
-      odEntryId ||
-      odEntrySource ||
-      odEntryAt ||
-      odCampaignId ||
-      odPlacementId ||
-      odConversionSource,
+    utmMedium ||
+    utmCampaign ||
+    utmContent ||
+    utmTerm ||
+    referralCode ||
+    odOrigin ||
+    odEntryId ||
+    odEntrySource ||
+    odEntryAt ||
+    odCampaignId ||
+    odPlacementId ||
+    odConversionSource,
   );
   return {
     ...(utmSource ? { utmSource } : {}),
@@ -509,7 +537,7 @@ function readUrlAttribution(): StoredAttribution {
     ...(odCampaignId ? { odCampaignId } : {}),
     ...(odPlacementId ? { odPlacementId } : {}),
     ...(odConversionSource ? { odConversionSource } : {}),
-    ...(hasAny ? { landingPath: window.location.pathname || '/' } : {}),
+    ...(hasAny ? { landingPath: window.location.pathname || "/" } : {}),
   };
 }
 
@@ -519,11 +547,13 @@ function readUrlAttribution(): StoredAttribution {
  * The OpenDesign device ID (`od_device_id`) is never read or stored.
  */
 export function persistOneTapLandingAttribution(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === "undefined") return;
   const fromUrl = readUrlAttribution();
-  if (Object.values(fromUrl).every(v => v === undefined)) return;
+  if (Object.values(fromUrl).every((v) => v === undefined)) return;
   try {
-    const existing = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
+    const existing = parseStoredAttribution(
+      window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY),
+    );
     const merged: StoredAttribution = { ...existing, ...fromUrl };
     window.localStorage.setItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY, JSON.stringify(merged));
   } catch {
@@ -543,8 +573,10 @@ export function collectOneTapAttribution() {
   let fromStorage: StoredAttribution = {};
   let fromOdAttrStorage: StoredAttribution = {};
   try {
-    fromStorage = parseStoredAttribution(window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY));
-    fromOdAttrStorage = parseStoredAttribution(window.localStorage.getItem('od_attr'));
+    fromStorage = parseStoredAttribution(
+      window.localStorage.getItem(ONETAP_ATTRIBUTION_STORAGE_ENTRY),
+    );
+    fromOdAttrStorage = parseStoredAttribution(window.localStorage.getItem("od_attr"));
   } catch {
     // Ignore storage unavailability.
   }
@@ -553,26 +585,26 @@ export function collectOneTapAttribution() {
   const pick = <K extends keyof StoredAttribution>(key: K): string | undefined =>
     fromUrl[key] ?? fromStorage[key] ?? fromOdAttrStorage[key] ?? fromOdAttrCookie[key];
 
-  const utmSource = pick('utmSource');
-  const utmMedium = pick('utmMedium');
-  const utmCampaign = pick('utmCampaign');
-  const utmContent = pick('utmContent');
-  const utmTerm = pick('utmTerm');
-  const referralCode = pick('referralCode');
+  const utmSource = pick("utmSource");
+  const utmMedium = pick("utmMedium");
+  const utmCampaign = pick("utmCampaign");
+  const utmContent = pick("utmContent");
+  const utmTerm = pick("utmTerm");
+  const referralCode = pick("referralCode");
   const landingPath =
     fromUrl.landingPath ??
     fromStorage.landingPath ??
     fromOdAttrStorage.landingPath ??
     fromOdAttrCookie.landingPath ??
-    (typeof window !== 'undefined' ? window.location.pathname || '/' : '/');
+    (typeof window !== "undefined" ? window.location.pathname || "/" : "/");
 
-  const sourceProduct = pick('odOrigin');
-  const entryId = pick('odEntryId');
-  const sourceDetail = pick('odEntrySource');
-  const entryOccurredAt = pick('odEntryAt');
-  const campaignId = pick('odCampaignId');
-  const placementId = pick('odPlacementId');
-  const conversionSource = pick('odConversionSource');
+  const sourceProduct = pick("odOrigin");
+  const entryId = pick("odEntryId");
+  const sourceDetail = pick("odEntrySource");
+  const entryOccurredAt = pick("odEntryAt");
+  const campaignId = pick("odCampaignId");
+  const placementId = pick("odPlacementId");
+  const conversionSource = pick("odConversionSource");
 
   const odEntry =
     sourceProduct ||
@@ -630,7 +662,7 @@ function navigateCurrentTab(url: string): void {
 }
 
 function currentPageAgeMs(): number {
-  return typeof performance === 'undefined' ? Number.POSITIVE_INFINITY : performance.now();
+  return typeof performance === "undefined" ? Number.POSITIVE_INFINITY : performance.now();
 }
 
 export function useMotionGoogleOneTap({
@@ -641,7 +673,7 @@ export function useMotionGoogleOneTap({
   hostChrome = false,
   onError,
   onSuccess,
-  locale = 'en',
+  locale = "en",
   navigateToPricing = navigateCurrentTab,
   pageAgeMs = currentPageAgeMs,
   delayMs = MOTION_ONETAP_DELAY_MS,
@@ -673,13 +705,17 @@ export function useMotionGoogleOneTap({
 
   // Listen for cross-tab logout broadcasts and in-place retry requests.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === "undefined") return;
     let channel: BroadcastChannel | null = null;
     try {
-      if (typeof BroadcastChannel !== 'undefined') {
+      if (typeof BroadcastChannel !== "undefined") {
         channel = new BroadcastChannel(ONETAP_SYNC_CHANNEL_NAME);
-        channel.addEventListener('message', event => {
-          if (event.data && typeof event.data === 'object' && (event.data as { type?: string }).type === 'logout') {
+        channel.addEventListener("message", (event) => {
+          if (
+            event.data &&
+            typeof event.data === "object" &&
+            (event.data as { type?: string }).type === "logout"
+          ) {
             cancelLocalOneTapRuntime();
           }
         });
@@ -694,13 +730,13 @@ export function useMotionGoogleOneTap({
       }
     };
     const onRetry = () => {
-      setRetrySeq(prev => prev + 1);
+      setRetrySeq((prev) => prev + 1);
     };
 
-    window.addEventListener('storage', onStorage);
+    window.addEventListener("storage", onStorage);
     window.addEventListener(ONETAP_RETRY_EVENT, onRetry);
     return () => {
-      window.removeEventListener('storage', onStorage);
+      window.removeEventListener("storage", onStorage);
       window.removeEventListener(ONETAP_RETRY_EVENT, onRetry);
       channel?.close();
     };
@@ -709,12 +745,12 @@ export function useMotionGoogleOneTap({
   const eligible =
     !hostChrome &&
     !isDesktopApp() &&
-    typeof window !== 'undefined' &&
+    typeof window !== "undefined" &&
     window.parent === window &&
     !accountError &&
     account !== null &&
-    account.state === 'signed-out' &&
-    account.authMode !== 'dev';
+    account.state === "signed-out" &&
+    account.authMode !== "dev";
 
   // Keep desktop anchor top offset synced with Black Friday banner state and viewport resizes.
   useEffect(() => {
@@ -727,13 +763,16 @@ export function useMotionGoogleOneTap({
       syncOneTapAnchorPosition(bfBannerVisible);
     }
     const onResize = () => {
-      if (document.getElementById(ONETAP_ANCHOR_ID) || window.innerWidth >= ONETAP_DESKTOP_MIN_WIDTH) {
+      if (
+        document.getElementById(ONETAP_ANCHOR_ID) ||
+        window.innerWidth >= ONETAP_DESKTOP_MIN_WIDTH
+      ) {
         syncOneTapAnchorPosition(bfBannerRef.current);
       }
     };
-    window.addEventListener('resize', onResize);
+    window.addEventListener("resize", onResize);
     return () => {
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener("resize", onResize);
     };
   }, [eligible, bfBannerVisible]);
 
@@ -742,23 +781,23 @@ export function useMotionGoogleOneTap({
 
     const isExplicitRetry = retrySeq > 0;
     const attemptId = crypto.randomUUID();
-    const deviceType: 'desktop' | 'mobile' =
-      window.innerWidth >= ONETAP_DESKTOP_MIN_WIDTH ? 'desktop' : 'mobile';
+    const deviceType: "desktop" | "mobile" =
+      window.innerWidth >= ONETAP_DESKTOP_MIN_WIDTH ? "desktop" : "mobile";
 
     // After a manual Studio sign-out One Tap stays hidden until the user signs in again (product requirement:
     // signing out must not invite an immediate re-login); the one-shot flag still covers in-place logout.
     if (!isExplicitRetry && (consumeOneTapLogoutSuppression() || isOdSilentSignInOptedOut())) {
-      void trackMotion('onetap_prompt_attempt', {
-        surface: 'motion_web',
+      void trackMotion("onetap_prompt_attempt", {
+        surface: "motion_web",
         attempt_id: attemptId,
         device_type: deviceType,
         suppressed: true,
       });
-      void trackMotion('onetap_prompt_observed', {
-        surface: 'motion_web',
+      void trackMotion("onetap_prompt_observed", {
+        surface: "motion_web",
         attempt_id: attemptId,
-        outcome: 'suppressed_after_logout',
-        reason: 'suppressed_after_logout',
+        outcome: "suppressed_after_logout",
+        reason: "suppressed_after_logout",
       });
       return;
     }
@@ -782,16 +821,17 @@ export function useMotionGoogleOneTap({
     // Business pages prompt no earlier than `delayMs` after the page was entered (an explicit retry prompts at
     // once). The challenge and then the GIS script are fetched right away, so their round trips overlap that wait
     // instead of following it.
-    const promptNotBefore = Date.now() + (isExplicitRetry ? 0 : Math.max(0, delayMs - pageAgeRef.current()));
+    const promptNotBefore =
+      Date.now() + (isExplicitRetry ? 0 : Math.max(0, delayMs - pageAgeRef.current()));
 
     void (async () => {
       // Acquire a one-time anti-replay challenge bound to a same-origin HttpOnly cookie.
       let challenge: { challengeId: string; nonce: string; clientId: string; expiresAt: string };
       try {
-        const challengeRes = await fetch('/auth/one-tap/challenge', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
+        const challengeRes = await fetch("/auth/one-tap/challenge", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
           body: JSON.stringify({ attemptId }),
           signal: createFetchSignal(abortController.signal, exchangeTimeoutMs),
         });
@@ -802,10 +842,10 @@ export function useMotionGoogleOneTap({
               message?: string;
               error?: string;
             } | null;
-            void trackMotion('onetap_login_failed', {
-              surface: 'motion_web',
+            void trackMotion("onetap_login_failed", {
+              surface: "motion_web",
               attempt_id: attemptId,
-              error_code: normalizeLoginErrorCode(errData?.code ?? 'AUTH_UNAVAILABLE'),
+              error_code: normalizeLoginErrorCode(errData?.code ?? "AUTH_UNAVAILABLE"),
             });
             // Prompt was never shown and the user never clicked One Tap; degrade
             // silently without showing a failure alert (ERR-01/06).
@@ -815,10 +855,10 @@ export function useMotionGoogleOneTap({
         const payload = (await challengeRes.json()) as Partial<typeof challenge>;
         if (!payload.challengeId || !payload.nonce || !payload.clientId) {
           if (!isStale()) {
-            void trackMotion('onetap_login_failed', {
-              surface: 'motion_web',
+            void trackMotion("onetap_login_failed", {
+              surface: "motion_web",
               attempt_id: attemptId,
-              error_code: 'ONE_TAP_UNAVAILABLE',
+              error_code: "ONE_TAP_UNAVAILABLE",
             });
           }
           return;
@@ -827,16 +867,16 @@ export function useMotionGoogleOneTap({
           challengeId: payload.challengeId,
           nonce: payload.nonce,
           clientId: payload.clientId,
-          expiresAt: payload.expiresAt ?? '',
+          expiresAt: payload.expiresAt ?? "",
         };
       } catch (err) {
         if (!isStale()) {
           const isTimeout =
-            err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-          void trackMotion('onetap_login_failed', {
-            surface: 'motion_web',
+            err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+          void trackMotion("onetap_login_failed", {
+            surface: "motion_web",
             attempt_id: attemptId,
-            error_code: isTimeout ? 'NETWORK_TIMEOUT' : 'AUTH_UNAVAILABLE',
+            error_code: isTimeout ? "NETWORK_TIMEOUT" : "AUTH_UNAVAILABLE",
           });
         }
         return;
@@ -846,16 +886,16 @@ export function useMotionGoogleOneTap({
 
       // Contact Google only once a valid challenge shows One Tap is available here (5000ms load timeout).
       const gis = await loadGoogleGisScript(loadTimeoutMs).then(
-        api => api,
+        (api) => api,
         () => null,
       );
       if (!gis) {
         if (!isStale()) {
-          void trackMotion('onetap_prompt_observed', {
-            surface: 'motion_web',
+          void trackMotion("onetap_prompt_observed", {
+            surface: "motion_web",
             attempt_id: attemptId,
-            outcome: 'script_load_failed',
-            reason: 'script_load_failed',
+            outcome: "script_load_failed",
+            reason: "script_load_failed",
           });
         }
         return;
@@ -866,19 +906,19 @@ export function useMotionGoogleOneTap({
       // Wait out the rest of the page-entry delay before showing the prompt.
       const remainingDelayMs = promptNotBefore - Date.now();
       if (remainingDelayMs > 0) {
-        await new Promise<void>(resolve => {
+        await new Promise<void>((resolve) => {
           timerId = window.setTimeout(() => {
             timerId = null;
             resolve();
           }, remainingDelayMs);
-          abortController.signal.addEventListener('abort', () => resolve(), { once: true });
+          abortController.signal.addEventListener("abort", () => resolve(), { once: true });
         });
       }
 
       if (isStale()) return;
 
       const isDesktopViewport = window.innerWidth >= ONETAP_DESKTOP_MIN_WIDTH;
-      const currentDeviceType: 'desktop' | 'mobile' = isDesktopViewport ? 'desktop' : 'mobile';
+      const currentDeviceType: "desktop" | "mobile" = isDesktopViewport ? "desktop" : "mobile";
       if (isDesktopViewport) {
         syncOneTapAnchorPosition(bfBannerRef.current);
       } else {
@@ -887,16 +927,16 @@ export function useMotionGoogleOneTap({
 
       const observedOutcomes = new Set<string>();
       const reportObserved = (
-        outcome: 'displayed' | 'dismissed' | 'skipped',
+        outcome: "displayed" | "dismissed" | "skipped",
         rawReason?: string,
       ) => {
         if (observedOutcomes.has(outcome)) return;
         observedOutcomes.add(outcome);
-        void trackMotion('onetap_prompt_observed', {
-          surface: 'motion_web',
+        void trackMotion("onetap_prompt_observed", {
+          surface: "motion_web",
           attempt_id: attemptId,
           outcome,
-          reason: sanitizeTelemetryCode(rawReason) ?? 'unknown',
+          reason: sanitizeTelemetryCode(rawReason) ?? "unknown",
         });
       };
 
@@ -912,22 +952,29 @@ export function useMotionGoogleOneTap({
           const idToken = credentialResponse.credential?.trim();
           if (!idToken) return;
 
-          void trackMotion('onetap_credential_received', {
-            surface: 'motion_web',
+          void trackMotion("onetap_credential_received", {
+            surface: "motion_web",
             attempt_id: attemptId,
-            select_by: sanitizeTelemetryCode(credentialResponse.select_by) ?? 'unknown',
+            select_by: sanitizeTelemetryCode(credentialResponse.select_by) ?? "unknown",
           });
 
           void (async () => {
-            const { attribution, referralCode, utmSource, utmMedium, utmCampaign, utmContent, utmTerm } =
-              collectOneTapAttribution();
+            const {
+              attribution,
+              referralCode,
+              utmSource,
+              utmMedium,
+              utmCampaign,
+              utmContent,
+              utmTerm,
+            } = collectOneTapAttribution();
 
             let exchangeRes: Response;
             try {
-              exchangeRes = await fetch('/auth/one-tap', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'content-type': 'application/json' },
+              exchangeRes = await fetch("/auth/one-tap", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "content-type": "application/json" },
                 body: JSON.stringify({
                   challengeId: challenge.challengeId,
                   idToken,
@@ -939,15 +986,17 @@ export function useMotionGoogleOneTap({
             } catch (err) {
               if (isStale()) return;
               const isTimeout =
-                err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
-              const errorCode: RegisteredLoginErrorCode = isTimeout ? 'NETWORK_TIMEOUT' : 'AUTH_UNAVAILABLE';
-              void trackMotion('onetap_login_failed', {
-                surface: 'motion_web',
+                err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+              const errorCode: RegisteredLoginErrorCode = isTimeout
+                ? "NETWORK_TIMEOUT"
+                : "AUTH_UNAVAILABLE";
+              void trackMotion("onetap_login_failed", {
+                surface: "motion_web",
                 attempt_id: attemptId,
                 error_code: errorCode,
               });
               onErrorRef.current?.(
-                'Sign-in failed. Please try again or choose another sign-in method.',
+                "Sign-in failed. Please try again or choose another sign-in method.",
                 errorCode,
               );
               return;
@@ -957,7 +1006,12 @@ export function useMotionGoogleOneTap({
 
             const data = (await exchangeRes.json().catch(() => null)) as {
               authenticated?: boolean;
-              user?: { id?: string; appUserId?: string | null; email?: string | null; displayName?: string };
+              user?: {
+                id?: string;
+                appUserId?: string | null;
+                email?: string | null;
+                displayName?: string;
+              };
               activeWorkspaceId?: string;
               isNewUser?: boolean;
               planTier?: string;
@@ -968,15 +1022,16 @@ export function useMotionGoogleOneTap({
 
             if (!exchangeRes.ok || !data?.authenticated) {
               const errorCode = normalizeLoginErrorCode(data?.code);
-              void trackMotion('onetap_login_failed', {
-                surface: 'motion_web',
+              void trackMotion("onetap_login_failed", {
+                surface: "motion_web",
                 attempt_id: attemptId,
                 error_code: errorCode,
               });
               const fallbackMessage =
-                errorCode === 'ACCOUNT_BANNED'
-                  ? data?.message || 'Account temporarily suspended. We detected abnormal payment risk on this account and have temporarily suspended account access. If you believe this is a mistake, please contact support@open-design.ai and we will help investigate.'
-                  : 'Sign-in failed. Please try again or choose another sign-in method.';
+                errorCode === "ACCOUNT_BANNED"
+                  ? data?.message ||
+                    "Account temporarily suspended. We detected abnormal payment risk on this account and have temporarily suspended account access. If you believe this is a mistake, please contact support@open-design.ai and we will help investigate."
+                  : "Sign-in failed. Please try again or choose another sign-in method.";
               onErrorRef.current?.(fallbackMessage, errorCode);
               return;
             }
@@ -1000,14 +1055,14 @@ export function useMotionGoogleOneTap({
             // OPEND-5751 post-login destination: Free and Go accounts continue to Pricing, while paid accounts and
             // unknown tiers stay signed in on the current page.
             const planTier = normalizeDesktopHandoffPlanTier(data.planTier);
-            const redirectToPricing = planTier === 'free' || planTier === 'go';
+            const redirectToPricing = planTier === "free" || planTier === "go";
 
-            const successTracked = trackMotion('onetap_login_success', {
-              surface: 'motion_web',
+            const successTracked = trackMotion("onetap_login_success", {
+              surface: "motion_web",
               attempt_id: attemptId,
               is_new_user: Boolean(data.isNewUser),
               plan_tier: planTier,
-              post_login_action: redirectToPricing ? 'redirect_pricing' : 'in_place',
+              post_login_action: redirectToPricing ? "redirect_pricing" : "in_place",
               ...(safeRef ? { ref: safeRef } : {}),
               ...(safeUtmSource ? { utm_source: safeUtmSource } : {}),
               ...(safeUtmMedium ? { utm_medium: safeUtmMedium } : {}),
@@ -1020,7 +1075,7 @@ export function useMotionGoogleOneTap({
             onSuccessRef.current?.();
             clearPrivateSwrCache();
             await refreshRef.current();
-            window.dispatchEvent(new Event('motion:account-changed'));
+            window.dispatchEvent(new Event("motion:account-changed"));
 
             // The refreshed signed-in account ends this prompt run, so only a logout since it started cancels
             // the Pricing redirect. The page is refreshed first so Back from Pricing shows the signed-in state.
@@ -1029,12 +1084,18 @@ export function useMotionGoogleOneTap({
             if (generationAtStart !== oneTapGeneration) return;
             const currentAccount = accountRef.current;
             const useUpgradeHandoff =
-              currentAccount?.authMode !== 'dev' && currentAccount?.upgradeHandoffEnabled !== false;
+              currentAccount?.authMode !== "dev" && currentAccount?.upgradeHandoffEnabled !== false;
             navigateToPricingRef.current(
-              campaignPricingHref(localeRef.current, 'openmotion_onetap', newCampaignEntryId(), useUpgradeHandoff, {
-                requireAuth: true,
-                expectedAppUserId: appUserId,
-              }),
+              campaignPricingHref(
+                localeRef.current,
+                "openmotion_onetap",
+                newCampaignEntryId(),
+                useUpgradeHandoff,
+                {
+                  requireAuth: true,
+                  expectedAppUserId: appUserId,
+                },
+              ),
             );
           })();
         },
@@ -1042,8 +1103,8 @@ export function useMotionGoogleOneTap({
 
       if (isStale()) return;
 
-      void trackMotion('onetap_prompt_attempt', {
-        surface: 'motion_web',
+      void trackMotion("onetap_prompt_attempt", {
+        surface: "motion_web",
         attempt_id: attemptId,
         device_type: currentDeviceType,
         suppressed: false,
@@ -1052,13 +1113,13 @@ export function useMotionGoogleOneTap({
       gis.prompt((notification: GooglePromptMomentNotification) => {
         if (isStale()) return;
         if (notification?.isDisplayed?.()) {
-          reportObserved('displayed', 'displayed');
+          reportObserved("displayed", "displayed");
         } else if (notification?.isDismissedMoment?.()) {
-          reportObserved('dismissed', notification.getDismissedReason?.());
+          reportObserved("dismissed", notification.getDismissedReason?.());
         } else if (notification?.isNotDisplayed?.()) {
-          reportObserved('skipped', notification.getNotDisplayedReason?.());
+          reportObserved("skipped", notification.getNotDisplayedReason?.());
         } else if (notification?.isSkippedMoment?.()) {
-          reportObserved('skipped', notification.getSkippedReason?.());
+          reportObserved("skipped", notification.getSkippedReason?.());
         }
       });
     })();

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from 'vitest';
-import { StudioApp } from '../App';
-import { getMotionProjectEditor, preloadMotionProjectEditor } from './MotionProjectEditor';
+import { expect, it, vi } from "vitest";
+import { StudioApp } from "../App";
+import { getMotionProjectEditor, preloadMotionProjectEditor } from "./MotionProjectEditor";
 
-vi.mock('../App', () => ({ StudioApp: () => null }));
+vi.mock("../App", () => ({ StudioApp: () => null }));
 
-it('mounts the resolved editor directly after its speculative import finishes', async () => {
+it("mounts the resolved editor directly after its speculative import finishes", async () => {
   expect(getMotionProjectEditor()).not.toBe(StudioApp);
   const pending = preloadMotionProjectEditor();
   expect(preloadMotionProjectEditor()).toBe(pending);

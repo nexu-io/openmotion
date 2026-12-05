@@ -18,7 +18,9 @@ import {
 
 function requireCanvasTarget(target: SourceMutationTarget): void {
   if (
-    ![target?.hfId, target?.id, target?.selector].some((value) => typeof value === "string" && value.trim())
+    ![target?.hfId, target?.id, target?.selector].some(
+      (value) => typeof value === "string" && value.trim(),
+    )
   ) {
     throw new Error("Choose a canvas element by id, hfId or selector.");
   }
@@ -36,7 +38,9 @@ export function checkCanvasTargets(
   for (const target of targets) requireCanvasTarget(target);
   // Inline compositions can reuse bare hf IDs. The legacy patcher resolves bare IDs first.
   const candidates = new Set(
-    targets.flatMap(({ hfId }) => (hfId && source.indexOf(hfId) !== source.lastIndexOf(hfId) ? [hfId] : [])),
+    targets.flatMap(({ hfId }) =>
+      hfId && source.indexOf(hfId) !== source.lastIndexOf(hfId) ? [hfId] : [],
+    ),
   );
   if (!options.requireAll && !candidates.size && !/data-timeline-locked/i.test(source)) return;
   const { document } = parseSourceDocument(source);
@@ -46,7 +50,9 @@ export function checkCanvasTargets(
       const id = el.getAttribute("data-hf-id");
       if (!id || !candidates.has(id)) return;
       if (seen.has(id))
-        throw new Error("Ambiguous hfId in this file. Specify a selector within the intended composition.");
+        throw new Error(
+          "Ambiguous hfId in this file. Specify a selector within the intended composition.",
+        );
       seen.add(id);
     });
   }
@@ -55,7 +61,9 @@ export function checkCanvasTargets(
     const el = findTargetElement(document, target);
     if (!el && options.requireAll) throw new Error("Canvas element was not found.");
     for (const op of options.operations ?? []) {
-      const child = op.childSelector ? el?.querySelectorAll(op.childSelector)[op.childIndex ?? 0] : el;
+      const child = op.childSelector
+        ? el?.querySelectorAll(op.childSelector)[op.childIndex ?? 0]
+        : el;
       if (
         child?.closest("[data-timeline-locked]") ||
         ((op.type === "rich-text" || op.type === "text-content") &&
@@ -174,5 +182,10 @@ export function unwrapGroupWithGsapCleanup(
   if (result.unwrappedGroupId) {
     cleaned = stripGsapAnimationsForSelector(cleaned, `#${result.unwrappedGroupId}`);
   }
-  return { html: cleaned, unwrapped: true, changed: cleaned !== source, memberIds: result.members?.map(member => member.id) };
+  return {
+    html: cleaned,
+    unwrapped: true,
+    changed: cleaned !== source,
+    memberIds: result.members?.map((member) => member.id),
+  };
 }

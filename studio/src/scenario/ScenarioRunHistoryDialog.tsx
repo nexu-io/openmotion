@@ -1,19 +1,19 @@
-import { Dialog } from '@base-ui/react/dialog';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ScenarioRunSummary } from '../../../shared/scenario-runs';
-import type { ScenarioDefinition } from '../../../shared/scenarios';
-import { FieldInput } from '../components/ui/FormField';
-import { PanelEmptyState } from '../components/ui/PanelEmptyState';
-import { Skeleton } from '../components/ui/Skeleton';
-import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
-import type { useToast } from '../hooks/useToast';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { scenarioClient } from './scenarioClient';
-import { scenarioCover } from './scenarioCovers';
-import { makeScenarioRequestId } from './useScenarioRun';
+import { Dialog } from "@base-ui/react/dialog";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ScenarioRunSummary } from "../../../shared/scenario-runs";
+import type { ScenarioDefinition } from "../../../shared/scenarios";
+import { FieldInput } from "../components/ui/FormField";
+import { PanelEmptyState } from "../components/ui/PanelEmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tab, Tabs, TabsList } from "../components/ui/Tabs";
+import type { useToast } from "../hooks/useToast";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { scenarioClient } from "./scenarioClient";
+import { scenarioCover } from "./scenarioCovers";
+import { makeScenarioRequestId } from "./useScenarioRun";
 
 export const RUN_HISTORY_KEEP_LATEST = 5;
 const RUN_HISTORY_PAGE_SIZE = 12;
@@ -26,12 +26,12 @@ export type ScenarioRunHistoryDialogProps = {
   onSelectRun(runId: string): void;
   onNewRun(): Promise<void> | void;
   onActiveRunChanged?: (
-    action: 'renamed' | 'archived',
+    action: "renamed" | "archived",
     runId: string,
     nextFallbackId?: string | null,
   ) => void;
   onHistoryMutated?: () => void;
-  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
+  toast: Pick<ReturnType<typeof useToast>, "showToast">;
 };
 
 export function ScenarioRunHistoryDialog({
@@ -51,12 +51,12 @@ export function ScenarioRunHistoryDialog({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'active' | 'archived'>('active');
-  const [query, setQuery] = useState('');
+  const [view, setView] = useState<"active" | "archived">("active");
+  const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tidying, setTidying] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
+  const [renameDraft, setRenameDraft] = useState("");
 
   const renameInputRef = useRef<HTMLInputElement>(null);
   const skipBlurRef = useRef(false);
@@ -74,14 +74,14 @@ export function ScenarioRunHistoryDialog({
           limit: RUN_HISTORY_PAGE_SIZE,
         });
         const fetched = res.runs ?? [];
-        setRuns(prev => {
+        setRuns((prev) => {
           if (!append) return fetched;
-          const seen = new Set(prev.map(item => item.id));
-          return [...prev, ...fetched.filter(item => !seen.has(item.id))];
+          const seen = new Set(prev.map((item) => item.id));
+          return [...prev, ...fetched.filter((item) => !seen.has(item.id))];
         });
         setNextOffset(res.nextOffset ?? null);
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('Could not load recent drafts'));
+        setError(err instanceof Error ? err.message : t("Could not load recent drafts"));
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -93,8 +93,8 @@ export function ScenarioRunHistoryDialog({
   useEffect(() => {
     if (!open) {
       setRenamingId(null);
-      setQuery('');
-      setView('active');
+      setQuery("");
+      setView("active");
       return;
     }
     void loadRuns(0, false);
@@ -107,14 +107,14 @@ export function ScenarioRunHistoryDialog({
     }
   }, [renamingId]);
 
-  const activeRuns = useMemo(() => runs.filter(item => item.archivedAt === null), [runs]);
-  const archivedRuns = useMemo(() => runs.filter(item => item.archivedAt !== null), [runs]);
+  const activeRuns = useMemo(() => runs.filter((item) => item.archivedAt === null), [runs]);
+  const archivedRuns = useMemo(() => runs.filter((item) => item.archivedAt !== null), [runs]);
 
   const visibleRuns = useMemo(() => {
-    const source = view === 'active' ? activeRuns : archivedRuns;
+    const source = view === "active" ? activeRuns : archivedRuns;
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) return source;
-    return source.filter(item => item.title.toLowerCase().includes(trimmed));
+    return source.filter((item) => item.title.toLowerCase().includes(trimmed));
   }, [activeRuns, archivedRuns, query, view]);
 
   // Older active drafts eligible for 1-click tidy-up (always preserve current run + newest 5).
@@ -126,7 +126,7 @@ export function ScenarioRunHistoryDialog({
       if (kept.size >= RUN_HISTORY_KEEP_LATEST) break;
       kept.add(item.id);
     }
-    return activeRuns.filter(item => !kept.has(item.id));
+    return activeRuns.filter((item) => !kept.has(item.id));
   }, [activeRunId, activeRuns]);
 
   const beginRename = (item: ScenarioRunSummary) => {
@@ -149,26 +149,31 @@ export function ScenarioRunHistoryDialog({
       const res = await scenarioClient.updateRun({
         runId: item.id,
         expectedRevision: item.revision,
-        requestId: makeScenarioRequestId('rename'),
+        requestId: makeScenarioRequestId("rename"),
         changes: { title: trimmed },
       });
-      setRuns(prev =>
-        prev.map(entry =>
+      setRuns((prev) =>
+        prev.map((entry) =>
           entry.id === item.id
-            ? { ...entry, title: res.run.title, revision: res.run.revision, updatedAt: res.run.updatedAt }
+            ? {
+                ...entry,
+                title: res.run.title,
+                revision: res.run.revision,
+                updatedAt: res.run.updatedAt,
+              }
             : entry,
         ),
       );
       if (item.id === activeRunId) {
-        onActiveRunChanged?.('renamed', item.id);
+        onActiveRunChanged?.("renamed", item.id);
       }
       onHistoryMutated?.();
-      toast.showToast(t('Draft renamed'), 'info', 'feedback');
+      toast.showToast(t("Draft renamed"), "info", "feedback");
     } catch (err) {
       toast.showToast(
-        err instanceof Error ? err.message : t('Could not rename draft'),
-        'error',
-        'feedback',
+        err instanceof Error ? err.message : t("Could not rename draft"),
+        "error",
+        "feedback",
       );
     } finally {
       setBusyId(null);
@@ -181,12 +186,12 @@ export function ScenarioRunHistoryDialog({
       const res = await scenarioClient.updateRun({
         runId: item.id,
         expectedRevision: item.revision,
-        requestId: makeScenarioRequestId(archived ? 'archive' : 'restore'),
+        requestId: makeScenarioRequestId(archived ? "archive" : "restore"),
         changes: { archived },
       });
       const updatedArchivedAt = res.run.archivedAt;
-      setRuns(prev =>
-        prev.map(entry =>
+      setRuns((prev) =>
+        prev.map((entry) =>
           entry.id === item.id
             ? {
                 ...entry,
@@ -198,24 +203,20 @@ export function ScenarioRunHistoryDialog({
         ),
       );
       if (archived && item.id === activeRunId) {
-        const nextActive = activeRuns.find(entry => entry.id !== item.id) ?? null;
-        onActiveRunChanged?.('archived', item.id, nextActive?.id ?? null);
+        const nextActive = activeRuns.find((entry) => entry.id !== item.id) ?? null;
+        onActiveRunChanged?.("archived", item.id, nextActive?.id ?? null);
       }
       onHistoryMutated?.();
-      toast.showToast(
-        archived ? t('Draft archived') : t('Draft restored'),
-        'info',
-        'feedback',
-      );
+      toast.showToast(archived ? t("Draft archived") : t("Draft restored"), "info", "feedback");
     } catch (err) {
       toast.showToast(
         err instanceof Error
           ? err.message
           : archived
-            ? t('Could not archive draft')
-            : t('Could not restore draft'),
-        'error',
-        'feedback',
+            ? t("Could not archive draft")
+            : t("Could not restore draft"),
+        "error",
+        "feedback",
       );
     } finally {
       setBusyId(null);
@@ -226,14 +227,17 @@ export function ScenarioRunHistoryDialog({
     if (olderToTidy.length === 0) return;
     setTidying(true);
     let archivedCount = 0;
-    const archivedMap = new Map<string, { archivedAt: number | null; revision: number; updatedAt: number }>();
+    const archivedMap = new Map<
+      string,
+      { archivedAt: number | null; revision: number; updatedAt: number }
+    >();
     try {
       for (const item of olderToTidy) {
         try {
           const res = await scenarioClient.updateRun({
             runId: item.id,
             expectedRevision: item.revision,
-            requestId: makeScenarioRequestId('tidy'),
+            requestId: makeScenarioRequestId("tidy"),
             changes: { archived: true },
           });
           archivedMap.set(item.id, {
@@ -247,17 +251,17 @@ export function ScenarioRunHistoryDialog({
         }
       }
       if (archivedMap.size > 0) {
-        setRuns(prev =>
-          prev.map(entry => {
+        setRuns((prev) =>
+          prev.map((entry) => {
             const patch = archivedMap.get(entry.id);
             return patch ? { ...entry, ...patch } : entry;
           }),
         );
         onHistoryMutated?.();
         toast.showToast(
-          t('Archived {count} older draft(s)', { count: archivedCount }),
-          'info',
-          'feedback',
+          t("Archived {count} older draft(s)", { count: archivedCount }),
+          "info",
+          "feedback",
         );
       }
     } finally {
@@ -276,7 +280,7 @@ export function ScenarioRunHistoryDialog({
           data-feedback-modal=""
           data-scenario-run-history={scenario.id}
           className="om-dialog om-scenario-history-dialog"
-          onKeyDown={event => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
         >
           <header className="om-scenario-history-dialog-header">
             <div className="om-scenario-history-dialog-title-group">
@@ -287,10 +291,12 @@ export function ScenarioRunHistoryDialog({
               )}
               <div>
                 <Dialog.Title className="om-subtitle">
-                  {t('{workflow} · Run history', { workflow: t(scenario.title) })}
+                  {t("{workflow} · Run history", { workflow: t(scenario.title) })}
                 </Dialog.Title>
                 <p className="om-scenario-history-dialog-sub">
-                  {t('Manage saved drafts for this workflow, restore archived runs, or archive older ones.')}
+                  {t(
+                    "Manage saved drafts for this workflow, restore archived runs, or archive older ones.",
+                  )}
                 </p>
               </div>
             </div>
@@ -305,13 +311,13 @@ export function ScenarioRunHistoryDialog({
                   void onNewRun();
                 }}
               >
-                {t('New draft')}
+                {t("New draft")}
               </Button>
               <IconButton
                 variant="ghost"
                 size="sm"
                 type="button"
-                aria-label={t('Close')}
+                aria-label={t("Close")}
                 icon={<RemixIcon name="close-line" size={18} />}
                 onClick={() => onOpenChange(false)}
               />
@@ -321,15 +327,15 @@ export function ScenarioRunHistoryDialog({
           <div className="om-scenario-history-dialog-toolbar">
             <Tabs
               value={view}
-              onValueChange={next => setView(next === 'archived' ? 'archived' : 'active')}
+              onValueChange={(next) => setView(next === "archived" ? "archived" : "active")}
             >
-              <TabsList aria-label={t('Run history filter')}>
+              <TabsList aria-label={t("Run history filter")}>
                 <Tab value="active">
-                  <span>{t('Active')}</span>
+                  <span>{t("Active")}</span>
                   <span className="om-scenario-tab-count">{activeRuns.length}</span>
                 </Tab>
                 <Tab value="archived">
-                  <span>{t('Archived')}</span>
+                  <span>{t("Archived")}</span>
                   <span className="om-scenario-tab-count">{archivedRuns.length}</span>
                 </Tab>
               </TabsList>
@@ -339,13 +345,13 @@ export function ScenarioRunHistoryDialog({
               <FieldInput
                 density="compact"
                 value={query}
-                placeholder={t('Search drafts…')}
-                aria-label={t('Search drafts…')}
-                onChange={event => setQuery(event.target.value)}
+                placeholder={t("Search drafts…")}
+                aria-label={t("Search drafts…")}
+                onChange={(event) => setQuery(event.target.value)}
               />
             </div>
 
-            {view === 'active' && olderToTidy.length > 0 && (
+            {view === "active" && olderToTidy.length > 0 && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -354,14 +360,18 @@ export function ScenarioRunHistoryDialog({
                 icon={<RemixIcon name="delete-bin-line" size={14} />}
                 onClick={() => void handleTidyOlder()}
               >
-                {t('Keep latest {count}', { count: RUN_HISTORY_KEEP_LATEST })}
+                {t("Keep latest {count}", { count: RUN_HISTORY_KEEP_LATEST })}
               </Button>
             )}
           </div>
 
           <div className="om-scenario-history-dialog-list">
             {loading ? (
-              <div className="om-scenario-runs-skeleton" role="status" aria-label={t('Loading recent drafts')}>
+              <div
+                className="om-scenario-runs-skeleton"
+                role="status"
+                aria-label={t("Loading recent drafts")}
+              >
                 <Skeleton className="om-scenario-run-skeleton-row" />
                 <Skeleton className="om-scenario-run-skeleton-row" />
                 <Skeleton className="om-scenario-run-skeleton-row" />
@@ -370,23 +380,30 @@ export function ScenarioRunHistoryDialog({
               <div className="om-scenario-runs-error" role="alert">
                 <RemixIcon name="error-warning-line" size={18} />
                 <span>{error}</span>
-                <Button variant="secondary" size="sm" type="button" onClick={() => void loadRuns(0, false)}>
-                  {t('Retry')}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  onClick={() => void loadRuns(0, false)}
+                >
+                  {t("Retry")}
                 </Button>
               </div>
             ) : visibleRuns.length === 0 ? (
               <PanelEmptyState
                 icon="history-line"
-                message={view === 'archived' ? t('No archived drafts') : t('No saved drafts yet')}
+                message={view === "archived" ? t("No archived drafts") : t("No saved drafts yet")}
                 description={
-                  view === 'archived'
-                    ? t('Archived drafts for this workflow appear here so you can restore them anytime.')
-                    : t('Start a new draft or edit your brief to save your first run.')
+                  view === "archived"
+                    ? t(
+                        "Archived drafts for this workflow appear here so you can restore them anytime.",
+                      )
+                    : t("Start a new draft or edit your brief to save your first run.")
                 }
               />
             ) : (
               <ul className="om-scenario-runs-list">
-                {visibleRuns.map(item => {
+                {visibleRuns.map((item) => {
                   const isCurrent = item.id === activeRunId;
                   const isBusy = busyId === item.id || tidying;
                   const isRenaming = renamingId === item.id;
@@ -395,7 +412,7 @@ export function ScenarioRunHistoryDialog({
                       key={item.id}
                       className="om-scenario-run-row"
                       data-history-run={item.id}
-                      data-current={isCurrent ? 'true' : undefined}
+                      data-current={isCurrent ? "true" : undefined}
                     >
                       <div className="om-scenario-run-row-main">
                         <div className="om-scenario-run-row-title-line">
@@ -404,16 +421,16 @@ export function ScenarioRunHistoryDialog({
                               ref={renameInputRef}
                               density="compact"
                               className="om-scenario-rename-input"
-                              aria-label={t('Rename draft')}
+                              aria-label={t("Rename draft")}
                               value={renameDraft}
                               maxLength={120}
-                              onChange={event => setRenameDraft(event.target.value)}
+                              onChange={(event) => setRenameDraft(event.target.value)}
                               onBlur={() => void commitRename(item)}
-                              onKeyDown={event => {
-                                if (event.key === 'Enter') {
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
                                   event.preventDefault();
                                   void commitRename(item);
-                                } else if (event.key === 'Escape') {
+                                } else if (event.key === "Escape") {
                                   event.preventDefault();
                                   skipBlurRef.current = true;
                                   setRenamingId(null);
@@ -425,34 +442,43 @@ export function ScenarioRunHistoryDialog({
                           )}
                           {isCurrent && (
                             <span className="om-scenario-run-current-badge">
-                              {t('Current draft')}
+                              {t("Current draft")}
                             </span>
                           )}
                           {item.pendingJobs > 0 && (
                             <span className="om-badge" data-active="true">
-                              <RemixIcon name="loader-4-line" size={12} className="om-scenario-spin" />
-                              {t('{count} running', { count: item.pendingJobs })}
+                              <RemixIcon
+                                name="loader-4-line"
+                                size={12}
+                                className="om-scenario-spin"
+                              />
+                              {t("{count} running", { count: item.pendingJobs })}
                             </span>
                           )}
                         </div>
                         <div className="om-scenario-run-row-meta">
-                          <span>{t('{done}/{total} steps done', { done: item.doneSteps, total: totalSteps })}</span>
+                          <span>
+                            {t("{done}/{total} steps done", {
+                              done: item.doneSteps,
+                              total: totalSteps,
+                            })}
+                          </span>
                           <span>·</span>
-                          <span>{t('{count} assets', { count: item.poolCount })}</span>
+                          <span>{t("{count} assets", { count: item.poolCount })}</span>
                           <span>·</span>
                           <span>
                             {formatDate(item.updatedAt, {
-                              month: 'short',
-                              day: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
                             })}
                           </span>
                         </div>
                       </div>
 
                       <div className="om-scenario-run-row-actions">
-                        {view === 'active' ? (
+                        {view === "active" ? (
                           <>
                             {!isCurrent && (
                               <Button
@@ -465,7 +491,7 @@ export function ScenarioRunHistoryDialog({
                                   onOpenChange(false);
                                 }}
                               >
-                                {t('Resume')}
+                                {t("Resume")}
                               </Button>
                             )}
                             <IconButton
@@ -473,8 +499,8 @@ export function ScenarioRunHistoryDialog({
                               size="sm"
                               type="button"
                               disabled={isBusy}
-                              aria-label={t('Rename draft')}
-                              title={t('Rename draft')}
+                              aria-label={t("Rename draft")}
+                              title={t("Rename draft")}
                               icon={<RemixIcon name="edit-line" size={15} />}
                               onClick={() => beginRename(item)}
                             />
@@ -483,8 +509,8 @@ export function ScenarioRunHistoryDialog({
                               size="sm"
                               type="button"
                               disabled={isBusy}
-                              aria-label={t('Archive draft')}
-                              title={t('Archive draft')}
+                              aria-label={t("Archive draft")}
+                              title={t("Archive draft")}
                               icon={<RemixIcon name="delete-bin-line" size={15} />}
                               onClick={() => void handleSetArchived(item, true)}
                             />
@@ -498,7 +524,7 @@ export function ScenarioRunHistoryDialog({
                             icon={<RemixIcon name="arrow-go-back-line" size={14} />}
                             onClick={() => void handleSetArchived(item, false)}
                           >
-                            {t('Restore')}
+                            {t("Restore")}
                           </Button>
                         )}
                       </div>
@@ -517,7 +543,7 @@ export function ScenarioRunHistoryDialog({
                   loading={loadingMore}
                   onClick={() => void loadRuns(nextOffset, true)}
                 >
-                  {t('Show more')}
+                  {t("Show more")}
                 </Button>
               </div>
             )}

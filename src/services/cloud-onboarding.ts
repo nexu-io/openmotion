@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import {
   ONBOARDING_HTML_BUDGET_BYTES,
   SUPPORTED_ONBOARDING_LANGUAGES,
@@ -11,10 +11,10 @@ import {
   type InlineOnboardingStaticAssets,
   type InlineProjectPreview,
   type OnboardingLanguage,
-} from '../../shared/inline-onboarding-renderer.ts';
-import { CloudError } from '../contracts/errors.ts';
+} from "../../shared/inline-onboarding-renderer.ts";
+import { CloudError } from "../contracts/errors.ts";
 
-export const CLOUD_ORIGIN_PLACEHOLDER = '{{ORIGIN}}';
+export const CLOUD_ORIGIN_PLACEHOLDER = "{{ORIGIN}}";
 export const MAX_DOCUMENT_CACHE_BYTES = 16 * 1024 * 1024;
 const MAX_RESOURCE_CACHE_VERSIONS = 2;
 
@@ -34,7 +34,7 @@ interface LoadedTemplatePresentation {
     readonly title: string;
     readonly description: string;
     readonly durationSeconds: number;
-    readonly kind?: 'builtin' | 'reference';
+    readonly kind?: "builtin" | "reference";
     readonly videoUrl?: string;
     readonly posterUrl?: string;
   }>;
@@ -62,7 +62,7 @@ interface TemplateRecommendationsModule {
 
 interface OnboardingI18nModule {
   inlineDescriptionPrefixes: Record<OnboardingLanguage, string>;
-  welcomeMarkdown: (language: OnboardingLanguage, cardsPosition?: 'before' | 'after') => string;
+  welcomeMarkdown: (language: OnboardingLanguage, cardsPosition?: "before" | "after") => string;
   noSidebarWelcomeMarkdown: (
     language: OnboardingLanguage,
     libraryUrl: string,
@@ -107,7 +107,7 @@ export interface CloudOnboardingPreparePayload {
   readonly inlineHtmlSha256: string;
   readonly inlineHtmlBytes: number;
   readonly cardPresentation: {
-    readonly tool: 'openmotion_show_template_recommendations';
+    readonly tool: "openmotion_show_template_recommendations";
     readonly arguments: {
       readonly templateIds: readonly string[];
       readonly language: OnboardingLanguage;
@@ -120,11 +120,11 @@ export interface CloudOnboardingPreparePayload {
     };
   };
   readonly dshCardPresentation: {
-    readonly tool: 'propose_action';
-    readonly skill: 'openmotion-template-recommendations';
+    readonly tool: "propose_action";
+    readonly skill: "openmotion-template-recommendations";
     readonly arguments: {
-      readonly action: 'openmotion_template_recommendation';
-      readonly title: 'OpenMotion';
+      readonly action: "openmotion_template_recommendation";
+      readonly title: "OpenMotion";
       readonly brief: string;
       readonly details: {
         readonly onboarding: true;
@@ -211,9 +211,8 @@ interface CachedResourceMedia {
   readonly staticAssets: InlineOnboardingStaticAssets;
 }
 
-const documentCache = createByteBoundedDocumentCache<RenderedOnboardingDocument>(
-  MAX_DOCUMENT_CACHE_BYTES,
-);
+const documentCache =
+  createByteBoundedDocumentCache<RenderedOnboardingDocument>(MAX_DOCUMENT_CACHE_BYTES);
 const resourceMediaCache = new Map<string, Promise<CachedResourceMedia>>();
 
 export function clearCloudOnboardingCaches(): void {
@@ -241,7 +240,7 @@ let cachedI18nModule: Promise<OnboardingI18nModule> | null = null;
 
 function loadOnboardingTemplatesModule(): Promise<OnboardingTemplatesModule> {
   if (!cachedTemplatesModule) {
-    const modPath = '../../shared/onboarding-templates' + '.ts';
+    const modPath = "../../shared/onboarding-templates" + ".ts";
     cachedTemplatesModule = import(modPath) as Promise<OnboardingTemplatesModule>;
   }
   return cachedTemplatesModule;
@@ -249,7 +248,7 @@ function loadOnboardingTemplatesModule(): Promise<OnboardingTemplatesModule> {
 
 function loadRecommendationsModule(): Promise<TemplateRecommendationsModule> {
   if (!cachedRecommendationsModule) {
-    const modPath = '../../shared/mcp-template-recommendations' + '.ts';
+    const modPath = "../../shared/mcp-template-recommendations" + ".ts";
     cachedRecommendationsModule = import(modPath) as Promise<TemplateRecommendationsModule>;
   }
   return cachedRecommendationsModule;
@@ -257,7 +256,7 @@ function loadRecommendationsModule(): Promise<TemplateRecommendationsModule> {
 
 function loadI18nModule(): Promise<OnboardingI18nModule> {
   if (!cachedI18nModule) {
-    const modPath = '../../mcp-ui/template-recommendations/i18n' + '.ts';
+    const modPath = "../../mcp-ui/template-recommendations/i18n" + ".ts";
     cachedI18nModule = import(modPath) as Promise<OnboardingI18nModule>;
   }
   return cachedI18nModule;
@@ -311,25 +310,29 @@ function loadCachedResourceMedia(options: {
 }
 
 function deterministicUuid(seed: string): string {
-  const hex = createHash('sha256').update(seed).digest('hex');
+  const hex = createHash("sha256").update(seed).digest("hex");
   // Set RFC 4122 version 4 / variant 10 bits so downstream UUID validators accept it.
-  const part3 = '4' + hex.slice(13, 16);
+  const part3 = "4" + hex.slice(13, 16);
   const variantNibble = (8 + (Number.parseInt(hex.slice(16, 17), 16) % 4)).toString(16);
   const part4 = variantNibble + hex.slice(17, 20);
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${part3}-${part4}-${hex.slice(20, 32)}`;
 }
 
 export function normalizePublicOrigin(rawOrigin: string): string {
-  return rawOrigin.trim().replace(/\/+$/, '');
+  return rawOrigin.trim().replace(/\/+$/, "");
 }
 
 function requirePublicOrigin(rawOrigin: string): string {
   const origin = normalizePublicOrigin(rawOrigin);
   if (!origin) {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'APP_PUBLIC_ORIGIN is required to render cloud onboarding resources', {
-      status: 503,
-      applied: false,
-    });
+    throw new CloudError(
+      "SERVICE_UNAVAILABLE",
+      "APP_PUBLIC_ORIGIN is required to render cloud onboarding resources",
+      {
+        status: 503,
+        applied: false,
+      },
+    );
   }
   return origin;
 }
@@ -344,15 +347,19 @@ export async function renderCloudInstallGuide(options: {
   publicOrigin: string;
 }): Promise<string> {
   const origin = requirePublicOrigin(options.publicOrigin);
-  const guidePath = path.join(options.runtimeRoot, 'docs/install.md');
+  const guidePath = path.join(options.runtimeRoot, "docs/install.md");
   let raw: string;
   try {
-    raw = await readFile(guidePath, 'utf8');
+    raw = await readFile(guidePath, "utf8");
   } catch {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'Installation guide is unavailable in this deployment', {
-      status: 503,
-      applied: false,
-    });
+    throw new CloudError(
+      "SERVICE_UNAVAILABLE",
+      "Installation guide is unavailable in this deployment",
+      {
+        status: 503,
+        applied: false,
+      },
+    );
   }
   return raw.replaceAll(CLOUD_ORIGIN_PLACEHOLDER, origin);
 }
@@ -361,24 +368,25 @@ export async function resolveOnboardingTemplateSelection(rawTemplates?: string |
   templateIds: string[];
   explicit: boolean;
 }> {
-  const { onboardingTemplateIds, selectOnboardingTemplateIds } = await loadOnboardingTemplatesModule();
+  const { onboardingTemplateIds, selectOnboardingTemplateIds } =
+    await loadOnboardingTemplatesModule();
   if (rawTemplates === undefined || rawTemplates === null || !rawTemplates.trim()) {
     return { templateIds: selectOnboardingTemplateIds(), explicit: false };
   }
   const parts = rawTemplates
-    .split(',')
+    .split(",")
     .map((part) => part.trim())
     .filter(Boolean);
   if (parts.length !== 3 || new Set(parts).size !== 3) {
     throw new CloudError(
-      'INVALID_ARGUMENT',
-      'templates must be three distinct comma-separated curated onboarding template IDs',
+      "INVALID_ARGUMENT",
+      "templates must be three distinct comma-separated curated onboarding template IDs",
       { status: 400, applied: false },
     );
   }
   for (const id of parts) {
     if (!onboardingTemplateIds.includes(id)) {
-      throw new CloudError('INVALID_ARGUMENT', `Unknown onboarding template ID: ${id}`, {
+      throw new CloudError("INVALID_ARGUMENT", `Unknown onboarding template ID: ${id}`, {
         status: 400,
         applied: false,
       });
@@ -404,7 +412,7 @@ export async function renderCloudOnboardingDocument(options: {
   templateIds: readonly string[];
 }): Promise<RenderedOnboardingDocument> {
   const origin = requirePublicOrigin(options.publicOrigin);
-  const directory = path.join(options.runtimeRoot, 'mcp-ui/template-recommendations');
+  const directory = path.join(options.runtimeRoot, "mcp-ui/template-recommendations");
   const [templatesMod, recMod, i18nMod] = await Promise.all([
     loadOnboardingTemplatesModule(),
     loadRecommendationsModule(),
@@ -419,13 +427,13 @@ export async function renderCloudOnboardingDocument(options: {
     });
   } catch (error) {
     throw new CloudError(
-      'SERVICE_UNAVAILABLE',
+      "SERVICE_UNAVAILABLE",
       `Onboarding template presentation assets are unavailable: ${error instanceof Error ? error.message : String(error)}`,
       { status: 503, applied: false },
     );
   }
 
-  const cacheKey = `${options.runtimeRoot}|${origin}|${presentation.resourceVersion}|${options.language}|${options.templateIds.join(',')}`;
+  const cacheKey = `${options.runtimeRoot}|${origin}|${presentation.resourceVersion}|${options.language}|${options.templateIds.join(",")}`;
   const cached = documentCache.get(cacheKey);
   if (cached) return cached;
 
@@ -438,7 +446,7 @@ export async function renderCloudOnboardingDocument(options: {
 
   // Replace random UUIDs with deterministic tuple-derived UUIDs so multi-replica pods
   // return identical HTML bytes and SHA-256 hashes across `/prepare` and `/cards.html`.
-  const seedBase = `${presentation.resourceVersion}|${options.language}|${templateIds.join(',')}`;
+  const seedBase = `${presentation.resourceVersion}|${options.language}|${templateIds.join(",")}`;
   const recommendation: InlineOnboardingRecommendation = {
     ...rawRecommendation,
     recommendationId: deterministicUuid(`${seedBase}|rec`),
@@ -459,20 +467,20 @@ export async function renderCloudOnboardingDocument(options: {
     });
   } catch (error) {
     throw new CloudError(
-      'SERVICE_UNAVAILABLE',
+      "SERVICE_UNAVAILABLE",
       `Onboarding preview assets are unavailable: ${error instanceof Error ? error.message : String(error)}`,
       { status: 503, applied: false },
     );
   }
 
-  const rootDomId = `openmotion-onboarding-${createHash('sha256').update(seedBase).digest('hex').slice(0, 16)}`;
+  const rootDomId = `openmotion-onboarding-${createHash("sha256").update(seedBase).digest("hex").slice(0, 16)}`;
   let rendered;
   try {
     rendered = await renderInlineOnboardingDocument({
       directory,
       language: options.language,
       templateIds,
-      previewSource: 'project',
+      previewSource: "project",
       presentation,
       recommendation,
       inlineDescriptionPrefixes: i18nMod.inlineDescriptionPrefixes,
@@ -497,14 +505,14 @@ export async function renderCloudOnboardingDocument(options: {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const status = message.includes('host budget') ? 500 : 503;
-    throw new CloudError('SERVICE_UNAVAILABLE', message, { status, applied: false });
+    const status = message.includes("host budget") ? 500 : 503;
+    throw new CloudError("SERVICE_UNAVAILABLE", message, { status, applied: false });
   }
 
-  if (rendered.status !== 'prepared') {
+  if (rendered.status !== "prepared") {
     throw new CloudError(
-      'SERVICE_UNAVAILABLE',
-      'Inline onboarding document requires native MCP App presentation',
+      "SERVICE_UNAVAILABLE",
+      "Inline onboarding document requires native MCP App presentation",
       { status: 503, applied: false },
     );
   }
@@ -537,7 +545,7 @@ export async function renderCloudOnboardingDocument(options: {
 export function buildDshCardPresentation(
   templates: readonly CloudOnboardingTemplateItem[],
   language: OnboardingLanguage,
-): CloudOnboardingPreparePayload['dshCardPresentation'] {
+): CloudOnboardingPreparePayload["dshCardPresentation"] {
   // DSH action cards validate against `detailsSchema` (`id`, `title`, `description`,
   // video `previewUrl`, `posterUrl`, `duration`) rather than the text-fallback HTML URL.
   const dshTemplates: CloudOnboardingDshTemplateItem[] = templates.map((item) => ({
@@ -549,12 +557,12 @@ export function buildDshCardPresentation(
     duration: item.durationSeconds,
   }));
   return {
-    tool: 'propose_action',
-    skill: 'openmotion-template-recommendations',
+    tool: "propose_action",
+    skill: "openmotion-template-recommendations",
     arguments: {
-      action: 'openmotion_template_recommendation',
-      title: 'OpenMotion',
-      brief: 'Choose a template to begin',
+      action: "openmotion_template_recommendation",
+      title: "OpenMotion",
+      brief: "Choose a template to begin",
       details: {
         onboarding: true,
         language,
@@ -584,7 +592,7 @@ export async function prepareCloudOnboarding(options: {
   ]);
 
   const libraryUrl = `${origin}/?templates=1`;
-  const inlineHtmlUrl = `${origin}/api/onboarding/cards.html?lang=${encodeURIComponent(language)}&templates=${encodeURIComponent(templateIds.join(','))}`;
+  const inlineHtmlUrl = `${origin}/api/onboarding/cards.html?lang=${encodeURIComponent(language)}&templates=${encodeURIComponent(templateIds.join(","))}`;
 
   return {
     schemaVersion: 1,
@@ -606,7 +614,7 @@ export async function prepareCloudOnboarding(options: {
     inlineHtmlSha256: doc.sha256,
     inlineHtmlBytes: doc.bytes,
     cardPresentation: {
-      tool: 'openmotion_show_template_recommendations',
+      tool: "openmotion_show_template_recommendations",
       arguments: {
         templateIds: doc.templateIds,
         language,

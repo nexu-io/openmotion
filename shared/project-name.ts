@@ -8,14 +8,16 @@ export function unsafePortableSegment(segment: string): boolean {
 
 /** The first unsafe segment of a project-relative path, or null when every segment is portable. */
 export function portableNameProblem(name: string): string | null {
-  for (const segment of name.split('/')) if (unsafePortableSegment(segment)) return segment;
+  for (const segment of name.split("/")) if (unsafePortableSegment(segment)) return segment;
   return null;
 }
 
 /** Case and Unicode folding is a filesystem property, so callers pass the policy instead of reading it here. */
-export function foldProjectName(name: string): string { return name.normalize('NFC').toLowerCase(); }
+export function foldProjectName(name: string): string {
+  return name.normalize("NFC").toLowerCase();
+}
 
-export const foldsProjectNames = process.platform === 'win32' || process.platform === 'darwin';
+export const foldsProjectNames = process.platform === "win32" || process.platform === "darwin";
 
 /** The first name that collides with an earlier one once folding is applied, or null. */
 export function firstFoldedDuplicate(names: string[], fold: boolean): string | null {

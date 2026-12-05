@@ -2,14 +2,14 @@ import {
   DEFAULT_DESKTOP_DOWNLOAD_URL,
   DEFAULT_UPDATE_BASE_URL,
   isUrlInAllowedDomainScope,
-} from '../../shared/desktop-builtin-rules.ts';
-import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
-import type { DesktopUpdateState } from '../../shared/platform-host.ts';
+} from "../../shared/desktop-builtin-rules.ts";
+import type { HostReleaseChannel } from "../../shared/desktop-contract.ts";
+import type { DesktopUpdateState } from "../../shared/platform-host.ts";
 
-export type UpdateFeedChannel = 'stable' | 'test';
+export type UpdateFeedChannel = "stable" | "test";
 
 export type GenericUpdateFeedOptions = {
-  provider: 'generic';
+  provider: "generic";
   url: string;
   channel: UpdateFeedChannel;
 };
@@ -40,7 +40,7 @@ export type DesktopUpdaterControllerOptions = {
 };
 
 export function normalizeSemver(raw: string): string {
-  return raw.trim().replace(/^v/i, '');
+  return raw.trim().replace(/^v/i, "");
 }
 
 /**
@@ -49,9 +49,9 @@ export function normalizeSemver(raw: string): string {
  */
 export function compareSemver(a: string, b: string): number {
   const parse = (value: string) => {
-    const clean = normalizeSemver(value).split('+')[0] ?? '';
-    const [corePart = '', prePart = ''] = clean.split('-', 2);
-    const core = corePart.split('.').map(part => {
+    const clean = normalizeSemver(value).split("+")[0] ?? "";
+    const [corePart = "", prePart = ""] = clean.split("-", 2);
+    const core = corePart.split(".").map((part) => {
       const n = Number.parseInt(part, 10);
       return Number.isFinite(n) ? n : 0;
     });
@@ -67,8 +67,8 @@ export function compareSemver(a: string, b: string): number {
   if (!left.pre && right.pre) return 1;
   if (left.pre && !right.pre) return -1;
   if (!left.pre && !right.pre) return 0;
-  const leftParts = left.pre.split('.');
-  const rightParts = right.pre.split('.');
+  const leftParts = left.pre.split(".");
+  const rightParts = right.pre.split(".");
   const len = Math.max(leftParts.length, rightParts.length);
   for (let i = 0; i < len; i++) {
     const segA = leftParts[i];
@@ -92,7 +92,7 @@ export function compareSemver(a: string, b: string): number {
 }
 
 export function normalizeUpdateChannel(channel?: HostReleaseChannel): UpdateFeedChannel {
-  return channel === 'test' || channel === 'dev' ? 'test' : 'stable';
+  return channel === "test" || channel === "dev" ? "test" : "stable";
 }
 
 /**
@@ -111,14 +111,14 @@ export function resolvePackagedReleaseChannel(options: {
 }): HostReleaseChannel {
   if (!options.isPackaged) {
     const normalizedEnv = options.envChannel?.trim().toLowerCase();
-    if (normalizedEnv === 'stable' || normalizedEnv === 'test' || normalizedEnv === 'dev') {
+    if (normalizedEnv === "stable" || normalizedEnv === "test" || normalizedEnv === "dev") {
       return normalizedEnv;
     }
-    return 'dev';
+    return "dev";
   }
 
   const normalizedPkg = options.packageChannel?.trim().toLowerCase();
-  if (normalizedPkg === 'stable' || normalizedPkg === 'test') {
+  if (normalizedPkg === "stable" || normalizedPkg === "test") {
     return normalizedPkg;
   }
 
@@ -131,12 +131,12 @@ export function resolvePackagedReleaseChannel(options: {
     }
     const urlMatch = /^\s*url\s*:\s*['"]?([^\s'"]+)['"]?\s*$/im.exec(options.appUpdateYmlContent);
     if (urlMatch?.[1]) {
-      if (/\/test(?:\/|$)/i.test(urlMatch[1])) return 'test';
-      if (/\/stable(?:\/|$)/i.test(urlMatch[1])) return 'stable';
+      if (/\/test(?:\/|$)/i.test(urlMatch[1])) return "test";
+      if (/\/stable(?:\/|$)/i.test(urlMatch[1])) return "stable";
     }
   }
 
-  return options.version.includes('-') ? 'test' : 'stable';
+  return options.version.includes("-") ? "test" : "stable";
 }
 
 export function resolveUpdateFeedConfig(options?: {
@@ -144,14 +144,14 @@ export function resolveUpdateFeedConfig(options?: {
   feedUrl?: string;
   allowLocalDevLoopback?: boolean;
 }): GenericUpdateFeedOptions {
-  const scopeChannel: HostReleaseChannel = options?.channel ?? 'stable';
+  const scopeChannel: HostReleaseChannel = options?.channel ?? "stable";
   const feedChannel = normalizeUpdateChannel(scopeChannel);
   const allowLocalDevLoopback = Boolean(options?.allowLocalDevLoopback);
   const rawOverride = options?.feedUrl?.trim();
 
   if (rawOverride) {
     if (/[\r\n\0]/.test(rawOverride)) {
-      throw new Error('Update feed URL must be single-line text without control characters');
+      throw new Error("Update feed URL must be single-line text without control characters");
     }
     if (!isUrlInAllowedDomainScope(rawOverride, { channel: scopeChannel, allowLocalDevLoopback })) {
       throw new Error(
@@ -159,20 +159,20 @@ export function resolveUpdateFeedConfig(options?: {
       );
     }
     return {
-      provider: 'generic',
-      url: rawOverride.replace(/\/+$/, ''),
+      provider: "generic",
+      url: rawOverride.replace(/\/+$/, ""),
       channel: feedChannel,
     };
   }
 
-  const defaultUrl = `${DEFAULT_UPDATE_BASE_URL.replace(/\/+$/, '')}/${feedChannel}`;
+  const defaultUrl = `${DEFAULT_UPDATE_BASE_URL.replace(/\/+$/, "")}/${feedChannel}`;
   if (!isUrlInAllowedDomainScope(defaultUrl, { channel: scopeChannel, allowLocalDevLoopback })) {
     throw new Error(
       `Default update feed URL is outside allowed domain scope for channel "${scopeChannel}": ${defaultUrl}`,
     );
   }
   return {
-    provider: 'generic',
+    provider: "generic",
     url: defaultUrl,
     channel: feedChannel,
   };
@@ -182,13 +182,13 @@ export function resolveElectronAutoUpdater(mod: unknown): AutoUpdaterLike {
   const candidate =
     (mod as any)?.autoUpdater ??
     (mod as any)?.default?.autoUpdater ??
-    (mod as any)?.['module.exports']?.autoUpdater;
+    (mod as any)?.["module.exports"]?.autoUpdater;
   if (
     !candidate ||
-    typeof candidate.checkForUpdates !== 'function' ||
-    typeof candidate.setFeedURL !== 'function'
+    typeof candidate.checkForUpdates !== "function" ||
+    typeof candidate.setFeedURL !== "function"
   ) {
-    throw new Error('electron-updater autoUpdater export is unavailable');
+    throw new Error("electron-updater autoUpdater export is unavailable");
   }
   return candidate as AutoUpdaterLike;
 }
@@ -204,27 +204,27 @@ const SEMVER_PATTERN = /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)
 
 function decodeBasicHtmlEntities(text: string): string {
   return text
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'");
 }
 
 function htmlOrMarkdownToPlainText(raw: string): string {
   const withoutScripts = raw
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '');
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, "");
   const withBreaks = withoutScripts
-    .replace(/<\s*br\s*\/?>/gi, '\n')
-    .replace(/<\s*li\b[^>]*>/gi, '\n- ')
-    .replace(/<\/\s*(?:p|div|li|ul|ol|h[1-6]|tr|blockquote)\s*>/gi, '\n')
-    .replace(/<[^>]+>/g, '');
+    .replace(/<\s*br\s*\/?>/gi, "\n")
+    .replace(/<\s*li\b[^>]*>/gi, "\n- ")
+    .replace(/<\/\s*(?:p|div|li|ul|ol|h[1-6]|tr|blockquote)\s*>/gi, "\n")
+    .replace(/<[^>]+>/g, "");
   return decodeBasicHtmlEntities(withBreaks)
-    .replace(/\r\n?/g, '\n')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 
@@ -234,19 +234,19 @@ function htmlOrMarkdownToPlainText(raw: string): string {
  * plain text suitable for rendering in Studio without `innerHTML`.
  */
 export function sanitizeReleaseNotes(raw: unknown): string | undefined {
-  let combined = '';
-  if (typeof raw === 'string') {
+  let combined = "";
+  if (typeof raw === "string") {
     combined = htmlOrMarkdownToPlainText(raw);
   } else if (Array.isArray(raw)) {
     const sections: string[] = [];
     for (const entry of raw) {
-      if (!entry || typeof entry !== 'object') continue;
+      if (!entry || typeof entry !== "object") continue;
       const version =
-        typeof (entry as { version?: unknown }).version === 'string'
+        typeof (entry as { version?: unknown }).version === "string"
           ? (entry as { version: string }).version.trim()
-          : '';
+          : "";
       const noteRaw = (entry as { note?: unknown }).note;
-      const note = typeof noteRaw === 'string' ? htmlOrMarkdownToPlainText(noteRaw) : '';
+      const note = typeof noteRaw === "string" ? htmlOrMarkdownToPlainText(noteRaw) : "";
       if (!note) continue;
       if (version && raw.length > 1) {
         sections.push(`v${normalizeSemver(version)}\n${note}`);
@@ -254,7 +254,7 @@ export function sanitizeReleaseNotes(raw: unknown): string | undefined {
         sections.push(note);
       }
     }
-    combined = sections.join('\n\n').trim();
+    combined = sections.join("\n\n").trim();
   }
   if (!combined) return undefined;
   if (combined.length > MAX_RELEASE_NOTES_LENGTH) {
@@ -269,10 +269,12 @@ function resolveSafeReleaseNotesUrl(
   allowLocalDevLoopback: boolean,
 ): string | undefined {
   const candidate = (info as { releaseNotesUrl?: unknown } | null | undefined)?.releaseNotesUrl;
-  if (typeof candidate !== 'string') return undefined;
+  if (typeof candidate !== "string") return undefined;
   const trimmed = candidate.trim();
   if (!trimmed) return undefined;
-  return isUrlInAllowedDomainScope(trimmed, { channel, allowLocalDevLoopback }) ? trimmed : undefined;
+  return isUrlInAllowedDomainScope(trimmed, { channel, allowLocalDevLoopback })
+    ? trimmed
+    : undefined;
 }
 
 function formatUpdateError(error: unknown, feedConfig: GenericUpdateFeedOptions): string {
@@ -280,10 +282,18 @@ function formatUpdateError(error: unknown, feedConfig: GenericUpdateFeedOptions)
   if (!raw) {
     return `Update check failed for generic feed ${feedConfig.url}`;
   }
-  if (/ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|Cannot find channel|latest(?:-[a-z0-9-]+)?\.yml|stable(?:-[a-z0-9-]+)?\.yml|test(?:-[a-z0-9-]+)?\.yml|app-update\.yml|HttpError:\s*404|status code 404/i.test(raw)) {
+  if (
+    /ERR_UPDATER_CHANNEL_FILE_NOT_FOUND|Cannot find channel|latest(?:-[a-z0-9-]+)?\.yml|stable(?:-[a-z0-9-]+)?\.yml|test(?:-[a-z0-9-]+)?\.yml|app-update\.yml|HttpError:\s*404|status code 404/i.test(
+      raw,
+    )
+  ) {
     return `Update feed manifest not found at ${feedConfig.url}: ${raw}`;
   }
-  if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_|fetch failed/i.test(raw)) {
+  if (
+    /ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|ERR_CONNECTION_|fetch failed/i.test(
+      raw,
+    )
+  ) {
     return `Update feed unreachable at ${feedConfig.url}: ${raw}`;
   }
   return raw;
@@ -304,7 +314,7 @@ export class DesktopUpdaterController {
 
   constructor(options: DesktopUpdaterControllerOptions) {
     this.isPackaged = options.isPackaged;
-    this.scopeChannel = options.channel ?? 'stable';
+    this.scopeChannel = options.channel ?? "stable";
     this.allowLocalDevLoopback = Boolean(options.allowLocalDevLoopback);
     this.feedConfig = resolveUpdateFeedConfig({
       channel: this.scopeChannel,
@@ -316,11 +326,11 @@ export class DesktopUpdaterController {
     this.loadAutoUpdater =
       options.loadAutoUpdater ??
       (async () => {
-        const mod = await import('electron-updater');
+        const mod = await import("electron-updater");
         return resolveElectronAutoUpdater(mod);
       });
     this.state = {
-      status: options.isPackaged ? 'idle' : 'unsupported',
+      status: options.isPackaged ? "idle" : "unsupported",
       currentVersion: options.currentVersion,
     };
   }
@@ -338,18 +348,26 @@ export class DesktopUpdaterController {
    * the Ed25519 signed config). When `currentVersion < minRequiredVersion`,
    * sets `mandatory: true` so Studio can display a non-dismissable update gate.
    */
-  setMinimumVersionPolicy(policy: DesktopMinimumVersionPolicy | null | undefined): DesktopUpdateState {
-    const rawMin = typeof policy?.minRequiredVersion === 'string' ? policy.minRequiredVersion.trim() : '';
-    const minRequiredVersion = rawMin && SEMVER_PATTERN.test(rawMin) ? normalizeSemver(rawMin) : undefined;
+  setMinimumVersionPolicy(
+    policy: DesktopMinimumVersionPolicy | null | undefined,
+  ): DesktopUpdateState {
+    const rawMin =
+      typeof policy?.minRequiredVersion === "string" ? policy.minRequiredVersion.trim() : "";
+    const minRequiredVersion =
+      rawMin && SEMVER_PATTERN.test(rawMin) ? normalizeSemver(rawMin) : undefined;
     const mandatory = Boolean(
       minRequiredVersion && compareSemver(this.state.currentVersion, minRequiredVersion) < 0,
     );
-    const rawReason = typeof policy?.reason === 'string'
-      ? policy.reason.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, 500)
-      : '';
+    const rawReason =
+      typeof policy?.reason === "string"
+        ? policy.reason
+            .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "")
+            .trim()
+            .slice(0, 500)
+        : "";
     const mandatoryReason = mandatory && rawReason ? rawReason : undefined;
 
-    const rawDownloadUrl = typeof policy?.downloadUrl === 'string' ? policy.downloadUrl.trim() : '';
+    const rawDownloadUrl = typeof policy?.downloadUrl === "string" ? policy.downloadUrl.trim() : "";
     const safeDownloadUrl =
       rawDownloadUrl &&
       isUrlInAllowedDomainScope(rawDownloadUrl, {
@@ -403,7 +421,7 @@ export class DesktopUpdaterController {
 
   private async getUpdater(): Promise<AutoUpdaterLike> {
     if (!this.updaterPromise) {
-      this.updaterPromise = this.loadAutoUpdater().catch(error => {
+      this.updaterPromise = this.loadAutoUpdater().catch((error) => {
         this.updaterPromise = null;
         throw error;
       });
@@ -413,21 +431,21 @@ export class DesktopUpdaterController {
       this.attached = true;
       updater.autoDownload = this.isPackaged ? this.autoDownload : false;
       updater.autoInstallOnAppQuit = this.isPackaged ? this.autoInstallOnAppQuit : false;
-      updater.allowPrerelease = this.feedConfig.channel === 'test';
+      updater.allowPrerelease = this.feedConfig.channel === "test";
       updater.channel = this.feedConfig.channel;
       updater.setFeedURL({
-        provider: 'generic',
+        provider: "generic",
         url: this.feedConfig.url,
         channel: this.feedConfig.channel,
       });
 
-      updater.on('checking-for-update', () => {
-        this.setState({ status: 'checking', message: undefined });
+      updater.on("checking-for-update", () => {
+        this.setState({ status: "checking", message: undefined });
       });
-      updater.on('update-available', (info: any) => {
+      updater.on("update-available", (info: any) => {
         this.setState({
-          status: 'available',
-          availableVersion: typeof info?.version === 'string' ? info.version : undefined,
+          status: "available",
+          availableVersion: typeof info?.version === "string" ? info.version : undefined,
           releaseNotes: sanitizeReleaseNotes(info?.releaseNotes),
           releaseNotesUrl: resolveSafeReleaseNotesUrl(
             info,
@@ -438,9 +456,9 @@ export class DesktopUpdaterController {
           message: undefined,
         });
       });
-      updater.on('update-not-available', () => {
+      updater.on("update-not-available", () => {
         this.setState({
-          status: 'up-to-date',
+          status: "up-to-date",
           availableVersion: undefined,
           progress: undefined,
           releaseNotes: undefined,
@@ -449,14 +467,14 @@ export class DesktopUpdaterController {
           message: undefined,
         });
       });
-      updater.on('download-progress', (progress: any) => {
+      updater.on("download-progress", (progress: any) => {
         const percent =
-          typeof progress?.percent === 'number'
+          typeof progress?.percent === "number"
             ? Math.max(0, Math.min(100, Math.round(progress.percent)))
             : undefined;
-        this.setState({ status: 'downloading', progress: percent, message: undefined });
+        this.setState({ status: "downloading", progress: percent, message: undefined });
       });
-      updater.on('update-downloaded', (info: any) => {
+      updater.on("update-downloaded", (info: any) => {
         const nextNotes = sanitizeReleaseNotes(info?.releaseNotes);
         const nextNotesUrl = resolveSafeReleaseNotesUrl(
           info,
@@ -464,18 +482,18 @@ export class DesktopUpdaterController {
           this.allowLocalDevLoopback,
         );
         this.setState({
-          status: 'downloaded',
+          status: "downloaded",
           availableVersion:
-            typeof info?.version === 'string' ? info.version : this.state.availableVersion,
+            typeof info?.version === "string" ? info.version : this.state.availableVersion,
           releaseNotes: nextNotes ?? this.state.releaseNotes,
           releaseNotesUrl: nextNotesUrl ?? this.state.releaseNotesUrl,
           progress: 100,
           message: undefined,
         });
       });
-      updater.on('error', (error: unknown) => {
+      updater.on("error", (error: unknown) => {
         this.setState({
-          status: 'error',
+          status: "error",
           message: formatUpdateError(error, this.feedConfig),
         });
       });
@@ -486,19 +504,19 @@ export class DesktopUpdaterController {
   async checkForUpdates(): Promise<DesktopUpdateState> {
     if (!this.isPackaged) {
       return this.setState({
-        status: 'unsupported',
+        status: "unsupported",
         checkedAt: new Date().toISOString(),
-        message: 'Auto-update is available in packaged desktop releases.',
+        message: "Auto-update is available in packaged desktop releases.",
       });
     }
-    this.setState({ status: 'checking', message: undefined, checkedAt: new Date().toISOString() });
+    this.setState({ status: "checking", message: undefined, checkedAt: new Date().toISOString() });
     try {
       const updater = await this.getUpdater();
       await updater.checkForUpdates();
       return this.getState();
     } catch (error) {
       return this.setState({
-        status: 'error',
+        status: "error",
         message: formatUpdateError(error, this.feedConfig),
       });
     }
@@ -507,29 +525,35 @@ export class DesktopUpdaterController {
   async downloadUpdate(): Promise<DesktopUpdateState> {
     if (!this.isPackaged) {
       return this.setState({
-        status: 'unsupported',
-        message: 'Auto-update is available in packaged desktop releases.',
+        status: "unsupported",
+        message: "Auto-update is available in packaged desktop releases.",
       });
     }
-    if (this.state.status === 'downloaded') {
+    if (this.state.status === "downloaded") {
       return this.getState();
     }
-    this.setState({ status: 'downloading', progress: this.state.progress ?? 0, message: undefined });
+    this.setState({
+      status: "downloading",
+      progress: this.state.progress ?? 0,
+      message: undefined,
+    });
     try {
       const updater = await this.getUpdater();
       await updater.downloadUpdate();
       return this.getState();
     } catch (error) {
       return this.setState({
-        status: 'error',
+        status: "error",
         message: formatUpdateError(error, this.feedConfig),
       });
     }
   }
 
-  async installUpdateNow(beforeQuit?: () => Promise<void> | void): Promise<{ ok: boolean; error?: string }> {
+  async installUpdateNow(
+    beforeQuit?: () => Promise<void> | void,
+  ): Promise<{ ok: boolean; error?: string }> {
     if (!this.isPackaged) {
-      return { ok: false, error: 'Auto-update is available in packaged desktop releases.' };
+      return { ok: false, error: "Auto-update is available in packaged desktop releases." };
     }
     try {
       const updater = await this.getUpdater();

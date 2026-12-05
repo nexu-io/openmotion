@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
-import { Button } from 'open-design-ui/button';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { copyTextToClipboard } from '../utils/clipboard';
+import { useEffect, useRef, useState } from "react";
+import { Button } from "open-design-ui/button";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { copyTextToClipboard } from "../utils/clipboard";
 
 export type MobileEditorDesktopGuideProps = {
   href: string;
   onExplore: () => void;
-  onCopyFeedback: (message: string, tone: 'info' | 'error') => void;
+  onCopyFeedback: (message: string, tone: "info" | "error") => void;
 };
 
 export function MobileEditorDesktopGuide({
@@ -38,9 +38,9 @@ export function MobileEditorDesktopGuide({
         setCopied(false);
         resetTimerRef.current = null;
       }, 2000);
-      onCopyFeedback(t('Link copied. Open it on your computer.'), 'info');
+      onCopyFeedback(t("Link copied. Open it on your computer."), "info");
     } else {
-      onCopyFeedback(t('Could not copy link. Copy the address from your browser bar.'), 'error');
+      onCopyFeedback(t("Could not copy link. Copy the address from your browser bar."), "error");
     }
   };
 
@@ -51,10 +51,12 @@ export function MobileEditorDesktopGuide({
           <RemixIcon name="computer-line" size={28} />
         </div>
         <h1 id="om-mobile-editor-guide-title" className="om-mobile-editor-guide-title">
-          {t('Edit on desktop')}
+          {t("Edit on desktop")}
         </h1>
         <p className="om-mobile-editor-guide-copy">
-          {t('The OpenMotion editor works best on a desktop browser. Copy this link to open it on your computer, or return to Explore.')}
+          {t(
+            "The OpenMotion editor works best on a desktop browser. Copy this link to open it on your computer, or return to Explore.",
+          )}
         </p>
         <div className="om-mobile-editor-guide-url" title={href}>
           <RemixIcon name="link" size={14} className="om-mobile-editor-guide-url-icon" />
@@ -68,8 +70,8 @@ export function MobileEditorDesktopGuide({
             className="om-mobile-editor-guide-action"
             onClick={() => void handleCopyLink()}
           >
-            <RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={16} />
-            {t(copied ? 'Link copied' : 'Copy link')}
+            <RemixIcon name={copied ? "check-line" : "file-copy-line"} size={16} />
+            {t(copied ? "Link copied" : "Copy link")}
           </Button>
           <Button
             type="button"
@@ -78,7 +80,7 @@ export function MobileEditorDesktopGuide({
             className="om-mobile-editor-guide-action"
             onClick={onExplore}
           >
-            {t('Back to Explore')}
+            {t("Back to Explore")}
           </Button>
         </div>
       </div>

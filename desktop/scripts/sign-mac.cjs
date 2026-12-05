@@ -1,7 +1,7 @@
-const { execFile } = require('node:child_process');
-const fs = require('node:fs');
-const path = require('node:path');
-const { promisify } = require('node:util');
+const { execFile } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const { promisify } = require("node:util");
 
 const execFileAsync = promisify(execFile);
 
@@ -18,19 +18,12 @@ const MACHO_SINGLE_MAGICS = new Set([
   0xbfbafeca, // FAT_CIGAM_64
 ]);
 
-const BUNDLE_EXTENSIONS = new Set([
-  '.app',
-  '.framework',
-  '.xpc',
-  '.appex',
-  '.plugin',
-  '.bundle',
-]);
+const BUNDLE_EXTENSIONS = new Set([".app", ".framework", ".xpc", ".appex", ".plugin", ".bundle"]);
 
 function isMachOFile(filePath) {
   let fd;
   try {
-    fd = fs.openSync(filePath, 'r');
+    fd = fs.openSync(filePath, "r");
     const buf = Buffer.alloc(8);
     const bytesRead = fs.readSync(fd, buf, 0, 8, 0);
     if (bytesRead < 4) return false;
@@ -63,15 +56,15 @@ function shouldIgnorePath(filePath, ignore) {
   if (!ignore) return false;
   const matchers = Array.isArray(ignore) ? ignore : [ignore];
   return matchers.some((matcher) => {
-    if (typeof matcher === 'function') return Boolean(matcher(filePath));
+    if (typeof matcher === "function") return Boolean(matcher(filePath));
     if (matcher instanceof RegExp) return matcher.test(filePath);
-    if (typeof matcher === 'string') return filePath.includes(matcher);
+    if (typeof matcher === "string") return filePath.includes(matcher);
     return false;
   });
 }
 
 function discoverSignTargets(appPath, { extraBinaries = [], ignore = null } = {}) {
-  const contentsDir = path.join(appPath, 'Contents');
+  const contentsDir = path.join(appPath, "Contents");
   const targets = [];
 
   function walk(dirPath) {
@@ -92,7 +85,7 @@ function discoverSignTargets(appPath, { extraBinaries = [], ignore = null } = {}
       if (stat.isSymbolicLink()) continue;
 
       if (stat.isFile()) {
-        if (path.extname(fullPath) === '.cstemp') {
+        if (path.extname(fullPath) === ".cstemp") {
           try {
             fs.rmSync(fullPath, { force: true });
           } catch {
@@ -175,7 +168,7 @@ async function runWithConcurrency(items, concurrency, worker) {
 }
 
 function resolveConcurrency(env = process.env) {
-  const raw = Number.parseInt(String(env.OM_CODESIGN_CONCURRENCY || ''), 10);
+  const raw = Number.parseInt(String(env.OM_CODESIGN_CONCURRENCY || ""), 10);
   if (Number.isFinite(raw) && raw >= 1) {
     return Math.min(raw, MAX_CONCURRENCY);
   }
@@ -184,28 +177,26 @@ function resolveConcurrency(env = process.env) {
 
 function buildCodesignArgs(filePath, opts, perFileOptions = {}) {
   const identity =
-    typeof opts.identity === 'string'
-      ? opts.identity
-      : opts.identity?.hash || opts.identity?.name;
+    typeof opts.identity === "string" ? opts.identity : opts.identity?.hash || opts.identity?.name;
   if (!identity) {
-    throw new Error('[sign-mac] Missing signing identity.');
+    throw new Error("[sign-mac] Missing signing identity.");
   }
 
-  const args = ['--sign', identity, '--force'];
+  const args = ["--sign", identity, "--force"];
   if (opts.keychain) {
-    args.push('--keychain', opts.keychain);
+    args.push("--keychain", opts.keychain);
   }
   if (perFileOptions.requirements) {
-    if (perFileOptions.requirements.startsWith('=')) {
+    if (perFileOptions.requirements.startsWith("=")) {
       args.push(`-r${perFileOptions.requirements}`);
     } else {
-      args.push('--requirements', perFileOptions.requirements);
+      args.push("--requirements", perFileOptions.requirements);
     }
   }
   if (perFileOptions.timestamp) {
     args.push(`--timestamp=${perFileOptions.timestamp}`);
   } else {
-    args.push('--timestamp');
+    args.push("--timestamp");
   }
 
   const runtimeOptions = [];
@@ -213,23 +204,26 @@ function buildCodesignArgs(filePath, opts, perFileOptions = {}) {
     const flags = Array.isArray(perFileOptions.signatureFlags)
       ? perFileOptions.signatureFlags
       : String(perFileOptions.signatureFlags)
-          .split(',')
+          .split(",")
           .map((f) => f.trim())
           .filter(Boolean);
     runtimeOptions.push(...flags);
   }
   if (perFileOptions.hardenedRuntime !== false) {
-    runtimeOptions.push('runtime');
+    runtimeOptions.push("runtime");
   }
   if (runtimeOptions.length > 0) {
-    args.push('--options', [...new Set(runtimeOptions)].join(','));
+    args.push("--options", [...new Set(runtimeOptions)].join(","));
   }
 
-  if (Array.isArray(perFileOptions.additionalArguments) && perFileOptions.additionalArguments.length > 0) {
+  if (
+    Array.isArray(perFileOptions.additionalArguments) &&
+    perFileOptions.additionalArguments.length > 0
+  ) {
     args.push(...perFileOptions.additionalArguments);
   }
   if (perFileOptions.entitlements) {
-    args.push('--entitlements', perFileOptions.entitlements);
+    args.push("--entitlements", perFileOptions.entitlements);
   }
 
   args.push(filePath);
@@ -247,15 +241,15 @@ async function signSingleTarget(filePath, opts, { maxAttempts = DEFAULT_MAX_ATTE
   let lastError;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      await execFileAsync('codesign', args, { maxBuffer: 10 * 1024 * 1024 });
+      await execFileAsync("codesign", args, { maxBuffer: 10 * 1024 * 1024 });
       return;
     } catch (err) {
       lastError = err;
       if (attempt < maxAttempts) {
         const delayMs = 1500 * attempt;
-        const stderr = (err && err.stderr ? String(err.stderr).trim() : '').split('\n')[0] || '';
+        const stderr = (err && err.stderr ? String(err.stderr).trim() : "").split("\n")[0] || "";
         console.warn(
-          `[sign-mac] Retry ${attempt}/${maxAttempts - 1} for ${path.basename(filePath)} after ${delayMs}ms${stderr ? `: ${stderr}` : ''}`,
+          `[sign-mac] Retry ${attempt}/${maxAttempts - 1} for ${path.basename(filePath)} after ${delayMs}ms${stderr ? `: ${stderr}` : ""}`,
         );
         await sleep(delayMs);
       }
@@ -266,7 +260,7 @@ async function signSingleTarget(filePath, opts, { maxAttempts = DEFAULT_MAX_ATTE
 
 async function signMacApp(opts) {
   if (!opts || !opts.app) {
-    throw new Error('[sign-mac] Missing opts.app path.');
+    throw new Error("[sign-mac] Missing opts.app path.");
   }
   const t0 = Date.now();
   const concurrency = resolveConcurrency(process.env);
@@ -278,7 +272,7 @@ async function signMacApp(opts) {
   waves.push([opts.app]);
 
   const totalTargets = waves.reduce((sum, wave) => sum + wave.length, 0);
-  const waveSummary = waves.map((w, i) => `W${i + 1}:${w.length}`).join(', ');
+  const waveSummary = waves.map((w, i) => `W${i + 1}:${w.length}`).join(", ");
   console.log(
     `[sign-mac] Signing ${totalTargets} Mach-O/bundle targets across ${waves.length} waves (${waveSummary}, concurrency=${concurrency})...`,
   );
@@ -292,12 +286,12 @@ async function signMacApp(opts) {
   }
 
   const verifyStart = Date.now();
-  const verifyArgs = ['--verify', '--deep'];
+  const verifyArgs = ["--verify", "--deep"];
   if (opts.strictVerify !== false) {
-    verifyArgs.push('--strict');
+    verifyArgs.push("--strict");
   }
-  verifyArgs.push('--verbose=2', opts.app);
-  await execFileAsync('codesign', verifyArgs, { maxBuffer: 10 * 1024 * 1024 });
+  verifyArgs.push("--verbose=2", opts.app);
+  await execFileAsync("codesign", verifyArgs, { maxBuffer: 10 * 1024 * 1024 });
 
   console.log(
     `[sign-mac] Verified ${path.basename(opts.app)} in ${((Date.now() - verifyStart) / 1000).toFixed(1)}s (total=${((Date.now() - t0) / 1000).toFixed(1)}s)`,

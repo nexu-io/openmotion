@@ -1,11 +1,11 @@
-import { type BrowserWindow, WebContentsView } from 'electron';
-import path from 'node:path';
-import { getDesktopWindowBackgroundColor } from './platform.ts';
+import { type BrowserWindow, WebContentsView } from "electron";
+import path from "node:path";
+import { getDesktopWindowBackgroundColor } from "./platform.ts";
 
 export type BootOverlayControllerDeps = {
   distDir: string;
   getMainWindow: () => BrowserWindow | null;
-  getCurrentTheme: () => 'light' | 'dark';
+  getCurrentTheme: () => "light" | "dark";
   isShuttingDown: () => boolean;
 };
 
@@ -98,7 +98,7 @@ export function createBootOverlayController(
     const currentTheme = deps.getCurrentTheme();
     const view = new WebContentsView({
       webPreferences: {
-        preload: path.join(deps.distDir, 'preload.cjs'),
+        preload: path.join(deps.distDir, "preload.cjs"),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -116,28 +116,28 @@ export function createBootOverlayController(
     win.contentView.addChildView(view);
     syncBounds();
 
-    win.on('resize', syncBounds);
-    win.on('maximize', syncBounds);
-    win.on('unmaximize', syncBounds);
-    win.on('enter-full-screen', syncBounds);
-    win.on('leave-full-screen', syncBounds);
+    win.on("resize", syncBounds);
+    win.on("maximize", syncBounds);
+    win.on("unmaximize", syncBounds);
+    win.on("enter-full-screen", syncBounds);
+    win.on("leave-full-screen", syncBounds);
     bootOverlaySyncCleanup = () => {
       if (win.isDestroyed()) return;
-      win.off('resize', syncBounds);
-      win.off('maximize', syncBounds);
-      win.off('unmaximize', syncBounds);
-      win.off('enter-full-screen', syncBounds);
-      win.off('leave-full-screen', syncBounds);
+      win.off("resize", syncBounds);
+      win.off("maximize", syncBounds);
+      win.off("unmaximize", syncBounds);
+      win.off("enter-full-screen", syncBounds);
+      win.off("leave-full-screen", syncBounds);
     };
 
-    view.webContents.once('did-finish-load', () => {
+    view.webContents.once("did-finish-load", () => {
       syncBounds();
       onReady();
     });
 
     void view.webContents
-      .loadFile(path.join(deps.distDir, 'splash.html'), {
-        query: { theme: currentTheme, embedded: '1' },
+      .loadFile(path.join(deps.distDir, "splash.html"), {
+        query: { theme: currentTheme, embedded: "1" },
       })
       .catch(() => {
         teardownImmediate();

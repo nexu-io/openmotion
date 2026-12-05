@@ -1,30 +1,34 @@
-import type { ReactNode, RefObject } from 'react';
+import type { ReactNode, RefObject } from "react";
 import type {
   PoolItem,
   ScenarioCommand,
   ScenarioRun,
   ScenarioStepState,
   StepIteration,
-} from '../../../shared/scenario-runs';
+} from "../../../shared/scenario-runs";
 import type {
   PoolKind,
   ScenarioDefinition,
   ScenarioId,
   ScenarioStepDefinition,
   ScenarioWorkspaceMode,
-} from '../../../shared/scenarios';
-import type { useToast } from '../hooks/useToast';
-import type { StudioDestination } from '../motion/creativeStudios';
+} from "../../../shared/scenarios";
+import type { useToast } from "../hooks/useToast";
+import type { StudioDestination } from "../motion/creativeStudios";
 
 export type ScenarioRunApi = {
   ensureRun(): Promise<ScenarioRun>;
-  mutate<T = { run: ScenarioRun }>(intent: string, command: ScenarioCommand, args: Record<string, unknown>): Promise<T>;
+  mutate<T = { run: ScenarioRun }>(
+    intent: string,
+    command: ScenarioCommand,
+    args: Record<string, unknown>,
+  ): Promise<T>;
   refresh(): Promise<void>;
   busy: ReadonlySet<string>;
 };
 
 export type StepOutputPanelMeta = {
-  status?: 'running' | 'failed' | 'ready';
+  status?: "running" | "failed" | "ready";
   version?: number;
 };
 
@@ -40,10 +44,15 @@ export type StepProps = {
   pool: {
     items: PoolItem[];
     byId: Map<string, PoolItem>;
-    requestPick(opts: { slot: string; kinds: PoolKind[]; max?: number; selected: string[] }): Promise<string[] | null>;
+    requestPick(opts: {
+      slot: string;
+      kinds: PoolKind[];
+      max?: number;
+      selected: string[];
+    }): Promise<string[] | null>;
     highlight(ids: string[]): void;
   };
-  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
+  toast: Pick<ReturnType<typeof useToast>, "showToast">;
   briefSaveRef?: BriefSaveRef;
   validateNextRef?: RefObject<(() => boolean) | null>;
   nav: {

@@ -1,22 +1,22 @@
-import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { readFile, readdir } from 'node:fs/promises';
-import path from 'node:path';
-import { CloudError } from '../contracts/errors.ts';
-import type { HotTextCachePort } from '../services/project-files-service.ts';
-import { fontFaces, prepareFont, type FontMetadata } from '../../shared/studio-fonts.ts';
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { CloudError } from "../contracts/errors.ts";
+import type { HotTextCachePort } from "../services/project-files-service.ts";
+import { fontFaces, prepareFont, type FontMetadata } from "../../shared/studio-fonts.ts";
 
 export interface BakedFontCatalogEntry {
   readonly family: string;
   readonly file: string;
   readonly weight?: string;
-  readonly style?: 'normal' | 'italic';
+  readonly style?: "normal" | "italic";
   readonly postscriptName?: string;
 }
 
 export interface PreparedFontPayload extends FontMetadata {
   readonly data: Buffer;
-  readonly format: 'otf' | 'woff2' | 'woff' | 'ttf';
+  readonly format: "otf" | "woff2" | "woff" | "ttf";
 }
 
 export interface ContainerFontCatalog {
@@ -24,15 +24,19 @@ export interface ContainerFontCatalog {
   getFont(family: string): Promise<PreparedFontPayload | null>;
   prepareBuffer(bytes: Buffer, requestedFamily?: string): PreparedFontPayload;
   inspectBuffer(bytes: Buffer): FontMetadata | null;
-  fetchGoogleFontCss(families: readonly string[], fontCssCache?: HotTextCachePort, fetchImpl?: typeof fetch): Promise<string>;
+  fetchGoogleFontCss(
+    families: readonly string[],
+    fontCssCache?: HotTextCachePort,
+    fetchImpl?: typeof fetch,
+  ): Promise<string>;
 }
 
 const FONT_EXT_RE = /\.(?:ttf|otf|ttc|woff2?|eot)$/i;
 const SAFE_GOOGLE_FAMILY_RE = /^[a-zA-Z0-9 +:,;@._-]{1,120}$/;
 
 function createFontParser(runtimeRoot: string): (bytes: Buffer) => unknown {
-  const req = createRequire(path.resolve(runtimeRoot, 'package.json'));
-  const fontkit = req('fontkit') as { create: (bytes: Buffer) => unknown };
+  const req = createRequire(path.resolve(runtimeRoot, "package.json"));
+  const fontkit = req("fontkit") as { create: (bytes: Buffer) => unknown };
   return fontkit.create;
 }
 
@@ -41,11 +45,15 @@ function createFontParser(runtimeRoot: string): (bytes: Buffer) => unknown {
  * (never scans host OS font directories such as `/System/Library/Fonts` or `/usr/share/fonts`).
  * Gracefully degrades to an empty family list when the baked directory is absent (e.g., local unit tests).
  */
-export function createContainerFontCatalog(options: {
-  fontsDir?: string;
-  runtimeRoot?: string;
-} = {}): ContainerFontCatalog {
-  const fontsDir = path.resolve(options.fontsDir ?? process.env.OPENMOTION_FONTS_DIR ?? '/app/fonts');
+export function createContainerFontCatalog(
+  options: {
+    fontsDir?: string;
+    runtimeRoot?: string;
+  } = {},
+): ContainerFontCatalog {
+  const fontsDir = path.resolve(
+    options.fontsDir ?? process.env.OPENMOTION_FONTS_DIR ?? "/app/fonts",
+  );
   const runtimeRoot = options.runtimeRoot ?? process.cwd();
   let cachedParser: ((bytes: Buffer) => unknown) | null = null;
 
@@ -64,13 +72,20 @@ export function createContainerFontCatalog(options: {
         const byLowerFamily = new Map<string, string>();
 
         // Prefer explicit baked catalog.json when present inside /app/fonts.
-        const catalogJsonPath = path.join(fontsDir, 'catalog.json');
+        const catalogJsonPath = path.join(fontsDir, "catalog.json");
         try {
-          const raw = await readFile(catalogJsonPath, 'utf8');
-          const parsed = JSON.parse(raw) as { fonts?: BakedFontCatalogEntry[] } | BakedFontCatalogEntry[];
-          const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed.fonts) ? parsed.fonts : [];
+          const raw = await readFile(catalogJsonPath, "utf8");
+          const parsed = JSON.parse(raw) as
+            | { fonts?: BakedFontCatalogEntry[] }
+            | BakedFontCatalogEntry[];
+          const list = Array.isArray(parsed)
+            ? parsed
+            : Array.isArray(parsed.fonts)
+              ? parsed.fonts
+              : [];
           for (const entry of list) {
-            if (!entry || typeof entry.family !== 'string' || typeof entry.file !== 'string') continue;
+            if (!entry || typeof entry.family !== "string" || typeof entry.file !== "string")
+              continue;
             const resolved = path.resolve(fontsDir, entry.file);
             if (!resolved.startsWith(fontsDir + path.sep)) continue;
             byLowerFamily.set(entry.family.toLowerCase(), resolved);
@@ -91,7 +106,7 @@ export function createContainerFontCatalog(options: {
               const bytes = await readFile(fullPath);
               const faces = fontFaces(bytes, parse);
               for (const face of faces) {
-                if (!face.family.startsWith('.') && !byLowerFamily.has(face.family.toLowerCase())) {
+                if (!face.family.startsWith(".") && !byLowerFamily.has(face.family.toLowerCase())) {
                   byLowerFamily.set(face.family.toLowerCase(), fullPath);
                 }
               }
@@ -167,16 +182,20 @@ export function createContainerFontCatalog(options: {
         .map((f) => f.trim())
         .filter((f) => f.length > 0 && SAFE_GOOGLE_FAMILY_RE.test(f));
       if (cleaned.length === 0) {
-        throw new CloudError('INVALID_ARGUMENT', 'At least one valid Google Font family is required.', {
-          status: 400,
-          applied: false,
-        });
+        throw new CloudError(
+          "INVALID_ARGUMENT",
+          "At least one valid Google Font family is required.",
+          {
+            status: 400,
+            applied: false,
+          },
+        );
       }
 
       const sorted = [...new Set(cleaned)].sort((a, b) => a.localeCompare(b));
-      const query = sorted.map((f) => `family=${encodeURIComponent(f)}`).join('&');
+      const query = sorted.map((f) => `family=${encodeURIComponent(f)}`).join("&");
       const url = `https://fonts.googleapis.com/css2?${query}&display=swap`;
-      const hash = createHash('sha256').update(url).digest('hex');
+      const hash = createHash("sha256").update(url).digest("hex");
 
       if (fontCssCache?.getFontCss) {
         const cached = await fontCssCache.getFontCss(hash).catch(() => null);
@@ -185,15 +204,19 @@ export function createContainerFontCatalog(options: {
 
       const response = await fetchImpl(url, {
         headers: {
-          'User-Agent':
-            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+          "User-Agent":
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         },
       });
       if (!response.ok) {
-        throw new CloudError('SERVICE_UNAVAILABLE', `Google Fonts request failed (${response.status}).`, {
-          status: 502,
-          applied: false,
-        });
+        throw new CloudError(
+          "SERVICE_UNAVAILABLE",
+          `Google Fonts request failed (${response.status}).`,
+          {
+            status: 502,
+            applied: false,
+          },
+        );
       }
       const css = await response.text();
       if (fontCssCache?.setFontCss) {

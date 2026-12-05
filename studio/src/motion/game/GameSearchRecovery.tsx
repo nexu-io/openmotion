@@ -1,8 +1,8 @@
-import { Button } from 'open-design-ui/button';
-import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
-import type { GameSearchFallbackKind } from './gameSearch';
-import './gameSearchRecovery.css';
+import { Button } from "open-design-ui/button";
+import { useI18n } from "../../i18n/I18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import type { GameSearchFallbackKind } from "./gameSearch";
+import "./gameSearchRecovery.css";
 
 export function GameSearchRecovery({
   fallbackKind,
@@ -29,19 +29,18 @@ export function GameSearchRecovery({
   return (
     <div className="om-game-search-fallback">
       <p className="om-game-search-fallback-text">
-        {fallbackKind === 'cross-category'
+        {fallbackKind === "cross-category"
           ? t('Found matching games in all categories for "{query}"', { query: trimmed })
-          : fallbackKind === 'similar'
-            ? t('No exact match for "{query}". Try similar games below or build it with AI.', { query: trimmed })
-            : t('No exact match for "{query}". Try these popular games or build it with AI.', { query: trimmed })}
+          : fallbackKind === "similar"
+            ? t('No exact match for "{query}". Try similar games below or build it with AI.', {
+                query: trimmed,
+              })
+            : t('No exact match for "{query}". Try these popular games or build it with AI.', {
+                query: trimmed,
+              })}
       </p>
       <div className="om-game-search-fallback-actions">
-        <Button
-          variant="primary"
-          size="sm"
-          type="button"
-          onClick={onCreateWithAi}
-        >
+        <Button variant="primary" size="sm" type="button" onClick={onCreateWithAi}>
           <RemixIcon name="sparkling-line" size={14} />
           <span>{t('Create "{query}" with AI', { query: trimmed })}</span>
         </Button>
@@ -52,7 +51,7 @@ export function GameSearchRecovery({
             className="om-game-search-tonal-btn"
             onClick={onShowAllCategories}
           >
-            {t('Show all categories')}
+            {t("Show all categories")}
           </Button>
         )}
         <Button
@@ -62,13 +61,13 @@ export function GameSearchRecovery({
           data-testid="game-reset-filters-btn"
           onClick={onClear}
         >
-          {t('Clear')}
+          {t("Clear")}
         </Button>
       </div>
       <div className="om-game-search-topics">
-        <span className="om-eyebrow">{t('Try popular topics')}</span>
+        <span className="om-eyebrow">{t("Try popular topics")}</span>
         <div className="om-game-search-topic-list">
-          {topics.map(topic => (
+          {topics.map((topic) => (
             <Button
               key={topic}
               variant="plain"

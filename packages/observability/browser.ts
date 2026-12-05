@@ -1,9 +1,6 @@
-import type * as SentryTypes from '@sentry/react';
-import type { ErrorInfo } from 'react';
-import {
-  readBrowserObservabilityConfig,
-  type BrowserObservabilityConfig,
-} from './config.ts';
+import type * as SentryTypes from "@sentry/react";
+import type { ErrorInfo } from "react";
+import { readBrowserObservabilityConfig, type BrowserObservabilityConfig } from "./config.ts";
 import {
   sanitizeSentryBreadcrumb,
   sanitizeSentryEvent,
@@ -12,7 +9,7 @@ import {
   type SentryLikeBreadcrumb,
   type SentryLikeEvent,
   type SentryLikeEventHint,
-} from './sanitize.ts';
+} from "./sanitize.ts";
 
 const MAX_ERROR_EVENTS_PER_SESSION = 50;
 const MAX_QUEUED_BOOT_OPERATIONS = 50;
@@ -25,8 +22,10 @@ const storageRoutes = [
   /project-archives\/[^/?#]+\/file/,
   /templates\/[^/?#]+\/(?:source|poster|preview)/,
   /template-source/,
-].map(route => route.source).join('|');
-const apiPrefix = '/(?:api|motion-api)/';
+]
+  .map((route) => route.source)
+  .join("|");
+const apiPrefix = "/(?:api|motion-api)/";
 const storagePath = `${apiPrefix}(?:${storageRoutes})(?=[/?#]|$)`;
 
 export interface SentryBrowserSdkLike {
@@ -57,7 +56,7 @@ export interface ObservabilityContextPatch {
   readonly sessionId?: string | null;
   readonly page?: string | null;
   readonly authMode?: string | null;
-  readonly hostKind?: 'desktop' | 'connect-script' | 'web' | null;
+  readonly hostKind?: "desktop" | "connect-script" | "web" | null;
   readonly shellVersion?: string | null;
   readonly hostPlatform?: string | null;
   readonly releaseChannel?: string | null;
@@ -70,27 +69,36 @@ export interface CaptureExceptionContext {
 }
 
 export interface PerformanceMetricOptions {
-  readonly unit?: 'millisecond' | 'second' | 'none' | 'ratio';
+  readonly unit?: "millisecond" | "second" | "none" | "ratio";
   readonly attributes?: Record<string, string | number | boolean>;
 }
 
 export interface ObservabilityBreadcrumbInput {
   readonly category: string;
   readonly message?: string;
-  readonly level?: 'info' | 'warning' | 'error';
+  readonly level?: "info" | "warning" | "error";
   readonly data?: Record<string, string | number | boolean>;
 }
 
 type QueuedOperation =
-  | { readonly kind: 'exception'; readonly error: unknown; readonly context: CaptureExceptionContext }
   | {
-      readonly kind: 'react_boundary';
+      readonly kind: "exception";
+      readonly error: unknown;
+      readonly context: CaptureExceptionContext;
+    }
+  | {
+      readonly kind: "react_boundary";
       readonly error: Error;
       readonly componentStack?: string;
       readonly boundaryName: string;
     }
-  | { readonly kind: 'metric'; readonly name: string; readonly value: number; readonly options: PerformanceMetricOptions }
-  | { readonly kind: 'breadcrumb'; readonly breadcrumb: ObservabilityBreadcrumbInput };
+  | {
+      readonly kind: "metric";
+      readonly name: string;
+      readonly value: number;
+      readonly options: PerformanceMetricOptions;
+    }
+  | { readonly kind: "breadcrumb"; readonly breadcrumb: ObservabilityBreadcrumbInput };
 
 let activeSdk: SentryBrowserSdkLike | null = null;
 let activeConfig: BrowserObservabilityConfig | null = null;
@@ -112,7 +120,7 @@ function extractOrigin(url: string | undefined | null): string | null {
 }
 
 function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function resolveTracePropagationTargets(
@@ -121,9 +129,10 @@ function resolveTracePropagationTargets(
   if (config.tracePropagationTargets && config.tracePropagationTargets.length > 0) {
     // Sentry tests custom strings as substrings, against the full URL and,
     // for same-origin requests, the pathname. Exclude redirects in both forms.
-    return config.tracePropagationTargets.map(target => new RegExp(
-      `^(?!(?:https?://[^/?#]+)?${storagePath}).*${escapeRegExp(target)}`, 'i',
-    ));
+    return config.tracePropagationTargets.map(
+      (target) =>
+        new RegExp(`^(?!(?:https?://[^/?#]+)?${storagePath}).*${escapeRegExp(target)}`, "i"),
+    );
   }
   // A pathname target matches only same-origin requests in the browser SDK.
   return [new RegExp(`^(?!${storagePath})${apiPrefix}`)];
@@ -132,15 +141,15 @@ function resolveTracePropagationTargets(
 function buildDenyUrls(previewOrigin: string | null | undefined): Array<string | RegExp> {
   const deny: Array<string | RegExp> = [/^(?:chrome|moz|safari|safari-web)-extension:\/\//i];
   if (previewOrigin) {
-    deny.push(new RegExp(`^${escapeRegExp(previewOrigin)}(?:/|$)`, 'i'));
+    deny.push(new RegExp(`^${escapeRegExp(previewOrigin)}(?:/|$)`, "i"));
   }
   return deny;
 }
 
 function isEmbeddedPresentation(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === "undefined") return false;
   try {
-    return new URLSearchParams(window.location.search).get('embed') === '1';
+    return new URLSearchParams(window.location.search).get("embed") === "1";
   } catch {
     return false;
   }
@@ -152,40 +161,40 @@ function enqueueOperation(op: QueuedOperation): void {
 }
 
 function applyContextToSdk(sdk: SentryBrowserSdkLike, patch: ObservabilityContextPatch): void {
-  if ('userId' in patch) {
+  if ("userId" in patch) {
     const id = patch.userId?.trim();
     sdk.setUser(id ? { id } : null);
   }
-  if ('workspaceId' in patch) {
-    sdk.setTag('workspace_id', patch.workspaceId?.trim() || undefined);
+  if ("workspaceId" in patch) {
+    sdk.setTag("workspace_id", patch.workspaceId?.trim() || undefined);
   }
-  if ('workspaceRole' in patch) {
-    sdk.setTag('workspace_role', patch.workspaceRole?.trim() || undefined);
+  if ("workspaceRole" in patch) {
+    sdk.setTag("workspace_role", patch.workspaceRole?.trim() || undefined);
   }
-  if ('projectId' in patch) {
-    sdk.setTag('project_id', patch.projectId?.trim() || undefined);
+  if ("projectId" in patch) {
+    sdk.setTag("project_id", patch.projectId?.trim() || undefined);
   }
-  if ('authMode' in patch) {
-    sdk.setTag('auth_mode', patch.authMode?.trim() || undefined);
+  if ("authMode" in patch) {
+    sdk.setTag("auth_mode", patch.authMode?.trim() || undefined);
   }
-  if ('page' in patch) {
-    sdk.setTag('studio_page', patch.page?.trim() || undefined);
+  if ("page" in patch) {
+    sdk.setTag("studio_page", patch.page?.trim() || undefined);
   }
-  if ('hostKind' in patch) {
-    sdk.setTag('host_kind', patch.hostKind?.trim() || undefined);
+  if ("hostKind" in patch) {
+    sdk.setTag("host_kind", patch.hostKind?.trim() || undefined);
   }
-  if ('shellVersion' in patch) {
-    sdk.setTag('shell_version', patch.shellVersion?.trim() || undefined);
+  if ("shellVersion" in patch) {
+    sdk.setTag("shell_version", patch.shellVersion?.trim() || undefined);
   }
-  if ('hostPlatform' in patch) {
-    sdk.setTag('host_platform', patch.hostPlatform?.trim() || undefined);
+  if ("hostPlatform" in patch) {
+    sdk.setTag("host_platform", patch.hostPlatform?.trim() || undefined);
   }
-  if ('releaseChannel' in patch) {
-    sdk.setTag('release_channel', patch.releaseChannel?.trim() || undefined);
+  if ("releaseChannel" in patch) {
+    sdk.setTag("release_channel", patch.releaseChannel?.trim() || undefined);
   }
-  if ('sessionId' in patch) {
+  if ("sessionId" in patch) {
     sdk.setContext(
-      'studio_session',
+      "studio_session",
       patch.sessionId?.trim() ? { session_id: patch.sessionId.trim() } : null,
     );
   }
@@ -202,24 +211,24 @@ function replayQueuedOperations(sdk: SentryBrowserSdkLike): void {
   queuedOperations = [];
   for (const op of pending) {
     try {
-      if (op.kind === 'breadcrumb') {
+      if (op.kind === "breadcrumb") {
         sdk.addBreadcrumb({
           category: op.breadcrumb.category,
           ...(op.breadcrumb.message ? { message: sanitizeText(op.breadcrumb.message) } : {}),
           ...(op.breadcrumb.level ? { level: op.breadcrumb.level } : {}),
           ...(op.breadcrumb.data ? { data: op.breadcrumb.data } : {}),
         });
-      } else if (op.kind === 'metric') {
+      } else if (op.kind === "metric") {
         sdk.metrics.distribution(op.name, op.value, {
           ...(op.options.unit ? { unit: op.options.unit } : {}),
           ...(op.options.attributes ? { attributes: op.options.attributes } : {}),
         });
-      } else if (op.kind === 'react_boundary') {
-        sdk.setTag('error_boundary', op.boundaryName);
+      } else if (op.kind === "react_boundary") {
+        sdk.setTag("error_boundary", op.boundaryName);
         sdk.captureReactException(op.error, {
           componentStack: op.componentStack,
         });
-      } else if (op.kind === 'exception') {
+      } else if (op.kind === "exception") {
         const tags: Record<string, string> = { ...(op.context.tags ?? {}) };
         if (op.context.area) tags.area = op.context.area;
         sdk.captureException(op.error, {
@@ -234,22 +243,23 @@ function replayQueuedOperations(sdk: SentryBrowserSdkLike): void {
 }
 
 function installEarlyBootListeners(): () => void {
-  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+  if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
     return () => {};
   }
   const onError = (event: ErrorEvent) => {
-    const err = event.error instanceof Error ? event.error : new Error(event.message || 'Unhandled error');
-    enqueueOperation({ kind: 'exception', error: err, context: { area: 'early_boot_error' } });
+    const err =
+      event.error instanceof Error ? event.error : new Error(event.message || "Unhandled error");
+    enqueueOperation({ kind: "exception", error: err, context: { area: "early_boot_error" } });
   };
   const onRejection = (event: PromiseRejectionEvent) => {
     const err = event.reason instanceof Error ? event.reason : new Error(String(event.reason));
-    enqueueOperation({ kind: 'exception', error: err, context: { area: 'early_boot_rejection' } });
+    enqueueOperation({ kind: "exception", error: err, context: { area: "early_boot_rejection" } });
   };
-  window.addEventListener('error', onError);
-  window.addEventListener('unhandledrejection', onRejection);
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onRejection);
   return () => {
-    window.removeEventListener('error', onError);
-    window.removeEventListener('unhandledrejection', onRejection);
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
   };
 }
 
@@ -305,10 +315,16 @@ function initializeSdkInstance(
           return null;
         }
         sentErrorEvents += 1;
-        return sanitizeSentryEvent(event as unknown as SentryLikeEvent, sanitizeOptions) as typeof event;
+        return sanitizeSentryEvent(
+          event as unknown as SentryLikeEvent,
+          sanitizeOptions,
+        ) as typeof event;
       },
       beforeSendTransaction(event) {
-        return sanitizeSentryEvent(event as unknown as SentryLikeEvent, sanitizeOptions) as typeof event;
+        return sanitizeSentryEvent(
+          event as unknown as SentryLikeEvent,
+          sanitizeOptions,
+        ) as typeof event;
       },
       beforeBreadcrumb(breadcrumb) {
         return sanitizeSentryBreadcrumb(
@@ -318,10 +334,10 @@ function initializeSdkInstance(
       },
     });
 
-    sdk.setTag('app_surface', 'studio-web');
-    sdk.setTag('deployment_mode', config.deploymentMode ?? 'cloud-container');
-    if (config.appVersion) sdk.setTag('app_version', config.appVersion);
-    sdk.setTag('embedded', isEmbeddedPresentation() ? 'true' : 'false');
+    sdk.setTag("app_surface", "studio-web");
+    sdk.setTag("deployment_mode", config.deploymentMode ?? "cloud-container");
+    if (config.appVersion) sdk.setTag("app_version", config.appVersion);
+    sdk.setTag("embedded", isEmbeddedPresentation() ? "true" : "false");
 
     activeSdk = sdk;
     removeEarlyBootListeners?.();
@@ -349,13 +365,10 @@ function initializeSdkInstance(
  * When configured, lazily code-splits and loads `@sentry/react` while buffering any early
  * errors, context tags, or metrics until initialization finishes.
  */
-export function initBrowserObservability(
-  options: InitBrowserObservabilityOptions = {},
-): boolean {
+export function initBrowserObservability(options: InitBrowserObservabilityOptions = {}): boolean {
   if (enabled) return true;
 
-  const config =
-    options.config !== undefined ? options.config : readBrowserObservabilityConfig();
+  const config = options.config !== undefined ? options.config : readBrowserObservabilityConfig();
   if (!config) return false;
 
   enabled = true;
@@ -369,7 +382,7 @@ export function initBrowserObservability(
   }
 
   removeEarlyBootListeners = installEarlyBootListeners();
-  const loadSdk = options.loader ?? (() => import('@sentry/react'));
+  const loadSdk = options.loader ?? (() => import("@sentry/react"));
   let sdkPromise: Promise<SentryBrowserSdkLike>;
   try {
     sdkPromise = Promise.resolve(loadSdk());
@@ -415,7 +428,7 @@ export function captureBrowserException(
 ): string | undefined {
   if (!enabled) return undefined;
   if (!activeSdk) {
-    enqueueOperation({ kind: 'exception', error, context });
+    enqueueOperation({ kind: "exception", error, context });
     return undefined;
   }
   try {
@@ -432,13 +445,13 @@ export function captureBrowserException(
 
 export function captureReactBoundaryError(
   error: Error,
-  info: Pick<ErrorInfo, 'componentStack'>,
-  boundaryName = 'StudioErrorBoundary',
+  info: Pick<ErrorInfo, "componentStack">,
+  boundaryName = "StudioErrorBoundary",
 ): string | undefined {
   if (!enabled) return undefined;
   if (!activeSdk) {
     enqueueOperation({
-      kind: 'react_boundary',
+      kind: "react_boundary",
       error,
       componentStack: info.componentStack ?? undefined,
       boundaryName,
@@ -446,7 +459,7 @@ export function captureReactBoundaryError(
     return undefined;
   }
   try {
-    activeSdk.setTag('error_boundary', boundaryName);
+    activeSdk.setTag("error_boundary", boundaryName);
     return activeSdk.captureReactException(error, {
       componentStack: info.componentStack ?? undefined,
     });
@@ -468,11 +481,11 @@ export function createReactRootErrorHandlers(): {
   return {
     onUncaughtError(error: unknown, errorInfo: ErrorInfo) {
       const normalized = error instanceof Error ? error : new Error(String(error));
-      captureReactBoundaryError(normalized, errorInfo, 'ReactRootUncaught');
+      captureReactBoundaryError(normalized, errorInfo, "ReactRootUncaught");
     },
     onRecoverableError(error: unknown, errorInfo: ErrorInfo) {
       const normalized = error instanceof Error ? error : new Error(String(error));
-      captureReactBoundaryError(normalized, errorInfo, 'ReactRootRecoverable');
+      captureReactBoundaryError(normalized, errorInfo, "ReactRootRecoverable");
     },
   };
 }
@@ -500,7 +513,7 @@ export function recordPerformanceMetric(
 ): void {
   if (!enabled || !Number.isFinite(value) || value < 0) return;
   if (!activeSdk) {
-    enqueueOperation({ kind: 'metric', name, value, options });
+    enqueueOperation({ kind: "metric", name, value, options });
     return;
   }
   try {
@@ -516,7 +529,7 @@ export function recordPerformanceMetric(
 export function addObservabilityBreadcrumb(breadcrumb: ObservabilityBreadcrumbInput): void {
   if (!enabled) return;
   if (!activeSdk) {
-    enqueueOperation({ kind: 'breadcrumb', breadcrumb });
+    enqueueOperation({ kind: "breadcrumb", breadcrumb });
     return;
   }
   try {

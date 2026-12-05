@@ -1,63 +1,63 @@
-import assert from 'node:assert/strict';
-import { Readable } from 'node:stream';
-import { describe, it } from 'node:test';
-import { DEFAULT_PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';
-import type { JobProgressEvent } from '../../src/contracts/events.ts';
-import type { StoragePort } from '../../src/contracts/storage.ts';
-import type { Database } from '../../src/db/client.ts';
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import { describe, it } from "node:test";
+import { DEFAULT_PAT_SCOPES, type AuthContext } from "../../src/contracts/auth.ts";
+import type { JobProgressEvent } from "../../src/contracts/events.ts";
+import type { StoragePort } from "../../src/contracts/storage.ts";
+import type { Database } from "../../src/db/client.ts";
 import {
   assets,
   assetVersions,
   uploadTickets,
   workspaceBlobs,
-} from '../../src/db/schema/blobs-assets.ts';
-import { idempotencyReceipts, jobs } from '../../src/db/schema/jobs.ts';
+} from "../../src/db/schema/blobs-assets.ts";
+import { idempotencyReceipts, jobs } from "../../src/db/schema/jobs.ts";
 import {
   projectFiles,
   projectHistoryEntries,
   projectVersionFiles,
   projectVersions,
-} from '../../src/db/schema/project-files.ts';
-import { projects } from '../../src/db/schema/projects.ts';
-import { cancelChannel, jobChannel, projectChannel } from '../../src/infra/redis.ts';
+} from "../../src/db/schema/project-files.ts";
+import { projects } from "../../src/db/schema/projects.ts";
+import { cancelChannel, jobChannel, projectChannel } from "../../src/infra/redis.ts";
 import {
   exportKey,
   thumbnailKey,
   uploadLicenseStagingKey,
   uploadStagingKey,
   workspaceBlobKey,
-} from '../../src/infra/storage.ts';
-import { createAssetRoutes } from '../../src/routes/assets.ts';
-import { createExportRoutes } from '../../src/routes/exports.ts';
+} from "../../src/infra/storage.ts";
+import { createAssetRoutes } from "../../src/routes/assets.ts";
+import { createExportRoutes } from "../../src/routes/exports.ts";
 import {
   AssetLibraryService,
   isHardenedPublicIp,
   validatePublicImportUrl,
-} from '../../src/services/asset-library-service.ts';
-import { ExportService } from '../../src/services/export-service.ts';
+} from "../../src/services/asset-library-service.ts";
+import { ExportService } from "../../src/services/export-service.ts";
 
-const WID_A = '11111111-1111-4111-8111-111111111111';
-const WID_B = '22222222-2222-4222-8222-222222222222';
-const UID_A = '33333333-3333-4333-8333-333333333333';
-const UID_B = '44444444-4444-4444-8444-444444444444';
-const PID_A = '55555555-5555-4555-8555-555555555555';
-const AID_A = '66666666-6666-4666-8666-666666666666';
-const VID_A = '77777777-7777-4777-8777-777777777777';
-const JID_A = '88888888-8888-4888-8888-888888888888';
-const SHA_A = 'a'.repeat(64);
-const SHA_B = 'b'.repeat(64);
-const SHA_C = 'c'.repeat(64);
-const REV_1 = 'd'.repeat(64);
-const REV_2 = 'e'.repeat(64);
+const WID_A = "11111111-1111-4111-8111-111111111111";
+const WID_B = "22222222-2222-4222-8222-222222222222";
+const UID_A = "33333333-3333-4333-8333-333333333333";
+const UID_B = "44444444-4444-4444-8444-444444444444";
+const PID_A = "55555555-5555-4555-8555-555555555555";
+const AID_A = "66666666-6666-4666-8666-666666666666";
+const VID_A = "77777777-7777-4777-8777-777777777777";
+const JID_A = "88888888-8888-4888-8888-888888888888";
+const SHA_A = "a".repeat(64);
+const SHA_B = "b".repeat(64);
+const SHA_C = "c".repeat(64);
+const REV_1 = "d".repeat(64);
+const REV_2 = "e".repeat(64);
 
 function authFor(overrides: Partial<AuthContext> = {}): AuthContext {
   return {
     workspaceId: WID_A,
     userId: UID_A,
-    role: 'editor',
+    role: "editor",
     scopes: [...DEFAULT_PAT_SCOPES],
-    authMode: 'dev',
-    authMethod: 'dev_bypass',
+    authMode: "dev",
+    authMethod: "dev_bypass",
     ...overrides,
   };
 }
@@ -65,7 +65,8 @@ function authFor(overrides: Partial<AuthContext> = {}): AuthContext {
 class MemoryStorage implements StoragePort {
   readonly objects = new Map<string, { bytes: Buffer; contentType: string }>();
   readonly presignedPuts: Array<{ key: string; contentType: string; contentLength?: number }> = [];
-  readonly presignedGets: Array<{ key: string; disposition?: string; cacheWindowSec?: number }> = [];
+  readonly presignedGets: Array<{ key: string; disposition?: string; cacheWindowSec?: number }> =
+    [];
 
   async putObject(
     key: string,
@@ -76,8 +77,8 @@ class MemoryStorage implements StoragePort {
       this.objects.set(key, { bytes: Buffer.from(body), contentType });
     } else if (body instanceof Uint8Array) {
       this.objects.set(key, { bytes: Buffer.from(body), contentType });
-    } else if (typeof body === 'string') {
-      this.objects.set(key, { bytes: Buffer.from(body, 'utf8'), contentType });
+    } else if (typeof body === "string") {
+      this.objects.set(key, { bytes: Buffer.from(body, "utf8"), contentType });
     } else {
       const chunks: Buffer[] = [];
       for await (const chunk of body) {
@@ -87,7 +88,11 @@ class MemoryStorage implements StoragePort {
     }
   }
 
-  async putBlobIfAbsent(key: string, body: Buffer, contentType: string): Promise<{ uploaded: boolean }> {
+  async putBlobIfAbsent(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<{ uploaded: boolean }> {
     if (this.objects.has(key)) return { uploaded: false };
     await this.putObject(key, body, contentType);
     return { uploaded: true };
@@ -135,14 +140,25 @@ class MemoryStorage implements StoragePort {
     return deleted;
   }
 
-  async presignPut(key: string, options: { contentType: string; contentLength?: number }): Promise<string> {
-    this.presignedPuts.push({ key, contentType: options.contentType, contentLength: options.contentLength });
+  async presignPut(
+    key: string,
+    options: { contentType: string; contentLength?: number },
+  ): Promise<string> {
+    this.presignedPuts.push({
+      key,
+      contentType: options.contentType,
+      contentLength: options.contentLength,
+    });
     return `https://s3.example.test/openmotion/${encodeURI(key)}?X-Amz-Signature=put-mock`;
   }
 
   async presignGet(
     key: string,
-    options: { responseContentDisposition?: string; responseContentType?: string; cacheWindowSec?: number } = {},
+    options: {
+      responseContentDisposition?: string;
+      responseContentType?: string;
+      cacheWindowSec?: number;
+    } = {},
   ): Promise<string> {
     this.presignedGets.push({
       key,
@@ -151,8 +167,9 @@ class MemoryStorage implements StoragePort {
     });
     const disp = options.responseContentDisposition
       ? `&response-content-disposition=${encodeURIComponent(options.responseContentDisposition)}`
-      : '';
-    const windowPart = options.cacheWindowSec !== undefined ? `&window=${options.cacheWindowSec}` : '';
+      : "";
+    const windowPart =
+      options.cacheWindowSec !== undefined ? `&window=${options.cacheWindowSec}` : "";
     return `https://s3.example.test/openmotion/${encodeURI(key)}?X-Amz-Signature=get-mock${disp}${windowPart}`;
   }
 
@@ -187,7 +204,9 @@ class MemoryStorage implements StoragePort {
   ): Promise<void> {
     const entry = this.multiparts.get(uploadId);
     if (!entry) throw new Error(`Unknown multipart uploadId: ${uploadId}`);
-    const payload = Buffer.from(`assembled:${parts.map((p) => `${p.partNumber}=${p.etag}`).join(',')}`);
+    const payload = Buffer.from(
+      `assembled:${parts.map((p) => `${p.partNumber}=${p.etag}`).join(",")}`,
+    );
     this.objects.set(key, { bytes: payload, contentType: entry.contentType });
     this.multiparts.delete(uploadId);
   }
@@ -254,7 +273,7 @@ function createScriptedDb(handlers: {
     };
     const chain: Record<string, unknown> = {
       from(table: unknown) {
-        ops.push({ op: 'select', table });
+        ops.push({ op: "select", table });
         return chain;
       },
       innerJoin() {
@@ -289,8 +308,15 @@ function createScriptedDb(handlers: {
     insert(table: unknown) {
       return {
         values(values: unknown) {
-          ops.push({ op: 'insert', table, values });
-          const run = () => Promise.resolve(handlers.insertImpl ? handlers.insertImpl(table, values) : Array.isArray(values) ? values : [values]);
+          ops.push({ op: "insert", table, values });
+          const run = () =>
+            Promise.resolve(
+              handlers.insertImpl
+                ? handlers.insertImpl(table, values)
+                : Array.isArray(values)
+                  ? values
+                  : [values],
+            );
           const chain: Record<string, unknown> = {
             onConflictDoUpdate() {
               return chain;
@@ -309,8 +335,11 @@ function createScriptedDb(handlers: {
     update(table: unknown) {
       return {
         set(values: unknown) {
-          ops.push({ op: 'update', table, values });
-          const run = () => Promise.resolve(handlers.updateImpl ? handlers.updateImpl(table, values) : [{ sha256: SHA_A }]);
+          ops.push({ op: "update", table, values });
+          const run = () =>
+            Promise.resolve(
+              handlers.updateImpl ? handlers.updateImpl(table, values) : [{ sha256: SHA_A }],
+            );
           const chain: Record<string, unknown> = {
             where() {
               return chain;
@@ -327,7 +356,7 @@ function createScriptedDb(handlers: {
       };
     },
     delete(table: unknown) {
-      ops.push({ op: 'delete', table });
+      ops.push({ op: "delete", table });
       const run = () => Promise.resolve(handlers.deleteImpl ? handlers.deleteImpl(table) : []);
       const chain: Record<string, unknown> = {
         where() {
@@ -350,65 +379,65 @@ function createScriptedDb(handlers: {
   return { db: executor as unknown as Database, ops };
 }
 
-describe('SSRF URL & Hardened Public IP Validation', () => {
-  it('blocks non-HTTPS schemes, credentials, non-443 ports, cluster hosts, and private/IMDS/IPv6 addresses', () => {
+describe("SSRF URL & Hardened Public IP Validation", () => {
+  it("blocks non-HTTPS schemes, credentials, non-443 ports, cluster hosts, and private/IMDS/IPv6 addresses", () => {
     const blockedUrls = [
-      'http://example.com/video.mp4',
-      'file:///etc/passwd',
-      'ftp://example.com/file.mp4',
-      'https://user:pass@example.com/a.png',
-      'https://example.com:8443/a.png',
-      'https://localhost/a.png',
-      'https://sub.localhost/a.png',
-      'https://service.local/a.png',
-      'https://db.internal/a.png',
-      'https://postgres.openmotion.svc.cluster.local/a.png',
-      'https://redis/a.png',
-      'https://127.0.0.1/a.png',
-      'https://10.0.0.1/a.png',
-      'https://172.16.0.1/a.png',
-      'https://192.168.1.1/a.png',
-      'https://169.254.169.254/latest/meta-data/',
-      'https://100.64.0.1/a.png',
-      'https://198.18.0.1/a.png',
-      'https://198.51.100.10/a.png',
-      'https://203.0.113.5/a.png',
-      'https://[::1]/a.png',
-      'https://[fc00::1]/a.png',
-      'https://[fe80::1]/a.png',
-      'https://[::ffff:127.0.0.1]/a.png',
-      'https://[::ffff:169.254.169.254]/a.png',
+      "http://example.com/video.mp4",
+      "file:///etc/passwd",
+      "ftp://example.com/file.mp4",
+      "https://user:pass@example.com/a.png",
+      "https://example.com:8443/a.png",
+      "https://localhost/a.png",
+      "https://sub.localhost/a.png",
+      "https://service.local/a.png",
+      "https://db.internal/a.png",
+      "https://postgres.openmotion.svc.cluster.local/a.png",
+      "https://redis/a.png",
+      "https://127.0.0.1/a.png",
+      "https://10.0.0.1/a.png",
+      "https://172.16.0.1/a.png",
+      "https://192.168.1.1/a.png",
+      "https://169.254.169.254/latest/meta-data/",
+      "https://100.64.0.1/a.png",
+      "https://198.18.0.1/a.png",
+      "https://198.51.100.10/a.png",
+      "https://203.0.113.5/a.png",
+      "https://[::1]/a.png",
+      "https://[fc00::1]/a.png",
+      "https://[fe80::1]/a.png",
+      "https://[::ffff:127.0.0.1]/a.png",
+      "https://[::ffff:169.254.169.254]/a.png",
       // Trailing-dot FQDN SSRF bypass attempts:
-      'https://localhost./secret',
-      'https://sub.localhost./secret',
-      'https://metadata.google.internal./computeMetadata/v1/',
-      'https://postgres.openmotion.svc.cluster.local./a.png',
-      'https://service.local./a.png',
-      'https://redis./a.png',
+      "https://localhost./secret",
+      "https://sub.localhost./secret",
+      "https://metadata.google.internal./computeMetadata/v1/",
+      "https://postgres.openmotion.svc.cluster.local./a.png",
+      "https://service.local./a.png",
+      "https://redis./a.png",
     ];
 
     for (const candidate of blockedUrls) {
       assert.throws(
         () => validatePublicImportUrl(candidate),
-        { code: 'SSRF_BLOCKED' },
+        { code: "SSRF_BLOCKED" },
         `Expected SSRF_BLOCKED for ${candidate}`,
       );
     }
 
-    assert.equal(isHardenedPublicIp('::ffff:127.0.0.1'), false);
-    assert.equal(isHardenedPublicIp('198.51.100.1'), false);
-    assert.equal(isHardenedPublicIp('203.0.113.1'), false);
-    assert.equal(isHardenedPublicIp('192.88.99.1'), false);
-    assert.equal(isHardenedPublicIp('93.184.216.34'), true);
+    assert.equal(isHardenedPublicIp("::ffff:127.0.0.1"), false);
+    assert.equal(isHardenedPublicIp("198.51.100.1"), false);
+    assert.equal(isHardenedPublicIp("203.0.113.1"), false);
+    assert.equal(isHardenedPublicIp("192.88.99.1"), false);
+    assert.equal(isHardenedPublicIp("93.184.216.34"), true);
     assert.equal(
-      validatePublicImportUrl('https://cdn.example.com/media/hero.png#frag'),
-      'https://cdn.example.com/media/hero.png',
+      validatePublicImportUrl("https://cdn.example.com/media/hero.png#frag"),
+      "https://cdn.example.com/media/hero.png",
     );
   });
 });
 
-describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import & Hard-Delete CAS Refcounts', () => {
-  it('issues upload tickets with optional companion font license staging key and confirms into media-ingest', async () => {
+describe("AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import & Hard-Delete CAS Refcounts", () => {
+  it("issues upload tickets with optional companion font license staging key and confirms into media-ingest", async () => {
     const storage = new MemoryStorage();
     const enqueued: Array<{ name: string; payload: unknown }> = [];
     const insertedTickets: Array<Record<string, unknown>> = [];
@@ -434,59 +463,69 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
     });
 
     const ticket = await service.createUploadTicket(authFor(), {
-      purpose: 'project_asset',
-      filename: 'Inter-Bold.woff2',
-      mimeType: 'font/woff2',
+      purpose: "project_asset",
+      filename: "Inter-Bold.woff2",
+      mimeType: "font/woff2",
       sizeBytes: 42_000,
-      targetPath: 'assets/fonts/Inter-Bold.woff2',
-      licenseFilename: 'OFL.txt',
+      targetPath: "assets/fonts/Inter-Bold.woff2",
+      licenseFilename: "OFL.txt",
       licenseBytes: 4096,
-      requestId: 'req-font-1',
+      requestId: "req-font-1",
     });
 
     assert.equal(ticket.s3StagingKey, uploadStagingKey(WID_A, ticket.uploadId));
     assert.ok(ticket.licenseUpload);
-    assert.equal(ticket.licenseUpload.s3StagingKey, uploadLicenseStagingKey(WID_A, ticket.uploadId));
+    assert.equal(
+      ticket.licenseUpload.s3StagingKey,
+      uploadLicenseStagingKey(WID_A, ticket.uploadId),
+    );
     assert.equal(storage.presignedPuts.length, 2);
     assert.equal(insertedTickets.length, 1);
-    assert.equal(insertedTickets[0].licenseS3StagingKey, uploadLicenseStagingKey(WID_A, ticket.uploadId));
+    assert.equal(
+      insertedTickets[0].licenseS3StagingKey,
+      uploadLicenseStagingKey(WID_A, ticket.uploadId),
+    );
 
     // Rejects oversized font license (> 128 KiB).
     await assert.rejects(
       () =>
         service.createUploadTicket(authFor(), {
-          filename: 'Inter.woff2',
-          mimeType: 'font/woff2',
+          filename: "Inter.woff2",
+          mimeType: "font/woff2",
           sizeBytes: 4096,
-          licenseFilename: 'OFL.txt',
+          licenseFilename: "OFL.txt",
           licenseBytes: 200_000,
         }),
-      { code: 'INVALID_ARGUMENT' },
+      { code: "INVALID_ARGUMENT" },
     );
 
     // Stage bytes in S3 and test confirm ownership check + enqueue upload_commit.
-    await storage.putObject(ticket.s3StagingKey, Buffer.alloc(1024, 1), 'font/woff2');
-    await storage.putObject(ticket.licenseUpload.s3StagingKey, Buffer.from('SIL OFL 1.1'), 'text/plain; charset=utf-8');
+    await storage.putObject(ticket.s3StagingKey, Buffer.alloc(1024, 1), "font/woff2");
+    await storage.putObject(
+      ticket.licenseUpload.s3StagingKey,
+      Buffer.from("SIL OFL 1.1"),
+      "text/plain; charset=utf-8",
+    );
 
     const storedTicketRow = {
       id: ticket.uploadId,
       workspaceId: WID_A,
       userId: UID_A,
-      purpose: 'project_asset',
+      purpose: "project_asset",
       targetProjectId: null,
       targetAssetId: null,
-      targetPath: 'assets/fonts/Inter-Bold.woff2',
-      filename: 'Inter-Bold.woff2',
-      expectedMimeType: 'font/woff2',
+      targetPath: "assets/fonts/Inter-Bold.woff2",
+      filename: "Inter-Bold.woff2",
+      expectedMimeType: "font/woff2",
       expectedModality: null,
       expectedSha256: null,
       maxBytes: 42_000,
       s3StagingKey: ticket.s3StagingKey,
       licenseS3StagingKey: ticket.licenseUpload.s3StagingKey,
-      licenseFilename: 'OFL.txt',
+      licenseFilename: "OFL.txt",
       licenseMaxBytes: 4096,
-      state: 'issued',
-      requestId: 'req-font-1',
+      state: "issued",
+      requestId: "req-font-1",
       resultPayload: null,
       error: null,
       expiresAt: new Date(Date.now() + 60_000),
@@ -502,12 +541,18 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
       queues: { enqueueMediaIngest: async () => ({}) as never },
     });
     await assert.rejects(
-      () => otherUserService.confirmUploadTicket(authFor({ userId: UID_B, role: 'editor' }), ticket.uploadId),
-      { code: 'FORBIDDEN' },
+      () =>
+        otherUserService.confirmUploadTicket(
+          authFor({ userId: UID_B, role: "editor" }),
+          ticket.uploadId,
+        ),
+      { code: "FORBIDDEN" },
     );
 
     // Ticket owner confirms -> enqueues media-ingest upload_commit.
-    const { db: dbConfirm } = createScriptedDb({ selectQueue: [[storedTicketRow], [storedTicketRow]] });
+    const { db: dbConfirm } = createScriptedDb({
+      selectQueue: [[storedTicketRow], [storedTicketRow]],
+    });
     const confirmService = new AssetLibraryService({
       db: dbConfirm,
       storage,
@@ -518,16 +563,18 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
         },
       },
     });
-    const confirmed = await confirmService.confirmUploadTicket(authFor(), ticket.uploadId, { name: 'Inter Bold' });
-    assert.equal(confirmed.state, 'queued');
+    const confirmed = await confirmService.confirmUploadTicket(authFor(), ticket.uploadId, {
+      name: "Inter Bold",
+    });
+    assert.equal(confirmed.state, "queued");
     assert.equal(confirmed.replayed, false);
     assert.ok(confirmed.jobId);
     assert.equal(enqueued.length, 1);
-    assert.equal(enqueued[0].name, 'upload_commit');
+    assert.equal(enqueued[0].name, "upload_commit");
     assert.equal((enqueued[0].payload as Record<string, unknown>).uploadId, ticket.uploadId);
   });
 
-  it('hard-deletes an asset and decrements workspace_blobs ref_count atomically in sorted sha256 order', async () => {
+  it("hard-deletes an asset and decrements workspace_blobs ref_count atomically in sorted sha256 order", async () => {
     const storage = new MemoryStorage();
     const { db, ops } = createScriptedDb({
       selectQueue: [
@@ -551,16 +598,16 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
     assert.equal(deleted.decrementedBlobs, 3);
 
     // Must delete asset row first, then perform exactly 2 aggregated workspace_blobs updates (SHA_A, SHA_C).
-    const deleteIdx = ops.findIndex((o) => o.op === 'delete' && o.table === assets);
+    const deleteIdx = ops.findIndex((o) => o.op === "delete" && o.table === assets);
     const blobUpdates = ops
       .map((o, i) => ({ ...o, i }))
-      .filter((o) => o.op === 'update' && o.table === workspaceBlobs);
+      .filter((o) => o.op === "update" && o.table === workspaceBlobs);
     assert.ok(deleteIdx >= 0);
     assert.equal(blobUpdates.length, 2);
     assert.ok(blobUpdates[0].i > deleteIdx);
   });
 
-  it('enqueues url_fetch after SSRF check and replays idempotently via idempotency_receipts', async () => {
+  it("enqueues url_fetch after SSRF check and replays idempotently via idempotency_receipts", async () => {
     const storage = new MemoryStorage();
     const enqueued: Array<{ name: string; payload: unknown }> = [];
     const { db } = createScriptedDb({
@@ -581,24 +628,24 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
     });
 
     const imported = await service.importFromPublicUrl(authFor(), {
-      url: 'https://cdn.example.com/assets/intro.mp4',
-      name: 'Intro Clip',
-      requestId: 'req-url-1',
+      url: "https://cdn.example.com/assets/intro.mp4",
+      name: "Intro Clip",
+      requestId: "req-url-1",
     });
     assert.equal(imported.replayed, false);
-    assert.equal(imported.state, 'queued');
+    assert.equal(imported.state, "queued");
     assert.equal(enqueued.length, 1);
-    assert.equal(enqueued[0].name, 'url_fetch');
+    assert.equal(enqueued[0].name, "url_fetch");
 
     // SSRF rejection never touches DB or queue.
     await assert.rejects(
       () =>
         service.importFromPublicUrl(authFor(), {
-          url: 'https://169.254.169.254/latest/meta-data/',
-          name: 'IMDS',
-          requestId: 'req-ssrf',
+          url: "https://169.254.169.254/latest/meta-data/",
+          name: "IMDS",
+          requestId: "req-ssrf",
         }),
-      { code: 'SSRF_BLOCKED' },
+      { code: "SSRF_BLOCKED" },
     );
     assert.equal(enqueued.length, 1);
 
@@ -614,81 +661,106 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
       storage,
       queues: {
         enqueueMediaIngest: async () => {
-          throw new Error('Redis connection refused');
+          throw new Error("Redis connection refused");
         },
       },
     });
     await assert.rejects(
       () =>
         failingQueueService.importFromPublicUrl(authFor(), {
-          url: 'https://cdn.example.com/assets/retry-me.mp4',
-          name: 'Retry Me',
-          requestId: 'req-url-fail',
+          url: "https://cdn.example.com/assets/retry-me.mp4",
+          name: "Retry Me",
+          requestId: "req-url-fail",
         }),
       /Redis connection refused/,
     );
     assert.ok(
       rollbackOps.some(
         (o) =>
-          o.op === 'update' &&
+          o.op === "update" &&
           o.table === jobs &&
-          (o.values as Record<string, unknown>)?.state === 'failed' &&
-          (o.values as Record<string, unknown>)?.errorCode === 'QUEUE_ENQUEUE_FAILED',
+          (o.values as Record<string, unknown>)?.state === "failed" &&
+          (o.values as Record<string, unknown>)?.errorCode === "QUEUE_ENQUEUE_FAILED",
       ),
     );
-    assert.ok(rollbackOps.some((o) => o.op === 'delete' && o.table === idempotencyReceipts));
+    assert.ok(rollbackOps.some((o) => o.op === "delete" && o.table === idempotencyReceipts));
   });
 });
 
-describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, Export Snapshots & SSE', () => {
-  it('filters by the current audio version and persisted generation mode before counting and paging', async () => {
+describe("Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, Export Snapshots & SSE", () => {
+  it("filters by the current audio version and persisted generation mode before counting and paging", async () => {
     const date = new Date();
-    const assetRows = ['music', 'narration', 'vivi', 'rachel', 'upload'].map(id => ({
-      id, name: id, modality: 'audio', createdAt: date, updatedAt: date, currentVersionId: `${id}-v1`,
+    const assetRows = ["music", "narration", "vivi", "rachel", "upload"].map((id) => ({
+      id,
+      name: id,
+      modality: "audio",
+      createdAt: date,
+      updatedAt: date,
+      currentVersionId: `${id}-v1`,
     }));
     const version = (assetId: string, model: string | null, generationMode: string | null) => ({
-      assetId, id: `${assetId}-v1`, model, generationMode, source: model ? 'generated' : 'upload', createdAt: date,
+      assetId,
+      id: `${assetId}-v1`,
+      model,
+      generationMode,
+      source: model ? "generated" : "upload",
+      createdAt: date,
     });
     const versions = [
-      version('music', 'opendesign:elevenlabs-music-v2', 'text-to-audio'),
-      version('narration', 'opendesign:opaque-model', 'text-to-speech'),
-      version('vivi', 'opendesign:byteplus-tts-2', null),
-      version('rachel', 'opendesign:elevenlabs-v3', null),
-      version('upload', null, null),
-      { ...version('music', 'opendesign:elevenlabs-v3', null), id: 'music-v2' },
+      version("music", "opendesign:elevenlabs-music-v2", "text-to-audio"),
+      version("narration", "opendesign:opaque-model", "text-to-speech"),
+      version("vivi", "opendesign:byteplus-tts-2", null),
+      version("rachel", "opendesign:elevenlabs-v3", null),
+      version("upload", null, null),
+      { ...version("music", "opendesign:elevenlabs-v3", null), id: "music-v2" },
     ];
-    const { db } = createScriptedDb({ selectQueue: [assetRows, versions, assetRows, versions, assetRows, versions] });
-    const assetService = new AssetLibraryService({ db, storage: new MemoryStorage(), queues: { enqueueMediaIngest: async () => ({}) as never } });
+    const { db } = createScriptedDb({
+      selectQueue: [assetRows, versions, assetRows, versions, assetRows, versions],
+    });
+    const assetService = new AssetLibraryService({
+      db,
+      storage: new MemoryStorage(),
+      queues: { enqueueMediaIngest: async () => ({}) as never },
+    });
     const app = createAssetRoutes({ assetService, getAuth: () => authFor() });
     const list = async (query: string) => {
       const response = await app.request(`http://localhost/?modality=audio&${query}`);
       assert.equal(response.status, 200);
-      return await response.json() as Awaited<ReturnType<AssetLibraryService['listAssets']>>;
+      return (await response.json()) as Awaited<ReturnType<AssetLibraryService["listAssets"]>>;
     };
-    const speech = await list('audioKind=speech&limit=1');
+    const speech = await list("audioKind=speech&limit=1");
     assert.equal(speech.total, 3);
     assert.equal(speech.nextOffset, 1);
-    assert.deepEqual(speech.assets.map(asset => asset.id), ['narration']);
-    assert.equal(speech.assets[0].versions[0].audioKind, 'speech');
-    const next = await list('audioKind=speech&offset=1');
-    assert.deepEqual(next.assets.map(asset => asset.id), ['vivi', 'rachel']);
+    assert.deepEqual(
+      speech.assets.map((asset) => asset.id),
+      ["narration"],
+    );
+    assert.equal(speech.assets[0].versions[0].audioKind, "speech");
+    const next = await list("audioKind=speech&offset=1");
+    assert.deepEqual(
+      next.assets.map((asset) => asset.id),
+      ["vivi", "rachel"],
+    );
     assert.equal(next.nextOffset, null);
-    const music = await list('audioKind=music');
-    assert.deepEqual(music.assets.map(asset => asset.id), ['music']);
-    assert.equal((await app.request('http://localhost/?audioKind=unknown')).status, 400);
+    const music = await list("audioKind=music");
+    assert.deepEqual(
+      music.assets.map((asset) => asset.id),
+      ["music"],
+    );
+    assert.equal((await app.request("http://localhost/?audioKind=unknown")).status, 400);
   });
 
-  it('answers HEAD directly from PG metadata (no S3 redirect) and GET with 302 + Cache-Control/Vary headers', async () => {
+  it("answers HEAD directly from PG metadata (no S3 redirect) and GET with 302 + Cache-Control/Vary headers", async () => {
     const storage = new MemoryStorage();
-    const thumbKey = thumbnailKey(WID_A, SHA_A, 'w320');
-    await storage.putObject(thumbKey, Buffer.from('jpeg-thumb'), 'image/jpeg');
+    const thumbKey = thumbnailKey(WID_A, SHA_A, "w320");
+    await storage.putObject(thumbKey, Buffer.from("jpeg-thumb"), "image/jpeg");
 
     const versionMetaRow = {
       assetTrashed: false,
       versionId: VID_A,
       assetId: AID_A,
-      filename: 'hero.png',
-      mimeType: 'image/png',
+      filename: "hero.png",
+      mimeType: "image/png",
       sizeBytes: 12_345,
       sha256: SHA_A,
       blobMetadata: { width: 1920, height: 1080 },
@@ -698,8 +770,8 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       assetTrashed: false,
       versionId: VID_A,
       assetId: AID_A,
-      filename: 'clip.mp4',
-      mimeType: 'video/mp4',
+      filename: "clip.mp4",
+      mimeType: "video/mp4",
       sizeBytes: 98_765,
       sha256: SHA_A,
       blobMetadata: { width: 1280, height: 720 },
@@ -729,32 +801,42 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     });
 
     // HEAD responds 200 directly from PG metadata and NEVER calls presignGet.
-    const headRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file`, { method: 'HEAD' });
+    const headRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file`, {
+      method: "HEAD",
+    });
     assert.equal(headRes.status, 200);
-    assert.equal(headRes.headers.get('content-type'), 'image/png');
-    assert.equal(headRes.headers.get('content-length'), '12345');
-    assert.equal(headRes.headers.get('accept-ranges'), 'bytes');
-    assert.equal(headRes.headers.get('etag'), `"sha256:${SHA_A}"`);
+    assert.equal(headRes.headers.get("content-type"), "image/png");
+    assert.equal(headRes.headers.get("content-length"), "12345");
+    assert.equal(headRes.headers.get("accept-ranges"), "bytes");
+    assert.equal(headRes.headers.get("etag"), `"sha256:${SHA_A}"`);
     assert.equal(storage.presignedGets.length, 0);
 
     // GET responds 302 to S3 presigned GET URL with attachment Content-Disposition & strict cache headers.
     const getRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file?download=1`);
     assert.equal(getRes.status, 302);
-    assert.equal(getRes.headers.get('cache-control'), 'private, max-age=60');
-    assert.equal(getRes.headers.get('vary'), 'Origin, Cookie');
-    assert.match(getRes.headers.get('location') ?? '', /^https:\/\/s3\.example\.test\/openmotion\/workspaces\//);
+    assert.equal(getRes.headers.get("cache-control"), "private, max-age=60");
+    assert.equal(getRes.headers.get("vary"), "Origin, Cookie");
+    assert.match(
+      getRes.headers.get("location") ?? "",
+      /^https:\/\/s3\.example\.test\/openmotion\/workspaces\//,
+    );
     assert.equal(storage.presignedGets.at(-1)?.key, workspaceBlobKey(WID_A, SHA_A));
-    assert.match(storage.presignedGets.at(-1)?.disposition ?? '', /^attachment; filename="hero\.png"/);
+    assert.match(
+      storage.presignedGets.at(-1)?.disposition ?? "",
+      /^attachment; filename="hero\.png"/,
+    );
 
     // Non-video assets ignore `?frame=1` and keep their normal inline filename disposition.
     const imageInlineRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file`);
     assert.equal(imageInlineRes.status, 302);
-    assert.match(storage.presignedGets.at(-1)?.disposition ?? '', /^inline; filename="hero\.png"/);
+    assert.match(storage.presignedGets.at(-1)?.disposition ?? "", /^inline; filename="hero\.png"/);
 
-    const imageFrameRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file?frame=1&retry=1`);
+    const imageFrameRes = await app.request(
+      `http://localhost/${AID_A}/versions/${VID_A}/file?frame=1&retry=1`,
+    );
     assert.equal(imageFrameRes.status, 302);
-    assert.equal(imageFrameRes.headers.get('cache-control'), 'private, max-age=60');
-    assert.match(storage.presignedGets.at(-1)?.disposition ?? '', /^inline; filename="hero\.png"/);
+    assert.equal(imageFrameRes.headers.get("cache-control"), "private, max-age=60");
+    assert.match(storage.presignedGets.at(-1)?.disposition ?? "", /^inline; filename="hero\.png"/);
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, undefined);
 
     // Video assets: inline playback (`inline; filename="..."`) vs CORS frame extraction (`?frame=1`
@@ -762,28 +844,37 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     // `preview.ts` (which omits responseContentDisposition altogether).
     const videoInlineRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file`);
     assert.equal(videoInlineRes.status, 302);
-    assert.match(storage.presignedGets.at(-1)?.disposition ?? '', /^inline; filename="clip\.mp4"/);
+    assert.match(storage.presignedGets.at(-1)?.disposition ?? "", /^inline; filename="clip\.mp4"/);
 
-    const videoFrameRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file?frame=1`);
+    const videoFrameRes = await app.request(
+      `http://localhost/${AID_A}/versions/${VID_A}/file?frame=1`,
+    );
     assert.equal(videoFrameRes.status, 302);
-    assert.equal(videoFrameRes.headers.get('cache-control'), 'private, max-age=60');
-    assert.equal(videoFrameRes.headers.get('vary'), 'Origin, Cookie');
-    assert.equal(storage.presignedGets.at(-1)?.disposition, 'inline');
+    assert.equal(videoFrameRes.headers.get("cache-control"), "private, max-age=60");
+    assert.equal(videoFrameRes.headers.get("vary"), "Origin, Cookie");
+    assert.equal(storage.presignedGets.at(-1)?.disposition, "inline");
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, undefined);
-    assert.notEqual(videoFrameRes.headers.get('location'), videoInlineRes.headers.get('location'));
+    assert.notEqual(videoFrameRes.headers.get("location"), videoInlineRes.headers.get("location"));
 
     // Explicit `?frame=1&retry=1` escapes the 1-hour signing window and disables 302 caching.
-    const videoRetryRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file?frame=1&retry=1`);
+    const videoRetryRes = await app.request(
+      `http://localhost/${AID_A}/versions/${VID_A}/file?frame=1&retry=1`,
+    );
     assert.equal(videoRetryRes.status, 302);
-    assert.equal(videoRetryRes.headers.get('cache-control'), 'no-store');
-    assert.equal(storage.presignedGets.at(-1)?.disposition, 'inline');
+    assert.equal(videoRetryRes.headers.get("cache-control"), "no-store");
+    assert.equal(storage.presignedGets.at(-1)?.disposition, "inline");
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, 0);
-    assert.notEqual(videoRetryRes.headers.get('location'), videoFrameRes.headers.get('location'));
+    assert.notEqual(videoRetryRes.headers.get("location"), videoFrameRes.headers.get("location"));
 
     // Explicit `?download=1` still takes precedence over `?frame=1`.
-    const downloadFrameRes = await app.request(`http://localhost/${AID_A}/versions/${VID_A}/file?download=1&frame=1`);
+    const downloadFrameRes = await app.request(
+      `http://localhost/${AID_A}/versions/${VID_A}/file?download=1&frame=1`,
+    );
     assert.equal(downloadFrameRes.status, 302);
-    assert.match(storage.presignedGets.at(-1)?.disposition ?? '', /^attachment; filename="clip\.mp4"/);
+    assert.match(
+      storage.presignedGets.at(-1)?.disposition ?? "",
+      /^attachment; filename="clip\.mp4"/,
+    );
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, undefined);
 
     // Thumbnail GET returns 302 pointing to thumbnailKey.
@@ -792,7 +883,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     assert.equal(storage.presignedGets.at(-1)?.key, thumbKey);
   });
 
-  it('enforces scope and viewer RBAC boundaries on asset routes', async () => {
+  it("enforces scope and viewer RBAC boundaries on asset routes", async () => {
     const storage = new MemoryStorage();
     const { db } = createScriptedDb({});
     const assetService = new AssetLibraryService({
@@ -803,28 +894,28 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
 
     const viewerApp = createAssetRoutes({
       assetService,
-      getAuth: () => authFor({ role: 'viewer' }),
+      getAuth: () => authFor({ role: "viewer" }),
     });
-    const viewerRes = await viewerApp.request('http://localhost/uploads/tickets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: 'a.png', mimeType: 'image/png', sizeBytes: 100 }),
+    const viewerRes = await viewerApp.request("http://localhost/uploads/tickets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: "a.png", mimeType: "image/png", sizeBytes: 100 }),
     });
     assert.equal(viewerRes.status, 403);
 
     const restrictedPatApp = createAssetRoutes({
       assetService,
-      getAuth: () => authFor({ role: 'owner', scopes: ['assets:read'] }),
+      getAuth: () => authFor({ role: "owner", scopes: ["assets:read"] }),
     });
-    const patRes = await restrictedPatApp.request('http://localhost/uploads/tickets', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ filename: 'a.png', mimeType: 'image/png', sizeBytes: 100 }),
+    const patRes = await restrictedPatApp.request("http://localhost/uploads/tickets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: "a.png", mimeType: "image/png", sizeBytes: 100 }),
     });
     assert.equal(patRes.status, 403);
   });
 
-  it('startExport freezes studio-manual-edits.json + studio-motion.json, enforces expectedRevision & EXPORT_BUSY, streams SSE, and cancels', async () => {
+  it("startExport freezes studio-manual-edits.json + studio-motion.json, enforces expectedRevision & EXPORT_BUSY, streams SSE, and cancels", async () => {
     const storage = new MemoryStorage();
     const eventBus = new MemoryEventBus();
     const enqueuedRenders: Array<{ name: string; payload: unknown; options: unknown }> = [];
@@ -835,7 +926,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       workspaceId: WID_A,
       sessionId: UID_A,
       artifactId: AID_A,
-      title: 'Launch Film',
+      title: "Launch Film",
       revision: REV_1,
       currentVersionId: null,
       currentVersionNumber: 0,
@@ -850,33 +941,33 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       {
         workspaceId: WID_A,
         projectId: PID_A,
-        path: 'index.html',
-        blobScope: 'workspace',
+        path: "index.html",
+        blobScope: "workspace",
         sha256: SHA_A,
         sizeBytes: 512,
-        mimeType: 'text/html',
+        mimeType: "text/html",
         isText: true,
         updatedAt: new Date(),
       },
       {
         workspaceId: WID_A,
         projectId: PID_A,
-        path: '.hyperframes/studio-manual-edits.json',
-        blobScope: 'workspace',
+        path: ".hyperframes/studio-manual-edits.json",
+        blobScope: "workspace",
         sha256: SHA_B,
         sizeBytes: 128,
-        mimeType: 'application/json',
+        mimeType: "application/json",
         isText: true,
         updatedAt: new Date(),
       },
       {
         workspaceId: WID_A,
         projectId: PID_A,
-        path: '.hyperframes/studio-motion.json',
-        blobScope: 'workspace',
+        path: ".hyperframes/studio-motion.json",
+        blobScope: "workspace",
         sha256: SHA_C,
         sizeBytes: 256,
-        mimeType: 'application/json',
+        mimeType: "application/json",
         isText: true,
         updatedAt: new Date(),
       },
@@ -892,7 +983,13 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
           insertedVersionFiles.push(...(values as Array<Record<string, unknown>>));
         }
         if (table === jobs) {
-          return [{ ...(values as Record<string, unknown>), createdAt: new Date(), updatedAt: new Date() }];
+          return [
+            {
+              ...(values as Record<string, unknown>),
+              createdAt: new Date(),
+              updatedAt: new Date(),
+            },
+          ];
         }
         return Array.isArray(values) ? values : [values];
       },
@@ -905,7 +1002,8 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       queues: {
         enqueueRenderExport: async (name, payload, options) => {
           enqueuedRenders.push({ name, payload, options });
-          if (enqueuedRenders.length === 1) throw Object.assign(new Error('Redis acknowledgment lost'), { code: 'ECONNRESET' });
+          if (enqueuedRenders.length === 1)
+            throw Object.assign(new Error("Redis acknowledgment lost"), { code: "ECONNRESET" });
           return {} as never;
         },
         renderExport: {
@@ -916,18 +1014,18 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
 
     const started = await exportService.startExport(authFor(), PID_A, {
       expectedRevision: REV_1,
-      format: 'mp4',
+      format: "mp4",
     });
 
     assert.equal(started.replayed, false);
     assert.deepEqual(started.includedStudioManifests.sort(), [
-      '.hyperframes/studio-manual-edits.json',
-      '.hyperframes/studio-motion.json',
+      ".hyperframes/studio-manual-edits.json",
+      ".hyperframes/studio-motion.json",
     ]);
     assert.equal(insertedVersionFiles.length, 3);
     assert.equal(enqueuedRenders.length, 2);
     assert.deepEqual(enqueuedRenders[0], enqueuedRenders[1]);
-    assert.equal(enqueuedRenders[0].name, 'export_render');
+    assert.equal(enqueuedRenders[0].name, "export_render");
     assert.deepEqual(enqueuedRenders[0].options, { attempts: 1 });
 
     // Stale expectedRevision rejects with 409 REVISION_CONFLICT.
@@ -936,11 +1034,14 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       db: staleDb,
       storage,
       eventBus,
-      queues: { enqueueRenderExport: async () => ({}) as never, renderExport: { getJob: async () => null } as never },
+      queues: {
+        enqueueRenderExport: async () => ({}) as never,
+        renderExport: { getJob: async () => null } as never,
+      },
     });
     await assert.rejects(
       () => staleExportSvc.startExport(authFor(), PID_A, { expectedRevision: REV_2 }),
-      { code: 'REVISION_CONFLICT', status: 409 },
+      { code: "REVISION_CONFLICT", status: 409 },
     );
 
     // Partial unique index violation maps cleanly to 409 EXPORT_BUSY.
@@ -948,9 +1049,9 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       selectQueue: [[projectRow], liveProjectFiles],
       insertImpl(table, values) {
         if (table === jobs) {
-          throw Object.assign(new Error('duplicate key'), {
-            code: '23505',
-            constraint: 'uq_jobs_active_export_per_project',
+          throw Object.assign(new Error("duplicate key"), {
+            code: "23505",
+            constraint: "uq_jobs_active_export_per_project",
           });
         }
         return Array.isArray(values) ? values : [values];
@@ -960,10 +1061,13 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       db: busyDb,
       storage,
       eventBus,
-      queues: { enqueueRenderExport: async () => ({}) as never, renderExport: { getJob: async () => null } as never },
+      queues: {
+        enqueueRenderExport: async () => ({}) as never,
+        renderExport: { getJob: async () => null } as never,
+      },
     });
     await assert.rejects(() => busyExportSvc.startExport(authFor(), PID_A), {
-      code: 'EXPORT_BUSY',
+      code: "EXPORT_BUSY",
       status: 409,
     });
 
@@ -972,19 +1076,19 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       id: JID_A,
       workspaceId: WID_A,
       projectId: PID_A,
-      kind: 'export_render',
-      state: 'completed',
-      stage: 'completed',
+      kind: "export_render",
+      state: "completed",
+      stage: "completed",
       progress: 100,
       versionId: VID_A,
       revision: REV_1,
       requestId: null,
       idempotencyKey: null,
-      inputPayload: { outputName: 'launch-film.mp4', format: 'mp4', compositionPath: 'index.html' },
+      inputPayload: { outputName: "launch-film.mp4", format: "mp4", compositionPath: "index.html" },
       resultJson: {
-        s3Key: exportKey(WID_A, JID_A, 'launch-film.mp4'),
-        outputName: 'launch-film.mp4',
-        mimeType: 'video/mp4',
+        s3Key: exportKey(WID_A, JID_A, "launch-film.mp4"),
+        outputName: "launch-film.mp4",
+        mimeType: "video/mp4",
         bytes: 987_654,
         sha256: SHA_A,
       },
@@ -999,8 +1103,8 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
 
     const runningExportRow = {
       ...completedExportRow,
-      state: 'running',
-      stage: 'rendering',
+      state: "running",
+      stage: "rendering",
       progress: 40,
       resultJson: null,
       terminalAt: null,
@@ -1015,7 +1119,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
         [runningExportRow], // SSE post-subscribe re-check
       ],
       updateImpl() {
-        return [{ ...runningExportRow, state: 'cancelling', stage: 'cancelling' }];
+        return [{ ...runningExportRow, state: "cancelling", stage: "cancelling" }];
       },
     });
 
@@ -1023,44 +1127,54 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       db: routeDb,
       storage,
       eventBus,
-      queues: { enqueueRenderExport: async () => ({}) as never, renderExport: { getJob: async () => null } as never },
+      queues: {
+        enqueueRenderExport: async () => ({}) as never,
+        renderExport: { getJob: async () => null } as never,
+      },
     });
     const exportApp = createExportRoutes({
       exportService: routeExportSvc,
       getAuth: () => authFor(),
     });
 
-    const headExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download`, { method: 'HEAD' });
+    const headExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download`, {
+      method: "HEAD",
+    });
     assert.equal(headExportRes.status, 200);
-    assert.equal(headExportRes.headers.get('content-type'), 'video/mp4');
-    assert.equal(headExportRes.headers.get('content-length'), '987654');
-    assert.equal(headExportRes.headers.get('accept-ranges'), 'bytes');
-    assert.equal(headExportRes.headers.get('etag'), `"sha256:${SHA_A}"`);
+    assert.equal(headExportRes.headers.get("content-type"), "video/mp4");
+    assert.equal(headExportRes.headers.get("content-length"), "987654");
+    assert.equal(headExportRes.headers.get("accept-ranges"), "bytes");
+    assert.equal(headExportRes.headers.get("etag"), `"sha256:${SHA_A}"`);
 
     const dlExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download`);
     assert.equal(dlExportRes.status, 302);
-    assert.equal(dlExportRes.headers.get('cache-control'), 'private, max-age=60');
-    assert.equal(dlExportRes.headers.get('vary'), 'Origin, Cookie');
-    assert.match(dlExportRes.headers.get('location') ?? '', /attachment%3B%20filename%3D%22launch-film\.mp4%22/);
+    assert.equal(dlExportRes.headers.get("cache-control"), "private, max-age=60");
+    assert.equal(dlExportRes.headers.get("vary"), "Origin, Cookie");
+    assert.match(
+      dlExportRes.headers.get("location") ?? "",
+      /attachment%3B%20filename%3D%22launch-film\.mp4%22/,
+    );
 
-    const cancelRes = await exportApp.request(`http://localhost/exports/${JID_A}/cancel`, { method: 'POST' });
+    const cancelRes = await exportApp.request(`http://localhost/exports/${JID_A}/cancel`, {
+      method: "POST",
+    });
     assert.equal(cancelRes.status, 200);
     assert.ok(eventBus.published.some((e) => e.channel === cancelChannel(JID_A)));
 
     // SSE stream replays initial state, delivers live Redis om:job:{jobId} terminal event, and closes cleanly.
     const sseRes = await exportApp.request(`http://localhost/exports/${JID_A}/progress`);
     assert.equal(sseRes.status, 200);
-    assert.match(sseRes.headers.get('content-type') ?? '', /^text\/event-stream/);
+    assert.match(sseRes.headers.get("content-type") ?? "", /^text\/event-stream/);
     setTimeout(() => {
       void eventBus.publish(jobChannel(JID_A), {
         jobId: JID_A,
         workspaceId: WID_A,
         projectId: PID_A,
-        kind: 'export_render',
-        state: 'completed',
-        stage: 'completed',
+        kind: "export_render",
+        state: "completed",
+        stage: "completed",
         progress: 100,
-        resultJson: { outputName: 'launch-film.mp4', bytes: 987_654 },
+        resultJson: { outputName: "launch-film.mp4", bytes: 987_654 },
         ts: Date.now(),
       } satisfies JobProgressEvent);
     }, 10);
@@ -1069,26 +1183,26 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     assert.match(sseText, /"status":"complete"/);
   });
 
-  it('never lets frame: true override explicit attachment disposition in ExportService or legacy render file route', async () => {
+  it("never lets frame: true override explicit attachment disposition in ExportService or legacy render file route", async () => {
     const storage = new MemoryStorage();
     const eventBus = new MemoryEventBus();
     const videoExportRow = {
       id: JID_A,
       workspaceId: WID_A,
       projectId: PID_A,
-      kind: 'export_render',
-      state: 'completed',
-      stage: 'completed',
+      kind: "export_render",
+      state: "completed",
+      stage: "completed",
       progress: 100,
       versionId: VID_A,
       revision: REV_1,
       requestId: null,
       idempotencyKey: null,
-      inputPayload: { outputName: 'launch-film.mp4', format: 'mp4', compositionPath: 'index.html' },
+      inputPayload: { outputName: "launch-film.mp4", format: "mp4", compositionPath: "index.html" },
       resultJson: {
-        s3Key: exportKey(WID_A, JID_A, 'launch-film.mp4'),
-        outputName: 'launch-film.mp4',
-        mimeType: 'video/mp4',
+        s3Key: exportKey(WID_A, JID_A, "launch-film.mp4"),
+        outputName: "launch-film.mp4",
+        mimeType: "video/mp4",
         bytes: 987_654,
         sha256: SHA_A,
       },
@@ -1102,11 +1216,11 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     };
     const gifExportRow = {
       ...videoExportRow,
-      inputPayload: { outputName: 'loop.gif', format: 'gif', compositionPath: 'index.html' },
+      inputPayload: { outputName: "loop.gif", format: "gif", compositionPath: "index.html" },
       resultJson: {
-        s3Key: exportKey(WID_A, JID_A, 'loop.gif'),
-        outputName: 'loop.gif',
-        mimeType: 'image/gif',
+        s3Key: exportKey(WID_A, JID_A, "loop.gif"),
+        outputName: "loop.gif",
+        mimeType: "image/gif",
         bytes: 123_456,
         sha256: SHA_A,
       },
@@ -1116,34 +1230,46 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       selectQueue: [
         [videoExportRow], // presignExportFile attachment + frame: true
         [videoExportRow], // presignExportFile inline + frame: true
-        [videoExportRow], [videoExportRow], [videoExportRow], // route (frame=1&retry=1): lookup + meta + presign
-        [videoExportRow], [videoExportRow], [videoExportRow], // route (download=1&frame=1): lookup + meta + presign
-        [gifExportRow], [gifExportRow], [gifExportRow], // route (non-video frame=1&retry=1): lookup + meta + presign
+        [videoExportRow],
+        [videoExportRow],
+        [videoExportRow], // route (frame=1&retry=1): lookup + meta + presign
+        [videoExportRow],
+        [videoExportRow],
+        [videoExportRow], // route (download=1&frame=1): lookup + meta + presign
+        [gifExportRow],
+        [gifExportRow],
+        [gifExportRow], // route (non-video frame=1&retry=1): lookup + meta + presign
       ],
     });
     const svc = new ExportService({
       db,
       storage,
       eventBus,
-      queues: { enqueueRenderExport: async () => ({}) as never, renderExport: { getJob: async () => null } as never },
+      queues: {
+        enqueueRenderExport: async () => ({}) as never,
+        renderExport: { getJob: async () => null } as never,
+      },
     });
 
     // Contradictory `{ disposition: 'attachment', frame: true }` MUST preserve attachment semantics.
     await svc.presignExportFile(authFor(), JID_A, {
-      disposition: 'attachment',
+      disposition: "attachment",
       frame: true,
       bypassCacheWindow: true,
     });
-    assert.equal(storage.presignedGets.at(-1)?.disposition, 'attachment; filename="launch-film.mp4"');
+    assert.equal(
+      storage.presignedGets.at(-1)?.disposition,
+      'attachment; filename="launch-film.mp4"',
+    );
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, undefined);
 
     // Explicit `{ disposition: 'inline', frame: true }` mints bare RFC 6266 `inline`.
     await svc.presignExportFile(authFor(), JID_A, {
-      disposition: 'inline',
+      disposition: "inline",
       frame: true,
       bypassCacheWindow: true,
     });
-    assert.equal(storage.presignedGets.at(-1)?.disposition, 'inline');
+    assert.equal(storage.presignedGets.at(-1)?.disposition, "inline");
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, 0);
 
     // Legacy `/projects/:projectId/renders/file/:filename` passes inline only for video `?frame=1`,
@@ -1153,27 +1279,30 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       `http://localhost/projects/${PID_A}/renders/file/launch-film.mp4?frame=1&retry=1`,
     );
     assert.equal(frameRes.status, 302);
-    assert.equal(frameRes.headers.get('cache-control'), 'no-store');
-    assert.equal(storage.presignedGets.at(-1)?.disposition, 'inline');
+    assert.equal(frameRes.headers.get("cache-control"), "no-store");
+    assert.equal(storage.presignedGets.at(-1)?.disposition, "inline");
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, 0);
 
     const downloadRes = await exportApp.request(
       `http://localhost/projects/${PID_A}/renders/file/launch-film.mp4?download=1&frame=1`,
     );
     assert.equal(downloadRes.status, 302);
-    assert.equal(downloadRes.headers.get('cache-control'), 'private, max-age=60');
-    assert.equal(storage.presignedGets.at(-1)?.disposition, 'attachment; filename="launch-film.mp4"');
+    assert.equal(downloadRes.headers.get("cache-control"), "private, max-age=60");
+    assert.equal(
+      storage.presignedGets.at(-1)?.disposition,
+      'attachment; filename="launch-film.mp4"',
+    );
 
     const gifFrameRes = await exportApp.request(
       `http://localhost/projects/${PID_A}/renders/file/loop.gif?frame=1&retry=1`,
     );
     assert.equal(gifFrameRes.status, 302);
-    assert.equal(gifFrameRes.headers.get('cache-control'), 'private, max-age=60');
+    assert.equal(gifFrameRes.headers.get("cache-control"), "private, max-age=60");
     assert.equal(storage.presignedGets.at(-1)?.disposition, 'attachment; filename="loop.gif"');
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, undefined);
   });
 
-  it('rejects cross-tenant export access cleanly (workspace_id scoping)', async () => {
+  it("rejects cross-tenant export access cleanly (workspace_id scoping)", async () => {
     const storage = new MemoryStorage();
     const eventBus = new MemoryEventBus();
     const { db } = createScriptedDb({ selectQueue: [[]] });
@@ -1181,19 +1310,22 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       db,
       storage,
       eventBus,
-      queues: { enqueueRenderExport: async () => ({}) as never, renderExport: { getJob: async () => null } as never },
+      queues: {
+        enqueueRenderExport: async () => ({}) as never,
+        renderExport: { getJob: async () => null } as never,
+      },
     });
     await assert.rejects(() => exportService.getExport(authFor({ workspaceId: WID_B }), JID_A), {
-      code: 'EXPORT_NOT_FOUND',
+      code: "EXPORT_NOT_FOUND",
       status: 404,
     });
   });
-  it('supports same-workspace CAS instant commit, S3 multipart upload + resume + complete, and abort cleanup', async () => {
+  it("supports same-workspace CAS instant commit, S3 multipart upload + resume + complete, and abort cleanup", async () => {
     const storage = new MemoryStorage();
     const eventBus = new MemoryEventBus();
     const sizeBytes = 12 * 1024 * 1024;
     const casKey = workspaceBlobKey(WID_A, SHA_A);
-    storage.objects.set(casKey, { bytes: Buffer.alloc(sizeBytes, 0x11), contentType: 'video/mp4' });
+    storage.objects.set(casKey, { bytes: Buffer.alloc(sizeBytes, 0x11), contentType: "video/mp4" });
 
     // 1. Same-workspace CAS instant commit ("秒传"): skips S3 presign PUT, allocates past MAX(version_number)
     //    even after Undo (currentVersionNumber < maxVer), writes a history entry, and publishes file-change + history-changed.
@@ -1202,12 +1334,29 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     const { db: instantDb } = createScriptedDb({
       selectQueue: [
         [{ id: PID_A, trashed: false }], // project exists check
-        [{ workspaceId: WID_A, sha256: SHA_A, sizeBytes, mimeType: 'video/mp4', gcState: 'active' }], // workspaceBlobs lookup
-        [{ id: PID_A, workspaceId: WID_A, trashed: false, currentVersionNumber: 1, currentHistorySeq: 1, revision: REV_1 }], // locked project FOR UPDATE (rewound by Undo)
+        [
+          {
+            workspaceId: WID_A,
+            sha256: SHA_A,
+            sizeBytes,
+            mimeType: "video/mp4",
+            gcState: "active",
+          },
+        ], // workspaceBlobs lookup
+        [
+          {
+            id: PID_A,
+            workspaceId: WID_A,
+            trashed: false,
+            currentVersionNumber: 1,
+            currentHistorySeq: 1,
+            revision: REV_1,
+          },
+        ], // locked project FOR UPDATE (rewound by Undo)
         [], // existing project_files
         [{ maxVer: 3 }], // MAX(project_versions.version_number) still holds undone versions
         [{ maxSeq: 3 }], // MAX(project_history_entries.seq)
-        [{ id: '99999999-9999-4999-8999-999999999999' }], // parent history entry
+        [{ id: "99999999-9999-4999-8999-999999999999" }], // parent history entry
       ],
       insertImpl: (table, values) => {
         if (table === projectVersions) {
@@ -1228,17 +1377,17 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       queues: { enqueueMediaIngest: async () => ({}) as never },
     });
     const instantTicket = await instantSvc.createUploadTicket(authFor(), {
-      purpose: 'project_asset',
+      purpose: "project_asset",
       targetProjectId: PID_A,
-      targetPath: 'assets/dup.mp4',
-      filename: 'dup.mp4',
-      mimeType: 'video/mp4',
+      targetPath: "assets/dup.mp4",
+      filename: "dup.mp4",
+      mimeType: "video/mp4",
       sizeBytes,
       expectedSha256: SHA_A,
       allowInstantCommit: true,
     });
     assert.equal(instantTicket.instantCommitted, true);
-    assert.equal(instantTicket.projectPath, 'assets/dup.mp4');
+    assert.equal(instantTicket.projectPath, "assets/dup.mp4");
     assert.equal(instantTicket.sha256, SHA_A);
     assert.equal(insertedVersionNumber, 4);
     assert.equal(insertedHistorySeq, 4);
@@ -1247,14 +1396,14 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       eventBus.published.some(
         (e) =>
           e.channel === projectChannel(WID_A, PID_A) &&
-          (e.payload as { type?: string }).type === 'file-change',
+          (e.payload as { type?: string }).type === "file-change",
       ),
     );
     assert.ok(
       eventBus.published.some(
         (e) =>
           e.channel === projectChannel(WID_A, PID_A) &&
-          (e.payload as { type?: string }).type === 'history-changed',
+          (e.payload as { type?: string }).type === "history-changed",
       ),
     );
 
@@ -1266,8 +1415,11 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
         [{ id: PID_A, trashed: false }], // createUploadTicket project check
       ],
       insertImpl: (table, values) => {
-        if (table === uploadTickets && values && typeof values === 'object') {
-          savedTicketRow = { ...(values as Record<string, unknown>), expiresAt: new Date(Date.now() + 600_000) };
+        if (table === uploadTickets && values && typeof values === "object") {
+          savedTicketRow = {
+            ...(values as Record<string, unknown>),
+            expiresAt: new Date(Date.now() + 600_000),
+          };
         }
         return [];
       },
@@ -1279,21 +1431,22 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       queues: { enqueueMediaIngest: async () => ({}) as never },
     });
     const mpTicket = await mpSvc.createUploadTicket(authFor(), {
-      purpose: 'project_asset',
+      purpose: "project_asset",
       targetProjectId: PID_A,
-      targetPath: 'assets/big.mp4',
-      filename: 'big.mp4',
-      mimeType: 'video/mp4',
+      targetPath: "assets/big.mp4",
+      filename: "big.mp4",
+      mimeType: "video/mp4",
       sizeBytes: mpSize,
       multipart: true,
     });
-    assert.equal(mpTicket.mode, 'multipart');
+    assert.equal(mpTicket.mode, "multipart");
     assert.equal(mpTicket.partSize, 8 * 1024 * 1024);
     assert.equal(mpTicket.totalParts, 3);
     assert.ok(savedTicketRow);
 
     // Simulate part 1 already uploaded before disconnect -> prepareMultipartParts returns uploadedParts + only signs missing parts 2 & 3!
-    const s3UploadId = (savedTicketRow as { resultPayload: { s3UploadId: string } }).resultPayload.s3UploadId;
+    const s3UploadId = (savedTicketRow as { resultPayload: { s3UploadId: string } }).resultPayload
+      .s3UploadId;
     storage.multiparts.get(s3UploadId)!.parts.set(1, { etag: '"e1"', size: 8 * 1024 * 1024 });
 
     const { db: resumeDb } = createScriptedDb({
@@ -1306,7 +1459,9 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
       queues: { enqueueMediaIngest: async () => ({}) as never },
     });
     const partsRes = await resumeSvc.prepareMultipartParts(authFor(), mpTicket.uploadId);
-    assert.deepEqual(partsRes.uploadedParts, [{ partNumber: 1, etag: '"e1"', size: 8 * 1024 * 1024 }]);
+    assert.deepEqual(partsRes.uploadedParts, [
+      { partNumber: 1, etag: '"e1"', size: 8 * 1024 * 1024 },
+    ]);
     assert.deepEqual(
       partsRes.urls.map((u) => u.partNumber),
       [2, 3],
@@ -1326,7 +1481,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
     assert.ok(storage.objects.has(mpTicket.s3StagingKey));
 
     // Abort an active multipart upload cleans up S3 multipart state
-    const mp2 = await storage.createMultipartUpload(uploadStagingKey(WID_A, JID_A), 'video/mp4');
+    const mp2 = await storage.createMultipartUpload(uploadStagingKey(WID_A, JID_A), "video/mp4");
     const { db: abortDb } = createScriptedDb({
       selectQueue: [
         [
@@ -1335,8 +1490,13 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, 302 Presigned GET, E
             workspaceId: WID_A,
             userId: UID_A,
             s3StagingKey: uploadStagingKey(WID_A, JID_A),
-            state: 'issued',
-            resultPayload: { mode: 'multipart', s3UploadId: mp2.uploadId, partSize: 8 * 1024 * 1024, totalParts: 2 },
+            state: "issued",
+            resultPayload: {
+              mode: "multipart",
+              s3UploadId: mp2.uploadId,
+              partSize: 8 * 1024 * 1024,
+              totalParts: 2,
+            },
             expiresAt: new Date(Date.now() + 600_000),
           },
         ],

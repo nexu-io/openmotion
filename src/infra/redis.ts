@@ -1,22 +1,22 @@
-import { randomUUID } from 'node:crypto';
-import { Redis, type RedisOptions } from 'ioredis';
-import { CloudError } from '../contracts/errors.ts';
-import type { RenderWorkerHealth } from '../contracts/events.ts';
-import { isSha256Hex, isUuid } from '../../shared/project-validation.ts';
+import { randomUUID } from "node:crypto";
+import { Redis, type RedisOptions } from "ioredis";
+import { CloudError } from "../contracts/errors.ts";
+import type { RenderWorkerHealth } from "../contracts/events.ts";
+import { isSha256Hex, isUuid } from "../../shared/project-validation.ts";
 
 export const MAX_HOT_TEXT_CACHE_BYTES = 2 * 1024 * 1024;
-export const RENDER_WORKER_HEALTH_KEY = 'om:workers:render:health';
+export const RENDER_WORKER_HEALTH_KEY = "om:workers:render:health";
 const SAFE_ID_REGEX = /^[a-zA-Z0-9._-]{1,128}$/;
 
 function assertUuid(value: string, label: string): void {
   if (!isUuid(value)) {
-    throw new CloudError('INVALID_ARGUMENT', `${label} must be a valid UUID`, { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", `${label} must be a valid UUID`, { status: 400 });
   }
 }
 
 function assertSafeId(value: string, label: string): void {
   if (!SAFE_ID_REGEX.test(value)) {
-    throw new CloudError('INVALID_ARGUMENT', `Invalid ${label}`, { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", `Invalid ${label}`, { status: 400 });
   }
 }
 
@@ -26,7 +26,7 @@ function assertSafeId(value: string, label: string): void {
 
 export function textCacheKey(sha256: string): string {
   if (!isSha256Hex(sha256)) {
-    throw new CloudError('INVALID_ARGUMENT', 'sha256 must be a 64-character lowercase hex digest', {
+    throw new CloudError("INVALID_ARGUMENT", "sha256 must be a 64-character lowercase hex digest", {
       status: 400,
     });
   }
@@ -34,45 +34,45 @@ export function textCacheKey(sha256: string): string {
 }
 
 export function fontCssCacheKey(hash: string): string {
-  assertSafeId(hash, 'font CSS hash');
+  assertSafeId(hash, "font CSS hash");
   return `om:fonts:css:${hash}`;
 }
 
 export function workspaceCatalogChannel(workspaceId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
+  assertUuid(workspaceId, "workspaceId");
   return `om:catalog:${workspaceId}`;
 }
 
 export function projectChannel(workspaceId: string, projectId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(projectId, 'projectId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(projectId, "projectId");
   return `om:project:${workspaceId}:${projectId}`;
 }
 
 export function jobChannel(jobId: string): string {
-  assertUuid(jobId, 'jobId');
+  assertUuid(jobId, "jobId");
   return `om:job:${jobId}`;
 }
 
 export function cancelChannel(jobId: string): string {
-  assertUuid(jobId, 'jobId');
+  assertUuid(jobId, "jobId");
   return `om:cancel:${jobId}`;
 }
 
 export function mcpSessionKey(sessionId: string): string {
-  assertSafeId(sessionId, 'MCP sessionId');
+  assertSafeId(sessionId, "MCP sessionId");
   return `om:mcp:session:${sessionId}`;
 }
 
 export function mcpEventsChannel(workspaceId: string, sessionId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertSafeId(sessionId, 'MCP sessionId');
+  assertUuid(workspaceId, "workspaceId");
+  assertSafeId(sessionId, "MCP sessionId");
   return `om:mcp:events:${workspaceId}:${sessionId}`;
 }
 
 export function selectionChannel(workspaceId: string, projectId: string): string {
-  assertUuid(workspaceId, 'workspaceId');
-  assertUuid(projectId, 'projectId');
+  assertUuid(workspaceId, "workspaceId");
+  assertUuid(projectId, "projectId");
   return `om:selection:${workspaceId}:${projectId}`;
 }
 
@@ -84,17 +84,17 @@ export function renderWorkerHealthKey(): string {
 // Redis Client Factory
 // ---------------------------------------------------------------------------
 
-export type RedisClientPurpose = 'command' | 'pubsub' | 'bullmq';
+export type RedisClientPurpose = "command" | "pubsub" | "bullmq";
 
 export function buildRedisOptions(purpose: RedisClientPurpose): RedisOptions {
-  if (purpose === 'bullmq') {
+  if (purpose === "bullmq") {
     // Required by BullMQ: blocking commands must never fail with MaxRetriesPerRequestError.
     return {
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
     };
   }
-  if (purpose === 'pubsub') {
+  if (purpose === "pubsub") {
     return {
       maxRetriesPerRequest: null,
       enableReadyCheck: true,
@@ -106,7 +106,7 @@ export function buildRedisOptions(purpose: RedisClientPurpose): RedisOptions {
   };
 }
 
-export function createRedisClient(url: string, purpose: RedisClientPurpose = 'command'): Redis {
+export function createRedisClient(url: string, purpose: RedisClientPurpose = "command"): Redis {
   return new Redis(url, buildRedisOptions(purpose));
 }
 
@@ -128,10 +128,10 @@ export class HotTextCache {
   }
 
   async setText(sha256: string, content: string, ttlSec = this.ttlSec): Promise<boolean> {
-    if (Buffer.byteLength(content, 'utf8') > MAX_HOT_TEXT_CACHE_BYTES) {
+    if (Buffer.byteLength(content, "utf8") > MAX_HOT_TEXT_CACHE_BYTES) {
       return false;
     }
-    await this.redis.set(textCacheKey(sha256), content, 'EX', ttlSec);
+    await this.redis.set(textCacheKey(sha256), content, "EX", ttlSec);
     return true;
   }
 
@@ -140,10 +140,10 @@ export class HotTextCache {
   }
 
   async setFontCss(hash: string, css: string, ttlSec = this.ttlSec): Promise<boolean> {
-    if (Buffer.byteLength(css, 'utf8') > MAX_HOT_TEXT_CACHE_BYTES) {
+    if (Buffer.byteLength(css, "utf8") > MAX_HOT_TEXT_CACHE_BYTES) {
       return false;
     }
-    await this.redis.set(fontCssCacheKey(hash), css, 'EX', ttlSec);
+    await this.redis.set(fontCssCacheKey(hash), css, "EX", ttlSec);
     return true;
   }
 }
@@ -157,15 +157,18 @@ export type EventBusListener = (payload: unknown, channel: string) => void;
 export class RedisEventBus {
   private readonly pub: Redis;
   private readonly sub: Redis;
-  private readonly channels = new Map<string, {
-    ready: Promise<unknown>;
-    listeners: Map<EventBusListener, number>;
-  }>();
+  private readonly channels = new Map<
+    string,
+    {
+      ready: Promise<unknown>;
+      listeners: Map<EventBusListener, number>;
+    }
+  >();
 
   constructor(redisUrl: string) {
-    this.pub = createRedisClient(redisUrl, 'command');
-    this.sub = createRedisClient(redisUrl, 'pubsub');
-    this.sub.on('message', (channel: string, rawMessage: string) => {
+    this.pub = createRedisClient(redisUrl, "command");
+    this.sub = createRedisClient(redisUrl, "pubsub");
+    this.sub.on("message", (channel: string, rawMessage: string) => {
       const bucket = this.channels.get(channel);
       if (!bucket) return;
       let parsed: unknown = rawMessage;
@@ -220,7 +223,7 @@ export class RedisEventBus {
   }
 
   async publishRenderWorkerHealth(health: RenderWorkerHealth, ttlSec = 60): Promise<void> {
-    assertSafeId(health.workerId, 'workerId');
+    assertSafeId(health.workerId, "workerId");
     await this.pub
       .multi()
       .hset(RENDER_WORKER_HEALTH_KEY, health.workerId, JSON.stringify(health))
@@ -237,7 +240,7 @@ export class RedisEventBus {
     for (const [workerId, raw] of Object.entries(entries)) {
       try {
         const parsed = JSON.parse(raw) as RenderWorkerHealth;
-        if (typeof parsed.updatedAt === 'number' && now - parsed.updatedAt <= maxAgeMs) {
+        if (typeof parsed.updatedAt === "number" && now - parsed.updatedAt <= maxAgeMs) {
           alive.push(parsed);
         } else {
           staleIds.push(workerId);
@@ -255,7 +258,7 @@ export class RedisEventBus {
 
   async checkHealth(): Promise<boolean> {
     const pong = await this.pub.ping();
-    return pong === 'PONG';
+    return pong === "PONG";
   }
 
   async close(): Promise<void> {
@@ -307,13 +310,19 @@ export class RateLimiter {
   private readonly redis: Redis;
   private readonly keyPrefix: string;
 
-  constructor(redis: Redis, keyPrefix = 'om:rl') {
+  constructor(redis: Redis, keyPrefix = "om:rl") {
     this.redis = redis;
     this.keyPrefix = keyPrefix;
   }
 
-  async consume(bucketKey: string, limit: number, windowMs: number, cost = 1): Promise<RateLimitResult> {
-    if (!Number.isSafeInteger(cost) || cost < 1) throw new RangeError('Rate limit cost must be a positive integer');
+  async consume(
+    bucketKey: string,
+    limit: number,
+    windowMs: number,
+    cost = 1,
+  ): Promise<RateLimitResult> {
+    if (!Number.isSafeInteger(cost) || cost < 1)
+      throw new RangeError("Rate limit cost must be a positive integer");
     const key = `${this.keyPrefix}:${bucketKey}`;
     const [allowed, remaining, resetAtMs, retryAfterSec] = (await this.redis.eval(
       SLIDING_WINDOW_LUA,
@@ -324,6 +333,12 @@ export class RateLimiter {
       String(cost),
       randomUUID(),
     )) as [number, number, number, number];
-    return { allowed: allowed === 1, remaining: Math.max(0, remaining), limit, resetAtMs, retryAfterSec };
+    return {
+      allowed: allowed === 1,
+      remaining: Math.max(0, remaining),
+      limit,
+      resetAtMs,
+      retryAfterSec,
+    };
   }
 }

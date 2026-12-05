@@ -3,20 +3,29 @@ import { brandKitShowcase, validateBrandStyle } from "../shared/brand-kit.ts";
 const escape = (value: string) =>
   value.replace(
     /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
   );
 
 function componentSkin(selector: string, component: object | undefined) {
-  if (!component) return '';
-  const properties = { borderRadius: 'border-radius', border: 'border', boxShadow: 'box-shadow', backgroundImage: 'background-image', backdropFilter: 'backdrop-filter', fontWeight: 'font-weight' };
+  if (!component) return "";
+  const properties = {
+    borderRadius: "border-radius",
+    border: "border",
+    boxShadow: "box-shadow",
+    backgroundImage: "background-image",
+    backdropFilter: "backdrop-filter",
+    fontWeight: "font-weight",
+  };
   const declarations = Object.entries(properties).flatMap(([key, property]) => {
     const value = (component as Record<string, unknown>)[key];
-    return typeof value === 'string' && value.length <= 2000 && /^[a-z0-9#.,%()+/\s-]+$/i.test(value) && !/(url|image|var|expression)\s*\(/i.test(value) ? [`${property}:${value}`] : [];
+    return typeof value === "string" &&
+      value.length <= 2000 &&
+      /^[a-z0-9#.,%()+/\s-]+$/i.test(value) &&
+      !/(url|image|var|expression)\s*\(/i.test(value)
+      ? [`${property}:${value}`]
+      : [];
   });
-  return `${selector}{${declarations.join(';')}}`;
+  return `${selector}{${declarations.join(";")}}`;
 }
 
 /** Authored video styling is domain content, independent of Studio theme tokens. */
@@ -53,13 +62,26 @@ ${faces}
 #finish{background:${s.gradient === "none" ? s.surface : s.gradient}}
 .card{width:900px;max-width:100%;min-height:360px;padding:56px 100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:${s.background};color:${s.foreground};border:1px solid ${s.foreground}26;border-radius:${s.radius}}
 .card .kicker{max-width:100%}.card .heading{font-size:62px}.cta{display:inline-flex;align-items:center;justify-content:center;padding:16px 28px;background:${s.primary};color:${s.onPrimary};border-radius:${s.radius};font-size:20px;line-height:1.4}.caption{position:absolute;bottom:34px;left:64px;right:64px;text-align:center;font-size:14px;line-height:1.4}
-${componentSkin('.card', capture.sample.design?.cards[0])}
-${componentSkin('.cta', capture.sample.design?.buttons.find(button => button.background.toLowerCase() === s.primary.toLowerCase()) || capture.sample.design?.buttons.find(button => button.backgroundImage) || capture.sample.design?.buttons[0])}
-${componentSkin('.heading', capture.sample.typography.find(t => t.role === 'display'))}
+${componentSkin(".card", capture.sample.design?.cards[0])}
+${componentSkin(".cta", capture.sample.design?.buttons.find((button) => button.background.toLowerCase() === s.primary.toLowerCase()) || capture.sample.design?.buttons.find((button) => button.backgroundImage) || capture.sample.design?.buttons[0])}
+${componentSkin(
+  ".heading",
+  capture.sample.typography.find((t) => t.role === "display"),
+)}
 </style></head><body><div id="main" data-composition-id="main" data-start="0" data-duration="${brandKitShowcase.duration}" data-width="1280" data-height="720" data-fps="30">
 <section id="title" class="scene clip" data-start="0" data-duration="3" data-track-index="0"><header class="scene-header"><div class="brand">${capture.logo ? '<img src="assets/logo.png" alt="">' : ""}<span>${name}</span></div><span class="number">01 / 04</span></header><div class="scene-content"><div class="content-stack"><div class="kicker">A BRAND IN MOTION</div><div class="heading">One identity.<br>Every expression.</div></div></div><div class="accent"></div><div class="rule"></div></section>
 <section id="type" class="scene clip" data-start="3" data-duration="3" data-track-index="1"><header class="scene-header"><div class="kicker">TYPE & VOICE</div><span class="number">02 / 04</span></header><div class="scene-content"><div class="content-stack"><div class="heading">Make it<br>recognizable.</div><p class="body">A clear voice. A familiar feeling.<br>Built from your brand’s visual language.</p></div></div><span class="sample">Aa</span></section>
-<section id="palette" class="scene clip" data-start="6" data-duration="3" data-track-index="2"><header class="scene-header"><div class="kicker">COLOR & CONTRAST</div><span class="number">03 / 04</span></header><div class="scene-content"><div class="content-stack"><div class="heading">Your signature palette.</div><div class="swatches">${[["Primary", s.primary], ["Ink", s.foreground], ["Surface", s.surface], ["Canvas", s.background]].map(([label, color]) => `<figure class="swatch"><div class="swatch-color"></div><figcaption><span>${label}</span><span class="swatch-code">${color}</span></figcaption></figure>`).join("")}</div></div></div></section>
+<section id="palette" class="scene clip" data-start="6" data-duration="3" data-track-index="2"><header class="scene-header"><div class="kicker">COLOR & CONTRAST</div><span class="number">03 / 04</span></header><div class="scene-content"><div class="content-stack"><div class="heading">Your signature palette.</div><div class="swatches">${[
+    ["Primary", s.primary],
+    ["Ink", s.foreground],
+    ["Surface", s.surface],
+    ["Canvas", s.background],
+  ]
+    .map(
+      ([label, color]) =>
+        `<figure class="swatch"><div class="swatch-color"></div><figcaption><span>${label}</span><span class="swatch-code">${color}</span></figcaption></figure>`,
+    )
+    .join("")}</div></div></div></section>
 <section id="finish" class="scene clip" data-start="9" data-duration="3" data-track-index="3"><header class="scene-header"><div class="kicker">SHAPE & EXPRESSION</div><span class="number">04 / 04</span></header><div class="scene-content"><div class="card"><div class="kicker">${name}</div><div class="heading">Make it yours.</div><div class="cta">Your next story →</div></div></div><div class="caption">Brand Kit · Style reference</div></section>
 </div><script>
 const tl=gsap.timeline({paused:true});

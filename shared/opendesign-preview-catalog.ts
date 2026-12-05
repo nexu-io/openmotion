@@ -1,7 +1,7 @@
-import type { Model } from './gateway.ts';
-import { generationOptions } from './generation-options.ts';
-import { openDesignImageReferenceCap, openDesignModels } from './opendesign-models.ts';
-import { openDesignVideoModels } from './video-features.ts';
+import type { Model } from "./gateway.ts";
+import { generationOptions } from "./generation-options.ts";
+import { openDesignImageReferenceCap, openDesignModels } from "./opendesign-models.ts";
+import { openDesignVideoModels } from "./video-features.ts";
 
 let cachedPreviewModels: Model[] | null = null;
 
@@ -13,14 +13,14 @@ let cachedPreviewModels: Model[] | null = null;
  */
 export function buildOpenDesignPreviewModels(): Model[] {
   if (!cachedPreviewModels) {
-    cachedPreviewModels = openDesignModels.map(entry => {
-      const video = openDesignVideoModels.find(model => model.modelId === entry.modelId);
+    cachedPreviewModels = openDesignModels.map((entry) => {
+      const video = openDesignVideoModels.find((model) => model.modelId === entry.modelId);
       const imageLimit = openDesignImageReferenceCap(entry.modelId);
       const model: Model = {
         ...entry,
         id: `opendesign:${entry.modelId}`,
-        provider: 'opendesign',
-        source: 'builtin',
+        provider: "opendesign",
+        source: "builtin",
         ...(imageLimit ? { supportsImageReference: true, maxInputImages: imageLimit } : {}),
         ...(video
           ? {
@@ -28,9 +28,9 @@ export function buildOpenDesignPreviewModels(): Model[] {
               nativeOptions: {
                 resolutions: video.resolutions,
                 ratios:
-                  entry.modelId === 'wan-2.7'
-                    ? ['16:9', '9:16', '1:1', '4:3', '3:4', 'adaptive']
-                    : ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9', 'adaptive'],
+                  entry.modelId === "wan-2.7"
+                    ? ["16:9", "9:16", "1:1", "4:3", "3:4", "adaptive"]
+                    : ["16:9", "4:3", "1:1", "3:4", "9:16", "21:9", "adaptive"],
                 durations: {
                   default: video.durations.default,
                   values: Array.from(

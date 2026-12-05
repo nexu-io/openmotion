@@ -1,6 +1,6 @@
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { createLogger } from './src/infra/logger.ts';
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { createLogger } from "./src/infra/logger.ts";
 import {
   createApiApp,
   serveStaticAsset,
@@ -9,7 +9,7 @@ import {
   type ApiServerHandle,
   type CreateApiAppDeps,
   type StartApiServerOptions,
-} from './src/entrypoints/api.ts';
+} from "./src/entrypoints/api.ts";
 
 export {
   createApiApp,
@@ -29,8 +29,8 @@ function isDirectEntry(): boolean {
 
 if (isDirectEntry()) {
   startApiServer({ installSignals: true }).catch((error) => {
-    const logger = createLogger({ level: 'error', bindings: { service: 'server-entrypoint' } });
-    logger.error('Fatal server startup failure', { error });
+    const logger = createLogger({ level: "error", bindings: { service: "server-entrypoint" } });
+    logger.error("Fatal server startup failure", { error });
     process.exit(1);
   });
 }

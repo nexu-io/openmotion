@@ -168,7 +168,14 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
   image.src = wordmarkUrl;
   const canvas = document.createElement("canvas");
   for (const element of [image, canvas]) {
-    Object.assign(element.style, { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" });
+    Object.assign(element.style, {
+      position: "absolute",
+      inset: "0",
+      width: "100%",
+      height: "100%",
+      objectFit: "contain",
+      pointerEvents: "none",
+    });
   }
   host.dataset.opendesignLoading = "";
   host.style.position = "relative";
@@ -192,8 +199,16 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
   const start = () => {
     stop();
     if (disposed || motion.matches || !image.complete || !image.naturalWidth) return;
-    try { gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: true }); }
-    catch { return; }
+    try {
+      gl = canvas.getContext("webgl", {
+        alpha: true,
+        antialias: false,
+        premultipliedAlpha: true,
+        preserveDrawingBuffer: true,
+      });
+    } catch {
+      return;
+    }
     if (!gl) return;
     const gpu = gl;
     const shaders: WebGLShader[] = [];
@@ -201,26 +216,45 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
     const buffer = gpu.createBuffer();
     const texture = gpu.createTexture();
     releaseGpu = () => {
-      shaders.forEach(shader => gpu.deleteShader(shader));
+      shaders.forEach((shader) => gpu.deleteShader(shader));
       gpu.deleteProgram(program);
       gpu.deleteBuffer(buffer);
       gpu.deleteTexture(texture);
     };
-    if (!program || !buffer || !texture) { stop(); return; }
-    for (const [type, source] of [[gpu.VERTEX_SHADER, PIXEL_SCAN_VERTEX_SHADER], [gpu.FRAGMENT_SHADER, PIXEL_SCAN_FRAGMENT_SHADER]] as const) {
+    if (!program || !buffer || !texture) {
+      stop();
+      return;
+    }
+    for (const [type, source] of [
+      [gpu.VERTEX_SHADER, PIXEL_SCAN_VERTEX_SHADER],
+      [gpu.FRAGMENT_SHADER, PIXEL_SCAN_FRAGMENT_SHADER],
+    ] as const) {
       const shader = gpu.createShader(type);
-      if (!shader) { stop(); return; }
+      if (!shader) {
+        stop();
+        return;
+      }
       shaders.push(shader);
       gpu.shaderSource(shader, source);
       gpu.compileShader(shader);
-      if (!gpu.getShaderParameter(shader, gpu.COMPILE_STATUS)) { stop(); return; }
+      if (!gpu.getShaderParameter(shader, gpu.COMPILE_STATUS)) {
+        stop();
+        return;
+      }
       gpu.attachShader(program, shader);
     }
     gpu.linkProgram(program);
-    if (!gpu.getProgramParameter(program, gpu.LINK_STATUS)) { stop(); return; }
+    if (!gpu.getProgramParameter(program, gpu.LINK_STATUS)) {
+      stop();
+      return;
+    }
     gpu.useProgram(program);
     gpu.bindBuffer(gpu.ARRAY_BUFFER, buffer);
-    gpu.bufferData(gpu.ARRAY_BUFFER, new Float32Array([-1,-1,0, 1,-1,0, -1,1,0, -1,1,0, 1,-1,0, 1,1,0]), gpu.STATIC_DRAW);
+    gpu.bufferData(
+      gpu.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 0, 1, -1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, 1, 0]),
+      gpu.STATIC_DRAW,
+    );
     const position = gpu.getAttribLocation(program, "position");
     gpu.enableVertexAttribArray(position);
     gpu.vertexAttribPointer(position, 3, gpu.FLOAT, false, 0, 0);
@@ -246,7 +280,10 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
     gpu.uniform1fv(uniform("trailW[0]"), new Float32Array(24));
     const word = document.createElement("canvas");
     const ctx = word.getContext("2d");
-    if (!ctx) { stop(); return; }
+    if (!ctx) {
+      stop();
+      return;
+    }
     let width = 0;
     let height = 0;
     const resize = () => {
@@ -282,7 +319,10 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
         const elapsed = (now - cycle) / 1000;
         let enter = 2;
         if (elapsed <= 2.6) enter = 0.06 + (1 - (1 - elapsed / 2.6) ** 2) * 0.94;
-        else if (elapsed > 3.7) { cycle = now; enter = 0.06; }
+        else if (elapsed > 3.7) {
+          cycle = now;
+          enter = 0.06;
+        }
         gpu.uniform1f(timeUniform, (now - started) / 1000);
         gpu.uniform1f(enterUniform, enter);
         gpu.clearColor(0, 0, 0, 0);
@@ -297,7 +337,10 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
     resizeObserver.observe(host);
     raf = requestAnimationFrame(frame);
   };
-  const lost = (event: Event) => { event.preventDefault(); stop(); };
+  const lost = (event: Event) => {
+    event.preventDefault();
+    stop();
+  };
   canvas.addEventListener("webglcontextlost", lost);
   canvas.addEventListener("webglcontextrestored", start);
   image.addEventListener("load", start);
@@ -323,12 +366,19 @@ export function brandPlayerLoading(player: HTMLElement): () => void {
   Object.assign(mark.style, { width: "234px", maxWidth: "70vw", height: "40px" });
   let stop: (() => void) | undefined;
   const update = () => {
-    const visible = overlay.classList.contains("hfp-visible") || overlay.classList.contains("hfp-hiding");
+    const visible =
+      overlay.classList.contains("hfp-visible") || overlay.classList.contains("hfp-hiding");
     if (visible && !stop) stop = mountOpenDesignLoading(mark);
-    if (!visible && stop) { stop(); stop = undefined; }
+    if (!visible && stop) {
+      stop();
+      stop = undefined;
+    }
   };
   const observer = new MutationObserver(update);
   observer.observe(overlay, { attributes: true, attributeFilter: ["class"] });
   update();
-  return () => { observer.disconnect(); stop?.(); };
+  return () => {
+    observer.disconnect();
+    stop?.();
+  };
 }

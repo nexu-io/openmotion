@@ -1,6 +1,6 @@
-import assert from 'node:assert/strict';
-import { PassThrough } from 'node:stream';
-import { describe, it } from 'node:test';
+import assert from "node:assert/strict";
+import { PassThrough } from "node:stream";
+import { describe, it } from "node:test";
 import {
   CONNECT_SCRIPT_ENDPOINTS,
   CONNECT_SCRIPT_HOST,
@@ -8,8 +8,8 @@ import {
   CONNECT_SCRIPT_TOKEN_HEADER,
   type ConnectScriptEventMessage,
   type ConnectScriptHealthResponse,
-} from '../shared/connect-script-protocol.ts';
-import { DEFAULT_STUDIO_URLS } from '../shared/desktop-builtin-rules.ts';
+} from "../shared/connect-script-protocol.ts";
+import { DEFAULT_STUDIO_URLS } from "../shared/desktop-builtin-rules.ts";
 import {
   HOST_CAPABILITIES,
   HOST_CONTRACT_VERSION,
@@ -24,7 +24,7 @@ import {
   type HostInvokeResult,
   type HostRuntimeInfo,
   type UniversalHostBridge,
-} from '../shared/desktop-contract.ts';
+} from "../shared/desktop-contract.ts";
 import {
   CONNECT_SCRIPT_MAX_BODY_BYTES,
   buildStudioPairingUrl,
@@ -37,10 +37,10 @@ import {
   runConnectFlow,
   startConnectScriptServer,
   type ConfirmFn,
-} from '../packages/connect-script/index.ts';
+} from "../packages/connect-script/index.ts";
 
-const ALLOWED_ORIGIN = 'https://apps.open-design.ai';
-const EVIL_ORIGIN = 'https://evil.example.com';
+const ALLOWED_ORIGIN = "https://apps.open-design.ai";
+const EVIL_ORIGIN = "https://evil.example.com";
 
 type MockBridgeController = {
   bridge: UniversalHostBridge;
@@ -58,16 +58,16 @@ function createMockBridge(options?: {
   agents?: DetectedAgentCli[];
   execHandler?: (params: AtomExecParams) => HostInvokeResult<AtomExecResult>;
 }): MockBridgeController {
-  const invokeCalls: MockBridgeController['invokeCalls'] = [];
-  const subscriptions: MockBridgeController['subscriptions'] = [];
+  const invokeCalls: MockBridgeController["invokeCalls"] = [];
+  const subscriptions: MockBridgeController["subscriptions"] = [];
 
   const runtimeInfo: HostRuntimeInfo = {
-    hostKind: 'connect-script',
-    shellVersion: '1.0.0',
+    hostKind: "connect-script",
+    shellVersion: "1.0.0",
     contractVersion: HOST_CONTRACT_VERSION,
-    platform: 'darwin',
-    arch: 'arm64',
-    releaseChannel: 'stable',
+    platform: "darwin",
+    arch: "arm64",
+    releaseChannel: "stable",
     isPackaged: false,
     nodeVersion: process.version,
   };
@@ -75,34 +75,34 @@ function createMockBridge(options?: {
   const capabilitiesList: HostCapabilityDescriptor[] = [
     {
       name: HOST_CAPABILITIES.ATOM_DETECT,
-      version: '1.0.0',
-      status: 'available',
-      methods: ['detect'],
+      version: "1.0.0",
+      status: "available",
+      methods: ["detect"],
     },
     {
       name: HOST_CAPABILITIES.ATOM_EXEC,
-      version: '1.0.0',
-      status: 'available',
-      methods: ['run'],
+      version: "1.0.0",
+      status: "available",
+      methods: ["run"],
     },
   ];
 
   const defaultAgents: DetectedAgentCli[] = options?.agents ?? [
     {
-      agentId: 'codex',
+      agentId: "codex",
       installed: true,
-      binaryPath: '/usr/local/bin/codex',
-      version: '0.28.0',
+      binaryPath: "/usr/local/bin/codex",
+      version: "0.28.0",
       mcpConfigured: false,
-      configPath: '~/.codex/config.toml',
+      configPath: "~/.codex/config.toml",
     },
     {
-      agentId: 'claude',
+      agentId: "claude",
       installed: true,
-      binaryPath: '/usr/local/bin/claude',
-      version: '1.0.40',
+      binaryPath: "/usr/local/bin/claude",
+      version: "1.0.40",
       mcpConfigured: false,
-      configPath: '~/.claude.json',
+      configPath: "~/.claude.json",
     },
   ];
 
@@ -116,40 +116,40 @@ function createMockBridge(options?: {
     ): Promise<HostInvokeResult<T>> => {
       invokeCalls.push({ capability, method, params });
 
-      if (capability === HOST_CAPABILITIES.ATOM_DETECT && method === 'detect') {
+      if (capability === HOST_CAPABILITIES.ATOM_DETECT && method === "detect") {
         const payload: AtomDetectResult = {
-          platform: 'darwin',
-          arch: 'arm64',
+          platform: "darwin",
+          arch: "arm64",
           agents: defaultAgents,
           engine: {
             installed: false,
             running: false,
             port: 3425,
-            providerKind: 'none',
+            providerKind: "none",
           },
-          detectedAt: '2026-11-23T12:00:00.000Z',
+          detectedAt: "2026-11-23T12:00:00.000Z",
         };
         return hostOk(payload as T);
       }
 
-      if (capability === HOST_CAPABILITIES.ATOM_EXEC && method === 'run') {
+      if (capability === HOST_CAPABILITIES.ATOM_EXEC && method === "run") {
         const execParams = (params ?? {}) as AtomExecParams;
         if (options?.execHandler) {
           return options.execHandler(execParams) as HostInvokeResult<T>;
         }
-        const program = execParams.templateId.startsWith('claude') ? 'claude' : 'codex';
+        const program = execParams.templateId.startsWith("claude") ? "claude" : "codex";
         const result: AtomExecResult = {
           templateId: execParams.templateId,
           program,
           exitCode: 0,
-          stdout: `registered ${String(execParams.args?.serverName ?? 'openmotion')}`,
-          stderr: '',
+          stdout: `registered ${String(execParams.args?.serverName ?? "openmotion")}`,
+          stderr: "",
           durationMs: 12,
         };
         return hostOk(result as T);
       }
 
-      return hostErr('UNSUPPORTED', `Unsupported capability ${capability}.${method}`);
+      return hostErr("UNSUPPORTED", `Unsupported capability ${capability}.${method}`);
     },
     subscribe: (capability, event, callback) => {
       const entry = { capability, event, callback, unsubscribed: false };
@@ -163,11 +163,11 @@ function createMockBridge(options?: {
   const emit = (capability: string, event: string, payload: unknown) => {
     for (const sub of subscriptions) {
       if (sub.unsubscribed) continue;
-      if (sub.capability === '*' && sub.event === '*') {
+      if (sub.capability === "*" && sub.event === "*") {
         sub.callback({ capability, event, payload });
       } else if (
-        (sub.capability === '*' || sub.capability === capability) &&
-        (sub.event === '*' || sub.event === event)
+        (sub.capability === "*" || sub.capability === capability) &&
+        (sub.event === "*" || sub.event === event)
       ) {
         sub.callback(payload);
       }
@@ -180,12 +180,12 @@ function createMockBridge(options?: {
 function createTextSink(): { stream: PassThrough; readAll: () => string } {
   const stream = new PassThrough();
   const chunks: Buffer[] = [];
-  stream.on('data', (chunk: Buffer | string) => {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk);
+  stream.on("data", (chunk: Buffer | string) => {
+    chunks.push(typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk);
   });
   return {
     stream,
-    readAll: () => Buffer.concat(chunks).toString('utf8'),
+    readAll: () => Buffer.concat(chunks).toString("utf8"),
   };
 }
 
@@ -197,18 +197,18 @@ async function waitForCondition(
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
-    await new Promise(resolve => setTimeout(resolve, stepMs));
+    await new Promise((resolve) => setTimeout(resolve, stepMs));
   }
   assert.fail(`Condition was not satisfied within ${timeoutMs}ms`);
 }
 
-describe('Web Connect Script Loopback Server', () => {
-  it('enforces Origin allowlist on all requests including health, preflight, and SSE', async () => {
+describe("Web Connect Script Loopback Server", () => {
+  it("enforces Origin allowlist on all requests including health, preflight, and SSE", async () => {
     const mock = createMockBridge();
     const server = await startConnectScriptServer({
       bridge: mock.bridge,
       port: 0,
-      channel: 'stable',
+      channel: "stable",
     });
 
     try {
@@ -217,14 +217,16 @@ describe('Web Connect Script Loopback Server', () => {
       assert.ok(server.token.length >= 32);
 
       // Missing Origin -> 403 on health
-      const missingOriginHealth = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.HEALTH}`);
+      const missingOriginHealth = await fetch(
+        `${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.HEALTH}`,
+      );
       assert.equal(missingOriginHealth.status, 403);
       const missingOriginBody = (await missingOriginHealth.json()) as {
         ok: false;
         error: { code: string };
       };
       assert.equal(missingOriginBody.ok, false);
-      assert.equal(missingOriginBody.error.code, 'ORIGIN_DENIED');
+      assert.equal(missingOriginBody.error.code, "ORIGIN_DENIED");
 
       // Missing Origin -> 403 on info even with valid token
       const missingOriginInfo = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INFO}`, {
@@ -237,17 +239,17 @@ describe('Web Connect Script Loopback Server', () => {
         headers: { Origin: EVIL_ORIGIN },
       });
       assert.equal(evilHealth.status, 403);
-      assert.equal(evilHealth.headers.get('access-control-allow-origin'), null);
+      assert.equal(evilHealth.headers.get("access-control-allow-origin"), null);
 
       const evilPreflight = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'OPTIONS',
+        method: "OPTIONS",
         headers: {
           Origin: EVIL_ORIGIN,
-          'Access-Control-Request-Private-Network': 'true',
+          "Access-Control-Request-Private-Network": "true",
         },
       });
       assert.equal(evilPreflight.status, 403);
-      assert.equal(evilPreflight.headers.get('access-control-allow-private-network'), null);
+      assert.equal(evilPreflight.headers.get("access-control-allow-private-network"), null);
 
       // Staging origin rejected on stable channel
       const stagingOnStable = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.HEALTH}`, {
@@ -257,19 +259,22 @@ describe('Web Connect Script Loopback Server', () => {
 
       // Allowed Origin -> 204 on OPTIONS preflight with CORS + PNA headers when requested
       const allowedPreflight = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'OPTIONS',
+        method: "OPTIONS",
         headers: {
           Origin: ALLOWED_ORIGIN,
-          'Access-Control-Request-Private-Network': 'true',
+          "Access-Control-Request-Private-Network": "true",
         },
       });
       assert.equal(allowedPreflight.status, 204);
-      assert.equal(allowedPreflight.headers.get('access-control-allow-origin'), ALLOWED_ORIGIN);
-      assert.equal(allowedPreflight.headers.get('access-control-allow-private-network'), 'true');
-      assert.match(allowedPreflight.headers.get('vary') ?? '', /Access-Control-Request-Private-Network/i);
+      assert.equal(allowedPreflight.headers.get("access-control-allow-origin"), ALLOWED_ORIGIN);
+      assert.equal(allowedPreflight.headers.get("access-control-allow-private-network"), "true");
       assert.match(
-        allowedPreflight.headers.get('access-control-allow-headers') ?? '',
-        new RegExp(CONNECT_SCRIPT_TOKEN_HEADER, 'i'),
+        allowedPreflight.headers.get("vary") ?? "",
+        /Access-Control-Request-Private-Network/i,
+      );
+      assert.match(
+        allowedPreflight.headers.get("access-control-allow-headers") ?? "",
+        new RegExp(CONNECT_SCRIPT_TOKEN_HEADER, "i"),
       );
 
       // Allowed Origin -> 200 on /v1/health without leaking token or host internals
@@ -277,12 +282,12 @@ describe('Web Connect Script Loopback Server', () => {
         headers: { Origin: ALLOWED_ORIGIN },
       });
       assert.equal(allowedHealth.status, 200);
-      assert.equal(allowedHealth.headers.get('access-control-allow-origin'), ALLOWED_ORIGIN);
+      assert.equal(allowedHealth.headers.get("access-control-allow-origin"), ALLOWED_ORIGIN);
       const healthBody = (await allowedHealth.json()) as ConnectScriptHealthResponse;
       assert.deepEqual(healthBody, {
         ok: true,
         protocolVersion: CONNECT_SCRIPT_PROTOCOL_VERSION,
-        hostKind: 'connect-script',
+        hostKind: "connect-script",
         requiresToken: true,
       });
       assert.equal(JSON.stringify(healthBody).includes(server.token), false);
@@ -291,26 +296,29 @@ describe('Web Connect Script Loopback Server', () => {
     }
   });
 
-  it('allows localhost origin only on dev channel with allowLocalDevLoopback', async () => {
+  it("allows localhost origin only on dev channel with allowLocalDevLoopback", async () => {
     const mock = createMockBridge();
     const stableServer = await startConnectScriptServer({
       bridge: mock.bridge,
       port: 0,
-      channel: 'stable',
+      channel: "stable",
       allowLocalDevLoopback: true,
     });
     const devServer = await startConnectScriptServer({
       bridge: mock.bridge,
       port: 0,
-      channel: 'dev',
+      channel: "dev",
       allowLocalDevLoopback: true,
     });
 
     try {
-      const localOrigin = 'http://127.0.0.1:4173';
-      const rejectedOnStable = await fetch(`${stableServer.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.HEALTH}`, {
-        headers: { Origin: localOrigin },
-      });
+      const localOrigin = "http://127.0.0.1:4173";
+      const rejectedOnStable = await fetch(
+        `${stableServer.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.HEALTH}`,
+        {
+          headers: { Origin: localOrigin },
+        },
+      );
       assert.equal(rejectedOnStable.status, 403);
 
       const acceptedOnDev = await fetch(`${devServer.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.HEALTH}`, {
@@ -323,12 +331,12 @@ describe('Web Connect Script Loopback Server', () => {
     }
   });
 
-  it('enforces timing-safe token auth across header, Bearer, and SSE query param', async () => {
+  it("enforces timing-safe token auth across header, Bearer, and SSE query param", async () => {
     const mock = createMockBridge();
     const server = await startConnectScriptServer({
       bridge: mock.bridge,
       port: 0,
-      channel: 'stable',
+      channel: "stable",
     });
 
     try {
@@ -342,7 +350,7 @@ describe('Web Connect Script Loopback Server', () => {
       const wrongToken = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.CAPABILITIES}`, {
         headers: {
           Origin: ALLOWED_ORIGIN,
-          [CONNECT_SCRIPT_TOKEN_HEADER]: 'wrong-token-value',
+          [CONNECT_SCRIPT_TOKEN_HEADER]: "wrong-token-value",
         },
       });
       assert.equal(wrongToken.status, 401);
@@ -382,12 +390,12 @@ describe('Web Connect Script Loopback Server', () => {
     }
   });
 
-  it('serves full HTTP round-trips for info, capabilities, and invoke (including errors and limits)', async () => {
+  it("serves full HTTP round-trips for info, capabilities, and invoke (including errors and limits)", async () => {
     const mock = createMockBridge();
     const server = await startConnectScriptServer({
       bridge: mock.bridge,
       port: 0,
-      channel: 'stable',
+      channel: "stable",
     });
 
     const authHeaders = {
@@ -402,7 +410,7 @@ describe('Web Connect Script Loopback Server', () => {
       });
       assert.equal(infoRes.status, 200);
       const info = (await infoRes.json()) as HostRuntimeInfo;
-      assert.equal(info.hostKind, 'connect-script');
+      assert.equal(info.hostKind, "connect-script");
       assert.equal(info.contractVersion, HOST_CONTRACT_VERSION);
 
       // GET /v1/capabilities
@@ -416,11 +424,11 @@ describe('Web Connect Script Loopback Server', () => {
 
       // POST /v1/invoke success
       const invokeOkRes = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
           capability: HOST_CAPABILITIES.ATOM_DETECT,
-          method: 'detect',
+          method: "detect",
           params: {},
         }),
       });
@@ -432,33 +440,36 @@ describe('Web Connect Script Loopback Server', () => {
       }
 
       // POST /v1/invoke UNSUPPORTED capability
-      const invokeUnsupportedRes = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          capability: 'window',
-          method: 'focus',
-        }),
-      });
+      const invokeUnsupportedRes = await fetch(
+        `${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`,
+        {
+          method: "POST",
+          headers: { ...authHeaders, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            capability: "window",
+            method: "focus",
+          }),
+        },
+      );
       assert.equal(invokeUnsupportedRes.status, 200);
       const invokeUnsupported = (await invokeUnsupportedRes.json()) as HostInvokeResult;
       assert.equal(invokeUnsupported.ok, false);
       if (!invokeUnsupported.ok) {
-        assert.equal(invokeUnsupported.error.code, 'UNSUPPORTED');
+        assert.equal(invokeUnsupported.error.code, "UNSUPPORTED");
       }
 
       // POST /v1/invoke malformed JSON -> 400
       const malformedRes = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
-        body: '{not-valid-json',
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
+        body: "{not-valid-json",
       });
       assert.equal(malformedRes.status, 400);
 
       // POST /v1/invoke missing method -> 400
       const missingMethodRes = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ capability: HOST_CAPABILITIES.ATOM_DETECT }),
       });
       assert.equal(missingMethodRes.status, 400);
@@ -466,12 +477,12 @@ describe('Web Connect Script Loopback Server', () => {
       // POST /v1/invoke oversized (> 64 KB) body -> 413
       const oversizedPayload = JSON.stringify({
         capability: HOST_CAPABILITIES.ATOM_EXEC,
-        method: 'run',
-        params: { blob: 'x'.repeat(CONNECT_SCRIPT_MAX_BODY_BYTES + 1024) },
+        method: "run",
+        params: { blob: "x".repeat(CONNECT_SCRIPT_MAX_BODY_BYTES + 1024) },
       });
       const oversizedRes = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
-        headers: { ...authHeaders, 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { ...authHeaders, "Content-Type": "application/json" },
         body: oversizedPayload,
       });
       assert.equal(oversizedRes.status, 413);
@@ -483,7 +494,7 @@ describe('Web Connect Script Loopback Server', () => {
       assert.equal(notFoundRes.status, 404);
 
       const wrongMethodRes = await fetch(`${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'GET',
+        method: "GET",
         headers: authHeaders,
       });
       assert.equal(wrongMethodRes.status, 405);
@@ -492,12 +503,12 @@ describe('Web Connect Script Loopback Server', () => {
     }
   });
 
-  it('streams SSE events on /v1/events with heartbeats and unsubscribes cleanly on disconnect', async () => {
+  it("streams SSE events on /v1/events with heartbeats and unsubscribes cleanly on disconnect", async () => {
     const mock = createMockBridge();
     const server = await startConnectScriptServer({
       bridge: mock.bridge,
       port: 0,
-      channel: 'stable',
+      channel: "stable",
       heartbeatIntervalMs: 40,
     });
 
@@ -510,22 +521,24 @@ describe('Web Connect Script Loopback Server', () => {
       });
 
       assert.equal(response.status, 200);
-      assert.match(response.headers.get('content-type') ?? '', /text\/event-stream/);
+      assert.match(response.headers.get("content-type") ?? "", /text\/event-stream/);
       assert.ok(response.body);
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
 
-      await waitForCondition(() => mock.subscriptions.length === 1 && server.activeEventClients() === 1);
+      await waitForCondition(
+        () => mock.subscriptions.length === 1 && server.activeEventClients() === 1,
+      );
 
       // Emit a real bridge event and collect chunks until both event and heartbeat arrive
-      mock.emit(HOST_CAPABILITIES.ATOM_EXEC, 'progress', { step: 'registering', percent: 50 });
+      mock.emit(HOST_CAPABILITIES.ATOM_EXEC, "progress", { step: "registering", percent: 50 });
 
-      let accumulated = '';
+      let accumulated = "";
       const deadline = Date.now() + 2000;
       while (
         Date.now() < deadline &&
-        (!accumulated.includes('"registering"') || !accumulated.includes(': heartbeat'))
+        (!accumulated.includes('"registering"') || !accumulated.includes(": heartbeat"))
       ) {
         const chunk = await reader.read();
         if (chunk.done) break;
@@ -536,15 +549,15 @@ describe('Web Connect Script Loopback Server', () => {
       assert.match(accumulated, /: heartbeat/);
 
       const dataLines = accumulated
-        .split('\n')
-        .filter(line => line.startsWith('data: '))
-        .map(line => JSON.parse(line.slice('data: '.length)) as ConnectScriptEventMessage);
+        .split("\n")
+        .filter((line) => line.startsWith("data: "))
+        .map((line) => JSON.parse(line.slice("data: ".length)) as ConnectScriptEventMessage);
 
       assert.equal(dataLines.length, 1);
       assert.deepEqual(dataLines[0], {
         capability: HOST_CAPABILITIES.ATOM_EXEC,
-        event: 'progress',
-        payload: { step: 'registering', percent: 50 },
+        event: "progress",
+        payload: { step: "registering", percent: 50 },
       });
 
       // Disconnect client and verify bridge unsubscribe + active client count drop to 0
@@ -562,21 +575,29 @@ describe('Web Connect Script Loopback Server', () => {
   });
 });
 
-describe('Terminal Confirmation Prompt', () => {
+describe("Terminal Confirmation Prompt", () => {
   const sampleRequest: HostConfirmationRequest = {
-    featureId: 'connect-local-agent',
-    featureVersion: '1.0.0',
-    featureTitle: 'Connect Local Agent CLI',
+    featureId: "connect-local-agent",
+    featureVersion: "1.0.0",
+    featureTitle: "Connect Local Agent CLI",
     facts: [
-      { kind: 'exec_program', label: 'codex CLI', value: 'codex mcp add openmotion --url https://apps.open-design.ai/mcp' },
-      { kind: 'modify_file', label: 'codex config', value: '~/.codex/config.toml' },
-      { kind: 'connect_url', label: 'OpenMotion Cloud MCP', value: 'https://apps.open-design.ai/mcp' },
-      { kind: 'install_component', label: 'Murmur engine', value: 'murmur-engine@1.2.0' },
-      { kind: 'store_credential', label: 'API token', value: 'keychain:openmotion' },
+      {
+        kind: "exec_program",
+        label: "codex CLI",
+        value: "codex mcp add openmotion --url https://apps.open-design.ai/mcp",
+      },
+      { kind: "modify_file", label: "codex config", value: "~/.codex/config.toml" },
+      {
+        kind: "connect_url",
+        label: "OpenMotion Cloud MCP",
+        value: "https://apps.open-design.ai/mcp",
+      },
+      { kind: "install_component", label: "Murmur engine", value: "murmur-engine@1.2.0" },
+      { kind: "store_credential", label: "API token", value: "keychain:openmotion" },
     ],
   };
 
-  it('formats every shell-computed fact kind clearly', () => {
+  it("formats every shell-computed fact kind clearly", () => {
     const text = formatConfirmationRequest(sampleRequest);
     assert.match(text, /Connect Local Agent CLI \(connect-local-agent@1\.0\.0\)/);
     assert.match(text, /Program \(codex CLI\): codex mcp add openmotion/);
@@ -586,13 +607,13 @@ describe('Terminal Confirmation Prompt', () => {
     assert.match(text, /Credential \(API token\): keychain:openmotion/);
   });
 
-  it('accepts y/yes and rejects n/empty/other answers', async () => {
+  it("accepts y/yes and rejects n/empty/other answers", async () => {
     const yesSink = createTextSink();
     const accepted = await confirmInTerminal(sampleRequest, {
       output: yesSink.stream,
-      ask: async prompt => {
-        assert.equal(prompt, 'Proceed? [y/N] ');
-        return 'y';
+      ask: async (prompt) => {
+        assert.equal(prompt, "Proceed? [y/N] ");
+        return "y";
       },
     });
     assert.equal(accepted, true);
@@ -600,30 +621,30 @@ describe('Terminal Confirmation Prompt', () => {
 
     const yesWord = await confirmInTerminal(sampleRequest, {
       output: createTextSink().stream,
-      ask: async () => 'YES',
+      ask: async () => "YES",
     });
     assert.equal(yesWord, true);
 
     const declined = await confirmInTerminal(sampleRequest, {
       output: createTextSink().stream,
-      ask: async () => 'n',
+      ask: async () => "n",
     });
     assert.equal(declined, false);
 
     const emptyDefault = await confirmInTerminal(sampleRequest, {
       output: createTextSink().stream,
-      ask: async () => '',
+      ask: async () => "",
     });
     assert.equal(emptyDefault, false);
   });
 
-  it('reads interactive answers from an injected readable stream and supports --yes', async () => {
+  it("reads interactive answers from an injected readable stream and supports --yes", async () => {
     const input = new PassThrough();
     const output = createTextSink();
     const confirm = createTerminalConfirm({ input, output: output.stream });
 
     const pending = confirm(sampleRequest);
-    input.end('yes\n');
+    input.end("yes\n");
     assert.equal(await pending, true);
 
     const autoSink = createTextSink();
@@ -633,7 +654,7 @@ describe('Terminal Confirmation Prompt', () => {
       output: autoSink.stream,
       ask: async () => {
         askCalled = true;
-        return 'n';
+        return "n";
       },
     });
     assert.equal(autoApproved, true);
@@ -642,66 +663,66 @@ describe('Terminal Confirmation Prompt', () => {
   });
 });
 
-describe('CLI Argument Parsing & Orchestration', () => {
-  it('parses connect, serve, help, and rejects invalid arguments or out-of-scope URLs', () => {
+describe("CLI Argument Parsing & Orchestration", () => {
+  it("parses connect, serve, help, and rejects invalid arguments or out-of-scope URLs", () => {
     const defaultParsed = parseConnectCliArgs([]);
     assert.equal(defaultParsed.ok, true);
     if (defaultParsed.ok) {
-      assert.equal(defaultParsed.args.mode, 'connect');
-      assert.equal(defaultParsed.args.target, 'all');
-      assert.equal(defaultParsed.args.channel, 'stable');
-      assert.equal(defaultParsed.args.studioUrl, 'https://apps.open-design.ai');
-      assert.equal(defaultParsed.args.mcpUrl, 'https://apps.open-design.ai/mcp');
+      assert.equal(defaultParsed.args.mode, "connect");
+      assert.equal(defaultParsed.args.target, "all");
+      assert.equal(defaultParsed.args.channel, "stable");
+      assert.equal(defaultParsed.args.studioUrl, "https://apps.open-design.ai");
+      assert.equal(defaultParsed.args.mcpUrl, "https://apps.open-design.ai/mcp");
       assert.equal(defaultParsed.args.yes, false);
     }
 
-    const codexParsed = parseConnectCliArgs(['--connect', 'codex', '--yes', '--replace-conflict']);
+    const codexParsed = parseConnectCliArgs(["--connect", "codex", "--yes", "--replace-conflict"]);
     assert.equal(codexParsed.ok, true);
     if (codexParsed.ok) {
-      assert.equal(codexParsed.args.mode, 'connect');
-      assert.equal(codexParsed.args.target, 'codex');
+      assert.equal(codexParsed.args.mode, "connect");
+      assert.equal(codexParsed.args.target, "codex");
       assert.equal(codexParsed.args.yes, true);
       assert.equal(codexParsed.args.replaceConflict, true);
     }
 
     const serveParsed = parseConnectCliArgs([
-      '--serve',
-      '--port=0',
-      '--channel',
-      'dev',
-      '--allow-dev-loopback',
+      "--serve",
+      "--port=0",
+      "--channel",
+      "dev",
+      "--allow-dev-loopback",
     ]);
     assert.equal(serveParsed.ok, true);
     if (serveParsed.ok) {
-      assert.equal(serveParsed.args.mode, 'serve');
+      assert.equal(serveParsed.args.mode, "serve");
       assert.equal(serveParsed.args.port, 0);
-      assert.equal(serveParsed.args.channel, 'dev');
+      assert.equal(serveParsed.args.channel, "dev");
       assert.equal(serveParsed.args.allowDevLoopback, true);
     }
 
-    const conflictModes = parseConnectCliArgs(['--serve', '--connect', 'claude']);
+    const conflictModes = parseConnectCliArgs(["--serve", "--connect", "claude"]);
     assert.equal(conflictModes.ok, false);
 
-    const badTarget = parseConnectCliArgs(['--connect', 'unknown-cli']);
+    const badTarget = parseConnectCliArgs(["--connect", "unknown-cli"]);
     assert.equal(badTarget.ok, false);
 
-    const evilUrl = parseConnectCliArgs(['--mcp-url', 'https://evil.example.com/mcp']);
+    const evilUrl = parseConnectCliArgs(["--mcp-url", "https://evil.example.com/mcp"]);
     assert.equal(evilUrl.ok, false);
 
-    const badPort = parseConnectCliArgs(['--serve', '--port', '99999']);
+    const badPort = parseConnectCliArgs(["--serve", "--port", "99999"]);
     assert.equal(badPort.ok, false);
   });
 
-  it('orchestrates one-shot --connect all: detects, confirms facts, runs atom.exec, and prints OAuth next steps', async () => {
+  it("orchestrates one-shot --connect all: detects, confirms facts, runs atom.exec, and prints OAuth next steps", async () => {
     const mock = createMockBridge();
     const out = createTextSink();
     const errOut = createTextSink();
-    const parsed = parseConnectCliArgs(['--connect', 'all']);
+    const parsed = parseConnectCliArgs(["--connect", "all"]);
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
 
     const seenRequests: HostConfirmationRequest[] = [];
-    const confirm: ConfirmFn = async req => {
+    const confirm: ConfirmFn = async (req) => {
       seenRequests.push(req);
       return true;
     };
@@ -718,15 +739,21 @@ describe('CLI Argument Parsing & Orchestration', () => {
     assert.equal(result.cancelled, false);
     assert.equal(seenRequests.length, 1);
     assert.equal(
-      seenRequests[0]?.facts.some(f => f.kind === 'exec_program' && f.value.includes('codex mcp add')),
+      seenRequests[0]?.facts.some(
+        (f) => f.kind === "exec_program" && f.value.includes("codex mcp add"),
+      ),
       true,
     );
     assert.equal(
-      seenRequests[0]?.facts.some(f => f.kind === 'exec_program' && f.value.includes('claude mcp add')),
+      seenRequests[0]?.facts.some(
+        (f) => f.kind === "exec_program" && f.value.includes("claude mcp add"),
+      ),
       true,
     );
     assert.equal(
-      seenRequests[0]?.facts.some(f => f.kind === 'connect_url' && f.value === 'https://apps.open-design.ai/mcp'),
+      seenRequests[0]?.facts.some(
+        (f) => f.kind === "connect_url" && f.value === "https://apps.open-design.ai/mcp",
+      ),
       true,
     );
 
@@ -734,9 +761,9 @@ describe('CLI Argument Parsing & Orchestration', () => {
     assert.equal(mock.invokeCalls.length, 3);
     assert.equal(mock.invokeCalls[0]?.capability, HOST_CAPABILITIES.ATOM_DETECT);
     assert.equal(mock.invokeCalls[1]?.capability, HOST_CAPABILITIES.ATOM_EXEC);
-    assert.equal(mock.invokeCalls[1]?.params?.templateId, 'codex.mcp.add_remote');
+    assert.equal(mock.invokeCalls[1]?.params?.templateId, "codex.mcp.add_remote");
     assert.equal(mock.invokeCalls[2]?.capability, HOST_CAPABILITIES.ATOM_EXEC);
-    assert.equal(mock.invokeCalls[2]?.params?.templateId, 'claude.mcp.add_remote');
+    assert.equal(mock.invokeCalls[2]?.params?.templateId, "claude.mcp.add_remote");
 
     const stdoutText = out.readAll();
     assert.match(stdoutText, /Next OAuth step:/);
@@ -744,10 +771,10 @@ describe('CLI Argument Parsing & Orchestration', () => {
     assert.match(stdoutText, /\/mcp/);
   });
 
-  it('aborts without executing atom.exec when terminal confirmation is declined', async () => {
+  it("aborts without executing atom.exec when terminal confirmation is declined", async () => {
     const mock = createMockBridge();
     const out = createTextSink();
-    const parsed = parseConnectCliArgs(['--connect', 'codex']);
+    const parsed = parseConnectCliArgs(["--connect", "codex"]);
     assert.equal(parsed.ok, true);
     if (!parsed.ok) return;
 
@@ -765,22 +792,22 @@ describe('CLI Argument Parsing & Orchestration', () => {
     assert.match(out.readAll(), /Cancelled/);
   });
 
-  it('detects MCP conflicts and requires --replace-conflict before overwriting', async () => {
+  it("detects MCP conflicts and requires --replace-conflict before overwriting", async () => {
     const conflictingAgents: DetectedAgentCli[] = [
       {
-        agentId: 'codex',
+        agentId: "codex",
         installed: true,
-        version: '0.28.0',
+        version: "0.28.0",
         mcpConfigured: true,
-        mcpUrl: 'https://old.example.com/mcp',
+        mcpUrl: "https://old.example.com/mcp",
         mcpConflict: true,
-        configPath: '~/.codex/config.toml',
+        configPath: "~/.codex/config.toml",
       },
     ];
 
     // Without --replace-conflict -> skipped with exitCode 1 and no atom.exec
     const mockAbort = createMockBridge({ agents: conflictingAgents });
-    const parsedAbort = parseConnectCliArgs(['--connect', 'codex']);
+    const parsedAbort = parseConnectCliArgs(["--connect", "codex"]);
     assert.equal(parsedAbort.ok, true);
     if (!parsedAbort.ok) return;
 
@@ -793,13 +820,13 @@ describe('CLI Argument Parsing & Orchestration', () => {
       errorOutput: errSink.stream,
     });
     assert.equal(abortRes.exitCode, 1);
-    assert.equal(abortRes.outcomes[0]?.status, 'conflict_skipped');
+    assert.equal(abortRes.outcomes[0]?.status, "conflict_skipped");
     assert.equal(mockAbort.invokeCalls.length, 1);
     assert.match(errSink.readAll(), /--replace-conflict/);
 
     // With --replace-conflict -> executes with conflictPolicy: 'replace'
     const mockReplace = createMockBridge({ agents: conflictingAgents });
-    const parsedReplace = parseConnectCliArgs(['--connect', 'codex', '--replace-conflict']);
+    const parsedReplace = parseConnectCliArgs(["--connect", "codex", "--replace-conflict"]);
     assert.equal(parsedReplace.ok, true);
     if (!parsedReplace.ok) return;
 
@@ -811,24 +838,24 @@ describe('CLI Argument Parsing & Orchestration', () => {
       errorOutput: createTextSink().stream,
     });
     assert.equal(replaceRes.exitCode, 0);
-    assert.equal(replaceRes.outcomes[0]?.status, 'connected');
-    assert.equal(mockReplace.invokeCalls[1]?.params?.conflictPolicy, 'replace');
+    assert.equal(replaceRes.outcomes[0]?.status, "connected");
+    assert.equal(mockReplace.invokeCalls[1]?.params?.conflictPolicy, "replace");
   });
 
-  it('runs --serve via runConnectCli, prints pairing URL with hash fragment, and shuts down cleanly', async () => {
+  it("runs --serve via runConnectCli, prints pairing URL with hash fragment, and shuts down cleanly", async () => {
     const mock = createMockBridge();
     const out = createTextSink();
     const errOut = createTextSink();
 
-    let observedBaseUrl = '';
-    let observedToken = '';
+    let observedBaseUrl = "";
+    let observedToken = "";
     let observedPort = 0;
 
-    const exitCode = await runConnectCli(['--serve', '--port', '0', '--channel', 'stable'], {
+    const exitCode = await runConnectCli(["--serve", "--port", "0", "--channel", "stable"], {
       createBridge: () => mock.bridge,
       output: out.stream,
       errorOutput: errOut.stream,
-      onServerStarted: async handle => {
+      onServerStarted: async (handle) => {
         observedBaseUrl = handle.baseUrl;
         observedToken = handle.token;
         observedPort = handle.port;
@@ -845,45 +872,48 @@ describe('CLI Argument Parsing & Orchestration', () => {
     assert.equal(exitCode, 0);
     const stdout = out.readAll();
     const expectedPairingUrl = buildStudioPairingUrl({
-      studioUrl: 'https://apps.open-design.ai',
+      studioUrl: "https://apps.open-design.ai",
       port: observedPort,
       token: observedToken,
     });
-    assert.ok(observedBaseUrl.startsWith('http://127.0.0.1:'));
+    assert.ok(observedBaseUrl.startsWith("http://127.0.0.1:"));
     assert.ok(stdout.includes(expectedPairingUrl));
     assert.match(expectedPairingUrl, /#connect_port=\d+&connect_token=/);
     assert.match(stdout, /OpenMotion Local Bridge stopped/);
   });
 
-  it('provides a safe stub bridge fallback before local-atoms is wired', async () => {
-    const stub = createStubConnectBridge({ channel: 'test' });
+  it("provides a safe stub bridge fallback before local-atoms is wired", async () => {
+    const stub = createStubConnectBridge({ channel: "test" });
     const info = await stub.info();
-    assert.equal(info.hostKind, 'connect-script');
-    assert.equal(info.releaseChannel, 'test');
+    assert.equal(info.hostKind, "connect-script");
+    assert.equal(info.releaseChannel, "test");
 
     const caps = await stub.capabilities();
     assert.equal(caps.length, 5);
-    assert.equal(caps.every(c => c.status === 'unavailable'), true);
+    assert.equal(
+      caps.every((c) => c.status === "unavailable"),
+      true,
+    );
 
-    const res = await stub.invoke(HOST_CAPABILITIES.ATOM_DETECT, 'detect', {});
+    const res = await stub.invoke(HOST_CAPABILITIES.ATOM_DETECT, "detect", {});
     assert.equal(res.ok, false);
     if (!res.ok) {
-      assert.equal(res.error.code, 'UNSUPPORTED');
+      assert.equal(res.error.code, "UNSUPPORTED");
     }
   });
 
-  it('does not auto-approve changed feature definitions in --serve mode', async () => {
+  it("does not auto-approve changed feature definitions in --serve mode", async () => {
     const out = createTextSink();
     const errOut = createTextSink();
     const promptCalls: Array<{ featureId: string; featureVersion: string }> = [];
     let capturedConfirm: ((req: HostConfirmationRequest) => Promise<boolean>) | undefined;
 
-    const exitCode = await runConnectCli(['--serve', '--port', '0', '--channel', 'stable'], {
-      createBridge: async opts => {
+    const exitCode = await runConnectCli(["--serve", "--port", "0", "--channel", "stable"], {
+      createBridge: async (opts) => {
         capturedConfirm = opts.confirm;
-        return createStubConnectBridge({ channel: 'stable' });
+        return createStubConnectBridge({ channel: "stable" });
       },
-      confirm: async req => {
+      confirm: async (req) => {
         promptCalls.push({ featureId: req.featureId, featureVersion: req.featureVersion });
         return true;
       },
@@ -892,16 +922,20 @@ describe('CLI Argument Parsing & Orchestration', () => {
       onServerStarted: async () => {
         assert.ok(capturedConfirm);
         await capturedConfirm!({
-          featureId: 'mcp_connect',
-          featureTitle: 'Connect MCP',
-          featureVersion: '1.0.0',
-          facts: [{ kind: 'connect_url', label: 'Endpoint', value: 'https://apps.open-design.ai/mcp' }],
+          featureId: "mcp_connect",
+          featureTitle: "Connect MCP",
+          featureVersion: "1.0.0",
+          facts: [
+            { kind: "connect_url", label: "Endpoint", value: "https://apps.open-design.ai/mcp" },
+          ],
         });
         await capturedConfirm!({
-          featureId: 'mcp_connect',
-          featureTitle: 'Connect MCP',
-          featureVersion: '2.0.0',
-          facts: [{ kind: 'connect_url', label: 'Endpoint', value: 'https://apps.open-design.ai/mcp' }],
+          featureId: "mcp_connect",
+          featureTitle: "Connect MCP",
+          featureVersion: "2.0.0",
+          facts: [
+            { kind: "connect_url", label: "Endpoint", value: "https://apps.open-design.ai/mcp" },
+          ],
         });
       },
       waitForShutdown: async () => {},
@@ -909,8 +943,8 @@ describe('CLI Argument Parsing & Orchestration', () => {
 
     assert.equal(exitCode, 0);
     assert.deepEqual(promptCalls, [
-      { featureId: 'mcp_connect', featureVersion: '1.0.0' },
-      { featureId: 'mcp_connect', featureVersion: '2.0.0' },
+      { featureId: "mcp_connect", featureVersion: "1.0.0" },
+      { featureId: "mcp_connect", featureVersion: "2.0.0" },
     ]);
   });
 });

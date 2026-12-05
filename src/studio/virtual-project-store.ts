@@ -1,5 +1,5 @@
-import { formatFileVersion } from './etag.ts';
-import type { BlobMetadata, BlobScope } from '../contracts/storage.ts';
+import { formatFileVersion } from "./etag.ts";
+import type { BlobMetadata, BlobScope } from "../contracts/storage.ts";
 
 /**
  * Pure read-only virtual file entry representing one file in a cloud project's working tree.
@@ -105,16 +105,18 @@ export class InMemoryVirtualProject implements VirtualProjectReader {
  * while strictly refusing escapes above the project root.
  */
 export function resolveVirtualPath(fromDir: string, relativeRef: string): string | null {
-  const cleaned = relativeRef.replace(/\\/g, '/').trim();
-  if (!cleaned || cleaned.includes('\0') || /^[a-z][a-z0-9+.-]*:/i.test(cleaned)) {
+  const cleaned = relativeRef.replace(/\\/g, "/").trim();
+  if (!cleaned || cleaned.includes("\0") || /^[a-z][a-z0-9+.-]*:/i.test(cleaned)) {
     return null;
   }
-  const baseParts = fromDir ? fromDir.split('/').filter(Boolean) : [];
-  const rawParts = cleaned.startsWith('/') ? cleaned.slice(1).split('/') : [...baseParts, ...cleaned.split('/')];
+  const baseParts = fromDir ? fromDir.split("/").filter(Boolean) : [];
+  const rawParts = cleaned.startsWith("/")
+    ? cleaned.slice(1).split("/")
+    : [...baseParts, ...cleaned.split("/")];
   const resolved: string[] = [];
   for (const part of rawParts) {
-    if (!part || part === '.') continue;
-    if (part === '..') {
+    if (!part || part === ".") continue;
+    if (part === "..") {
       if (resolved.length === 0) return null;
       resolved.pop();
     } else {
@@ -122,44 +124,50 @@ export function resolveVirtualPath(fromDir: string, relativeRef: string): string
     }
   }
   if (resolved.length === 0) return null;
-  return resolved.join('/');
+  return resolved.join("/");
 }
 
 /** Older projects sometimes stored project-relative references inside nested compositions. */
-export function resolveCompositionReference(project: VirtualProjectReader, owner: string, ref: string): string | null {
+export function resolveCompositionReference(
+  project: VirtualProjectReader,
+  owner: string,
+  ref: string,
+): string | null {
   const local = resolveVirtualPath(virtualDirname(owner), ref);
   if (!local || project.exists(local)) return local;
-  const legacy = resolveVirtualPath('', ref);
+  const legacy = resolveVirtualPath("", ref);
   return legacy && project.exists(legacy) ? legacy : local;
 }
 
 export function normalizeVirtualPath(filePath: string): string {
-  return filePath.replace(/\\/g, '/').replace(/^\/+/, '').replace(/^\.\//, '');
+  return filePath.replace(/\\/g, "/").replace(/^\/+/, "").replace(/^\.\//, "");
 }
 
 export function virtualDirname(filePath: string): string {
   const normalized = normalizeVirtualPath(filePath);
-  const idx = normalized.lastIndexOf('/');
-  return idx === -1 ? '' : normalized.slice(0, idx);
+  const idx = normalized.lastIndexOf("/");
+  return idx === -1 ? "" : normalized.slice(0, idx);
 }
 
 /**
  * List composition HTML files present in a virtual project (index.html first, then compositions/**.html).
  */
-export function listVirtualCompositions(files: readonly Pick<VirtualFileRecord, 'path'>[]): string[] {
+export function listVirtualCompositions(
+  files: readonly Pick<VirtualFileRecord, "path">[],
+): string[] {
   const compositions: string[] = [];
   let hasIndex = false;
   for (const file of files) {
-    if (file.path === 'index.html') {
+    if (file.path === "index.html") {
       hasIndex = true;
     } else if (
-      file.path.endsWith('.html') &&
-      !file.path.startsWith('.') &&
-      !file.path.startsWith('compositions/components/')
+      file.path.endsWith(".html") &&
+      !file.path.startsWith(".") &&
+      !file.path.startsWith("compositions/components/")
     ) {
       compositions.push(file.path);
     }
   }
   compositions.sort((a, b) => a.localeCompare(b));
-  return hasIndex ? ['index.html', ...compositions] : compositions;
+  return hasIndex ? ["index.html", ...compositions] : compositions;
 }

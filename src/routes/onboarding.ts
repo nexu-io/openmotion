@@ -1,6 +1,6 @@
-import { Hono } from 'hono';
-import { isCloudError } from '../contracts/errors.ts';
-import type { AppConfig } from '../infra/config.ts';
+import { Hono } from "hono";
+import { isCloudError } from "../contracts/errors.ts";
+import type { AppConfig } from "../infra/config.ts";
 import {
   defaultDeterministicTemplateIds,
   normalizeOnboardingLanguage,
@@ -8,10 +8,10 @@ import {
   renderCloudInstallGuide,
   renderCloudOnboardingDocument,
   resolveOnboardingTemplateSelection,
-} from '../services/cloud-onboarding.ts';
+} from "../services/cloud-onboarding.ts";
 
 export interface OnboardingRoutesDeps {
-  config: Pick<AppConfig, 'APP_PUBLIC_ORIGIN'>;
+  config: Pick<AppConfig, "APP_PUBLIC_ORIGIN">;
   runtimeRoot: string;
 }
 
@@ -27,7 +27,7 @@ export interface OnboardingRoutesDeps {
 export function createOnboardingRoutes(deps: OnboardingRoutesDeps): Hono {
   const app = new Hono();
 
-  app.get('/install.md', async (c) => {
+  app.get("/install.md", async (c) => {
     try {
       const markdown = await renderCloudInstallGuide({
         runtimeRoot: deps.runtimeRoot,
@@ -36,9 +36,9 @@ export function createOnboardingRoutes(deps: OnboardingRoutesDeps): Hono {
       return new Response(markdown, {
         status: 200,
         headers: {
-          'Content-Type': 'text/markdown; charset=utf-8',
-          'Cache-Control': 'public, max-age=60',
-          'X-Content-Type-Options': 'nosniff',
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "public, max-age=60",
+          "X-Content-Type-Options": "nosniff",
         },
       });
     } catch (error) {
@@ -49,19 +49,16 @@ export function createOnboardingRoutes(deps: OnboardingRoutesDeps): Hono {
     }
   });
 
-  app.get('/api/onboarding/prepare', async (c) => {
+  app.get("/api/onboarding/prepare", async (c) => {
     try {
-      const rawTemplates = c.req.query('templates') ?? null;
+      const rawTemplates = c.req.query("templates") ?? null;
       const payload = await prepareCloudOnboarding({
         runtimeRoot: deps.runtimeRoot,
         publicOrigin: deps.config.APP_PUBLIC_ORIGIN,
-        language: c.req.query('lang') ?? c.req.query('language') ?? null,
+        language: c.req.query("lang") ?? c.req.query("language") ?? null,
         templates: rawTemplates,
       });
-      c.header(
-        'Cache-Control',
-        rawTemplates ? 'public, max-age=300' : 'no-store',
-      );
+      c.header("Cache-Control", rawTemplates ? "public, max-age=300" : "no-store");
       return c.json(payload, 200);
     } catch (error) {
       if (isCloudError(error)) {
@@ -71,12 +68,12 @@ export function createOnboardingRoutes(deps: OnboardingRoutesDeps): Hono {
     }
   });
 
-  app.get('/api/onboarding/cards.html', async (c) => {
+  app.get("/api/onboarding/cards.html", async (c) => {
     try {
       const language = normalizeOnboardingLanguage(
-        c.req.query('lang') ?? c.req.query('language') ?? null,
+        c.req.query("lang") ?? c.req.query("language") ?? null,
       );
-      const rawTemplates = c.req.query('templates') ?? null;
+      const rawTemplates = c.req.query("templates") ?? null;
       const templateIds = rawTemplates
         ? (await resolveOnboardingTemplateSelection(rawTemplates)).templateIds
         : await defaultDeterministicTemplateIds();
@@ -89,11 +86,11 @@ export function createOnboardingRoutes(deps: OnboardingRoutesDeps): Hono {
       return new Response(doc.html, {
         status: 200,
         headers: {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'public, max-age=300',
-          'ETag': `"${doc.sha256}"`,
-          'X-Content-SHA256': doc.sha256,
-          'X-Content-Type-Options': 'nosniff',
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300",
+          ETag: `"${doc.sha256}"`,
+          "X-Content-SHA256": doc.sha256,
+          "X-Content-Type-Options": "nosniff",
         },
       });
     } catch (error) {

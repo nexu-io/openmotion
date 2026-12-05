@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
-import { decodeAuthoredAttribute, scanHtmlOpeningTags } from '@hyperframes/parsers';
-import { decodedUrlPath } from '@hyperframes/parsers/asset-paths';
-import { IMAGE_EXT, VIDEO_EXT } from '../../../shared/asset-names.ts';
-import { extractIndexHeadMarkup, isNonVisualPreviewFile } from '../../../shared/preview-impact.ts';
-import { resolveVirtualPath, virtualDirname } from '../virtual-project-store.ts';
+import { createHash } from "node:crypto";
+import { decodeAuthoredAttribute, scanHtmlOpeningTags } from "@hyperframes/parsers";
+import { decodedUrlPath } from "@hyperframes/parsers/asset-paths";
+import { IMAGE_EXT, VIDEO_EXT } from "../../../shared/asset-names.ts";
+import { extractIndexHeadMarkup, isNonVisualPreviewFile } from "../../../shared/preview-impact.ts";
+import { resolveVirtualPath, virtualDirname } from "../virtual-project-store.ts";
 
 export { extractIndexHeadMarkup };
 
@@ -17,14 +17,14 @@ export const MAX_FILMSTRIP_JPEG_BYTES = 512 * 1024;
 export const MIN_FILMSTRIP_ASPECT = 0.1;
 export const MAX_FILMSTRIP_ASPECT = 10;
 
-export const FILMSTRIP_HEADER_FRAMES = 'x-openmotion-filmstrip-frames';
-export const FILMSTRIP_HEADER_WIDTH = 'x-openmotion-filmstrip-width';
-export const FILMSTRIP_HEADER_HEIGHT = 'x-openmotion-filmstrip-height';
-export const FILMSTRIP_HEADER_ASPECT = 'x-openmotion-filmstrip-aspect';
-export const FILMSTRIP_HEADER_SHA256 = 'x-openmotion-filmstrip-sha256';
-export const FILMSTRIP_HEADER_RENDER_KEY = 'x-openmotion-filmstrip-render-key';
-export const FILMSTRIP_HEADER_SCOPE = 'x-openmotion-filmstrip-scope';
-export const FILMSTRIP_HEADER_SOURCE = 'x-openmotion-filmstrip-source';
+export const FILMSTRIP_HEADER_FRAMES = "x-openmotion-filmstrip-frames";
+export const FILMSTRIP_HEADER_WIDTH = "x-openmotion-filmstrip-width";
+export const FILMSTRIP_HEADER_HEIGHT = "x-openmotion-filmstrip-height";
+export const FILMSTRIP_HEADER_ASPECT = "x-openmotion-filmstrip-aspect";
+export const FILMSTRIP_HEADER_SHA256 = "x-openmotion-filmstrip-sha256";
+export const FILMSTRIP_HEADER_RENDER_KEY = "x-openmotion-filmstrip-render-key";
+export const FILMSTRIP_HEADER_SCOPE = "x-openmotion-filmstrip-scope";
+export const FILMSTRIP_HEADER_SOURCE = "x-openmotion-filmstrip-source";
 
 export interface FilmstripDependencyFile {
   readonly path: string;
@@ -53,10 +53,12 @@ export function isVendorOrMinifiedScriptPath(filePath: string): boolean {
 export const MAX_DEPENDENCY_SCAN_CODE_BYTES = 256 * 1024;
 
 const CSS_URL_EXTRACT_RE = /url\(\s*(?:"([^"]+)"|'([^']+)'|([^)"'\s]+))\s*\)/gi;
-const CSS_IMPORT_EXTRACT_RE = /@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)"'\s]+))\s*\)|"([^"]+)"|'([^']+)')/gi;
+const CSS_IMPORT_EXTRACT_RE =
+  /@import\s+(?:url\(\s*(?:"([^"]+)"|'([^']+)'|([^)"'\s]+))\s*\)|"([^"]+)"|'([^']+)')/gi;
 const CSS_IMAGE_SET_EXTRACT_RE = /(?:-webkit-)?image-set\(\s*([\s\S]*?)\)/gi;
 const CSS_QUOTED_STRING_RE = /"([^"\\\r\n]+)"|'([^'\\\r\n]+)'/g;
-const JS_STRING_LITERAL_RE = /(?:'([^'\\\r\n]{1,512})'|"([^"\\\r\n]{1,512})"|`([^`$\\\r\n]{1,512})`)/g;
+const JS_STRING_LITERAL_RE =
+  /(?:'([^'\\\r\n]{1,512})'|"([^"\\\r\n]{1,512})"|`([^`$\\\r\n]{1,512})`)/g;
 const SCRIPT_TAG_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 const STYLE_TAG_RE = /<style\b[^>]*>([\s\S]*?)<\/style>/gi;
 const DYNAMIC_EMBED_TAG_RE = /<(?:iframe|object|embed)\b/i;
@@ -64,7 +66,15 @@ const DYNAMIC_MEDIA_LOAD_RE =
   /\b(?:fetch\s*\(|XMLHttpRequest\b|import\s*\()|\+\s*['"`]\.(?:png|jpe?g|webp|gif|svg|avif|ico|mp4|mov|webm|mkv|m4v)\b/i;
 const DYNAMIC_TEMPLATE_MEDIA_RE =
   /`[^`]*\$\{[^}]*\}[^`]*(?:\.(?:png|jpe?g|webp|gif|svg|avif|ico|mp4|mov|webm|mkv|m4v)\b|(?:assets|images|img|media|video|videos|photos)\/)|`[^`]*(?:assets|images|img|media|video|videos|photos)\/[^`]*\$\{/i;
-const HTML_MEDIA_ATTRS = new Set(['src', 'poster', 'href', 'xlink:href', 'data', 'data-src', 'data-poster']);
+const HTML_MEDIA_ATTRS = new Set([
+  "src",
+  "poster",
+  "href",
+  "xlink:href",
+  "data",
+  "data-src",
+  "data-poster",
+]);
 
 function resolveProjectRef(
   owner: string,
@@ -73,15 +83,15 @@ function resolveProjectRef(
 ): string | null {
   const trimmed = rawRef.trim();
   if (!trimmed || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(trimmed)) return null;
-  const pathOnly = decodedUrlPath(trimmed.split(/[?#]/)[0] ?? '');
+  const pathOnly = decodedUrlPath(trimmed.split(/[?#]/)[0] ?? "");
   if (!pathOnly) return null;
-  const strippedLeading = pathOnly.replace(/^\/+/, '');
+  const strippedLeading = pathOnly.replace(/^\/+/, "");
   if (!strippedLeading) return null;
   if (owner) {
     const local = resolveVirtualPath(virtualDirname(owner), pathOnly);
     if (local && knownPaths.has(local)) return local;
   }
-  const fromRoot = resolveVirtualPath('', strippedLeading);
+  const fromRoot = resolveVirtualPath("", strippedLeading);
   if (fromRoot && knownPaths.has(fromRoot)) return fromRoot;
   return null;
 }
@@ -95,23 +105,23 @@ function collectCssRefs(
   CSS_URL_EXTRACT_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = CSS_URL_EXTRACT_RE.exec(css)) !== null) {
-    const raw = match[1] ?? match[2] ?? match[3] ?? '';
+    const raw = match[1] ?? match[2] ?? match[3] ?? "";
     const resolved = resolveProjectRef(owner, raw, knownPaths);
     if (resolved) outRefs.add(resolved);
   }
   CSS_IMPORT_EXTRACT_RE.lastIndex = 0;
   while ((match = CSS_IMPORT_EXTRACT_RE.exec(css)) !== null) {
-    const raw = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? '';
+    const raw = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? "";
     const resolved = resolveProjectRef(owner, raw, knownPaths);
     if (resolved) outRefs.add(resolved);
   }
   CSS_IMAGE_SET_EXTRACT_RE.lastIndex = 0;
   while ((match = CSS_IMAGE_SET_EXTRACT_RE.exec(css)) !== null) {
-    const body = match[1] ?? '';
+    const body = match[1] ?? "";
     CSS_QUOTED_STRING_RE.lastIndex = 0;
     let strMatch: RegExpExecArray | null;
     while ((strMatch = CSS_QUOTED_STRING_RE.exec(body)) !== null) {
-      const raw = strMatch[1] ?? strMatch[2] ?? '';
+      const raw = strMatch[1] ?? strMatch[2] ?? "";
       const resolved = resolveProjectRef(owner, raw, knownPaths);
       if (resolved) outRefs.add(resolved);
     }
@@ -130,7 +140,7 @@ function scanScriptRefs(
   JS_STRING_LITERAL_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = JS_STRING_LITERAL_RE.exec(script)) !== null) {
-    const raw = match[1] ?? match[2] ?? match[3] ?? '';
+    const raw = match[1] ?? match[2] ?? match[3] ?? "";
     if (!raw) continue;
     const resolved = resolveProjectRef(owner, raw, knownPaths);
     if (resolved) outRefs.add(resolved);
@@ -149,19 +159,19 @@ function scanHtmlStaticRefs(
   }
   for (const tag of scanHtmlOpeningTags(html)) {
     for (const attr of tag.attributes) {
-      if (attr.kind !== 'value') continue;
+      if (attr.kind !== "value") continue;
       const name = attr.name.toLowerCase();
       if (HTML_MEDIA_ATTRS.has(name)) {
         const resolved = resolveProjectRef(owner, decodeAuthoredAttribute(attr.value), knownPaths);
         if (resolved) outRefs.add(resolved);
-      } else if (name === 'srcset') {
+      } else if (name === "srcset") {
         const decoded = decodeAuthoredAttribute(attr.value);
-        for (const candidate of decoded.split(',')) {
-          const urlToken = candidate.trim().split(/\s+/)[0] ?? '';
+        for (const candidate of decoded.split(",")) {
+          const urlToken = candidate.trim().split(/\s+/)[0] ?? "";
           const resolved = resolveProjectRef(owner, urlToken, knownPaths);
           if (resolved) outRefs.add(resolved);
         }
-      } else if (name === 'style') {
+      } else if (name === "style") {
         collectCssRefs(owner, decodeAuthoredAttribute(attr.value), knownPaths, outRefs);
       }
     }
@@ -169,12 +179,12 @@ function scanHtmlStaticRefs(
   STYLE_TAG_RE.lastIndex = 0;
   let styleMatch: RegExpExecArray | null;
   while ((styleMatch = STYLE_TAG_RE.exec(html)) !== null) {
-    collectCssRefs(owner, styleMatch[1] ?? '', knownPaths, outRefs);
+    collectCssRefs(owner, styleMatch[1] ?? "", knownPaths, outRefs);
   }
   SCRIPT_TAG_RE.lastIndex = 0;
   let scriptMatch: RegExpExecArray | null;
   while ((scriptMatch = SCRIPT_TAG_RE.exec(html)) !== null) {
-    const body = scriptMatch[2] ?? '';
+    const body = scriptMatch[2] ?? "";
     if (body && scanScriptRefs(owner, body, knownPaths, outRefs).dynamic) {
       return { dynamic: true };
     }
@@ -200,7 +210,7 @@ export function extractReferencedCodeAssetPaths(input: {
   }
   const refs = new Set<string>();
   if (input.indexHead) {
-    scanHtmlStaticRefs('index.html', input.indexHead, knownPaths, refs);
+    scanHtmlStaticRefs("index.html", input.indexHead, knownPaths, refs);
   }
   for (const [owner, html] of input.htmlSources) {
     if (!html) continue;
@@ -210,7 +220,7 @@ export function extractReferencedCodeAssetPaths(input: {
   for (const ref of refs) {
     if (!isStyleOrScriptCodePath(ref) || isVendorOrMinifiedScriptPath(ref)) continue;
     const size = sizeByPath.get(ref);
-    if (typeof size === 'number' && size > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
+    if (typeof size === "number" && size > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
     codePaths.push(ref);
   }
   return codePaths.sort((a, b) => a.localeCompare(b));
@@ -252,11 +262,11 @@ export async function preloadTransitiveReferencedCodeAssets(input: {
     visited.add(codePath);
     if (input.hasLoaded?.(codePath)) continue;
     const size = sizeByPath.get(codePath);
-    if (typeof size === 'number' && size > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
+    if (typeof size === "number" && size > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
 
     const text = await input.loadCodeText(codePath);
     loaded.set(codePath, text);
-    if (!text || Buffer.byteLength(text, 'utf8') > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
+    if (!text || Buffer.byteLength(text, "utf8") > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
 
     const childRefs = new Set<string>();
     if (/\.css$/i.test(codePath)) {
@@ -265,15 +275,11 @@ export async function preloadTransitiveReferencedCodeAssets(input: {
       continue;
     }
     for (const ref of childRefs) {
-      if (
-        visited.has(ref) ||
-        !isStyleOrScriptCodePath(ref) ||
-        isVendorOrMinifiedScriptPath(ref)
-      ) {
+      if (visited.has(ref) || !isStyleOrScriptCodePath(ref) || isVendorOrMinifiedScriptPath(ref)) {
         continue;
       }
       const refSize = sizeByPath.get(ref);
-      if (typeof refSize === 'number' && refSize > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
+      if (typeof refSize === "number" && refSize > MAX_DEPENDENCY_SCAN_CODE_BYTES) continue;
       queue.push(ref);
     }
   }
@@ -310,10 +316,10 @@ export function resolveReferencedVisualMediaPaths(input: {
 
   const refs = new Set<string>();
   if (input.indexHead !== undefined && input.indexHead !== null) {
-    if (scanHtmlStaticRefs('index.html', input.indexHead, knownPaths, refs).dynamic) {
+    if (scanHtmlStaticRefs("index.html", input.indexHead, knownPaths, refs).dynamic) {
       return null;
     }
-  } else if (input.compPath !== 'index.html' && knownPaths.has('index.html')) {
+  } else if (input.compPath !== "index.html" && knownPaths.has("index.html")) {
     return null;
   }
 
@@ -331,7 +337,11 @@ export function resolveReferencedVisualMediaPaths(input: {
   const codeQueue: string[] = [];
   const enqueueCodeRefs = () => {
     for (const ref of refs) {
-      if (!isStyleOrScriptCodePath(ref) || isVendorOrMinifiedScriptPath(ref) || visitedCode.has(ref)) {
+      if (
+        !isStyleOrScriptCodePath(ref) ||
+        isVendorOrMinifiedScriptPath(ref) ||
+        visitedCode.has(ref)
+      ) {
         continue;
       }
       visitedCode.add(ref);
@@ -342,10 +352,10 @@ export function resolveReferencedVisualMediaPaths(input: {
   while (codeQueue.length > 0) {
     const codePath = codeQueue.shift()!;
     const size = sizeByPath.get(codePath);
-    if (typeof size === 'number' && size > MAX_DEPENDENCY_SCAN_CODE_BYTES) return null;
+    if (typeof size === "number" && size > MAX_DEPENDENCY_SCAN_CODE_BYTES) return null;
     const text = input.readText(codePath);
     if (text === null) return null;
-    if (size === undefined && Buffer.byteLength(text, 'utf8') > MAX_DEPENDENCY_SCAN_CODE_BYTES) {
+    if (size === undefined && Buffer.byteLength(text, "utf8") > MAX_DEPENDENCY_SCAN_CODE_BYTES) {
       return null;
     }
     if (/\.css$/i.test(codePath)) {
@@ -370,11 +380,11 @@ function resolveNestedCompRef(
 ): string | null {
   const trimmed = rawRef.trim();
   if (!trimmed || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(trimmed)) return null;
-  const pathOnly = decodedUrlPath(trimmed.split(/[?#]/)[0] ?? '');
+  const pathOnly = decodedUrlPath(trimmed.split(/[?#]/)[0] ?? "");
   if (!pathOnly) return null;
   const local = resolveVirtualPath(virtualDirname(owner), pathOnly);
   if (local && byPath.has(local)) return local;
-  const fromRoot = resolveVirtualPath('', pathOnly);
+  const fromRoot = resolveVirtualPath("", pathOnly);
   if (fromRoot && byPath.has(fromRoot)) return fromRoot;
   return null;
 }
@@ -388,8 +398,8 @@ export function extractNestedCompositionRefs(
   const targets: string[] = [];
   const seen = new Set<string>();
   for (const tag of scanHtmlOpeningTags(html)) {
-    const attr = tag.attributes.find((a) => a.name.toLowerCase() === 'data-composition-src');
-    if (!attr || attr.kind !== 'value') continue;
+    const attr = tag.attributes.find((a) => a.name.toLowerCase() === "data-composition-src");
+    if (!attr || attr.kind !== "value") continue;
     const target = resolveNestedCompRef(ownerPath, decodeAuthoredAttribute(attr.value), byPath);
     if (!target || seen.has(target)) continue;
     seen.add(target);
@@ -405,9 +415,9 @@ function collectIncludedCompsForDigest(input: {
   readonly readText?: (filePath: string) => string | null;
 }): Set<string> {
   const includedComps = new Set<string>();
-  if (input.compPath === 'index.html') {
+  if (input.compPath === "index.html") {
     for (const f of input.files) {
-      if (f.path !== 'index.html' && f.isText && isHtmlCompositionPath(f.path)) {
+      if (f.path !== "index.html" && f.isText && isHtmlCompositionPath(f.path)) {
         includedComps.add(f.path);
       }
     }
@@ -450,41 +460,41 @@ export function computeLegacyV1CompositionFilmstripDepsDigest(input: {
   });
 
   let allDepsCatalog = true;
-  const hash = createHash('sha256');
-  hash.update('omfs-deps-v1\n');
+  const hash = createHash("sha256");
+  hash.update("omfs-deps-v1\n");
 
-  const indexFile = byPath.get('index.html');
+  const indexFile = byPath.get("index.html");
   if (input.indexHead !== undefined && input.indexHead !== null) {
-    hash.update('head:');
+    hash.update("head:");
     hash.update(input.indexHead);
-    hash.update('\n');
-    if (indexFile && indexFile.blobScope !== 'catalog') {
+    hash.update("\n");
+    if (indexFile && indexFile.blobScope !== "catalog") {
       allDepsCatalog = false;
     }
-  } else if (indexFile && input.compPath !== 'index.html') {
-    hash.update('index:');
+  } else if (indexFile && input.compPath !== "index.html") {
+    hash.update("index:");
     hash.update(indexFile.sha256);
-    hash.update('\n');
-    if (indexFile.blobScope !== 'catalog') {
+    hash.update("\n");
+    if (indexFile.blobScope !== "catalog") {
       allDepsCatalog = false;
     }
   }
 
   const sorted = [...input.files].sort((a, b) => a.path.localeCompare(b.path));
   for (const file of sorted) {
-    if (file.path === input.compPath || file.path === 'index.html') continue;
+    if (file.path === input.compPath || file.path === "index.html") continue;
     const isComp = file.isText && isHtmlCompositionPath(file.path);
     if (isComp && !includedComps.has(file.path)) continue;
     hash.update(file.path);
-    hash.update(':');
+    hash.update(":");
     hash.update(file.sha256);
-    hash.update('\n');
-    if (file.blobScope !== 'catalog') {
+    hash.update("\n");
+    if (file.blobScope !== "catalog") {
       allDepsCatalog = false;
     }
   }
 
-  return { depsSha256: hash.digest('hex'), allDepsCatalog };
+  return { depsSha256: hash.digest("hex"), allDepsCatalog };
 }
 
 /**
@@ -523,45 +533,50 @@ export function computeCompositionFilmstripDepsDigest(input: {
   });
 
   let allDepsCatalog = true;
-  const hash = createHash('sha256');
-  hash.update('omfs-deps-v2\n');
+  const hash = createHash("sha256");
+  hash.update("omfs-deps-v2\n");
 
-  const indexFile = byPath.get('index.html');
+  const indexFile = byPath.get("index.html");
   if (input.indexHead !== undefined && input.indexHead !== null) {
-    hash.update('head:');
+    hash.update("head:");
     hash.update(input.indexHead);
-    hash.update('\n');
-    if (indexFile && indexFile.blobScope !== 'catalog') {
+    hash.update("\n");
+    if (indexFile && indexFile.blobScope !== "catalog") {
       allDepsCatalog = false;
     }
-  } else if (indexFile && input.compPath !== 'index.html') {
-    hash.update('index:');
+  } else if (indexFile && input.compPath !== "index.html") {
+    hash.update("index:");
     hash.update(indexFile.sha256);
-    hash.update('\n');
-    if (indexFile.blobScope !== 'catalog') {
+    hash.update("\n");
+    if (indexFile.blobScope !== "catalog") {
       allDepsCatalog = false;
     }
   }
 
   const sorted = [...input.files].sort((a, b) => a.path.localeCompare(b.path));
   for (const file of sorted) {
-    if (file.path === input.compPath || file.path === 'index.html') continue;
+    if (file.path === input.compPath || file.path === "index.html") continue;
     if (isNonVisualPreviewFile(file.path)) continue;
     const isComp = file.isText && isHtmlCompositionPath(file.path);
     if (isComp && !includedComps.has(file.path)) continue;
-    if (!isComp && referencedMedia !== null && isVisualMediaPath(file.path) && !referencedMedia.has(file.path)) {
+    if (
+      !isComp &&
+      referencedMedia !== null &&
+      isVisualMediaPath(file.path) &&
+      !referencedMedia.has(file.path)
+    ) {
       continue;
     }
     hash.update(file.path);
-    hash.update(':');
+    hash.update(":");
     hash.update(file.sha256);
-    hash.update('\n');
-    if (file.blobScope !== 'catalog') {
+    hash.update("\n");
+    if (file.blobScope !== "catalog") {
       allDepsCatalog = false;
     }
   }
 
-  return { depsSha256: hash.digest('hex'), allDepsCatalog };
+  return { depsSha256: hash.digest("hex"), allDepsCatalog };
 }
 
 /**
@@ -574,12 +589,14 @@ export function computeCompositionFilmstripRenderKey(input: {
   readonly blobScope: string;
   readonly depsSha256: string;
 }): string {
-  return createHash('sha256')
-    .update(`omfs-render-v1\n${input.compPath}\n${input.blobScope}\n${input.fileSha256}\n${input.depsSha256}`)
-    .digest('hex');
+  return createHash("sha256")
+    .update(
+      `omfs-render-v1\n${input.compPath}\n${input.blobScope}\n${input.fileSha256}\n${input.depsSha256}`,
+    )
+    .digest("hex");
 }
 
-const COMMENT_PREFIX = 'OMFS1:';
+const COMMENT_PREFIX = "OMFS1:";
 
 export interface CompositionFilmstripMeta {
   readonly version: 1;
@@ -611,7 +628,7 @@ export function validateFilmstripMeta(raw: {
   }
   const derivedAspect = frameWidth / frameHeight;
   const aspect =
-    typeof raw.aspect === 'number' &&
+    typeof raw.aspect === "number" &&
     Number.isFinite(raw.aspect) &&
     raw.aspect >= MIN_FILMSTRIP_ASPECT &&
     raw.aspect <= MAX_FILMSTRIP_ASPECT
@@ -648,7 +665,7 @@ interface ParsedJpegInfo {
 
 function parseFilmstripComment(text: string): CompositionFilmstripMeta | null {
   if (!text.startsWith(COMMENT_PREFIX)) return null;
-  const parts = text.slice(COMMENT_PREFIX.length).split(':');
+  const parts = text.slice(COMMENT_PREFIX.length).split(":");
   if (parts.length !== 4) return null;
   const frameCount = Number.parseInt(parts[0]!, 10);
   const frameWidth = Number.parseInt(parts[1]!, 10);
@@ -707,7 +724,7 @@ function inspectJpeg(bytes: Buffer): ParsedJpegInfo | null {
       height = bytes.readUInt16BE(offset + 3);
       width = bytes.readUInt16BE(offset + 5);
     } else if (marker === 0xfe) {
-      const text = bytes.subarray(payloadStart, segmentEnd).toString('utf8');
+      const text = bytes.subarray(payloadStart, segmentEnd).toString("utf8");
       if (text.startsWith(COMMENT_PREFIX)) {
         commentRanges.push([segmentStart, segmentEnd]);
         if (!commentMeta) {
@@ -753,7 +770,7 @@ export function embedFilmstripComment(
   }
 
   const commentText = `${COMMENT_PREFIX}${validated.frameCount}:${validated.frameWidth}:${validated.frameHeight}:${validated.aspect.toFixed(4)}`;
-  const commentPayload = Buffer.from(commentText, 'utf8');
+  const commentPayload = Buffer.from(commentText, "utf8");
   const commentSegment = Buffer.allocUnsafe(4 + commentPayload.byteLength);
   commentSegment[0] = 0xff;
   commentSegment[1] = 0xfe;

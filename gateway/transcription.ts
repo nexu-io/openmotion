@@ -1,5 +1,5 @@
-import { featureDeferredP2 } from '../src/contracts/errors.ts';
-import type { TranscriptDocument, TranscriptionJob } from '../shared/transcript.ts';
+import { featureDeferredP2 } from "../src/contracts/errors.ts";
+import type { TranscriptDocument, TranscriptionJob } from "../shared/transcript.ts";
 
 /**
  * P2-deferred cloud transcription service placeholder.
@@ -9,7 +9,7 @@ import type { TranscriptDocument, TranscriptionJob } from '../shared/transcript.
 export class TranscriptionService {
   readonly directory: string;
 
-  constructor(directory = '') {
+  constructor(directory = "") {
     this.directory = directory;
   }
 
@@ -18,35 +18,39 @@ export class TranscriptionService {
   }
 
   async sources(_projectId: string): Promise<{ sources: unknown[] }> {
-    throw featureDeferredP2('transcription');
+    throw featureDeferredP2("transcription");
   }
 
   async list(_projectId: string): Promise<{ documents: unknown[]; jobs: TranscriptionJob[] }> {
     return { documents: [], jobs: [] };
   }
 
-  async document(_projectId: string, _docId: string, _revision?: number): Promise<TranscriptDocument> {
-    throw featureDeferredP2('transcription');
+  async document(
+    _projectId: string,
+    _docId: string,
+    _revision?: number,
+  ): Promise<TranscriptDocument> {
+    throw featureDeferredP2("transcription");
   }
 
   async job(_projectId: string, _jobId: string): Promise<TranscriptionJob> {
-    throw featureDeferredP2('transcription');
+    throw featureDeferredP2("transcription");
   }
 
   async submit(_input: Record<string, unknown>): Promise<TranscriptionJob> {
-    throw featureDeferredP2('transcription');
+    throw featureDeferredP2("transcription");
   }
 
   async cancel(_projectId: string, _jobId: string): Promise<TranscriptionJob> {
-    throw featureDeferredP2('transcription');
+    throw featureDeferredP2("transcription");
   }
 
   async import(_input: Record<string, unknown>): Promise<TranscriptDocument> {
-    throw featureDeferredP2('transcription');
+    throw featureDeferredP2("transcription");
   }
 
   async update(_input: Record<string, unknown>): Promise<TranscriptDocument> {
-    throw featureDeferredP2('transcription');
+    throw featureDeferredP2("transcription");
   }
 
   async close(): Promise<void> {}
@@ -54,8 +58,8 @@ export class TranscriptionService {
 
 const sharedServices = new Map<string, TranscriptionService>();
 
-export function transcriptsFor(scope: { directory?: string } | string = ''): TranscriptionService {
-  const dir = typeof scope === 'string' ? scope : (scope.directory ?? '');
+export function transcriptsFor(scope: { directory?: string } | string = ""): TranscriptionService {
+  const dir = typeof scope === "string" ? scope : (scope.directory ?? "");
   let existing = sharedServices.get(dir);
   if (!existing) {
     existing = new TranscriptionService(dir);

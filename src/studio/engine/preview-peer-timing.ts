@@ -1,9 +1,26 @@
 import { indexGroupMembers, stageGroupChange } from "../../../shared/preview-group.ts";
-import { isLiveAudioTrim, isLiveMediaMove } from '../../../shared/preview-live-media.ts';
-import { isHistoryGeometry } from '../../../shared/preview-timing.ts';
-import { stageVisualClipInsert } from '../../../shared/preview-visual-insert.ts';
-import { STUDIO_ORIGINAL_INLINE_TRANSLATE_ATTR } from '../../../packages/edit-core/canvas-position.ts';
-import { PREVIEW_ATTRIBUTES, canPatchPreviewAttribute, PRESENTATION_TAGS, PRESENTATION_STYLES, MAX_PREVIEW_TEXT_LENGTH, readPreviewText, validPreviewText, samePreviewText, isMountedCaptionBatch, isGradeOnlyChange, isAuthoredPresentation, isLivePositionEdit, isPaintOnlyChange, isPixelBoxChange, isMediaBoxChange, canPatchPresentationValue } from '../../../shared/preview-timing.ts';
+import { isLiveAudioTrim, isLiveMediaMove } from "../../../shared/preview-live-media.ts";
+import { isHistoryGeometry } from "../../../shared/preview-timing.ts";
+import { stageVisualClipInsert } from "../../../shared/preview-visual-insert.ts";
+import { STUDIO_ORIGINAL_INLINE_TRANSLATE_ATTR } from "../../../packages/edit-core/canvas-position.ts";
+import {
+  PREVIEW_ATTRIBUTES,
+  canPatchPreviewAttribute,
+  PRESENTATION_TAGS,
+  PRESENTATION_STYLES,
+  MAX_PREVIEW_TEXT_LENGTH,
+  readPreviewText,
+  validPreviewText,
+  samePreviewText,
+  isMountedCaptionBatch,
+  isGradeOnlyChange,
+  isAuthoredPresentation,
+  isLivePositionEdit,
+  isPaintOnlyChange,
+  isPixelBoxChange,
+  isMediaBoxChange,
+  canPatchPresentationValue,
+} from "../../../shared/preview-timing.ts";
 
 // Runs inside the token-scoped iframe. Each change targets a verified live node and file revision.
 export const PREVIEW_PEER_TIMING = `

@@ -83,7 +83,11 @@
 
 .wall {
   --corridor-grid-line: color-mix(in srgb, var(--motion-black-friday-ink-light) 22%, transparent);
-  --corridor-void-fill: color-mix(in srgb, var(--motion-black-friday-ink-light) 3%, var(--motion-black-friday-stage-black));
+  --corridor-void-fill: color-mix(
+    in srgb,
+    var(--motion-black-friday-ink-light) 3%,
+    var(--motion-black-friday-stage-black)
+  );
   position: absolute;
   display: grid;
   gap: 0;
@@ -177,7 +181,11 @@
   display: grid;
   place-items: center;
   border-radius: var(--motion-radius-xl);
-  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 92%, var(--motion-black-friday-cream));
+  background: color-mix(
+    in srgb,
+    var(--motion-black-friday-ink-light) 92%,
+    var(--motion-black-friday-cream)
+  );
 }
 
 .tileLogoImg {
@@ -268,7 +276,7 @@
 }
 
 .tileArt::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -449,7 +457,11 @@
 
 /* Ultralight harmonized REDLIGHT countdown */
 .thinClockRow {
-  --redlight: color-mix(in srgb, var(--motion-black-friday-vermilion) 76%, var(--motion-black-friday-flame));
+  --redlight: color-mix(
+    in srgb,
+    var(--motion-black-friday-vermilion) 76%,
+    var(--motion-black-friday-flame)
+  );
   display: inline-flex;
   align-items: flex-start;
   justify-content: center;
@@ -477,7 +489,7 @@
   line-height: 0.94;
   letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
+  font-feature-settings: "tnum" 1;
   color: var(--redlight);
   text-shadow:
     0 0 12px color-mix(in srgb, var(--redlight) 52%, transparent),
@@ -566,7 +578,11 @@
 
 /* Primary CTA: Animated Border Beam (1px orbiting luminous filament around obsidian core) */
 .ctaBeam {
-  --beam-ember: color-mix(in srgb, var(--motion-black-friday-vermilion) 82%, var(--motion-black-friday-flame));
+  --beam-ember: color-mix(
+    in srgb,
+    var(--motion-black-friday-vermilion) 82%,
+    var(--motion-black-friday-flame)
+  );
   position: relative;
   overflow: hidden;
   display: inline-flex;
@@ -577,7 +593,8 @@
   border-radius: var(--motion-radius-full);
   background: color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, transparent);
   text-decoration: none;
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--motion-black-friday-stage-black) 76%, transparent);
+  box-shadow: 0 12px 32px
+    color-mix(in srgb, var(--motion-black-friday-stage-black) 76%, transparent);
   transition:
     box-shadow var(--motion-duration-fast) var(--motion-ease-out),
     transform var(--motion-duration-fast) var(--motion-ease-out);
@@ -585,7 +602,7 @@
 }
 
 .ctaBeam::before {
-  content: '';
+  content: "";
   position: absolute;
   width: 240%;
   aspect-ratio: 1;
@@ -611,8 +628,13 @@
   height: 42px;
   padding: 0 30px;
   border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, var(--motion-black-friday-stage-black) 92%, var(--motion-black-friday-ink-light));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--motion-black-friday-stage-black) 92%,
+    var(--motion-black-friday-ink-light)
+  );
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, transparent);
   color: var(--motion-black-friday-ink-light);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-body);
@@ -648,8 +670,13 @@
 }
 
 .ctaBeam:hover .ctaBeamInner {
-  background: color-mix(in srgb, var(--motion-black-friday-ink-light) 14%, var(--motion-black-friday-stage-black));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-black-friday-ink-light) 24%, transparent);
+  background: color-mix(
+    in srgb,
+    var(--motion-black-friday-ink-light) 14%,
+    var(--motion-black-friday-stage-black)
+  );
+  box-shadow: inset 0 1px 0
+    color-mix(in srgb, var(--motion-black-friday-ink-light) 24%, transparent);
 }
 
 .ctaBeam:hover .ctaArrow {
@@ -699,7 +726,7 @@
 }
 
 .scrollHairline::after {
-  content: '';
+  content: "";
   position: absolute;
   left: 0;
   top: -100%;

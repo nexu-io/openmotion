@@ -1,23 +1,28 @@
-import './assets.css';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { assetMediaUrl, assetVersion, type AssetReference, type LibraryAsset } from '../../../shared/asset-library';
-import type { GenerationJob, Model } from '../../../shared/gateway';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from '../components/ui/Menu';
-import { Skeleton } from '../components/ui/Skeleton';
-import { Tooltip } from '../components/ui/Tooltip';
-import { VideoFrameThumbnail } from '../components/ui/VideoFrameThumbnail';
-import { MediaDurationBadge } from '../components/sidebar/MediaDurationBadge';
-import { AssetHoverVideo } from './AssetHoverVideo';
-import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
-import { hasSavedGeneration } from './assetTasks';
-import { GallerySearchField } from './GalleryFilters';
-import type { useAssetBrowser } from './AssetBrowser';
-import { buildLoginUrl } from './AccountSettings';
-import { isDesktopApp, startDesktopBrowserLogin } from '../utils/platformHost';
+import "./assets.css";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  assetMediaUrl,
+  assetVersion,
+  type AssetReference,
+  type LibraryAsset,
+} from "../../../shared/asset-library";
+import type { GenerationJob, Model } from "../../../shared/gateway";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tooltip } from "../components/ui/Tooltip";
+import { VideoFrameThumbnail } from "../components/ui/VideoFrameThumbnail";
+import { MediaDurationBadge } from "../components/sidebar/MediaDurationBadge";
+import { AssetHoverVideo } from "./AssetHoverVideo";
+import { AssetGenerationPlaceholder } from "./AssetGenerationPlaceholder";
+import { hasSavedGeneration } from "./assetTasks";
+import { GallerySearchField } from "./GalleryFilters";
+import type { useAssetBrowser } from "./AssetBrowser";
+import { buildLoginUrl } from "./AccountSettings";
+import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
 import {
   dayKey,
   formatAspectTag,
@@ -26,20 +31,20 @@ import {
   formatResolutionTag,
   modelDisplayLabel,
   resolveLayoutAspect,
-} from './generationLabels';
+} from "./generationLabels";
 
-type FeedDensity = 'compact' | 'comfortable' | 'large';
+type FeedDensity = "compact" | "comfortable" | "large";
 
 type StreamItem =
-  | { kind: 'job'; key: string; job: GenerationJob; timestamp: number }
-  | { kind: 'asset'; key: string; asset: LibraryAsset; timestamp: number; jobId?: string };
+  | { kind: "job"; key: string; job: GenerationJob; timestamp: number }
+  | { kind: "asset"; key: string; asset: LibraryAsset; timestamp: number; jobId?: string };
 
 const SKELETON_ASPECTS = [1, 1.77, 0.56, 1.33, 1, 0.75];
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;
-  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+  return target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT";
 }
 
 function formatDimensions(width?: number, height?: number) {
@@ -72,39 +77,51 @@ function GenerationLightbox({
   const { t } = useI18n();
   const [zoomed, setZoomed] = useState(false);
   const downloadRef = useRef<HTMLAnchorElement>(null);
-  const index = assets.findIndex(item => item.id === activeId);
+  const index = assets.findIndex((item) => item.id === activeId);
   const asset = index >= 0 ? assets[index] : undefined;
-  const [selectedVersionId, setSelectedVersionId] = useState(asset?.currentVersionId ?? '');
+  const [selectedVersionId, setSelectedVersionId] = useState(asset?.currentVersionId ?? "");
   const version = asset && (assetVersion(asset, selectedVersionId) ?? assetVersion(asset));
 
   useEffect(() => {
     setZoomed(false);
-    setSelectedVersionId(asset?.currentVersionId ?? '');
+    setSelectedVersionId(asset?.currentVersionId ?? "");
   }, [asset?.id, asset?.currentVersionId]);
 
   useEffect(() => {
     if (!asset) return;
     const onKey = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return;
-      if (event.key === 'Escape') { event.preventDefault(); onClose(); }
-      else if (event.key === 'ArrowLeft' && index > 0) { event.preventDefault(); onSelectId(assets[index - 1].id); }
-      else if (event.key === 'ArrowRight' && index >= 0 && index < assets.length - 1) { event.preventDefault(); onSelectId(assets[index + 1].id); }
-      else if ((event.key === 'd' || event.key === 'D') && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      } else if (event.key === "ArrowLeft" && index > 0) {
+        event.preventDefault();
+        onSelectId(assets[index - 1].id);
+      } else if (event.key === "ArrowRight" && index >= 0 && index < assets.length - 1) {
+        event.preventDefault();
+        onSelectId(assets[index + 1].id);
+      } else if (
+        (event.key === "d" || event.key === "D") &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey
+      ) {
         event.preventDefault();
         downloadRef.current?.click();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [asset, index, assets, onSelectId, onClose]);
 
   if (!asset || !version) return null;
   const src = assetMediaUrl(asset.id, version.id);
-  const transparent = asset.modality === 'image' && version.parameters?.background === 'transparent';
+  const transparent =
+    asset.modality === "image" && version.parameters?.background === "transparent";
   const promptText = version.prompt?.trim();
   const dims = formatDimensions(version.width, version.height);
   const modelName = modelDisplayLabel(models, version.model);
-  const versionNum = asset.versions.findIndex(item => item.id === version.id) + 1;
+  const versionNum = asset.versions.findIndex((item) => item.id === version.id) + 1;
   const orderedVersions = [...asset.versions].reverse();
 
   return (
@@ -113,35 +130,54 @@ function GenerationLightbox({
       role="dialog"
       aria-modal="true"
       aria-label={asset.name}
-      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div className="om-gen-lightbox-shell">
         <header className="om-gen-lightbox-header">
           <div className="om-gen-lightbox-title">
             <strong>{asset.name}</strong>
             <span className="om-muted">
-              {modelName || t(version.source === 'upload' ? 'Local upload' : 'AI generated')}
-              {asset.versions.length > 1 ? ` · V${versionNum}` : ''}
-              {dims ? ` · ${dims}` : ''}
-              {assets.length > 1 ? ` · ${index + 1} / ${assets.length}` : ''}
+              {modelName || t(version.source === "upload" ? "Local upload" : "AI generated")}
+              {asset.versions.length > 1 ? ` · V${versionNum}` : ""}
+              {dims ? ` · ${dims}` : ""}
+              {assets.length > 1 ? ` · ${index + 1} / ${assets.length}` : ""}
             </span>
           </div>
           <div className="om-asset-actions">
-            {asset.modality === 'image' && (
-              <Button variant="plain" className="om-button" onClick={() => setZoomed(value => !value)}>
+            {asset.modality === "image" && (
+              <Button
+                variant="plain"
+                className="om-button"
+                onClick={() => setZoomed((value) => !value)}
+              >
                 <RemixIcon name="search-line" size={15} />
-                {t(zoomed ? 'Fit to screen' : 'Zoom 100%')}
+                {t(zoomed ? "Fit to screen" : "Zoom 100%")}
               </Button>
             )}
-            <a ref={downloadRef} className="om-button" href={`${src}?download=1`} download={version.filename || asset.name} onClick={() => onDownload?.()}>
+            <a
+              ref={downloadRef}
+              className="om-button"
+              href={`${src}?download=1`}
+              download={version.filename || asset.name}
+              onClick={() => onDownload?.()}
+            >
               <RemixIcon name="download-2-line" size={15} />
-              {t('Download')}
+              {t("Download")}
             </a>
-            <Button variant="plain" className="om-button" onClick={() => { onClose(); onOpenDetail(asset, version.id); }}>
+            <Button
+              variant="plain"
+              className="om-button"
+              onClick={() => {
+                onClose();
+                onOpenDetail(asset, version.id);
+              }}
+            >
               <RemixIcon name="history-line" size={15} />
-              {t('Asset details')}
+              {t("Asset details")}
             </Button>
-            <Button variant="plain" className="om-button" aria-label={t('Close')} onClick={onClose}>
+            <Button variant="plain" className="om-button" aria-label={t("Close")} onClick={onClose}>
               <RemixIcon name="close-line" size={17} />
             </Button>
           </div>
@@ -149,23 +185,42 @@ function GenerationLightbox({
 
         <div className="om-gen-lightbox-stage" data-zoomed={zoomed || undefined}>
           {index > 0 && (
-            <Button variant="plain" className="om-button om-gen-lightbox-nav" data-side="prev" aria-label={t('Previous')} onClick={() => onSelectId(assets[index - 1].id)}>
+            <Button
+              variant="plain"
+              className="om-button om-gen-lightbox-nav"
+              data-side="prev"
+              aria-label={t("Previous")}
+              onClick={() => onSelectId(assets[index - 1].id)}
+            >
               <RemixIcon name="arrow-left-line" size={18} />
             </Button>
           )}
-          {asset.modality === 'video' ? (
-            <video key={src} src={src} controls autoPlay playsInline className="om-gen-lightbox-video" />
+          {asset.modality === "video" ? (
+            <video
+              key={src}
+              src={src}
+              controls
+              autoPlay
+              playsInline
+              className="om-gen-lightbox-video"
+            />
           ) : (
             <img
               key={src}
               src={src}
               alt={asset.name}
-              className={`om-gen-lightbox-image${transparent ? ' motion-color-checkerboard' : ''}`}
-              onClick={() => setZoomed(value => !value)}
+              className={`om-gen-lightbox-image${transparent ? " motion-color-checkerboard" : ""}`}
+              onClick={() => setZoomed((value) => !value)}
             />
           )}
           {index < assets.length - 1 && (
-            <Button variant="plain" className="om-button om-gen-lightbox-nav" data-side="next" aria-label={t('Next')} onClick={() => onSelectId(assets[index + 1].id)}>
+            <Button
+              variant="plain"
+              className="om-button om-gen-lightbox-nav"
+              data-side="next"
+              aria-label={t("Next")}
+              onClick={() => onSelectId(assets[index + 1].id)}
+            >
               <RemixIcon name="arrow-right-line" size={18} />
             </Button>
           )}
@@ -175,11 +230,21 @@ function GenerationLightbox({
           <div className="om-gen-lightbox-meta">
             {promptText ? <p>{promptText}</p> : <p className="om-muted">{asset.name}</p>}
             {orderedVersions.length > 1 && (
-              <div className="om-asset-version-list om-gen-lightbox-versions" role="group" aria-label={t('Version')}>
-                {orderedVersions.map(item => {
-                  const num = asset.versions.findIndex(v => v.id === item.id) + 1;
+              <div
+                className="om-asset-version-list om-gen-lightbox-versions"
+                role="group"
+                aria-label={t("Version")}
+              >
+                {orderedVersions.map((item) => {
+                  const num = asset.versions.findIndex((v) => v.id === item.id) + 1;
                   return (
-                    <Button key={item.id} variant="plain" className="om-gen-action-pill" aria-pressed={item.id === version.id} onClick={() => setSelectedVersionId(item.id)}>
+                    <Button
+                      key={item.id}
+                      variant="plain"
+                      className="om-gen-action-pill"
+                      aria-pressed={item.id === version.id}
+                      onClick={() => setSelectedVersionId(item.id)}
+                    >
                       V{num}
                     </Button>
                   );
@@ -189,30 +254,49 @@ function GenerationLightbox({
           </div>
           <div className="om-asset-actions">
             {promptText && (
-              <Button variant="ghost" className="om-button h-auto" onClick={() => { onReusePrompt(promptText); onClose(); }}>
-                <RemixIcon name="refresh-line" size={15} />
-                {t('Reuse prompt')}
-              </Button>
-            )}
-            {asset.modality === 'image' && onUseReference && (
               <Button
                 variant="ghost"
                 className="om-button h-auto"
-                onClick={() => { onUseReference({ reference: { assetId: asset.id, versionId: version.id }, name: asset.name }); onClose(); }}
+                onClick={() => {
+                  onReusePrompt(promptText);
+                  onClose();
+                }}
               >
-                <RemixIcon name="image-line" size={15} />
-                {t('Use as reference')}
+                <RemixIcon name="refresh-line" size={15} />
+                {t("Reuse prompt")}
               </Button>
             )}
-            {asset.modality === 'image' && onUseFirstFrame && (
+            {asset.modality === "image" && onUseReference && (
+              <Button
+                variant="ghost"
+                className="om-button h-auto"
+                onClick={() => {
+                  onUseReference({
+                    reference: { assetId: asset.id, versionId: version.id },
+                    name: asset.name,
+                  });
+                  onClose();
+                }}
+              >
+                <RemixIcon name="image-line" size={15} />
+                {t("Use as reference")}
+              </Button>
+            )}
+            {asset.modality === "image" && onUseFirstFrame && (
               <Button
                 variant="ghost"
                 className="om-button h-auto"
                 data-primary
-                onClick={() => { onUseFirstFrame({ reference: { assetId: asset.id, versionId: version.id }, name: asset.name }); onClose(); }}
+                onClick={() => {
+                  onUseFirstFrame({
+                    reference: { assetId: asset.id, versionId: version.id },
+                    name: asset.name,
+                  });
+                  onClose();
+                }}
               >
                 <RemixIcon name="film-line" size={15} />
-                {t('Use as first frame')}
+                {t("Use as first frame")}
               </Button>
             )}
           </div>
@@ -251,7 +335,7 @@ export function MediaGenerationHistory({
   onDismissJob,
   onDownload,
 }: {
-  modality: 'image' | 'video';
+  modality: "image" | "video";
   browser: ReturnType<typeof useAssetBrowser>;
   active: boolean;
   models?: readonly Model[];
@@ -270,8 +354,9 @@ export function MediaGenerationHistory({
   onDownload?: () => void;
 }) {
   const { t, locale } = useI18n();
-  const { query, setQuery, sort, setSort, data, stale, loading, error, page, setPage, retry } = browser;
-  const [density, setDensity] = useState<FeedDensity>('comfortable');
+  const { query, setQuery, sort, setSort, data, stale, loading, error, page, setPage, retry } =
+    browser;
+  const [density, setDensity] = useState<FeedDensity>("comfortable");
   const [searchOpen, setSearchOpen] = useState(false);
   const [previewId, setPreviewId] = useState<string>();
   const [lightboxAssetId, setLightboxAssetId] = useState<string | null>(null);
@@ -282,21 +367,21 @@ export function MediaGenerationHistory({
 
   const assets = data?.assets ?? [];
   const visibleJobs = page === 0 ? placeholderJobs : [];
-  const assetsById = useMemo(() => new Map(assets.map(asset => [asset.id, asset])), [assets]);
+  const assetsById = useMemo(() => new Map(assets.map((asset) => [asset.id, asset])), [assets]);
 
   // Track jobs that were working/saving so we play the 600ms blur -> sharp reveal when their asset arrives.
   useEffect(() => {
     const newlyRevealed: string[] = [];
     for (const job of visibleJobs) {
-      const working = job.state === 'queued' || job.state === 'running';
-      if (working || (job.state === 'completed' && !hasSavedGeneration(job))) {
+      const working = job.state === "queued" || job.state === "running";
+      if (working || (job.state === "completed" && !hasSavedGeneration(job))) {
         previouslyWorkingJobs.current.add(job.id);
       } else if (hasSavedGeneration(job) && previouslyWorkingJobs.current.delete(job.id)) {
         newlyRevealed.push(job.id);
       }
     }
     if (!newlyRevealed.length) return;
-    setRevealingJobIds(prev => {
+    setRevealingJobIds((prev) => {
       const next = new Set(prev);
       for (const id of newlyRevealed) next.add(id);
       return next;
@@ -320,20 +405,26 @@ export function MediaGenerationHistory({
         const primary = job.libraryAssets[0];
         completedByVersion.set(`${primary.assetId}/${primary.versionId}`, job.id);
       } else {
-        items.push({ kind: 'job', key: `job:${job.id}`, job, timestamp: job.createdAt });
-        if (job.state === 'queued' || job.state === 'running') activeCount++;
+        items.push({ kind: "job", key: `job:${job.id}`, job, timestamp: job.createdAt });
+        if (job.state === "queued" || job.state === "running") activeCount++;
       }
     }
     const totalVisibleCount = (data?.total ?? 0) + items.length;
     for (const asset of assets) {
       const jobId = completedByVersion.get(`${asset.id}/${asset.currentVersionId}`);
-      items.push({ kind: 'asset', key: jobId ? `job:${jobId}` : `asset:${asset.id}`, asset, jobId, timestamp: asset.updatedAt || asset.createdAt });
+      items.push({
+        kind: "asset",
+        key: jobId ? `job:${jobId}` : `asset:${asset.id}`,
+        asset,
+        jobId,
+        timestamp: asset.updatedAt || asset.createdAt,
+      });
     }
 
     // Group adjacent rows only. Reuniting nonadjacent days would reorder the server results.
     const groups: { day: string; items: StreamItem[] }[] = [];
     for (const item of items) {
-      const day = sort === 'name' ? '' : dayKey(item.timestamp);
+      const day = sort === "name" ? "" : dayKey(item.timestamp);
       const previous = groups.at(-1);
       if (previous && previous.day === day) previous.items.push(item);
       else groups.push({ day, items: [item] });
@@ -342,7 +433,7 @@ export function MediaGenerationHistory({
   }, [visibleJobs, assets, data?.total, sort]);
 
   const hasJobs = visibleJobs.length > 0;
-  const hasItems = groups.some(group => group.items.length > 0);
+  const hasItems = groups.some((group) => group.items.length > 0);
   const hasFilters = Boolean(query);
   const canHoverPreview = active && !loading;
   const renderedCount = groups.reduce((sum, g) => sum + g.items.length, 0);
@@ -351,23 +442,34 @@ export function MediaGenerationHistory({
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
 
   useEffect(() => {
-    if (!canHoverPreview) { setPreviewId(undefined); return; }
+    if (!canHoverPreview) {
+      setPreviewId(undefined);
+      return;
+    }
     if (!previewId) return;
     const stop = () => setPreviewId(undefined);
-    const hidden = () => { if (document.hidden) stop(); };
-    document.addEventListener('visibilitychange', hidden);
-    document.addEventListener('scroll', stop, true);
-    window.addEventListener('blur', stop);
+    const hidden = () => {
+      if (document.hidden) stop();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    document.addEventListener("scroll", stop, true);
+    window.addEventListener("blur", stop);
     return () => {
-      document.removeEventListener('visibilitychange', hidden);
-      document.removeEventListener('scroll', stop, true);
-      window.removeEventListener('blur', stop);
+      document.removeEventListener("visibilitychange", hidden);
+      document.removeEventListener("scroll", stop, true);
+      window.removeEventListener("blur", stop);
     };
   }, [canHoverPreview, previewId]);
 
   const scheduleHover = (asset: LibraryAsset) => {
     window.clearTimeout(hoverTimer.current);
-    if (!canHoverPreview || asset.modality !== 'video' || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (
+      !canHoverPreview ||
+      asset.modality !== "video" ||
+      document.hidden ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     hoverTimer.current = window.setTimeout(() => setPreviewId(asset.id), 250);
   };
 
@@ -377,7 +479,7 @@ export function MediaGenerationHistory({
   };
 
   const scrollToActive = () => {
-    firstActiveRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    firstActiveRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   const renderAssetCard = (asset: LibraryAsset, cardKey: string, revealing = false) => {
@@ -385,7 +487,8 @@ export function MediaGenerationHistory({
     if (!version) return null;
     const src = assetMediaUrl(asset.id, version.id);
     const promptText = version.prompt?.trim();
-    const transparent = asset.modality === 'image' && version.parameters?.background === 'transparent';
+    const transparent =
+      asset.modality === "image" && version.parameters?.background === "transparent";
     const ar = resolveLayoutAspect({
       width: version.width,
       height: version.height,
@@ -396,16 +499,16 @@ export function MediaGenerationHistory({
     const ratioTag = formatAspectTag(version.width, version.height, version.parameters);
     const durTag = formatDurationShort(version.duration);
     const resTag = formatResolutionTag(version.width, version.height);
-    const versionNum = asset.versions.findIndex(item => item.id === asset.currentVersionId) + 1;
+    const versionNum = asset.versions.findIndex((item) => item.id === asset.currentVersionId) + 1;
     const metaParts = [
-      modelName || t(version.source === 'upload' ? 'Local upload' : 'AI generated'),
+      modelName || t(version.source === "upload" ? "Local upload" : "AI generated"),
       ratioTag,
       durTag,
       resTag,
       asset.versions.length > 1 ? `V${versionNum}` : undefined,
     ].filter(Boolean);
 
-    const cardStyle = { '--ar': ar } as CSSProperties;
+    const cardStyle = { "--ar": ar } as CSSProperties;
 
     return (
       <article
@@ -418,7 +521,9 @@ export function MediaGenerationHistory({
       >
         <div
           className="om-gen-media"
-          onPointerEnter={event => { if (event.pointerType !== 'touch' && asset.modality === 'video') scheduleHover(asset); }}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== "touch" && asset.modality === "video") scheduleHover(asset);
+          }}
           onPointerLeave={cancelHover}
           onPointerCancel={cancelHover}
         >
@@ -428,9 +533,9 @@ export function MediaGenerationHistory({
             aria-label={asset.name}
             onClick={() => setLightboxAssetId(asset.id)}
           >
-            {asset.modality === 'video' ? (
+            {asset.modality === "video" ? (
               <>
-                <VideoFrameThumbnail src={src} fallbackLabel={t('Preview unavailable')} />
+                <VideoFrameThumbnail src={src} fallbackLabel={t("Preview unavailable")} />
                 {canHoverPreview && previewId === asset.id && <AssetHoverVideo src={src} />}
                 <MediaDurationBadge duration={version.duration} className="absolute top-2 left-2" />
               </>
@@ -442,62 +547,89 @@ export function MediaGenerationHistory({
                 height={version.height}
                 loading="lazy"
                 decoding="async"
-                className={transparent ? 'motion-color-checkerboard' : undefined}
+                className={transparent ? "motion-color-checkerboard" : undefined}
               />
             )}
           </Button>
 
           <div className="om-gen-card-top">
-            {asset.modality === 'image' && (
-              <Tooltip label={t('Zoom preview')} wrap>
-                <Button variant="plain" className="om-gen-icon-pill" aria-label={t('Zoom preview')} onClick={() => setLightboxAssetId(asset.id)}>
+            {asset.modality === "image" && (
+              <Tooltip label={t("Zoom preview")} wrap>
+                <Button
+                  variant="plain"
+                  className="om-gen-icon-pill"
+                  aria-label={t("Zoom preview")}
+                  onClick={() => setLightboxAssetId(asset.id)}
+                >
                   <RemixIcon name="search-line" size={14} />
                 </Button>
               </Tooltip>
             )}
-            <Tooltip label={t('Download')} wrap>
-              <a className="om-gen-icon-pill" href={`${src}?download=1`} download={version.filename || asset.name} aria-label={t('Download')} onClick={() => onDownload?.()}>
+            <Tooltip label={t("Download")} wrap>
+              <a
+                className="om-gen-icon-pill"
+                href={`${src}?download=1`}
+                download={version.filename || asset.name}
+                aria-label={t("Download")}
+                onClick={() => onDownload?.()}
+              >
                 <RemixIcon name="download-2-line" size={14} />
               </a>
             </Tooltip>
             <Menu
               modal={false}
               align="end"
-              aria-label={t('More actions')}
+              aria-label={t("More actions")}
               trigger={
-                <Button variant="plain" className="om-gen-icon-pill" aria-label={t('More actions')}>
+                <Button variant="plain" className="om-gen-icon-pill" aria-label={t("More actions")}>
                   <RemixIcon name="more-fill" size={14} />
                 </Button>
               }
             >
               {promptText && (
-                <MenuItem icon={<RemixIcon name="refresh-line" size={14} />} onClick={() => onReusePrompt(promptText)}>
-                  {t('Reuse prompt')}
+                <MenuItem
+                  icon={<RemixIcon name="refresh-line" size={14} />}
+                  onClick={() => onReusePrompt(promptText)}
+                >
+                  {t("Reuse prompt")}
                 </MenuItem>
               )}
-              {asset.modality === 'image' && onUseReference && (
+              {asset.modality === "image" && onUseReference && (
                 <MenuItem
                   icon={<RemixIcon name="image-line" size={14} />}
-                  onClick={() => onUseReference({ reference: { assetId: asset.id, versionId: version.id }, name: asset.name })}
+                  onClick={() =>
+                    onUseReference({
+                      reference: { assetId: asset.id, versionId: version.id },
+                      name: asset.name,
+                    })
+                  }
                 >
-                  {t('Use as reference')}
+                  {t("Use as reference")}
                 </MenuItem>
               )}
-              {asset.modality === 'image' && onUseFirstFrame && (
+              {asset.modality === "image" && onUseFirstFrame && (
                 <MenuItem
                   icon={<RemixIcon name="film-line" size={14} />}
-                  onClick={() => onUseFirstFrame({ reference: { assetId: asset.id, versionId: version.id }, name: asset.name })}
+                  onClick={() =>
+                    onUseFirstFrame({
+                      reference: { assetId: asset.id, versionId: version.id },
+                      name: asset.name,
+                    })
+                  }
                 >
-                  {t('Use as first frame')}
+                  {t("Use as first frame")}
                 </MenuItem>
               )}
-              <MenuItem icon={<RemixIcon name="history-line" size={14} />} onClick={() => onOpenDetail(asset, version.id)}>
-                {t('Asset details')}
+              <MenuItem
+                icon={<RemixIcon name="history-line" size={14} />}
+                onClick={() => onOpenDetail(asset, version.id)}
+              >
+                {t("Asset details")}
               </MenuItem>
             </Menu>
           </div>
 
-          {asset.modality === 'image' && (
+          {asset.modality === "image" && (
             <div className="om-gen-image-veil">
               <Tooltip label={promptText || asset.name} wrap>
                 <span className="om-gen-image-prompt">{promptText || asset.name}</span>
@@ -506,12 +638,12 @@ export function MediaGenerationHistory({
           )}
         </div>
 
-        {asset.modality === 'video' && (
+        {asset.modality === "video" && (
           <div className="om-gen-caption">
             <Tooltip label={promptText || asset.name} wrap>
               <strong>{promptText || asset.name}</strong>
             </Tooltip>
-            <span className="om-muted">{metaParts.join(' · ')}</span>
+            <span className="om-muted">{metaParts.join(" · ")}</span>
           </div>
         )}
       </article>
@@ -520,11 +652,16 @@ export function MediaGenerationHistory({
 
   let assignedFirstActive = false;
 
-  const renderJobCard = (item: Extract<StreamItem, { kind: 'job' }>) => {
+  const renderJobCard = (item: Extract<StreamItem, { kind: "job" }>) => {
     const { job, key } = item;
-    const refAsset = job.library?.references?.[0] ? assetsById.get(job.library.references[0].assetId) : undefined;
-    const refVersion = refAsset ? assetVersion(refAsset, job.library?.references?.[0].versionId) : undefined;
-    const fallbackRatio = refVersion?.width && refVersion?.height ? refVersion.width / refVersion.height : undefined;
+    const refAsset = job.library?.references?.[0]
+      ? assetsById.get(job.library.references[0].assetId)
+      : undefined;
+    const refVersion = refAsset
+      ? assetVersion(refAsset, job.library?.references?.[0].versionId)
+      : undefined;
+    const fallbackRatio =
+      refVersion?.width && refVersion?.height ? refVersion.width / refVersion.height : undefined;
     const ar = resolveLayoutAspect({
       parameters: job.parameters,
       fallbackRatio,
@@ -533,16 +670,22 @@ export function MediaGenerationHistory({
     const modelName = modelDisplayLabel(models, job.model.id, job.model.label);
     const ratioTag = formatAspectTag(undefined, undefined, job.parameters);
     const metaParts = [modelName || job.model.label, ratioTag].filter(Boolean);
-    const isWorking = job.state === 'queued' || job.state === 'running';
+    const isWorking = job.state === "queued" || job.state === "running";
     const captureRef = isWorking && !assignedFirstActive;
     if (captureRef) assignedFirstActive = true;
 
     return (
       <article
         key={key}
-        ref={captureRef ? node => { firstActiveRef.current = node; } : undefined}
+        ref={
+          captureRef
+            ? (node) => {
+                firstActiveRef.current = node;
+              }
+            : undefined
+        }
         className="om-gen-card om-gen-card-pending"
-        style={{ '--ar': ar } as CSSProperties}
+        style={{ "--ar": ar } as CSSProperties}
         data-modality={job.modality}
         data-state={job.state}
       >
@@ -560,12 +703,12 @@ export function MediaGenerationHistory({
             onDismiss={onDismissJob}
           />
         </div>
-        {modality === 'video' && (
+        {modality === "video" && (
           <div className="om-gen-caption">
             <Tooltip label={job.prompt || modelName || job.model.label} wrap>
               <strong>{job.prompt || modelName || job.model.label}</strong>
             </Tooltip>
-            <span className="om-muted">{metaParts.join(' · ')}</span>
+            <span className="om-muted">{metaParts.join(" · ")}</span>
           </div>
         )}
       </article>
@@ -577,8 +720,8 @@ export function MediaGenerationHistory({
       className="om-gen-history"
       data-modality={modality}
       data-density={density}
-      data-count={isFew ? 'few' : undefined}
-      aria-label={t('Generations')}
+      data-count={isFew ? "few" : undefined}
+      aria-label={t("Generations")}
     >
       {lightboxAssetId && (
         <GenerationLightbox
@@ -598,16 +741,25 @@ export function MediaGenerationHistory({
       {!blankCanvas && (
         <header className="om-gen-header">
           <div className="om-gen-header-meta">
-            <span className="om-gen-count">{t('{count} assets', { count: totalVisibleCount })}</span>
+            <span className="om-gen-count">
+              {t("{count} assets", { count: totalVisibleCount })}
+            </span>
             {activeCount > 0 && (
               <Button variant="plain" className="om-gen-active-pill" onClick={scrollToActive}>
                 <span className="om-gen-active-dot" aria-hidden="true" />
-                {t('{count} generating', { count: activeCount })}
+                {t("{count} generating", { count: activeCount })}
               </Button>
             )}
             {hasFilters && (
-              <Button variant="plain" className="om-nav-item" onClick={() => { setQuery(''); setSearchOpen(false); }}>
-                {t('Clear filters')}
+              <Button
+                variant="plain"
+                className="om-nav-item"
+                onClick={() => {
+                  setQuery("");
+                  setSearchOpen(false);
+                }}
+              >
+                {t("Clear filters")}
               </Button>
             )}
           </div>
@@ -615,17 +767,17 @@ export function MediaGenerationHistory({
           <div className="om-gen-header-tools">
             {searchOpen || query ? (
               <GallerySearchField
-                label={t('Search assets...')}
+                label={t("Search assets...")}
                 value={query}
                 onChange={setQuery}
                 className="om-gen-search-inline"
               />
             ) : (
-              <Tooltip label={t('Search assets')} wrap>
+              <Tooltip label={t("Search assets")} wrap>
                 <IconButton
                   variant="plain"
                   className="om-nav-item om-gen-tool-icon"
-                  aria-label={t('Search assets')}
+                  aria-label={t("Search assets")}
                   icon={<RemixIcon name="search-line" size={15} />}
                   onClick={() => setSearchOpen(true)}
                 />
@@ -635,34 +787,64 @@ export function MediaGenerationHistory({
             <Menu
               modal={false}
               align="end"
-              aria-label={t('Sort')}
+              aria-label={t("Sort")}
               trigger={
-                <Button variant="plain" className="om-nav-item om-gen-filter-trigger" aria-label={t('Sort')}>
+                <Button
+                  variant="plain"
+                  className="om-nav-item om-gen-filter-trigger"
+                  aria-label={t("Sort")}
+                >
                   <RemixIcon name="equalizer-line" size={14} />
-                  <span>{t(sort === 'newest' ? 'Newest first' : sort === 'oldest' ? 'Oldest first' : 'Name')}</span>
+                  <span>
+                    {t(
+                      sort === "newest"
+                        ? "Newest first"
+                        : sort === "oldest"
+                          ? "Oldest first"
+                          : "Name",
+                    )}
+                  </span>
                   <RemixIcon name="arrow-down-s-line" size={14} />
                 </Button>
               }
             >
-              <MenuRadioGroup value={sort} onValueChange={value => setSort(String(value))}>
-                <MenuRadioItem value="newest" closeOnClick>{t('Newest first')}</MenuRadioItem>
-                <MenuRadioItem value="oldest" closeOnClick>{t('Oldest first')}</MenuRadioItem>
-                <MenuRadioItem value="name" closeOnClick>{t('Name')}</MenuRadioItem>
+              <MenuRadioGroup value={sort} onValueChange={(value) => setSort(String(value))}>
+                <MenuRadioItem value="newest" closeOnClick>
+                  {t("Newest first")}
+                </MenuRadioItem>
+                <MenuRadioItem value="oldest" closeOnClick>
+                  {t("Oldest first")}
+                </MenuRadioItem>
+                <MenuRadioItem value="name" closeOnClick>
+                  {t("Name")}
+                </MenuRadioItem>
               </MenuRadioGroup>
             </Menu>
 
-            <div className="om-choice-tabs om-gen-view-scale" role="group" aria-label={t('Preview size')}>
-              {([
-                ['compact', 'S'],
-                ['comfortable', 'M'],
-                ['large', 'L'],
-              ] as const).map(([value, label]) => (
+            <div
+              className="om-choice-tabs om-gen-view-scale"
+              role="group"
+              aria-label={t("Preview size")}
+            >
+              {(
+                [
+                  ["compact", "S"],
+                  ["comfortable", "M"],
+                  ["large", "L"],
+                ] as const
+              ).map(([value, label]) => (
                 <Button
                   key={value}
                   variant="plain"
                   className="om-nav-item"
                   aria-pressed={density === value}
-                  aria-label={t(value === 'compact' ? 'Compact grid' : value === 'comfortable' ? 'Medium grid' : 'Large preview')}
+                  aria-label={t(
+                    value === "compact"
+                      ? "Compact grid"
+                      : value === "comfortable"
+                        ? "Medium grid"
+                        : "Large preview",
+                  )}
                   onClick={() => setDensity(value)}
                 >
                   {label}
@@ -673,12 +855,20 @@ export function MediaGenerationHistory({
         </header>
       )}
 
-      <div className="om-asset-results" aria-busy={loading} inert={stale && !error && !browser.authRequired}>
+      <div
+        className="om-asset-results"
+        aria-busy={loading}
+        inert={stale && !error && !browser.authRequired}
+      >
         {browser.authRequired && !hasJobs ? (
           <div className="om-empty om-asset-empty" data-guest-auth-guide="true">
             <RemixIcon name="lock-line" size={32} />
-            <h2 className="om-subtitle">{t('Sign in to view your assets')}</h2>
-            <p className="om-muted">{t('Sign in with OpenDesign to view, upload, and manage your personal asset library.')}</p>
+            <h2 className="om-subtitle">{t("Sign in to view your assets")}</h2>
+            <p className="om-muted">
+              {t(
+                "Sign in with OpenDesign to view, upload, and manage your personal asset library.",
+              )}
+            </p>
             <Button
               variant="ghost"
               className="om-button h-auto"
@@ -693,19 +883,21 @@ export function MediaGenerationHistory({
               }}
             >
               <RemixIcon name="login-box-line" size={16} />
-              {t('Sign in with OpenDesign')}
+              {t("Sign in with OpenDesign")}
             </Button>
           </div>
         ) : error && !hasJobs ? (
           <div className="om-empty">
             <RemixIcon name="error-warning-line" size={32} />
-            <p>{t('Could not load assets')}</p>
-            <Button variant="ghost" className="om-button h-auto" onClick={retry}>{t('Retry')}</Button>
+            <p>{t("Could not load assets")}</p>
+            <Button variant="ghost" className="om-button h-auto" onClick={retry}>
+              {t("Retry")}
+            </Button>
           </div>
         ) : !data && !hasJobs ? (
           <div className="om-gen-flow">
-            {SKELETON_ASPECTS.slice(0, modality === 'video' ? 4 : 6).map((ar, index) => (
-              <div key={index} className="om-gen-card" style={{ '--ar': ar } as CSSProperties}>
+            {SKELETON_ASPECTS.slice(0, modality === "video" ? 4 : 6).map((ar, index) => (
+              <div key={index} className="om-gen-card" style={{ "--ar": ar } as CSSProperties}>
                 <Skeleton className="om-gen-media om-gen-skeleton" />
               </div>
             ))}
@@ -714,35 +906,71 @@ export function MediaGenerationHistory({
           emptyContent
         ) : !hasItems ? (
           <div className="om-empty om-asset-empty">
-            <RemixIcon name={modality === 'video' ? 'film-line' : 'image-line'} size={40} />
-            <h2 className="om-subtitle">{t(hasFilters ? 'No matching assets' : 'Your next idea starts here')}</h2>
-            <p className="om-muted">{t('Upload your own media or create an image, video or audio asset.')}</p>
+            <RemixIcon name={modality === "video" ? "film-line" : "image-line"} size={40} />
+            <h2 className="om-subtitle">
+              {t(hasFilters ? "No matching assets" : "Your next idea starts here")}
+            </h2>
+            <p className="om-muted">
+              {t("Upload your own media or create an image, video or audio asset.")}
+            </p>
             {hasFilters && (
-              <Button variant="ghost" className="om-button h-auto" onClick={() => { setQuery(''); }}>
-                {t('Clear filters')}
+              <Button
+                variant="ghost"
+                className="om-button h-auto"
+                onClick={() => {
+                  setQuery("");
+                }}
+              >
+                {t("Clear filters")}
               </Button>
             )}
           </div>
         ) : (
           <div className="om-gen-stream">
             {groups.map((group, index) => (
-              <section key={`${group.day}:${index}`} className="om-gen-day-group" aria-label={group.day ? formatDayHeading(group.day, t, locale) : undefined}>
+              <section
+                key={`${group.day}:${index}`}
+                className="om-gen-day-group"
+                aria-label={group.day ? formatDayHeading(group.day, t, locale) : undefined}
+              >
                 {group.day && (groups.length > 1 || assets.length > 0) && (
-                  <h3 className="om-gen-day-heading om-eyebrow">{formatDayHeading(group.day, t, locale)}</h3>
+                  <h3 className="om-gen-day-heading om-eyebrow">
+                    {formatDayHeading(group.day, t, locale)}
+                  </h3>
                 )}
                 <div className="om-gen-flow">
-                  {group.items.map(item => item.kind === 'job'
-                    ? renderJobCard(item)
-                    : renderAssetCard(item.asset, item.key, Boolean(item.jobId && revealingJobIds.has(item.jobId))))}
+                  {group.items.map((item) =>
+                    item.kind === "job"
+                      ? renderJobCard(item)
+                      : renderAssetCard(
+                          item.asset,
+                          item.key,
+                          Boolean(item.jobId && revealingJobIds.has(item.jobId)),
+                        ),
+                  )}
                 </div>
               </section>
             ))}
 
             {data && (page > 0 || data.nextOffset !== null) && (
               <div className="om-asset-pagination">
-                <Button variant="ghost" className="om-button h-auto" disabled={!page || loading} onClick={() => setPage(v => v - 1)}>{t('Previous')}</Button>
+                <Button
+                  variant="ghost"
+                  className="om-button h-auto"
+                  disabled={!page || loading}
+                  onClick={() => setPage((v) => v - 1)}
+                >
+                  {t("Previous")}
+                </Button>
                 <span className="om-muted">{page + 1}</span>
-                <Button variant="ghost" className="om-button h-auto" disabled={data.nextOffset === null || loading} onClick={() => setPage(v => v + 1)}>{t('Next')}</Button>
+                <Button
+                  variant="ghost"
+                  className="om-button h-auto"
+                  disabled={data.nextOffset === null || loading}
+                  onClick={() => setPage((v) => v + 1)}
+                >
+                  {t("Next")}
+                </Button>
               </div>
             )}
           </div>

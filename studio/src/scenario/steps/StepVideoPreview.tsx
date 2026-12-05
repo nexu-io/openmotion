@@ -1,8 +1,16 @@
-import { Button } from 'open-design-ui/button';
-import { useEffect, useRef, useState } from 'react';
-import { useI18n } from '../../i18n/I18n';
+import { Button } from "open-design-ui/button";
+import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../../i18n/I18n";
 
-export function StepVideoPreview({ src, active, label }: { src: string; active: boolean; label: string }) {
+export function StepVideoPreview({
+  src,
+  active,
+  label,
+}: {
+  src: string;
+  active: boolean;
+  label: string;
+}) {
   const { t } = useI18n();
   const ref = useRef<HTMLVideoElement>(null);
   const [failed, setFailed] = useState(false);
@@ -19,12 +27,12 @@ export function StepVideoPreview({ src, active, label }: { src: string; active: 
     const pauseIfHidden = () => {
       if (document.hidden) el.pause();
     };
-    document.addEventListener('visibilitychange', pauseIfHidden);
+    document.addEventListener("visibilitychange", pauseIfHidden);
     let io: IntersectionObserver | undefined;
-    if (typeof IntersectionObserver !== 'undefined') {
+    if (typeof IntersectionObserver !== "undefined") {
       io = new IntersectionObserver(
-        entries => {
-          if (!entries.some(entry => entry.isIntersecting)) {
+        (entries) => {
+          if (!entries.some((entry) => entry.isIntersecting)) {
             el.pause();
           }
         },
@@ -34,7 +42,7 @@ export function StepVideoPreview({ src, active, label }: { src: string; active: 
     }
     return () => {
       el.pause();
-      document.removeEventListener('visibilitychange', pauseIfHidden);
+      document.removeEventListener("visibilitychange", pauseIfHidden);
       io?.disconnect();
     };
   }, [src, failed]);
@@ -42,8 +50,10 @@ export function StepVideoPreview({ src, active, label }: { src: string; active: 
   if (failed) {
     return (
       <div className="om-step-inline-error" role="status">
-        <span>{t('Video preview unavailable.')}</span>
-        <Button variant="ghost" size="sm" onClick={() => setFailed(false)}>{t('Retry')}</Button>
+        <span>{t("Video preview unavailable.")}</span>
+        <Button variant="ghost" size="sm" onClick={() => setFailed(false)}>
+          {t("Retry")}
+        </Button>
       </div>
     );
   }

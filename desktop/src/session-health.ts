@@ -13,10 +13,10 @@
  * the crash-free-users rate. It exists only while the user shares usage data.
  */
 
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
-import type { DesktopSentrySessionUpdate } from './sentry.ts';
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { DesktopSentrySessionUpdate } from "./sentry.ts";
 
 type SessionRecord = {
   sid: string;
@@ -54,7 +54,7 @@ export function hasCrashDumpSince(dir: string, sinceMs: number, depth = 2): bool
       if (depth > 0 && hasCrashDumpSince(full, sinceMs, depth - 1)) return true;
       continue;
     }
-    if (!entry.name.endsWith('.dmp')) continue;
+    if (!entry.name.endsWith(".dmp")) continue;
     try {
       if (statSync(full).mtimeMs >= sinceMs) return true;
     } catch {
@@ -74,18 +74,18 @@ export function createSessionTracker(options: {
   now?: () => number;
 }): SessionTracker {
   const now = options.now ?? (() => Date.now());
-  const recordPath = path.join(options.dir, 'session.json');
-  const installIdPath = path.join(options.dir, 'install-id');
+  const recordPath = path.join(options.dir, "session.json");
+  const installIdPath = path.join(options.dir, "install-id");
   let current: SessionRecord | null = null;
   let cachedInstallId: string | undefined;
 
   const readRecord = (): SessionRecord | null => {
     try {
-      const parsed = JSON.parse(readFileSync(recordPath, 'utf8')) as Partial<SessionRecord>;
+      const parsed = JSON.parse(readFileSync(recordPath, "utf8")) as Partial<SessionRecord>;
       if (
-        typeof parsed.sid !== 'string' ||
-        typeof parsed.startedAt !== 'number' ||
-        typeof parsed.release !== 'string'
+        typeof parsed.sid !== "string" ||
+        typeof parsed.startedAt !== "number" ||
+        typeof parsed.release !== "string"
       ) {
         return null;
       }
@@ -93,9 +93,9 @@ export function createSessionTracker(options: {
         sid: parsed.sid,
         startedAt: parsed.startedAt,
         release: parsed.release,
-        errors: typeof parsed.errors === 'number' ? parsed.errors : 0,
+        errors: typeof parsed.errors === "number" ? parsed.errors : 0,
         crashed: parsed.crashed === true,
-        ...(typeof parsed.endedAt === 'number' ? { endedAt: parsed.endedAt } : {}),
+        ...(typeof parsed.endedAt === "number" ? { endedAt: parsed.endedAt } : {}),
       };
     } catch {
       return null;
@@ -105,7 +105,7 @@ export function createSessionTracker(options: {
   const writeFile = (filePath: string, content: string): void => {
     try {
       mkdirSync(options.dir, { recursive: true });
-      writeFileSync(filePath, content, { encoding: 'utf8', mode: 0o600 });
+      writeFileSync(filePath, content, { encoding: "utf8", mode: 0o600 });
     } catch {
       // Health reporting must never break the shell.
     }
@@ -118,7 +118,7 @@ export function createSessionTracker(options: {
   const installId = (): string => {
     if (cachedInstallId) return cachedInstallId;
     try {
-      const existing = readFileSync(installIdPath, 'utf8').trim();
+      const existing = readFileSync(installIdPath, "utf8").trim();
       if (/^[0-9a-f-]{36}$/.test(existing)) {
         cachedInstallId = existing;
         return existing;
@@ -170,7 +170,7 @@ export function createSessionTracker(options: {
           startedAt: previous.startedAt,
           // When the process disappeared, the moment it did is unknown.
           timestamp: previous.endedAt ?? now(),
-          status: crashed ? 'crashed' : quitNormally ? 'exited' : 'abnormal',
+          status: crashed ? "crashed" : quitNormally ? "exited" : "abnormal",
           errors: previous.errors,
           ...(previous.endedAt !== undefined
             ? { durationSeconds: Math.max(0, (previous.endedAt - previous.startedAt) / 1000) }
@@ -180,7 +180,13 @@ export function createSessionTracker(options: {
         });
       }
       const startedAt = now();
-      current = { sid: randomUUID(), startedAt, release: options.release, errors: 0, crashed: false };
+      current = {
+        sid: randomUUID(),
+        startedAt,
+        release: options.release,
+        errors: 0,
+        crashed: false,
+      };
       persist();
       options.send({
         sid: current.sid,
@@ -188,7 +194,7 @@ export function createSessionTracker(options: {
         init: true,
         startedAt,
         timestamp: startedAt,
-        status: 'ok',
+        status: "ok",
         errors: 0,
         release: options.release,
       });

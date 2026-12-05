@@ -1,14 +1,14 @@
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { CloudTrackingHandle } from '../cloud-tracking.ts';
-import type { ProjectType } from '../db/schema/projects.ts';
-import type { CatalogPort, CloneTemplateResult } from './catalog-service.ts';
-import type { CreatedProjectResult, WorkspaceService } from './workspace-service.ts';
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import type { CloudTrackingHandle } from "../cloud-tracking.ts";
+import type { ProjectType } from "../db/schema/projects.ts";
+import type { CatalogPort, CloneTemplateResult } from "./catalog-service.ts";
+import type { CreatedProjectResult, WorkspaceService } from "./workspace-service.ts";
 
 export interface ProjectCreationDeps {
-  readonly workspace: Pick<WorkspaceService, 'createProject'>;
-  readonly catalog?: Pick<CatalogPort, 'cloneTemplateToProject'>;
-  readonly cloudTracking?: Pick<CloudTrackingHandle, 'trackProjectCreateResult'>;
+  readonly workspace: Pick<WorkspaceService, "createProject">;
+  readonly catalog?: Pick<CatalogPort, "cloneTemplateToProject">;
+  readonly cloudTracking?: Pick<CloudTrackingHandle, "trackProjectCreateResult">;
 }
 
 export interface CreateOrCloneProjectInput {
@@ -28,7 +28,7 @@ export interface CreateOrCloneProjectInput {
 }
 
 export interface CreateOrCloneProjectResult {
-  readonly kind: 'cloned' | 'created';
+  readonly kind: "cloned" | "created";
   readonly projectId: string;
   readonly sessionId: string;
   readonly title: string;
@@ -41,21 +41,24 @@ export interface CreateOrCloneProjectResult {
 }
 
 const INHERITED_TEMPLATE_FALLBACK_CODES = new Set([
-  'TEMPLATE_NOT_COPYABLE',
-  'TEMPLATE_MEDIA_UNAVAILABLE',
-  'NOT_FOUND',
+  "TEMPLATE_NOT_COPYABLE",
+  "TEMPLATE_MEDIA_UNAVAILABLE",
+  "NOT_FOUND",
 ]);
 
-const VALID_CREATION_ROUTES = new Set(['natural_language', 'template', 'reference_video'] as const);
+const VALID_CREATION_ROUTES = new Set(["natural_language", "template", "reference_video"] as const);
 
 function resolveCreationRoute(
   projectType: ProjectType | undefined,
   templateId: string | undefined,
-): 'natural_language' | 'template' | 'reference_video' | undefined {
-  if (projectType && VALID_CREATION_ROUTES.has(projectType as 'natural_language' | 'template' | 'reference_video')) {
-    return projectType as 'natural_language' | 'template' | 'reference_video';
+): "natural_language" | "template" | "reference_video" | undefined {
+  if (
+    projectType &&
+    VALID_CREATION_ROUTES.has(projectType as "natural_language" | "template" | "reference_video")
+  ) {
+    return projectType as "natural_language" | "template" | "reference_video";
   }
-  return templateId ? 'template' : undefined;
+  return templateId ? "template" : undefined;
 }
 
 /**
@@ -68,19 +71,21 @@ export async function createOrCloneProject(
   input: CreateOrCloneProjectInput,
 ): Promise<CreateOrCloneProjectResult> {
   const templateId =
-    typeof input.templateId === 'string' && input.templateId.trim() ? input.templateId.trim() : undefined;
+    typeof input.templateId === "string" && input.templateId.trim()
+      ? input.templateId.trim()
+      : undefined;
   const userId = auth.appUserId ?? auth.userId;
 
   const trackResult = (result: CreateOrCloneProjectResult): CreateOrCloneProjectResult => {
     deps.cloudTracking?.trackProjectCreateResult({
-      outcome: 'success',
+      outcome: "success",
       projectId: result.projectId,
       operationId: input.requestId,
       creationRoute: resolveCreationRoute(
         input.projectType,
-        result.kind === 'cloned' ? (result.templateId ?? templateId) : undefined,
+        result.kind === "cloned" ? (result.templateId ?? templateId) : undefined,
       ),
-      effectStatus: 'applied',
+      effectStatus: "applied",
       replayed: result.replayed,
       userId,
     });
@@ -88,15 +93,18 @@ export async function createOrCloneProject(
   };
 
   try {
-    if (input.projectType === 'template' && !templateId) {
-      throw new CloudError('INVALID_ARGUMENT', 'templateId is required when projectType=template', {
+    if (input.projectType === "template" && !templateId) {
+      throw new CloudError("INVALID_ARGUMENT", "templateId is required when projectType=template", {
         status: 400,
         applied: false,
       });
     }
 
-    if (input.projectType === 'template' && !deps.catalog) {
-      throw new CloudError('SERVICE_UNAVAILABLE', 'The template catalog is unavailable', { status: 503, applied: false });
+    if (input.projectType === "template" && !deps.catalog) {
+      throw new CloudError("SERVICE_UNAVAILABLE", "The template catalog is unavailable", {
+        status: 503,
+        applied: false,
+      });
     }
 
     let fallbackTemplateId = templateId;
@@ -113,7 +121,7 @@ export async function createOrCloneProject(
           activateWorkspace: input.selectActive !== false,
         });
         return trackResult({
-          kind: 'cloned',
+          kind: "cloned",
           projectId: cloned.projectId,
           sessionId: cloned.sessionId,
           title: cloned.title,
@@ -127,13 +135,15 @@ export async function createOrCloneProject(
       } catch (error) {
         const code = isCloudError(error) ? error.code : undefined;
         const canFallback =
-          input.projectType !== 'template' &&
-          (code === 'TEMPLATE_NOT_COPYABLE' ||
-            (input.templateInherited === true && code !== undefined && INHERITED_TEMPLATE_FALLBACK_CODES.has(code)));
+          input.projectType !== "template" &&
+          (code === "TEMPLATE_NOT_COPYABLE" ||
+            (input.templateInherited === true &&
+              code !== undefined &&
+              INHERITED_TEMPLATE_FALLBACK_CODES.has(code)));
         if (!canFallback) {
           throw error;
         }
-        if (input.templateInherited === true && code !== 'TEMPLATE_NOT_COPYABLE') {
+        if (input.templateInherited === true && code !== "TEMPLATE_NOT_COPYABLE") {
           fallbackTemplateId = undefined;
         }
       }
@@ -153,7 +163,7 @@ export async function createOrCloneProject(
     });
 
     return trackResult({
-      kind: 'created',
+      kind: "created",
       projectId: created.projectId,
       sessionId: created.sessionId,
       title: created.title,
@@ -166,10 +176,10 @@ export async function createOrCloneProject(
     });
   } catch (error) {
     deps.cloudTracking?.trackProjectCreateResult({
-      outcome: 'failure',
+      outcome: "failure",
       operationId: input.requestId,
       creationRoute: resolveCreationRoute(input.projectType, templateId),
-      effectStatus: isCloudError(error) && error.applied === false ? 'not_applied' : 'unknown',
+      effectStatus: isCloudError(error) && error.applied === false ? "not_applied" : "unknown",
       error,
       userId,
     });
@@ -181,7 +191,7 @@ export function formatProjectCreationHttpResponse(result: CreateOrCloneProjectRe
   status: 200 | 201;
   body: Record<string, unknown>;
 } {
-  if (result.kind === 'cloned') {
+  if (result.kind === "cloned") {
     return {
       status: result.replayed ? 200 : 201,
       body: {

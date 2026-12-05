@@ -201,7 +201,10 @@ export const canvasCommandSchemas = [
       width: { type: "number", minimum: 0 },
       height: { type: "number", minimum: 0 },
     }),
-    rebases: array(obj({ target, left: number, top: number, track: index }, ["target", "left", "top"]), 0),
+    rebases: array(
+      obj({ target, left: number, top: number, track: index }, ["target", "left", "top"]),
+      0,
+    ),
   }),
   schema(
     "ungroupElements",

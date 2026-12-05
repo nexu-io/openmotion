@@ -1,10 +1,14 @@
-import type { MenuItemConstructorOptions } from 'electron';
-import type { DesktopMenuAction, DesktopPlatform, DesktopUpdateState } from '../../shared/platform-host.ts';
-import { resolveUpdaterMenuPresentation } from './ux-controllers.ts';
+import type { MenuItemConstructorOptions } from "electron";
+import type {
+  DesktopMenuAction,
+  DesktopPlatform,
+  DesktopUpdateState,
+} from "../../shared/platform-host.ts";
+import { resolveUpdaterMenuPresentation } from "./ux-controllers.ts";
 
-export const DOCS_URL = 'https://github.com/nexu-io/openmotion/tree/main/docs';
-export const RELEASES_URL = 'https://github.com/nexu-io/openmotion/releases';
-export const REPORT_ISSUE_URL = 'https://github.com/nexu-io/openmotion/issues/new/choose';
+export const DOCS_URL = "https://github.com/nexu-io/openmotion/tree/main/docs";
+export const RELEASES_URL = "https://github.com/nexu-io/openmotion/releases";
+export const REPORT_ISSUE_URL = "https://github.com/nexu-io/openmotion/issues/new/choose";
 
 type MenuLabels = {
   about: (version: string) => string;
@@ -45,83 +49,83 @@ type MenuLabels = {
 };
 
 const EN_LABELS: MenuLabels = {
-  about: version => `About OpenDesign (${version})`,
-  checkUpdates: 'Check for Updates…',
-  settings: 'Settings…',
-  confirmBeforeQuit: 'Confirm Before Quitting',
-  quit: 'Quit OpenDesign',
-  file: 'File',
-  newProject: 'New Project',
-  edit: 'Edit',
-  view: 'View',
-  back: 'Back',
-  forward: 'Forward',
-  reloadWorkspace: 'Reload Workspace',
-  resetZoom: 'Actual Size',
-  zoomIn: 'Zoom In',
-  zoomOut: 'Zoom Out',
-  agentsAndMcp: 'Agents & MCP',
-  connectAgentMcp: 'Connect Agent via MCP…',
-  agentRuntimes: 'Agent Runtimes, Bridges & Batch…',
-  help: 'Help',
-  helpCenter: 'Help Center',
-  documentation: 'Documentation',
+  about: (version) => `About OpenDesign (${version})`,
+  checkUpdates: "Check for Updates…",
+  settings: "Settings…",
+  confirmBeforeQuit: "Confirm Before Quitting",
+  quit: "Quit OpenDesign",
+  file: "File",
+  newProject: "New Project",
+  edit: "Edit",
+  view: "View",
+  back: "Back",
+  forward: "Forward",
+  reloadWorkspace: "Reload Workspace",
+  resetZoom: "Actual Size",
+  zoomIn: "Zoom In",
+  zoomOut: "Zoom Out",
+  agentsAndMcp: "Agents & MCP",
+  connectAgentMcp: "Connect Agent via MCP…",
+  agentRuntimes: "Agent Runtimes, Bridges & Batch…",
+  help: "Help",
+  helpCenter: "Help Center",
+  documentation: "Documentation",
   whatsNew: "What's New / Releases",
-  exportDiagnosticLogs: 'Export Diagnostic Logs…',
-  openLogsFolder: 'Open Logs Folder',
-  reportIssue: 'Report an Issue…',
-  joinFeishu: 'Join Community (Feishu)',
-  joinDiscord: 'Join Community (Discord)',
-  openWorkspace: 'Open Workspace',
-  environment: 'Environment',
-  activeEnvironment: label => `Active: ${label}`,
-  switchEnvironment: 'Switch Environment / Orbit Lane…',
-  recentEnvironments: 'Recent Environments',
-  clearEnvironmentData: 'Clear Current Environment Data & Reload',
-  copyEnvironmentInfo: 'Copy Environment Diagnostics',
-  resetEnvironment: 'Reset to Default Environment',
+  exportDiagnosticLogs: "Export Diagnostic Logs…",
+  openLogsFolder: "Open Logs Folder",
+  reportIssue: "Report an Issue…",
+  joinFeishu: "Join Community (Feishu)",
+  joinDiscord: "Join Community (Discord)",
+  openWorkspace: "Open Workspace",
+  environment: "Environment",
+  activeEnvironment: (label) => `Active: ${label}`,
+  switchEnvironment: "Switch Environment / Orbit Lane…",
+  recentEnvironments: "Recent Environments",
+  clearEnvironmentData: "Clear Current Environment Data & Reload",
+  copyEnvironmentInfo: "Copy Environment Diagnostics",
+  resetEnvironment: "Reset to Default Environment",
 };
 
 const ZH_LABELS: MenuLabels = {
-  about: version => `关于 OpenDesign (${version})`,
-  checkUpdates: '检查更新…',
-  settings: '设置…',
-  confirmBeforeQuit: '退出前确认',
-  quit: '退出 OpenDesign',
-  file: '文件',
-  newProject: '新建项目',
-  edit: '编辑',
-  view: '视图',
-  back: '后退',
-  forward: '前进',
-  reloadWorkspace: '重新加载工作区',
-  resetZoom: '实际大小',
-  zoomIn: '放大',
-  zoomOut: '缩小',
-  agentsAndMcp: '智能体与 MCP',
-  connectAgentMcp: '通过 MCP 连接智能体…',
-  agentRuntimes: '智能体运行时与桥接…',
-  help: '帮助',
-  helpCenter: '帮助中心',
-  documentation: '文档',
-  whatsNew: '版本更新说明',
-  exportDiagnosticLogs: '导出诊断日志…',
-  openLogsFolder: '打开日志文件夹',
-  reportIssue: '反馈问题…',
-  joinFeishu: '加入社群（飞书）',
-  joinDiscord: '加入社群（Discord）',
-  openWorkspace: '打开工作区',
-  environment: '测试环境',
-  activeEnvironment: label => `当前：${label}`,
-  switchEnvironment: '切换环境 / Orbit 泳道…',
-  recentEnvironments: '最近使用',
-  clearEnvironmentData: '清除当前环境缓存与登录态并重载',
-  copyEnvironmentInfo: '复制环境诊断信息',
-  resetEnvironment: '恢复默认环境',
+  about: (version) => `关于 OpenDesign (${version})`,
+  checkUpdates: "检查更新…",
+  settings: "设置…",
+  confirmBeforeQuit: "退出前确认",
+  quit: "退出 OpenDesign",
+  file: "文件",
+  newProject: "新建项目",
+  edit: "编辑",
+  view: "视图",
+  back: "后退",
+  forward: "前进",
+  reloadWorkspace: "重新加载工作区",
+  resetZoom: "实际大小",
+  zoomIn: "放大",
+  zoomOut: "缩小",
+  agentsAndMcp: "智能体与 MCP",
+  connectAgentMcp: "通过 MCP 连接智能体…",
+  agentRuntimes: "智能体运行时与桥接…",
+  help: "帮助",
+  helpCenter: "帮助中心",
+  documentation: "文档",
+  whatsNew: "版本更新说明",
+  exportDiagnosticLogs: "导出诊断日志…",
+  openLogsFolder: "打开日志文件夹",
+  reportIssue: "反馈问题…",
+  joinFeishu: "加入社群（飞书）",
+  joinDiscord: "加入社群（Discord）",
+  openWorkspace: "打开工作区",
+  environment: "测试环境",
+  activeEnvironment: (label) => `当前：${label}`,
+  switchEnvironment: "切换环境 / Orbit 泳道…",
+  recentEnvironments: "最近使用",
+  clearEnvironmentData: "清除当前环境缓存与登录态并重载",
+  copyEnvironmentInfo: "复制环境诊断信息",
+  resetEnvironment: "恢复默认环境",
 };
 
 function resolveMenuLabels(locale?: string): MenuLabels {
-  if (locale && locale.toLowerCase().startsWith('zh')) {
+  if (locale && locale.toLowerCase().startsWith("zh")) {
     return ZH_LABELS;
   }
   return EN_LABELS;
@@ -147,21 +151,21 @@ export function buildDesktopDockMenuTemplate(options: {
       : []),
     {
       label: labels.newProject,
-      click: () => options.onAction('new-project'),
+      click: () => options.onAction("new-project"),
     },
     {
       label: labels.connectAgentMcp,
-      click: () => options.onAction('open-mcp-connect'),
+      click: () => options.onAction("open-mcp-connect"),
     },
-    { type: 'separator' },
+    { type: "separator" },
     {
       label: updaterMenu.label,
       enabled: updaterMenu.enabled,
       click: () => {
-        if (updaterMenu.action === 'install' && options.onInstallUpdate) {
+        if (updaterMenu.action === "install" && options.onInstallUpdate) {
           options.onInstallUpdate();
         } else {
-          options.onAction('check-updates');
+          options.onAction("check-updates");
         }
       },
     },
@@ -204,7 +208,7 @@ export function buildDesktopMenuTemplate(options: {
   onNavigateBack?: () => void;
   onNavigateForward?: () => void;
   onToggleConfirmBeforeQuit?: (enabled: boolean) => void;
-  onZoomChange?: (direction: 'in' | 'out' | 'reset') => void;
+  onZoomChange?: (direction: "in" | "out" | "reset") => void;
 }): MenuItemConstructorOptions[] {
   const {
     platform,
@@ -225,7 +229,7 @@ export function buildDesktopMenuTemplate(options: {
     onToggleConfirmBeforeQuit,
     onZoomChange,
   } = options;
-  const isMac = platform === 'darwin';
+  const isMac = platform === "darwin";
   const labels = resolveMenuLabels(locale);
   const updaterMenu = resolveUpdaterMenuPresentation(updateState, locale);
 
@@ -233,10 +237,10 @@ export function buildDesktopMenuTemplate(options: {
     label: updaterMenu.label,
     enabled: updaterMenu.enabled,
     click: () => {
-      if (updaterMenu.action === 'install' && onInstallUpdate) {
+      if (updaterMenu.action === "install" && onInstallUpdate) {
         onInstallUpdate();
       } else {
-        onAction('check-updates');
+        onAction("check-updates");
       }
     },
   };
@@ -245,9 +249,9 @@ export function buildDesktopMenuTemplate(options: {
     ? [
         {
           label: labels.confirmBeforeQuit,
-          type: 'checkbox',
+          type: "checkbox",
           checked: confirmBeforeQuit,
-          click: menuItem => onToggleConfirmBeforeQuit(Boolean(menuItem.checked)),
+          click: (menuItem) => onToggleConfirmBeforeQuit(Boolean(menuItem.checked)),
         },
       ]
     : [];
@@ -256,25 +260,25 @@ export function buildDesktopMenuTemplate(options: {
 
   if (isMac) {
     template.push({
-      label: 'OpenDesign',
+      label: "OpenDesign",
       submenu: [
-        { role: 'about' },
+        { role: "about" },
         updaterMenuItem,
-        { type: 'separator' },
+        { type: "separator" },
         {
           label: labels.settings,
-          accelerator: 'CmdOrCtrl+,',
-          click: () => onAction('open-settings'),
+          accelerator: "CmdOrCtrl+,",
+          click: () => onAction("open-settings"),
         },
         ...confirmQuitMenuItem,
-        { type: 'separator' },
-        { role: 'services' },
-        { type: 'separator' },
-        { role: 'hide' },
-        { role: 'hideOthers' },
-        { role: 'unhide' },
-        { type: 'separator' },
-        { role: 'quit' },
+        { type: "separator" },
+        { role: "services" },
+        { type: "separator" },
+        { role: "hide" },
+        { role: "hideOthers" },
+        { role: "unhide" },
+        { type: "separator" },
+        { role: "quit" },
       ],
     });
   }
@@ -284,25 +288,25 @@ export function buildDesktopMenuTemplate(options: {
     submenu: [
       {
         label: labels.newProject,
-        accelerator: 'CmdOrCtrl+N',
-        click: () => onAction('new-project'),
+        accelerator: "CmdOrCtrl+N",
+        click: () => onAction("new-project"),
       },
-      { type: 'separator' },
+      { type: "separator" },
       ...(isMac
-        ? ([{ role: 'close' }] as MenuItemConstructorOptions[])
+        ? ([{ role: "close" }] as MenuItemConstructorOptions[])
         : ([
             {
               label: labels.settings,
-              accelerator: 'CmdOrCtrl+,',
-              click: () => onAction('open-settings'),
+              accelerator: "CmdOrCtrl+,",
+              click: () => onAction("open-settings"),
             },
             ...confirmQuitMenuItem,
-            { type: 'separator' },
-            { role: 'close' },
+            { type: "separator" },
+            { role: "close" },
             {
               label: labels.quit,
-              accelerator: 'CmdOrCtrl+Q',
-              role: 'quit',
+              accelerator: "CmdOrCtrl+Q",
+              role: "quit",
             },
           ] as MenuItemConstructorOptions[])),
     ],
@@ -311,22 +315,22 @@ export function buildDesktopMenuTemplate(options: {
   template.push({
     label: labels.edit,
     submenu: [
-      { role: 'undo' },
-      { role: 'redo' },
-      { type: 'separator' },
-      { role: 'cut' },
-      { role: 'copy' },
-      { role: 'paste' },
+      { role: "undo" },
+      { role: "redo" },
+      { type: "separator" },
+      { role: "cut" },
+      { role: "copy" },
+      { role: "paste" },
       ...(isMac
         ? [
-            { role: 'pasteAndMatchStyle' } as MenuItemConstructorOptions,
-            { role: 'delete' } as MenuItemConstructorOptions,
-            { role: 'selectAll' } as MenuItemConstructorOptions,
+            { role: "pasteAndMatchStyle" } as MenuItemConstructorOptions,
+            { role: "delete" } as MenuItemConstructorOptions,
+            { role: "selectAll" } as MenuItemConstructorOptions,
           ]
         : [
-            { role: 'delete' } as MenuItemConstructorOptions,
-            { type: 'separator' } as MenuItemConstructorOptions,
-            { role: 'selectAll' } as MenuItemConstructorOptions,
+            { role: "delete" } as MenuItemConstructorOptions,
+            { type: "separator" } as MenuItemConstructorOptions,
+            { role: "selectAll" } as MenuItemConstructorOptions,
           ]),
     ],
   });
@@ -338,56 +342,53 @@ export function buildDesktopMenuTemplate(options: {
         ? ([
             {
               label: labels.back,
-              accelerator: isMac ? 'Cmd+[' : 'Alt+Left',
-              ...(typeof canGoBack === 'boolean' ? { enabled: canGoBack } : {}),
+              accelerator: isMac ? "Cmd+[" : "Alt+Left",
+              ...(typeof canGoBack === "boolean" ? { enabled: canGoBack } : {}),
               click: () => onNavigateBack?.(),
             },
             {
               label: labels.forward,
-              accelerator: isMac ? 'Cmd+]' : 'Alt+Right',
-              ...(typeof canGoForward === 'boolean' ? { enabled: canGoForward } : {}),
+              accelerator: isMac ? "Cmd+]" : "Alt+Right",
+              ...(typeof canGoForward === "boolean" ? { enabled: canGoForward } : {}),
               click: () => onNavigateForward?.(),
             },
-            { type: 'separator' },
+            { type: "separator" },
           ] as MenuItemConstructorOptions[])
         : []),
       {
         label: labels.reloadWorkspace,
-        accelerator: 'CmdOrCtrl+R',
-        click: () => onAction('reload-app'),
+        accelerator: "CmdOrCtrl+R",
+        click: () => onAction("reload-app"),
       },
       ...(includeDevItems
-        ? ([
-            { role: 'forceReload' },
-            { role: 'toggleDevTools' },
-          ] as MenuItemConstructorOptions[])
+        ? ([{ role: "forceReload" }, { role: "toggleDevTools" }] as MenuItemConstructorOptions[])
         : []),
-      { type: 'separator' },
+      { type: "separator" },
       ...(onZoomChange
         ? ([
             {
               label: labels.resetZoom,
-              accelerator: 'CmdOrCtrl+0',
-              click: () => onZoomChange('reset'),
+              accelerator: "CmdOrCtrl+0",
+              click: () => onZoomChange("reset"),
             },
             {
               label: labels.zoomIn,
-              accelerator: 'CmdOrCtrl+Plus',
-              click: () => onZoomChange('in'),
+              accelerator: "CmdOrCtrl+Plus",
+              click: () => onZoomChange("in"),
             },
             {
               label: labels.zoomOut,
-              accelerator: 'CmdOrCtrl+-',
-              click: () => onZoomChange('out'),
+              accelerator: "CmdOrCtrl+-",
+              click: () => onZoomChange("out"),
             },
           ] as MenuItemConstructorOptions[])
         : ([
-            { role: 'resetZoom' },
-            { role: 'zoomIn' },
-            { role: 'zoomOut' },
+            { role: "resetZoom" },
+            { role: "zoomIn" },
+            { role: "zoomOut" },
           ] as MenuItemConstructorOptions[])),
-      { type: 'separator' },
-      { role: 'togglefullscreen' },
+      { type: "separator" },
+      { role: "togglefullscreen" },
     ],
   });
 
@@ -396,18 +397,18 @@ export function buildDesktopMenuTemplate(options: {
     submenu: [
       {
         label: labels.connectAgentMcp,
-        click: () => onAction('open-mcp-connect'),
+        click: () => onAction("open-mcp-connect"),
       },
       {
         label: labels.agentRuntimes,
-        click: () => onAction('open-agent-runtimes'),
+        click: () => onAction("open-agent-runtimes"),
       },
     ],
   });
 
   if (environment) {
-    const presetUrls = new Set(environment.presets.map(item => item.url));
-    const recentItems = environment.recent.filter(item => !presetUrls.has(item.url));
+    const presetUrls = new Set(environment.presets.map((item) => item.url));
+    const recentItems = environment.recent.filter((item) => !presetUrls.has(item.url));
     template.push({
       label: labels.environment,
       submenu: [
@@ -415,36 +416,36 @@ export function buildDesktopMenuTemplate(options: {
           label: labels.activeEnvironment(environment.activeLabel),
           enabled: false,
         },
-        { type: 'separator' },
+        { type: "separator" },
         ...environment.presets.map(
-          preset =>
+          (preset) =>
             ({
               label: preset.label,
-              type: 'radio',
+              type: "radio",
               checked: preset.active,
               click: () => environment.onSelectUrl(preset.url),
             }) as MenuItemConstructorOptions,
         ),
-        { type: 'separator' },
+        { type: "separator" },
         {
           label: labels.switchEnvironment,
-          accelerator: 'CmdOrCtrl+Shift+E',
+          accelerator: "CmdOrCtrl+Shift+E",
           click: () => environment.onOpenSwitcher(),
         },
         ...(recentItems.length > 0
           ? ([
               {
                 label: labels.recentEnvironments,
-                submenu: recentItems.map(item => ({
+                submenu: recentItems.map((item) => ({
                   label: item.label,
-                  type: 'radio',
+                  type: "radio",
                   checked: item.active,
                   click: () => environment.onSelectUrl(item.url),
                 })),
               },
             ] as MenuItemConstructorOptions[])
           : []),
-        { type: 'separator' },
+        { type: "separator" },
         {
           label: labels.clearEnvironmentData,
           click: () => environment.onClearEnvironmentData(),
@@ -463,27 +464,19 @@ export function buildDesktopMenuTemplate(options: {
   }
 
   template.push({
-    role: 'windowMenu',
+    role: "windowMenu",
     submenu: isMac
-      ? [
-          { role: 'minimize' },
-          { role: 'zoom' },
-          { type: 'separator' },
-          { role: 'front' },
-        ]
-      : [
-          { role: 'minimize' },
-          { role: 'close' },
-        ],
+      ? [{ role: "minimize" }, { role: "zoom" }, { type: "separator" }, { role: "front" }]
+      : [{ role: "minimize" }, { role: "close" }],
   });
 
   template.push({
-    role: 'help',
+    role: "help",
     label: labels.help,
     submenu: [
       {
         label: labels.helpCenter,
-        click: () => onAction('open-help'),
+        click: () => onAction("open-help"),
       },
       {
         label: labels.documentation,
@@ -493,10 +486,10 @@ export function buildDesktopMenuTemplate(options: {
         label: labels.whatsNew,
         click: () => onOpenUrl(RELEASES_URL),
       },
-      { type: 'separator' },
+      { type: "separator" },
       {
         label: labels.exportDiagnosticLogs,
-        click: () => onAction('export-logs'),
+        click: () => onAction("export-logs"),
       },
       ...(onOpenLogsFolder
         ? [
@@ -510,22 +503,22 @@ export function buildDesktopMenuTemplate(options: {
         label: labels.reportIssue,
         click: () => onOpenUrl(REPORT_ISSUE_URL),
       },
-      { type: 'separator' },
+      { type: "separator" },
       {
         label: labels.joinFeishu,
-        click: () => onAction('join-community-feishu'),
+        click: () => onAction("join-community-feishu"),
       },
       {
         label: labels.joinDiscord,
-        click: () => onAction('join-community-discord'),
+        click: () => onAction("join-community-discord"),
       },
       ...(!isMac
         ? [
-            { type: 'separator' } as MenuItemConstructorOptions,
+            { type: "separator" } as MenuItemConstructorOptions,
             updaterMenuItem,
             {
               label: labels.about(appVersion),
-              click: () => onAction('open-about'),
+              click: () => onAction("open-about"),
             } as MenuItemConstructorOptions,
           ]
         : []),

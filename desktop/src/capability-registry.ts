@@ -12,15 +12,15 @@ import {
   type HostCapabilityStatus,
   type HostInvokeResult,
   type HostRuntimeInfo,
-} from '../../shared/desktop-contract.ts';
-import { validateHostMethodParams } from '../../shared/desktop-schemas.ts';
+} from "../../shared/desktop-contract.ts";
+import { validateHostMethodParams } from "../../shared/desktop-schemas.ts";
 import type {
   DesktopAppInfo,
   DesktopChromeInsets,
   DesktopDiagnosticExportResult,
   DesktopUpdateState,
-} from '../../shared/platform-host.ts';
-import { HOST_IPC_CHANNELS } from './ipc-guard.ts';
+} from "../../shared/platform-host.ts";
+import { HOST_IPC_CHANNELS } from "./ipc-guard.ts";
 
 export type CapabilityInvokeContext = {
   origin?: string;
@@ -36,10 +36,7 @@ export type CapabilityParamValidator<TParams = Record<string, unknown>> = (
   params: Record<string, unknown>,
 ) => CapabilityValidationResult<TParams>;
 
-export type CapabilityMethodDefinition<
-  TParams = Record<string, unknown>,
-  TResult = unknown,
-> = {
+export type CapabilityMethodDefinition<TParams = Record<string, unknown>, TResult = unknown> = {
   validate?: CapabilityParamValidator<TParams>;
   handler: (
     params: TParams,
@@ -70,7 +67,7 @@ export type CapabilityRegistryOptions = {
 };
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
   const proto = Object.getPrototypeOf(value);
@@ -78,16 +75,16 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 }
 
 function isHostInvokeResult(value: unknown): value is HostInvokeResult {
-  if (!isPlainObject(value) || typeof value.ok !== 'boolean') {
+  if (!isPlainObject(value) || typeof value.ok !== "boolean") {
     return false;
   }
   if (value.ok === true) {
-    return 'data' in value;
+    return "data" in value;
   }
   return (
     isPlainObject(value.error) &&
-    typeof value.error.code === 'string' &&
-    typeof value.error.message === 'string'
+    typeof value.error.code === "string" &&
+    typeof value.error.message === "string"
   );
 }
 
@@ -117,10 +114,10 @@ export class CapabilityRegistry {
   }
 
   register(module: CapabilityModule): this {
-    if (typeof module.name !== 'string' || !module.name.trim()) {
-      throw new Error('Capability module name must be a non-empty string');
+    if (typeof module.name !== "string" || !module.name.trim()) {
+      throw new Error("Capability module name must be a non-empty string");
     }
-    if (typeof module.version !== 'string' || !module.version.trim()) {
+    if (typeof module.version !== "string" || !module.version.trim()) {
       throw new Error(`Capability module "${module.name}" version must be a non-empty string`);
     }
     this.modules.set(module.name, module);
@@ -192,11 +189,11 @@ export class CapabilityRegistry {
     ctx: CapabilityInvokeContext = {},
   ): Promise<HostInvokeResult<T>> {
     try {
-      if (typeof capability !== 'string' || !capability.trim()) {
-        return hostErr('INVALID_PARAMS', 'Capability name must be a non-empty string');
+      if (typeof capability !== "string" || !capability.trim()) {
+        return hostErr("INVALID_PARAMS", "Capability name must be a non-empty string");
       }
-      if (typeof method !== 'string' || !method.trim()) {
-        return hostErr('INVALID_PARAMS', 'Method name must be a non-empty string');
+      if (typeof method !== "string" || !method.trim()) {
+        return hostErr("INVALID_PARAMS", "Method name must be a non-empty string");
       }
 
       let normalizedParams: Record<string, unknown>;
@@ -205,23 +202,26 @@ export class CapabilityRegistry {
       } else if (isPlainObject(params)) {
         normalizedParams = params;
       } else {
-        return hostErr('INVALID_PARAMS', 'Invoke params must be a plain object');
+        return hostErr("INVALID_PARAMS", "Invoke params must be a plain object");
       }
 
       const mod = this.modules.get(capability);
       if (!mod) {
-        return hostErr('UNSUPPORTED', `Unsupported capability: ${capability}`);
+        return hostErr("UNSUPPORTED", `Unsupported capability: ${capability}`);
       }
 
-      if (mod.status === 'unavailable') {
+      if (mod.status === "unavailable") {
         return hostErr(
-          'UNSUPPORTED',
+          "UNSUPPORTED",
           mod.reason || `Capability "${capability}" is currently unavailable`,
         );
       }
 
       if (!Object.prototype.hasOwnProperty.call(mod.methods, method)) {
-        return hostErr('UNSUPPORTED', `Unsupported method "${method}" on capability "${capability}"`);
+        return hostErr(
+          "UNSUPPORTED",
+          `Unsupported method "${method}" on capability "${capability}"`,
+        );
       }
 
       const methodDef = mod.methods[method];
@@ -229,26 +229,29 @@ export class CapabilityRegistry {
       if (methodDef.validate) {
         const validation = methodDef.validate(normalizedParams);
         if (!validation.ok) {
-          return hostErr('INVALID_PARAMS', validation.message, validation.details);
+          return hostErr("INVALID_PARAMS", validation.message, validation.details);
         }
         validatedParams = validation.value;
       }
 
       const result = await methodDef.handler(validatedParams, ctx);
       if (!isHostInvokeResult(result)) {
-        return hostErr('INTERNAL_ERROR', `Invalid response from capability "${capability}.${method}"`);
+        return hostErr(
+          "INTERNAL_ERROR",
+          `Invalid response from capability "${capability}.${method}"`,
+        );
       }
       return result as HostInvokeResult<T>;
     } catch (error) {
-      const capLabel = typeof capability === 'string' ? capability : '<invalid>';
-      const methodLabel = typeof method === 'string' ? method : '<invalid>';
+      const capLabel = typeof capability === "string" ? capability : "<invalid>";
+      const methodLabel = typeof method === "string" ? method : "<invalid>";
       try {
         this.onInternalError?.({ capability: capLabel, method: methodLabel, error });
       } catch {
         // Never allow logger errors to escape invoke().
       }
       return hostErr(
-        'INTERNAL_ERROR',
+        "INTERNAL_ERROR",
         `Capability "${capLabel}.${methodLabel}" encountered an internal error`,
       );
     }
@@ -267,7 +270,7 @@ export type EventSenderWebContentsLike = {
 export function createWebContentsEventSink(
   getWebContents: () => EventSenderWebContentsLike | null | undefined,
 ): CapabilityEventSink {
-  return message => {
+  return (message) => {
     const wc = getWebContents();
     if (!wc || wc.isDestroyed?.()) return;
     wc.send(HOST_IPC_CHANNELS.EVENT, message);
@@ -278,20 +281,20 @@ export function createWebContentsEventSink(
 // Shell Capability Module Builders (Window, Updater, Diagnostics, Account)
 // ---------------------------------------------------------------------------
 
-const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['https:', 'http:', 'mailto:']);
+const ALLOWED_EXTERNAL_PROTOCOLS = new Set(["https:", "http:", "mailto:"]);
 
 function validateThemeParams(
   params: Record<string, unknown>,
-): CapabilityValidationResult<{ theme: 'light' | 'dark' | 'system' }> {
+): CapabilityValidationResult<{ theme: "light" | "dark" | "system" }> {
   const theme = params.theme;
-  if (theme !== 'light' && theme !== 'dark' && theme !== 'system') {
+  if (theme !== "light" && theme !== "dark" && theme !== "system") {
     return { ok: false, message: 'Parameter "theme" must be "light", "dark", or "system"' };
   }
   return { ok: true, value: { theme } };
 }
 
 function validateTaskId(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== "string") return null;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > 256 || /[\r\n\0]/.test(trimmed)) return null;
   return trimmed;
@@ -299,7 +302,7 @@ function validateTaskId(value: unknown): string | null {
 
 function validateSetTaskProgressParams(
   params: Record<string, unknown>,
-): CapabilityValidationResult<{ taskId: string; progress: number | 'indeterminate' | null }> {
+): CapabilityValidationResult<{ taskId: string; progress: number | "indeterminate" | null }> {
   const taskId = validateTaskId(params.taskId);
   if (!taskId) {
     return { ok: false, message: 'Parameter "taskId" must be a non-empty single-line string' };
@@ -307,8 +310,8 @@ function validateSetTaskProgressParams(
   const progress = params.progress;
   if (
     progress === null ||
-    progress === 'indeterminate' ||
-    (typeof progress === 'number' && Number.isFinite(progress) && progress >= -1 && progress <= 1)
+    progress === "indeterminate" ||
+    (typeof progress === "number" && Number.isFinite(progress) && progress >= -1 && progress <= 1)
   ) {
     return { ok: true, value: { taskId, progress } };
   }
@@ -336,12 +339,15 @@ function validateAcquireWakeLockParams(
   let ttlMs: number | undefined;
   if (params.ttlMs !== undefined) {
     if (
-      typeof params.ttlMs !== 'number' ||
+      typeof params.ttlMs !== "number" ||
       !Number.isInteger(params.ttlMs) ||
       params.ttlMs < 5_000 ||
       params.ttlMs > 3_600_000
     ) {
-      return { ok: false, message: 'Parameter "ttlMs" must be an integer between 5000 and 3600000' };
+      return {
+        ok: false,
+        message: 'Parameter "ttlMs" must be an integer between 5000 and 3600000',
+      };
     }
     ttlMs = params.ttlMs;
   }
@@ -365,9 +371,7 @@ function validateReleaseWakeLockParams(
   return { ok: true, value: { taskId } };
 }
 
-function validateNotifyParams(
-  params: Record<string, unknown>,
-): CapabilityValidationResult<{
+function validateNotifyParams(params: Record<string, unknown>): CapabilityValidationResult<{
   title: string;
   body?: string;
   bounce?: boolean;
@@ -380,13 +384,13 @@ function validateNotifyParams(
   }
   let body: string | undefined;
   if (params.body !== undefined) {
-    if (typeof params.body !== 'string' || params.body.length > 512 || /[\0]/.test(params.body)) {
+    if (typeof params.body !== "string" || params.body.length > 512 || /[\0]/.test(params.body)) {
       return { ok: false, message: 'Parameter "body" must be a string up to 512 characters' };
     }
     body = params.body.trim();
   }
-  for (const key of ['bounce', 'silent', 'whenUnfocusedOnly'] as const) {
-    if (params[key] !== undefined && typeof params[key] !== 'boolean') {
+  for (const key of ["bounce", "silent", "whenUnfocusedOnly"] as const) {
+    if (params[key] !== undefined && typeof params[key] !== "boolean") {
       return { ok: false, message: `Parameter "${key}" must be a boolean` };
     }
   }
@@ -395,9 +399,9 @@ function validateNotifyParams(
     value: {
       title,
       ...(body !== undefined ? { body } : {}),
-      ...(typeof params.bounce === 'boolean' ? { bounce: params.bounce } : {}),
-      ...(typeof params.silent === 'boolean' ? { silent: params.silent } : {}),
-      ...(typeof params.whenUnfocusedOnly === 'boolean'
+      ...(typeof params.bounce === "boolean" ? { bounce: params.bounce } : {}),
+      ...(typeof params.silent === "boolean" ? { silent: params.silent } : {}),
+      ...(typeof params.whenUnfocusedOnly === "boolean"
         ? { whenUnfocusedOnly: params.whenUnfocusedOnly }
         : {}),
     },
@@ -408,7 +412,7 @@ function validateExternalUrlParams(
   params: Record<string, unknown>,
 ): CapabilityValidationResult<{ url: string }> {
   const raw = params.url;
-  if (typeof raw !== 'string') {
+  if (typeof raw !== "string") {
     return { ok: false, message: 'Parameter "url" must be a non-empty string' };
   }
   const trimmed = raw.trim();
@@ -437,10 +441,10 @@ function validateStartSignInParams(
   if (returnPath === undefined) {
     return { ok: true, value: {} };
   }
-  if (typeof returnPath !== 'string') {
+  if (typeof returnPath !== "string") {
     return { ok: false, message: 'Parameter "returnPath" must be a string' };
   }
-  if (/[\r\n\0]/.test(returnPath) || !returnPath.startsWith('/') || returnPath.startsWith('//')) {
+  if (/[\r\n\0]/.test(returnPath) || !returnPath.startsWith("/") || returnPath.startsWith("//")) {
     return {
       ok: false,
       message: 'Parameter "returnPath" must be a safe root-relative path',
@@ -451,17 +455,19 @@ function validateStartSignInParams(
 
 export type WindowCapabilityDeps = {
   getChromeState: () => DesktopChromeInsets | Promise<DesktopChromeInsets>;
-  setTheme: (theme: 'light' | 'dark' | 'system') => void | Promise<void>;
+  setTheme: (theme: "light" | "dark" | "system") => void | Promise<void>;
   minimize: () => void | Promise<void>;
   toggleMaximize: () => void | Promise<void>;
   close: () => void | Promise<void>;
-  openExternal: (url: string) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
+  openExternal: (
+    url: string,
+  ) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
   notifyRendererReady: () => void | Promise<void>;
   retryStartup?: () => void | Promise<void>;
   continueToStudio?: () => void | Promise<void>;
   setTaskProgress?: (input: {
     taskId: string;
-    progress: number | 'indeterminate' | null;
+    progress: number | "indeterminate" | null;
   }) => { progress: number } | Promise<{ progress: number }>;
   acquireWakeLock?: (input: {
     taskId: string;
@@ -477,7 +483,9 @@ export type WindowCapabilityDeps = {
     bounce?: boolean;
     silent?: boolean;
     whenUnfocusedOnly?: boolean;
-  }) => { delivered: boolean; bounced?: boolean } | Promise<{ delivered: boolean; bounced?: boolean }>;
+  }) =>
+    | { delivered: boolean; bounced?: boolean }
+    | Promise<{ delivered: boolean; bounced?: boolean }>;
   status?: HostCapabilityStatus;
   reason?: string;
 };
@@ -486,16 +494,24 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
   return {
     name: HOST_CAPABILITIES.WINDOW,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.WINDOW],
-    status: deps.status ?? 'available',
+    status: deps.status ?? "available",
     ...(deps.reason !== undefined ? { reason: deps.reason } : {}),
-    events: ['chromeState', 'menuAction', 'themeChanged', 'focus', 'visibility', 'resizing', 'deepLink'],
+    events: [
+      "chromeState",
+      "menuAction",
+      "themeChanged",
+      "focus",
+      "visibility",
+      "resizing",
+      "deepLink",
+    ],
     methods: {
       getChromeState: {
         handler: async () => hostOk(await deps.getChromeState()),
       },
       setTheme: {
         validate: validateThemeParams,
-        handler: async ({ theme }: { theme: 'light' | 'dark' | 'system' }) => {
+        handler: async ({ theme }: { theme: "light" | "dark" | "system" }) => {
           await deps.setTheme(theme);
           return hostOk({ theme });
         },
@@ -531,7 +547,7 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
       retryStartup: {
         handler: async () => {
           if (!deps.retryStartup) {
-            return hostErr('UNSUPPORTED', 'Startup retry is not supported in this host');
+            return hostErr("UNSUPPORTED", "Startup retry is not supported in this host");
           }
           await deps.retryStartup();
           return hostOk({ ok: true });
@@ -540,7 +556,7 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
       continueToStudio: {
         handler: async () => {
           if (!deps.continueToStudio) {
-            return hostErr('UNSUPPORTED', 'Splash transition is not supported in this host');
+            return hostErr("UNSUPPORTED", "Splash transition is not supported in this host");
           }
           await deps.continueToStudio();
           return hostOk({ ok: true });
@@ -548,9 +564,9 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
       },
       setTaskProgress: {
         validate: validateSetTaskProgressParams,
-        handler: async (input: { taskId: string; progress: number | 'indeterminate' | null }) => {
+        handler: async (input: { taskId: string; progress: number | "indeterminate" | null }) => {
           if (!deps.setTaskProgress) {
-            return hostErr('UNSUPPORTED', 'Task progress reporting is not supported in this host');
+            return hostErr("UNSUPPORTED", "Task progress reporting is not supported in this host");
           }
           return hostOk(await deps.setTaskProgress(input));
         },
@@ -559,7 +575,7 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
         validate: validateAcquireWakeLockParams,
         handler: async (input: { taskId: string; reason?: string; ttlMs?: number }) => {
           if (!deps.acquireWakeLock) {
-            return hostErr('UNSUPPORTED', 'Wake lock control is not supported in this host');
+            return hostErr("UNSUPPORTED", "Wake lock control is not supported in this host");
           }
           return hostOk(await deps.acquireWakeLock(input));
         },
@@ -568,7 +584,7 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
         validate: validateReleaseWakeLockParams,
         handler: async (input: { taskId: string }) => {
           if (!deps.releaseWakeLock) {
-            return hostErr('UNSUPPORTED', 'Wake lock control is not supported in this host');
+            return hostErr("UNSUPPORTED", "Wake lock control is not supported in this host");
           }
           return hostOk(await deps.releaseWakeLock(input));
         },
@@ -583,7 +599,7 @@ export function createWindowCapabilityModule(deps: WindowCapabilityDeps): Capabi
           whenUnfocusedOnly?: boolean;
         }) => {
           if (!deps.notify) {
-            return hostErr('UNSUPPORTED', 'Desktop notifications are not supported in this host');
+            return hostErr("UNSUPPORTED", "Desktop notifications are not supported in this host");
           }
           return hostOk(await deps.notify(input));
         },
@@ -596,7 +612,9 @@ export type UpdaterCapabilityDeps = {
   getUpdateState: () => DesktopUpdateState | Promise<DesktopUpdateState>;
   checkForUpdates: () => DesktopUpdateState | Promise<DesktopUpdateState>;
   downloadUpdate: () => DesktopUpdateState | Promise<DesktopUpdateState>;
-  installUpdateNow: () => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
+  installUpdateNow: () =>
+    | { ok: boolean; error?: string }
+    | Promise<{ ok: boolean; error?: string }>;
   status?: HostCapabilityStatus;
   reason?: string;
 };
@@ -605,9 +623,9 @@ export function createUpdaterCapabilityModule(deps: UpdaterCapabilityDeps): Capa
   return {
     name: HOST_CAPABILITIES.UPDATER,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.UPDATER],
-    status: deps.status ?? 'available',
+    status: deps.status ?? "available",
     ...(deps.reason !== undefined ? { reason: deps.reason } : {}),
-    events: ['state'],
+    events: ["state"],
     methods: {
       getState: {
         handler: async () => hostOk(await deps.getUpdateState()),
@@ -641,7 +659,7 @@ export function createDiagnosticsCapabilityModule(
   return {
     name: HOST_CAPABILITIES.DIAGNOSTICS,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.DIAGNOSTICS],
-    status: deps.status ?? 'available',
+    status: deps.status ?? "available",
     ...(deps.reason !== undefined ? { reason: deps.reason } : {}),
     events: [],
     methods: {
@@ -666,8 +684,12 @@ export type AccountCapabilityDeps = {
   cancelSignIn: () => Record<string, unknown> | Promise<Record<string, unknown>>;
   refreshAccount: () => Record<string, unknown> | Promise<Record<string, unknown>>;
   getLoginState?: () => Record<string, unknown> | Promise<Record<string, unknown>>;
-  openBillingPortal?: (params: { url: string }) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
-  openInWindowLogin?: (params?: { returnPath?: string }) => Record<string, unknown> | Promise<Record<string, unknown>>;
+  openBillingPortal?: (params: {
+    url: string;
+  }) => { ok: boolean; error?: string } | Promise<{ ok: boolean; error?: string }>;
+  openInWindowLogin?: (params?: {
+    returnPath?: string;
+  }) => Record<string, unknown> | Promise<Record<string, unknown>>;
   signOut?: () => Record<string, unknown> | Promise<Record<string, unknown>>;
   status?: HostCapabilityStatus;
   reason?: string;
@@ -677,22 +699,22 @@ export function createAccountCapabilityModule(deps: AccountCapabilityDeps): Capa
   return {
     name: HOST_CAPABILITIES.ACCOUNT,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.ACCOUNT],
-    status: deps.status ?? 'available',
+    status: deps.status ?? "available",
     ...(deps.reason !== undefined ? { reason: deps.reason } : {}),
-    events: ['state'],
+    events: ["state"],
     methods: {
       startBrowserLogin: {
-        validate: params => {
+        validate: (params) => {
           const candidate = params.returnPath !== undefined ? params.returnPath : params.returnTo;
           const base = validateStartSignInParams(
             candidate !== undefined ? { returnPath: candidate } : {},
           );
           if (!base.ok) return base;
           let switchAccount = params.switchAccount === true;
-          if (!switchAccount && typeof params.loginUrl === 'string') {
+          if (!switchAccount && typeof params.loginUrl === "string") {
             try {
-              const parsed = new URL(params.loginUrl, 'https://example.invalid');
-              if (parsed.searchParams.get('switch') === '1') {
+              const parsed = new URL(params.loginUrl, "https://example.invalid");
+              if (parsed.searchParams.get("switch") === "1") {
                 switchAccount = true;
               }
             } catch {
@@ -715,7 +737,7 @@ export function createAccountCapabilityModule(deps: AccountCapabilityDeps): Capa
         validate: validateExternalUrlParams,
         handler: async ({ url }: { url: string }) => {
           if (!deps.openBillingPortal) {
-            return hostErr('UNSUPPORTED', 'Billing portal open is not supported in this host');
+            return hostErr("UNSUPPORTED", "Billing portal open is not supported in this host");
           }
           return hostOk(await deps.openBillingPortal({ url }));
         },
@@ -724,7 +746,7 @@ export function createAccountCapabilityModule(deps: AccountCapabilityDeps): Capa
         validate: validateStartSignInParams,
         handler: async (params: { returnPath?: string }) => {
           if (!deps.openInWindowLogin) {
-            return hostErr('UNSUPPORTED', 'In-window login fallback is not supported in this host');
+            return hostErr("UNSUPPORTED", "In-window login fallback is not supported in this host");
           }
           return hostOk(await deps.openInWindowLogin(params));
         },
@@ -735,7 +757,7 @@ export function createAccountCapabilityModule(deps: AccountCapabilityDeps): Capa
       signOut: {
         handler: async () => {
           if (!deps.signOut) {
-            return hostErr('UNSUPPORTED', 'Sign-out is not supported in this host');
+            return hostErr("UNSUPPORTED", "Sign-out is not supported in this host");
           }
           return hostOk(await deps.signOut());
         },
@@ -772,22 +794,22 @@ export function createPreferencesCapabilityModule(
   return {
     name: HOST_CAPABILITIES.PREFERENCES,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.PREFERENCES],
-    status: deps.status ?? 'available',
+    status: deps.status ?? "available",
     ...(deps.reason !== undefined ? { reason: deps.reason } : {}),
-    events: ['changed'],
+    events: ["changed"],
     methods: {
       getAll: {
-        handler: async params => {
-          const checked = validateHostMethodParams(HOST_CAPABILITIES.PREFERENCES, 'getAll', params);
+        handler: async (params) => {
+          const checked = validateHostMethodParams(HOST_CAPABILITIES.PREFERENCES, "getAll", params);
           if (!checked.ok) return checked;
           return hostOk(await deps.getAll());
         },
       },
       set: {
-        handler: async params => {
+        handler: async (params) => {
           const checked = validateHostMethodParams<DesktopPreferenceSetParams>(
             HOST_CAPABILITIES.PREFERENCES,
-            'set',
+            "set",
             params,
           );
           if (!checked.ok) return checked;
@@ -795,10 +817,10 @@ export function createPreferencesCapabilityModule(
         },
       },
       reset: {
-        handler: async params => {
+        handler: async (params) => {
           const checked = validateHostMethodParams<DesktopPreferenceResetParams>(
             HOST_CAPABILITIES.PREFERENCES,
-            'reset',
+            "reset",
             params,
           );
           if (!checked.ok) return checked;
@@ -806,25 +828,29 @@ export function createPreferencesCapabilityModule(
         },
       },
       pickDownloadDir: {
-        handler: async params => {
+        handler: async (params) => {
           const checked = validateHostMethodParams(
             HOST_CAPABILITIES.PREFERENCES,
-            'pickDownloadDir',
+            "pickDownloadDir",
             params,
           );
           if (!checked.ok) return checked;
           if (!deps.pickDownloadDir) {
-            return hostErr('UNSUPPORTED', 'Folder picker is not supported in this host');
+            return hostErr("UNSUPPORTED", "Folder picker is not supported in this host");
           }
           return deps.pickDownloadDir();
         },
       },
       relaunch: {
-        handler: async params => {
-          const checked = validateHostMethodParams(HOST_CAPABILITIES.PREFERENCES, 'relaunch', params);
+        handler: async (params) => {
+          const checked = validateHostMethodParams(
+            HOST_CAPABILITIES.PREFERENCES,
+            "relaunch",
+            params,
+          );
           if (!checked.ok) return checked;
           if (!deps.relaunch) {
-            return hostErr('UNSUPPORTED', 'App relaunch is not supported in this host');
+            return hostErr("UNSUPPORTED", "App relaunch is not supported in this host");
           }
           return deps.relaunch();
         },

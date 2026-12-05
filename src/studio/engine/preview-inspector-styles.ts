@@ -1,7 +1,7 @@
 // Visual feedback in the mounted frame while Studio saves an inspector edit.
 // Pending changes on a single property share its original value, so any order
 // of success or failure leaves the latest successful edit on screen.
-import { createStyleDrafts, findBlockColorRule } from '../../../shared/preview-style-draft.ts';
+import { createStyleDrafts, findBlockColorRule } from "../../../shared/preview-style-draft.ts";
 
 export const PREVIEW_INSPECTOR_STYLES = `
   const showStyleDraft = (${createStyleDrafts.toString()})();

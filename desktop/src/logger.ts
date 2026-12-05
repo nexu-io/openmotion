@@ -7,16 +7,16 @@ import {
   rmSync,
   statSync,
   writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
-export type DesktopLogStream = 'main' | 'renderer' | 'sidecar';
-export type DesktopLogLevel = 'info' | 'warn' | 'error' | 'debug';
+export type DesktopLogStream = "main" | "renderer" | "sidecar";
+export type DesktopLogLevel = "info" | "warn" | "error" | "debug";
 
 function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const TOKEN_PREFIX_RE = /\b(?:om_mcp|om_brg|om_trg)_[A-Za-z0-9_-]+\b/g;
@@ -33,19 +33,19 @@ function compilePathMatchers(extraPaths: Array<string | undefined>): RegExp[] {
     normalized.push(trimmed);
   }
   normalized.sort((a, b) => b.length - a.length);
-  return normalized.map(value => new RegExp(escapeRegex(value), 'gi'));
+  return normalized.map((value) => new RegExp(escapeRegex(value), "gi"));
 }
 
 function redactWithMatchers(text: string, pathMatchers: readonly RegExp[]): string {
   let out = String(text);
   for (const matcher of pathMatchers) {
     matcher.lastIndex = 0;
-    out = out.replace(matcher, '<REDACTED_PATH>');
+    out = out.replace(matcher, "<REDACTED_PATH>");
   }
   return out
-    .replace(TOKEN_PREFIX_RE, match => match.slice(0, 10) + '***')
-    .replace(BEARER_RE, 'Bearer ***')
-    .replace(SK_RE, 'sk-***');
+    .replace(TOKEN_PREFIX_RE, (match) => match.slice(0, 10) + "***")
+    .replace(BEARER_RE, "Bearer ***")
+    .replace(SK_RE, "sk-***");
 }
 
 export function redactDesktopText(
@@ -96,7 +96,11 @@ export class DesktopLogger {
     return size;
   }
 
-  private rotateIfNeeded(stream: DesktopLogStream, targetFile: string, incomingBytes: number): void {
+  private rotateIfNeeded(
+    stream: DesktopLogStream,
+    targetFile: string,
+    incomingBytes: number,
+  ): void {
     const size = this.getCurrentSize(stream, targetFile);
     if (size + incomingBytes <= this.maxBytes || !existsSync(targetFile)) return;
 
@@ -131,32 +135,32 @@ export class DesktopLogger {
   ): void {
     const cleanMessage = redactWithMatchers(message, this.pathMatchers);
     const metaSuffix = meta
-      ? ' ' + redactWithMatchers(JSON.stringify(meta), this.pathMatchers)
-      : '';
+      ? " " + redactWithMatchers(JSON.stringify(meta), this.pathMatchers)
+      : "";
     const line = `${new Date().toISOString()} [${level.toUpperCase()}] ${cleanMessage}${metaSuffix}\n`;
     const file = this.filePath(stream);
     const incomingBytes = Buffer.byteLength(line);
     this.rotateIfNeeded(stream, file, incomingBytes);
-    appendFileSync(file, line, 'utf8');
+    appendFileSync(file, line, "utf8");
     this.streamSizes.set(stream, (this.streamSizes.get(stream) ?? 0) + incomingBytes);
   }
 
   info(stream: DesktopLogStream, message: string, meta?: Record<string, unknown>): void {
-    this.log(stream, 'info', message, meta);
+    this.log(stream, "info", message, meta);
   }
 
   warn(stream: DesktopLogStream, message: string, meta?: Record<string, unknown>): void {
-    this.log(stream, 'warn', message, meta);
+    this.log(stream, "warn", message, meta);
   }
 
   error(stream: DesktopLogStream, message: string, meta?: Record<string, unknown>): void {
-    this.log(stream, 'error', message, meta);
+    this.log(stream, "error", message, meta);
   }
 
   readTail(stream: DesktopLogStream, maxChars = 16_000): string {
     const file = this.filePath(stream);
-    if (!existsSync(file)) return '';
-    const text = readFileSync(file, 'utf8');
+    if (!existsSync(file)) return "";
+    const text = readFileSync(file, "utf8");
     return text.length > maxChars ? text.slice(text.length - maxChars) : text;
   }
 
@@ -164,16 +168,16 @@ export class DesktopLogger {
     previousExitUnclean: boolean;
     previousVersion?: string;
   } {
-    const sessionFile = path.join(this.logDir, 'session-state.json');
+    const sessionFile = path.join(this.logDir, "session-state.json");
     let previousExitUnclean = false;
     let previousVersion: string | undefined;
     if (existsSync(sessionFile)) {
       try {
-        const prev = JSON.parse(readFileSync(sessionFile, 'utf8'));
+        const prev = JSON.parse(readFileSync(sessionFile, "utf8"));
         if (prev?.active === true) {
           previousExitUnclean = true;
-          previousVersion = typeof prev.version === 'string' ? prev.version : undefined;
-          this.writeCrashMarker('unclean-previous-exit', {
+          previousVersion = typeof prev.version === "string" ? prev.version : undefined;
+          this.writeCrashMarker("unclean-previous-exit", {
             previousSessionStartedAt: prev.startedAt,
             previousVersion: prev.version,
           });
@@ -196,17 +200,17 @@ export class DesktopLogger {
         null,
         2,
       ),
-      'utf8',
+      "utf8",
     );
     return { previousExitUnclean, ...(previousVersion ? { previousVersion } : {}) };
   }
 
-  markSessionEnded(reason = 'normal-exit'): void {
-    const sessionFile = path.join(this.logDir, 'session-state.json');
+  markSessionEnded(reason = "normal-exit"): void {
+    const sessionFile = path.join(this.logDir, "session-state.json");
     let prev: Record<string, unknown> = {};
     if (existsSync(sessionFile)) {
       try {
-        prev = JSON.parse(readFileSync(sessionFile, 'utf8'));
+        prev = JSON.parse(readFileSync(sessionFile, "utf8"));
       } catch {
         prev = {};
       }
@@ -223,12 +227,12 @@ export class DesktopLogger {
         null,
         2,
       ),
-      'utf8',
+      "utf8",
     );
   }
 
   writeCrashMarker(reason: string, details?: unknown): void {
-    const markerFile = path.join(this.logDir, 'crash-marker.json');
+    const markerFile = path.join(this.logDir, "crash-marker.json");
     const serialized =
       details instanceof Error
         ? { name: details.name, message: details.message, stack: details.stack }
@@ -247,7 +251,7 @@ export class DesktopLogger {
         ),
         this.extraPaths,
       ),
-      'utf8',
+      "utf8",
     );
   }
 }
@@ -259,10 +263,10 @@ export async function createDesktopDiagnosticZip(options: {
   outPath: string;
 }): Promise<{ path: string; entryCount: number }> {
   const diagnosticsModule = await import(
-    pathToFileURL(path.join(options.appRoot, 'scripts', 'diagnostics.mjs')).href
+    pathToFileURL(path.join(options.appRoot, "scripts", "diagnostics.mjs")).href
   );
   const zipModule = await import(
-    pathToFileURL(path.join(options.appRoot, 'scripts', 'zip.mjs')).href
+    pathToFileURL(path.join(options.appRoot, "scripts", "zip.mjs")).href
   );
   const bundle = await diagnosticsModule.collectDiagnostics({
     appRoot: options.appRoot,

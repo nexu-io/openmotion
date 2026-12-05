@@ -28,26 +28,24 @@ type HostContext = Parameters<typeof mcpClient.apply>[0] & {
 export const inject = ["webServer", "tools"];
 export async function apply(ctx: HostContext, config: Config) {
   if (!config?.root || !config.dataDirectory)
-    throw new Error(
-      "Configure the OpenMotion root and dataDirectory before enabling this plugin.",
-    );
+    throw new Error("Configure the OpenMotion root and dataDirectory before enabling this plugin.");
   const root = path.resolve(config.root),
     data = path.resolve(config.dataDirectory);
   const executable = config.node || process.execPath;
   const env = {
     ...process.env,
     MOTION_DATA_DIR: data,
-    ...(config.templateSource
-      ? { MOTION_TEMPLATE_SOURCE: config.templateSource }
-      : {}),
+    ...(config.templateSource ? { MOTION_TEMPLATE_SOURCE: config.templateSource } : {}),
   };
-  const { stdout } = await execute(
-    executable,
-    ["--experimental-strip-types", "preview.ts"],
-    { cwd: root, env, timeout: 120_000 },
-  );
+  const { stdout } = await execute(executable, ["--experimental-strip-types", "preview.ts"], {
+    cwd: root,
+    env,
+    timeout: 120_000,
+  });
   const origin = studioOrigin(JSON.parse(stdout).previewUrl);
-  const { resolveDesignSystemFile } = await import(pathToFileURL(path.join(root, "packages/design-system/index.js")).href);
+  const { resolveDesignSystemFile } = await import(
+    pathToFileURL(path.join(root, "packages/design-system/index.js")).href
+  );
   // Use DSH's maintained MCP adapter, including disposal and credential scrubbing.
   await mcpClient.apply(ctx, {
     serverName: "openmotion",
@@ -57,9 +55,7 @@ export async function apply(ctx: HostContext, config: Config) {
     cwd: root,
     env: {
       MOTION_DATA_DIR: data,
-      ...(config.templateSource
-        ? { MOTION_TEMPLATE_SOURCE: config.templateSource }
-        : {}),
+      ...(config.templateSource ? { MOTION_TEMPLATE_SOURCE: config.templateSource } : {}),
     },
     failOnStartupError: true,
     toolCallTimeoutMs: 180_000,
@@ -68,15 +64,30 @@ export async function apply(ctx: HostContext, config: Config) {
   ctx.inject(["skills", "actionCards"], (inner) => registerOpenMotionTemplateCards(inner));
   ctx.effect(() =>
     ctx.webServer.register({
-      kind: "prefix", path: "/openmotion-dsh/design-system",
+      kind: "prefix",
+      path: "/openmotion-dsh/design-system",
       handler: async (req, res) => {
-        const pathname = new URL(req.url || "/", "http://localhost").pathname.slice("/openmotion-dsh".length);
-        if (req.method !== "GET" || !resolveDesignSystemFile(pathname)) { res.writeHead(404); res.end(); return; }
+        const pathname = new URL(req.url || "/", "http://localhost").pathname.slice(
+          "/openmotion-dsh".length,
+        );
+        if (req.method !== "GET" || !resolveDesignSystemFile(pathname)) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
         try {
-          const response = await fetch(origin + pathname, { signal: AbortSignal.timeout(5000), redirect: "error" });
-          res.writeHead(response.status, { "Content-Type": response.headers.get("content-type") || "application/octet-stream" });
+          const response = await fetch(origin + pathname, {
+            signal: AbortSignal.timeout(5000),
+            redirect: "error",
+          });
+          res.writeHead(response.status, {
+            "Content-Type": response.headers.get("content-type") || "application/octet-stream",
+          });
           res.end(Buffer.from(await response.arrayBuffer()));
-        } catch { res.writeHead(503); res.end(); }
+        } catch {
+          res.writeHead(503);
+          res.end();
+        }
       },
     }),
   );
@@ -98,8 +109,15 @@ export async function apply(ctx: HostContext, config: Config) {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
         });
-        res.end(JSON.stringify({ studioUrl: origin, applicationRoot: root, dataDirectory: data,
-          nativeCardsAvailable: Boolean(ctx.get("actionCards") && ctx.get("skills")), tools }));
+        res.end(
+          JSON.stringify({
+            studioUrl: origin,
+            applicationRoot: root,
+            dataDirectory: data,
+            nativeCardsAvailable: Boolean(ctx.get("actionCards") && ctx.get("skills")),
+            tools,
+          }),
+        );
       },
     }),
   );
@@ -109,9 +127,7 @@ export async function apply(ctx: HostContext, config: Config) {
       path: "/openmotion-dsh/style.css",
       handler: async (_req, res) => {
         res.writeHead(200, { "Content-Type": "text/css" });
-        res.end(
-          await readFile(new URL("./style.css", import.meta.url), "utf8"),
-        );
+        res.end(await readFile(new URL("./style.css", import.meta.url), "utf8"));
       },
     }),
   );
@@ -146,8 +162,7 @@ export async function apply(ctx: HostContext, config: Config) {
           res.writeHead(503, { "Content-Type": "application/json" });
           res.end(
             JSON.stringify({
-              error:
-                "OpenMotion Studio is unavailable. Restart the integration.",
+              error: "OpenMotion Studio is unavailable. Restart the integration.",
             }),
           );
         }

@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Button } from 'open-design-ui/button';
-import { RemixIcon } from '../icons/RemixIcons';
-import { useI18n } from '../i18n/I18n';
-import { isDesktopApp, startDesktopBrowserLogin } from '../utils/platformHost';
-import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
-import { buildLoginUrl } from './AccountSettings';
-import * as tracking from './pageTracking';
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "open-design-ui/button";
+import { RemixIcon } from "../icons/RemixIcons";
+import { useI18n } from "../i18n/I18n";
+import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
+import { WORKSPACE_LOCATION_CHANGED } from "../utils/workspaceHistory";
+import { buildLoginUrl } from "./AccountSettings";
+import * as tracking from "./pageTracking";
 import {
   AUTH_PENDING_DRAFT_CHANGED_EVENT,
   AUTH_RECOVERY_EVENT,
@@ -19,9 +19,9 @@ import {
   saveAuthPendingDraft,
   type AuthPendingDraft,
   type AuthRecoveryDetail,
-} from './authRecoveryStore';
+} from "./authRecoveryStore";
 
-export * from './authRecoveryStore';
+export * from "./authRecoveryStore";
 
 export interface AuthRecoveryNoticeProps {
   readonly signedIn?: boolean;
@@ -64,7 +64,7 @@ export function AuthRecoveryNotice({
 
   useEffect(() => {
     if (consumeAuthCancelledFromUrl()) {
-      tracking.reportSettingsClick('account', 'cancel_sign_in');
+      tracking.reportSettingsClick("account", "cancel_sign_in");
       setRecovery(null);
       setPendingDraft(readAuthPendingDraft());
     }
@@ -94,16 +94,16 @@ export function AuthRecoveryNotice({
       setPendingDraft(draft);
     };
     window.addEventListener(AUTH_RECOVERY_EVENT, onRecovery);
-    window.addEventListener('motion:account-changed', onAccountChanged);
+    window.addEventListener("motion:account-changed", onAccountChanged);
     window.addEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
     window.addEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
-    window.addEventListener('popstate', onLocationChanged);
+    window.addEventListener("popstate", onLocationChanged);
     return () => {
       window.removeEventListener(AUTH_RECOVERY_EVENT, onRecovery);
-      window.removeEventListener('motion:account-changed', onAccountChanged);
+      window.removeEventListener("motion:account-changed", onAccountChanged);
       window.removeEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
       window.removeEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
-      window.removeEventListener('popstate', onLocationChanged);
+      window.removeEventListener("popstate", onLocationChanged);
     };
   }, []);
 
@@ -111,14 +111,14 @@ export function AuthRecoveryNotice({
     const targetReturnTo = recovery?.returnTo ?? pendingDraft?.returnTo ?? currentReturnToPath();
     if (!readAuthPendingDraft() && hasPreservedUnsavedDraft(recovery, pendingDraft)) {
       saveAuthPendingDraft({
-        action: pendingDraft?.action ?? 'save_edit',
+        action: pendingDraft?.action ?? "save_edit",
         returnTo: targetReturnTo,
         templateId: pendingDraft?.templateId,
         instruction: pendingDraft?.instruction,
         projectId: pendingDraft?.projectId,
       });
     }
-    const hookId = isRecoverySessionExpired(recovery) ? 'session_expired_401' : 'header_signin';
+    const hookId = isRecoverySessionExpired(recovery) ? "session_expired_401" : "header_signin";
     const url = buildLoginUrl(targetReturnTo, { hookId });
     if (onLoginNavigate) {
       onLoginNavigate(url);
@@ -160,42 +160,51 @@ export function AuthRecoveryNotice({
   }, []);
 
   if (recovery) {
-    const isUnavailable = recovery.kind === 'auth_unavailable';
+    const isUnavailable = recovery.kind === "auth_unavailable";
     const isSessionExpired = isRecoverySessionExpired(recovery);
     const hasDraft = hasPreservedUnsavedDraft(recovery, pendingDraft);
     const noticeMessage = isUnavailable
-      ? t('Temporarily unable to verify your login status. Your session and drafts are preserved — please retry shortly.')
+      ? t(
+          "Temporarily unable to verify your login status. Your session and drafts are preserved — please retry shortly.",
+        )
       : isSessionExpired
         ? hasDraft
-          ? t('Your session has expired. Your unsaved draft is preserved — sign in again to continue.')
-          : t('Your session has expired. Sign in again to continue.')
+          ? t(
+              "Your session has expired. Your unsaved draft is preserved — sign in again to continue.",
+            )
+          : t("Your session has expired. Sign in again to continue.")
         : hasDraft
-          ? t('Sign in with OpenDesign to continue. Your unsaved input is preserved.')
-          : t('Sign in with OpenDesign to continue.');
-    const signInLabel = isSessionExpired ? t('Sign in again') : t('Sign in with OpenDesign');
+          ? t("Sign in with OpenDesign to continue. Your unsaved input is preserved.")
+          : t("Sign in with OpenDesign to continue.");
+    const signInLabel = isSessionExpired ? t("Sign in again") : t("Sign in with OpenDesign");
     return (
       <div
         className="om-auth-recovery-banner"
         role="alert"
         data-kind={recovery.kind}
-        data-auth-state={isUnavailable ? 'unavailable' : isSessionExpired ? 'expired' : 'guest'}
+        data-auth-state={isUnavailable ? "unavailable" : isSessionExpired ? "expired" : "guest"}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <RemixIcon name={isUnavailable ? 'wifi-off-line' : 'lock-line'} size={16} />
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+          <RemixIcon name={isUnavailable ? "wifi-off-line" : "lock-line"} size={16} />
           <span>{noticeMessage}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
           {isUnavailable ? (
             <Button variant="ghost" className="om-button h-auto" data-primary onClick={handleRetry}>
-              {t('Retry')}
+              {t("Retry")}
             </Button>
           ) : (
-            <Button variant="ghost" className="om-button h-auto" data-primary onClick={handleSignIn}>
+            <Button
+              variant="ghost"
+              className="om-button h-auto"
+              data-primary
+              onClick={handleSignIn}
+            >
               {signInLabel}
             </Button>
           )}
           <Button variant="ghost" className="om-button h-auto" onClick={handleDismiss}>
-            {t('Cancel')}
+            {t("Cancel")}
           </Button>
         </div>
       </div>
@@ -204,28 +213,41 @@ export function AuthRecoveryNotice({
 
   const canManuallyResume = Boolean(
     pendingDraft &&
-      (pendingDraft.templateId ||
-        pendingDraft.instruction ||
-        pendingDraft.action === 'create_project' ||
-        pendingDraft.action === 'open_editor'),
+    (pendingDraft.templateId ||
+      pendingDraft.instruction ||
+      pendingDraft.action === "create_project" ||
+      pendingDraft.action === "open_editor"),
   );
-  if (signedIn && pendingDraft && !pendingDraft.autoResume && onResumePendingDraft && canManuallyResume) {
+  if (
+    signedIn &&
+    pendingDraft &&
+    !pendingDraft.autoResume &&
+    onResumePendingDraft &&
+    canManuallyResume
+  ) {
     return (
-      <div
-        className="om-auth-recovery-banner"
-        role="status"
-        data-kind="pending_draft"
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+      <div className="om-auth-recovery-banner" role="status" data-kind="pending_draft">
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
           <RemixIcon name="history-line" size={16} />
-          <span>{t('Your saved input is ready to resume after signing in.')}</span>
+          <span>{t("Your saved input is ready to resume after signing in.")}</span>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
-          <Button variant="ghost" className="om-button h-auto" data-primary disabled={resuming} onClick={() => void handleResumeDraft()}>
-            {t(resuming ? 'Resuming…' : 'Continue')}
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+          <Button
+            variant="ghost"
+            className="om-button h-auto"
+            data-primary
+            disabled={resuming}
+            onClick={() => void handleResumeDraft()}
+          >
+            {t(resuming ? "Resuming…" : "Continue")}
           </Button>
-          <Button variant="ghost" className="om-button h-auto" disabled={resuming} onClick={handleDiscardDraft}>
-            {t('Dismiss')}
+          <Button
+            variant="ghost"
+            className="om-button h-auto"
+            disabled={resuming}
+            onClick={handleDiscardDraft}
+          >
+            {t("Dismiss")}
           </Button>
         </div>
       </div>

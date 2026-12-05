@@ -1,5 +1,11 @@
 /* Shared by the pre-JavaScript shell and React loading boundaries. */
-html, body, #root { margin: 0; width: 100%; height: 100%; }
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
 .motion-loading {
   display: grid;
   place-items: center;
@@ -20,21 +26,33 @@ html, body, #root { margin: 0; width: 100%; height: 100%; }
   width: var(--motion-space-40);
   height: var(--motion-space-40);
   background: var(--motion-accent);
-  -webkit-mask: url('./brand/loading-mark.svg') center / contain no-repeat;
-  mask: url('./brand/loading-mark.svg') center / contain no-repeat;
+  -webkit-mask: url("./brand/loading-mark.svg") center / contain no-repeat;
+  mask: url("./brand/loading-mark.svg") center / contain no-repeat;
 }
 .motion-loading .motion-loading-mark {
-  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard) infinite alternate;
+  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard)
+    infinite alternate;
 }
-.motion-loading[data-overlay] { position: absolute; inset: 0; background: transparent; }
+.motion-loading[data-overlay] {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
 .motion-loading-label {
   color: var(--motion-muted);
   font: var(--motion-text-sm)/var(--motion-leading-body) var(--motion-font-sans);
   text-align: center;
 }
 /* The first paint has the same narrow inset as the ready workspace. */
-#root > .motion-loading { width: calc(100% - var(--motion-space-8)); height: calc(100% - var(--motion-space-8)); margin: var(--motion-space-4); border-radius: var(--motion-radius-step-10); }
-body:has(#root > .motion-loading) { background: var(--motion-shell); }
+#root > .motion-loading {
+  width: calc(100% - var(--motion-space-8));
+  height: calc(100% - var(--motion-space-8));
+  margin: var(--motion-space-4);
+  border-radius: var(--motion-radius-step-10);
+}
+body:has(#root > .motion-loading) {
+  background: var(--motion-shell);
+}
 
 /* Frameless preview-stage first-frame indicator: gentle breathing brand mark, no card or text. */
 .motion-preview-loading {
@@ -46,23 +64,33 @@ body:has(#root > .motion-loading) { background: var(--motion-shell); }
   pointer-events: none;
   user-select: none;
   opacity: 0;
-  animation: motion-preview-loading-enter var(--motion-duration-fast) var(--motion-ease-out) 60ms forwards;
+  animation: motion-preview-loading-enter var(--motion-duration-fast) var(--motion-ease-out) 60ms
+    forwards;
 }
 .motion-preview-loading-mark {
   display: block;
   width: var(--motion-space-40);
   height: var(--motion-space-40);
   background: var(--motion-accent);
-  -webkit-mask: url('./brand/loading-mark.svg') center / contain no-repeat;
-  mask: url('./brand/loading-mark.svg') center / contain no-repeat;
-  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard) infinite alternate;
+  -webkit-mask: url("./brand/loading-mark.svg") center / contain no-repeat;
+  mask: url("./brand/loading-mark.svg") center / contain no-repeat;
+  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard)
+    infinite alternate;
 }
 @keyframes motion-preview-loading-enter {
-  to { opacity: 1; }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes motion-preview-mark-breathe {
-  from { opacity: 0.92; transform: scale(1); }
-  to { opacity: 0.42; transform: scale(0.92); }
+  from {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .motion-loading .motion-loading-mark {

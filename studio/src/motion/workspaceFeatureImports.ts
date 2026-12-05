@@ -1,15 +1,20 @@
-import { warmModule } from '../utils/chunkLoadRecovery';
-import { preloadableComponent } from '../utils/preloadableComponent';
+import { warmModule } from "../utils/chunkLoadRecovery";
+import { preloadableComponent } from "../utils/preloadableComponent";
 
-export const { Component: WorkspaceSearchResults, load: loadWorkspaceSearchResults } = preloadableComponent(
-  () => import('./WorkspaceSearchResults'),
+export const { Component: WorkspaceSearchResults, load: loadWorkspaceSearchResults } =
+  preloadableComponent(() => import("./WorkspaceSearchResults"));
+export const { Component: ImageMegaMenu, load: loadCreativeMediaMenu } = preloadableComponent(() =>
+  import("./ImageMegaMenu").then((module) => ({ default: module.ImageMegaMenu })),
 );
-export const { Component: ImageMegaMenu, load: loadCreativeMediaMenu } = preloadableComponent(
-  () => import('./ImageMegaMenu').then(module => ({ default: module.ImageMegaMenu })),
+const videoMenu = preloadableComponent(() =>
+  import("./VideoMegaMenu").then((module) => ({ default: module.VideoMegaMenu })),
 );
-const videoMenu = preloadableComponent(() => import('./VideoMegaMenu').then(module => ({ default: module.VideoMegaMenu })));
-const audioMenu = preloadableComponent(() => import('./AudioNavMenu').then(module => ({ default: module.AudioNavMenu })));
-const workflowMenu = preloadableComponent(() => import('./ScenarioMegaMenu').then(module => ({ default: module.ScenarioMegaMenu })));
+const audioMenu = preloadableComponent(() =>
+  import("./AudioNavMenu").then((module) => ({ default: module.AudioNavMenu })),
+);
+const workflowMenu = preloadableComponent(() =>
+  import("./ScenarioMegaMenu").then((module) => ({ default: module.ScenarioMegaMenu })),
+);
 
 export const VideoMegaMenu = videoMenu.Component;
 export const AudioNavMenu = audioMenu.Component;
@@ -22,6 +27,7 @@ export const workspaceMenuImports = {
 };
 
 export function preloadOnIntent(load: () => Promise<unknown>) {
-  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
+    return;
   void warmModule(load);
 }

@@ -1,5 +1,5 @@
-import type { GalleryTemplate } from '../../../shared/catalog';
-import { collectionNames, templateCategoryLabel } from '../../../shared/catalog';
+import type { GalleryTemplate } from "../../../shared/catalog";
+import { collectionNames, templateCategoryLabel } from "../../../shared/catalog";
 import {
   parseSearchQuery,
   prepareSearchDocument,
@@ -7,19 +7,20 @@ import {
   scoreSearchDocument,
   type ParsedSearchQuery,
   type PreparedSearchDocument,
-} from '../../../shared/fuzzy-search';
-import type { Translate } from '../i18n/messages';
-import { motionSkills, type MotionSkill } from './skillCatalog';
-import { facetValues, templateFacets } from './templateDiscovery';
+} from "../../../shared/fuzzy-search";
+import type { Translate } from "../i18n/messages";
+import { motionSkills, type MotionSkill } from "./skillCatalog";
+import { facetValues, templateFacets } from "./templateDiscovery";
 
-export const normalizedTemplateQuery = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+export const normalizedTemplateQuery = (value: string) =>
+  value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 
 const taskPurposes = new Map([
-  ['产品演示', 'Product demos & explainers'],
-  ['功能演示', 'Product demos & explainers'],
-  ['product demo', 'Product demos & explainers'],
-  ['产品宣传', 'Product launch films'],
-  ['product promo', 'Product launch films'],
+  ["产品演示", "Product demos & explainers"],
+  ["功能演示", "Product demos & explainers"],
+  ["product demo", "Product demos & explainers"],
+  ["产品宣传", "Product launch films"],
+  ["product promo", "Product launch films"],
 ]);
 
 export type IndexedTemplateSearchEntry = {
@@ -30,10 +31,10 @@ export type IndexedTemplateSearchEntry = {
 
 function buildTemplateSearchDoc(item: GalleryTemplate, t: Translate) {
   const facetAliases = templateFacets.flatMap(([key]) =>
-    facetValues(item, key).flatMap(value => (value ? [value, t(value)] : [])),
+    facetValues(item, key).flatMap((value) => (value ? [value, t(value)] : [])),
   );
-  const categoryLabel = item.collection ? templateCategoryLabel(item) : '';
-  const collectionLabel = item.collection ? collectionNames[item.collection] : '';
+  const categoryLabel = item.collection ? templateCategoryLabel(item) : "";
+  const collectionLabel = item.collection ? collectionNames[item.collection] : "";
   return prepareSearchDocument({
     id: item.id,
     title: item.title,
@@ -55,10 +56,10 @@ export function prepareTemplateSearchIndex(
   items: readonly GalleryTemplate[],
   t: Translate,
 ): IndexedTemplateSearchEntry[] {
-  return items.map(item => ({
+  return items.map((item) => ({
     item,
     doc: buildTemplateSearchDoc(item, t),
-    uses: facetValues(item, 'uses'),
+    uses: facetValues(item, "uses"),
   }));
 }
 
@@ -68,7 +69,7 @@ function scoreIndexedTemplate(
   purpose: string | undefined,
 ): number {
   const score = scoreSearchDocument(entry.doc, parsed);
-  if (purpose && (entry.item.id === 'product-promo' || entry.uses.includes(purpose))) {
+  if (purpose && (entry.item.id === "product-promo" || entry.uses.includes(purpose))) {
     return Math.max(score, 6) + 2;
   }
   return score;
@@ -101,7 +102,7 @@ export function scoreTemplateSearch(item: GalleryTemplate, query: string, t: Tra
   const entry: IndexedTemplateSearchEntry = {
     item,
     doc: buildTemplateSearchDoc(item, t),
-    uses: facetValues(item, 'uses'),
+    uses: facetValues(item, "uses"),
   };
   return scoreIndexedTemplate(entry, parsed, purpose);
 }
@@ -115,7 +116,7 @@ export function matchesTemplateSearch(item: GalleryTemplate, query: string, t: T
 export function matchingSkillsForQuery(query: string, t: Translate, limit = 3): MotionSkill[] {
   const trimmed = query.trim();
   if (!trimmed || limit <= 0) return [];
-  return rankSearchResults(motionSkills, trimmed, skill => ({
+  return rankSearchResults(motionSkills, trimmed, (skill) => ({
     id: skill.id,
     title: t(skill.title),
     subtitle: t(skill.category),
@@ -126,16 +127,20 @@ export function matchingSkillsForQuery(query: string, t: Translate, limit = 3): 
       skill.tagline,
       t(skill.tagline),
       t(skill.output),
-      skill.example ? t(skill.example) : '',
-      skill.repository ?? 'OpenMotion',
+      skill.example ? t(skill.example) : "",
+      skill.repository ?? "OpenMotion",
     ],
   }))
     .slice(0, limit)
-    .map(result => result.item);
+    .map((result) => result.item);
 }
 
 export function validReferenceLink(value: string) {
-  try { return ['http:', 'https:'].includes(new URL(value.trim()).protocol); } catch { return false; }
+  try {
+    return ["http:", "https:"].includes(new URL(value.trim()).protocol);
+  } catch {
+    return false;
+  }
 }
 
-export { templateSearchBrief } from '../../../shared/template-search-brief.ts';
+export { templateSearchBrief } from "../../../shared/template-search-brief.ts";

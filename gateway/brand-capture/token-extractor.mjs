@@ -8,7 +8,6 @@ import { browserHelpers } from "./browser-helpers.mjs";
  * tsx/esbuild __name injection (see esbuild issue #1031).
  */
 
-
 // The entire extraction runs as a single string-based evaluate
 // to avoid tsx __name injection into the browser context.
 export const designTokenScript = `(() => {

@@ -15,7 +15,10 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   width: min(calc(100vw - 2 * var(--motion-space-16)), 720px);
-  max-height: min(calc(100dvh - var(--om-desktop-safe-top, 0px) - 2 * var(--motion-space-24)), 820px);
+  max-height: min(
+    calc(100dvh - var(--om-desktop-safe-top, 0px) - 2 * var(--motion-space-24)),
+    820px
+  );
   overflow: hidden;
   border: 1px solid var(--motion-border-subtle);
   border-radius: var(--motion-radius-xl);
@@ -134,7 +137,10 @@
   object-fit: contain;
 }
 
-[data-motion-studio]:not([data-theme="paper"]) .om-game-launch-client-ico :is([data-provider="cursor-agent"], [data-provider="openai"]) img {
+[data-motion-studio]:not([data-theme="paper"])
+  .om-game-launch-client-ico
+  :is([data-provider="cursor-agent"], [data-provider="openai"])
+  img {
   filter: brightness(0) invert(1);
 }
 
@@ -292,7 +298,7 @@
 
 .om-game-launch-setup summary > svg {
   flex: none;
-  transition: transform .2s ease;
+  transition: transform 0.2s ease;
 }
 
 .om-game-launch-setup[open] > summary > svg {

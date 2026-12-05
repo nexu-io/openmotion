@@ -11,11 +11,11 @@ export function useDashboardList<T>(url: string, field: string, failure: string)
     setLoading(true);
     setError("");
     void fetch(url)
-      .then(async response => {
+      .then(async (response) => {
         if (!response.ok) throw new Error(failure);
         return response.json();
       })
-      .then(result => {
+      .then((result) => {
         if (request === generation.current) setItems(result[field] || []);
       })
       .catch(() => {
@@ -27,7 +27,9 @@ export function useDashboardList<T>(url: string, field: string, failure: string)
   }, [url, field, failure]);
   useEffect(() => {
     reload();
-    return () => { generation.current += 1; };
+    return () => {
+      generation.current += 1;
+    };
   }, [reload]);
   return { items, loading, error, reload };
 }

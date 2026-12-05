@@ -1,16 +1,16 @@
-import type { WebLoginStage } from '../../tracking/tool-fields.ts';
+import type { WebLoginStage } from "../../tracking/tool-fields.ts";
 import {
   createRemoteJWKSet,
   decodeProtectedHeader,
   jwtVerify,
   type JWTPayload,
   type JWTVerifyGetKey,
-} from 'jose';
-import { isUuid } from '../../shared/project-validation.ts';
-import type { AuthContext, PatScope } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { AppConfig } from '../infra/config.ts';
-import type { AmrIdentityClient } from './amr-identity.ts';
+} from "jose";
+import { isUuid } from "../../shared/project-validation.ts";
+import type { AuthContext, PatScope } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { AppConfig } from "../infra/config.ts";
+import type { AmrIdentityClient } from "./amr-identity.ts";
 import {
   assertSafeReturnTo,
   intersectScopesWithRole,
@@ -23,31 +23,31 @@ import {
   type AuthKeyValueCache,
   type AuthStore,
   type MembershipResolution,
-} from './store.ts';
+} from "./store.ts";
 
 export const ASYMMETRIC_OIDC_ALGS = [
-  'RS256',
-  'RS384',
-  'RS512',
-  'PS256',
-  'PS384',
-  'PS512',
-  'ES256',
-  'ES384',
-  'ES512',
-  'EdDSA',
+  "RS256",
+  "RS384",
+  "RS512",
+  "PS256",
+  "PS384",
+  "PS512",
+  "ES256",
+  "ES384",
+  "ES512",
+  "EdDSA",
 ] as const;
 
-export const SYMMETRIC_OIDC_ALGS = ['HS256'] as const;
+export const SYMMETRIC_OIDC_ALGS = ["HS256"] as const;
 
 export const OIDC_CANCELLED_ERRORS: ReadonlySet<string> = new Set([
-  'access_denied',
-  'login_required',
-  'consent_required',
-  'interaction_required',
-  'account_selection_required',
-  'cancelled',
-  'canceled',
+  "access_denied",
+  "login_required",
+  "consent_required",
+  "interaction_required",
+  "account_selection_required",
+  "cancelled",
+  "canceled",
 ]);
 
 export interface OidcDiscoveryDocument {
@@ -78,13 +78,13 @@ export interface OidcClientConfig {
 
 export function oidcConfigFromAppConfig(config: AppConfig): OidcClientConfig {
   if (!config.OIDC_ISSUER || !config.OIDC_CLIENT_ID) {
-    throw new CloudError('SERVICE_UNAVAILABLE', 'OIDC_ISSUER and OIDC_CLIENT_ID are required', {
+    throw new CloudError("SERVICE_UNAVAILABLE", "OIDC_ISSUER and OIDC_CLIENT_ID are required", {
       status: 500,
     });
   }
-  const baseOrigin = config.APP_PUBLIC_ORIGIN.replace(/\/$/, '');
+  const baseOrigin = config.APP_PUBLIC_ORIGIN.replace(/\/$/, "");
   return {
-    issuer: config.OIDC_ISSUER.replace(/\/$/, ''),
+    issuer: config.OIDC_ISSUER.replace(/\/$/, ""),
     clientId: config.OIDC_CLIENT_ID,
     clientSecret: config.OIDC_CLIENT_SECRET,
     callbackUrl: config.OIDC_CALLBACK_URL ?? `${baseOrigin}/auth/callback`,
@@ -124,7 +124,7 @@ export function oidcTxCacheKey(state: string): string {
 
 function readStringClaim(payload: JWTPayload, claimName: string): string | null {
   const value = payload[claimName];
-  if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+  if (typeof value === "string" && value.trim().length > 0) return value.trim();
   return null;
 }
 
@@ -151,11 +151,12 @@ export class OidcService {
     if (this.cachedDiscovery && Date.now() < this.cachedDiscovery.expiresAt) {
       return this.cachedDiscovery.doc;
     }
-    const url = `${this.cfg.issuer.replace(/\/$/, '')}/.well-known/openid-configuration`;
+    const url = `${this.cfg.issuer.replace(/\/$/, "")}/.well-known/openid-configuration`;
     // Discovery is a read-only GET. Keep both attempts inside the existing timeout
     // and never replay the single-use authorization code exchange.
     const signal = AbortSignal.timeout(10_000);
-    const readDiscovery = () => this.fetcher(url, { headers: { Accept: 'application/json' }, signal });
+    const readDiscovery = () =>
+      this.fetcher(url, { headers: { Accept: "application/json" }, signal });
     const firstResponse = await readDiscovery().catch((error: unknown) => {
       if (error instanceof TypeError && !signal.aborted) return null;
       throw error;
@@ -167,28 +168,28 @@ export class OidcService {
     }
     if (!response.ok) {
       throw new CloudError(
-        'SERVICE_UNAVAILABLE',
+        "SERVICE_UNAVAILABLE",
         `OIDC discovery failed with HTTP ${response.status}`,
         { status: 502 },
       );
     }
     const doc = (await response.json()) as Partial<OidcDiscoveryDocument>;
     const jwksUri =
-      typeof doc.jwks_uri === 'string' && doc.jwks_uri.trim().length > 0
+      typeof doc.jwks_uri === "string" && doc.jwks_uri.trim().length > 0
         ? doc.jwks_uri.trim()
         : undefined;
     const supportedAlgs = Array.isArray(doc.id_token_signing_alg_values_supported)
-      ? doc.id_token_signing_alg_values_supported.filter((v): v is string => typeof v === 'string')
+      ? doc.id_token_signing_alg_values_supported.filter((v): v is string => typeof v === "string")
       : undefined;
     const supportsHs256 =
-      Boolean(this.cfg.clientSecret) && (!supportedAlgs || supportedAlgs.includes('HS256'));
+      Boolean(this.cfg.clientSecret) && (!supportedAlgs || supportedAlgs.includes("HS256"));
     if (
       !doc.issuer ||
       !doc.authorization_endpoint ||
       !doc.token_endpoint ||
       (!jwksUri && !this.cachedJwks && !supportsHs256)
     ) {
-      throw new CloudError('SERVICE_UNAVAILABLE', 'OIDC discovery document is incomplete', {
+      throw new CloudError("SERVICE_UNAVAILABLE", "OIDC discovery document is incomplete", {
         status: 502,
       });
     }
@@ -220,14 +221,14 @@ export class OidcService {
     const header = decodeProtectedHeader(idToken);
     const alg = header.alg;
 
-    if (alg === 'HS256') {
+    if (alg === "HS256") {
       const supported = doc.id_token_signing_alg_values_supported;
       const hs256Allowed =
         supported && supported.length > 0
-          ? supported.includes('HS256')
+          ? supported.includes("HS256")
           : !doc.jwks_uri && !this.cachedJwks;
       if (!this.cfg.clientSecret || !hs256Allowed) {
-        throw new Error('HS256 id_token is not permitted for this OIDC configuration');
+        throw new Error("HS256 id_token is not permitted for this OIDC configuration");
       }
       const verified = await jwtVerify(idToken, new TextEncoder().encode(this.cfg.clientSecret), {
         issuer: doc.issuer,
@@ -237,10 +238,10 @@ export class OidcService {
       return verified.payload;
     }
 
-    if (typeof alg === 'string' && (ASYMMETRIC_OIDC_ALGS as readonly string[]).includes(alg)) {
+    if (typeof alg === "string" && (ASYMMETRIC_OIDC_ALGS as readonly string[]).includes(alg)) {
       const jwks = await this.getJwks();
       if (!jwks) {
-        throw new Error('No JWKS available to verify asymmetric id_token');
+        throw new Error("No JWKS available to verify asymmetric id_token");
       }
       const verified = await jwtVerify(idToken, jwks, {
         issuer: doc.issuer,
@@ -250,7 +251,7 @@ export class OidcService {
       return verified.payload;
     }
 
-    throw new Error('Unsupported id_token signing algorithm');
+    throw new Error("Unsupported id_token signing algorithm");
   }
 
   async startLogin(
@@ -263,7 +264,7 @@ export class OidcService {
   }> {
     const doc = await this.discover();
     // An optional prefix lets the callback classify the attempt (e.g. silent sign-in) before reading any cookie.
-    const state = `${options.statePrefix ?? ''}${randomBase64Url(24)}`;
+    const state = `${options.statePrefix ?? ""}${randomBase64Url(24)}`;
     const nonce = randomBase64Url(24);
     const txCookieValue = randomBase64Url(24);
     const { codeVerifier, codeChallenge } = generatePkcePair();
@@ -278,18 +279,18 @@ export class OidcService {
     await this.cache.set(oidcTxCacheKey(state), JSON.stringify(txRecord), OIDC_TX_TTL_SEC);
 
     const authUrl = new URL(doc.authorization_endpoint);
-    authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('client_id', this.cfg.clientId);
-    authUrl.searchParams.set('redirect_uri', this.cfg.callbackUrl);
-    authUrl.searchParams.set('scope', this.cfg.scopes);
-    authUrl.searchParams.set('state', state);
-    authUrl.searchParams.set('nonce', nonce);
-    authUrl.searchParams.set('code_challenge', codeChallenge);
-    authUrl.searchParams.set('code_challenge_method', 'S256');
+    authUrl.searchParams.set("response_type", "code");
+    authUrl.searchParams.set("client_id", this.cfg.clientId);
+    authUrl.searchParams.set("redirect_uri", this.cfg.callbackUrl);
+    authUrl.searchParams.set("scope", this.cfg.scopes);
+    authUrl.searchParams.set("state", state);
+    authUrl.searchParams.set("nonce", nonce);
+    authUrl.searchParams.set("code_challenge", codeChallenge);
+    authUrl.searchParams.set("code_challenge_method", "S256");
     // `none` asks the identity provider to answer without any interaction: an existing OpenDesign session
     // signs the user in silently, otherwise it returns `login_required` (see OIDC_CANCELLED_ERRORS).
-    if (options.prompt && ['none', 'login', 'select_account', 'consent'].includes(options.prompt)) {
-      authUrl.searchParams.set('prompt', options.prompt);
+    if (options.prompt && ["none", "login", "select_account", "consent"].includes(options.prompt)) {
+      authUrl.searchParams.set("prompt", options.prompt);
     }
 
     return {
@@ -325,7 +326,7 @@ export class OidcService {
     }
 
     if (!OIDC_CANCELLED_ERRORS.has(input.error)) {
-      throw new CloudError('UNAUTHORIZED', `OIDC authorization failed: ${input.error}`, {
+      throw new CloudError("UNAUTHORIZED", `OIDC authorization failed: ${input.error}`, {
         status: 401,
       });
     }
@@ -333,23 +334,23 @@ export class OidcService {
     if (input.iss) {
       const expectedIssuer = this.cachedDiscovery?.doc.issuer ?? this.cfg.issuer;
       if (input.iss !== expectedIssuer) {
-        throw new CloudError('UNAUTHORIZED', 'OIDC callback issuer mismatch', { status: 401 });
+        throw new CloudError("UNAUTHORIZED", "OIDC callback issuer mismatch", { status: 401 });
       }
     }
 
     if (!rawTx || !input.txCookieValue) {
-      return { returnTo: '/', verified: false };
+      return { returnTo: "/", verified: false };
     }
 
     let tx: OidcTransactionRecord;
     try {
       tx = JSON.parse(rawTx) as OidcTransactionRecord;
     } catch {
-      return { returnTo: '/', verified: false };
+      return { returnTo: "/", verified: false };
     }
 
     if (!timingSafeStringEqual(sha256Hex(input.txCookieValue), tx.txSecretHash)) {
-      return { returnTo: '/', verified: false };
+      return { returnTo: "/", verified: false };
     }
 
     return { returnTo: assertSafeReturnTo(tx.returnTo), verified: true };
@@ -378,13 +379,13 @@ export class OidcService {
       if (input.state) {
         await this.cache.del(oidcTxCacheKey(input.state));
       }
-      throw new CloudError('UNAUTHORIZED', `OIDC authorization failed: ${input.error}`, {
+      throw new CloudError("UNAUTHORIZED", `OIDC authorization failed: ${input.error}`, {
         status: 401,
       });
     }
 
     if (!input.code || !input.state || !input.txCookieValue) {
-      throw new CloudError('UNAUTHORIZED', 'Missing OIDC callback parameters or state cookie', {
+      throw new CloudError("UNAUTHORIZED", "Missing OIDC callback parameters or state cookie", {
         status: 401,
       });
     }
@@ -393,7 +394,7 @@ export class OidcService {
     const rawTx = await this.cache.get(key);
     await this.cache.del(key); // Single-use transaction
     if (!rawTx) {
-      throw new CloudError('UNAUTHORIZED', 'OIDC login session expired or invalid state', {
+      throw new CloudError("UNAUTHORIZED", "OIDC login session expired or invalid state", {
         status: 401,
       });
     }
@@ -402,34 +403,34 @@ export class OidcService {
     try {
       tx = JSON.parse(rawTx) as OidcTransactionRecord;
     } catch {
-      throw new CloudError('UNAUTHORIZED', 'Corrupted OIDC state transaction', { status: 401 });
+      throw new CloudError("UNAUTHORIZED", "Corrupted OIDC state transaction", { status: 401 });
     }
 
     if (!timingSafeStringEqual(sha256Hex(input.txCookieValue), tx.txSecretHash)) {
-      throw new CloudError('UNAUTHORIZED', 'OIDC login state binding mismatch', { status: 401 });
+      throw new CloudError("UNAUTHORIZED", "OIDC login state binding mismatch", { status: 401 });
     }
 
-    input.onVerifiedStage?.('provider_discovery');
+    input.onVerifiedStage?.("provider_discovery");
     const doc = await this.discover();
     if (input.iss && input.iss !== doc.issuer) {
-      throw new CloudError('UNAUTHORIZED', 'OIDC callback issuer mismatch', { status: 401 });
+      throw new CloudError("UNAUTHORIZED", "OIDC callback issuer mismatch", { status: 401 });
     }
     const form = new URLSearchParams();
-    form.set('grant_type', 'authorization_code');
-    form.set('code', input.code);
-    form.set('redirect_uri', this.cfg.callbackUrl);
-    form.set('client_id', this.cfg.clientId);
-    form.set('code_verifier', tx.codeVerifier);
+    form.set("grant_type", "authorization_code");
+    form.set("code", input.code);
+    form.set("redirect_uri", this.cfg.callbackUrl);
+    form.set("client_id", this.cfg.clientId);
+    form.set("code_verifier", tx.codeVerifier);
     if (this.cfg.clientSecret) {
-      form.set('client_secret', this.cfg.clientSecret);
+      form.set("client_secret", this.cfg.clientSecret);
     }
 
-    input.onVerifiedStage?.('token_exchange');
+    input.onVerifiedStage?.("token_exchange");
     const tokenRes = await this.fetcher(doc.token_endpoint, {
-      method: 'POST',
+      method: "POST",
       headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        Accept: 'application/json',
+        "Content-Type": "application/x-www-form-urlencoded",
+        Accept: "application/json",
       },
       body: form.toString(),
       signal: AbortSignal.timeout(15_000),
@@ -437,40 +438,40 @@ export class OidcService {
 
     if (!tokenRes.ok) {
       throw new CloudError(
-        'UNAUTHORIZED',
+        "UNAUTHORIZED",
         `OIDC token exchange failed with HTTP ${tokenRes.status}`,
         { status: 401 },
       );
     }
 
     const tokenJson = (await tokenRes.json()) as { id_token?: string; access_token?: string };
-    if (!tokenJson.id_token || typeof tokenJson.id_token !== 'string') {
-      throw new CloudError('UNAUTHORIZED', 'OIDC token response did not include an id_token', {
+    if (!tokenJson.id_token || typeof tokenJson.id_token !== "string") {
+      throw new CloudError("UNAUTHORIZED", "OIDC token response did not include an id_token", {
         status: 401,
       });
     }
 
-    input.onVerifiedStage?.('identity_verification');
+    input.onVerifiedStage?.("identity_verification");
     let payload: JWTPayload;
     try {
       payload = await this.verifyIdToken(tokenJson.id_token, doc);
     } catch {
-      throw new CloudError('UNAUTHORIZED', 'OIDC id_token verification failed', { status: 401 });
+      throw new CloudError("UNAUTHORIZED", "OIDC id_token verification failed", { status: 401 });
     }
 
-    if (typeof payload.nonce !== 'string' || !timingSafeStringEqual(payload.nonce, tx.nonce)) {
-      throw new CloudError('UNAUTHORIZED', 'OIDC id_token nonce mismatch', { status: 401 });
+    if (typeof payload.nonce !== "string" || !timingSafeStringEqual(payload.nonce, tx.nonce)) {
+      throw new CloudError("UNAUTHORIZED", "OIDC id_token nonce mismatch", { status: 401 });
     }
 
     const sub = readStringClaim(payload, this.cfg.claimSub);
     if (!sub) {
-      throw new CloudError('UNAUTHORIZED', 'OIDC id_token missing subject claim', { status: 401 });
+      throw new CloudError("UNAUTHORIZED", "OIDC id_token missing subject claim", { status: 401 });
     }
-    input.onVerifiedStage?.('workspace_access');
+    input.onVerifiedStage?.("workspace_access");
     const email = readStringClaim(payload, this.cfg.claimEmail);
     const displayName =
       readStringClaim(payload, this.cfg.claimName) ?? email ?? `User ${sub.slice(0, 8)}`;
-    const avatarUrl = readStringClaim(payload, 'picture');
+    const avatarUrl = readStringClaim(payload, "picture");
     const externalWorkspaceId = this.cfg.claimWorkspace
       ? readStringClaim(payload, this.cfg.claimWorkspace)
       : null;
@@ -495,13 +496,20 @@ export class OidcService {
         });
 
     // Single authoritative AMR OIDC id_token claim proving interactive Google One Tap sign-in.
-    const oneTapVerified = payload.auth_method === 'google_one_tap';
+    const oneTapVerified = payload.auth_method === "google_one_tap";
     const motionSessionProof =
-      typeof payload.motion_session_proof === 'string' && payload.motion_session_proof.trim()
+      typeof payload.motion_session_proof === "string" && payload.motion_session_proof.trim()
         ? payload.motion_session_proof.trim()
         : null;
 
-    return { membership, isNewUser: !existedBefore, returnTo: tx.returnTo, oneTapVerified, idToken: tokenJson.id_token, motionSessionProof };
+    return {
+      membership,
+      isNewUser: !existedBefore,
+      returnTo: tx.returnTo,
+      oneTapVerified,
+      idToken: tokenJson.id_token,
+      motionSessionProof,
+    };
   }
 
   /**
@@ -518,11 +526,11 @@ export class OidcService {
       const doc = await this.discover();
       if (!doc.end_session_endpoint) return { ended: false };
       const url = new URL(doc.end_session_endpoint);
-      url.searchParams.set('id_token_hint', idToken);
-      url.searchParams.set('client_id', this.cfg.clientId);
+      url.searchParams.set("id_token_hint", idToken);
+      url.searchParams.set("client_id", this.cfg.clientId);
       const res = await this.fetcher(url.toString(), {
-        method: 'GET',
-        redirect: 'manual',
+        method: "GET",
+        redirect: "manual",
         signal: AbortSignal.timeout(5_000),
       });
       await res.body?.cancel().catch(() => {});
@@ -540,7 +548,7 @@ export class OidcService {
     token: string,
     options: { expectedAudience?: string | string[]; requestedWorkspaceId?: string | null } = {},
   ): Promise<AuthContext | null> {
-    if (!token || token.split('.').length !== 3) return null;
+    if (!token || token.split(".").length !== 3) return null;
 
     const doc = await this.discover();
     const jwks = await this.getJwks();
@@ -570,7 +578,7 @@ export class OidcService {
       : null;
 
     if (options.requestedWorkspaceId && !isUuid(options.requestedWorkspaceId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Invalid workspace ID', { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", "Invalid workspace ID", { status: 400 });
     }
 
     let membership: MembershipResolution | null = null;
@@ -581,8 +589,8 @@ export class OidcService {
         : null;
       if (!membership) {
         throw new CloudError(
-          'WORKSPACE_FORBIDDEN',
-          'You do not have access to the requested workspace.',
+          "WORKSPACE_FORBIDDEN",
+          "You do not have access to the requested workspace.",
           { status: 403 },
         );
       }
@@ -597,7 +605,7 @@ export class OidcService {
     }
 
     // Parse optional explicit scope claim; intersect strictly with member role ceiling.
-    const rawScope = typeof payload.scope === 'string' ? payload.scope : null;
+    const rawScope = typeof payload.scope === "string" ? payload.scope : null;
     let scopes: PatScope[];
     if (rawScope !== null) {
       const parsed = rawScope
@@ -614,10 +622,10 @@ export class OidcService {
       userId: membership.user.id,
       role: membership.role,
       scopes,
-      authMode: 'oidc',
-      authMethod: 'oidc_jwt',
+      authMode: "oidc",
+      authMethod: "oidc_jwt",
       externalWorkspaceId: membership.workspace.externalWorkspaceId,
-      tokenId: typeof payload.jti === 'string' ? payload.jti : undefined,
+      tokenId: typeof payload.jti === "string" ? payload.jti : undefined,
       email: membership.user.email,
       displayName: membership.user.displayName,
     };

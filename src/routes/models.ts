@@ -1,24 +1,30 @@
-import { readFile } from 'node:fs/promises';
-import { Hono } from 'hono';
-import { hasMinRole, hasScope, type AuthContext } from '../contracts/auth.ts';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { AuthEnv } from '../auth/middleware.ts';
-import { assertScope, getAuthContext } from '../auth/middleware.ts';
-import type { AuthStore } from '../auth/store.ts';
-import type { WorkspaceDefaultModels } from '../db/schema/auth.ts';
+import { readFile } from "node:fs/promises";
+import { Hono } from "hono";
+import { hasMinRole, hasScope, type AuthContext } from "../contracts/auth.ts";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import type { AuthEnv } from "../auth/middleware.ts";
+import { assertScope, getAuthContext } from "../auth/middleware.ts";
+import type { AuthStore } from "../auth/store.ts";
+import type { WorkspaceDefaultModels } from "../db/schema/auth.ts";
 import {
   GatewayError,
   buildGatewayStatus,
   gatewayCallContextFromAuth,
   type PlatformModelGateway,
-} from '../services/model-gateway.ts';
-import { buildOpenDesignPreviewModels } from '../../shared/opendesign-preview-catalog.ts';
+} from "../services/model-gateway.ts";
+import { buildOpenDesignPreviewModels } from "../../shared/opendesign-preview-catalog.ts";
 
 const VALID_DEFAULT_MODEL_REGEX = /^(?:opendesign:)?[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 
 export interface MediaJobPort {
-  submitGeneration(auth: AuthContext, input: Record<string, unknown>): Promise<Record<string, unknown>>;
-  listJobs(auth: AuthContext, query: { projectId?: string; limit?: number; offset?: number }): Promise<Record<string, unknown>>;
+  submitGeneration(
+    auth: AuthContext,
+    input: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
+  listJobs(
+    auth: AuthContext,
+    query: { projectId?: string; limit?: number; offset?: number },
+  ): Promise<Record<string, unknown>>;
   getJob(auth: AuthContext, jobId: string): Promise<Record<string, unknown>>;
   cancelJob(auth: AuthContext, jobId: string): Promise<Record<string, unknown>>;
   resumeJob(auth: AuthContext, jobId: string, requestId: string): Promise<Record<string, unknown>>;
@@ -31,12 +37,25 @@ export interface ModelRoutesDeps {
   consoleUrl?: string;
 }
 
-function handleRouteError(c: { json: (body: unknown, status?: 400 | 401 | 402 | 403 | 404 | 409 | 429 | 500 | 501 | 502 | 503) => Response }, error: unknown): Response {
+function handleRouteError(
+  c: {
+    json: (
+      body: unknown,
+      status?: 400 | 401 | 402 | 403 | 404 | 409 | 429 | 500 | 501 | 502 | 503,
+    ) => Response;
+  },
+  error: unknown,
+): Response {
   if (isCloudError(error)) {
-    return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 404 | 409 | 429 | 500 | 501 | 502 | 503);
+    return c.json(
+      error.toJSON(),
+      error.status as 400 | 401 | 403 | 404 | 409 | 429 | 500 | 501 | 502 | 503,
+    );
   }
   if (error instanceof GatewayError) {
-    const status = (error.status && error.status >= 400 && error.status <= 503 ? error.status : 502) as 400 | 401 | 402 | 403 | 404 | 409 | 429 | 500 | 501 | 502 | 503;
+    const status = (
+      error.status && error.status >= 400 && error.status <= 503 ? error.status : 502
+    ) as 400 | 401 | 402 | 403 | 404 | 409 | 429 | 500 | 501 | 502 | 503;
     return c.json(
       {
         code: error.code,
@@ -63,9 +82,11 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     return ws?.defaultModels ?? {};
   };
 
-  const getOptionalAuth = (c: { get: (key: 'auth') => AuthContext | undefined }): AuthContext | null => {
+  const getOptionalAuth = (c: {
+    get: (key: "auth") => AuthContext | undefined;
+  }): AuthContext | null => {
     try {
-      return c.get('auth') ?? null;
+      return c.get("auth") ?? null;
     } catch {
       return null;
     }
@@ -75,7 +96,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     try {
       return await deps.gateway.listMediaModels(
         {
-          workspaceId: 'public',
+          workspaceId: "public",
           signal,
         },
         { refresh: false },
@@ -85,13 +106,13 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   };
 
-  app.get('/', async (c) => {
+  app.get("/", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'assets:read');
-      const refresh = c.req.query('refresh') === 'true';
-      const modality = c.req.query('modality');
-      const query = c.req.query('query')?.trim().toLowerCase() ?? '';
+      assertScope(auth, "assets:read");
+      const refresh = c.req.query("refresh") === "true";
+      const modality = c.req.query("modality");
+      const query = c.req.query("query")?.trim().toLowerCase() ?? "";
 
       const [models, defaults] = await Promise.all([
         deps.gateway.listMediaModels(
@@ -103,7 +124,11 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
 
       const filtered = models.filter((m) => {
         if (modality && m.modality !== modality) return false;
-        if (query && !m.id.toLowerCase().includes(query) && !m.label.toLowerCase().includes(query)) {
+        if (
+          query &&
+          !m.id.toLowerCase().includes(query) &&
+          !m.label.toLowerCase().includes(query)
+        ) {
           return false;
         }
         return true;
@@ -120,7 +145,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/catalog', async (c) => {
+  app.get("/catalog", async (c) => {
     try {
       const auth = getOptionalAuth(c);
       if (!auth) {
@@ -133,13 +158,13 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
           models,
         });
       }
-      assertScope(auth, 'assets:read');
-      const refresh = c.req.query('refresh') === 'true';
+      assertScope(auth, "assets:read");
+      const refresh = c.req.query("refresh") === "true";
       const ctx = gatewayCallContextFromAuth(auth, { signal: c.req.raw.signal });
       const [liveModels, defaults, billing] = await Promise.all([
         deps.gateway.listMediaModels(ctx, { refresh }),
         loadWorkspaceDefaults(auth.workspaceId),
-        deps.gateway.mode === 'opendesign' && deps.gateway.getBillingSummary
+        deps.gateway.mode === "opendesign" && deps.gateway.getBillingSummary
           ? deps.gateway.getBillingSummary(ctx, { refresh }).catch(() => null)
           : Promise.resolve(null),
       ]);
@@ -147,7 +172,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
       if (billing) {
         const plan = billing.plan?.trim().toLowerCase();
         const isNonEntitled =
-          billing.mediaEntitlement === 'not-included' || plan === 'free' || plan === 'go';
+          billing.mediaEntitlement === "not-included" || plan === "free" || plan === "go";
         if (isNonEntitled) {
           const liveIds = new Set(liveModels.map((m) => m.id));
           models = [
@@ -167,7 +192,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/status', async (c) => {
+  app.get("/status", async (c) => {
     try {
       const auth = getOptionalAuth(c);
       if (!auth) {
@@ -177,8 +202,8 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
           ...(deps.consoleUrl ? { consoleUrl: deps.consoleUrl } : {}),
         });
       }
-      assertScope(auth, 'assets:read');
-      const refresh = c.req.query('refresh') === 'true';
+      assertScope(auth, "assets:read");
+      const refresh = c.req.query("refresh") === "true";
       const ctx = gatewayCallContextFromAuth(auth, { signal: c.req.raw.signal });
       const [models, defaults, billing] = await Promise.all([
         deps.gateway.listMediaModels(ctx, { refresh }),
@@ -205,10 +230,10 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/defaults', async (c) => {
+  app.get("/defaults", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'assets:read');
+      assertScope(auth, "assets:read");
       const defaults = await loadWorkspaceDefaults(auth.workspaceId);
       return c.json({ workspaceId: auth.workspaceId, defaults });
     } catch (error) {
@@ -216,30 +241,30 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.put('/defaults', async (c) => {
+  app.put("/defaults", async (c) => {
     try {
       const auth = getAuthContext(c);
-      if (!hasMinRole(auth, 'admin') || !hasScope(auth, 'workspace:admin')) {
+      if (!hasMinRole(auth, "admin") || !hasScope(auth, "workspace:admin")) {
         throw new CloudError(
-          'FORBIDDEN',
-          'Managing workspace model defaults requires admin role and workspace:admin scope',
+          "FORBIDDEN",
+          "Managing workspace model defaults requires admin role and workspace:admin scope",
           { status: 403 },
         );
       }
 
       const raw = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-        throw new CloudError('INVALID_ARGUMENT', 'Expected JSON object of modality defaults', {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        throw new CloudError("INVALID_ARGUMENT", "Expected JSON object of modality defaults", {
           status: 400,
         });
       }
 
       const next: WorkspaceDefaultModels = {};
-      for (const modality of ['image', 'video', 'audio'] as const) {
+      for (const modality of ["image", "video", "audio"] as const) {
         const value = raw[modality];
-        if (value === undefined || value === null || value === '') continue;
-        if (typeof value !== 'string' || !VALID_DEFAULT_MODEL_REGEX.test(value)) {
-          throw new CloudError('INVALID_ARGUMENT', `Invalid default model ID for ${modality}`, {
+        if (value === undefined || value === null || value === "") continue;
+        if (typeof value !== "string" || !VALID_DEFAULT_MODEL_REGEX.test(value)) {
+          throw new CloudError("INVALID_ARGUMENT", `Invalid default model ID for ${modality}`, {
             status: 400,
           });
         }
@@ -253,26 +278,26 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/providers/:provider/reference', async (c) => {
+  app.get("/providers/:provider/reference", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'assets:read');
-      const provider = c.req.param('provider');
-      if (provider !== 'opendesign') {
+      assertScope(auth, "assets:read");
+      const provider = c.req.param("provider");
+      if (provider !== "opendesign") {
         throw new CloudError(
-          'NOT_FOUND',
+          "NOT_FOUND",
           `Provider '${provider}' is not enabled in cloud deployment. Only the unified 'opendesign' platform gateway is active.`,
           { status: 404 },
         );
       }
       const guideUrl = new URL(
-        '../../skills/openmotion-media/references/providers/opendesign.md',
+        "../../skills/openmotion-media/references/providers/opendesign.md",
         import.meta.url,
       );
-      const content = await readFile(guideUrl, 'utf8');
+      const content = await readFile(guideUrl, "utf8");
       return c.json({
-        provider: 'opendesign',
-        uri: 'openmotion://workflow/media/opendesign',
+        provider: "opendesign",
+        uri: "openmotion://workflow/media/opendesign",
         content,
       });
     } catch (error) {
@@ -281,12 +306,12 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
   });
 
   // Media job delegation routes (wired to worker-media job service in Wave 2C).
-  app.post('/generate', async (c) => {
+  app.post("/generate", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'media:generate');
+      assertScope(auth, "media:generate");
       if (!deps.mediaJobs) {
-        throw new CloudError('SERVICE_UNAVAILABLE', 'Media generation job service is not wired', {
+        throw new CloudError("SERVICE_UNAVAILABLE", "Media generation job service is not wired", {
           status: 503,
         });
       }
@@ -298,17 +323,17 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/jobs', async (c) => {
+  app.get("/jobs", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'assets:read');
+      assertScope(auth, "assets:read");
       if (!deps.mediaJobs) {
         return c.json({ jobs: [], total: 0 });
       }
-      const limitRaw = c.req.query('limit');
-      const offsetRaw = c.req.query('offset');
+      const limitRaw = c.req.query("limit");
+      const offsetRaw = c.req.query("offset");
       const result = await deps.mediaJobs.listJobs(auth, {
-        projectId: c.req.query('projectId') || undefined,
+        projectId: c.req.query("projectId") || undefined,
         limit: limitRaw ? Number(limitRaw) : undefined,
         offset: offsetRaw ? Number(offsetRaw) : undefined,
       });
@@ -318,53 +343,53 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/jobs/:jobId', async (c) => {
+  app.get("/jobs/:jobId", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'assets:read');
+      assertScope(auth, "assets:read");
       if (!deps.mediaJobs) {
-        throw new CloudError('NOT_FOUND', 'Media job not found', { status: 404 });
+        throw new CloudError("NOT_FOUND", "Media job not found", { status: 404 });
       }
-      const result = await deps.mediaJobs.getJob(auth, c.req.param('jobId'));
+      const result = await deps.mediaJobs.getJob(auth, c.req.param("jobId"));
       return c.json(result);
     } catch (error) {
       return handleRouteError(c, error);
     }
   });
 
-  app.post('/jobs/:jobId/cancel', async (c) => {
+  app.post("/jobs/:jobId/cancel", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'media:generate');
+      assertScope(auth, "media:generate");
       if (!deps.mediaJobs) {
-        throw new CloudError('SERVICE_UNAVAILABLE', 'Media generation job service is not wired', {
+        throw new CloudError("SERVICE_UNAVAILABLE", "Media generation job service is not wired", {
           status: 503,
         });
       }
-      const result = await deps.mediaJobs.cancelJob(auth, c.req.param('jobId'));
+      const result = await deps.mediaJobs.cancelJob(auth, c.req.param("jobId"));
       return c.json(result);
     } catch (error) {
       return handleRouteError(c, error);
     }
   });
 
-  app.post('/jobs/:jobId/resume', async (c) => {
+  app.post("/jobs/:jobId/resume", async (c) => {
     try {
       const auth = getAuthContext(c);
-      assertScope(auth, 'media:generate');
+      assertScope(auth, "media:generate");
       if (!deps.mediaJobs) {
-        throw new CloudError('SERVICE_UNAVAILABLE', 'Media generation job service is not wired', {
+        throw new CloudError("SERVICE_UNAVAILABLE", "Media generation job service is not wired", {
           status: 503,
         });
       }
       const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-      const requestId = typeof body.requestId === 'string' ? body.requestId : '';
+      const requestId = typeof body.requestId === "string" ? body.requestId : "";
       if (!requestId) {
-        throw new CloudError('INVALID_ARGUMENT', 'requestId is required to resume a media job', {
+        throw new CloudError("INVALID_ARGUMENT", "requestId is required to resume a media job", {
           status: 400,
         });
       }
-      const result = await deps.mediaJobs.resumeJob(auth, c.req.param('jobId'), requestId);
+      const result = await deps.mediaJobs.resumeJob(auth, c.req.param("jobId"), requestId);
       return c.json(result);
     } catch (error) {
       return handleRouteError(c, error);

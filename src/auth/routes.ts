@@ -1,20 +1,34 @@
-import type { WebLoginStage } from '../../tracking/tool-fields.ts';
-import { createHmac, randomUUID } from 'node:crypto';
-import { Hono } from 'hono';
-import { isCloudError } from '../contracts/errors.ts';
-import { sanitizeBrowserDeviceId, sanitizeEntryId, sanitizeHookId, type CloudTrackingHandle } from '../cloud-tracking.ts';
-import type { AppConfig } from '../infra/config.ts';
-import { createLogger } from '../infra/logger.ts';
-import { isUuid } from '../../shared/project-validation.ts';
-import { isAmrOneTapError, type AmrOneTapAttribution, type AmrOneTapError } from './amr-identity.ts';
+import type { WebLoginStage } from "../../tracking/tool-fields.ts";
+import { createHmac, randomUUID } from "node:crypto";
+import { Hono } from "hono";
+import { isCloudError } from "../contracts/errors.ts";
+import {
+  sanitizeBrowserDeviceId,
+  sanitizeEntryId,
+  sanitizeHookId,
+  type CloudTrackingHandle,
+} from "../cloud-tracking.ts";
+import type { AppConfig } from "../infra/config.ts";
+import { createLogger } from "../infra/logger.ts";
+import { isUuid } from "../../shared/project-validation.ts";
+import {
+  isAmrOneTapError,
+  type AmrOneTapAttribution,
+  type AmrOneTapError,
+} from "./amr-identity.ts";
 import {
   DESKTOP_OIDC_CTX_TTL_SEC,
   DesktopOidcProvenanceStore,
   isSafeOpenDesignHandoffUrl,
   mountDesktopHandoffRoutes,
   parseDesktopStartReturnTo,
-} from './desktop-handoff.ts';
-import { createAuthMiddleware, getAuthContext, type AuthEnv, type AuthMiddlewareDeps } from './middleware.ts';
+} from "./desktop-handoff.ts";
+import {
+  createAuthMiddleware,
+  getAuthContext,
+  type AuthEnv,
+  type AuthMiddlewareDeps,
+} from "./middleware.ts";
 import {
   buildAuthorizationServerMetadata,
   buildOAuth21Config,
@@ -30,8 +44,8 @@ import {
   revokeOAuthToken,
   validateAuthorizeRequest,
   type OAuth21Config,
-} from './oauth21.ts';
-import { createPat, listPats, revokePat } from './pat.ts';
+} from "./oauth21.ts";
+import { createPat, listPats, revokePat } from "./pat.ts";
 import {
   DEFAULT_SESSION_TTL_SEC,
   DESKTOP_OIDC_CTX_COOKIE_NAME,
@@ -56,34 +70,34 @@ import {
   revokeBrowserSession,
   serializeCookie,
   verifyCsrfOrigin,
-} from './session.ts';
-import { assertSafeReturnTo, randomBase64Url, sha256Hex, timingSafeStringEqual } from './store.ts';
+} from "./session.ts";
+import { assertSafeReturnTo, randomBase64Url, sha256Hex, timingSafeStringEqual } from "./store.ts";
 
 const OAUTH_CONSENT_TTL_SEC = 600;
 const ONETAP_CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 const UPGRADE_ALLOWED_TARGET_PREFIXES = [
-  '/dashboard',
-  '/cloud/dashboard',
-  '/pricing',
-  '/plans',
-  '/zh/pricing',
+  "/dashboard",
+  "/cloud/dashboard",
+  "/pricing",
+  "/plans",
+  "/zh/pricing",
 ] as const;
-const PUBLIC_PRICING_TARGET_PREFIXES = ['/pricing', '/plans', '/zh/pricing'] as const;
+const PUBLIC_PRICING_TARGET_PREFIXES = ["/pricing", "/plans", "/zh/pricing"] as const;
 const UPGRADE_ATTRIBUTION_QUERY_KEYS = [
-  'billing',
-  'od_origin',
-  'od_entry_source',
-  'od_entry_id',
-  'od_entry_at',
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_content',
-  'utm_term',
+  "billing",
+  "od_origin",
+  "od_entry_source",
+  "od_entry_id",
+  "od_entry_at",
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_content",
+  "utm_term",
 ] as const;
 
 function sanitizeOptionalShortString(raw: unknown, maxLength = 256): string | undefined {
-  if (typeof raw !== 'string') return undefined;
+  if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim();
   if (!trimmed || trimmed.length > maxLength || ONETAP_CONTROL_CHAR_RE.test(trimmed)) {
     return undefined;
@@ -91,20 +105,26 @@ function sanitizeOptionalShortString(raw: unknown, maxLength = 256): string | un
   return trimmed;
 }
 
-
 /**
  * Allowlists the landing attribution a browser may forward with a One Tap exchange. Device identifiers
  * (`odDeviceId`, `odDeviceIdConsent`) are never forwarded to AMR, whatever the client claims.
  */
 function sanitizeOneTapAttribution(raw: unknown): AmrOneTapAttribution | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const key of ['utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm', 'landingPath'] as const) {
+  for (const key of [
+    "utmSource",
+    "utmMedium",
+    "utmCampaign",
+    "utmContent",
+    "utmTerm",
+    "landingPath",
+  ] as const) {
     const val = sanitizeOptionalShortString(obj[key], 256);
     if (val) out[key] = val;
   }
-  if (obj.odEntry && typeof obj.odEntry === 'object' && !Array.isArray(obj.odEntry)) {
+  if (obj.odEntry && typeof obj.odEntry === "object" && !Array.isArray(obj.odEntry)) {
     const rawEntry = obj.odEntry as Record<string, unknown>;
     const sanitizedEntry: Record<string, string> = {};
     const sourceProduct = sanitizeOptionalShortString(rawEntry.sourceProduct, 64);
@@ -134,8 +154,8 @@ function sanitizeOneTapAttribution(raw: unknown): AmrOneTapAttribution | undefin
 
 function isPublicPricingTargetPath(targetPath: string): boolean {
   try {
-    const parsed = new URL(targetPath, 'https://example.invalid');
-    const normalized = parsed.pathname.replace(/\/+$/, '') || '/';
+    const parsed = new URL(targetPath, "https://example.invalid");
+    const normalized = parsed.pathname.replace(/\/+$/, "") || "/";
     return PUBLIC_PRICING_TARGET_PREFIXES.some(
       (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
     );
@@ -147,10 +167,10 @@ function isPublicPricingTargetPath(targetPath: string): boolean {
 function resolveGuestPricingRedirectUrl(targetPath: string, config: AppConfig): string | null {
   if (!isPublicPricingTargetPath(targetPath)) return null;
   try {
-    const parsedTarget = new URL(targetPath, 'https://example.invalid');
+    const parsedTarget = new URL(targetPath, "https://example.invalid");
     const baseSource = config.OPENDESIGN_PRICING_URL ?? config.OPENDESIGN_CONSOLE_URL;
     const baseUrl = new URL(baseSource);
-    const pathname = parsedTarget.pathname === '/plans' ? '/pricing' : parsedTarget.pathname;
+    const pathname = parsedTarget.pathname === "/plans" ? "/pricing" : parsedTarget.pathname;
     const dest = new URL(`${pathname}${parsedTarget.search}`, baseUrl.origin);
     return isSafeOpenDesignHandoffUrl(dest.toString(), config) ? dest.toString() : null;
   } catch {
@@ -176,19 +196,19 @@ function resolveSafeUpgradeTargetPath(
   rawTargetPath: string | undefined,
   attributionParams: URLSearchParams,
 ): string {
-  let pathname = '/dashboard';
+  let pathname = "/dashboard";
   const merged = new URLSearchParams();
 
   if (
     rawTargetPath &&
-    rawTargetPath.startsWith('/') &&
-    !rawTargetPath.startsWith('//') &&
-    !rawTargetPath.includes('\\') &&
+    rawTargetPath.startsWith("/") &&
+    !rawTargetPath.startsWith("//") &&
+    !rawTargetPath.includes("\\") &&
     !ONETAP_CONTROL_CHAR_RE.test(rawTargetPath)
   ) {
     try {
-      const parsed = new URL(rawTargetPath, 'https://example.invalid');
-      const normalized = parsed.pathname.replace(/\/+$/, '') || '/';
+      const parsed = new URL(rawTargetPath, "https://example.invalid");
+      const normalized = parsed.pathname.replace(/\/+$/, "") || "/";
       const allowed = UPGRADE_ALLOWED_TARGET_PREFIXES.some(
         (prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
       );
@@ -217,14 +237,14 @@ function resolveSafeUpgradeTargetPath(
 
 function resolveFallbackUpgradeRedirectUrl(targetPath: string, config: AppConfig): string | null {
   try {
-    const parsedTarget = new URL(targetPath, 'https://example.invalid');
+    const parsedTarget = new URL(targetPath, "https://example.invalid");
     const isPublicPricing = isPublicPricingTargetPath(targetPath);
     const baseSource = isPublicPricing
       ? (config.OPENDESIGN_PRICING_URL ?? config.OPENDESIGN_CONSOLE_URL)
       : config.OPENDESIGN_CONSOLE_URL;
     const baseUrl = new URL(baseSource);
-    const pathname = parsedTarget.pathname === '/plans' ? '/pricing' : parsedTarget.pathname;
-    const basePrefix = isPublicPricing ? '' : baseUrl.pathname.replace(/\/+$/, '');
+    const pathname = parsedTarget.pathname === "/plans" ? "/pricing" : parsedTarget.pathname;
+    const basePrefix = isPublicPricing ? "" : baseUrl.pathname.replace(/\/+$/, "");
     const resolvedPathname =
       basePrefix && !pathname.startsWith(`${basePrefix}/`) && pathname !== basePrefix
         ? `${basePrefix}${pathname}`
@@ -238,15 +258,15 @@ function resolveFallbackUpgradeRedirectUrl(targetPath: string, config: AppConfig
 
 function escapeHtmlText(value: string): string {
   return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 /** Same-origin design-system entry for upgrade notice pages; its `@font-face` fonts load from the same origin. */
-const UPGRADE_NOTICE_STYLESHEET_PATH = '/design-system/ui.css';
+const UPGRADE_NOTICE_STYLESHEET_PATH = "/design-system/ui.css";
 /**
  * Notice pages render no script, image or frame; they may only load the design-system stylesheet and
  * its fonts from this origin, plus the page-local layout `<style>`.
@@ -265,7 +285,7 @@ function renderUpgradeHandoffNoticeHtml(options: {
   const secondaryAction =
     options.secondaryHref && options.secondaryLabel
       ? `<a class="ui-button" href="${escapeHtmlText(options.secondaryHref)}">${escapeHtmlText(options.secondaryLabel)}</a>`
-      : '';
+      : "";
   // Appearance comes from the shared design system (same-origin `/design-system/ui.css`); without a
   // data-theme attribute it follows the system light/dark preference. Local rules are layout only.
   return `<!doctype html>
@@ -298,11 +318,12 @@ function renderUpgradeHandoffNoticeHtml(options: {
 
 function renderUpgradeHandoffUnavailableHtml(retryPath: string): string {
   return renderUpgradeHandoffNoticeHtml({
-    title: 'OpenDesign Account Verification Required',
-    heading: 'Unable to verify billing handoff',
-    message: 'We could not bind your current OpenDesign account for checkout. To avoid billing the wrong account, please retry in a moment.',
+    title: "OpenDesign Account Verification Required",
+    heading: "Unable to verify billing handoff",
+    message:
+      "We could not bind your current OpenDesign account for checkout. To avoid billing the wrong account, please retry in a moment.",
     primaryHref: retryPath,
-    primaryLabel: 'Retry',
+    primaryLabel: "Retry",
   });
 }
 
@@ -313,16 +334,18 @@ function renderUpgradeHandoffUnavailableHtml(retryPath: string): string {
  */
 function isTerminalSessionProofRejection(error: AmrOneTapError): boolean {
   return (
-    (error.status === 401 && error.code === 'SESSION_PROOF_INVALID') ||
-    (error.status === 404 && error.code === 'USER_NOT_FOUND')
+    (error.status === 401 && error.code === "SESSION_PROOF_INVALID") ||
+    (error.status === 404 && error.code === "USER_NOT_FOUND")
   );
 }
 
-function parseBasicClientAuth(header: string | undefined): { clientId: string; clientSecret: string } | null {
-  if (!header || !header.startsWith('Basic ')) return null;
+function parseBasicClientAuth(
+  header: string | undefined,
+): { clientId: string; clientSecret: string } | null {
+  if (!header || !header.startsWith("Basic ")) return null;
   try {
-    const decoded = Buffer.from(header.slice(6).trim(), 'base64').toString('utf8');
-    const sep = decoded.indexOf(':');
+    const decoded = Buffer.from(header.slice(6).trim(), "base64").toString("utf8");
+    const sep = decoded.indexOf(":");
     if (sep <= 0) return null;
     return {
       clientId: decodeURIComponent(decoded.slice(0, sep)),
@@ -338,7 +361,7 @@ export interface AuthRoutesDeps extends AuthMiddlewareDeps {
   cloudTracking?: CloudTrackingHandle;
 }
 
-const AUTH_ATTR_COOKIE_NAME = 'om_auth_attr';
+const AUTH_ATTR_COOKIE_NAME = "om_auth_attr";
 /**
  * Silent sign-in: a `prompt=none` attempt started by Studio to adopt an existing OpenDesign session without
  * interaction. It runs automatically on ordinary page loads, so it must never disturb an interactive sign-in that
@@ -349,13 +372,13 @@ const AUTH_ATTR_COOKIE_NAME = 'om_auth_attr';
  * - its transaction secret, return path and attribution live in a cookie named after that state, never in the
  *   shared `om_oidc_tx` / `om_auth_attr` cookies, and the callback clears only that cookie.
  */
-const SILENT_SIGNIN_STATE_PREFIX = 's.';
-const SILENT_SIGNIN_COOKIE_PREFIX = 'om_oidc_silent_';
+const SILENT_SIGNIN_STATE_PREFIX = "s.";
+const SILENT_SIGNIN_COOKIE_PREFIX = "om_oidc_silent_";
 const SILENT_SIGNIN_COOKIE_MAX_AGE_SEC = 120;
 /** Lightweight same-origin landing page for Studio's hidden sync frame. */
-const SILENT_SIGNIN_COMPLETE_PATH = '/auth/silent-complete';
+const SILENT_SIGNIN_COMPLETE_PATH = "/auth/silent-complete";
 /** Query flag Studio reads after a silent sign-in found no usable OpenDesign session. */
-export const SILENT_SIGNIN_MISS_QUERY_PARAM = 'od_sso';
+export const SILENT_SIGNIN_MISS_QUERY_PARAM = "od_sso";
 
 function isSilentSignInState(state: string): boolean {
   return state.startsWith(SILENT_SIGNIN_STATE_PREFIX);
@@ -371,15 +394,22 @@ interface SilentSignInAttempt {
   attribution: ReturnType<typeof parseAuthAttributionCookie>;
 }
 
-function readSilentSignInAttempt(cookies: Record<string, string>, state: string): SilentSignInAttempt {
+function readSilentSignInAttempt(
+  cookies: Record<string, string>,
+  state: string,
+): SilentSignInAttempt {
   const raw = cookies[silentSignInCookieName(state)];
-  const fallback: SilentSignInAttempt = { txCookieValue: null, returnTo: SILENT_SIGNIN_COMPLETE_PATH, attribution: {} };
+  const fallback: SilentSignInAttempt = {
+    txCookieValue: null,
+    returnTo: SILENT_SIGNIN_COMPLETE_PATH,
+    attribution: {},
+  };
   if (!raw) return fallback;
   try {
     const parsed = JSON.parse(decodeURIComponent(raw)) as { tx?: unknown; returnTo?: unknown };
     return {
-      txCookieValue: typeof parsed.tx === 'string' && parsed.tx ? parsed.tx : null,
-      returnTo: assertSafeReturnTo(typeof parsed.returnTo === 'string' ? parsed.returnTo : null),
+      txCookieValue: typeof parsed.tx === "string" && parsed.tx ? parsed.tx : null,
+      returnTo: assertSafeReturnTo(typeof parsed.returnTo === "string" ? parsed.returnTo : null),
       attribution: parseAuthAttributionCookie(raw),
     };
   } catch {
@@ -388,8 +418,8 @@ function readSilentSignInAttempt(cookies: Record<string, string>, state: string)
 }
 
 function silentSignInMissLocation(returnTo: string): string {
-  const target = new URL(assertSafeReturnTo(returnTo), 'http://local.invalid');
-  target.searchParams.set(SILENT_SIGNIN_MISS_QUERY_PARAM, 'miss');
+  const target = new URL(assertSafeReturnTo(returnTo), "http://local.invalid");
+  target.searchParams.set(SILENT_SIGNIN_MISS_QUERY_PARAM, "miss");
   return `${target.pathname}${target.search}${target.hash}`;
 }
 
@@ -398,7 +428,9 @@ function describeRedirectHosts(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value
     .slice(0, 10)
-    .map((uri) => (typeof uri === 'string' ? formatRedirectHostLabel(uri).slice(0, 200) : typeof uri));
+    .map((uri) =>
+      typeof uri === "string" ? formatRedirectHostLabel(uri).slice(0, 200) : typeof uri,
+    );
 }
 
 function parseAuthAttributionCookie(raw: string | undefined): {
@@ -416,10 +448,14 @@ function parseAuthAttributionCookie(raw: string | undefined): {
       startedAt?: unknown;
     };
     return {
-      hookId: typeof parsed.hookId === 'string' ? sanitizeHookId(parsed.hookId) : undefined,
-      entryId: typeof parsed.entryId === 'string' ? sanitizeEntryId(parsed.entryId) : undefined,
-      deviceId: typeof parsed.deviceId === 'string' ? sanitizeBrowserDeviceId(parsed.deviceId) : undefined,
-      startedAt: typeof parsed.startedAt === 'number' && Number.isFinite(parsed.startedAt) ? parsed.startedAt : undefined,
+      hookId: typeof parsed.hookId === "string" ? sanitizeHookId(parsed.hookId) : undefined,
+      entryId: typeof parsed.entryId === "string" ? sanitizeEntryId(parsed.entryId) : undefined,
+      deviceId:
+        typeof parsed.deviceId === "string" ? sanitizeBrowserDeviceId(parsed.deviceId) : undefined,
+      startedAt:
+        typeof parsed.startedAt === "number" && Number.isFinite(parsed.startedAt)
+          ? parsed.startedAt
+          : undefined,
     };
   } catch {
     return {};
@@ -438,7 +474,7 @@ function parseAuthAttributionCookie(raw: string | undefined): {
 export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
-  const oauthLog = createLogger({ bindings: { component: 'oauth' } });
+  const oauthLog = createLogger({ bindings: { component: "oauth" } });
   const secureCookie = isHttpsOrigin(deps.config.APP_PUBLIC_ORIGIN);
   const authMiddleware = createAuthMiddleware({ ...deps, oauth21: oauthCfg });
   const desktopOidcProvenanceStore = new DesktopOidcProvenanceStore(deps.cache);
@@ -454,10 +490,17 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const resolveSessionProofTtlSec = (expiresAt: string | undefined): number => {
     const expiresAtMs = expiresAt ? Date.parse(expiresAt) : Number.NaN;
     if (!Number.isFinite(expiresAtMs)) return SESSION_PROOF_TTL_SEC;
-    return Math.max(0, Math.min(SESSION_PROOF_TTL_SEC, Math.floor((expiresAtMs - Date.now()) / 1000)));
+    return Math.max(
+      0,
+      Math.min(SESSION_PROOF_TTL_SEC, Math.floor((expiresAtMs - Date.now()) / 1000)),
+    );
   };
   const localSessionProofs = new Map<string, { proof: string; expiresAt: number }>();
-  const saveSessionProof = async (tokenHash: string, proof: string, ttlSec = SESSION_PROOF_TTL_SEC): Promise<void> => {
+  const saveSessionProof = async (
+    tokenHash: string,
+    proof: string,
+    ttlSec = SESSION_PROOF_TTL_SEC,
+  ): Promise<void> => {
     const trimmed = proof.trim();
     if (!trimmed) return;
     if (deps.cache) {
@@ -499,7 +542,11 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const revokeOneTapBinding = async (bindingHash: string): Promise<void> => {
     const expiresAt = Date.now() + DEFAULT_SESSION_TTL_SEC * 1000;
     if (deps.cache) {
-      await deps.cache.set(revokedBindingCacheKey(bindingHash), String(expiresAt), DEFAULT_SESSION_TTL_SEC);
+      await deps.cache.set(
+        revokedBindingCacheKey(bindingHash),
+        String(expiresAt),
+        DEFAULT_SESSION_TTL_SEC,
+      );
     } else {
       localRevokedBindings.set(bindingHash, expiresAt);
     }
@@ -551,50 +598,55 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   // RFC 9728 & RFC 8414 Well-Known Metadata
   // -------------------------------------------------------------------------
 
-  const serveProtectedResourceMetadata = (c: { json: (data: unknown, status?: 200) => Response; header: (k: string, v: string) => void }) => {
-    c.header('Cache-Control', 'public, max-age=300');
+  const serveProtectedResourceMetadata = (c: {
+    json: (data: unknown, status?: 200) => Response;
+    header: (k: string, v: string) => void;
+  }) => {
+    c.header("Cache-Control", "public, max-age=300");
     return c.json(buildProtectedResourceMetadata(oauthCfg), 200);
   };
 
-  app.get('/.well-known/oauth-protected-resource', (c) => serveProtectedResourceMetadata(c));
-  app.get('/.well-known/oauth-protected-resource/mcp', (c) => serveProtectedResourceMetadata(c));
+  app.get("/.well-known/oauth-protected-resource", (c) => serveProtectedResourceMetadata(c));
+  app.get("/.well-known/oauth-protected-resource/mcp", (c) => serveProtectedResourceMetadata(c));
 
   const serveAuthorizationServerMetadata = (c: {
     json: (data: unknown, status?: 200 | 404) => Response;
     header: (k: string, v: string) => void;
   }) => {
-    if (oauthCfg.mode !== 'proxy') {
+    if (oauthCfg.mode !== "proxy") {
       return c.json(
         {
-          code: 'NOT_FOUND',
-          error: 'Authorization server metadata is delegated to the external OIDC issuer',
+          code: "NOT_FOUND",
+          error: "Authorization server metadata is delegated to the external OIDC issuer",
           issuer: oauthCfg.issuer,
         },
         404,
       );
     }
-    c.header('Cache-Control', 'public, max-age=300');
+    c.header("Cache-Control", "public, max-age=300");
     return c.json(buildAuthorizationServerMetadata(oauthCfg), 200);
   };
 
-  app.get('/.well-known/oauth-authorization-server', (c) => serveAuthorizationServerMetadata(c));
-  app.get('/.well-known/oauth-authorization-server/mcp', (c) => serveAuthorizationServerMetadata(c));
+  app.get("/.well-known/oauth-authorization-server", (c) => serveAuthorizationServerMetadata(c));
+  app.get("/.well-known/oauth-authorization-server/mcp", (c) =>
+    serveAuthorizationServerMetadata(c),
+  );
 
   // -------------------------------------------------------------------------
   // Browser OIDC Login / Callback / Logout / Me
   // -------------------------------------------------------------------------
 
-  app.get('/auth/login', async (c) => {
-    const returnTo = assertSafeReturnTo(c.req.query('returnTo'));
-    const hookId = sanitizeHookId(c.req.query('hook_id'));
-    const entryId = sanitizeEntryId(c.req.query('entry_id'));
-    const deviceId = sanitizeBrowserDeviceId(c.req.query('device_id'));
-    const switchAccount = c.req.query('switch') === '1';
-    const prompt = c.req.query('prompt') ?? (switchAccount ? 'login' : null);
-    const silent = prompt === 'none' && !switchAccount;
+  app.get("/auth/login", async (c) => {
+    const returnTo = assertSafeReturnTo(c.req.query("returnTo"));
+    const hookId = sanitizeHookId(c.req.query("hook_id"));
+    const entryId = sanitizeEntryId(c.req.query("entry_id"));
+    const deviceId = sanitizeBrowserDeviceId(c.req.query("device_id"));
+    const switchAccount = c.req.query("switch") === "1";
+    const prompt = c.req.query("prompt") ?? (switchAccount ? "login" : null);
+    const silent = prompt === "none" && !switchAccount;
 
     if (switchAccount) {
-      const cookies = parseCookies(c.req.header('cookie'));
+      const cookies = parseCookies(c.req.header("cookie"));
       const rawSession = cookies[SESSION_COOKIE_NAME];
       if (rawSession) {
         await revokeBrowserSession(deps.store, { rawToken: rawSession }, deps.cache);
@@ -602,114 +654,140 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       }
     }
 
-    if (deps.config.AUTH_MODE === 'dev') {
+    if (deps.config.AUTH_MODE === "dev") {
       return c.redirect(returnTo, 302);
     }
     if (!deps.oidc) {
-      return c.json({ code: 'SERVICE_UNAVAILABLE', error: 'OIDC service is not configured' }, 503);
+      return c.json({ code: "SERVICE_UNAVAILABLE", error: "OIDC service is not configured" }, 503);
     }
-    const { authorizationUrl, txCookieValue, state } = await deps.oidc.startLogin(returnTo, {
-      prompt: switchAccount ? 'login' : prompt,
-      ...(silent ? { statePrefix: SILENT_SIGNIN_STATE_PREFIX } : {}),
-    }).catch(error => {
-      deps.cloudTracking?.trackWebSignInResult({
-        outcome: 'failure', failedStage: 'authorization_start', hookId, entryId, deviceId,
+    const { authorizationUrl, txCookieValue, state } = await deps.oidc
+      .startLogin(returnTo, {
+        prompt: switchAccount ? "login" : prompt,
+        ...(silent ? { statePrefix: SILENT_SIGNIN_STATE_PREFIX } : {}),
+      })
+      .catch((error) => {
+        deps.cloudTracking?.trackWebSignInResult({
+          outcome: "failure",
+          failedStage: "authorization_start",
+          hookId,
+          entryId,
+          deviceId,
+        });
+        throw error;
       });
-      throw error;
-    });
     const headers = new Headers();
     if (silent) {
       // Never write (or clear) the shared interactive cookies: another tab may be mid sign-in.
       headers.append(
-        'Set-Cookie',
+        "Set-Cookie",
         serializeCookie(
           silentSignInCookieName(state),
-          encodeURIComponent(JSON.stringify({ tx: txCookieValue, returnTo, hookId, entryId, deviceId, startedAt: Date.now() })),
+          encodeURIComponent(
+            JSON.stringify({
+              tx: txCookieValue,
+              returnTo,
+              hookId,
+              entryId,
+              deviceId,
+              startedAt: Date.now(),
+            }),
+          ),
           {
             httpOnly: true,
             secure: secureCookie,
-            sameSite: 'Lax',
-            path: '/auth',
+            sameSite: "Lax",
+            path: "/auth",
             maxAgeSec: SILENT_SIGNIN_COOKIE_MAX_AGE_SEC,
           },
         ),
       );
-      headers.set('Location', authorizationUrl);
+      headers.set("Location", authorizationUrl);
       return new Response(null, { status: 302, headers });
     }
     if (switchAccount) {
-      headers.append('Set-Cookie', clearCookie(SESSION_COOKIE_NAME, secureCookie, '/'));
+      headers.append("Set-Cookie", clearCookie(SESSION_COOKIE_NAME, secureCookie, "/"));
     }
     headers.append(
-      'Set-Cookie',
+      "Set-Cookie",
       serializeCookie(OIDC_TX_COOKIE_NAME, txCookieValue, {
         httpOnly: true,
         secure: secureCookie,
-        sameSite: 'Lax',
-        path: '/auth',
+        sameSite: "Lax",
+        path: "/auth",
         maxAgeSec: 600,
       }),
     );
     if (hookId || entryId || deviceId) {
       headers.append(
-        'Set-Cookie',
+        "Set-Cookie",
         serializeCookie(
           AUTH_ATTR_COOKIE_NAME,
           encodeURIComponent(JSON.stringify({ hookId, entryId, deviceId, startedAt: Date.now() })),
           {
             httpOnly: true,
             secure: secureCookie,
-            sameSite: 'Lax',
-            path: '/auth',
+            sameSite: "Lax",
+            path: "/auth",
             maxAgeSec: 600,
           },
         ),
       );
     } else {
-      headers.append('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'));
+      headers.append("Set-Cookie", clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, "/auth"));
     }
-    headers.set('Location', authorizationUrl);
+    headers.set("Location", authorizationUrl);
     return new Response(null, { status: 302, headers });
   });
 
   // Landing page for Studio's hidden-frame OpenDesign session sync. The callback has already set (or not set)
   // the session cookie; Studio only waits for this frame to load and then reads the account again.
-  app.get(SILENT_SIGNIN_COMPLETE_PATH, () => new Response('<!doctype html><meta charset="utf-8"><title></title>', {
-    status: 200,
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store',
-      'content-security-policy': "default-src 'none'; frame-ancestors 'self'",
-      'x-frame-options': 'SAMEORIGIN',
-      'referrer-policy': 'no-referrer',
-    },
-  }));
+  app.get(
+    SILENT_SIGNIN_COMPLETE_PATH,
+    () =>
+      new Response('<!doctype html><meta charset="utf-8"><title></title>', {
+        status: 200,
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "content-security-policy": "default-src 'none'; frame-ancestors 'self'",
+          "x-frame-options": "SAMEORIGIN",
+          "referrer-policy": "no-referrer",
+        },
+      }),
+  );
 
-  app.get('/auth/callback', async (c) => {
-    if (deps.config.AUTH_MODE === 'dev') {
-      return c.redirect('/', 302);
+  app.get("/auth/callback", async (c) => {
+    if (deps.config.AUTH_MODE === "dev") {
+      return c.redirect("/", 302);
     }
     if (!deps.oidc) {
-      return c.json({ code: 'SERVICE_UNAVAILABLE', error: 'OIDC service is not configured' }, 503);
+      return c.json({ code: "SERVICE_UNAVAILABLE", error: "OIDC service is not configured" }, 503);
     }
-    const code = c.req.query('code') ?? '';
-    const state = c.req.query('state') ?? '';
-    const iss = c.req.query('iss') ?? null;
-    const oauthError = c.req.query('error') ?? null;
-    const cookies = parseCookies(c.req.header('cookie'));
+    const code = c.req.query("code") ?? "";
+    const state = c.req.query("state") ?? "";
+    const iss = c.req.query("iss") ?? null;
+    const oauthError = c.req.query("error") ?? null;
+    const cookies = parseCookies(c.req.header("cookie"));
     // A silent attempt reads and clears only its own state-named cookie; interactive cookies stay untouched.
-    const silentSignIn = isSilentSignInState(state) ? readSilentSignInAttempt(cookies, state) : null;
-    const txCookieValue = silentSignIn ? silentSignIn.txCookieValue : (cookies[OIDC_TX_COOKIE_NAME] ?? null);
+    const silentSignIn = isSilentSignInState(state)
+      ? readSilentSignInAttempt(cookies, state)
+      : null;
+    const txCookieValue = silentSignIn
+      ? silentSignIn.txCookieValue
+      : (cookies[OIDC_TX_COOKIE_NAME] ?? null);
     const authAttribution = silentSignIn
       ? silentSignIn.attribution
       : parseAuthAttributionCookie(cookies[AUTH_ATTR_COOKIE_NAME]);
     const clearAttemptCookies = (headers: Headers) => {
       if (silentSignIn) {
-        headers.append('Set-Cookie', clearCookie(silentSignInCookieName(state), secureCookie, '/auth'));
+        headers.append(
+          "Set-Cookie",
+          clearCookie(silentSignInCookieName(state), secureCookie, "/auth"),
+        );
         return;
       }
-      headers.append('Set-Cookie', clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, '/auth'));
-      headers.append('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'));
+      headers.append("Set-Cookie", clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, "/auth"));
+      headers.append("Set-Cookie", clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, "/auth"));
     };
 
     let failedStage: WebLoginStage | undefined;
@@ -726,7 +804,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           // signed-out state. Reported as `cancelled` under the silent hook, so it never mixes with user cancels.
           if (verified) {
             deps.cloudTracking?.trackWebSignInResult({
-              outcome: 'cancelled',
+              outcome: "cancelled",
               hookId: authAttribution.hookId,
               entryId: authAttribution.entryId,
               deviceId: authAttribution.deviceId,
@@ -735,55 +813,63 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           }
           const headers = new Headers();
           clearAttemptCookies(headers);
-          headers.set('Location', silentSignInMissLocation(verified ? returnTo : silentSignIn.returnTo));
+          headers.set(
+            "Location",
+            silentSignInMissLocation(verified ? returnTo : silentSignIn.returnTo),
+          );
           return new Response(null, { status: 302, headers });
         }
         if (verified) {
           deps.cloudTracking?.trackWebSignInResult({
-            outcome: 'cancelled',
+            outcome: "cancelled",
             hookId: authAttribution.hookId,
             entryId: authAttribution.entryId,
             deviceId: authAttribution.deviceId,
             durationMs: authAttribution.startedAt ? Date.now() - authAttribution.startedAt : 0,
           });
         }
-        const redirectTarget = new URL(assertSafeReturnTo(returnTo), 'http://local.invalid');
-        redirectTarget.searchParams.set('auth_cancelled', '1');
+        const redirectTarget = new URL(assertSafeReturnTo(returnTo), "http://local.invalid");
+        redirectTarget.searchParams.set("auth_cancelled", "1");
         const location = `${redirectTarget.pathname}${redirectTarget.search}${redirectTarget.hash}`;
         const headers = new Headers();
         if (verified) {
-          headers.append('Set-Cookie', clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, '/auth'));
-          headers.append('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'));
+          headers.append("Set-Cookie", clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, "/auth"));
+          headers.append("Set-Cookie", clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, "/auth"));
         }
-        headers.set('Location', location);
+        headers.set("Location", location);
         return new Response(null, { status: 302, headers });
       }
 
-      const { membership, isNewUser, returnTo, oneTapVerified, idToken, motionSessionProof } = await deps.oidc.completeCallback(deps.store, {
-        code,
-        state,
-        txCookieValue,
-        iss,
-        error: oauthError,
-        amrIdentity: deps.amrIdentity,
-        onVerifiedStage: stage => { failedStage = stage; },
-      });
+      const { membership, isNewUser, returnTo, oneTapVerified, idToken, motionSessionProof } =
+        await deps.oidc.completeCallback(deps.store, {
+          code,
+          state,
+          txCookieValue,
+          iss,
+          error: oauthError,
+          amrIdentity: deps.amrIdentity,
+          onVerifiedStage: (stage) => {
+            failedStage = stage;
+          },
+        });
 
-      failedStage = 'session_creation';
+      failedStage = "session_creation";
       const session = await createBrowserSession(deps.store, {
         userId: membership.user.id,
         workspaceId: membership.workspace.id,
         ttlSec: DEFAULT_SESSION_TTL_SEC,
       });
-      await deps.cache?.set(oidcIdTokenCacheKey(session.token), idToken, DEFAULT_SESSION_TTL_SEC).catch(() => {});
+      await deps.cache
+        ?.set(oidcIdTokenCacheKey(session.token), idToken, DEFAULT_SESSION_TTL_SEC)
+        .catch(() => {});
       if (motionSessionProof) {
         await saveSessionProof(session.tokenHash, motionSessionProof, SESSION_PROOF_TTL_SEC);
       }
 
       failedStage = undefined;
       deps.cloudTracking?.trackWebSignInResult({
-        outcome: 'success',
-        ...(typeof isNewUser === 'boolean' ? { isNewUser } : {}),
+        outcome: "success",
+        ...(typeof isNewUser === "boolean" ? { isNewUser } : {}),
         hookId: authAttribution.hookId,
         entryId: authAttribution.entryId,
         deviceId: authAttribution.deviceId,
@@ -794,12 +880,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const headers = new Headers();
       clearAttemptCookies(headers);
       headers.append(
-        'Set-Cookie',
+        "Set-Cookie",
         serializeCookie(SESSION_COOKIE_NAME, session.token, {
           httpOnly: true,
           secure: secureCookie,
-          sameSite: 'Lax',
-          path: '/',
+          sameSite: "Lax",
+          path: "/",
           maxAgeSec: DEFAULT_SESSION_TTL_SEC,
         }),
       );
@@ -814,22 +900,25 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           sessionProof: motionSessionProof,
         });
         headers.append(
-          'Set-Cookie',
+          "Set-Cookie",
           serializeCookie(DESKTOP_OIDC_CTX_COOKIE_NAME, oidcCtxToken, {
             httpOnly: true,
             secure: secureCookie,
-            sameSite: 'Lax',
-            path: '/auth/desktop',
+            sameSite: "Lax",
+            path: "/auth/desktop",
             maxAgeSec: DESKTOP_OIDC_CTX_TTL_SEC,
           }),
         );
       }
-      headers.set('Location', returnTo);
+      headers.set("Location", returnTo);
       return new Response(null, { status: 302, headers });
     } catch (error) {
       if (failedStage) {
         deps.cloudTracking?.trackWebSignInResult({
-          outcome: 'failure', failedStage, hookId: authAttribution.hookId, entryId: authAttribution.entryId,
+          outcome: "failure",
+          failedStage,
+          hookId: authAttribution.hookId,
+          entryId: authAttribution.entryId,
           deviceId: authAttribution.deviceId,
           durationMs: authAttribution.startedAt ? Date.now() - authAttribution.startedAt : 0,
         });
@@ -838,29 +927,34 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         // A silent attempt must never strand the user on an error page; interactive sign-in still reports errors.
         const headers = new Headers();
         clearAttemptCookies(headers);
-        headers.set('Location', silentSignInMissLocation(silentSignIn.returnTo));
+        headers.set("Location", silentSignInMissLocation(silentSignIn.returnTo));
         return new Response(null, { status: 302, headers });
       }
       if (isCloudError(error)) {
-        c.header('Set-Cookie', clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, '/auth'), { append: true });
-        c.header('Set-Cookie', clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, '/auth'), { append: true });
+        c.header("Set-Cookie", clearCookie(OIDC_TX_COOKIE_NAME, secureCookie, "/auth"), {
+          append: true,
+        });
+        c.header("Set-Cookie", clearCookie(AUTH_ATTR_COOKIE_NAME, secureCookie, "/auth"), {
+          append: true,
+        });
         return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 500 | 502 | 503);
       }
       throw error;
     }
   });
 
-  app.post('/auth/logout', async (c) => {
-    const cookies = parseCookies(c.req.header('cookie'));
+  app.post("/auth/logout", async (c) => {
+    const cookies = parseCookies(c.req.header("cookie"));
     const rawSession = cookies[SESSION_COOKIE_NAME];
     const oneTapCookieEntries = Object.entries(cookies).filter(
       ([name, value]) =>
-        Boolean(value) && (name === ONETAP_CTX_COOKIE_NAME || name.startsWith(ONETAP_CTX_COOKIE_PREFIX)),
+        Boolean(value) &&
+        (name === ONETAP_CTX_COOKIE_NAME || name.startsWith(ONETAP_CTX_COOKIE_PREFIX)),
     );
 
     if (rawSession || oneTapCookieEntries.length > 0) {
       if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
-        return c.json({ code: 'FORBIDDEN', error: 'CSRF Origin check failed on logout' }, 403);
+        return c.json({ code: "FORBIDDEN", error: "CSRF Origin check failed on logout" }, 403);
       }
     }
 
@@ -877,8 +971,10 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const endSessionKey = oidcEndSessionOnLogoutCacheKey(rawSession);
       // Only desktop-client sessions end the upstream OpenDesign session; a hosted Studio sign-out keeps the
       // OpenDesign website signed in.
-      const endsIdpSession = (await deps.cache?.get(endSessionKey).catch(() => null)) === '1';
-      cachedIdToken = endsIdpSession ? ((await deps.cache?.get(idTokenKey).catch(() => null)) ?? null) : null;
+      const endsIdpSession = (await deps.cache?.get(endSessionKey).catch(() => null)) === "1";
+      cachedIdToken = endsIdpSession
+        ? ((await deps.cache?.get(idTokenKey).catch(() => null)) ?? null)
+        : null;
       await deps.cache?.del(idTokenKey).catch(() => {});
       await deps.cache?.del(endSessionKey).catch(() => {});
       if (resolved?.auth.userId) {
@@ -887,26 +983,29 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }
 
     const headers = new Headers({
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': 'no-store',
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
     });
-    headers.append('Set-Cookie', clearCookie(SESSION_COOKIE_NAME, secureCookie, '/'));
-    headers.append('Set-Cookie', clearCookie(ONETAP_CTX_COOKIE_NAME, secureCookie, '/auth/one-tap'));
-    headers.append('Set-Cookie', clearCookie(ONETAP_CTX_COOKIE_NAME, secureCookie, '/auth'));
+    headers.append("Set-Cookie", clearCookie(SESSION_COOKIE_NAME, secureCookie, "/"));
+    headers.append(
+      "Set-Cookie",
+      clearCookie(ONETAP_CTX_COOKIE_NAME, secureCookie, "/auth/one-tap"),
+    );
+    headers.append("Set-Cookie", clearCookie(ONETAP_CTX_COOKIE_NAME, secureCookie, "/auth"));
     for (const [cookieName, cookieValue] of oneTapCookieEntries) {
       await revokeOneTapBinding(sha256Hex(cookieValue));
       if (cookieName.startsWith(ONETAP_CTX_COOKIE_PREFIX)) {
-        headers.append('Set-Cookie', clearCookie(cookieName, secureCookie, '/auth'));
+        headers.append("Set-Cookie", clearCookie(cookieName, secureCookie, "/auth"));
       }
     }
 
-    if (cachedIdToken && deps.config.AUTH_MODE === 'oidc' && deps.oidc) {
+    if (cachedIdToken && deps.config.AUTH_MODE === "oidc" && deps.oidc) {
       await deps.oidc.endSession(cachedIdToken);
     }
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
   });
 
-  app.get('/auth/me', authMiddleware, async (c) => {
+  app.get("/auth/me", authMiddleware, async (c) => {
     const auth = getAuthContext(c);
     const workspaces = await deps.store.listUserWorkspaces(auth.userId);
     return c.json({
@@ -917,7 +1016,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         id: auth.userId,
         appUserId: auth.appUserId ?? null,
         email: auth.email ?? null,
-        displayName: auth.displayName ?? 'User',
+        displayName: auth.displayName ?? "User",
       },
       activeWorkspaceId: auth.workspaceId,
       role: auth.role,
@@ -930,40 +1029,44 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   // Same-Origin Google One Tap & Upgrade Handoff (OIDC + configured One Tap S2S)
   // -------------------------------------------------------------------------
 
-  if (deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity?.isOneTapConfigured()) {
+  if (deps.config.AUTH_MODE === "oidc" && deps.amrIdentity?.isOneTapConfigured()) {
     const amrIdentity = deps.amrIdentity;
     const expectedOrigin = new URL(deps.config.APP_PUBLIC_ORIGIN).origin;
 
-    app.post('/auth/one-tap/challenge', async (c) => {
-      c.header('Cache-Control', 'no-store');
-      c.header('Pragma', 'no-cache');
+    app.post("/auth/one-tap/challenge", async (c) => {
+      c.header("Cache-Control", "no-store");
+      c.header("Pragma", "no-cache");
 
       if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
         return c.json(
           {
-            code: 'ORIGIN_NOT_ALLOWED',
-            error: 'Origin check failed for One Tap challenge',
-            message: 'Origin check failed for One Tap challenge',
+            code: "ORIGIN_NOT_ALLOWED",
+            error: "Origin check failed for One Tap challenge",
+            message: "Origin check failed for One Tap challenge",
           },
           403,
         );
       }
 
       let rawBody: Record<string, unknown> = {};
-      const contentType = c.req.header('content-type') ?? '';
-      if (contentType.includes('application/json')) {
+      const contentType = c.req.header("content-type") ?? "";
+      if (contentType.includes("application/json")) {
         try {
           const parsed = await c.req.json();
-          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
             return c.json(
-              { code: 'INVALID_ARGUMENT', error: 'Invalid JSON body', message: 'Invalid JSON body' },
+              {
+                code: "INVALID_ARGUMENT",
+                error: "Invalid JSON body",
+                message: "Invalid JSON body",
+              },
               400,
             );
           }
           rawBody = parsed as Record<string, unknown>;
         } catch {
           return c.json(
-            { code: 'INVALID_ARGUMENT', error: 'Invalid JSON body', message: 'Invalid JSON body' },
+            { code: "INVALID_ARGUMENT", error: "Invalid JSON body", message: "Invalid JSON body" },
             400,
           );
         }
@@ -977,9 +1080,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         if (!sanitized) {
           return c.json(
             {
-              code: 'INVALID_ARGUMENT',
-              error: 'attemptId must be a non-empty string up to 128 characters',
-              message: 'attemptId must be a non-empty string up to 128 characters',
+              code: "INVALID_ARGUMENT",
+              error: "attemptId must be a non-empty string up to 128 characters",
+              message: "attemptId must be a non-empty string up to 128 characters",
             },
             400,
           );
@@ -995,24 +1098,24 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       try {
         const challenge = await amrIdentity.requestOneTapChallenge({
           expectedOrigin,
-          surface: 'motion_web',
+          surface: "motion_web",
           attemptId,
           browserBindingHash,
         });
 
         const cookieName = oneTapChallengeCookieName(challenge.challengeId);
         const headers = new Headers({
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'no-store',
-          pragma: 'no-cache',
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          pragma: "no-cache",
         });
         headers.append(
-          'Set-Cookie',
+          "Set-Cookie",
           serializeCookie(cookieName, ctxToken, {
             httpOnly: true,
             secure: secureCookie,
-            sameSite: 'Lax',
-            path: '/auth',
+            sameSite: "Lax",
+            path: "/auth",
             maxAgeSec: ONETAP_CTX_TTL_SEC,
           }),
         );
@@ -1036,16 +1139,16 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       }
     });
 
-    app.post('/auth/one-tap', async (c) => {
-      c.header('Cache-Control', 'no-store');
-      c.header('Pragma', 'no-cache');
+    app.post("/auth/one-tap", async (c) => {
+      c.header("Cache-Control", "no-store");
+      c.header("Pragma", "no-cache");
 
       if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
         return c.json(
           {
-            code: 'ORIGIN_NOT_ALLOWED',
-            error: 'Origin check failed for One Tap login',
-            message: 'Origin check failed for One Tap login',
+            code: "ORIGIN_NOT_ALLOWED",
+            error: "Origin check failed for One Tap login",
+            message: "Origin check failed for One Tap login",
           },
           403,
         );
@@ -1054,16 +1157,16 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       let rawBody: Record<string, unknown>;
       try {
         const parsed = await c.req.json();
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
           return c.json(
-            { code: 'INVALID_ARGUMENT', error: 'Invalid JSON body', message: 'Invalid JSON body' },
+            { code: "INVALID_ARGUMENT", error: "Invalid JSON body", message: "Invalid JSON body" },
             400,
           );
         }
         rawBody = parsed as Record<string, unknown>;
       } catch {
         return c.json(
-          { code: 'INVALID_ARGUMENT', error: 'Invalid JSON body', message: 'Invalid JSON body' },
+          { code: "INVALID_ARGUMENT", error: "Invalid JSON body", message: "Invalid JSON body" },
           400,
         );
       }
@@ -1073,28 +1176,28 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       if (!challengeId || !idToken) {
         return c.json(
           {
-            code: 'INVALID_ARGUMENT',
-            error: 'challengeId and idToken are required',
-            message: 'challengeId and idToken are required',
+            code: "INVALID_ARGUMENT",
+            error: "challengeId and idToken are required",
+            message: "challengeId and idToken are required",
           },
           400,
         );
       }
 
-      const cookies = parseCookies(c.req.header('cookie'));
+      const cookies = parseCookies(c.req.header("cookie"));
       const challengeCookieName = oneTapChallengeCookieName(challengeId);
       const perChallengeToken = cookies[challengeCookieName];
       const legacyToken = cookies[ONETAP_CTX_COOKIE_NAME];
       const ctxToken = perChallengeToken || legacyToken;
       const matchedCookieName = perChallengeToken ? challengeCookieName : ONETAP_CTX_COOKIE_NAME;
-      const matchedCookiePath = perChallengeToken ? '/auth' : '/auth/one-tap';
+      const matchedCookiePath = perChallengeToken ? "/auth" : "/auth/one-tap";
       if (!ctxToken || !ctxToken.trim()) {
-        c.header('Set-Cookie', clearCookie(challengeCookieName, secureCookie, '/auth'));
+        c.header("Set-Cookie", clearCookie(challengeCookieName, secureCookie, "/auth"));
         return c.json(
           {
-            code: 'CHALLENGE_INVALID',
-            error: 'Missing One Tap browser challenge binding cookie',
-            message: 'Missing One Tap browser challenge binding cookie',
+            code: "CHALLENGE_INVALID",
+            error: "Missing One Tap browser challenge binding cookie",
+            message: "Missing One Tap browser challenge binding cookie",
           },
           400,
         );
@@ -1103,12 +1206,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const exchangeStartedEpoch = nextBarrierEpoch();
       const browserBindingHash = sha256Hex(ctxToken);
       if (await isOneTapBindingRevoked(browserBindingHash)) {
-        c.header('Set-Cookie', clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
+        c.header("Set-Cookie", clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
         return c.json(
           {
-            code: 'CHALLENGE_INVALID',
-            error: 'One Tap sign-in was canceled after logout.',
-            message: 'One Tap sign-in was canceled after logout.',
+            code: "CHALLENGE_INVALID",
+            error: "One Tap sign-in was canceled after logout.",
+            message: "One Tap sign-in was canceled after logout.",
           },
           409,
         );
@@ -1122,7 +1225,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           challengeId,
           idToken,
           expectedOrigin,
-          surface: 'motion_web',
+          surface: "motion_web",
           browserBindingHash,
           ...(attribution ? { attribution } : {}),
           ...(referralCode ? { referralCode } : {}),
@@ -1131,7 +1234,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         const { membership } = await amrIdentity.resolveAndProjectLogin(deps.store, {
           authUserId: exchanged.authUserId,
           email: exchanged.email,
-          displayName: exchanged.name || exchanged.email || 'User',
+          displayName: exchanged.name || exchanged.email || "User",
           avatarUrl: exchanged.image,
         });
 
@@ -1143,12 +1246,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           exchangeStartedEpoch,
         );
         if (bindingRevokedDuringExchange || userLoggedOutDuringExchange) {
-          c.header('Set-Cookie', clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
+          c.header("Set-Cookie", clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
           return c.json(
             {
-              code: 'CHALLENGE_INVALID',
-              error: 'One Tap sign-in was canceled because you signed out in another tab.',
-              message: 'One Tap sign-in was canceled because you signed out in another tab.',
+              code: "CHALLENGE_INVALID",
+              error: "One Tap sign-in was canceled because you signed out in another tab.",
+              message: "One Tap sign-in was canceled because you signed out in another tab.",
             },
             409,
           );
@@ -1169,13 +1272,15 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           exchangeStartedEpoch,
         );
         if (bindingRevokedAfterCommit || userLoggedOutAfterCommit) {
-          await revokeBrowserSession(deps.store, { rawToken: session.token }, deps.cache).catch(() => {});
-          c.header('Set-Cookie', clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
+          await revokeBrowserSession(deps.store, { rawToken: session.token }, deps.cache).catch(
+            () => {},
+          );
+          c.header("Set-Cookie", clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
           return c.json(
             {
-              code: 'CHALLENGE_INVALID',
-              error: 'One Tap sign-in was canceled because you signed out in another tab.',
-              message: 'One Tap sign-in was canceled because you signed out in another tab.',
+              code: "CHALLENGE_INVALID",
+              error: "One Tap sign-in was canceled because you signed out in another tab.",
+              message: "One Tap sign-in was canceled because you signed out in another tab.",
             },
             409,
           );
@@ -1203,13 +1308,15 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           );
           if (bindingRevokedAfterProof || userLoggedOutAfterProof) {
             await deleteSessionProof(session.tokenHash).catch(() => {});
-            await revokeBrowserSession(deps.store, { rawToken: session.token }, deps.cache).catch(() => {});
-            c.header('Set-Cookie', clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
+            await revokeBrowserSession(deps.store, { rawToken: session.token }, deps.cache).catch(
+              () => {},
+            );
+            c.header("Set-Cookie", clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
             return c.json(
               {
-                code: 'CHALLENGE_INVALID',
-                error: 'One Tap sign-in was canceled because you signed out in another tab.',
-                message: 'One Tap sign-in was canceled because you signed out in another tab.',
+                code: "CHALLENGE_INVALID",
+                error: "One Tap sign-in was canceled because you signed out in another tab.",
+                message: "One Tap sign-in was canceled because you signed out in another tab.",
               },
               409,
             );
@@ -1217,21 +1324,24 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         }
 
         const headers = new Headers({
-          'content-type': 'application/json; charset=utf-8',
-          'cache-control': 'no-store',
-          pragma: 'no-cache',
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+          pragma: "no-cache",
         });
         headers.append(
-          'Set-Cookie',
+          "Set-Cookie",
           serializeCookie(SESSION_COOKIE_NAME, session.token, {
             httpOnly: true,
             secure: secureCookie,
-            sameSite: 'Lax',
-            path: '/',
+            sameSite: "Lax",
+            path: "/",
             maxAgeSec: DEFAULT_SESSION_TTL_SEC,
           }),
         );
-        headers.append('Set-Cookie', clearCookie(matchedCookieName, secureCookie, matchedCookiePath));
+        headers.append(
+          "Set-Cookie",
+          clearCookie(matchedCookieName, secureCookie, matchedCookiePath),
+        );
 
         return new Response(
           JSON.stringify({
@@ -1259,99 +1369,108 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       }
     });
 
-    app.get('/auth/upgrade-handoff', async (c) => {
-      c.header('Cache-Control', 'no-store');
-      c.header('Pragma', 'no-cache');
+    app.get("/auth/upgrade-handoff", async (c) => {
+      c.header("Cache-Control", "no-store");
+      c.header("Pragma", "no-cache");
 
       // Non-session Bearer/PAT credentials must never mint browser upgrade handoff tickets.
-      if (c.req.header('authorization')) {
+      if (c.req.header("authorization")) {
         return c.json(
           {
-            code: 'FORBIDDEN',
-            error: 'Upgrade handoff requires an interactive browser cookie session.',
+            code: "FORBIDDEN",
+            error: "Upgrade handoff requires an interactive browser cookie session.",
           },
           403,
         );
       }
 
-      const acceptHeader = (c.req.header('accept') ?? '').toLowerCase();
-      const prefersHtml = acceptHeader.includes('text/html') && !acceptHeader.includes('application/json');
+      const acceptHeader = (c.req.header("accept") ?? "").toLowerCase();
+      const prefersHtml =
+        acceptHeader.includes("text/html") && !acceptHeader.includes("application/json");
       const attributionParams = extractUpgradeAttributionParams(c.req.url);
-      const targetPath = resolveSafeUpgradeTargetPath(c.req.query('targetPath'), attributionParams);
+      const targetPath = resolveSafeUpgradeTargetPath(c.req.query("targetPath"), attributionParams);
       const parsedReqUrl = new URL(c.req.url);
-      const expectedAppUserIdParam = c.req.query('expectedAppUserId')?.trim() || null;
-      const expectedSessionParam = c.req.query('expectedSession')?.trim() || null;
+      const expectedAppUserIdParam = c.req.query("expectedAppUserId")?.trim() || null;
+      const expectedSessionParam = c.req.query("expectedSession")?.trim() || null;
       const requireAuth =
-        c.req.query('requireAuth') === '1' ||
+        c.req.query("requireAuth") === "1" ||
         Boolean(expectedAppUserIdParam) ||
         Boolean(expectedSessionParam);
 
-      const cookies = parseCookies(c.req.header('cookie'));
+      const cookies = parseCookies(c.req.header("cookie"));
       const rawSession = cookies[SESSION_COOKIE_NAME];
-      const isUnavailableView = c.req.query('unavailable') === '1';
-      const isReauthReturn = c.req.query('reauth') === '1';
+      const isUnavailableView = c.req.query("unavailable") === "1";
+      const isReauthReturn = c.req.query("reauth") === "1";
       const signUpgradeSessionBinding = (sessionToken: string): string =>
-        createHmac('sha256', trackingAttestationSecret)
+        createHmac("sha256", trackingAttestationSecret)
           .update(`upgrade-retry:${sha256Hex(sessionToken)}`)
-          .digest('base64url')
+          .digest("base64url")
           .slice(0, 32);
       const buildBoundRetryPath = (
         boundAppUserId?: string | null,
         options?: { unavailable?: boolean },
       ): string => {
         const retryUrl = new URL(parsedReqUrl.toString());
-        retryUrl.searchParams.set('requireAuth', '1');
+        retryUrl.searchParams.set("requireAuth", "1");
         const effectiveSessionSig =
           expectedSessionParam || (rawSession ? signUpgradeSessionBinding(rawSession) : null);
         if (effectiveSessionSig) {
-          retryUrl.searchParams.set('expectedSession', effectiveSessionSig);
+          retryUrl.searchParams.set("expectedSession", effectiveSessionSig);
         }
         const effectiveExpected = boundAppUserId?.trim() || expectedAppUserIdParam;
         if (effectiveExpected) {
-          retryUrl.searchParams.set('expectedAppUserId', effectiveExpected);
+          retryUrl.searchParams.set("expectedAppUserId", effectiveExpected);
         }
         if (options?.unavailable) {
-          retryUrl.searchParams.set('unavailable', '1');
+          retryUrl.searchParams.set("unavailable", "1");
         } else {
-          retryUrl.searchParams.delete('unavailable');
+          retryUrl.searchParams.delete("unavailable");
         }
         return `${retryUrl.pathname}${retryUrl.search}`;
       };
       const buildReauthReturnToPath = (options?: { markReauth?: boolean }): string => {
         const reauthUrl = new URL(parsedReqUrl.toString());
-        reauthUrl.searchParams.set('requireAuth', '1');
-        reauthUrl.searchParams.delete('expectedSession');
-        reauthUrl.searchParams.delete('expectedAppUserId');
-        reauthUrl.searchParams.delete('unavailable');
+        reauthUrl.searchParams.set("requireAuth", "1");
+        reauthUrl.searchParams.delete("expectedSession");
+        reauthUrl.searchParams.delete("expectedAppUserId");
+        reauthUrl.searchParams.delete("unavailable");
         if (options?.markReauth) {
-          reauthUrl.searchParams.set('reauth', '1');
+          reauthUrl.searchParams.set("reauth", "1");
         } else {
-          reauthUrl.searchParams.delete('reauth');
+          reauthUrl.searchParams.delete("reauth");
         }
         return `${reauthUrl.pathname}${reauthUrl.search}`;
       };
-      const buildLoginHref = (options?: { promptLogin?: boolean; switchAccount?: boolean; markReauth?: boolean }): string => {
+      const buildLoginHref = (options?: {
+        promptLogin?: boolean;
+        switchAccount?: boolean;
+        markReauth?: boolean;
+      }): string => {
         const params = new URLSearchParams();
         if (options?.switchAccount) {
-          params.set('switch', '1');
+          params.set("switch", "1");
         } else if (options?.promptLogin) {
-          params.set('prompt', 'login');
+          params.set("prompt", "login");
         }
-        params.set('returnTo', buildReauthReturnToPath({ markReauth: options?.markReauth }));
+        params.set("returnTo", buildReauthReturnToPath({ markReauth: options?.markReauth }));
         return `/auth/login?${params.toString()}`;
       };
       const htmlNoticeResponse = (status: 401 | 403 | 409 | 503, html: string) =>
         new Response(html, {
           status,
           headers: {
-            'content-type': 'text/html; charset=utf-8',
-            'cache-control': 'no-store',
-            pragma: 'no-cache',
-            'content-security-policy': UPGRADE_NOTICE_CSP,
-            'x-content-type-options': 'nosniff',
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            pragma: "no-cache",
+            "content-security-policy": UPGRADE_NOTICE_CSP,
+            "x-content-type-options": "nosniff",
           },
         });
-      const authRequiredResponse = (code: 'UNAUTHORIZED' | 'REAUTH_REQUIRED', errorMessage: string, options?: { promptLogin?: boolean; markReauth?: boolean }) => {
+      const authRequiredResponse = (
+        code: "UNAUTHORIZED" | "REAUTH_REQUIRED",
+        errorMessage: string,
+        options?: { promptLogin?: boolean; markReauth?: boolean },
+      ) => {
         const loginHref = buildLoginHref({
           promptLogin: options?.promptLogin,
           markReauth: options?.markReauth,
@@ -1363,13 +1482,13 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           return htmlNoticeResponse(
             401,
             renderUpgradeHandoffNoticeHtml({
-              title: 'Sign in to OpenDesign',
-              heading: 'Sign in required to continue',
+              title: "Sign in to OpenDesign",
+              heading: "Sign in required to continue",
               message: errorMessage,
               primaryHref: loginHref,
-              primaryLabel: 'Sign in',
-              secondaryHref: '/',
-              secondaryLabel: 'Back to Studio',
+              primaryLabel: "Sign in",
+              secondaryHref: "/",
+              secondaryLabel: "Back to Studio",
             }),
           );
         }
@@ -1377,7 +1496,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           {
             code,
             error: errorMessage,
-            ...(code === 'REAUTH_REQUIRED' ? { loginUrl: loginHref } : {}),
+            ...(code === "REAUTH_REQUIRED" ? { loginUrl: loginHref } : {}),
           },
           401,
         );
@@ -1387,34 +1506,34 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           return htmlNoticeResponse(
             403,
             renderUpgradeHandoffNoticeHtml({
-              title: 'OpenDesign Account Verification Required',
-              heading: 'Account session is no longer active',
+              title: "OpenDesign Account Verification Required",
+              heading: "Account session is no longer active",
               message: errorMessage,
               primaryHref: buildLoginHref({ switchAccount: true }),
-              primaryLabel: 'Sign in again',
-              secondaryHref: '/',
-              secondaryLabel: 'Back to Studio',
+              primaryLabel: "Sign in again",
+              secondaryHref: "/",
+              secondaryLabel: "Back to Studio",
             }),
           );
         }
-        return c.json({ code: 'FORBIDDEN', error: errorMessage }, 403);
+        return c.json({ code: "FORBIDDEN", error: errorMessage }, 403);
       };
       const accountMismatchResponse = (errorMessage: string) => {
         if (prefersHtml) {
           return htmlNoticeResponse(
             409,
             renderUpgradeHandoffNoticeHtml({
-              title: 'OpenDesign Account Changed',
-              heading: 'Signed-in account changed',
+              title: "OpenDesign Account Changed",
+              heading: "Signed-in account changed",
               message: errorMessage,
-              primaryHref: '/',
-              primaryLabel: 'Back to Studio',
+              primaryHref: "/",
+              primaryLabel: "Back to Studio",
               secondaryHref: buildLoginHref({ switchAccount: true }),
-              secondaryLabel: 'Switch account',
+              secondaryLabel: "Switch account",
             }),
           );
         }
-        return c.json({ code: 'ACCOUNT_MISMATCH', error: errorMessage }, 409);
+        return c.json({ code: "ACCOUNT_MISMATCH", error: errorMessage }, 409);
       };
       const unavailableResponse = (boundAppUserId?: string | null) => {
         // Before displaying a 503 page on an unbound URL, navigate the browser via same-origin
@@ -1433,8 +1552,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         // MUST NEVER fall back to unbound guest Pricing when the session cookie disappears.
         if (requireAuth) {
           return authRequiredResponse(
-            'UNAUTHORIZED',
-            'Your session is no longer present. Please sign in again before upgrading.',
+            "UNAUTHORIZED",
+            "Your session is no longer present. Please sign in again before upgrading.",
           );
         }
         // Only genuine guests (no om_session cookie and not a bound retry) requesting public
@@ -1444,8 +1563,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           return c.redirect(guestPricingUrl, 302);
         }
         return authRequiredResponse(
-          'UNAUTHORIZED',
-          'Authentication is required for this upgrade handoff target.',
+          "UNAUTHORIZED",
+          "Authentication is required for this upgrade handoff target.",
         );
       }
 
@@ -1456,7 +1575,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         !timingSafeStringEqual(expectedSessionParam, signUpgradeSessionBinding(rawSession))
       ) {
         return accountMismatchResponse(
-          'Your signed-in session changed before retrying upgrade. Please reopen Pricing from the active account.',
+          "Your signed-in session changed before retrying upgrade. Please reopen Pricing from the active account.",
         );
       }
 
@@ -1479,8 +1598,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           // instead of falling through to unbound guest Pricing where a different AMR
           // browser account could be billed.
           return authRequiredResponse(
-            'UNAUTHORIZED',
-            'Your session has expired. Please sign in again before upgrading.',
+            "UNAUTHORIZED",
+            "Your session has expired. Please sign in again before upgrading.",
           );
         }
         const enriched = await amrIdentity.verifyAndEnrichAuthContext(deps.store, resolved.auth);
@@ -1488,7 +1607,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         appUserId = enriched.appUserId ?? null;
         if (expectedAppUserIdParam && appUserId !== expectedAppUserIdParam) {
           return accountMismatchResponse(
-            'Your signed-in account changed before retrying upgrade. Please reopen Pricing from the active account.',
+            "Your signed-in account changed before retrying upgrade. Please reopen Pricing from the active account.",
           );
         }
       } catch (error) {
@@ -1496,11 +1615,13 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         // upstream 401/403 or on any DB/Redis/503 error.
         if (isCloudError(error) && (error.status === 401 || error.status === 403)) {
           if (error.status === 403) {
-            return forbiddenResponse('Your session is no longer active. Please sign in again before upgrading.');
+            return forbiddenResponse(
+              "Your session is no longer active. Please sign in again before upgrading.",
+            );
           }
           return authRequiredResponse(
-            'UNAUTHORIZED',
-            'Your session is no longer active. Please sign in again before upgrading.',
+            "UNAUTHORIZED",
+            "Your session is no longer active. Please sign in again before upgrading.",
           );
         }
         return unavailableResponse(appUserId);
@@ -1508,8 +1629,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
       if (!authUserId || !appUserId) {
         return authRequiredResponse(
-          'REAUTH_REQUIRED',
-          'Your current session needs a fresh sign-in before opening billing so we can verify your OpenDesign account.',
+          "REAUTH_REQUIRED",
+          "Your current session needs a fresh sign-in before opening billing so we can verify your OpenDesign account.",
           { promptLogin: true, markReauth: true },
         );
       }
@@ -1525,8 +1646,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         // Terminal for this session: legacy sessions created before this rollout or OIDC logins
         // without motion_session_proof cannot recover by retrying the same session cookie.
         return authRequiredResponse(
-          'REAUTH_REQUIRED',
-          'Your current session needs a fresh sign-in before opening billing so we can verify your OpenDesign account.',
+          "REAUTH_REQUIRED",
+          "Your current session needs a fresh sign-in before opening billing so we can verify your OpenDesign account.",
           { promptLogin: true, markReauth: true },
         );
       }
@@ -1547,13 +1668,15 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             // Retrying with this session's proof can never succeed; drop it and ask for a fresh sign-in.
             await deleteSessionProof(sha256Hex(rawSession)).catch(() => {});
             return authRequiredResponse(
-              'REAUTH_REQUIRED',
-              'Your OpenDesign sign-in verification has expired. Please sign in again before opening billing.',
+              "REAUTH_REQUIRED",
+              "Your OpenDesign sign-in verification has expired. Please sign in again before opening billing.",
               { promptLogin: true, markReauth: true },
             );
           }
-          if (error.code === 'ACCOUNT_BANNED' || error.code === 'ACCOUNT_FROZEN') {
-            return forbiddenResponse('Your OpenDesign account is no longer active, so billing cannot be opened.');
+          if (error.code === "ACCOUNT_BANNED" || error.code === "ACCOUNT_FROZEN") {
+            return forbiddenResponse(
+              "Your OpenDesign account is no longer active, so billing cannot be opened.",
+            );
           }
         }
         // Transient failures (network, timeouts, 5xx, unknown errors) keep the session-bound retry page and
@@ -1565,30 +1688,30 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   } else {
     // Fallback when AMR identity handoff is not configured (e.g. standalone OIDC without AMR client
     // or dev mode) so browser Pricing/Manage-subscription links never land on a 404.
-    app.get('/auth/upgrade-handoff', (c) => {
-      c.header('Cache-Control', 'no-store');
-      c.header('Pragma', 'no-cache');
+    app.get("/auth/upgrade-handoff", (c) => {
+      c.header("Cache-Control", "no-store");
+      c.header("Pragma", "no-cache");
 
-      if (c.req.header('authorization')) {
+      if (c.req.header("authorization")) {
         return c.json(
           {
-            code: 'FORBIDDEN',
-            error: 'Upgrade handoff requires an interactive browser cookie session.',
+            code: "FORBIDDEN",
+            error: "Upgrade handoff requires an interactive browser cookie session.",
           },
           403,
         );
       }
 
       const attributionParams = extractUpgradeAttributionParams(c.req.url);
-      const targetPath = resolveSafeUpgradeTargetPath(c.req.query('targetPath'), attributionParams);
+      const targetPath = resolveSafeUpgradeTargetPath(c.req.query("targetPath"), attributionParams);
       const fallbackUrl = resolveFallbackUpgradeRedirectUrl(targetPath, deps.config);
       if (fallbackUrl) {
         return c.redirect(fallbackUrl, 302);
       }
       return c.json(
         {
-          code: 'SERVICE_UNAVAILABLE',
-          error: 'Upgrade handoff target is not configured.',
+          code: "SERVICE_UNAVAILABLE",
+          error: "Upgrade handoff target is not configured.",
         },
         503,
       );
@@ -1605,7 +1728,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const localDcrHits = new Map<string, { count: number; resetAt: number }>();
 
   const checkDcrRateLimit = async (rawIp: string): Promise<boolean> => {
-    const ip = rawIp.trim() || 'unknown';
+    const ip = rawIp.trim() || "unknown";
     const limit = oauthCfg.dcrRateLimitPerMin;
     if (deps.cache) {
       const bucket = Math.floor(Date.now() / 60_000);
@@ -1627,18 +1750,26 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     return true;
   };
 
-  app.post('/oauth/register', async (c) => {
-    if (oauthCfg.mode !== 'proxy') {
-      return c.json({ error: 'unsupported_operation', error_description: 'DCR is delegated to external IdP' }, 404);
+  app.post("/oauth/register", async (c) => {
+    if (oauthCfg.mode !== "proxy") {
+      return c.json(
+        { error: "unsupported_operation", error_description: "DCR is delegated to external IdP" },
+        404,
+      );
     }
     const clientIp =
-      (deps.config.TRUST_PROXY_HOPS > 0 ? c.req.header('x-forwarded-for')?.split(',')[0]?.trim() : undefined) ||
-      c.req.header('x-real-ip')?.trim() ||
-      'local';
+      (deps.config.TRUST_PROXY_HOPS > 0
+        ? c.req.header("x-forwarded-for")?.split(",")[0]?.trim()
+        : undefined) ||
+      c.req.header("x-real-ip")?.trim() ||
+      "local";
     if (!(await checkDcrRateLimit(clientIp))) {
-      c.header('Retry-After', '60');
+      c.header("Retry-After", "60");
       return c.json(
-        { error: 'too_many_requests', error_description: 'Dynamic client registration rate limit exceeded' },
+        {
+          error: "too_many_requests",
+          error_description: "Dynamic client registration rate limit exceeded",
+        },
         429,
       );
     }
@@ -1646,63 +1777,72 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     try {
       body = (await c.req.json()) as Record<string, unknown>;
     } catch {
-      return c.json({ error: 'invalid_client_metadata', error_description: 'Invalid JSON body' }, 400);
+      return c.json(
+        { error: "invalid_client_metadata", error_description: "Invalid JSON body" },
+        400,
+      );
     }
     try {
       const registered = await registerOAuthClient(deps.store, body, {
         blockedHttpsHosts: oauthCfg.blockedHttpsHosts,
       });
-      oauthLog.info('oauth dcr client registered', {
+      oauthLog.info("oauth dcr client registered", {
         clientId: registered.client_id,
         clientName: registered.client_name,
         redirectHosts: describeRedirectHosts(registered.redirect_uris),
         unverifiedHttpsHosts: registered.redirect_uris
           .map(httpsRedirectHostname)
-          .filter((host): host is string => host !== null && !isAllowedHttpsHost(host, oauthCfg.verifiedHttpsHosts)),
+          .filter(
+            (host): host is string =>
+              host !== null && !isAllowedHttpsHost(host, oauthCfg.verifiedHttpsHosts),
+          ),
       });
       return c.json(registered, 201);
     } catch (error) {
       if (isCloudError(error)) {
-        oauthLog.warn('oauth dcr registration rejected', {
+        oauthLog.warn("oauth dcr registration rejected", {
           reason: error.message,
           redirectHosts: describeRedirectHosts(body.redirect_uris),
         });
-        return c.json({ error: 'invalid_client_metadata', error_description: error.message }, 400);
+        return c.json({ error: "invalid_client_metadata", error_description: error.message }, 400);
       }
       throw error;
     }
   });
 
-  app.get('/oauth/authorize', async (c) => {
-    if (oauthCfg.mode !== 'proxy') {
-      return c.json({ error: 'unsupported_operation', error_description: 'OAuth is delegated' }, 404);
+  app.get("/oauth/authorize", async (c) => {
+    if (oauthCfg.mode !== "proxy") {
+      return c.json(
+        { error: "unsupported_operation", error_description: "OAuth is delegated" },
+        404,
+      );
     }
 
     let validated;
     try {
       validated = await validateAuthorizeRequest(deps.store, oauthCfg, {
-        clientId: c.req.query('client_id'),
-        redirectUri: c.req.query('redirect_uri'),
-        responseType: c.req.query('response_type'),
-        codeChallenge: c.req.query('code_challenge'),
-        codeChallengeMethod: c.req.query('code_challenge_method'),
-        scope: c.req.query('scope'),
-        state: c.req.query('state'),
-        resource: c.req.query('resource'),
+        clientId: c.req.query("client_id"),
+        redirectUri: c.req.query("redirect_uri"),
+        responseType: c.req.query("response_type"),
+        codeChallenge: c.req.query("code_challenge"),
+        codeChallengeMethod: c.req.query("code_challenge_method"),
+        scope: c.req.query("scope"),
+        state: c.req.query("state"),
+        resource: c.req.query("resource"),
       });
     } catch (error) {
       if (isCloudError(error)) {
-        return c.json({ error: 'invalid_request', error_description: error.message }, 400);
+        return c.json({ error: "invalid_request", error_description: error.message }, 400);
       }
       throw error;
     }
 
     // Resolve browser user session (or dev tenant in AUTH_MODE=dev).
-    const cookies = parseCookies(c.req.header('cookie'));
+    const cookies = parseCookies(c.req.header("cookie"));
     const rawSession = cookies[SESSION_COOKIE_NAME];
     let userId: string | null = null;
     let workspaceId: string | null = null;
-    let workspaceName = 'Workspace';
+    let workspaceName = "Workspace";
     let userEmail: string | null = null;
     let userDisplayName: string | null = null;
     let userAvatarUrl: string | null = null;
@@ -1715,7 +1855,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         });
         if (resolved) {
           const auth =
-            deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity
+            deps.config.AUTH_MODE === "oidc" && deps.amrIdentity
               ? await deps.amrIdentity.verifyAndEnrichAuthContext(deps.store, resolved.auth)
               : resolved.auth;
           userId = auth.userId;
@@ -1734,7 +1874,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         userId = null;
         workspaceId = null;
       }
-    } else if (deps.config.AUTH_MODE === 'dev') {
+    } else if (deps.config.AUTH_MODE === "dev") {
       const dev = await deps.store.ensureDevTenant({
         workspaceId: deps.config.DEV_WORKSPACE_ID,
         userId: deps.config.DEV_USER_ID,
@@ -1767,7 +1907,10 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const html = renderOAuthConsentHtml({
       clientName: validated.client.clientName,
       redirectUri: validated.redirectUri,
-      redirectHostVerified: isVerifiedOAuthRedirectUri(validated.redirectUri, oauthCfg.verifiedHttpsHosts),
+      redirectHostVerified: isVerifiedOAuthRedirectUri(
+        validated.redirectUri,
+        oauthCfg.verifiedHttpsHosts,
+      ),
       workspaceName,
       workspaceId,
       workspaces: userWorkspaces.map((w) => ({ id: w.id, name: w.name, role: w.role })),
@@ -1776,14 +1919,14 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       userAvatarUrl,
       switchAccountUrl: `/auth/login?switch=1&returnTo=${encodeURIComponent(currentPath)}`,
       scopes: validated.scopes,
-      formAction: '/oauth/authorize',
+      formAction: "/oauth/authorize",
       hiddenFields: {
         consent_token: consentToken,
         client_id: validated.client.clientId,
         redirect_uri: validated.redirectUri,
-        response_type: 'code',
+        response_type: "code",
         code_challenge: validated.codeChallenge,
-        code_challenge_method: 'S256',
+        code_challenge_method: "S256",
         scope: validated.scope,
         ...(validated.state ? { state: validated.state } : {}),
         ...(validated.resource ? { resource: validated.resource } : {}),
@@ -1792,18 +1935,18 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     return c.html(html, 200);
   });
 
-  app.post('/oauth/authorize', async (c) => {
-    if (oauthCfg.mode !== 'proxy') {
-      return c.json({ error: 'unsupported_operation' }, 404);
+  app.post("/oauth/authorize", async (c) => {
+    if (oauthCfg.mode !== "proxy") {
+      return c.json({ error: "unsupported_operation" }, 404);
     }
 
     // Parse form or JSON body.
-    const contentType = c.req.header('content-type') ?? '';
+    const contentType = c.req.header("content-type") ?? "";
     let fields: Record<string, string> = {};
-    if (contentType.includes('application/json')) {
+    if (contentType.includes("application/json")) {
       const raw = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
       for (const [k, v] of Object.entries(raw)) {
-        if (typeof v === 'string') fields[k] = v;
+        if (typeof v === "string") fields[k] = v;
       }
     } else {
       const text = await c.req.text();
@@ -1812,12 +1955,15 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }
 
     // Authenticate the browser session (or dev mode) + enforce CSRF Origin check on cookie sessions.
-    const cookies = parseCookies(c.req.header('cookie'));
+    const cookies = parseCookies(c.req.header("cookie"));
     const rawSession = cookies[SESSION_COOKIE_NAME];
     let auth;
     if (rawSession) {
       if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
-        return c.json({ error: 'access_denied', error_description: 'CSRF Origin check failed' }, 403);
+        return c.json(
+          { error: "access_denied", error_description: "CSRF Origin check failed" },
+          403,
+        );
       }
       const requestedWs =
         fields.selected_workspace_id && isUuid(fields.selected_workspace_id)
@@ -1829,11 +1975,11 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         cache: deps.cache,
       });
       if (!resolved) {
-        return c.json({ error: 'access_denied', error_description: 'Session expired' }, 401);
+        return c.json({ error: "access_denied", error_description: "Session expired" }, 401);
       }
       try {
         auth =
-          deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity
+          deps.config.AUTH_MODE === "oidc" && deps.amrIdentity
             ? await deps.amrIdentity.verifyAndEnrichAuthContext(deps.store, resolved.auth)
             : resolved.auth;
       } catch (error) {
@@ -1842,7 +1988,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         }
         throw error;
       }
-    } else if (deps.config.AUTH_MODE === 'dev') {
+    } else if (deps.config.AUTH_MODE === "dev") {
       const dev = await deps.store.ensureDevTenant({
         workspaceId: deps.config.DEV_WORKSPACE_ID,
         userId: deps.config.DEV_USER_ID,
@@ -1852,30 +1998,36 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         userId: dev.user.id,
         role: dev.role,
         scopes: [...oauthCfg.supportedScopes],
-        authMode: 'dev' as const,
-        authMethod: 'dev_bypass' as const,
+        authMode: "dev" as const,
+        authMethod: "dev_bypass" as const,
       };
     } else {
-      return c.json({ error: 'access_denied', error_description: 'Authentication required' }, 401);
+      return c.json({ error: "access_denied", error_description: "Authentication required" }, 401);
     }
 
     // Require and verify single-use consent token whenever cache is available.
     if (deps.cache) {
       if (!fields.consent_token) {
-        return c.json({ error: 'invalid_request', error_description: 'Missing consent_token' }, 400);
+        return c.json(
+          { error: "invalid_request", error_description: "Missing consent_token" },
+          400,
+        );
       }
       const key = `om:oauth:consent:${sha256Hex(fields.consent_token)}`;
       const stored = await deps.cache.get(key);
       await deps.cache.del(key);
       if (!stored) {
         return c.json(
-          { error: 'invalid_request', error_description: 'Consent token expired or already used' },
+          { error: "invalid_request", error_description: "Consent token expired or already used" },
           400,
         );
       }
       const parsed = JSON.parse(stored) as { userId: string; clientId: string };
-      if (!timingSafeStringEqual(parsed.userId, auth.userId) || parsed.clientId !== fields.client_id) {
-        return c.json({ error: 'access_denied', error_description: 'Consent token mismatch' }, 403);
+      if (
+        !timingSafeStringEqual(parsed.userId, auth.userId) ||
+        parsed.clientId !== fields.client_id
+      ) {
+        return c.json({ error: "access_denied", error_description: "Consent token mismatch" }, 403);
       }
     }
 
@@ -1884,25 +2036,25 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       validated = await validateAuthorizeRequest(deps.store, oauthCfg, {
         clientId: fields.client_id,
         redirectUri: fields.redirect_uri,
-        responseType: fields.response_type ?? 'code',
+        responseType: fields.response_type ?? "code",
         codeChallenge: fields.code_challenge,
-        codeChallengeMethod: fields.code_challenge_method ?? 'S256',
+        codeChallengeMethod: fields.code_challenge_method ?? "S256",
         scope: fields.scope,
         state: fields.state,
         resource: fields.resource,
       });
     } catch (error) {
       if (isCloudError(error)) {
-        return c.json({ error: 'invalid_request', error_description: error.message }, 400);
+        return c.json({ error: "invalid_request", error_description: error.message }, 400);
       }
       throw error;
     }
 
-    if (fields.decision === 'deny') {
+    if (fields.decision === "deny") {
       const denyUrl = new URL(validated.redirectUri);
-      denyUrl.searchParams.set('error', 'access_denied');
-      if (validated.state) denyUrl.searchParams.set('state', validated.state);
-      if (oauthCfg.issuer) denyUrl.searchParams.set('iss', oauthCfg.issuer);
+      denyUrl.searchParams.set("error", "access_denied");
+      if (validated.state) denyUrl.searchParams.set("state", validated.state);
+      if (oauthCfg.issuer) denyUrl.searchParams.set("iss", oauthCfg.issuer);
       return c.redirect(denyUrl.toString(), 302);
     }
 
@@ -1912,30 +2064,30 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     return c.redirect(redirectUrl, 302);
   });
 
-  app.post('/oauth/token', async (c) => {
-    if (oauthCfg.mode !== 'proxy') {
-      return c.json({ error: 'unsupported_operation' }, 404);
+  app.post("/oauth/token", async (c) => {
+    if (oauthCfg.mode !== "proxy") {
+      return c.json({ error: "unsupported_operation" }, 404);
     }
 
-    const contentType = c.req.header('content-type') ?? '';
+    const contentType = c.req.header("content-type") ?? "";
     let body: Record<string, string> = {};
-    if (contentType.includes('application/json')) {
+    if (contentType.includes("application/json")) {
       const raw = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
       for (const [k, v] of Object.entries(raw)) {
-        if (typeof v === 'string') body[k] = v;
+        if (typeof v === "string") body[k] = v;
       }
     } else {
       const params = new URLSearchParams(await c.req.text());
       for (const [k, v] of params.entries()) body[k] = v;
     }
 
-    const basic = parseBasicClientAuth(c.req.header('authorization'));
+    const basic = parseBasicClientAuth(c.req.header("authorization"));
     const clientId = basic?.clientId ?? body.client_id;
     const clientSecret = basic?.clientSecret ?? body.client_secret;
 
     try {
       const tokenResponse = await exchangeOAuthToken(deps.store, oauthCfg, {
-        grantType: body.grant_type ?? '',
+        grantType: body.grant_type ?? "",
         code: body.code,
         redirectUri: body.redirect_uri,
         codeVerifier: body.code_verifier,
@@ -1944,32 +2096,35 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         clientSecret,
         resource: body.resource,
       });
-      c.header('Cache-Control', 'no-store');
-      c.header('Pragma', 'no-cache');
+      c.header("Cache-Control", "no-store");
+      c.header("Pragma", "no-cache");
       return c.json(tokenResponse, 200);
     } catch (error) {
       if (isCloudError(error)) {
         const oauthError =
           error.status === 401
-            ? 'invalid_client'
-            : error.message.startsWith('unsupported_grant_type')
-              ? 'unsupported_grant_type'
-              : 'invalid_grant';
-        return c.json({ error: oauthError, error_description: error.message }, error.status as 400 | 401);
+            ? "invalid_client"
+            : error.message.startsWith("unsupported_grant_type")
+              ? "unsupported_grant_type"
+              : "invalid_grant";
+        return c.json(
+          { error: oauthError, error_description: error.message },
+          error.status as 400 | 401,
+        );
       }
       throw error;
     }
   });
 
-  app.post('/oauth/revoke', async (c) => {
-    const contentType = c.req.header('content-type') ?? '';
-    let token = '';
-    if (contentType.includes('application/json')) {
+  app.post("/oauth/revoke", async (c) => {
+    const contentType = c.req.header("content-type") ?? "";
+    let token = "";
+    if (contentType.includes("application/json")) {
       const raw = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
-      if (typeof raw.token === 'string') token = raw.token;
+      if (typeof raw.token === "string") token = raw.token;
     } else {
       const params = new URLSearchParams(await c.req.text());
-      token = params.get('token') ?? '';
+      token = params.get("token") ?? "";
     }
     await revokeOAuthToken(deps.store, token);
     return c.json({ ok: true }, 200);
@@ -1979,18 +2134,21 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   // Personal Access Token (PAT) Lifecycle Endpoints
   // -------------------------------------------------------------------------
 
-  app.get('/motion-api/tokens', authMiddleware, async (c) => {
+  app.get("/motion-api/tokens", authMiddleware, async (c) => {
     const auth = getAuthContext(c);
     const tokens = await listPats(deps.store, auth);
     return c.json({ tokens });
   });
 
-  app.post('/motion-api/tokens', authMiddleware, async (c) => {
+  app.post("/motion-api/tokens", authMiddleware, async (c) => {
     const auth = getAuthContext(c);
     // Restrict PAT minting to browser sessions or dev bypass (prevent PAT-minting-PAT privilege loops).
-    if (auth.authMethod !== 'session_cookie' && auth.authMethod !== 'dev_bypass') {
+    if (auth.authMethod !== "session_cookie" && auth.authMethod !== "dev_bypass") {
       return c.json(
-        { code: 'FORBIDDEN', error: 'Personal access tokens can only be created from an interactive browser session.' },
+        {
+          code: "FORBIDDEN",
+          error: "Personal access tokens can only be created from an interactive browser session.",
+        },
         403,
       );
     }
@@ -1998,14 +2156,14 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     try {
       body = (await c.req.json()) as Record<string, unknown>;
     } catch {
-      return c.json({ code: 'INVALID_ARGUMENT', error: 'Invalid JSON body' }, 400);
+      return c.json({ code: "INVALID_ARGUMENT", error: "Invalid JSON body" }, 400);
     }
     try {
       const created = await createPat(deps.store, auth, {
-        name: typeof body.name === 'string' ? body.name : '',
+        name: typeof body.name === "string" ? body.name : "",
         scopes: Array.isArray(body.scopes) ? (body.scopes as string[]) : undefined,
         expiresInDays:
-          typeof body.expiresInDays === 'number' || body.expiresInDays === null
+          typeof body.expiresInDays === "number" || body.expiresInDays === null
             ? (body.expiresInDays as number | null)
             : undefined,
       });
@@ -2018,21 +2176,24 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.delete('/motion-api/tokens/:id', authMiddleware, async (c) => {
+  app.delete("/motion-api/tokens/:id", authMiddleware, async (c) => {
     const auth = getAuthContext(c);
-    if (auth.authMethod !== 'session_cookie' && auth.authMethod !== 'dev_bypass') {
+    if (auth.authMethod !== "session_cookie" && auth.authMethod !== "dev_bypass") {
       return c.json(
-        { code: 'FORBIDDEN', error: 'Personal access tokens can only be revoked from an interactive browser session.' },
+        {
+          code: "FORBIDDEN",
+          error: "Personal access tokens can only be revoked from an interactive browser session.",
+        },
         403,
       );
     }
-    const tokenId = c.req.param('id');
+    const tokenId = c.req.param("id");
     if (!isUuid(tokenId)) {
-      return c.json({ code: 'INVALID_ARGUMENT', error: 'Invalid token ID' }, 400);
+      return c.json({ code: "INVALID_ARGUMENT", error: "Invalid token ID" }, 400);
     }
     const revoked = await revokePat(deps.store, auth, tokenId);
     if (!revoked) {
-      return c.json({ code: 'NOT_FOUND', error: 'Token not found or already revoked' }, 404);
+      return c.json({ code: "NOT_FOUND", error: "Token not found or already revoked" }, 404);
     }
     return c.json({ ok: true, id: tokenId });
   });
@@ -2041,14 +2202,16 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   // Connected OAuth Applications ("已连接的应用") Management
   // -------------------------------------------------------------------------
 
-  app.get('/motion-api/connections', authMiddleware, async (c) => {
+  app.get("/motion-api/connections", authMiddleware, async (c) => {
     const auth = getAuthContext(c);
     const apps = await deps.store.listConnectedApps(auth.userId);
     return c.json({
       connections: apps.map((item) => ({
         clientId: item.clientId,
         clientName: item.clientName,
-        redirectHost: item.redirectUris[0] ? formatRedirectHostLabel(item.redirectUris[0]) : 'Unknown',
+        redirectHost: item.redirectUris[0]
+          ? formatRedirectHostLabel(item.redirectUris[0])
+          : "Unknown",
         redirectUris: item.redirectUris,
         workspaceId: item.workspaceId,
         scopes: item.scopes,
@@ -2059,17 +2222,20 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     });
   });
 
-  app.delete('/motion-api/connections/:clientId', authMiddleware, async (c) => {
+  app.delete("/motion-api/connections/:clientId", authMiddleware, async (c) => {
     const auth = getAuthContext(c);
-    if (auth.authMethod !== 'session_cookie' && auth.authMethod !== 'dev_bypass') {
+    if (auth.authMethod !== "session_cookie" && auth.authMethod !== "dev_bypass") {
       return c.json(
-        { code: 'FORBIDDEN', error: 'Connected applications can only be revoked from an interactive browser session.' },
+        {
+          code: "FORBIDDEN",
+          error: "Connected applications can only be revoked from an interactive browser session.",
+        },
         403,
       );
     }
-    const clientId = c.req.param('clientId').trim();
+    const clientId = c.req.param("clientId").trim();
     if (!clientId) {
-      return c.json({ code: 'INVALID_ARGUMENT', error: 'Invalid clientId' }, 400);
+      return c.json({ code: "INVALID_ARGUMENT", error: "Invalid clientId" }, 400);
     }
     const revokedTokens = await deps.store.revokeOAuthClientForUser(auth.userId, clientId);
     return c.json({ ok: true, clientId, revokedTokens }, 200);

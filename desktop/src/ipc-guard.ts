@@ -1,41 +1,41 @@
 import {
   DEFAULT_STUDIO_URLS,
   isUrlInAllowedDomainScope,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   hostErr,
   type HostInvokeFailure,
   type HostReleaseChannel,
-} from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-contract.ts";
 
 export const HOST_IPC_CHANNELS = {
-  INFO: 'openmotion:host:info',
-  CAPABILITIES: 'openmotion:host:capabilities',
-  INVOKE: 'openmotion:host:invoke',
-  EVENT: 'openmotion:host:event',
-  DOM_FULLSCREEN: 'openmotion:dom-fullscreen',
-  SPLASH_RETRY: 'openmotion:splash-retry',
-  SPLASH_EXPORT_DIAGNOSTICS: 'openmotion:splash-export-diagnostics',
-  SPLASH_WINDOW_CONTROL: 'openmotion:splash-window-control',
-  SPLASH_RESET_ENV: 'openmotion:splash-reset-env',
-  SPLASH_OPEN_ENV_SWITCHER: 'openmotion:splash-open-env-switcher',
-  ENV_SWITCHER_GET_STATE: 'openmotion:env-switcher:get-state',
-  ENV_SWITCHER_SELECT: 'openmotion:env-switcher:select',
-  ENV_SWITCHER_RESET: 'openmotion:env-switcher:reset',
-  ENV_SWITCHER_CLOSE: 'openmotion:env-switcher:close',
+  INFO: "openmotion:host:info",
+  CAPABILITIES: "openmotion:host:capabilities",
+  INVOKE: "openmotion:host:invoke",
+  EVENT: "openmotion:host:event",
+  DOM_FULLSCREEN: "openmotion:dom-fullscreen",
+  SPLASH_RETRY: "openmotion:splash-retry",
+  SPLASH_EXPORT_DIAGNOSTICS: "openmotion:splash-export-diagnostics",
+  SPLASH_WINDOW_CONTROL: "openmotion:splash-window-control",
+  SPLASH_RESET_ENV: "openmotion:splash-reset-env",
+  SPLASH_OPEN_ENV_SWITCHER: "openmotion:splash-open-env-switcher",
+  ENV_SWITCHER_GET_STATE: "openmotion:env-switcher:get-state",
+  ENV_SWITCHER_SELECT: "openmotion:env-switcher:select",
+  ENV_SWITCHER_RESET: "openmotion:env-switcher:reset",
+  ENV_SWITCHER_CLOSE: "openmotion:env-switcher:close",
 } as const;
 
 export const SPLASH_ALLOWED_ACTIONS = [
-  'retryStartup',
-  'exportDiagnostics',
-  'windowControl',
-  'resetEnvironment',
-  'openEnvironmentSwitcher',
+  "retryStartup",
+  "exportDiagnostics",
+  "windowControl",
+  "resetEnvironment",
+  "openEnvironmentSwitcher",
 ] as const;
 export type SplashAllowedAction = (typeof SPLASH_ALLOWED_ACTIONS)[number];
 
-const ALLOWED_SPLASH_FILENAMES = new Set(['splash.html', 'retry.html']);
-const ALLOWED_ENV_SWITCHER_FILENAMES = new Set(['env-switcher.html']);
+const ALLOWED_SPLASH_FILENAMES = new Set(["splash.html", "retry.html"]);
+const ALLOWED_ENV_SWITCHER_FILENAMES = new Set(["env-switcher.html"]);
 
 export type IpcSenderFrameLike = {
   url: string;
@@ -113,8 +113,8 @@ function isAllowedPrivilegedProtocol(
   channel: HostReleaseChannel,
   allowLocalDevLoopback: boolean,
 ): boolean {
-  if (protocol === 'https:') return true;
-  if (protocol === 'http:' && channel === 'dev' && allowLocalDevLoopback) return true;
+  if (protocol === "https:") return true;
+  if (protocol === "http:" && channel === "dev" && allowLocalDevLoopback) return true;
   return false;
 }
 
@@ -123,7 +123,7 @@ function normalizeOriginCandidate(
   channel: HostReleaseChannel,
   allowLocalDevLoopback: boolean,
 ): string | null {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
   if (!isUrlInAllowedDomainScope(rawUrl, { channel, allowLocalDevLoopback })) {
     return null;
   }
@@ -151,18 +151,19 @@ function normalizeExplicitTestStudioOrigin(
   rawOrigin: string | undefined,
   channel: HostReleaseChannel,
 ): string | null {
-  if (channel === 'stable' || typeof rawOrigin !== 'string' || !rawOrigin.trim()) {
+  if (channel === "stable" || typeof rawOrigin !== "string" || !rawOrigin.trim()) {
     return null;
   }
   try {
     const parsed = new URL(rawOrigin.trim());
     if (parsed.username || parsed.password) return null;
-    if (parsed.protocol === 'https:') {
+    if (parsed.protocol === "https:") {
       return parsed.origin;
     }
     if (
-      parsed.protocol === 'http:' &&
-      (parsed.hostname.toLowerCase() === '127.0.0.1' || parsed.hostname.toLowerCase() === 'localhost')
+      parsed.protocol === "http:" &&
+      (parsed.hostname.toLowerCase() === "127.0.0.1" ||
+        parsed.hostname.toLowerCase() === "localhost")
     ) {
       return parsed.origin;
     }
@@ -179,14 +180,14 @@ export function resolveAllowedStudioOrigins(options: {
   allowLocalDevLoopback?: boolean;
   explicitTestStudioOrigin?: string;
 }): Set<string> {
-  const allowLocalDev = Boolean(options.allowLocalDevLoopback && options.channel === 'dev');
+  const allowLocalDev = Boolean(options.allowLocalDevLoopback && options.channel === "dev");
   const explicitOrigin = normalizeExplicitTestStudioOrigin(
     options.explicitTestStudioOrigin,
     options.channel,
   );
   const hasExplicitInput =
     (Array.isArray(options.allowedOrigins) && options.allowedOrigins.length > 0) ||
-    (typeof options.studioUrl === 'string' && options.studioUrl.trim().length > 0) ||
+    (typeof options.studioUrl === "string" && options.studioUrl.trim().length > 0) ||
     Boolean(explicitOrigin);
 
   const candidates: string[] = [];
@@ -194,7 +195,7 @@ export function resolveAllowedStudioOrigins(options: {
     if (Array.isArray(options.allowedOrigins)) {
       candidates.push(...options.allowedOrigins);
     }
-    if (typeof options.studioUrl === 'string' && options.studioUrl.trim()) {
+    if (typeof options.studioUrl === "string" && options.studioUrl.trim()) {
       candidates.push(options.studioUrl);
     }
   } else {
@@ -222,7 +223,11 @@ function isMainFrame(
   if (senderFrame.parent !== undefined && senderFrame.parent !== null) {
     return false;
   }
-  if (senderFrame.top !== undefined && senderFrame.top !== null && senderFrame.top !== senderFrame) {
+  if (
+    senderFrame.top !== undefined &&
+    senderFrame.top !== null &&
+    senderFrame.top !== senderFrame
+  ) {
     return false;
   }
   if (expectedMainFrame !== undefined && expectedMainFrame !== null) {
@@ -248,53 +253,53 @@ export function authorizePrivilegedIpcSender(
 ): PrivilegedIpcAuthResult {
   const mainWindow = options.mainWindow;
   if (!mainWindow || mainWindow.isDestroyed?.()) {
-    return hostErr('UNAUTHORIZED', 'Main Studio window is not available');
+    return hostErr("UNAUTHORIZED", "Main Studio window is not available");
   }
 
   const mainWebContents = mainWindow.webContents;
   if (!mainWebContents || mainWebContents.isDestroyed?.()) {
-    return hostErr('UNAUTHORIZED', 'Main Studio webContents is not available');
+    return hostErr("UNAUTHORIZED", "Main Studio webContents is not available");
   }
 
   const sender = event?.sender;
-  if (!sender || sender.isDestroyed?.() || typeof sender.id !== 'number') {
-    return hostErr('UNAUTHORIZED', 'IPC sender is missing or destroyed');
+  if (!sender || sender.isDestroyed?.() || typeof sender.id !== "number") {
+    return hostErr("UNAUTHORIZED", "IPC sender is missing or destroyed");
   }
 
   if (sender.id !== mainWebContents.id) {
-    return hostErr('UNAUTHORIZED', 'IPC caller does not belong to the main Studio window');
+    return hostErr("UNAUTHORIZED", "IPC caller does not belong to the main Studio window");
   }
 
   const senderFrame = event?.senderFrame;
   if (!isMainFrame(senderFrame, mainWebContents.mainFrame)) {
-    return hostErr('UNAUTHORIZED', 'Only the main Studio frame may invoke privileged host APIs');
+    return hostErr("UNAUTHORIZED", "Only the main Studio frame may invoke privileged host APIs");
   }
 
   if (options.inWindowAuthFallbackActive) {
-    return hostErr('UNAUTHORIZED', 'Privileged host APIs are disabled during in-window sign-in');
+    return hostErr("UNAUTHORIZED", "Privileged host APIs are disabled during in-window sign-in");
   }
 
   const rawUrl = senderFrame?.url;
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
-    return hostErr('ORIGIN_DENIED', 'IPC sender frame URL is missing');
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+    return hostErr("ORIGIN_DENIED", "IPC sender frame URL is missing");
   }
 
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
-    return hostErr('ORIGIN_DENIED', 'IPC sender frame URL is invalid');
+    return hostErr("ORIGIN_DENIED", "IPC sender frame URL is invalid");
   }
 
-  if (parsed.pathname === '/auth' || parsed.pathname.startsWith('/auth/')) {
-    return hostErr('ORIGIN_DENIED', 'Privileged host APIs are disabled on authentication pages');
+  if (parsed.pathname === "/auth" || parsed.pathname.startsWith("/auth/")) {
+    return hostErr("ORIGIN_DENIED", "Privileged host APIs are disabled on authentication pages");
   }
 
   if (parsed.username || parsed.password) {
-    return hostErr('ORIGIN_DENIED', 'IPC sender URL must not contain embedded credentials');
+    return hostErr("ORIGIN_DENIED", "IPC sender URL must not contain embedded credentials");
   }
 
-  const allowLocalDev = Boolean(options.allowLocalDevLoopback && options.channel === 'dev');
+  const allowLocalDev = Boolean(options.allowLocalDevLoopback && options.channel === "dev");
   const explicitOrigin = normalizeExplicitTestStudioOrigin(
     options.explicitTestStudioOrigin,
     options.channel,
@@ -303,7 +308,7 @@ export function authorizePrivilegedIpcSender(
 
   if (!matchesExplicitTestOrigin) {
     if (!isAllowedPrivilegedProtocol(parsed.protocol, options.channel, allowLocalDev)) {
-      return hostErr('ORIGIN_DENIED', `IPC sender protocol "${parsed.protocol}" is not permitted`);
+      return hostErr("ORIGIN_DENIED", `IPC sender protocol "${parsed.protocol}" is not permitted`);
     }
 
     if (
@@ -312,7 +317,10 @@ export function authorizePrivilegedIpcSender(
         allowLocalDevLoopback: allowLocalDev,
       })
     ) {
-      return hostErr('ORIGIN_DENIED', `Origin "${parsed.origin}" is outside the allowed domain scope`);
+      return hostErr(
+        "ORIGIN_DENIED",
+        `Origin "${parsed.origin}" is outside the allowed domain scope`,
+      );
     }
   }
 
@@ -325,7 +333,7 @@ export function authorizePrivilegedIpcSender(
   });
 
   if (!allowedOrigins.has(parsed.origin)) {
-    return hostErr('ORIGIN_DENIED', `Origin "${parsed.origin}" is not an allowed Studio origin`);
+    return hostErr("ORIGIN_DENIED", `Origin "${parsed.origin}" is not an allowed Studio origin`);
   }
 
   return {
@@ -337,7 +345,7 @@ export function authorizePrivilegedIpcSender(
 }
 
 function normalizePathForComparison(rawPath: string): string {
-  let normalized = rawPath.replace(/\\/g, '/');
+  let normalized = rawPath.replace(/\\/g, "/");
   if (/^\/[a-zA-Z]:\//.test(normalized)) {
     normalized = normalized.slice(1);
   }
@@ -348,16 +356,16 @@ function parseSafeLocalHtmlFilePath(
   rawUrl: string,
   allowedFilenames: ReadonlySet<string> = ALLOWED_SPLASH_FILENAMES,
 ): string | null {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
   } catch {
     return null;
   }
-  if (parsed.protocol !== 'file:') return null;
+  if (parsed.protocol !== "file:") return null;
   if (parsed.username || parsed.password) return null;
-  if (parsed.hostname && parsed.hostname.toLowerCase() !== 'localhost') return null;
+  if (parsed.hostname && parsed.hostname.toLowerCase() !== "localhost") return null;
 
   let decodedPath: string;
   try {
@@ -368,10 +376,10 @@ function parseSafeLocalHtmlFilePath(
 
   if (!decodedPath || /[\0\r\n]/.test(decodedPath)) return null;
   const normalized = normalizePathForComparison(decodedPath);
-  const segments = normalized.split('/');
-  if (segments.some(segment => segment === '..')) return null;
+  const segments = normalized.split("/");
+  if (segments.some((segment) => segment === "..")) return null;
 
-  const basename = segments[segments.length - 1] ?? '';
+  const basename = segments[segments.length - 1] ?? "";
   if (!allowedFilenames.has(basename)) return null;
 
   return normalized;
@@ -387,42 +395,45 @@ export function authorizeSplashSender(
   options: SplashIpcGuardOptions,
 ): SplashIpcAuthResult {
   if (!(SPLASH_ALLOWED_ACTIONS as readonly string[]).includes(action)) {
-    return hostErr('POLICY_DENIED', `Action "${String(action)}" is not allowed on the splash channel`);
+    return hostErr(
+      "POLICY_DENIED",
+      `Action "${String(action)}" is not allowed on the splash channel`,
+    );
   }
 
   const splashWindow = options.splashWindow;
   if (!splashWindow || splashWindow.isDestroyed?.()) {
-    return hostErr('UNAUTHORIZED', 'Splash window is not available');
+    return hostErr("UNAUTHORIZED", "Splash window is not available");
   }
 
   const splashWebContents = splashWindow.webContents;
   if (!splashWebContents || splashWebContents.isDestroyed?.()) {
-    return hostErr('UNAUTHORIZED', 'Splash webContents is not available');
+    return hostErr("UNAUTHORIZED", "Splash webContents is not available");
   }
 
   const sender = event?.sender;
-  if (!sender || sender.isDestroyed?.() || typeof sender.id !== 'number') {
-    return hostErr('UNAUTHORIZED', 'IPC sender is missing or destroyed');
+  if (!sender || sender.isDestroyed?.() || typeof sender.id !== "number") {
+    return hostErr("UNAUTHORIZED", "IPC sender is missing or destroyed");
   }
 
   if (sender.id !== splashWebContents.id) {
-    return hostErr('UNAUTHORIZED', 'IPC caller does not belong to the splash window');
+    return hostErr("UNAUTHORIZED", "IPC caller does not belong to the splash window");
   }
 
   const senderFrame = event?.senderFrame;
   if (!isMainFrame(senderFrame, splashWebContents.mainFrame)) {
-    return hostErr('UNAUTHORIZED', 'Subframes are not permitted on the splash channel');
+    return hostErr("UNAUTHORIZED", "Subframes are not permitted on the splash channel");
   }
 
-  const filePath = parseSafeLocalHtmlFilePath(senderFrame?.url ?? '');
+  const filePath = parseSafeLocalHtmlFilePath(senderFrame?.url ?? "");
   if (!filePath) {
-    return hostErr('ORIGIN_DENIED', 'Splash action requires local splash.html or retry.html');
+    return hostErr("ORIGIN_DENIED", "Splash action requires local splash.html or retry.html");
   }
 
   if (Array.isArray(options.allowedFilePaths) && options.allowedFilePaths.length > 0) {
     const allowedSet = new Set(options.allowedFilePaths.map(normalizePathForComparison));
     if (!allowedSet.has(filePath)) {
-      return hostErr('ORIGIN_DENIED', 'Splash file path is outside the allowed local bundle paths');
+      return hostErr("ORIGIN_DENIED", "Splash file path is outside the allowed local bundle paths");
     }
   }
 
@@ -446,33 +457,42 @@ export function authorizeEnvSwitcherSender(
     allowedFilePaths?: readonly string[];
   },
 ): { ok: true; filePath: string; webContentsId: number } | HostInvokeFailure {
-  if (options.channel === 'stable') {
-    return hostErr('POLICY_DENIED', 'Environment switching is disabled in stable releases');
+  if (options.channel === "stable") {
+    return hostErr("POLICY_DENIED", "Environment switching is disabled in stable releases");
   }
   const win = options.envSwitcherWindow;
   if (!win || win.isDestroyed?.()) {
-    return hostErr('UNAUTHORIZED', 'Environment switcher window is not available');
+    return hostErr("UNAUTHORIZED", "Environment switcher window is not available");
   }
   const wc = win.webContents;
   if (!wc || wc.isDestroyed?.()) {
-    return hostErr('UNAUTHORIZED', 'Environment switcher webContents is not available');
+    return hostErr("UNAUTHORIZED", "Environment switcher webContents is not available");
   }
   const sender = event?.sender;
-  if (!sender || sender.isDestroyed?.() || typeof sender.id !== 'number' || sender.id !== wc.id) {
-    return hostErr('UNAUTHORIZED', 'IPC caller does not belong to the environment switcher window');
+  if (!sender || sender.isDestroyed?.() || typeof sender.id !== "number" || sender.id !== wc.id) {
+    return hostErr("UNAUTHORIZED", "IPC caller does not belong to the environment switcher window");
   }
   const senderFrame = event?.senderFrame;
   if (!isMainFrame(senderFrame, wc.mainFrame)) {
-    return hostErr('UNAUTHORIZED', 'Subframes are not permitted on the environment switcher channel');
+    return hostErr(
+      "UNAUTHORIZED",
+      "Subframes are not permitted on the environment switcher channel",
+    );
   }
-  const filePath = parseSafeLocalHtmlFilePath(senderFrame?.url ?? '', ALLOWED_ENV_SWITCHER_FILENAMES);
+  const filePath = parseSafeLocalHtmlFilePath(
+    senderFrame?.url ?? "",
+    ALLOWED_ENV_SWITCHER_FILENAMES,
+  );
   if (!filePath) {
-    return hostErr('ORIGIN_DENIED', 'Action requires local env-switcher.html');
+    return hostErr("ORIGIN_DENIED", "Action requires local env-switcher.html");
   }
   if (Array.isArray(options.allowedFilePaths) && options.allowedFilePaths.length > 0) {
     const allowedSet = new Set(options.allowedFilePaths.map(normalizePathForComparison));
     if (!allowedSet.has(filePath)) {
-      return hostErr('ORIGIN_DENIED', 'Environment switcher file path is outside allowed bundle paths');
+      return hostErr(
+        "ORIGIN_DENIED",
+        "Environment switcher file path is outside allowed bundle paths",
+      );
     }
   }
   return { ok: true, filePath, webContentsId: sender.id };

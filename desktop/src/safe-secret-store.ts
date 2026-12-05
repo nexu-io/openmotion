@@ -11,7 +11,7 @@
  * encryption is unavailable (e.g., headless Linux without a secret service).
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -20,12 +20,12 @@ import {
   readFileSync,
   renameSync,
   writeFileSync,
-} from 'node:fs';
-import path from 'node:path';
-import type { SecretStore } from '../../packages/local-atoms/index.ts';
+} from "node:fs";
+import path from "node:path";
+import type { SecretStore } from "../../packages/local-atoms/index.ts";
 
 const SAFE_SECRETS_SCHEMA_VERSION = 1;
-const SAFE_SECRETS_FILE_NAME = 'safe-secrets.json';
+const SAFE_SECRETS_FILE_NAME = "safe-secrets.json";
 
 export type ElectronSafeStorageLike = {
   isEncryptionAvailable: () => boolean;
@@ -52,7 +52,7 @@ function assertNotSymlink(targetPath: string): void {
 }
 
 function resolveSafeSecretsFilePath(dataDir: string): { dirPath: string; filePath: string } {
-  const dirPath = path.join(dataDir, 'secrets');
+  const dirPath = path.join(dataDir, "secrets");
   const filePath = path.join(dirPath, SAFE_SECRETS_FILE_NAME);
   return { dirPath, filePath };
 }
@@ -64,17 +64,17 @@ function readPersistedMap(dirPath: string, filePath: string): Record<string, str
     return {};
   }
   try {
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as Partial<PersistedSafeSecretsFile>;
+    const parsed = JSON.parse(readFileSync(filePath, "utf8")) as Partial<PersistedSafeSecretsFile>;
     if (
       parsed &&
       parsed.schemaVersion === SAFE_SECRETS_SCHEMA_VERSION &&
       parsed.entries &&
-      typeof parsed.entries === 'object' &&
+      typeof parsed.entries === "object" &&
       !Array.isArray(parsed.entries)
     ) {
       const clean: Record<string, string> = {};
       for (const [key, value] of Object.entries(parsed.entries)) {
-        if (typeof value === 'string') {
+        if (typeof value === "string") {
           clean[key] = value;
         }
       }
@@ -102,10 +102,10 @@ function writePersistedMap(
   };
   const tmpPath = path.join(
     dirPath,
-    `.${SAFE_SECRETS_FILE_NAME}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`,
+    `.${SAFE_SECRETS_FILE_NAME}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
   );
   writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, {
-    encoding: 'utf8',
+    encoding: "utf8",
     mode: 0o600,
   });
   try {
@@ -140,7 +140,7 @@ export function createElectronSafeSecretStore(
         return options.fallbackStore ? await options.fallbackStore.get(account) : null;
       }
       try {
-        return options.safeStorage.decryptString(Buffer.from(encoded, 'base64'));
+        return options.safeStorage.decryptString(Buffer.from(encoded, "base64"));
       } catch {
         // Tampered or unreadable ciphertext fails closed without leaking error details.
         return null;
@@ -149,18 +149,18 @@ export function createElectronSafeSecretStore(
 
     async set(account: string, secret: string): Promise<void> {
       if (!account) {
-        throw new Error('Secret account key must be a non-empty string');
+        throw new Error("Secret account key must be a non-empty string");
       }
       if (!isAvailable()) {
         if (options.fallbackStore) {
           await options.fallbackStore.set(account, secret);
           return;
         }
-        throw new Error('OS-backed safeStorage encryption is unavailable');
+        throw new Error("OS-backed safeStorage encryption is unavailable");
       }
       const encrypted = options.safeStorage.encryptString(secret);
       const entries = readPersistedMap(dirPath, filePath);
-      entries[account] = Buffer.from(encrypted).toString('base64');
+      entries[account] = Buffer.from(encrypted).toString("base64");
       writePersistedMap(dirPath, filePath, entries);
       // Clean up any legacy fallback entry for the same account so secrets do not linger in two stores.
       if (options.fallbackStore) {

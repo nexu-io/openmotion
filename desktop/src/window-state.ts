@@ -1,5 +1,5 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
 export type WindowBounds = {
   x?: number;
@@ -34,7 +34,7 @@ export type WindowStateDefaults = {
 const MIN_VISIBLE_OVERLAP_PX = 80;
 
 function isFiniteNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value);
+  return typeof value === "number" && Number.isFinite(value);
 }
 
 function overlapsWorkArea(bounds: Required<WindowBounds>, area: DisplayWorkArea): boolean {
@@ -68,10 +68,16 @@ export function resolveRestoredWindowBounds(
       width: minClampedWidth,
       height: minClampedHeight,
     };
-    const matchingArea = workAreas.find(area => overlapsWorkArea(candidate, area));
+    const matchingArea = workAreas.find((area) => overlapsWorkArea(candidate, area));
     if (matchingArea) {
-      const clampedWidth = Math.min(minClampedWidth, Math.max(defaults.minWidth, matchingArea.width));
-      const clampedHeight = Math.min(minClampedHeight, Math.max(defaults.minHeight, matchingArea.height));
+      const clampedWidth = Math.min(
+        minClampedWidth,
+        Math.max(defaults.minWidth, matchingArea.width),
+      );
+      const clampedHeight = Math.min(
+        minClampedHeight,
+        Math.max(defaults.minHeight, matchingArea.height),
+      );
       const minX = matchingArea.x;
       const maxX = Math.max(minX, matchingArea.x + matchingArea.width - clampedWidth);
       const minY = matchingArea.y;
@@ -106,8 +112,8 @@ export function readWindowState(filePath: string): PersistedWindowState | null {
   try {
     if (!existsSync(filePath)) return null;
     if (lstatSync(filePath).isSymbolicLink()) return null;
-    const raw = JSON.parse(readFileSync(filePath, 'utf8')) as Record<string, unknown>;
-    if (!raw || typeof raw !== 'object') return null;
+    const raw = JSON.parse(readFileSync(filePath, "utf8")) as Record<string, unknown>;
+    if (!raw || typeof raw !== "object") return null;
     if (!isFiniteNumber(raw.width) || !isFiniteNumber(raw.height)) return null;
     return {
       version: 1,

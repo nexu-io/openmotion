@@ -1,6 +1,6 @@
-export type DesktopPlatform = 'darwin' | 'win32' | 'linux';
+export type DesktopPlatform = "darwin" | "win32" | "linux";
 
-export type DesktopTitleBarStyle = 'hiddenInset' | 'hiddenOverlay' | 'custom' | 'native';
+export type DesktopTitleBarStyle = "hiddenInset" | "hiddenOverlay" | "custom" | "native";
 
 export type DesktopChromeInsets = {
   platform: DesktopPlatform;
@@ -16,14 +16,14 @@ export type DesktopChromeInsets = {
 };
 
 export type DesktopUpdateStatus =
-  | 'idle'
-  | 'checking'
-  | 'available'
-  | 'downloading'
-  | 'downloaded'
-  | 'up-to-date'
-  | 'unsupported'
-  | 'error';
+  | "idle"
+  | "checking"
+  | "available"
+  | "downloading"
+  | "downloaded"
+  | "up-to-date"
+  | "unsupported"
+  | "error";
 
 export type DesktopUpdateState = {
   status: DesktopUpdateStatus;
@@ -41,18 +41,18 @@ export type DesktopUpdateState = {
 };
 
 export type DesktopMenuAction =
-  | 'open-settings'
-  | 'open-about'
-  | 'open-help'
-  | 'check-updates'
-  | 'export-logs'
-  | 'report-issue'
-  | 'join-community-feishu'
-  | 'join-community-discord'
-  | 'new-project'
-  | 'open-mcp-connect'
-  | 'open-agent-runtimes'
-  | 'reload-app';
+  | "open-settings"
+  | "open-about"
+  | "open-help"
+  | "check-updates"
+  | "export-logs"
+  | "report-issue"
+  | "join-community-feishu"
+  | "join-community-discord"
+  | "new-project"
+  | "open-mcp-connect"
+  | "open-agent-runtimes"
+  | "reload-app";
 
 export type DesktopAppInfo = {
   isDesktop: true;
@@ -65,7 +65,7 @@ export type DesktopAppInfo = {
   isPackaged: boolean;
   logDir: string;
   dataDir: string;
-  releaseChannel: 'stable' | 'beta' | 'dev';
+  releaseChannel: "stable" | "beta" | "dev";
 };
 
 export type DesktopDiagnosticExportResult = {
@@ -76,7 +76,7 @@ export type DesktopDiagnosticExportResult = {
   error?: string;
 };
 
-export type DesktopSplashStep = 'engine' | 'agents' | 'account' | 'ready';
+export type DesktopSplashStep = "engine" | "agents" | "account" | "ready";
 
 export type DesktopSplashAccountView = {
   state: string;
@@ -97,7 +97,7 @@ export type DesktopSplashProgress = {
   detail?: string;
   agentsCount?: number;
   agentsNames?: string[];
-  mode?: 'booting' | 'signin' | 'welcome' | 'error';
+  mode?: "booting" | "signin" | "welcome" | "error";
   account?: DesktopSplashAccountView;
   errorMessage?: string;
 };
@@ -106,7 +106,7 @@ export type DesktopBridgeApi = {
   getAppInfo: () => Promise<DesktopAppInfo>;
   getChromeState: () => Promise<DesktopChromeInsets>;
   subscribeChromeState: (callback: (state: DesktopChromeInsets) => void) => () => void;
-  setTheme: (theme: 'light' | 'dark') => Promise<void>;
+  setTheme: (theme: "light" | "dark") => Promise<void>;
   windowMinimize: () => Promise<void>;
   windowToggleMaximize: () => Promise<void>;
   windowClose: () => Promise<void>;
@@ -151,19 +151,18 @@ export function resolveDesktopChrome(input: {
   const maximized = Boolean(input.maximized);
   const rawZoom = input.zoomFactor;
   const zoomFactor =
-    typeof rawZoom === 'number' && Number.isFinite(rawZoom) && rawZoom > 0
+    typeof rawZoom === "number" && Number.isFinite(rawZoom) && rawZoom > 0
       ? Math.min(3, Math.max(0.25, rawZoom))
       : 1;
-  const scaleDipToCss = (dip: number): number =>
-    dip <= 0 ? 0 : Math.ceil(dip / zoomFactor);
+  const scaleDipToCss = (dip: number): number => (dip <= 0 ? 0 : Math.ceil(dip / zoomFactor));
   const baseTitleBarHeight = 46;
   const titleBarHeight = Math.max(baseTitleBarHeight, scaleDipToCss(baseTitleBarHeight));
 
-  if (input.platform === 'darwin') {
+  if (input.platform === "darwin") {
     const safeTop = fullscreen ? 0 : titleBarHeight;
     return {
-      platform: 'darwin',
-      titleBarStyle: 'hiddenInset',
+      platform: "darwin",
+      titleBarStyle: "hiddenInset",
       insetLeft: fullscreen ? 0 : scaleDipToCss(78),
       insetRight: 0,
       titleBarHeight,
@@ -175,11 +174,11 @@ export function resolveDesktopChrome(input: {
     };
   }
 
-  if (input.platform === 'win32') {
+  if (input.platform === "win32") {
     const safeTop = fullscreen ? 0 : titleBarHeight;
     return {
-      platform: 'win32',
-      titleBarStyle: 'hiddenOverlay',
+      platform: "win32",
+      titleBarStyle: "hiddenOverlay",
       insetLeft: 0,
       insetRight: fullscreen ? 0 : scaleDipToCss(138),
       titleBarHeight,
@@ -193,8 +192,8 @@ export function resolveDesktopChrome(input: {
 
   const useCustom = input.linuxCustomTitleBar !== false;
   return {
-    platform: 'linux',
-    titleBarStyle: useCustom ? 'custom' : 'native',
+    platform: "linux",
+    titleBarStyle: useCustom ? "custom" : "native",
     insetLeft: 0,
     insetRight: 0,
     titleBarHeight: useCustom ? titleBarHeight : baseTitleBarHeight,

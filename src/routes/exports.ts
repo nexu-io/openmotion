@@ -1,10 +1,10 @@
-import { Hono, type Context } from 'hono';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ExportExpectation } from '../../shared/export-spec.ts';
-import { hasMinRole, hasScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { JobProgressEvent } from '../contracts/events.ts';
-import type { ExportFormat, ExportJobRecord, ExportService } from '../services/export-service.ts';
+import { Hono, type Context } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { ExportExpectation } from "../../shared/export-spec.ts";
+import { hasMinRole, hasScope, type AuthContext, type PatScope } from "../contracts/auth.ts";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import type { JobProgressEvent } from "../contracts/events.ts";
+import type { ExportFormat, ExportJobRecord, ExportService } from "../services/export-service.ts";
 
 export interface ExportRoutesDeps {
   readonly exportService: ExportService;
@@ -12,52 +12,58 @@ export interface ExportRoutesDeps {
   readonly sseKeepaliveMs?: number;
 }
 
-const TERMINAL_STATES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled']);
+const TERMINAL_STATES: ReadonlySet<string> = new Set(["completed", "failed", "cancelled"]);
 
 function resolveAuth(c: Context, deps: ExportRoutesDeps): AuthContext {
-  const ctx = deps.getAuth ? deps.getAuth(c) : ((c.get as (key: string) => unknown)('auth') as AuthContext | undefined);
+  const ctx = deps.getAuth
+    ? deps.getAuth(c)
+    : ((c.get as (key: string) => unknown)("auth") as AuthContext | undefined);
   if (!ctx || !ctx.workspaceId) {
-    throw new CloudError('UNAUTHORIZED', 'Authentication required', { status: 401 });
+    throw new CloudError("UNAUTHORIZED", "Authentication required", { status: 401 });
   }
   return ctx;
 }
 
 function assertAuthorized(ctx: AuthContext, scope: PatScope, write = false): void {
   if (!hasScope(ctx, scope)) {
-    throw new CloudError('INSUFFICIENT_SCOPE', `Missing required scope: ${scope}`, { status: 403 });
+    throw new CloudError("INSUFFICIENT_SCOPE", `Missing required scope: ${scope}`, { status: 403 });
   }
-  if (write && !hasMinRole(ctx, 'editor')) {
-    throw new CloudError('FORBIDDEN', 'Workspace editor role or higher is required', { status: 403 });
+  if (write && !hasMinRole(ctx, "editor")) {
+    throw new CloudError("FORBIDDEN", "Workspace editor role or higher is required", {
+      status: 403,
+    });
   }
 }
 
 function requireParam(c: Context, name: string): string {
   const value = c.req.param(name);
   if (!value) {
-    throw new CloudError('INVALID_ARGUMENT', `Missing route parameter: ${name}`, { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", `Missing route parameter: ${name}`, { status: 400 });
   }
   return value;
 }
 
 async function readOptionalJsonBody(c: Context): Promise<Record<string, unknown>> {
-  const contentLength = c.req.header('content-length');
-  if (contentLength === '0') return {};
-  const contentType = c.req.header('content-type') ?? '';
-  if (!contentType.includes('application/json')) return {};
+  const contentLength = c.req.header("content-length");
+  if (contentLength === "0") return {};
+  const contentType = c.req.header("content-type") ?? "";
+  if (!contentType.includes("application/json")) return {};
   try {
     const body = await c.req.json();
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Request body must be a JSON object', { status: 400 });
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new CloudError("INVALID_ARGUMENT", "Request body must be a JSON object", {
+        status: 400,
+      });
     }
     return body as Record<string, unknown>;
   } catch (error) {
     if (isCloudError(error)) throw error;
-    throw new CloudError('INVALID_ARGUMENT', 'Invalid JSON request body', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "Invalid JSON request body", { status: 400 });
   }
 }
 
 function mapStudioProgressStatus(state: string): string {
-  return state === 'completed' ? 'complete' : state;
+  return state === "completed" ? "complete" : state;
 }
 
 function formatProgressPayload(job: ExportJobRecord): Record<string, unknown> {
@@ -78,7 +84,10 @@ function formatProgressPayload(job: ExportJobRecord): Record<string, unknown> {
   };
 }
 
-function formatLiveProgressEvent(event: JobProgressEvent, fallbackFilename: string): Record<string, unknown> {
+function formatLiveProgressEvent(
+  event: JobProgressEvent,
+  fallbackFilename: string,
+): Record<string, unknown> {
   const result = event.resultJson ?? {};
   return {
     jobId: event.jobId,
@@ -87,10 +96,10 @@ function formatLiveProgressEvent(event: JobProgressEvent, fallbackFilename: stri
     status: mapStudioProgressStatus(event.state),
     stage: event.stage ?? event.state,
     progress: event.progress,
-    filename: typeof result.outputName === 'string' ? result.outputName : fallbackFilename,
-    ...(typeof result.bytes === 'number' ? { size: result.bytes, bytes: result.bytes } : {}),
-    ...(typeof result.durationMs === 'number' ? { durationMs: result.durationMs } : {}),
-    ...(typeof result.audioLoweredDb === 'number' ? { audioLoweredDb: result.audioLoweredDb } : {}),
+    filename: typeof result.outputName === "string" ? result.outputName : fallbackFilename,
+    ...(typeof result.bytes === "number" ? { size: result.bytes, bytes: result.bytes } : {}),
+    ...(typeof result.durationMs === "number" ? { durationMs: result.durationMs } : {}),
+    ...(typeof result.audioLoweredDb === "number" ? { audioLoweredDb: result.audioLoweredDb } : {}),
     ...(event.errorCode ? { errorCode: event.errorCode } : {}),
     ...(event.errorMessage ? { error: event.errorMessage } : {}),
     ts: event.ts,
@@ -108,8 +117,8 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     }
     return c.json(
       {
-        code: 'INTERNAL_ERROR',
-        error: error instanceof Error ? error.message : 'Unexpected export error',
+        code: "INTERNAL_ERROR",
+        error: error instanceof Error ? error.message : "Unexpected export error",
       },
       500,
     );
@@ -118,8 +127,8 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
   // POST /projects/:projectId/exports & /projects/:projectId/render — freeze snapshot + enqueue export_render
   const handleStartExport = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'exports:write', true);
-    const projectId = requireParam(c, 'projectId');
+    assertAuthorized(auth, "exports:write", true);
+    const projectId = requireParam(c, "projectId");
     const body = await readOptionalJsonBody(c);
 
     const started = await exportService.startExport(auth, projectId, {
@@ -130,14 +139,14 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
       compositionPath: (body.compositionPath ?? body.composition) as string | undefined,
       outputName: (body.outputName ?? body.filename) as string | undefined,
       format: body.format as ExportFormat | undefined,
-      phase1: typeof body.phase1 === 'boolean' ? body.phase1 : undefined,
+      phase1: typeof body.phase1 === "boolean" ? body.phase1 : undefined,
       settings:
-        body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)
+        body.settings && typeof body.settings === "object" && !Array.isArray(body.settings)
           ? (body.settings as Record<string, unknown>)
           : undefined,
       expected: body.expected as ExportExpectation | undefined,
       workId: body.workId as string | undefined,
-      exportRoute: 'studio',
+      exportRoute: "studio",
     });
 
     return c.json(
@@ -154,59 +163,59 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
       started.replayed ? 200 : 202,
     );
   };
-  app.post('/projects/:projectId/exports', handleStartExport);
-  app.post('/projects/:projectId/render', handleStartExport);
+  app.post("/projects/:projectId/exports", handleStartExport);
+  app.post("/projects/:projectId/render", handleStartExport);
 
   // GET /projects/:projectId/exports & /projects/:projectId/renders — list project exports
   const handleListExports = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'projects:read');
-    const projectId = requireParam(c, 'projectId');
-    const limitParam = c.req.query('limit');
+    assertAuthorized(auth, "projects:read");
+    const projectId = requireParam(c, "projectId");
+    const limitParam = c.req.query("limit");
     const limit = limitParam !== undefined ? Number(limitParam) : undefined;
     const exportsList = await exportService.listProjectExports(auth, projectId, {
       ...(limit && Number.isFinite(limit) ? { limit } : {}),
     });
     return c.json({ exports: exportsList, renders: exportsList }, 200);
   };
-  app.get('/projects/:projectId/exports', handleListExports);
-  app.get('/projects/:projectId/renders', handleListExports);
+  app.get("/projects/:projectId/exports", handleListExports);
+  app.get("/projects/:projectId/renders", handleListExports);
 
   // GET & HEAD /projects/:projectId/renders/file/:filename
   // NOTE: Hono routes HEAD through GET handlers (`c.req.method === 'HEAD'`).
   // Answer HEAD directly from PG metadata (NEVER redirect HEAD to a GET-signed S3 URL!).
-  app.get('/projects/:projectId/renders/file/:filename', async (c) => {
+  app.get("/projects/:projectId/renders/file/:filename", async (c) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'projects:read');
-    const projectId = requireParam(c, 'projectId');
-    const filename = requireParam(c, 'filename');
+    assertAuthorized(auth, "projects:read");
+    const projectId = requireParam(c, "projectId");
+    const filename = requireParam(c, "filename");
     const meta = await exportService.getExportFileMetadataByName(auth, projectId, filename);
-    if (c.req.method === 'HEAD') {
+    if (c.req.method === "HEAD") {
       return new Response(null, {
         status: 200,
         headers: {
-          'Content-Type': meta.mimeType,
-          'Content-Length': String(meta.sizeBytes),
-          'Accept-Ranges': 'bytes',
+          "Content-Type": meta.mimeType,
+          "Content-Length": String(meta.sizeBytes),
+          "Accept-Ranges": "bytes",
           ETag: meta.etag,
-          'Cache-Control': 'private, max-age=60',
-          'X-Content-Type-Options': 'nosniff',
+          "Cache-Control": "private, max-age=60",
+          "X-Content-Type-Options": "nosniff",
         },
       });
     }
     const isDownload =
-      c.req.query('download') !== undefined &&
-      c.req.query('download') !== '0' &&
-      c.req.query('download') !== 'false';
+      c.req.query("download") !== undefined &&
+      c.req.query("download") !== "0" &&
+      c.req.query("download") !== "false";
     const isFrame =
       !isDownload &&
-      meta.mimeType.startsWith('video/') &&
-      c.req.query('frame') !== undefined &&
-      c.req.query('frame') !== '0' &&
-      c.req.query('frame') !== 'false';
-    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query('retry') ?? '');
+      meta.mimeType.startsWith("video/") &&
+      c.req.query("frame") !== undefined &&
+      c.req.query("frame") !== "0" &&
+      c.req.query("frame") !== "false";
+    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query("retry") ?? "");
     const presigned = await exportService.presignExportFile(auth, meta.jobId, {
-      disposition: isFrame ? 'inline' : 'attachment',
+      disposition: isFrame ? "inline" : "attachment",
       frame: isFrame,
       bypassCacheWindow: isRetry,
     });
@@ -214,26 +223,26 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
       status: 302,
       headers: {
         Location: presigned.url,
-        'Cache-Control': isRetry ? 'no-store' : 'private, max-age=60',
-        Vary: 'Origin, Cookie',
+        "Cache-Control": isRetry ? "no-store" : "private, max-age=60",
+        Vary: "Origin, Cookie",
         ETag: meta.etag,
       },
     });
   });
 
   // GET /exports/:jobId — job status JSON
-  app.get('/exports/:jobId', async (c) => {
+  app.get("/exports/:jobId", async (c) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'projects:read');
-    const job = await exportService.getExport(auth, requireParam(c, 'jobId'));
+    assertAuthorized(auth, "projects:read");
+    const job = await exportService.getExport(auth, requireParam(c, "jobId"));
     return c.json({ job }, 200);
   });
 
   // GET /exports/:jobId/progress & /render/:jobId/progress — SSE backed by om:job:{jobId}
   const handleProgressSse = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'projects:read');
-    const jobId = requireParam(c, 'jobId');
+    assertAuthorized(auth, "projects:read");
+    const jobId = requireParam(c, "jobId");
     const initial = await exportService.getExport(auth, jobId);
 
     const encoder = new TextEncoder();
@@ -284,18 +293,20 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
         const abortHandler = () => {
           void closeStream();
         };
-        c.req.raw.signal.addEventListener('abort', abortHandler, { once: true });
+        c.req.raw.signal.addEventListener("abort", abortHandler, { once: true });
 
         try {
           unsubscribe = await exportService.subscribeJobProgress(jobId, (event) => {
             if (event.workspaceId !== auth.workspaceId) return;
-            enqueueText(`data: ${JSON.stringify(formatLiveProgressEvent(event, initial.outputName))}\n\n`);
+            enqueueText(
+              `data: ${JSON.stringify(formatLiveProgressEvent(event, initial.outputName))}\n\n`,
+            );
             if (TERMINAL_STATES.has(event.state)) {
               void closeStream();
             }
           });
         } catch (error) {
-          c.req.raw.signal.removeEventListener('abort', abortHandler);
+          c.req.raw.signal.removeEventListener("abort", abortHandler);
           await cleanup();
           controller.error(error);
           return;
@@ -310,7 +321,7 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
         }
 
         keepaliveTimer = setInterval(() => {
-          enqueueText(': keepalive\n\n');
+          enqueueText(": keepalive\n\n");
         }, keepaliveMs);
         keepaliveTimer.unref();
       },
@@ -322,112 +333,118 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     return new Response(stream, {
       status: 200,
       headers: {
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-        Connection: 'keep-alive',
-        'X-Accel-Buffering': 'no',
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+        "X-Accel-Buffering": "no",
       },
     });
   };
-  app.get('/exports/:jobId/progress', handleProgressSse);
-  app.get('/render/:jobId/progress', handleProgressSse);
+  app.get("/exports/:jobId/progress", handleProgressSse);
+  app.get("/render/:jobId/progress", handleProgressSse);
 
   // POST /exports/:jobId/cancel & /render/:jobId/cancel
   const handleCancel = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'exports:write', true);
-    const job = await exportService.cancelExport(auth, requireParam(c, 'jobId'));
-    return c.json({ jobId: job.id, state: job.state, status: mapStudioProgressStatus(job.state), job }, 200);
+    assertAuthorized(auth, "exports:write", true);
+    const job = await exportService.cancelExport(auth, requireParam(c, "jobId"));
+    return c.json(
+      { jobId: job.id, state: job.state, status: mapStudioProgressStatus(job.state), job },
+      200,
+    );
   };
-  app.post('/exports/:jobId/cancel', handleCancel);
-  app.post('/render/:jobId/cancel', handleCancel);
+  app.post("/exports/:jobId/cancel", handleCancel);
+  app.post("/render/:jobId/cancel", handleCancel);
 
   // DELETE /exports/:jobId & /render/:jobId
   const handleDelete = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'exports:write', true);
-    const result = await exportService.deleteExport(auth, requireParam(c, 'jobId'));
+    assertAuthorized(auth, "exports:write", true);
+    const result = await exportService.deleteExport(auth, requireParam(c, "jobId"));
     return c.json({ ok: true, ...result }, 200);
   };
-  app.delete('/exports/:jobId', handleDelete);
-  app.delete('/render/:jobId', handleDelete);
+  app.delete("/exports/:jobId", handleDelete);
+  app.delete("/render/:jobId", handleDelete);
 
   // GET & HEAD /exports/:jobId/download & /render/:jobId/download
   // Answer HEAD directly from PG metadata (NO S3 redirect); GET returns 302 Presigned GET (attachment).
   const handleDownloadFile = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'projects:read');
-    const jobId = requireParam(c, 'jobId');
-    if (c.req.method === 'HEAD') {
+    assertAuthorized(auth, "projects:read");
+    const jobId = requireParam(c, "jobId");
+    if (c.req.method === "HEAD") {
       const meta = await exportService.getExportFileMetadata(auth, jobId);
       return new Response(null, {
         status: 200,
         headers: {
-          'Content-Type': meta.mimeType,
-          'Content-Length': String(meta.sizeBytes),
-          'Accept-Ranges': 'bytes',
+          "Content-Type": meta.mimeType,
+          "Content-Length": String(meta.sizeBytes),
+          "Accept-Ranges": "bytes",
           ETag: meta.etag,
-          'Cache-Control': 'private, max-age=60',
-          'X-Content-Type-Options': 'nosniff',
+          "Cache-Control": "private, max-age=60",
+          "X-Content-Type-Options": "nosniff",
         },
       });
     }
     const presigned = await exportService.presignExportFile(auth, jobId, {
-      disposition: 'attachment',
+      disposition: "attachment",
     });
     return new Response(null, {
       status: 302,
       headers: {
         Location: presigned.url,
-        'Cache-Control': 'private, max-age=60',
-        Vary: 'Origin, Cookie',
+        "Cache-Control": "private, max-age=60",
+        Vary: "Origin, Cookie",
         ETag: presigned.metadata.etag,
       },
     });
   };
-  app.get('/exports/:jobId/download', handleDownloadFile);
-  app.get('/render/:jobId/download', handleDownloadFile);
+  app.get("/exports/:jobId/download", handleDownloadFile);
+  app.get("/render/:jobId/download", handleDownloadFile);
 
   // GET & HEAD /exports/:jobId/view & /render/:jobId/view
   // Answer HEAD directly from PG metadata (NO S3 redirect); GET returns 302 Presigned GET (inline).
   const handleViewFile = async (c: Context) => {
     const auth = resolveAuth(c, deps);
-    assertAuthorized(auth, 'projects:read');
-    const jobId = requireParam(c, 'jobId');
-    if (c.req.method === 'HEAD') {
+    assertAuthorized(auth, "projects:read");
+    const jobId = requireParam(c, "jobId");
+    if (c.req.method === "HEAD") {
       const meta = await exportService.getExportFileMetadata(auth, jobId);
       return new Response(null, {
         status: 200,
         headers: {
-          'Content-Type': meta.mimeType,
-          'Content-Length': String(meta.sizeBytes),
-          'Accept-Ranges': 'bytes',
+          "Content-Type": meta.mimeType,
+          "Content-Length": String(meta.sizeBytes),
+          "Accept-Ranges": "bytes",
           ETag: meta.etag,
-          'Cache-Control': 'private, max-age=60',
-          'X-Content-Type-Options': 'nosniff',
+          "Cache-Control": "private, max-age=60",
+          "X-Content-Type-Options": "nosniff",
         },
       });
     }
-    const isFrame = c.req.query('frame') !== undefined && c.req.query('frame') !== '0' && c.req.query('frame') !== 'false';
-    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query('retry') ?? '');
+    const isFrame =
+      c.req.query("frame") !== undefined &&
+      c.req.query("frame") !== "0" &&
+      c.req.query("frame") !== "false";
+    const isRetry = isFrame && /^[1-9]\d*$/.test(c.req.query("retry") ?? "");
     const presigned = await exportService.presignExportFile(auth, jobId, {
-      disposition: 'inline',
+      disposition: "inline",
       frame: isFrame,
       bypassCacheWindow: isRetry,
     });
-    const isVideoFrameRetry = isRetry && presigned.metadata.mimeType.startsWith('video/');
+    const isVideoFrameRetry = isRetry && presigned.metadata.mimeType.startsWith("video/");
     return new Response(null, {
       status: 302,
       headers: {
         Location: presigned.url,
-        'Cache-Control': isVideoFrameRetry ? 'no-store' : 'private, max-age=60',
-        Vary: 'Origin, Cookie',
+        "Cache-Control": isVideoFrameRetry ? "no-store" : "private, max-age=60",
+        Vary: "Origin, Cookie",
         ETag: presigned.metadata.etag,
       },
     });
   };
-  app.get('/exports/:jobId/view', handleViewFile);
-  app.get('/render/:jobId/view', handleViewFile);
+  app.get("/exports/:jobId/view", handleViewFile);
+  app.get("/render/:jobId/view", handleViewFile);
 
   return app;
 }

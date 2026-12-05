@@ -1,21 +1,21 @@
-import { createHash } from 'node:crypto';
-import { PREVIEW_FIRST_FRAME } from './preview-first-frame.ts';
-import { PREVIEW_ASSET_READINESS } from './preview-asset-readiness.ts';
-import { PREVIEW_INSPECTOR } from './preview-inspector.ts';
-import { PREVIEW_INSPECTOR_STYLES } from './preview-inspector-styles.ts';
-import { PREVIEW_TIMELINE_MANIFEST } from './preview-timeline-manifest.ts';
-import { PREVIEW_LAYERS } from './preview-layers.ts';
-import { PREVIEW_INLINE_TEXT } from './preview-inline-text.ts';
-import { PREVIEW_CANVAS_DRAG } from './preview-canvas-drag.ts';
-import { PREVIEW_TIMELINE_CONTROLS } from './preview-timeline-controls.ts';
-import { PREVIEW_PARKED_SCENE } from './preview-parked-scene.ts';
-import { PREVIEW_SCENE_GESTURES } from './preview-scene-gestures.ts';
-import { PREVIEW_PEER_TIMING } from './preview-peer-timing.ts';
-import type { PreviewLiveEdits } from '../../../shared/preview-timing.ts';
-import { PREVIEW_THUMBNAIL_CAPTURE } from './preview-thumbnail-capture.ts';
-import { PREVIEW_BROWSER_EXPORT } from './preview-browser-export.ts';
-import { canvasFrameTransform } from '../../../packages/edit-core/composition-canvas.ts';
-import { paintCanvasFraming } from '../../../shared/preview-canvas-framing.ts';
+import { createHash } from "node:crypto";
+import { PREVIEW_FIRST_FRAME } from "./preview-first-frame.ts";
+import { PREVIEW_ASSET_READINESS } from "./preview-asset-readiness.ts";
+import { PREVIEW_INSPECTOR } from "./preview-inspector.ts";
+import { PREVIEW_INSPECTOR_STYLES } from "./preview-inspector-styles.ts";
+import { PREVIEW_TIMELINE_MANIFEST } from "./preview-timeline-manifest.ts";
+import { PREVIEW_LAYERS } from "./preview-layers.ts";
+import { PREVIEW_INLINE_TEXT } from "./preview-inline-text.ts";
+import { PREVIEW_CANVAS_DRAG } from "./preview-canvas-drag.ts";
+import { PREVIEW_TIMELINE_CONTROLS } from "./preview-timeline-controls.ts";
+import { PREVIEW_PARKED_SCENE } from "./preview-parked-scene.ts";
+import { PREVIEW_SCENE_GESTURES } from "./preview-scene-gestures.ts";
+import { PREVIEW_PEER_TIMING } from "./preview-peer-timing.ts";
+import type { PreviewLiveEdits } from "../../../shared/preview-timing.ts";
+import { PREVIEW_THUMBNAIL_CAPTURE } from "./preview-thumbnail-capture.ts";
+import { PREVIEW_BROWSER_EXPORT } from "./preview-browser-export.ts";
+import { canvasFrameTransform } from "../../../packages/edit-core/composition-canvas.ts";
+import { paintCanvasFraming } from "../../../shared/preview-canvas-framing.ts";
 
 function scopedScript(configuration: string, body: string): string {
   return `(function(){
@@ -38,8 +38,10 @@ function scopedScript(configuration: string, body: string): string {
 }
 
 export function previewBuildBusyScript(projectId: string, retryAfterSeconds: number): string {
-  return scopedScript(`var projectId=${JSON.stringify(projectId).replace(/</g, '\\u003c')};`,
-    `post('preview-build-busy',{retryAfterMs:${retryAfterSeconds * 1000}});`);
+  return scopedScript(
+    `var projectId=${JSON.stringify(projectId).replace(/</g, "\\u003c")};`,
+    `post('preview-build-busy',{retryAfterMs:${retryAfterSeconds * 1000}});`,
+  );
 }
 
 /**
@@ -55,10 +57,12 @@ export const PREVIEW_SOURCE_IDENTITY = `
 `;
 
 // Rotate the content address once for clients holding a cached 404 from before shared publication.
-export const PREVIEW_BRIDGE_SCRIPT = scopedScript(`
+export const PREVIEW_BRIDGE_SCRIPT = scopedScript(
+  `
   /* Shared preview bridge archive v1. */
   var settings=JSON.parse(document.currentScript.getAttribute('data-openmotion-preview'));
-  var projectId=settings.projectId, compositionPath=settings.compositionPath, sourceVersions=settings.sourceVersions;`, `
+  var projectId=settings.projectId, compositionPath=settings.compositionPath, sourceVersions=settings.sourceVersions;`,
+  `
   ${PREVIEW_SOURCE_IDENTITY}
   const paintCanvasFraming = ${paintCanvasFraming.toString()};
   const canvasFrameTransform = ${canvasFrameTransform.toString()};
@@ -433,24 +437,61 @@ export const PREVIEW_BRIDGE_SCRIPT = scopedScript(`
     });
   }
   setInterval(function(){ if(document.visibilityState!=='hidden' && !(isCaptureMode && durationBootAnnounced)) post('timeline-state',timeline()); },500);
-`);
+`,
+);
 
-export const PREVIEW_BRIDGE_PATH = '/api/preview-bridge.js';
-export const PREVIEW_BRIDGE_VERSION = createHash('sha256').update(PREVIEW_BRIDGE_SCRIPT).digest('hex');
-export const PREVIEW_BRIDGE_ASSET = '/api/preview-bridge/' + PREVIEW_BRIDGE_VERSION + '.js';
+export const PREVIEW_BRIDGE_PATH = "/api/preview-bridge.js";
+export const PREVIEW_BRIDGE_VERSION = createHash("sha256")
+  .update(PREVIEW_BRIDGE_SCRIPT)
+  .digest("hex");
+export const PREVIEW_BRIDGE_ASSET = "/api/preview-bridge/" + PREVIEW_BRIDGE_VERSION + ".js";
 export const PREVIEW_BRIDGE_ASSET_RE = /^\/api\/preview-bridge\/([a-f0-9]{64})\.js$/;
-const bridgeIntegrity = 'sha256-' + Buffer.from(PREVIEW_BRIDGE_VERSION, 'hex').toString('base64');
+const bridgeIntegrity = "sha256-" + Buffer.from(PREVIEW_BRIDGE_VERSION, "hex").toString("base64");
 
 function htmlAttribute(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
-export function bridgeDocumentTags(origin: string, projectId: string, compositionPath: string, sourceVersions: Record<string, string>, options: {
-  studioOrigin?: string; canRebindTiming?: boolean; htmlSources?: string[]; liveEdits?: PreviewLiveEdits; smallMountedSources?: string[]; independentSceneFiles?: string[];
-} = {}) {
-  const { studioOrigin, canRebindTiming, htmlSources, liveEdits, smallMountedSources, independentSceneFiles } = options;
+export function bridgeDocumentTags(
+  origin: string,
+  projectId: string,
+  compositionPath: string,
+  sourceVersions: Record<string, string>,
+  options: {
+    studioOrigin?: string;
+    canRebindTiming?: boolean;
+    htmlSources?: string[];
+    liveEdits?: PreviewLiveEdits;
+    smallMountedSources?: string[];
+    independentSceneFiles?: string[];
+  } = {},
+) {
+  const {
+    studioOrigin,
+    canRebindTiming,
+    htmlSources,
+    liveEdits,
+    smallMountedSources,
+    independentSceneFiles,
+  } = options;
   const src = new URL(PREVIEW_BRIDGE_ASSET, origin);
-  const settings = htmlAttribute(JSON.stringify({ projectId, compositionPath, sourceVersions, studioOrigin, htmlSources, liveEdits, smallMountedSources, independentSceneFiles, ...(canRebindTiming && { canRebindTiming }) }));
+  const settings = htmlAttribute(
+    JSON.stringify({
+      projectId,
+      compositionPath,
+      sourceVersions,
+      studioOrigin,
+      htmlSources,
+      liveEdits,
+      smallMountedSources,
+      independentSceneFiles,
+      ...(canRebindTiming && { canRebindTiming }),
+    }),
+  );
   // A pod from before this route existed may still serve an asset request
   // during rollout. Reuse the player's bounded preview retry if loading fails.
   const retry = htmlAttribute(previewBuildBusyScript(projectId, 1));

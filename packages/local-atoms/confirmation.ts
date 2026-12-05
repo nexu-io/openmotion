@@ -12,14 +12,14 @@
  *   or credentials) invalidates prior approval and triggers re-confirmation.
  */
 
-import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import {
   BUILTIN_TEMPLATE_MAP,
   isShellVersionSatisfied,
   type BuiltinThirdPartyTemplate,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   hostErr,
   hostOk,
@@ -27,18 +27,18 @@ import {
   type ConfirmationFactKind,
   type HostConfirmationRequest,
   type HostInvokeResult,
-} from '../../shared/desktop-contract.ts';
-import type { SignedConfigPayload, SignedFeatureDefinition } from '../../shared/signed-config.ts';
+} from "../../shared/desktop-contract.ts";
+import type { SignedConfigPayload, SignedFeatureDefinition } from "../../shared/signed-config.ts";
 
-const APPROVALS_FILE_NAME = 'approvals.json';
+const APPROVALS_FILE_NAME = "approvals.json";
 const APPROVALS_SCHEMA_VERSION = 1;
 
 const VALID_FACT_KINDS: ReadonlySet<ConfirmationFactKind> = new Set([
-  'exec_program',
-  'modify_file',
-  'connect_url',
-  'install_component',
-  'store_credential',
+  "exec_program",
+  "modify_file",
+  "connect_url",
+  "install_component",
+  "store_credential",
 ]);
 
 export type FeatureApprovalRecord = {
@@ -63,17 +63,17 @@ export type FeatureConfirmationGateOptions = {
 };
 
 export type FeatureResourceCheck =
-  | { kind: 'commandTemplate'; id: string }
-  | { kind: 'component'; id: string }
-  | { kind: 'configRule'; id: string }
-  | { kind: 'credential'; id: string };
+  | { kind: "commandTemplate"; id: string }
+  | { kind: "component"; id: string }
+  | { kind: "configRule"; id: string }
+  | { kind: "credential"; id: string };
 
 function canonicalizeJson(value: unknown): unknown {
-  if (value === null || typeof value !== 'object') {
+  if (value === null || typeof value !== "object") {
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map(item => canonicalizeJson(item));
+    return value.map((item) => canonicalizeJson(item));
   }
   const sorted: Record<string, unknown> = {};
   for (const key of Object.keys(value as Record<string, unknown>).sort()) {
@@ -108,12 +108,15 @@ export function computeFeatureDefinitionHash(
   for (const templateId of [...(feature.commandTemplateIds ?? [])].sort()) {
     const builtin = BUILTIN_TEMPLATE_MAP.get(templateId);
     if (builtin) {
-      commandTemplates[templateId] = { source: 'builtin', template: summarizeBuiltinTemplate(builtin) };
+      commandTemplates[templateId] = {
+        source: "builtin",
+        template: summarizeBuiltinTemplate(builtin),
+      };
       continue;
     }
     const firstParty = signedConfig.firstPartyCommands?.[templateId];
     if (firstParty) {
-      commandTemplates[templateId] = { source: 'first-party', template: firstParty };
+      commandTemplates[templateId] = { source: "first-party", template: firstParty };
     }
   }
 
@@ -157,7 +160,7 @@ export function computeFeatureDefinitionHash(
     credentials,
   });
 
-  return createHash('sha256').update(JSON.stringify(material)).digest('hex');
+  return createHash("sha256").update(JSON.stringify(material)).digest("hex");
 }
 
 export function buildHostConfirmationRequest(
@@ -189,46 +192,48 @@ export function assertFeatureAllowsResource(
   signedConfig: SignedConfigPayload,
   resource: FeatureResourceCheck,
 ): HostInvokeResult<SignedFeatureDefinition> {
-  if (!featureId || typeof featureId !== 'string') {
-    return hostErr('INVALID_PARAMS', 'featureId is required');
+  if (!featureId || typeof featureId !== "string") {
+    return hostErr("INVALID_PARAMS", "featureId is required");
   }
   const feature = signedConfig.features?.[featureId];
   if (!feature) {
-    return hostErr('POLICY_DENIED', `Unknown featureId in verified signed config: "${featureId}"`, { featureId });
+    return hostErr("POLICY_DENIED", `Unknown featureId in verified signed config: "${featureId}"`, {
+      featureId,
+    });
   }
 
   switch (resource.kind) {
-    case 'commandTemplate':
+    case "commandTemplate":
       if (!feature.commandTemplateIds?.includes(resource.id)) {
         return hostErr(
-          'POLICY_DENIED',
+          "POLICY_DENIED",
           `Feature "${featureId}" is not authorized to run template "${resource.id}"`,
           { featureId, templateId: resource.id },
         );
       }
       break;
-    case 'component':
+    case "component":
       if (!feature.componentIds?.includes(resource.id)) {
         return hostErr(
-          'POLICY_DENIED',
+          "POLICY_DENIED",
           `Feature "${featureId}" is not authorized to manage component "${resource.id}"`,
           { featureId, componentId: resource.id },
         );
       }
       break;
-    case 'configRule':
+    case "configRule":
       if (!feature.configRuleIds?.includes(resource.id)) {
         return hostErr(
-          'POLICY_DENIED',
+          "POLICY_DENIED",
           `Feature "${featureId}" is not authorized to modify config rule "${resource.id}"`,
           { featureId, ruleId: resource.id },
         );
       }
       break;
-    case 'credential':
+    case "credential":
       if (!feature.credentialIds?.includes(resource.id)) {
         return hostErr(
-          'POLICY_DENIED',
+          "POLICY_DENIED",
           `Feature "${featureId}" is not authorized to access credential "${resource.id}"`,
           { featureId, credentialId: resource.id },
         );
@@ -262,7 +267,7 @@ export class FeatureConfirmationGate {
 
   hasApproval(featureId: string, featureVersion: string, definitionHash: string): boolean {
     return this.readApprovals().some(
-      record =>
+      (record) =>
         record.featureId === featureId &&
         record.featureVersion === featureVersion &&
         record.definitionHash === definitionHash,
@@ -271,7 +276,7 @@ export class FeatureConfirmationGate {
 
   revokeApproval(featureId: string): boolean {
     const existing = this.readApprovals();
-    const filtered = existing.filter(record => record.featureId !== featureId);
+    const filtered = existing.filter((record) => record.featureId !== featureId);
     if (filtered.length === existing.length) return false;
     this.writeApprovals(filtered);
     return true;
@@ -286,10 +291,10 @@ export class FeatureConfirmationGate {
     feature?: SignedFeatureDefinition,
   ): HostInvokeResult<true> {
     const checks: Array<{ min: string; label: string; featureId?: string }> = [];
-    if (typeof signedConfig.minShellVersion === 'string' && signedConfig.minShellVersion.trim()) {
-      checks.push({ min: signedConfig.minShellVersion.trim(), label: 'OpenDesign desktop' });
+    if (typeof signedConfig.minShellVersion === "string" && signedConfig.minShellVersion.trim()) {
+      checks.push({ min: signedConfig.minShellVersion.trim(), label: "OpenDesign desktop" });
     }
-    if (feature && typeof feature.minShellVersion === 'string' && feature.minShellVersion.trim()) {
+    if (feature && typeof feature.minShellVersion === "string" && feature.minShellVersion.trim()) {
       checks.push({
         min: feature.minShellVersion.trim(),
         label: `Feature "${feature.title}"`,
@@ -300,10 +305,10 @@ export class FeatureConfirmationGate {
     for (const check of checks) {
       if (!isShellVersionSatisfied(this.shellVersion, check.min)) {
         return hostErr(
-          'UNSUPPORTED',
-          `${check.label} requires desktop shell v${check.min} or newer${this.shellVersion ? ` (current: v${this.shellVersion})` : ''}`,
+          "UNSUPPORTED",
+          `${check.label} requires desktop shell v${check.min} or newer${this.shellVersion ? ` (current: v${this.shellVersion})` : ""}`,
           {
-            reason: 'SHELL_VERSION_TOO_OLD',
+            reason: "SHELL_VERSION_TOO_OLD",
             ...(check.featureId ? { featureId: check.featureId } : {}),
             minShellVersion: check.min,
             requiredShellVersion: check.min,
@@ -324,16 +329,23 @@ export class FeatureConfirmationGate {
   }): Promise<HostInvokeResult<{ approved: true; prompted: boolean; definitionHash: string }>> {
     const feature = params.signedConfig.features?.[params.featureId];
     if (!feature) {
-      return hostErr('POLICY_DENIED', `Unknown featureId in verified signed config: "${params.featureId}"`, {
-        featureId: params.featureId,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Unknown featureId in verified signed config: "${params.featureId}"`,
+        {
+          featureId: params.featureId,
+        },
+      );
     }
 
     const versionCheck = this.assertMinShellVersion(params.signedConfig, feature);
     if (!versionCheck.ok) return versionCheck;
 
     const definitionHash = computeFeatureDefinitionHash(feature, params.signedConfig);
-    if (!params.forcePrompt && this.hasApproval(feature.featureId, feature.version, definitionHash)) {
+    if (
+      !params.forcePrompt &&
+      this.hasApproval(feature.featureId, feature.version, definitionHash)
+    ) {
       return hostOk({ approved: true, prompted: false, definitionHash });
     }
 
@@ -343,20 +355,22 @@ export class FeatureConfirmationGate {
       accepted = Boolean(await this.confirmCallback(request));
     } catch (error) {
       return hostErr(
-        'USER_DENIED',
+        "USER_DENIED",
         `Confirmation prompt failed: ${error instanceof Error ? error.message : String(error)}`,
         { featureId: feature.featureId },
       );
     }
 
     if (!accepted) {
-      return hostErr('USER_DENIED', `User denied confirmation for feature "${feature.title}"`, {
+      return hostErr("USER_DENIED", `User denied confirmation for feature "${feature.title}"`, {
         featureId: feature.featureId,
         featureVersion: feature.version,
       });
     }
 
-    const existing = this.readApprovals().filter(record => record.featureId !== feature.featureId);
+    const existing = this.readApprovals().filter(
+      (record) => record.featureId !== feature.featureId,
+    );
     existing.push({
       featureId: feature.featureId,
       featureVersion: feature.version,
@@ -373,7 +387,7 @@ export class FeatureConfirmationGate {
       return [];
     }
     try {
-      const raw = readFileSync(this.approvalsPath, 'utf8');
+      const raw = readFileSync(this.approvalsPath, "utf8");
       const parsed = JSON.parse(raw) as Partial<PersistedApprovalsFile>;
       if (!parsed || !Array.isArray(parsed.approvals)) {
         return [];
@@ -381,10 +395,10 @@ export class FeatureConfirmationGate {
       return parsed.approvals.filter(
         (item): item is FeatureApprovalRecord =>
           Boolean(item) &&
-          typeof item.featureId === 'string' &&
-          typeof item.featureVersion === 'string' &&
-          typeof item.definitionHash === 'string' &&
-          typeof item.approvedAt === 'string',
+          typeof item.featureId === "string" &&
+          typeof item.featureVersion === "string" &&
+          typeof item.definitionHash === "string" &&
+          typeof item.approvedAt === "string",
       );
     } catch {
       // Fail closed on corrupt approval state: require fresh confirmation.
@@ -399,12 +413,17 @@ export class FeatureConfirmationGate {
       schemaVersion: APPROVALS_SCHEMA_VERSION,
       approvals,
     };
-    const tmpPath = `${this.approvalsPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-    writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
+    const tmpPath = `${this.approvalsPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+    writeFileSync(tmpPath, `${JSON.stringify(payload, null, 2)}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
     renameSync(tmpPath, this.approvalsPath);
   }
 }
 
-export function createFeatureConfirmationGate(options: FeatureConfirmationGateOptions): FeatureConfirmationGate {
+export function createFeatureConfirmationGate(
+  options: FeatureConfirmationGateOptions,
+): FeatureConfirmationGate {
   return new FeatureConfirmationGate(options);
 }

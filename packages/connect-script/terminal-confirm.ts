@@ -6,20 +6,20 @@
  * for explicit `[y/N]` approval before any host mutation occurs.
  */
 
-import { createInterface } from 'node:readline/promises';
+import { createInterface } from "node:readline/promises";
 import type {
   ConfirmationFactKind,
   HostConfirmationRequest,
-} from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-contract.ts";
 
 export type ConfirmFn = (request: HostConfirmationRequest) => Promise<boolean>;
 
 export const CONFIRMATION_FACT_KIND_LABELS: Record<ConfirmationFactKind, string> = {
-  exec_program: 'Program',
-  modify_file: 'File',
-  connect_url: 'URL',
-  install_component: 'Component',
-  store_credential: 'Credential',
+  exec_program: "Program",
+  modify_file: "File",
+  connect_url: "URL",
+  install_component: "Component",
+  store_credential: "Credential",
 };
 
 export type TerminalConfirmOptions = {
@@ -46,7 +46,7 @@ export function formatConfirmationRequest(request: HostConfirmationRequest): str
   ];
 
   if (request.facts.length === 0) {
-    lines.push('  - (no host changes declared)');
+    lines.push("  - (no host changes declared)");
   } else {
     for (const fact of request.facts) {
       const kindLabel = CONFIRMATION_FACT_KIND_LABELS[fact.kind];
@@ -59,12 +59,12 @@ export function formatConfirmationRequest(request: HostConfirmationRequest): str
     }
   }
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 function isAffirmativeAnswer(rawAnswer: string): boolean {
   const normalized = rawAnswer.trim().toLowerCase();
-  return normalized === 'y' || normalized === 'yes';
+  return normalized === "y" || normalized === "yes";
 }
 
 /**
@@ -74,14 +74,14 @@ function isAffirmativeAnswer(rawAnswer: string): boolean {
 export function createTerminalConfirm(options: TerminalConfirmOptions = {}): ConfirmFn {
   const input = options.input ?? process.stdin;
   const output = options.output ?? process.stdout;
-  const promptText = 'Proceed? [y/N] ';
+  const promptText = "Proceed? [y/N] ";
 
   return async (request: HostConfirmationRequest): Promise<boolean> => {
     const formatted = formatConfirmationRequest(request);
     output.write(`${formatted}\n`);
 
     if (options.yes === true) {
-      output.write('Auto-confirmed (--yes).\n');
+      output.write("Auto-confirmed (--yes).\n");
       return true;
     }
 

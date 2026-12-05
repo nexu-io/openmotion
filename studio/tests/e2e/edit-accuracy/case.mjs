@@ -366,7 +366,7 @@ export async function settled(ctx, timeout = 15_000) {
   let start = await read();
   let now = start;
   // Compared with the window's first read, so a drift too slow to show read to read still restarts it.
-  for (let [since, still] = [Date.now(), 0]; !heldStill(start, still, since); ) {
+  for (let [since, still] = [Date.now(), 0]; !heldStill(start, still, since);) {
     // A preview that never holds still is a Studio defect: the metrics it feeds fail, the rest still count.
     if (Date.now() > deadline) return { ...now.m, unsettled: true };
     await nextFrame(ctx.page);
@@ -405,7 +405,9 @@ export async function seekBound(ctx) {
 /** Ready once Studio's own seek tool reports the composition and the playhead landed. */
 export async function openStudio(ctx) {
   ctx.handles = null;
-  await ctx.page.waitForFunction(() => window.__editBench?.has("openmotion_studio_seek"), { timeout: 90_000 });
+  await ctx.page.waitForFunction(() => window.__editBench?.has("openmotion_studio_seek"), {
+    timeout: 90_000,
+  });
   if (!(await seekBound(ctx))) throw new Error("studio never reported a seekable composition");
   return settled(ctx);
 }

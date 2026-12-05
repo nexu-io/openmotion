@@ -1,5 +1,5 @@
 export type GuideAppearance = {
-  theme: 'light' | 'dark';
+  theme: "light" | "dark";
   background: string;
   text: string;
   muted: string;
@@ -24,22 +24,28 @@ html[data-openmotion-guide="dark"] :is(.identity, .palette, .overview, .type-bas
 `;
 
 /** Keep the remote document and its resource base intact inside the existing opaque-origin sandbox. */
-export function prepareMotionGuide(source: string, url: string, appearance: GuideAppearance, locale?: string, forwardEscape = false): string {
-  const doc = new DOMParser().parseFromString(source, 'text/html');
-  const base = doc.querySelector<HTMLBaseElement>('base[href]') ?? doc.createElement('base');
-  base.href = new URL(base.getAttribute('href') ?? url, url).href;
+export function prepareMotionGuide(
+  source: string,
+  url: string,
+  appearance: GuideAppearance,
+  locale?: string,
+  forwardEscape = false,
+): string {
+  const doc = new DOMParser().parseFromString(source, "text/html");
+  const base = doc.querySelector<HTMLBaseElement>("base[href]") ?? doc.createElement("base");
+  base.href = new URL(base.getAttribute("href") ?? url, url).href;
   if (!base.parentNode) doc.head.prepend(base);
   const root = doc.documentElement;
   root.dataset.openmotionGuide = appearance.theme;
   if (locale) root.dataset.guideLocale = locale;
-  root.style.setProperty('--om-guide-scheme', appearance.theme);
-  for (const key of ['background', 'text', 'muted', 'surface', 'border'] as const) {
+  root.style.setProperty("--om-guide-scheme", appearance.theme);
+  for (const key of ["background", "text", "muted", "surface", "border"] as const) {
     root.style.setProperty(`--om-guide-${key}`, appearance[key]);
   }
-  const style = doc.createElement('style');
+  const style = doc.createElement("style");
   style.textContent = guideStyles;
   doc.head.append(style);
-  const bridge = doc.createElement('script');
+  const bridge = doc.createElement("script");
   bridge.textContent = `(() => {
     if (${forwardEscape}) {
       window.addEventListener('keydown', event => {
@@ -62,5 +68,5 @@ export function prepareMotionGuide(source: string, url: string, appearance: Guid
     });
   })();`;
   doc.body.append(bridge);
-  return '<!doctype html>' + root.outerHTML;
+  return "<!doctype html>" + root.outerHTML;
 }

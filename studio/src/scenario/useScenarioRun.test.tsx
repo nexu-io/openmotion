@@ -1,28 +1,28 @@
 // @vitest-environment happy-dom
-import { act, useEffect } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, useEffect } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import type { ScenarioRun, ScenarioRunSummary } from '../../../shared/scenario-runs';
-import { findScenario } from '../../../shared/scenarios';
+import type { ScenarioRun, ScenarioRunSummary } from "../../../shared/scenario-runs";
+import { findScenario } from "../../../shared/scenarios";
 import {
   useScenarioRun,
   type UseScenarioRunOptions,
   type UseScenarioRunResult,
-} from './useScenarioRun';
+} from "./useScenarioRun";
 
-const RUN_ID_1 = '11111111-1111-4111-8111-111111111111';
-const RUN_ID_2 = '22222222-2222-4222-8222-222222222222';
-const ITER_ID_1 = '33333333-3333-4333-8333-333333333333';
+const RUN_ID_1 = "11111111-1111-4111-8111-111111111111";
+const RUN_ID_2 = "22222222-2222-4222-8222-222222222222";
+const ITER_ID_1 = "33333333-3333-4333-8333-333333333333";
 
 function makeRun(overrides: Partial<ScenarioRun> = {}): ScenarioRun {
-  const scenario = findScenario('black-friday')!;
-  const steps: ScenarioRun['steps'] = {};
+  const scenario = findScenario("black-friday")!;
+  const steps: ScenarioRun["steps"] = {};
   for (const step of scenario.steps) {
     steps[step.id] = {
       stepId: step.id,
-      status: step.type === 'brief' ? 'in-progress' : 'todo',
+      status: step.type === "brief" ? "in-progress" : "todo",
       iterations: [],
       activeIterationId: null,
       bindings: {},
@@ -34,15 +34,15 @@ function makeRun(overrides: Partial<ScenarioRun> = {}): ScenarioRun {
   return {
     schemaVersion: 1,
     id: RUN_ID_1,
-    scenarioId: 'black-friday',
-    title: 'Black Friday e-commerce · 2026-11-20',
-    locale: 'en',
+    scenarioId: "black-friday",
+    title: "Black Friday e-commerce · 2026-11-20",
+    locale: "en",
     createdAt: now,
     updatedAt: now,
     archivedAt: null,
     revision: 1,
     brief: {},
-    activeStepId: 'brief',
+    activeStepId: "brief",
     steps,
     pool: [],
     ...overrides,
@@ -68,12 +68,12 @@ function makeSummary(run: ScenarioRun, pendingJobs = 0): ScenarioRunSummary {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { "Content-Type": "application/json" },
   });
 }
 
 function parsePhase1Call(init?: RequestInit): { command: string; args: Record<string, unknown> } {
-  const body = JSON.parse(String(init?.body ?? '{}'));
+  const body = JSON.parse(String(init?.body ?? "{}"));
   const scenario = body.arguments?.scenario ?? {};
   const { command, ...args } = scenario;
   return { command, args };
@@ -82,10 +82,7 @@ function parsePhase1Call(init?: RequestInit): { command: string; args: Record<st
 let container: HTMLDivElement;
 let root: Root;
 
-function renderHook(
-  props: UseScenarioRunOptions,
-  onValue: (value: UseScenarioRunResult) => void,
-) {
+function renderHook(props: UseScenarioRunOptions, onValue: (value: UseScenarioRunResult) => void) {
   function Harness(options: UseScenarioRunOptions) {
     const state = useScenarioRun(options);
     useEffect(() => {
@@ -99,7 +96,7 @@ function renderHook(
 }
 
 beforeEach(() => {
-  container = document.createElement('div');
+  container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
 });
@@ -113,19 +110,23 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('useScenarioRun', () => {
-  it('enters draft mode when no recent run exists and lazily creates a run on first mutation', async () => {
+describe("useScenarioRun", () => {
+  it("enters draft mode when no recent run exists and lazily creates a run on first mutation", async () => {
     const createdRun = makeRun({ id: RUN_ID_1, revision: 1 });
-    const updatedRun = makeRun({ id: RUN_ID_1, revision: 2, brief: { productName: 'Weekender Tote' } });
+    const updatedRun = makeRun({
+      id: RUN_ID_1,
+      revision: 2,
+      brief: { productName: "Weekender Tote" },
+    });
     const calls: { command: string; args: Record<string, unknown> }[] = [];
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const parsed = parsePhase1Call(init);
       calls.push(parsed);
-      if (parsed.command === 'list') return jsonResponse({ runs: [], nextOffset: null });
-      if (parsed.command === 'create') return jsonResponse({ run: createdRun });
-      if (parsed.command === 'update_brief') return jsonResponse({ run: updatedRun });
-      return jsonResponse({ error: 'UNSUPPORTED: unexpected' }, 400);
+      if (parsed.command === "list") return jsonResponse({ runs: [], nextOffset: null });
+      if (parsed.command === "create") return jsonResponse({ run: createdRun });
+      if (parsed.command === "update_brief") return jsonResponse({ run: updatedRun });
+      return jsonResponse({ error: "UNSUPPORTED: unexpected" }, 400);
     });
 
     const onRunCreated = vi.fn();
@@ -134,15 +135,15 @@ describe('useScenarioRun', () => {
 
     renderHook(
       {
-        scenarioId: 'black-friday',
+        scenarioId: "black-friday",
         runId: null,
         active: true,
-        locale: 'en',
-        t: msg => msg,
+        locale: "en",
+        t: (msg) => msg,
         onRunCreated,
         onToast,
       },
-      value => {
+      (value) => {
         latest = value;
       },
     );
@@ -156,29 +157,29 @@ describe('useScenarioRun', () => {
     expect(onRunCreated).not.toHaveBeenCalled();
 
     await act(async () => {
-      await latest.mutate('brief', 'update_brief', { brief: { productName: 'Weekender Tote' } });
+      await latest.mutate("brief", "update_brief", { brief: { productName: "Weekender Tote" } });
     });
 
-    expect(calls.map(c => c.command)).toEqual(['list', 'create', 'update_brief']);
+    expect(calls.map((c) => c.command)).toEqual(["list", "create", "update_brief"]);
     expect(onRunCreated).toHaveBeenCalledWith(RUN_ID_1, true);
     expect(latest.run?.revision).toBe(2);
     expect(calls[2].args.runId).toBe(RUN_ID_1);
     expect(calls[2].args.expectedRevision).toBe(1);
-    expect(typeof calls[2].args.requestId).toBe('string');
+    expect(typeof calls[2].args.requestId).toBe("string");
   });
 
-  it('auto-resumes a recent run updated within 14 days and shows a toast with a New run action', async () => {
+  it("auto-resumes a recent run updated within 14 days and shows a toast with a New run action", async () => {
     const recentRun = makeRun({ id: RUN_ID_1, updatedAt: Date.now() - 1000 * 60 * 60 });
-    const freshRun = makeRun({ id: RUN_ID_2, title: 'Fresh run' });
+    const freshRun = makeRun({ id: RUN_ID_2, title: "Fresh run" });
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const parsed = parsePhase1Call(init);
-      if (parsed.command === 'list') {
+      if (parsed.command === "list") {
         return jsonResponse({ runs: [makeSummary(recentRun)], nextOffset: null });
       }
-      if (parsed.command === 'get') return jsonResponse({ run: recentRun });
-      if (parsed.command === 'create') return jsonResponse({ run: freshRun });
-      return jsonResponse({ error: 'UNSUPPORTED: unexpected' }, 400);
+      if (parsed.command === "get") return jsonResponse({ run: recentRun });
+      if (parsed.command === "create") return jsonResponse({ run: freshRun });
+      return jsonResponse({ error: "UNSUPPORTED: unexpected" }, 400);
     });
 
     const onRunCreated = vi.fn();
@@ -187,15 +188,15 @@ describe('useScenarioRun', () => {
 
     renderHook(
       {
-        scenarioId: 'black-friday',
+        scenarioId: "black-friday",
         runId: null,
         active: true,
-        locale: 'en',
-        t: msg => msg,
+        locale: "en",
+        t: (msg) => msg,
         onRunCreated,
         onToast,
       },
-      value => {
+      (value) => {
         latest = value;
       },
     );
@@ -208,10 +209,10 @@ describe('useScenarioRun', () => {
     expect(latest.run?.id).toBe(RUN_ID_1);
     expect(onRunCreated).toHaveBeenCalledWith(RUN_ID_1, true);
     expect(onToast).toHaveBeenCalledWith(
-      'Resumed your latest draft',
-      'info',
-      'feedback',
-      expect.objectContaining({ label: 'New draft' }),
+      "Resumed your latest draft",
+      "info",
+      "feedback",
+      expect.objectContaining({ label: "New draft" }),
     );
 
     // Invoking the toast action starts a brand new run.
@@ -223,30 +224,30 @@ describe('useScenarioRun', () => {
     expect(onRunCreated).toHaveBeenLastCalledWith(RUN_ID_2, false);
   });
 
-  it('refetches latest run, shows conflict toast, reuses requestId on retry, and rethrows SCENARIO_CONFLICT', async () => {
+  it("refetches latest run, shows conflict toast, reuses requestId on retry, and rethrows SCENARIO_CONFLICT", async () => {
     const initialRun = makeRun({ id: RUN_ID_1, revision: 2 });
-    const latestRun = makeRun({ id: RUN_ID_1, revision: 4, title: 'Changed elsewhere' });
-    const finalRun = makeRun({ id: RUN_ID_1, revision: 5, title: 'My rename' });
+    const latestRun = makeRun({ id: RUN_ID_1, revision: 4, title: "Changed elsewhere" });
+    const finalRun = makeRun({ id: RUN_ID_1, revision: 5, title: "My rename" });
     const seenRequestIds: string[] = [];
     let updateAttempts = 0;
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const parsed = parsePhase1Call(init);
-      if (parsed.command === 'get') {
+      if (parsed.command === "get") {
         return jsonResponse({ run: updateAttempts === 0 ? initialRun : latestRun });
       }
-      if (parsed.command === 'update_run') {
+      if (parsed.command === "update_run") {
         updateAttempts += 1;
         seenRequestIds.push(String(parsed.args.requestId));
         if (updateAttempts === 1) {
           return jsonResponse(
-            { error: 'SCENARIO_CONFLICT: Expected revision 2, currentRevision is 4' },
+            { error: "SCENARIO_CONFLICT: Expected revision 2, currentRevision is 4" },
             400,
           );
         }
         return jsonResponse({ run: finalRun });
       }
-      return jsonResponse({ error: 'UNSUPPORTED: unexpected' }, 400);
+      return jsonResponse({ error: "UNSUPPORTED: unexpected" }, 400);
     });
 
     const onToast = vi.fn();
@@ -254,15 +255,15 @@ describe('useScenarioRun', () => {
 
     renderHook(
       {
-        scenarioId: 'black-friday',
+        scenarioId: "black-friday",
         runId: RUN_ID_1,
         active: true,
-        locale: 'en',
-        t: msg => msg,
+        locale: "en",
+        t: (msg) => msg,
         onRunCreated: vi.fn(),
         onToast,
       },
-      value => {
+      (value) => {
         latest = value;
       },
     );
@@ -275,75 +276,75 @@ describe('useScenarioRun', () => {
 
     await act(async () => {
       await expect(
-        latest.mutate('rename-run', 'update_run', { changes: { title: 'My rename' } }),
-      ).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' });
+        latest.mutate("rename-run", "update_run", { changes: { title: "My rename" } }),
+      ).rejects.toMatchObject({ code: "SCENARIO_CONFLICT" });
     });
 
     expect(onToast).toHaveBeenCalledWith(
-      'This workflow changed elsewhere. Showing the latest version.',
-      'error',
-      'feedback',
+      "This workflow changed elsewhere. Showing the latest version.",
+      "error",
+      "feedback",
     );
     expect(latest.run?.revision).toBe(4);
-    expect(latest.run?.title).toBe('Changed elsewhere');
+    expect(latest.run?.title).toBe("Changed elsewhere");
 
     // Retrying the same intent reuses the exact same requestId with the refreshed revision.
     await act(async () => {
-      await latest.mutate('rename-run', 'update_run', { changes: { title: 'My rename' } });
+      await latest.mutate("rename-run", "update_run", { changes: { title: "My rename" } });
     });
     expect(seenRequestIds).toHaveLength(2);
     expect(seenRequestIds[0]).toBe(seenRequestIds[1]);
     expect(latest.run?.revision).toBe(5);
   });
 
-  it('polls sync every 2500ms while pendingJobs > 0 and stops when hidden or completed', async () => {
+  it("polls sync every 2500ms while pendingJobs > 0 and stops when hidden or completed", async () => {
     vi.useFakeTimers();
 
     const runningRun = makeRun({ id: RUN_ID_1, revision: 1 });
-    runningRun.steps['product-images'].iterations.push({
+    runningRun.steps["product-images"].iterations.push({
       id: ITER_ID_1,
       number: 1,
       createdAt: Date.now(),
-      source: 'generated',
+      source: "generated",
       inputs: [],
       outputs: [],
       job: {
-        jobId: 'job-1',
-        state: 'running',
-        modality: 'image',
-        model: 'test-model',
+        jobId: "job-1",
+        state: "running",
+        modality: "image",
+        model: "test-model",
       },
     });
 
     const completedRun = makeRun({ id: RUN_ID_1, revision: 2 });
-    completedRun.steps['product-images'].iterations.push({
+    completedRun.steps["product-images"].iterations.push({
       id: ITER_ID_1,
       number: 1,
       createdAt: Date.now(),
-      source: 'generated',
+      source: "generated",
       inputs: [],
       outputs: [],
       job: {
-        jobId: 'job-1',
-        state: 'completed',
-        modality: 'image',
-        model: 'test-model',
+        jobId: "job-1",
+        state: "completed",
+        modality: "image",
+        model: "test-model",
       },
     });
 
     let syncCount = 0;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const parsed = parsePhase1Call(init);
-      if (parsed.command === 'get') return jsonResponse({ run: runningRun });
-      if (parsed.command === 'sync') {
+      if (parsed.command === "get") return jsonResponse({ run: runningRun });
+      if (parsed.command === "sync") {
         syncCount += 1;
         return jsonResponse({ run: syncCount >= 2 ? completedRun : runningRun });
       }
-      return jsonResponse({ error: 'UNSUPPORTED: unexpected' }, 400);
+      return jsonResponse({ error: "UNSUPPORTED: unexpected" }, 400);
     });
 
-    let visibility: DocumentVisibilityState = 'visible';
-    Object.defineProperty(document, 'visibilityState', {
+    let visibility: DocumentVisibilityState = "visible";
+    Object.defineProperty(document, "visibilityState", {
       configurable: true,
       get: () => visibility,
     });
@@ -351,15 +352,15 @@ describe('useScenarioRun', () => {
     let latest!: UseScenarioRunResult;
     renderHook(
       {
-        scenarioId: 'black-friday',
+        scenarioId: "black-friday",
         runId: RUN_ID_1,
         active: true,
-        locale: 'en',
-        t: msg => msg,
+        locale: "en",
+        t: (msg) => msg,
         onRunCreated: vi.fn(),
         onToast: vi.fn(),
       },
-      value => {
+      (value) => {
         latest = value;
       },
     );
@@ -377,9 +378,9 @@ describe('useScenarioRun', () => {
     expect(syncCount).toBe(1);
 
     // Hide document: polling pauses.
-    visibility = 'hidden';
+    visibility = "hidden";
     act(() => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event("visibilitychange"));
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(5000);
@@ -387,9 +388,9 @@ describe('useScenarioRun', () => {
     expect(syncCount).toBe(1);
 
     // Become visible again: immediate sync completes the job and stops polling.
-    visibility = 'visible';
+    visibility = "visible";
     await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event("visibilitychange"));
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -403,37 +404,37 @@ describe('useScenarioRun', () => {
     expect(syncCount).toBe(2);
   });
 
-  it('refreshes the active run when the window regains focus', async () => {
-    const rev1 = makeRun({ id: RUN_ID_1, revision: 1, title: 'Tab 1' });
-    const rev2 = makeRun({ id: RUN_ID_1, revision: 2, title: 'Updated in Tab 2' });
+  it("refreshes the active run when the window regains focus", async () => {
+    const rev1 = makeRun({ id: RUN_ID_1, revision: 1, title: "Tab 1" });
+    const rev2 = makeRun({ id: RUN_ID_1, revision: 2, title: "Updated in Tab 2" });
     let getCount = 0;
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const parsed = parsePhase1Call(init);
-      if (parsed.command === 'get') {
+      if (parsed.command === "get") {
         getCount += 1;
         return jsonResponse({ run: getCount === 1 ? rev1 : rev2 });
       }
-      return jsonResponse({ error: 'UNSUPPORTED: unexpected' }, 400);
+      return jsonResponse({ error: "UNSUPPORTED: unexpected" }, 400);
     });
 
-    Object.defineProperty(document, 'visibilityState', {
+    Object.defineProperty(document, "visibilityState", {
       configurable: true,
-      get: () => 'visible',
+      get: () => "visible",
     });
 
     let latest!: UseScenarioRunResult;
     renderHook(
       {
-        scenarioId: 'black-friday',
+        scenarioId: "black-friday",
         runId: RUN_ID_1,
         active: true,
-        locale: 'en',
-        t: msg => msg,
+        locale: "en",
+        t: (msg) => msg,
         onRunCreated: vi.fn(),
         onToast: vi.fn(),
       },
-      value => {
+      (value) => {
         latest = value;
       },
     );
@@ -442,33 +443,33 @@ describe('useScenarioRun', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(latest.run?.title).toBe('Tab 1');
+    expect(latest.run?.title).toBe("Tab 1");
 
     await act(async () => {
-      window.dispatchEvent(new Event('focus'));
+      window.dispatchEvent(new Event("focus"));
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(latest.run?.title).toBe('Updated in Tab 2');
+    expect(latest.run?.title).toBe("Updated in Tab 2");
     expect(getCount).toBe(2);
   });
 
-  it('refreshes the active run when visibilitychange restores visible state without pending jobs', async () => {
-    const rev1 = makeRun({ id: RUN_ID_1, revision: 1, title: 'Initial title' });
-    const rev2 = makeRun({ id: RUN_ID_1, revision: 2, title: 'Updated while hidden' });
+  it("refreshes the active run when visibilitychange restores visible state without pending jobs", async () => {
+    const rev1 = makeRun({ id: RUN_ID_1, revision: 1, title: "Initial title" });
+    const rev2 = makeRun({ id: RUN_ID_1, revision: 2, title: "Updated while hidden" });
     let getCount = 0;
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
       const parsed = parsePhase1Call(init);
-      if (parsed.command === 'get') {
+      if (parsed.command === "get") {
         getCount += 1;
         return jsonResponse({ run: getCount === 1 ? rev1 : rev2 });
       }
-      return jsonResponse({ error: 'UNSUPPORTED: unexpected' }, 400);
+      return jsonResponse({ error: "UNSUPPORTED: unexpected" }, 400);
     });
 
-    let visibility: DocumentVisibilityState = 'visible';
-    Object.defineProperty(document, 'visibilityState', {
+    let visibility: DocumentVisibilityState = "visible";
+    Object.defineProperty(document, "visibilityState", {
       configurable: true,
       get: () => visibility,
     });
@@ -476,15 +477,15 @@ describe('useScenarioRun', () => {
     let latest!: UseScenarioRunResult;
     renderHook(
       {
-        scenarioId: 'black-friday',
+        scenarioId: "black-friday",
         runId: RUN_ID_1,
         active: true,
-        locale: 'en',
-        t: msg => msg,
+        locale: "en",
+        t: (msg) => msg,
         onRunCreated: vi.fn(),
         onToast: vi.fn(),
       },
-      value => {
+      (value) => {
         latest = value;
       },
     );
@@ -493,25 +494,25 @@ describe('useScenarioRun', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(latest.run?.title).toBe('Initial title');
+    expect(latest.run?.title).toBe("Initial title");
     expect(getCount).toBe(1);
 
     // Becoming hidden should not trigger a refresh.
-    visibility = 'hidden';
+    visibility = "hidden";
     await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event("visibilitychange"));
       await Promise.resolve();
     });
     expect(getCount).toBe(1);
 
     // Becoming visible again refreshes the run via scenarioClient.get.
-    visibility = 'visible';
+    visibility = "visible";
     await act(async () => {
-      document.dispatchEvent(new Event('visibilitychange'));
+      document.dispatchEvent(new Event("visibilitychange"));
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(getCount).toBe(2);
-    expect(latest.run?.title).toBe('Updated while hidden');
+    expect(latest.run?.title).toBe("Updated while hidden");
   });
 });

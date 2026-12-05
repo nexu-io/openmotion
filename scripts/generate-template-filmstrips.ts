@@ -1,41 +1,44 @@
-import { existsSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { isMain } from '../shared/entry.ts';
-import { isTextProjectPath } from '../shared/project-validation.ts';
+import { existsSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { isMain } from "../shared/entry.ts";
+import { isTextProjectPath } from "../shared/project-validation.ts";
 import {
   assembleBuiltinTemplate,
   BUILTIN_TEMPLATES,
   type BuiltinTemplateDefinition,
-} from '../src/services/builtin-template-source.ts';
+} from "../src/services/builtin-template-source.ts";
 import type {
   BuiltinFilmstripManifest,
   BuiltinFilmstripManifestEntry,
-} from '../src/services/builtin-filmstrip-store.ts';
+} from "../src/services/builtin-filmstrip-store.ts";
 import {
   computeCompositionFilmstripDepsDigest,
   extractFilmstripMeta,
   extractIndexHeadMarkup,
-} from '../src/studio/engine/composition-filmstrip-sprite.ts';
+} from "../src/studio/engine/composition-filmstrip-sprite.ts";
 import {
   listVirtualCompositions,
   type VirtualFileRecord,
-} from '../src/studio/virtual-project-store.ts';
+} from "../src/studio/virtual-project-store.ts";
 import {
   captureCompositionFilmstripSprite,
   launchFilmstripBrowser,
   startVirtualTemplatePreviewServer,
-} from '../src/workers/filmstrip-renderer.ts';
+} from "../src/workers/filmstrip-renderer.ts";
 
-const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
-const FILMSTRIPS_DIR = path.join(REPO_ROOT, 'template-library', 'filmstrips');
-const MANIFEST_PATH = path.join(FILMSTRIPS_DIR, 'manifest.json');
+const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
+const FILMSTRIPS_DIR = path.join(REPO_ROOT, "template-library", "filmstrips");
+const MANIFEST_PATH = path.join(FILMSTRIPS_DIR, "manifest.json");
 
 function safeSlugForPath(compPath: string): string {
-  const stripped = compPath.replace(/^compositions\//i, '').replace(/\.html?$/i, '');
-  const slug = stripped.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
-  return slug || 'scene';
+  const stripped = compPath.replace(/^compositions\//i, "").replace(/\.html?$/i, "");
+  const slug = stripped
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase();
+  return slug || "scene";
 }
 
 function prepareAssembledTemplate(assembled: Awaited<ReturnType<typeof assembleBuiltinTemplate>>) {
@@ -45,12 +48,12 @@ function prepareAssembledTemplate(assembled: Awaited<ReturnType<typeof assembleB
   const shaByPath = new Map<string, string>();
   const records: VirtualFileRecord[] = projectFiles.map((file) => {
     const isText = isTextProjectPath(file.path);
-    if (isText) textContents.set(file.path, file.bytes!.toString('utf8'));
+    if (isText) textContents.set(file.path, file.bytes!.toString("utf8"));
     bytesByPath.set(file.path, { bytes: file.bytes!, mimeType: file.mimeType });
     shaByPath.set(file.path, file.sha256);
     return {
       path: file.path,
-      blobScope: 'catalog',
+      blobScope: "catalog",
       sha256: file.sha256,
       sizeBytes: file.sizeBytes,
       mimeType: file.mimeType,
@@ -60,9 +63,9 @@ function prepareAssembledTemplate(assembled: Awaited<ReturnType<typeof assembleB
     };
   });
   const allComps = listVirtualCompositions(records);
-  const subComps = allComps.filter((p) => p !== 'index.html');
+  const subComps = allComps.filter((p) => p !== "index.html");
   const compositions = subComps.length > 0 ? subComps : allComps;
-  const indexHead = extractIndexHeadMarkup(textContents.get('index.html'));
+  const indexHead = extractIndexHeadMarkup(textContents.get("index.html"));
   const depsByPath = new Map<string, string>();
   for (const compPath of compositions) {
     const { depsSha256 } = computeCompositionFilmstripDepsDigest({
@@ -76,11 +79,13 @@ function prepareAssembledTemplate(assembled: Awaited<ReturnType<typeof assembleB
   return { records, textContents, bytesByPath, shaByPath, compositions, depsByPath };
 }
 
-async function verifyManifest(selectedTemplates: readonly BuiltinTemplateDefinition[]): Promise<void> {
-  const raw = await readFile(MANIFEST_PATH, 'utf8');
+async function verifyManifest(
+  selectedTemplates: readonly BuiltinTemplateDefinition[],
+): Promise<void> {
+  const raw = await readFile(MANIFEST_PATH, "utf8");
   const manifest = JSON.parse(raw) as BuiltinFilmstripManifest;
   if (manifest.version !== 1 || !manifest.entries) {
-    throw new Error('Invalid template-library/filmstrips/manifest.json');
+    throw new Error("Invalid template-library/filmstrips/manifest.json");
   }
   const errors: string[] = [];
   for (const def of selectedTemplates) {
@@ -118,25 +123,28 @@ async function verifyManifest(selectedTemplates: readonly BuiltinTemplateDefinit
     }
   }
   if (errors.length > 0) {
-    throw new Error(`Built-in filmstrip verification failed:\n${errors.join('\n')}`);
+    throw new Error(`Built-in filmstrip verification failed:\n${errors.join("\n")}`);
   }
-  console.log(`PASS: verified ${Object.keys(manifest.entries).length} pre-baked built-in composition filmstrips.`);
+  console.log(
+    `PASS: verified ${Object.keys(manifest.entries).length} pre-baked built-in composition filmstrips.`,
+  );
 }
 
 async function run(argv: readonly string[]): Promise<void> {
-  const checkOnly = argv.includes('--check');
-  if (argv.includes('--sync-manifest-deps')) {
+  const checkOnly = argv.includes("--check");
+  if (argv.includes("--sync-manifest-deps")) {
     throw new Error(
-      'Advancing depsSha256 without regenerating sprites is unsupported because it can pin stale thumbnails. Run `npm run templates:filmstrips` (optionally with `--template=<id>`) instead.',
+      "Advancing depsSha256 without regenerating sprites is unsupported because it can pin stale thumbnails. Run `npm run templates:filmstrips` (optionally with `--template=<id>`) instead.",
     );
   }
   const templateFilter = new Set<string>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
-    if (arg === '--template' && argv[i + 1]) {
-      for (const id of argv[++i]!.split(',')) if (id.trim()) templateFilter.add(id.trim());
-    } else if (arg.startsWith('--template=')) {
-      for (const id of arg.slice('--template='.length).split(',')) if (id.trim()) templateFilter.add(id.trim());
+    if (arg === "--template" && argv[i + 1]) {
+      for (const id of argv[++i]!.split(",")) if (id.trim()) templateFilter.add(id.trim());
+    } else if (arg.startsWith("--template=")) {
+      for (const id of arg.slice("--template=".length).split(","))
+        if (id.trim()) templateFilter.add(id.trim());
     }
   }
 
@@ -146,7 +154,7 @@ async function run(argv: readonly string[]): Promise<void> {
       : BUILTIN_TEMPLATES;
 
   if (selectedTemplates.length === 0) {
-    throw new Error('No matching built-in templates selected.');
+    throw new Error("No matching built-in templates selected.");
   }
 
   if (checkOnly) {
@@ -156,8 +164,10 @@ async function run(argv: readonly string[]): Promise<void> {
 
   let existingEntries: Record<string, BuiltinFilmstripManifestEntry> = {};
   if (templateFilter.size > 0 && existsSync(MANIFEST_PATH)) {
-    const prev = JSON.parse(await readFile(MANIFEST_PATH, 'utf8')) as Partial<BuiltinFilmstripManifest>;
-    if (prev.entries && typeof prev.entries === 'object') {
+    const prev = JSON.parse(
+      await readFile(MANIFEST_PATH, "utf8"),
+    ) as Partial<BuiltinFilmstripManifest>;
+    if (prev.entries && typeof prev.entries === "object") {
       existingEntries = { ...prev.entries };
     }
   }
@@ -226,7 +236,7 @@ async function run(argv: readonly string[]): Promise<void> {
     entries: sortedEntries,
   };
   await mkdir(FILMSTRIPS_DIR, { recursive: true });
-  await writeFile(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  await writeFile(MANIFEST_PATH, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
   console.log(
     `Wrote ${MANIFEST_PATH} with ${generatedCount} filmstrips (${(totalBytes / 1024).toFixed(1)} KiB total).`,
   );

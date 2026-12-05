@@ -1,17 +1,20 @@
-import { Hono } from 'hono';
-import { buildCloudIntegrationInfo } from '../../shared/integration.ts';
-import { cloudPhase1Tools } from '../../shared/phase1-tools.ts';
-import { isUuid } from '../../shared/project-validation.ts';
-import { VERSION } from '../../shared/version.ts';
-import { amrIdentityCacheKey } from '../auth/amr-identity.ts';
-import { getAuthContext, type AuthEnv } from '../auth/middleware.ts';
-import { buildOAuth21Config } from '../auth/oauth21.ts';
-import { sessionCacheKey } from '../auth/session.ts';
-import type { AuthKeyValueCache, AuthStore } from '../auth/store.ts';
-import { isCloudError } from '../contracts/errors.ts';
-import type { AppConfig } from '../infra/config.ts';
-import { gatewayCallContextFromAuth, type PlatformModelGateway } from '../services/model-gateway.ts';
-import { modelCatalogCacheKey } from '../services/opendesign-adapter.ts';
+import { Hono } from "hono";
+import { buildCloudIntegrationInfo } from "../../shared/integration.ts";
+import { cloudPhase1Tools } from "../../shared/phase1-tools.ts";
+import { isUuid } from "../../shared/project-validation.ts";
+import { VERSION } from "../../shared/version.ts";
+import { amrIdentityCacheKey } from "../auth/amr-identity.ts";
+import { getAuthContext, type AuthEnv } from "../auth/middleware.ts";
+import { buildOAuth21Config } from "../auth/oauth21.ts";
+import { sessionCacheKey } from "../auth/session.ts";
+import type { AuthKeyValueCache, AuthStore } from "../auth/store.ts";
+import { isCloudError } from "../contracts/errors.ts";
+import type { AppConfig } from "../infra/config.ts";
+import {
+  gatewayCallContextFromAuth,
+  type PlatformModelGateway,
+} from "../services/model-gateway.ts";
+import { modelCatalogCacheKey } from "../services/opendesign-adapter.ts";
 
 export interface AccountRoutesDeps {
   config: AppConfig;
@@ -31,10 +34,10 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
   const consoleUrl = deps.config.OPENDESIGN_CONSOLE_URL;
   const oauthCfg = buildOAuth21Config(deps.config);
 
-  app.get('/summary', async (c) => {
+  app.get("/summary", async (c) => {
     try {
       const auth = getAuthContext(c);
-      const refresh = c.req.query('refresh') === 'true';
+      const refresh = c.req.query("refresh") === "true";
       const gatewayCtx = gatewayCallContextFromAuth(auth, { signal: c.req.raw.signal });
       const [user, activeWorkspace, workspaces, billing, availableModels] = await Promise.all([
         deps.authStore.findUserById(auth.userId),
@@ -56,7 +59,7 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
           id: auth.userId,
           appUserId: user?.appUserId ?? auth.appUserId ?? null,
           email: user?.email ?? auth.email ?? null,
-          displayName: user?.displayName ?? auth.displayName ?? 'User',
+          displayName: user?.displayName ?? auth.displayName ?? "User",
           avatarUrl: user?.avatarUrl ?? null,
           planTier: billing?.plan ?? user?.planTier ?? null,
         },
@@ -70,15 +73,15 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
             }
           : {
               id: auth.workspaceId,
-              slug: 'workspace',
-              name: 'Workspace',
+              slug: "workspace",
+              name: "Workspace",
               role: auth.role,
               externalWorkspaceId: auth.externalWorkspaceId ?? null,
             },
         workspaces,
         billing: billing ?? {
-          plan: 'cloud',
-          mediaEntitlement: 'unknown',
+          plan: "cloud",
+          mediaEntitlement: "unknown",
           unavailable: true,
         },
         ...(billing?.errorStatus ? { billingError: { status: billing.errorStatus } } : {}),
@@ -96,7 +99,7 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
     }
   });
 
-  app.get('/workspaces', async (c) => {
+  app.get("/workspaces", async (c) => {
     const auth = getAuthContext(c);
     const workspaces = await deps.authStore.listUserWorkspaces(auth.userId);
     return c.json({
@@ -105,34 +108,34 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
     });
   });
 
-  app.post('/workspaces/switch', async (c) => {
+  app.post("/workspaces/switch", async (c) => {
     const auth = getAuthContext(c);
-    if (auth.authMethod !== 'session_cookie' || !auth.sessionId) {
+    if (auth.authMethod !== "session_cookie" || !auth.sessionId) {
       return c.json(
         {
-          code: 'FORBIDDEN',
-          error: 'Workspace switching requires an interactive browser cookie session.',
+          code: "FORBIDDEN",
+          error: "Workspace switching requires an interactive browser cookie session.",
         },
         403,
       );
     }
 
     const body = (await c.req.json().catch(() => null)) as { workspaceId?: unknown } | null;
-    const workspaceId = typeof body?.workspaceId === 'string' ? body.workspaceId : '';
+    const workspaceId = typeof body?.workspaceId === "string" ? body.workspaceId : "";
     if (!isUuid(workspaceId)) {
-      return c.json({ code: 'INVALID_ARGUMENT', error: 'workspaceId must be a valid UUID' }, 400);
+      return c.json({ code: "INVALID_ARGUMENT", error: "workspaceId must be a valid UUID" }, 400);
     }
 
     const membership = await deps.authStore.findMembership(workspaceId, auth.userId);
     if (!membership) {
       return c.json(
-        { code: 'WORKSPACE_FORBIDDEN', error: 'You do not belong to the requested workspace.' },
+        { code: "WORKSPACE_FORBIDDEN", error: "You do not belong to the requested workspace." },
         403,
       );
     }
 
     await deps.authStore.updateSessionWorkspace(auth.sessionId, workspaceId);
-    const sessionTokenHash = c.get('sessionTokenHash');
+    const sessionTokenHash = c.get("sessionTokenHash");
     if (deps.cache) {
       const targetExternalWorkspaceId = membership.workspace.externalWorkspaceId ?? null;
       const keysToEvict = new Set<string>();
@@ -173,7 +176,7 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
     });
   });
 
-  app.get('/integration', (c) => {
+  app.get("/integration", (c) => {
     const auth = getAuthContext(c);
     const info = buildCloudIntegrationInfo({
       publicOrigin: deps.config.APP_PUBLIC_ORIGIN,
@@ -185,7 +188,10 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
       patEnabled: true,
       authorizationServerUrl: oauthCfg.issuer,
       resourceMetadataUrl: oauthCfg.resourceMetadataUrl,
-      tools: cloudPhase1Tools(deps.config.APP_PUBLIC_ORIGIN).map(tool => ({ name: tool.name, description: tool.description })),
+      tools: cloudPhase1Tools(deps.config.APP_PUBLIC_ORIGIN).map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+      })),
     });
     return c.json(info);
   });

@@ -104,7 +104,9 @@ export function insertAsSibling(
   selectorIndex: number | undefined,
 ): string {
   if (selector) {
-    const target = selector.startsWith("#") ? { id: selector.slice(1) } : { selector, selectorIndex };
+    const target = selector.startsWith("#")
+      ? { id: selector.slice(1) }
+      : { selector, selectorIndex };
     const match = findTagByTarget(source, target);
     if (match) {
       const end = findClosingTagPosition(source, match);
@@ -112,17 +114,23 @@ export function insertAsSibling(
     }
   }
 
-  const root = scanHtmlOpeningTags(source).find(tag => tag.attributes.some(attr => attr.name === "data-composition-id"));
+  const root = scanHtmlOpeningTags(source).find((tag) =>
+    tag.attributes.some((attr) => attr.name === "data-composition-id"),
+  );
   if (root) return source.slice(0, root.end) + newHtml + source.slice(root.end);
   return source + newHtml;
 }
 
 // fallow-ignore-next-line complexity
-function findClosingTagPosition(html: string, match: {tag: string; end: number}): number {
+function findClosingTagPosition(html: string, match: { tag: string; end: number }): number {
   const openTagEnd = match.end;
   const tagName = match.tag.match(/^<([a-z][a-z0-9-]*)/i)?.[1];
   if (!tagName) return -1;
-  if (match.tag.endsWith("/") || /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(tagName)) return openTagEnd + 1;
+  if (
+    match.tag.endsWith("/") ||
+    /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i.test(tagName)
+  )
+    return openTagEnd + 1;
 
   const closing = findMatchingClosingTagIndex(html, tagName, openTagEnd + 1);
   return closing < 0 ? -1 : html.indexOf(">", closing) + 1;
@@ -134,7 +142,9 @@ export const ID_ATTR_RE = /(?<=\s)id="([^"]+)"/;
 
 export function deduplicateIds(html: string, existingIds: string[]): string {
   const existingSet = new Set(existingIds);
-  const reserved = new Set(Array.from(html.matchAll(new RegExp(ID_ATTR_RE.source, "g")), match => match[1]));
+  const reserved = new Set(
+    Array.from(html.matchAll(new RegExp(ID_ATTR_RE.source, "g")), (match) => match[1]),
+  );
   return html.replace(new RegExp(ID_ATTR_RE.source, "g"), (full, id: string) => {
     if (!existingSet.has(id)) {
       existingSet.add(id);

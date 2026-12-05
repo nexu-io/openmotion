@@ -1,13 +1,31 @@
-import { useRef } from 'react';
+import { useRef } from "react";
 
 const IDLE_MS = 30 * 60 * 1000;
-type State = { open: boolean; key: string; libraryViewId?: string; discoveryId?: string; resultSetId?: string; lastActivity: number };
+type State = {
+  open: boolean;
+  key: string;
+  libraryViewId?: string;
+  discoveryId?: string;
+  resultSetId?: string;
+  lastActivity: number;
+};
 
 /** IDs describe rendered discovery contexts, not user tasks, accounts or adoption. */
-export function useTemplateSearchContext(open: boolean, ready: boolean, key: string, searching: boolean) {
-  const state = useRef<State>({ open: false, key: '', lastActivity: 0 });
+export function useTemplateSearchContext(
+  open: boolean,
+  ready: boolean,
+  key: string,
+  searching: boolean,
+) {
+  const state = useRef<State>({ open: false, key: "", lastActivity: 0 });
   if (!open) state.current.open = false;
-  if (open && !state.current.open) state.current = { open: true, key: '', libraryViewId: crypto.randomUUID(), lastActivity: Date.now() };
+  if (open && !state.current.open)
+    state.current = {
+      open: true,
+      key: "",
+      libraryViewId: crypto.randomUUID(),
+      lastActivity: Date.now(),
+    };
   if (open && ready && key !== state.current.key) {
     const now = Date.now();
     if (now - state.current.lastActivity >= IDLE_MS) state.current.discoveryId = undefined;
@@ -22,6 +40,10 @@ export function useTemplateSearchContext(open: boolean, ready: boolean, key: str
       if (idle) state.current.resultSetId = crypto.randomUUID();
       state.current.lastActivity = now;
     },
-    read: () => ({ libraryViewId: state.current.libraryViewId, discoveryId: state.current.discoveryId, resultSetId: state.current.resultSetId }),
+    read: () => ({
+      libraryViewId: state.current.libraryViewId,
+      discoveryId: state.current.discoveryId,
+      resultSetId: state.current.resultSetId,
+    }),
   };
 }

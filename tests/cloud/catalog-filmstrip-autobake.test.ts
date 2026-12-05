@@ -1,38 +1,38 @@
-import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { access, mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { Readable } from 'node:stream';
-import { describe, it } from 'node:test';
-import sharp from 'sharp';
-import { DEFAULT_PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';
-import type { RenderExportPayloadMap } from '../../src/contracts/jobs.ts';
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { access, mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { describe, it } from "node:test";
+import sharp from "sharp";
+import { DEFAULT_PAT_SCOPES, type AuthContext } from "../../src/contracts/auth.ts";
+import type { RenderExportPayloadMap } from "../../src/contracts/jobs.ts";
 import type {
   HeadObjectResult,
   ObjectStreamResult,
   PresignGetOptions,
   PresignPutOptions,
   StoragePort,
-} from '../../src/contracts/storage.ts';
-import { createLogger } from '../../src/infra/logger.ts';
+} from "../../src/contracts/storage.ts";
+import { createLogger } from "../../src/infra/logger.ts";
 import {
   buildCatalogFilmstripJobId,
   hasWaitingUserRenderWork,
   validateRenderExportPayload,
-} from '../../src/infra/queues.ts';
-import { catalogCompFilmstripKey } from '../../src/infra/storage.ts';
+} from "../../src/infra/queues.ts";
+import { catalogCompFilmstripKey } from "../../src/infra/storage.ts";
 import {
   CatalogFilmstripAutoBakeDispatcher,
   InMemoryCatalogFilmstripBakeState,
   computeTemplateBakeHash,
-} from '../../src/services/catalog-filmstrip-autobake.ts';
+} from "../../src/services/catalog-filmstrip-autobake.ts";
 import {
   PrismMotionCatalog,
   type PreparedCatalogFile,
   type PreparedCatalogTemplate,
-} from '../../src/services/prism-motion-catalog.ts';
-import { handleStudioError, type DisklessStudioDeps } from '../../src/studio/context.ts';
+} from "../../src/services/prism-motion-catalog.ts";
+import { handleStudioError, type DisklessStudioDeps } from "../../src/studio/context.ts";
 import {
   COMPOSITION_FILMSTRIP_VERSION,
   computeCompositionFilmstripDepsDigest,
@@ -40,26 +40,30 @@ import {
   extractIndexHeadMarkup,
   FILMSTRIP_HEADER_FRAMES,
   FILMSTRIP_HEADER_SOURCE,
-} from '../../src/studio/engine/composition-filmstrip-sprite.ts';
-import { createStudioCompositionFilmstripsRoutes } from '../../src/studio/routes/composition-filmstrips.ts';
-import type { VirtualFileRecord } from '../../src/studio/virtual-project-store.ts';
-import { processBakeCatalogFilmstripsJob } from '../../src/workers/catalog-filmstrip-bake.ts';
+} from "../../src/studio/engine/composition-filmstrip-sprite.ts";
+import { createStudioCompositionFilmstripsRoutes } from "../../src/studio/routes/composition-filmstrips.ts";
+import type { VirtualFileRecord } from "../../src/studio/virtual-project-store.ts";
+import { processBakeCatalogFilmstripsJob } from "../../src/workers/catalog-filmstrip-bake.ts";
 import {
   bakeVirtualCompositionsWithChromium,
   computeFilmstripSpriteDimensions,
   type CapturedFilmstripSprite,
-} from '../../src/workers/filmstrip-renderer.ts';
+} from "../../src/workers/filmstrip-renderer.ts";
 
-const WID = '11111111-1111-4111-8111-111111111111';
-const PID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const UID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const RESOURCE_ID = '1500c9af-186b-457f-b74d-a58113f657d8';
+const WID = "11111111-1111-4111-8111-111111111111";
+const PID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const UID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const RESOURCE_ID = "1500c9af-186b-457f-b74d-a58113f657d8";
 
 function sha256(content: Buffer | string): string {
-  return createHash('sha256').update(content).digest('hex');
+  return createHash("sha256").update(content).digest("hex");
 }
 
-async function makeValidSprite(frameCount = 8, frameWidth = 160, frameHeight = 90): Promise<CapturedFilmstripSprite> {
+async function makeValidSprite(
+  frameCount = 8,
+  frameWidth = 160,
+  frameHeight = 90,
+): Promise<CapturedFilmstripSprite> {
   const raw = await sharp({
     create: {
       width: frameCount * frameWidth,
@@ -95,15 +99,19 @@ class MemoryStorage implements StoragePort {
     this.putCalls.push(key);
     const buf = Buffer.isBuffer(body)
       ? Buffer.from(body)
-      : typeof body === 'string'
-        ? Buffer.from(body, 'utf8')
+      : typeof body === "string"
+        ? Buffer.from(body, "utf8")
         : body instanceof Uint8Array
           ? Buffer.from(body)
           : Buffer.alloc(0);
     this.objects.set(key, { body: buf, contentType });
   }
 
-  async putBlobIfAbsent(key: string, body: Buffer, contentType: string): Promise<{ uploaded: boolean }> {
+  async putBlobIfAbsent(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<{ uploaded: boolean }> {
     if (this.objects.has(key)) return { uploaded: false };
     await this.putObject(key, body, contentType);
     return { uploaded: true };
@@ -117,7 +125,11 @@ class MemoryStorage implements StoragePort {
 
   async getObjectStream(key: string): Promise<ObjectStreamResult> {
     const buf = await this.getObjectBuffer(key);
-    return { stream: Readable.from([buf]), contentLength: buf.byteLength, contentType: 'image/jpeg' };
+    return {
+      stream: Readable.from([buf]),
+      contentLength: buf.byteLength,
+      contentType: "image/jpeg",
+    };
   }
 
   async headObject(key: string): Promise<HeadObjectResult | null> {
@@ -150,8 +162,12 @@ class MemoryStorage implements StoragePort {
   async ensureBucketAndCors(): Promise<void> {}
 }
 
-function makePrismFile(filePath: string, content: string | Buffer, mimeType: string): PreparedCatalogFile & { content: Buffer } {
-  const buf = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+function makePrismFile(
+  filePath: string,
+  content: string | Buffer,
+  mimeType: string,
+): PreparedCatalogFile & { content: Buffer } {
+  const buf = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
   const digest = sha256(buf);
   return {
     path: filePath,
@@ -175,7 +191,7 @@ function makePrismTemplate(
 ): PreparedCatalogTemplate {
   return {
     id,
-    kind: 'prism',
+    kind: "prism",
     catalogVersion,
     sortOrder: 1,
     featuredOrder: null,
@@ -187,20 +203,20 @@ function makePrismTemplate(
   };
 }
 
-describe('Prism catalog filmstrip auto-bake', () => {
-  it('validates bake_catalog_filmstrips queue contract, jobId format, and portrait/landscape sprite scaling', () => {
-    const fileSha = 'a'.repeat(64);
-    const bakeHash = computeTemplateBakeHash([{ path: 'index.html', sha256: fileSha }], 1);
-    const payload = validateRenderExportPayload('bake_catalog_filmstrips', {
-      templateId: 'motion-demo-1',
-      catalogVersion: 'prism:prod:00000000-0000-4000-8000-000000000001',
+describe("Prism catalog filmstrip auto-bake", () => {
+  it("validates bake_catalog_filmstrips queue contract, jobId format, and portrait/landscape sprite scaling", () => {
+    const fileSha = "a".repeat(64);
+    const bakeHash = computeTemplateBakeHash([{ path: "index.html", sha256: fileSha }], 1);
+    const payload = validateRenderExportPayload("bake_catalog_filmstrips", {
+      templateId: "motion-demo-1",
+      catalogVersion: "prism:prod:00000000-0000-4000-8000-000000000001",
       templateBakeHash: bakeHash,
       files: [
         {
-          path: 'index.html',
+          path: "index.html",
           sha256: fileSha,
           sizeBytes: 128,
-          mimeType: 'text/html; charset=utf-8',
+          mimeType: "text/html; charset=utf-8",
           remoteUrl: `https://r.open-design.ai/files/${fileSha}`,
         },
       ],
@@ -208,7 +224,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
     assert.equal(payload.formatVersion, 1);
     const jobId = buildCatalogFilmstripJobId(1, bakeHash);
     assert.equal(jobId, `catfilm__v1__${bakeHash}`);
-    assert.equal(jobId.includes(':'), false);
+    assert.equal(jobId.includes(":"), false);
 
     // Landscape 16:9 stays 160x90; 9:16 portrait scales within 160x320; ultra-tall 1:3 caps height at 320.
     assert.deepEqual(computeFilmstripSpriteDimensions(1920, 1080), {
@@ -224,24 +240,24 @@ describe('Prism catalog filmstrip auto-bake', () => {
     assert.equal(ultraTall.frameWidth, 107);
   });
 
-  it('triggers PrismMotionCatalog.onPublicationChanged only when publicationId changes and isolates callback errors', async () => {
+  it("triggers PrismMotionCatalog.onPublicationChanged only when publicationId changes and isolates callback errors", async () => {
     let now = 1_000;
-    let publicationId = '11111111-1111-4111-8111-111111111111';
-    let version = 'v1';
-    let versionId = 'ver_11111111111111111111111111111111';
-    const indexSha = sha256('<html></html>');
+    let publicationId = "11111111-1111-4111-8111-111111111111";
+    let version = "v1";
+    let versionId = "ver_11111111111111111111111111111111";
+    const indexSha = sha256("<html></html>");
     const buildResponses = () => {
       const localeBody = Buffer.from(
         JSON.stringify({
           templates: [
             {
-              templateId: 'motion-editable',
-              original: { templateName: 'Editable' },
+              templateId: "motion-editable",
+              original: { templateName: "Editable" },
               sortOrder: 1,
               indexUrl: `https://r.open-design.ai/files/${indexSha}`,
               files: [
                 {
-                  path: 'index.html',
+                  path: "index.html",
                   sha256: indexSha,
                   url: `https://r.open-design.ai/files/${indexSha}`,
                   bytes: 13,
@@ -251,31 +267,31 @@ describe('Prism catalog filmstrip auto-bake', () => {
           ],
           brands: [],
         }),
-        'utf8',
+        "utf8",
       );
       const manifestBody = Buffer.from(
         JSON.stringify({
-          manifestVersion: 'v4',
+          manifestVersion: "v4",
           resourceId: RESOURCE_ID,
-          channel: 'default',
-          environment: 'dev',
+          channel: "default",
+          environment: "dev",
           publicationId,
           contentPublicationId: publicationId,
           versionId,
           version,
           generation: 1,
-          defaultLocale: 'en',
+          defaultLocale: "en",
           mainUrl: `/resources/${RESOURCE_ID}/channels/default/versions/${version}/main.json`,
           contents: [
             {
-              locale: 'en',
+              locale: "en",
               contentUrl: `/resources/${RESOURCE_ID}/channels/default/versions/${version}/en.json`,
               byteLength: localeBody.byteLength,
               sha256: sha256(localeBody),
             },
           ],
         }),
-        'utf8',
+        "utf8",
       );
       return { manifestBody, localeBody };
     };
@@ -283,22 +299,24 @@ describe('Prism catalog filmstrip auto-bake', () => {
     const changedEvents: string[] = [];
     const errors: unknown[] = [];
     let failNextHook = false;
-    const catalog = new PrismMotionCatalog('dev', {
-      publicOrigin: 'https://dev.example.test',
+    const catalog = new PrismMotionCatalog("dev", {
+      publicOrigin: "https://dev.example.test",
       now: () => now,
       ttlMs: 60_000,
       fetchImpl: async (input) => {
         const url = String(input);
         const { manifestBody, localeBody } = buildResponses();
-        if (url.endsWith('/manifest.json')) return new Response(new Uint8Array(manifestBody), { status: 200 });
-        if (url.endsWith('/en.json')) return new Response(new Uint8Array(localeBody), { status: 200 });
-        return new Response('not found', { status: 404 });
+        if (url.endsWith("/manifest.json"))
+          return new Response(new Uint8Array(manifestBody), { status: 200 });
+        if (url.endsWith("/en.json"))
+          return new Response(new Uint8Array(localeBody), { status: 200 });
+        return new Response("not found", { status: 404 });
       },
       onPublicationChanged: async (_templates, catalogVersion) => {
         changedEvents.push(catalogVersion);
         if (failNextHook) {
           failNextHook = false;
-          throw new Error('dispatcher transient failure');
+          throw new Error("dispatcher transient failure");
         }
       },
       onRefreshError: (error) => {
@@ -318,26 +336,31 @@ describe('Prism catalog filmstrip auto-bake', () => {
     assert.equal(changedEvents.length, 1);
 
     // New publicationId fires onPublicationChanged again, and a callback rejection is caught cleanly.
-    publicationId = '22222222-2222-4222-8222-222222222222';
-    version = 'v2';
-    versionId = 'ver_22222222222222222222222222222222';
+    publicationId = "22222222-2222-4222-8222-222222222222";
+    version = "v2";
+    versionId = "ver_22222222222222222222222222222222";
     failNextHook = true;
     now += 61_000;
     await catalog.getTemplates();
     await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(changedEvents, [
-      'prism:dev:11111111-1111-4111-8111-111111111111',
-      'prism:dev:22222222-2222-4222-8222-222222222222',
+      "prism:dev:11111111-1111-4111-8111-111111111111",
+      "prism:dev:22222222-2222-4222-8222-222222222222",
     ]);
     assert.equal(errors.length, 1);
     const loaded = await catalog.getTemplates({ requirePublication: true });
     assert.equal(loaded.length, 1);
   });
 
-  it('deduplicates across API replicas, skips unchanged/baked templates, honors failure cooldown, and re-enqueues immediately when template source changes', async () => {
+  it("deduplicates across API replicas, skips unchanged/baked templates, honors failure cooldown, and re-enqueues immediately when template source changes", async () => {
     let now = 10_000;
     const sharedState = new InMemoryCatalogFilmstripBakeState(() => now);
-    const enqueued: Array<{ name: string; payload: RenderExportPayloadMap['bake_catalog_filmstrips']; priority?: number; jobId?: string }> = [];
+    const enqueued: Array<{
+      name: string;
+      payload: RenderExportPayloadMap["bake_catalog_filmstrips"];
+      priority?: number;
+      jobId?: string;
+    }> = [];
     let shouldFailEnqueue = false;
     const queues = {
       enqueueRenderExport: async (
@@ -345,10 +368,10 @@ describe('Prism catalog filmstrip auto-bake', () => {
         payload: unknown,
         options?: { priority?: number; jobId?: string },
       ) => {
-        if (shouldFailEnqueue) throw new Error('Redis queue unavailable');
+        if (shouldFailEnqueue) throw new Error("Redis queue unavailable");
         enqueued.push({
           name,
-          payload: payload as RenderExportPayloadMap['bake_catalog_filmstrips'],
+          payload: payload as RenderExportPayloadMap["bake_catalog_filmstrips"],
           priority: options?.priority,
           jobId: options?.jobId,
         });
@@ -356,22 +379,34 @@ describe('Prism catalog filmstrip auto-bake', () => {
       },
     };
 
-    const logger = createLogger({ level: 'error' });
-    const replicaA = new CatalogFilmstripAutoBakeDispatcher({ queues: queues as never, state: sharedState, logger });
-    const replicaB = new CatalogFilmstripAutoBakeDispatcher({ queues: queues as never, state: sharedState, logger });
+    const logger = createLogger({ level: "error" });
+    const replicaA = new CatalogFilmstripAutoBakeDispatcher({
+      queues: queues as never,
+      state: sharedState,
+      logger,
+    });
+    const replicaB = new CatalogFilmstripAutoBakeDispatcher({
+      queues: queues as never,
+      state: sharedState,
+      logger,
+    });
 
-    const fIndex = makePrismFile('index.html', '<html><head></head><body><div data-composition-src="compositions/s1.html"></div></body></html>', 'text/html');
-    const fS1 = makePrismFile('compositions/s1.html', '<div>Scene 1</div>', 'text/html');
-    const editableV1 = makePrismTemplate('motion-a', 'prism:prod:pub-1', [fIndex, fS1], true);
-    const guideOnly = makePrismTemplate('motion-guide', 'prism:prod:pub-1', [], false);
+    const fIndex = makePrismFile(
+      "index.html",
+      '<html><head></head><body><div data-composition-src="compositions/s1.html"></div></body></html>',
+      "text/html",
+    );
+    const fS1 = makePrismFile("compositions/s1.html", "<div>Scene 1</div>", "text/html");
+    const editableV1 = makePrismTemplate("motion-a", "prism:prod:pub-1", [fIndex, fS1], true);
+    const guideOnly = makePrismTemplate("motion-guide", "prism:prod:pub-1", [], false);
 
     // Two API replicas observe the same publication simultaneously -> only 1 job enqueued at priority 10.
     const [sumA, sumB] = await Promise.all([
-      replicaA.scheduleForPublication([editableV1, guideOnly], 'prism:prod:pub-1'),
-      replicaB.scheduleForPublication([editableV1, guideOnly], 'prism:prod:pub-1'),
+      replicaA.scheduleForPublication([editableV1, guideOnly], "prism:prod:pub-1"),
+      replicaB.scheduleForPublication([editableV1, guideOnly], "prism:prod:pub-1"),
     ]);
     assert.equal(enqueued.length, 1);
-    assert.equal(enqueued[0]!.name, 'bake_catalog_filmstrips');
+    assert.equal(enqueued[0]!.name, "bake_catalog_filmstrips");
     assert.equal(enqueued[0]!.priority, 10);
     assert.equal(sumA.editableTemplates, 1);
     assert.equal(sumA.enqueued + sumB.enqueued, 1);
@@ -382,41 +417,41 @@ describe('Prism catalog filmstrip auto-bake', () => {
     // Once worker marks baked, a new publicationId with unchanged files skips via Redis/local without enqueueing.
     await sharedState.markBaked(1, hashV1);
     const sumBakedB = await replicaB.scheduleForPublication(
-      [makePrismTemplate('motion-a', 'prism:prod:pub-2', [fIndex, fS1], true)],
-      'prism:prod:pub-2',
+      [makePrismTemplate("motion-a", "prism:prod:pub-2", [fIndex, fS1], true)],
+      "prism:prod:pub-2",
     );
     assert.equal(sumBakedB.enqueued, 0);
     assert.equal(sumBakedB.skippedBaked, 1);
     // Subsequent call on replicaB hits process-local cache directly.
     const sumLocalB = await replicaB.scheduleForPublication(
-      [makePrismTemplate('motion-a', 'prism:prod:pub-3', [fIndex, fS1], true)],
-      'prism:prod:pub-3',
+      [makePrismTemplate("motion-a", "prism:prod:pub-3", [fIndex, fS1], true)],
+      "prism:prod:pub-3",
     );
     assert.equal(sumLocalB.skippedLocal, 1);
 
     // Enqueue error releases the queued claim immediately so the next refresh can retry.
-    const fS1Broken = makePrismFile('compositions/s1.html', '<div>Broken v2</div>', 'text/html');
-    const editableV2 = makePrismTemplate('motion-a', 'prism:prod:pub-4', [fIndex, fS1Broken], true);
+    const fS1Broken = makePrismFile("compositions/s1.html", "<div>Broken v2</div>", "text/html");
+    const editableV2 = makePrismTemplate("motion-a", "prism:prod:pub-4", [fIndex, fS1Broken], true);
     shouldFailEnqueue = true;
-    const sumErr = await replicaA.scheduleForPublication([editableV2], 'prism:prod:pub-4');
+    const sumErr = await replicaA.scheduleForPublication([editableV2], "prism:prod:pub-4");
     assert.equal(sumErr.enqueueErrors, 1);
     assert.equal(sumErr.enqueued, 0);
     shouldFailEnqueue = false;
-    const sumRetry = await replicaA.scheduleForPublication([editableV2], 'prism:prod:pub-4');
+    const sumRetry = await replicaA.scheduleForPublication([editableV2], "prism:prod:pub-4");
     assert.equal(sumRetry.enqueued, 1);
     const hashV2 = enqueued[1]!.payload.templateBakeHash;
     assert.notEqual(hashV2, hashV1);
 
     // Worker marks failed -> 6h cooldown skips retries for same broken hash.
-    await sharedState.markFailed(1, hashV2, 'Chromium timeout');
-    const sumCooldown = await replicaA.scheduleForPublication([editableV2], 'prism:prod:pub-5');
+    await sharedState.markFailed(1, hashV2, "Chromium timeout");
+    const sumCooldown = await replicaA.scheduleForPublication([editableV2], "prism:prod:pub-5");
     assert.equal(sumCooldown.enqueued, 0);
     assert.equal(sumCooldown.skippedCooldown, 1);
 
     // Fixing the template changes templateBakeHash -> immediately bypasses cooldown and enqueues.
-    const fS1Fixed = makePrismFile('compositions/s1.html', '<div>Fixed v3</div>', 'text/html');
-    const editableV3 = makePrismTemplate('motion-a', 'prism:prod:pub-6', [fIndex, fS1Fixed], true);
-    const sumFixed = await replicaA.scheduleForPublication([editableV3], 'prism:prod:pub-6');
+    const fS1Fixed = makePrismFile("compositions/s1.html", "<div>Fixed v3</div>", "text/html");
+    const editableV3 = makePrismTemplate("motion-a", "prism:prod:pub-6", [fIndex, fS1Fixed], true);
+    const sumFixed = await replicaA.scheduleForPublication([editableV3], "prism:prod:pub-6");
     assert.equal(sumFixed.enqueued, 1);
 
     // Format version upgrade (v1 -> v2) computes a distinct hash and re-bakes cleanly.
@@ -426,25 +461,33 @@ describe('Prism catalog filmstrip auto-bake', () => {
       logger,
       formatVersion: 2,
     });
-    const sumV2Format = await v2Dispatcher.scheduleForPublication([editableV1], 'prism:prod:pub-7');
+    const sumV2Format = await v2Dispatcher.scheduleForPublication([editableV1], "prism:prod:pub-7");
     assert.equal(sumV2Format.enqueued, 1);
     assert.equal(enqueued.at(-1)!.payload.formatVersion, 2);
   });
 
-  it('bakes missing compositions into deps-bound S3 keys, skips already-baked sprites without Chromium, handles single-scene invalidation, and serves GET catalog hits', async () => {
+  it("bakes missing compositions into deps-bound S3 keys, skips already-baked sprites without Chromium, handles single-scene invalidation, and serves GET catalog hits", async () => {
     const storage = new MemoryStorage();
     const bakeState = new InMemoryCatalogFilmstripBakeState();
-    const logger = createLogger({ level: 'error' });
+    const logger = createLogger({ level: "error" });
 
     const fIndex = makePrismFile(
-      'index.html',
+      "index.html",
       '<!doctype html><html><head><link rel="stylesheet" href="assets/theme.css"></head><body><div data-composition-src="compositions/s1.html"></div><div data-composition-src="compositions/s2.html"></div></body></html>',
-      'text/html; charset=utf-8',
+      "text/html; charset=utf-8",
     );
-    const fS1 = makePrismFile('compositions/s1.html', '<div>Scene 1</div>', 'text/html; charset=utf-8');
-    const fS2 = makePrismFile('compositions/s2.html', '<div>Scene 2</div>', 'text/html; charset=utf-8');
-    const fCss = makePrismFile('assets/theme.css', 'body { color: #fff; }', 'text/css');
-    const fBigVideo = makePrismFile('assets/unused-bg.mp4', Buffer.alloc(1024, 7), 'video/mp4');
+    const fS1 = makePrismFile(
+      "compositions/s1.html",
+      "<div>Scene 1</div>",
+      "text/html; charset=utf-8",
+    );
+    const fS2 = makePrismFile(
+      "compositions/s2.html",
+      "<div>Scene 2</div>",
+      "text/html; charset=utf-8",
+    );
+    const fCss = makePrismFile("assets/theme.css", "body { color: #fff; }", "text/css");
+    const fBigVideo = makePrismFile("assets/unused-bg.mp4", Buffer.alloc(1024, 7), "video/mp4");
 
     const fileContentsByUrl = new Map<string, Buffer>([
       [fIndex.remoteUrl!, fIndex.content],
@@ -458,7 +501,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
       const url = String(input);
       fetchedUrls.push(url);
       const body = fileContentsByUrl.get(url);
-      if (!body) return new Response('not found', { status: 404 });
+      if (!body) return new Response("not found", { status: 404 });
       return new Response(new Uint8Array(body), { status: 200 });
     };
 
@@ -466,12 +509,12 @@ describe('Prism catalog filmstrip auto-bake', () => {
     const sprite = await makeValidSprite(8, 160, 90);
     const renderCompositionsFn = async (input: { targetCompositions: readonly string[] }) => {
       renderedBatches.push([...input.targetCompositions]);
-      return new Map(
-        input.targetCompositions.map((comp) => [comp, { ok: true as const, sprite }]),
-      );
+      return new Map(input.targetCompositions.map((comp) => [comp, { ok: true as const, sprite }]));
     };
 
-    const toPayload = (files: ReturnType<typeof makePrismFile>[]): RenderExportPayloadMap['bake_catalog_filmstrips'] => {
+    const toPayload = (
+      files: ReturnType<typeof makePrismFile>[],
+    ): RenderExportPayloadMap["bake_catalog_filmstrips"] => {
       const payloadFiles = files.map((f) => ({
         path: f.path,
         sha256: f.sha256,
@@ -480,8 +523,8 @@ describe('Prism catalog filmstrip auto-bake', () => {
         remoteUrl: f.remoteUrl!,
       }));
       return {
-        templateId: 'motion-prism-demo',
-        catalogVersion: 'prism:prod:pub-1',
+        templateId: "motion-prism-demo",
+        catalogVersion: "prism:prod:pub-1",
         templateBakeHash: computeTemplateBakeHash(payloadFiles, 1),
         formatVersion: 1,
         files: payloadFiles,
@@ -494,36 +537,42 @@ describe('Prism catalog filmstrip auto-bake', () => {
       { storage, logger, bakeState, fetchImpl: fakeFetch, renderCompositionsFn },
       payloadV1,
     );
-    assert.equal(res1.status, 'baked');
+    assert.equal(res1.status, "baked");
     assert.equal(res1.bakedCount, 3);
     assert.equal(res1.skippedExistingCount, 0);
-    assert.deepEqual(renderedBatches, [['index.html', 'compositions/s1.html', 'compositions/s2.html']]);
-    assert.equal(fetchedUrls.includes(fBigVideo.remoteUrl!), false, 'must not download unrequested video assets');
-    assert.equal(await bakeState.getState(1, payloadV1.templateBakeHash), 'baked');
+    assert.deepEqual(renderedBatches, [
+      ["index.html", "compositions/s1.html", "compositions/s2.html"],
+    ]);
+    assert.equal(
+      fetchedUrls.includes(fBigVideo.remoteUrl!),
+      false,
+      "must not download unrequested video assets",
+    );
+    assert.equal(await bakeState.getState(1, payloadV1.templateBakeHash), "baked");
 
     // Verify GET /api/projects/:id/composition-filmstrip/compositions/s1.html on a cloned project hits the baked S3 sprite!
     const clonedFiles: VirtualFileRecord[] = [fIndex, fS1, fS2, fCss, fBigVideo].map((f) => ({
       path: f.path,
-      blobScope: 'catalog',
+      blobScope: "catalog",
       sha256: f.sha256,
       sizeBytes: f.sizeBytes,
       mimeType: f.mimeType,
-      isText: f.path.endsWith('.html') || f.path.endsWith('.css'),
+      isText: f.path.endsWith(".html") || f.path.endsWith(".css"),
       updatedAt: new Date(0),
     }));
     const clonedTexts = new Map<string, string>([
-      ['index.html', fIndex.content.toString('utf8')],
-      ['compositions/s1.html', fS1.content.toString('utf8')],
-      ['compositions/s2.html', fS2.content.toString('utf8')],
-      ['assets/theme.css', fCss.content.toString('utf8')],
+      ["index.html", fIndex.content.toString("utf8")],
+      ["compositions/s1.html", fS1.content.toString("utf8")],
+      ["compositions/s2.html", fS2.content.toString("utf8")],
+      ["assets/theme.css", fCss.content.toString("utf8")],
     ]);
     const auth: AuthContext = {
       workspaceId: WID,
       userId: UID,
-      role: 'editor',
+      role: "editor",
       scopes: [...DEFAULT_PAT_SCOPES],
-      authMode: 'dev',
-      authMethod: 'dev_bypass',
+      authMode: "dev",
+      authMethod: "dev_bypass",
     };
     const routeApp = createStudioCompositionFilmstripsRoutes({
       storage,
@@ -535,17 +584,25 @@ describe('Prism catalog filmstrip auto-bake', () => {
           const rec = clonedFiles.find((f) => f.path === filePath);
           const content = clonedTexts.get(filePath);
           if (!rec || content === undefined) return null;
-          return { path: rec.path, content, version: `"catalog:${rec.sha256}"`, sha256: rec.sha256, blobScope: 'catalog' };
+          return {
+            path: rec.path,
+            content,
+            version: `"catalog:${rec.sha256}"`,
+            sha256: rec.sha256,
+            blobScope: "catalog",
+          };
         },
       },
       resolveAuth: () => auth,
     } as unknown as DisklessStudioDeps);
     routeApp.onError((err, c) => handleStudioError(c, err));
 
-    const getS1 = await routeApp.request(`http://studio.local/api/projects/${PID}/composition-filmstrip/compositions/s1.html`);
+    const getS1 = await routeApp.request(
+      `http://studio.local/api/projects/${PID}/composition-filmstrip/compositions/s1.html`,
+    );
     assert.equal(getS1.status, 200);
-    assert.equal(getS1.headers.get(FILMSTRIP_HEADER_SOURCE), 'catalog');
-    assert.equal(getS1.headers.get(FILMSTRIP_HEADER_FRAMES), '8');
+    assert.equal(getS1.headers.get(FILMSTRIP_HEADER_SOURCE), "catalog");
+    assert.equal(getS1.headers.get(FILMSTRIP_HEADER_FRAMES), "8");
 
     // Run 2: wipe Redis state (simulate Redis restart / 7d expiry) -> S3 HEAD hits all 3, Chromium NEVER runs.
     const freshBakeState = new InMemoryCatalogFilmstripBakeState();
@@ -553,55 +610,71 @@ describe('Prism catalog filmstrip auto-bake', () => {
       { storage, logger, bakeState: freshBakeState, fetchImpl: fakeFetch, renderCompositionsFn },
       payloadV1,
     );
-    assert.equal(res2.status, 'already_baked');
+    assert.equal(res2.status, "already_baked");
     assert.equal(res2.bakedCount, 0);
     assert.equal(res2.skippedExistingCount, 3);
-    assert.equal(renderedBatches.length, 1, 'must not invoke renderer when S3 already has every sprite');
-    assert.equal(await freshBakeState.getState(1, payloadV1.templateBakeHash), 'baked');
+    assert.equal(
+      renderedBatches.length,
+      1,
+      "must not invoke renderer when S3 already has every sprite",
+    );
+    assert.equal(await freshBakeState.getState(1, payloadV1.templateBakeHash), "baked");
 
     // Run 3: edit only s2.html -> s1.html is skipped via S3 HEAD; only index.html + s2.html are re-baked!
-    const fS2Updated = makePrismFile('compositions/s2.html', '<div>Scene 2 v2</div>', 'text/html; charset=utf-8');
+    const fS2Updated = makePrismFile(
+      "compositions/s2.html",
+      "<div>Scene 2 v2</div>",
+      "text/html; charset=utf-8",
+    );
     fileContentsByUrl.set(fS2Updated.remoteUrl!, fS2Updated.content);
     const payloadS2Edited = toPayload([fIndex, fS1, fS2Updated, fCss, fBigVideo]);
     const res3 = await processBakeCatalogFilmstripsJob(
       { storage, logger, bakeState: freshBakeState, fetchImpl: fakeFetch, renderCompositionsFn },
       payloadS2Edited,
     );
-    assert.equal(res3.status, 'baked');
+    assert.equal(res3.status, "baked");
     assert.equal(res3.skippedExistingCount, 1);
     assert.equal(res3.bakedCount, 2);
-    assert.deepEqual(renderedBatches[1], ['index.html', 'compositions/s2.html']);
+    assert.deepEqual(renderedBatches[1], ["index.html", "compositions/s2.html"]);
 
     // Run 4: edit shared CSS -> depsSha256 rotates for every composition, so all 3 re-bake under new S3 keys.
-    const fCssUpdated = makePrismFile('assets/theme.css', 'body { color: #0ff; }', 'text/css');
+    const fCssUpdated = makePrismFile("assets/theme.css", "body { color: #0ff; }", "text/css");
     fileContentsByUrl.set(fCssUpdated.remoteUrl!, fCssUpdated.content);
     const payloadCssEdited = toPayload([fIndex, fS1, fS2Updated, fCssUpdated, fBigVideo]);
     const res4 = await processBakeCatalogFilmstripsJob(
       { storage, logger, bakeState: freshBakeState, fetchImpl: fakeFetch, renderCompositionsFn },
       payloadCssEdited,
     );
-    assert.equal(res4.status, 'baked');
+    assert.equal(res4.status, "baked");
     assert.equal(res4.skippedExistingCount, 0);
     assert.equal(res4.bakedCount, 3);
     const { depsSha256: newS1Deps } = computeCompositionFilmstripDepsDigest({
-      compPath: 'compositions/s1.html',
+      compPath: "compositions/s1.html",
       files: clonedFiles.map((f) =>
-        f.path === 'assets/theme.css' ? { ...f, sha256: fCssUpdated.sha256 } : f.path === 'compositions/s2.html' ? { ...f, sha256: fS2Updated.sha256 } : f,
+        f.path === "assets/theme.css"
+          ? { ...f, sha256: fCssUpdated.sha256 }
+          : f.path === "compositions/s2.html"
+            ? { ...f, sha256: fS2Updated.sha256 }
+            : f,
       ),
-      indexHead: extractIndexHeadMarkup(fIndex.content.toString('utf8')),
+      indexHead: extractIndexHeadMarkup(fIndex.content.toString("utf8")),
       readText: (p) => clonedTexts.get(p) ?? null,
     });
     assert.equal(storage.objects.has(catalogCompFilmstripKey(fS1.sha256, newS1Deps, 1)), true);
   });
 
-  it('preserves partial S3 progress on single-scene render failure, enters cooldown, and rejects tampered remote bytes', async () => {
+  it("preserves partial S3 progress on single-scene render failure, enters cooldown, and rejects tampered remote bytes", async () => {
     const storage = new MemoryStorage();
     const bakeState = new InMemoryCatalogFilmstripBakeState();
-    const logger = createLogger({ level: 'error' });
+    const logger = createLogger({ level: "error" });
 
-    const fIndex = makePrismFile('index.html', '<html><head></head><body><div data-composition-src="compositions/ok.html"></div><div data-composition-src="compositions/bad.html"></div></body></html>', 'text/html');
-    const fOk = makePrismFile('compositions/ok.html', '<div>OK</div>', 'text/html');
-    const fBad = makePrismFile('compositions/bad.html', '<div>BAD</div>', 'text/html');
+    const fIndex = makePrismFile(
+      "index.html",
+      '<html><head></head><body><div data-composition-src="compositions/ok.html"></div><div data-composition-src="compositions/bad.html"></div></body></html>',
+      "text/html",
+    );
+    const fOk = makePrismFile("compositions/ok.html", "<div>OK</div>", "text/html");
+    const fBad = makePrismFile("compositions/bad.html", "<div>BAD</div>", "text/html");
 
     const contents = new Map<string, Buffer>([
       [fIndex.remoteUrl!, fIndex.content],
@@ -610,7 +683,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
     ]);
     const fakeFetch: typeof fetch = async (input) => {
       const body = contents.get(String(input));
-      return body ? new Response(new Uint8Array(body), { status: 200 }) : new Response('404', { status: 404 });
+      return body
+        ? new Response(new Uint8Array(body), { status: 200 })
+        : new Response("404", { status: 404 });
     };
 
     const sprite = await makeValidSprite(8, 160, 90);
@@ -621,9 +696,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
       mimeType: f.mimeType,
       remoteUrl: f.remoteUrl!,
     }));
-    const payload: RenderExportPayloadMap['bake_catalog_filmstrips'] = {
-      templateId: 'motion-partial',
-      catalogVersion: 'prism:prod:pub-bad',
+    const payload: RenderExportPayloadMap["bake_catalog_filmstrips"] = {
+      templateId: "motion-partial",
+      catalogVersion: "prism:prod:pub-bad",
       templateBakeHash: computeTemplateBakeHash(files, 1),
       formatVersion: 1,
       files,
@@ -643,8 +718,8 @@ describe('Prism catalog filmstrip auto-bake', () => {
           for (const comp of targetCompositions) {
             map.set(
               comp,
-              comp === 'compositions/bad.html'
-                ? { ok: false, error: 'Timeline duration 0' }
+              comp === "compositions/bad.html"
+                ? { ok: false, error: "Timeline duration 0" }
                 : { ok: true, sprite },
             );
           }
@@ -653,11 +728,11 @@ describe('Prism catalog filmstrip auto-bake', () => {
       },
       payload,
     );
-    assert.equal(resPartial.status, 'partial_failure');
+    assert.equal(resPartial.status, "partial_failure");
     assert.equal(resPartial.bakedCount, 2);
-    assert.deepEqual(resPartial.failedCompositions, ['compositions/bad.html']);
-    assert.equal(await bakeState.getState(1, payload.templateBakeHash), 'failed');
-    assert.equal(storage.objects.size, 2, 'successful siblings remain cached in S3');
+    assert.deepEqual(resPartial.failedCompositions, ["compositions/bad.html"]);
+    assert.equal(await bakeState.getState(1, payload.templateBakeHash), "failed");
+    assert.equal(storage.objects.size, 2, "successful siblings remain cached in S3");
 
     // Tampered CDN payload fails SHA-256 verification before launching Chromium or writing S3.
     const storageTampered = new MemoryStorage();
@@ -668,7 +743,8 @@ describe('Prism catalog filmstrip auto-bake', () => {
         storage: storageTampered,
         logger,
         bakeState: bakeStateTampered,
-        fetchImpl: async () => new Response(new Uint8Array(Buffer.from('X'.repeat(fIndex.sizeBytes))), { status: 200 }),
+        fetchImpl: async () =>
+          new Response(new Uint8Array(Buffer.from("X".repeat(fIndex.sizeBytes))), { status: 200 }),
         renderCompositionsFn: async () => {
           renderCalled = true;
           return new Map();
@@ -676,38 +752,38 @@ describe('Prism catalog filmstrip auto-bake', () => {
       },
       payload,
     );
-    assert.equal(resTampered.status, 'failed');
+    assert.equal(resTampered.status, "failed");
     assert.equal(renderCalled, false);
     assert.equal(storageTampered.objects.size, 0);
-    assert.equal(await bakeStateTampered.getState(1, payload.templateBakeHash), 'failed');
+    assert.equal(await bakeStateTampered.getState(1, payload.templateBakeHash), "failed");
   });
 
-  it('uses locale-independent codepoint byte ordering in computeTemplateBakeHash', () => {
-    const shaA = '1'.repeat(64);
-    const shaZ = '2'.repeat(64);
-    const shaUtf8 = '3'.repeat(64);
+  it("uses locale-independent codepoint byte ordering in computeTemplateBakeHash", () => {
+    const shaA = "1".repeat(64);
+    const shaZ = "2".repeat(64);
+    const shaUtf8 = "3".repeat(64);
     // In codepoint order: 'assets/Z.png' (0x5A) < 'assets/a.png' (0x61) < 'assets/é.png' (0xE9).
-    const expected = createHash('sha256')
+    const expected = createHash("sha256")
       .update(
         `omfs-template-bake-v${COMPOSITION_FILMSTRIP_VERSION}\n` +
           `assets/Z.png:${shaZ}\n` +
           `assets/a.png:${shaA}\n` +
           `assets/é.png:${shaUtf8}\n`,
       )
-      .digest('hex');
+      .digest("hex");
     const hash1 = computeTemplateBakeHash(
       [
-        { path: 'assets/a.png', sha256: shaA },
-        { path: 'assets/é.png', sha256: shaUtf8 },
-        { path: 'assets/Z.png', sha256: shaZ },
+        { path: "assets/a.png", sha256: shaA },
+        { path: "assets/é.png", sha256: shaUtf8 },
+        { path: "assets/Z.png", sha256: shaZ },
       ],
       COMPOSITION_FILMSTRIP_VERSION,
     );
     const hash2 = computeTemplateBakeHash(
       [
-        { path: 'assets/Z.png', sha256: shaZ },
-        { path: 'assets/a.png', sha256: shaA },
-        { path: 'assets/é.png', sha256: shaUtf8 },
+        { path: "assets/Z.png", sha256: shaZ },
+        { path: "assets/a.png", sha256: shaA },
+        { path: "assets/é.png", sha256: shaUtf8 },
       ],
       COMPOSITION_FILMSTRIP_VERSION,
     );
@@ -715,53 +791,54 @@ describe('Prism catalog filmstrip auto-bake', () => {
     assert.equal(hash2, expected);
   });
 
-  it('closes the preview HTTP server and cleans ephemeral temp dir when Chromium launch fails', async () => {
-    const tmpBase = await mkdtemp(path.join(os.tmpdir(), 'om-test-bake-launch-fail-'));
+  it("closes the preview HTTP server and cleans ephemeral temp dir when Chromium launch fails", async () => {
+    const tmpBase = await mkdtemp(path.join(os.tmpdir(), "om-test-bake-launch-fail-"));
     try {
-      const indexHtml = '<!doctype html><html><body><div data-composition-id="main"></div></body></html>';
-      const indexBuf = Buffer.from(indexHtml, 'utf8');
+      const indexHtml =
+        '<!doctype html><html><body><div data-composition-id="main"></div></body></html>';
+      const indexBuf = Buffer.from(indexHtml, "utf8");
       const indexSha = sha256(indexBuf);
-      let startedOrigin = '';
-      let failedUserDataDir = '';
+      let startedOrigin = "";
+      let failedUserDataDir = "";
 
       await assert.rejects(
         () =>
           bakeVirtualCompositionsWithChromium({
             server: {
-              projectId: 'launch-fail-test',
-              revision: 'v1',
+              projectId: "launch-fail-test",
+              revision: "v1",
               files: [
                 {
-                  path: 'index.html',
-                  blobScope: 'catalog',
+                  path: "index.html",
+                  blobScope: "catalog",
                   sha256: indexSha,
                   sizeBytes: indexBuf.byteLength,
-                  mimeType: 'text/html',
+                  mimeType: "text/html",
                   isText: true,
                   updatedAt: new Date(0),
                 },
               ],
-              textContents: new Map([['index.html', indexHtml]]),
+              textContents: new Map([["index.html", indexHtml]]),
               resolveAsset: () => null,
             },
-            targetCompositions: ['index.html'],
-            executablePath: '/fake/chromium',
+            targetCompositions: ["index.html"],
+            executablePath: "/fake/chromium",
             tmpBaseDir: tmpBase,
             onPreviewStarted: (origin) => {
               startedOrigin = origin;
             },
             launchFn: (async (opts: Record<string, unknown>) => {
-              failedUserDataDir = String(opts.userDataDir ?? '');
+              failedUserDataDir = String(opts.userDataDir ?? "");
               // Confirm the preview server was indeed listening right before launch failed.
               const probe = await fetch(`${startedOrigin}/api/runtime.js`);
               assert.equal(probe.status, 200);
-              throw new Error('simulated browser launch crash');
-            }) as unknown as Parameters<typeof bakeVirtualCompositionsWithChromium>[0]['launchFn'],
+              throw new Error("simulated browser launch crash");
+            }) as unknown as Parameters<typeof bakeVirtualCompositionsWithChromium>[0]["launchFn"],
           }),
         /simulated browser launch crash/,
       );
 
-      assert.ok(startedOrigin.startsWith('http://127.0.0.1:'));
+      assert.ok(startedOrigin.startsWith("http://127.0.0.1:"));
       // Preview HTTP server MUST be closed after launch rejection.
       await assert.rejects(() => fetch(`${startedOrigin}/api/runtime.js`));
       assert.ok(failedUserDataDir.startsWith(tmpBase));
@@ -771,12 +848,12 @@ describe('Prism catalog filmstrip auto-bake', () => {
     }
   });
 
-  it('rejects sprites whose requested catalog image fails with HTTP 503 while preserving healthy sibling compositions', async () => {
-    const tmpBase = await mkdtemp(path.join(os.tmpdir(), 'om-test-bake-503-'));
+  it("rejects sprites whose requested catalog image fails with HTTP 503 while preserving healthy sibling compositions", async () => {
+    const tmpBase = await mkdtemp(path.join(os.tmpdir(), "om-test-bake-503-"));
     try {
       const storage = new MemoryStorage();
       const bakeState = new InMemoryCatalogFilmstripBakeState();
-      const logger = createLogger({ level: 'error' });
+      const logger = createLogger({ level: "error" });
 
       const okPng = await sharp({
         create: { width: 32, height: 32, channels: 3, background: { r: 10, g: 180, b: 90 } },
@@ -790,22 +867,22 @@ describe('Prism catalog filmstrip auto-bake', () => {
         .toBuffer();
 
       const fIndex = makePrismFile(
-        'index.html',
+        "index.html",
         '<!doctype html><html><head></head><body><div data-composition-id="root" data-width="1920" data-height="1080" data-duration="4"><div data-composition-src="compositions/ok.html"></div><div data-composition-src="compositions/broken.html"></div></div></body></html>',
-        'text/html; charset=utf-8',
+        "text/html; charset=utf-8",
       );
       const fOk = makePrismFile(
-        'compositions/ok.html',
+        "compositions/ok.html",
         '<div data-composition-id="ok" data-width="1920" data-height="1080" data-duration="4"><img src="assets/ok.png"></div>',
-        'text/html; charset=utf-8',
+        "text/html; charset=utf-8",
       );
       const fBroken = makePrismFile(
-        'compositions/broken.html',
+        "compositions/broken.html",
         '<div data-composition-id="broken" data-width="1920" data-height="1080" data-duration="4"><img src="assets/broken.png"></div>',
-        'text/html; charset=utf-8',
+        "text/html; charset=utf-8",
       );
-      const fOkImg = makePrismFile('assets/ok.png', okPng, 'image/png');
-      const fBrokenImg = makePrismFile('assets/broken.png', brokenPng, 'image/png');
+      const fOkImg = makePrismFile("assets/ok.png", okPng, "image/png");
+      const fBrokenImg = makePrismFile("assets/broken.png", brokenPng, "image/png");
 
       let brokenAssetHealthy = false;
       const contents = new Map<string, Buffer>([
@@ -818,10 +895,12 @@ describe('Prism catalog filmstrip auto-bake', () => {
       const fakeFetch: typeof fetch = async (input) => {
         const url = String(input);
         if (url === fBrokenImg.remoteUrl && !brokenAssetHealthy) {
-          return new Response('Service Unavailable', { status: 503 });
+          return new Response("Service Unavailable", { status: 503 });
         }
         const body = contents.get(url);
-        return body ? new Response(new Uint8Array(body), { status: 200 }) : new Response('404', { status: 404 });
+        return body
+          ? new Response(new Uint8Array(body), { status: 200 })
+          : new Response("404", { status: 404 });
       };
 
       const sampleFramePng = await sharp({
@@ -837,7 +916,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
           newPage: async () => ({
             setViewport: async () => {},
             goto: async (targetUrl: string) => {
-              if (targetUrl === 'about:blank') return;
+              if (targetUrl === "about:blank") return;
               const pageRes = await fetch(targetUrl);
               assert.equal(pageRes.status, 200);
               const html = await pageRes.text();
@@ -852,7 +931,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
             },
             waitForFunction: async () => {},
             evaluate: async (_fn: unknown, timeSec?: number) => {
-              if (typeof timeSec === 'number') return undefined;
+              if (typeof timeSec === "number") return undefined;
               return { width: 1920, height: 1080, duration: 4 };
             },
             $: async () => null,
@@ -860,7 +939,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
             close: async () => {},
           }),
           close: async () => {},
-        })) as unknown as Parameters<typeof bakeVirtualCompositionsWithChromium>[0]['launchFn'];
+        })) as unknown as Parameters<typeof bakeVirtualCompositionsWithChromium>[0]["launchFn"];
 
       const payloadFiles = [fIndex, fOk, fBroken, fOkImg, fBrokenImg].map((f) => ({
         path: f.path,
@@ -869,9 +948,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
         mimeType: f.mimeType,
         remoteUrl: f.remoteUrl!,
       }));
-      const payload: RenderExportPayloadMap['bake_catalog_filmstrips'] = {
-        templateId: 'motion-asset-503',
-        catalogVersion: 'prism:prod:pub-503',
+      const payload: RenderExportPayloadMap["bake_catalog_filmstrips"] = {
+        templateId: "motion-asset-503",
+        catalogVersion: "prism:prod:pub-503",
         templateBakeHash: computeTemplateBakeHash(payloadFiles, 1),
         formatVersion: 1,
         files: payloadFiles,
@@ -888,7 +967,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
               server,
               targetCompositions,
               shouldYield,
-              executablePath: '/fake/chromium',
+              executablePath: "/fake/chromium",
               tmpBaseDir: tmpBase,
               launchFn: createHttpDrivingLaunchFn(),
             }),
@@ -896,11 +975,15 @@ describe('Prism catalog filmstrip auto-bake', () => {
         payload,
       );
 
-      assert.equal(res1.status, 'partial_failure');
-      assert.equal(res1.bakedCount, 1, 'healthy sibling compositions/ok.html must still be baked');
-      assert.deepEqual(res1.failedCompositions, ['index.html', 'compositions/broken.html']);
-      assert.equal(storage.objects.size, 1, 'broken compositions MUST NOT write incomplete sprites to S3');
-      assert.equal(await bakeState.getState(1, payload.templateBakeHash), 'failed');
+      assert.equal(res1.status, "partial_failure");
+      assert.equal(res1.bakedCount, 1, "healthy sibling compositions/ok.html must still be baked");
+      assert.deepEqual(res1.failedCompositions, ["index.html", "compositions/broken.html"]);
+      assert.equal(
+        storage.objects.size,
+        1,
+        "broken compositions MUST NOT write incomplete sprites to S3",
+      );
+      assert.equal(await bakeState.getState(1, payload.templateBakeHash), "failed");
 
       // Once the upstream CDN recovers (and cooldown clears), re-running skips ok.html via S3 HEAD
       // and cleanly bakes the previously failed compositions!
@@ -917,18 +1000,18 @@ describe('Prism catalog filmstrip auto-bake', () => {
               server,
               targetCompositions,
               shouldYield,
-              executablePath: '/fake/chromium',
+              executablePath: "/fake/chromium",
               tmpBaseDir: tmpBase,
               launchFn: createHttpDrivingLaunchFn(),
             }),
         },
         payload,
       );
-      assert.equal(res2.status, 'baked');
+      assert.equal(res2.status, "baked");
       assert.equal(res2.skippedExistingCount, 1);
       assert.equal(res2.bakedCount, 2);
       assert.equal(storage.objects.size, 3);
-      assert.equal(await recoveredState.getState(1, payload.templateBakeHash), 'baked');
+      assert.equal(await recoveredState.getState(1, payload.templateBakeHash), "baked");
 
       // Delayed asset failure after a browser-side timeout/abort MUST stay bound to the
       // timed-out composition and NEVER poison the next healthy sibling composition!
@@ -948,7 +1031,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
           });
         }
         const body = contents.get(url);
-        return body ? new Response(new Uint8Array(body), { status: 200 }) : new Response('404', { status: 404 });
+        return body
+          ? new Response(new Uint8Array(body), { status: 200 })
+          : new Response("404", { status: 404 });
       };
 
       const delayedPayloadFiles = [fIndex, fBroken, fOk, fOkImg, fBrokenImg].map((f) => ({
@@ -958,9 +1043,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
         mimeType: f.mimeType,
         remoteUrl: f.remoteUrl!,
       }));
-      const delayedPayload: RenderExportPayloadMap['bake_catalog_filmstrips'] = {
-        templateId: 'motion-delayed-abort',
-        catalogVersion: 'prism:prod:pub-delayed',
+      const delayedPayload: RenderExportPayloadMap["bake_catalog_filmstrips"] = {
+        templateId: "motion-delayed-abort",
+        catalogVersion: "prism:prod:pub-delayed",
         templateBakeHash: computeTemplateBakeHash(delayedPayloadFiles, 1),
         formatVersion: 1,
         files: delayedPayloadFiles,
@@ -975,19 +1060,19 @@ describe('Prism catalog filmstrip auto-bake', () => {
           renderCompositionsFn: ({ server, targetCompositions, shouldYield }) =>
             bakeVirtualCompositionsWithChromium({
               server,
-              targetCompositions: ['compositions/broken.html', 'compositions/ok.html'].filter((c) =>
+              targetCompositions: ["compositions/broken.html", "compositions/ok.html"].filter((c) =>
                 targetCompositions.includes(c),
               ),
               shouldYield,
-              executablePath: '/fake/chromium',
+              executablePath: "/fake/chromium",
               tmpBaseDir: tmpBase,
               launchFn: (async () => ({
                 newPage: async () => ({
                   setViewport: async () => {},
                   goto: async (targetUrl: string) => {
-                    if (targetUrl === 'about:blank') return;
+                    if (targetUrl === "about:blank") return;
                     const origin = new URL(targetUrl).origin;
-                    if (targetUrl.includes('broken.html')) {
+                    if (targetUrl.includes("broken.html")) {
                       // Start slow asset request then abort client-side (simulating 30s nav timeout
                       // while the 60s server-side fetch is still in flight).
                       const abort = new AbortController();
@@ -997,11 +1082,11 @@ describe('Prism catalog filmstrip auto-bake', () => {
                       await slowFetchStartedPromise;
                       abort.abort();
                       await reqPromise;
-                      throw new Error('Navigation timeout of 30000 ms exceeded');
+                      throw new Error("Navigation timeout of 30000 ms exceeded");
                     }
                     // Now rendering healthy sibling compositions/ok.html: reject the old slow asset
                     // RIGHT IN THE MIDDLE of rendering ok.html!
-                    rejectSlowAsset(new Error('Upstream CDN 503 after 45s'));
+                    rejectSlowAsset(new Error("Upstream CDN 503 after 45s"));
                     await new Promise((r) => setTimeout(r, 15));
                     const okAssetRes = await fetch(`${origin}/preview/assets/ok.png`);
                     assert.equal(okAssetRes.status, 200);
@@ -1009,7 +1094,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
                   },
                   waitForFunction: async () => {},
                   evaluate: async (_fn: unknown, timeSec?: number) => {
-                    if (typeof timeSec === 'number') return undefined;
+                    if (typeof timeSec === "number") return undefined;
                     return { width: 1920, height: 1080, duration: 4 };
                   },
                   $: async () => null,
@@ -1017,41 +1102,47 @@ describe('Prism catalog filmstrip auto-bake', () => {
                   close: async () => {},
                 }),
                 close: async () => {},
-              })) as unknown as Parameters<typeof bakeVirtualCompositionsWithChromium>[0]['launchFn'],
+              })) as unknown as Parameters<
+                typeof bakeVirtualCompositionsWithChromium
+              >[0]["launchFn"],
             }),
         },
         delayedPayload,
       );
 
-      assert.equal(resDelayed.status, 'partial_failure');
-      assert.equal(resDelayed.bakedCount, 1, 'healthy sibling ok.html MUST succeed despite delayed rejection from broken.html');
-      assert.equal(resDelayed.failedCompositions.includes('compositions/ok.html'), false);
-      assert.equal(resDelayed.failedCompositions.includes('compositions/broken.html'), true);
+      assert.equal(resDelayed.status, "partial_failure");
+      assert.equal(
+        resDelayed.bakedCount,
+        1,
+        "healthy sibling ok.html MUST succeed despite delayed rejection from broken.html",
+      );
+      assert.equal(resDelayed.failedCompositions.includes("compositions/ok.html"), false);
+      assert.equal(resDelayed.failedCompositions.includes("compositions/broken.html"), true);
       assert.equal(delayedStorage.objects.size, 1);
     } finally {
       await rm(tmpBase, { recursive: true, force: true });
     }
   });
 
-  it('cooperatively yields before launch and between compositions when user render jobs are waiting, preserving completed S3 sprites', async () => {
+  it("cooperatively yields before launch and between compositions when user render jobs are waiting, preserving completed S3 sprites", async () => {
     // 1. Queue inspection helper detects waiting/prioritized export_render and render_thumbnail jobs only.
     assert.equal(
       await hasWaitingUserRenderWork({
         getWaiting: async () => [],
-        getPrioritized: async () => [{ name: 'bake_catalog_filmstrips' } as never],
+        getPrioritized: async () => [{ name: "bake_catalog_filmstrips" } as never],
       }),
       false,
     );
     assert.equal(
       await hasWaitingUserRenderWork({
         getWaiting: async () => [],
-        getPrioritized: async () => [{ name: 'export_render' } as never],
+        getPrioritized: async () => [{ name: "export_render" } as never],
       }),
       true,
     );
     assert.equal(
       await hasWaitingUserRenderWork({
-        getWaiting: async () => [{ name: 'render_thumbnail' } as never],
+        getWaiting: async () => [{ name: "render_thumbnail" } as never],
         getPrioritized: async () => [],
       }),
       true,
@@ -1059,16 +1150,16 @@ describe('Prism catalog filmstrip auto-bake', () => {
 
     const storage = new MemoryStorage();
     const bakeState = new InMemoryCatalogFilmstripBakeState();
-    const logger = createLogger({ level: 'error' });
+    const logger = createLogger({ level: "error" });
     const sprite = await makeValidSprite(8, 160, 90);
 
     const fIndex = makePrismFile(
-      'index.html',
+      "index.html",
       '<html><head></head><body><div data-composition-src="compositions/s1.html"></div><div data-composition-src="compositions/s2.html"></div></body></html>',
-      'text/html',
+      "text/html",
     );
-    const fS1 = makePrismFile('compositions/s1.html', '<div>S1</div>', 'text/html');
-    const fS2 = makePrismFile('compositions/s2.html', '<div>S2</div>', 'text/html');
+    const fS1 = makePrismFile("compositions/s1.html", "<div>S1</div>", "text/html");
+    const fS2 = makePrismFile("compositions/s2.html", "<div>S2</div>", "text/html");
     const contents = new Map<string, Buffer>([
       [fIndex.remoteUrl!, fIndex.content],
       [fS1.remoteUrl!, fS1.content],
@@ -1076,7 +1167,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
     ]);
     const fakeFetch: typeof fetch = async (input) => {
       const body = contents.get(String(input));
-      return body ? new Response(new Uint8Array(body), { status: 200 }) : new Response('404', { status: 404 });
+      return body
+        ? new Response(new Uint8Array(body), { status: 200 })
+        : new Response("404", { status: 404 });
     };
     const files = [fIndex, fS1, fS2].map((f) => ({
       path: f.path,
@@ -1085,9 +1178,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
       mimeType: f.mimeType,
       remoteUrl: f.remoteUrl!,
     }));
-    const payload: RenderExportPayloadMap['bake_catalog_filmstrips'] = {
-      templateId: 'motion-yield',
-      catalogVersion: 'prism:prod:pub-yield',
+    const payload: RenderExportPayloadMap["bake_catalog_filmstrips"] = {
+      templateId: "motion-yield",
+      catalogVersion: "prism:prod:pub-yield",
       templateBakeHash: computeTemplateBakeHash(files, 1),
       formatVersion: 1,
       files,
@@ -1109,7 +1202,7 @@ describe('Prism catalog filmstrip auto-bake', () => {
       },
       payload,
     );
-    assert.equal(resUpfront.status, 'yielded');
+    assert.equal(resUpfront.status, "yielded");
     assert.equal(renderCalls, 0);
     assert.equal(await bakeState.getState(1, payload.templateBakeHash), null);
 
@@ -1148,9 +1241,9 @@ describe('Prism catalog filmstrip auto-bake', () => {
       },
       payload,
     );
-    assert.equal(resMidYield.status, 'yielded');
+    assert.equal(resMidYield.status, "yielded");
     assert.equal(resMidYield.bakedCount, 1);
-    assert.deepEqual(renderedPasses, [['index.html']]);
+    assert.deepEqual(renderedPasses, [["index.html"]]);
     assert.equal(storage.objects.size, 1);
     assert.equal(await bakeState.getState(1, payload.templateBakeHash), null);
 
@@ -1172,11 +1265,11 @@ describe('Prism catalog filmstrip auto-bake', () => {
       },
       payload,
     );
-    assert.equal(resResume.status, 'baked');
+    assert.equal(resResume.status, "baked");
     assert.equal(resResume.skippedExistingCount, 1);
     assert.equal(resResume.bakedCount, 2);
-    assert.deepEqual(renderedPasses[1], ['compositions/s1.html', 'compositions/s2.html']);
+    assert.deepEqual(renderedPasses[1], ["compositions/s1.html", "compositions/s2.html"]);
     assert.equal(storage.objects.size, 3);
-    assert.equal(await bakeState.getState(1, payload.templateBakeHash), 'baked');
+    assert.equal(await bakeState.getState(1, payload.templateBakeHash), "baked");
   });
 });

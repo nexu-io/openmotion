@@ -22,7 +22,8 @@
   color: light-dark(var(--motion-neutral-n8), var(--motion-neutral-n5));
 }
 
-[data-motion-studio] .om-disclosure-row:is(:hover, :has(.om-disclosure-row-action [aria-expanded="true"])) {
+[data-motion-studio]
+  .om-disclosure-row:is(:hover, :has(.om-disclosure-row-action [aria-expanded="true"])) {
   background: light-dark(var(--motion-neutral-n2), var(--motion-neutral-n10));
 }
 
@@ -46,12 +47,15 @@
   font-weight: var(--motion-weight-medium);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-disclosure-row:has(.om-disclosure-row-label:focus-visible) {
+:root[data-motion-ui][data-motion-studio]
+  .om-disclosure-row:has(.om-disclosure-row-label:focus-visible) {
   outline: 1px solid var(--studio-form-focus);
   outline-offset: -1px;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-disclosure-row .om-disclosure-row-label:focus-visible {
+:root[data-motion-ui][data-motion-studio]
+  .om-disclosure-row
+  .om-disclosure-row-label:focus-visible {
   outline: none;
   box-shadow: none;
 }
@@ -64,7 +68,13 @@
   transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-[data-motion-studio] .om-disclosure-row:is(:hover, :focus-within, :has(.om-disclosure-row-action [aria-expanded="true"])) .om-disclosure-row-action {
+[data-motion-studio]
+  .om-disclosure-row:is(
+    :hover,
+    :focus-within,
+    :has(.om-disclosure-row-action [aria-expanded="true"])
+  )
+  .om-disclosure-row-action {
   opacity: 1;
   pointer-events: auto;
 }
@@ -85,7 +95,9 @@
   border-radius: var(--motion-radius-xl);
   font-weight: var(--motion-weight-medium);
   color: light-dark(var(--motion-neutral-n8), var(--motion-neutral-n5));
-  transition: background-color var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 :root[data-motion-ui][data-motion-studio] .motion-sidebar-footer .om-nav-item > svg {
@@ -99,12 +111,28 @@
   background: var(--motion-chrome-hover);
 }
 
-:root[data-motion-ui][data-motion-studio] .motion-sidebar-footer .om-nav-item:not(:disabled):is(:active, [data-active="true"], [aria-expanded="true"], [aria-current="page"]) {
+:root[data-motion-ui][data-motion-studio]
+  .motion-sidebar-footer
+  .om-nav-item:not(:disabled):is(
+    :active,
+    [data-active="true"],
+    [aria-expanded="true"],
+    [aria-current="page"]
+  ) {
   color: var(--motion-strong);
   background: var(--motion-chrome-active);
 }
 
-:root[data-motion-ui][data-motion-studio] .motion-sidebar-footer .om-nav-item:not(:disabled):is(:hover, :active, [data-active="true"], [aria-expanded="true"], [aria-current="page"]) > svg {
+:root[data-motion-ui][data-motion-studio]
+  .motion-sidebar-footer
+  .om-nav-item:not(:disabled):is(
+    :hover,
+    :active,
+    [data-active="true"],
+    [aria-expanded="true"],
+    [aria-current="page"]
+  )
+  > svg {
   color: currentColor;
 }
 
@@ -114,9 +142,20 @@
 }
 
 @media (hover: none) {
-  [data-motion-studio] .om-disclosure-row-action { opacity: 1; pointer-events: auto; }
+  [data-motion-studio] .om-disclosure-row-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-motion-studio] :is(.om-disclosure-row, .om-disclosure-row-action, .motion-sidebar-footer .om-nav-item, .motion-sidebar-footer .om-nav-item > svg) { transition: none; }
+  [data-motion-studio]
+    :is(
+      .om-disclosure-row,
+      .om-disclosure-row-action,
+      .motion-sidebar-footer .om-nav-item,
+      .motion-sidebar-footer .om-nav-item > svg
+    ) {
+    transition: none;
+  }
 }

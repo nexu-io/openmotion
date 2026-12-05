@@ -1,30 +1,30 @@
-import { appendFileSync } from 'node:fs';
-import { createHmac } from 'node:crypto';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { appendFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 
-const ALLOWED_FEISHU_HOSTS = new Set(['open.feishu.cn', 'open.larksuite.com']);
+const ALLOWED_FEISHU_HOSTS = new Set(["open.feishu.cn", "open.larksuite.com"]);
 const MAX_CHANGELOG_ITEMS = 5;
-const DEFAULT_MIRROR_ORIGIN = 'https://mirror.inner.nexu.space';
-const DEFAULT_MIRROR_SOURCE = 'od-next';
-const DEFAULT_MIRROR_CONSOLE_URL = 'https://ops.inner.nexu.space/mirror/search';
+const DEFAULT_MIRROR_ORIGIN = "https://mirror.inner.nexu.space";
+const DEFAULT_MIRROR_SOURCE = "od-next";
+const DEFAULT_MIRROR_CONSOLE_URL = "https://ops.inner.nexu.space/mirror/search";
 const MIRROR_SOURCE_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 function normalizeOptionalHttpsUrl(raw, label) {
-  const trimmed = String(raw ?? '').trim();
-  if (!trimmed || trimmed.toLowerCase() === 'none' || trimmed.toLowerCase() === 'false') {
-    return '';
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed || trimmed.toLowerCase() === "none" || trimmed.toLowerCase() === "false") {
+    return "";
   }
   if (/[\r\n\0]/.test(trimmed)) {
     throw new Error(`${label} must not contain control characters`);
   }
   const parsed = new URL(trimmed);
-  if (parsed.protocol !== 'https:' || !parsed.hostname) {
+  if (parsed.protocol !== "https:" || !parsed.hostname) {
     throw new Error(`${label} must be an https URL: ${trimmed}`);
   }
-  return trimmed.replace(/\/+$/, '');
+  return trimmed.replace(/\/+$/, "");
 }
 
 function normalizeMirrorSource(raw) {
@@ -36,15 +36,15 @@ function normalizeMirrorSource(raw) {
 }
 
 export function validateFeishuWebhookUrl(rawUrl) {
-  const trimmed = String(rawUrl ?? '').trim();
+  const trimmed = String(rawUrl ?? "").trim();
   if (!trimmed) {
-    throw new Error('Feishu webhook URL is empty');
+    throw new Error("Feishu webhook URL is empty");
   }
   const parsed = new URL(trimmed);
-  if (parsed.protocol !== 'https:' || !ALLOWED_FEISHU_HOSTS.has(parsed.hostname)) {
+  if (parsed.protocol !== "https:" || !ALLOWED_FEISHU_HOSTS.has(parsed.hostname)) {
     throw new Error(`Unsupported Feishu webhook host: ${parsed.origin}`);
   }
-  if (!parsed.pathname.startsWith('/open-apis/bot/v2/hook/')) {
+  if (!parsed.pathname.startsWith("/open-apis/bot/v2/hook/")) {
     throw new Error(`Unexpected Feishu webhook path: ${parsed.pathname}`);
   }
   return parsed.toString();
@@ -52,63 +52,63 @@ export function validateFeishuWebhookUrl(rawUrl) {
 
 export function signFeishuWebhook(secret, timestampSeconds) {
   const stringToSign = `${timestampSeconds}\n${secret}`;
-  return createHmac('sha256', stringToSign).digest('base64');
+  return createHmac("sha256", stringToSign).digest("base64");
 }
 
 function escapeLarkMarkdown(raw) {
-  return String(raw ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&#60;')
-    .replace(/>/g, '&#62;')
-    .replace(/\*/g, '&#42;')
-    .replace(/_/g, '&#95;')
-    .replace(/~/g, '&#126;')
-    .replace(/`/g, '&#96;');
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&#60;")
+    .replace(/>/g, "&#62;")
+    .replace(/\*/g, "&#42;")
+    .replace(/_/g, "&#95;")
+    .replace(/~/g, "&#126;")
+    .replace(/`/g, "&#96;");
 }
 
 const CONVENTIONAL_COMMIT_RE = /^([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$/;
 const MERGE_COMMIT_RE = /^Merge\s+(?:branch|pull request|remote-tracking branch)\b/i;
 
 function classifyCommit(subject) {
-  const trimmed = String(subject ?? '').trim();
+  const trimmed = String(subject ?? "").trim();
   if (!trimmed || MERGE_COMMIT_RE.test(trimmed)) return null;
 
   const match = CONVENTIONAL_COMMIT_RE.exec(trimmed);
   if (!match) {
-    return { bucket: 'other', text: trimmed };
+    return { bucket: "other", text: trimmed };
   }
 
   const rawType = match[1].toLowerCase();
   const description = match[4].trim();
   if (!description) return null;
 
-  if (rawType === 'feat') return { bucket: 'feat', text: description };
-  if (rawType === 'fix') return { bucket: 'fix', text: description };
-  if (rawType === 'perf' || rawType === 'refactor' || rawType === 'style') {
-    return { bucket: 'improve', text: description };
+  if (rawType === "feat") return { bucket: "feat", text: description };
+  if (rawType === "fix") return { bucket: "fix", text: description };
+  if (rawType === "perf" || rawType === "refactor" || rawType === "style") {
+    return { bucket: "improve", text: description };
   }
-  if (rawType === 'test') {
-    return { bucket: 'noise', text: description };
+  if (rawType === "test") {
+    return { bucket: "noise", text: description };
   }
-  return { bucket: 'other', text: description };
+  return { bucket: "other", text: description };
 }
 
 const CHANGELOG_GROUP_LABELS = {
   zh: {
-    feat: '新增',
-    fix: '修复',
-    improve: '优化',
-    other: '其他',
-    noise: '维护',
-    empty: '例行构建更新',
+    feat: "新增",
+    fix: "修复",
+    improve: "优化",
+    other: "其他",
+    noise: "维护",
+    empty: "例行构建更新",
   },
   en: {
-    feat: 'Features',
-    fix: 'Fixes',
-    improve: 'Improvements',
-    other: 'Other',
-    noise: 'Maintenance',
-    empty: 'Routine maintenance build',
+    feat: "Features",
+    fix: "Fixes",
+    improve: "Improvements",
+    other: "Other",
+    noise: "Maintenance",
+    empty: "Routine maintenance build",
   },
 };
 
@@ -118,38 +118,39 @@ const CHANGELOG_GROUP_LABELS = {
  */
 export function formatStructuredReleaseChangelog({
   commits = [],
-  manualNotes = '',
-  commitSubject = '',
+  manualNotes = "",
+  commitSubject = "",
   maxItems = MAX_CHANGELOG_ITEMS,
-  locale = 'zh',
+  locale = "zh",
 } = {}) {
-  const normalizedLocale = locale === 'en' ? 'en' : 'zh';
+  const normalizedLocale = locale === "en" ? "en" : "zh";
   const labels = CHANGELOG_GROUP_LABELS[normalizedLocale];
 
-  const trimmedNotes = String(manualNotes ?? '').trim();
+  const trimmedNotes = String(manualNotes ?? "").trim();
   if (trimmedNotes) {
     const cleanedLines = trimmedNotes
       .split(/\r?\n/)
-      .map(line => line.trim())
+      .map((line) => line.trim())
       .filter(Boolean)
       .slice(0, maxItems)
-      .map(line => line.replace(/^[-*•]\s+/, ''));
-    const cardLines = cleanedLines.map(cleaned => `• ${escapeLarkMarkdown(cleaned)}`);
-    const plainLines = cleanedLines.map(cleaned => `- ${cleaned}`);
+      .map((line) => line.replace(/^[-*•]\s+/, ""));
+    const cardLines = cleanedLines.map((cleaned) => `• ${escapeLarkMarkdown(cleaned)}`);
+    const plainLines = cleanedLines.map((cleaned) => `- ${cleaned}`);
     return {
-      markdown: cardLines.join('\n'),
-      plainMarkdown: plainLines.join('\n'),
+      markdown: cardLines.join("\n"),
+      plainMarkdown: plainLines.join("\n"),
       totalCount: cleanedLines.length,
       truncatedCount: 0,
-      source: 'manual',
+      source: "manual",
     };
   }
 
-  const rawEntries = Array.isArray(commits) && commits.length > 0
-    ? commits
-    : commitSubject
-      ? [{ subject: commitSubject }]
-      : [];
+  const rawEntries =
+    Array.isArray(commits) && commits.length > 0
+      ? commits
+      : commitSubject
+        ? [{ subject: commitSubject }]
+        : [];
 
   const buckets = {
     feat: [],
@@ -161,7 +162,7 @@ export function formatStructuredReleaseChangelog({
 
   const seenTexts = new Set();
   for (const entry of rawEntries) {
-    const subject = typeof entry === 'string' ? entry : entry?.subject;
+    const subject = typeof entry === "string" ? entry : entry?.subject;
     const classified = classifyCommit(subject);
     if (!classified) continue;
     const dedupKey = classified.text.toLowerCase();
@@ -172,14 +173,16 @@ export function formatStructuredReleaseChangelog({
 
   const primaryCount = buckets.feat.length + buckets.fix.length + buckets.improve.length;
   const orderedGroups = [
-    { key: 'feat', label: labels.feat, items: buckets.feat },
-    { key: 'fix', label: labels.fix, items: buckets.fix },
-    { key: 'improve', label: labels.improve, items: buckets.improve },
-    ...(primaryCount < maxItems ? [{ key: 'other', label: labels.other, items: buckets.other }] : []),
-    ...(primaryCount === 0 && buckets.other.length === 0
-      ? [{ key: 'noise', label: labels.noise, items: buckets.noise }]
+    { key: "feat", label: labels.feat, items: buckets.feat },
+    { key: "fix", label: labels.fix, items: buckets.fix },
+    { key: "improve", label: labels.improve, items: buckets.improve },
+    ...(primaryCount < maxItems
+      ? [{ key: "other", label: labels.other, items: buckets.other }]
       : []),
-  ].filter(group => group.items.length > 0);
+    ...(primaryCount === 0 && buckets.other.length === 0
+      ? [{ key: "noise", label: labels.noise, items: buckets.noise }]
+      : []),
+  ].filter((group) => group.items.length > 0);
 
   const totalCount =
     buckets.feat.length +
@@ -194,7 +197,7 @@ export function formatStructuredReleaseChangelog({
       plainMarkdown: `- ${labels.empty}`,
       totalCount: 0,
       truncatedCount: 0,
-      source: 'empty',
+      source: "empty",
     };
   }
 
@@ -209,7 +212,7 @@ export function formatStructuredReleaseChangelog({
     if (slice.length === 0) continue;
 
     if (plainLines.length > 0) {
-      plainLines.push('');
+      plainLines.push("");
     }
     cardLines.push(`**${group.label}**`);
     plainLines.push(`**${group.label}**`);
@@ -223,33 +226,33 @@ export function formatStructuredReleaseChangelog({
   const truncatedCount = Math.max(0, totalCount - emitted);
   if (truncatedCount > 0) {
     cardLines.push(
-      normalizedLocale === 'en'
+      normalizedLocale === "en"
         ? `<font color='grey'>…and ${truncatedCount} more change(s) in the full comparison below</font>`
         : `<font color='grey'>其余 ${truncatedCount} 项变更见下方完整对比</font>`,
     );
-    plainLines.push('', `_…and ${truncatedCount} more change(s)_`);
+    plainLines.push("", `_…and ${truncatedCount} more change(s)_`);
   }
 
   return {
-    markdown: cardLines.join('\n'),
-    plainMarkdown: plainLines.join('\n'),
+    markdown: cardLines.join("\n"),
+    plainMarkdown: plainLines.join("\n"),
     totalCount,
     truncatedCount,
-    source: 'commits',
+    source: "commits",
   };
 }
 
 function makeDownloadButton({ label, url, primary = false }) {
   return {
-    tag: 'button',
-    text: { tag: 'plain_text', content: label },
-    type: primary ? 'primary_filled' : 'default',
-    size: 'medium',
-    width: 'fill',
-    icon: { tag: 'standard_icon', token: 'download_outlined' },
+    tag: "button",
+    text: { tag: "plain_text", content: label },
+    type: primary ? "primary_filled" : "default",
+    size: "medium",
+    width: "fill",
+    icon: { tag: "standard_icon", token: "download_outlined" },
     behaviors: [
       {
-        type: 'open_url',
+        type: "open_url",
         default_url: url,
         pc_url: url,
         ios_url: url,
@@ -263,33 +266,36 @@ export function buildDesktopReleaseCardPayload({
   channel,
   version,
   buildVersion,
-  previousVersion = '',
-  publicOrigin = 'https://releases.open-design.ai',
+  previousVersion = "",
+  publicOrigin = "https://releases.open-design.ai",
   mirrorOrigin = DEFAULT_MIRROR_ORIGIN,
   mirrorSource = DEFAULT_MIRROR_SOURCE,
   mirrorConsoleUrl = DEFAULT_MIRROR_CONSOLE_URL,
-  branch = '',
-  commitSha = '',
-  commitSubject = '',
+  branch = "",
+  commitSha = "",
+  commitSubject = "",
   commits = [],
-  manualNotes = '',
-  compareUrl = '',
-  actor = '',
-  runUrl = '',
+  manualNotes = "",
+  compareUrl = "",
+  actor = "",
+  runUrl = "",
   includeMacX64 = true,
-  includeWinPortable = channel === 'stable',
-  secret = '',
+  includeWinPortable = channel === "stable",
+  secret = "",
   timestampSeconds = Math.floor(Date.now() / 1000),
 }) {
-  const normalizedChannel = channel === 'stable' ? 'stable' : 'test';
-  const origin = String(publicOrigin || 'https://releases.open-design.ai').replace(/\/+$/, '');
+  const normalizedChannel = channel === "stable" ? "stable" : "test";
+  const origin = String(publicOrigin || "https://releases.open-design.ai").replace(/\/+$/, "");
   const baseUrl = `${origin}/open-motion/desktop/${normalizedChannel}`;
-  const normalizedMirrorOrigin = normalizeOptionalHttpsUrl(mirrorOrigin, 'mirrorOrigin');
-  const normalizedMirrorConsoleUrl = normalizeOptionalHttpsUrl(mirrorConsoleUrl, 'mirrorConsoleUrl');
+  const normalizedMirrorOrigin = normalizeOptionalHttpsUrl(mirrorOrigin, "mirrorOrigin");
+  const normalizedMirrorConsoleUrl = normalizeOptionalHttpsUrl(
+    mirrorConsoleUrl,
+    "mirrorConsoleUrl",
+  );
   const normalizedMirrorSource =
-    normalizedMirrorOrigin || normalizedMirrorConsoleUrl ? normalizeMirrorSource(mirrorSource) : '';
-  const shortSha = commitSha ? String(commitSha).slice(0, 8) : '';
-  const isStable = normalizedChannel === 'stable';
+    normalizedMirrorOrigin || normalizedMirrorConsoleUrl ? normalizeMirrorSource(mirrorSource) : "";
+  const shortSha = commitSha ? String(commitSha).slice(0, 8) : "";
+  const isStable = normalizedChannel === "stable";
 
   const arm64Dmg = `${baseUrl}/OpenDesign-${version}-mac-arm64.dmg`;
   const x64Dmg = `${baseUrl}/OpenDesign-${version}-mac-x64.dmg`;
@@ -310,9 +316,9 @@ export function buildDesktopReleaseCardPayload({
     mirrorLinks.push(`[历史存档 / 控制台检索](${normalizedMirrorConsoleUrl}?q=${query})`);
   }
 
-  const themeColor = isStable ? 'green' : 'blue';
-  const badgeText = isStable ? 'STABLE' : 'TEST';
-  const title = isStable ? 'OpenDesign 客户端正式版发布' : 'OpenDesign 客户端新版本发布';
+  const themeColor = isStable ? "green" : "blue";
+  const badgeText = isStable ? "STABLE" : "TEST";
+  const title = isStable ? "OpenDesign 客户端正式版发布" : "OpenDesign 客户端新版本发布";
   const subtitleParts = [`v${version}`];
   if (buildVersion) subtitleParts.push(`Build ${buildVersion}`);
   if (branch) subtitleParts.push(branch);
@@ -325,42 +331,62 @@ export function buildDesktopReleaseCardPayload({
 
   const infoColumns = [
     {
-      tag: 'column',
-      width: 'weighted',
+      tag: "column",
+      width: "weighted",
       weight: 1,
-      vertical_spacing: '2px',
+      vertical_spacing: "2px",
       elements: [
-        { tag: 'markdown', content: "<font color='grey'>版本</font>", text_size: 'notation', margin: '0px' },
-        { tag: 'markdown', content: `**v${escapeLarkMarkdown(version)}**`, text_size: 'normal', margin: '0px' },
-      ],
-    },
-    {
-      tag: 'column',
-      width: 'weighted',
-      weight: 1,
-      vertical_spacing: '2px',
-      elements: [
-        { tag: 'markdown', content: "<font color='grey'>分支</font>", text_size: 'notation', margin: '0px' },
         {
-          tag: 'markdown',
-          content: `**${escapeLarkMarkdown(branch || normalizedChannel)}**`,
-          text_size: 'normal',
-          margin: '0px',
+          tag: "markdown",
+          content: "<font color='grey'>版本</font>",
+          text_size: "notation",
+          margin: "0px",
+        },
+        {
+          tag: "markdown",
+          content: `**v${escapeLarkMarkdown(version)}**`,
+          text_size: "normal",
+          margin: "0px",
         },
       ],
     },
     {
-      tag: 'column',
-      width: 'weighted',
+      tag: "column",
+      width: "weighted",
       weight: 1,
-      vertical_spacing: '2px',
+      vertical_spacing: "2px",
       elements: [
-        { tag: 'markdown', content: "<font color='grey'>提交</font>", text_size: 'notation', margin: '0px' },
         {
-          tag: 'markdown',
-          content: `**${escapeLarkMarkdown(shortSha || 'manual')}**${actor ? ` <font color='grey'>${escapeLarkMarkdown(actor)}</font>` : ''}`,
-          text_size: 'normal',
-          margin: '0px',
+          tag: "markdown",
+          content: "<font color='grey'>分支</font>",
+          text_size: "notation",
+          margin: "0px",
+        },
+        {
+          tag: "markdown",
+          content: `**${escapeLarkMarkdown(branch || normalizedChannel)}**`,
+          text_size: "normal",
+          margin: "0px",
+        },
+      ],
+    },
+    {
+      tag: "column",
+      width: "weighted",
+      weight: 1,
+      vertical_spacing: "2px",
+      elements: [
+        {
+          tag: "markdown",
+          content: "<font color='grey'>提交</font>",
+          text_size: "notation",
+          margin: "0px",
+        },
+        {
+          tag: "markdown",
+          content: `**${escapeLarkMarkdown(shortSha || "manual")}**${actor ? ` <font color='grey'>${escapeLarkMarkdown(actor)}</font>` : ""}`,
+          text_size: "normal",
+          margin: "0px",
         },
       ],
     },
@@ -368,13 +394,13 @@ export function buildDesktopReleaseCardPayload({
 
   const changelogHeading = previousVersion
     ? `**本次更新** <font color='grey'>对比 v${escapeLarkMarkdown(previousVersion)}</font>`
-    : '**本次更新**';
+    : "**本次更新**";
 
   const footerParts = [
     `<font color='grey'>${
       isStable
-        ? '已安装正式版客户端将通过自动更新推送此版本'
-        : '已安装 Test 频道客户端会自动检测更新，无需重复安装'
+        ? "已安装正式版客户端将通过自动更新推送此版本"
+        : "已安装 Test 频道客户端会自动检测更新，无需重复安装"
     }</font>`,
   ];
   if (compareUrl) {
@@ -386,67 +412,67 @@ export function buildDesktopReleaseCardPayload({
 
   const elements = [
     {
-      tag: 'column_set',
-      flex_mode: 'none',
-      background_style: 'grey-50',
-      margin: '0px 0px 12px 0px',
+      tag: "column_set",
+      flex_mode: "none",
+      background_style: "grey-50",
+      margin: "0px 0px 12px 0px",
       columns: [
         {
-          tag: 'column',
-          width: 'weighted',
+          tag: "column",
+          width: "weighted",
           weight: 1,
-          padding: '10px 12px',
-          vertical_spacing: '8px',
+          padding: "10px 12px",
+          vertical_spacing: "8px",
           elements: [
             {
-              tag: 'column_set',
-              flex_mode: 'none',
-              horizontal_spacing: '12px',
+              tag: "column_set",
+              flex_mode: "none",
+              horizontal_spacing: "12px",
               columns: infoColumns,
-              margin: '0px',
+              margin: "0px",
             },
             {
-              tag: 'markdown',
+              tag: "markdown",
               content: `${changelogHeading}\n${changelog.markdown}`,
-              text_size: 'notation',
-              margin: '0px',
+              text_size: "notation",
+              margin: "0px",
             },
           ],
         },
       ],
     },
     {
-      tag: 'markdown',
+      tag: "markdown",
       content: "**选择平台下载** <font color='grey'>macOS 已签名公证</font>",
-      text_size: 'normal',
-      margin: '0px 0px 8px 0px',
+      text_size: "normal",
+      margin: "0px 0px 8px 0px",
     },
     {
-      tag: 'column_set',
-      flex_mode: 'none',
-      horizontal_spacing: '8px',
-      margin: '0px 0px 8px 0px',
+      tag: "column_set",
+      flex_mode: "none",
+      horizontal_spacing: "8px",
+      margin: "0px 0px 8px 0px",
       columns: includeMacX64
         ? [
             {
-              tag: 'column',
-              width: 'weighted',
+              tag: "column",
+              width: "weighted",
               weight: 1,
               elements: [
                 makeDownloadButton({
-                  label: 'macOS · Apple Silicon',
+                  label: "macOS · Apple Silicon",
                   url: arm64Dmg,
                   primary: true,
                 }),
               ],
             },
             {
-              tag: 'column',
-              width: 'weighted',
+              tag: "column",
+              width: "weighted",
               weight: 1,
               elements: [
                 makeDownloadButton({
-                  label: 'macOS · Intel (x64)',
+                  label: "macOS · Intel (x64)",
                   url: x64Dmg,
                 }),
               ],
@@ -454,12 +480,12 @@ export function buildDesktopReleaseCardPayload({
           ]
         : [
             {
-              tag: 'column',
-              width: 'weighted',
+              tag: "column",
+              width: "weighted",
               weight: 1,
               elements: [
                 makeDownloadButton({
-                  label: '下载 macOS (Apple Silicon)',
+                  label: "下载 macOS (Apple Silicon)",
                   url: arm64Dmg,
                   primary: true,
                 }),
@@ -468,30 +494,30 @@ export function buildDesktopReleaseCardPayload({
           ],
     },
     {
-      tag: 'column_set',
-      flex_mode: 'none',
-      horizontal_spacing: '8px',
-      margin: '0px 0px 12px 0px',
+      tag: "column_set",
+      flex_mode: "none",
+      horizontal_spacing: "8px",
+      margin: "0px 0px 12px 0px",
       columns: includeWinPortable
         ? [
             {
-              tag: 'column',
-              width: 'weighted',
+              tag: "column",
+              width: "weighted",
               weight: 1,
               elements: [
                 makeDownloadButton({
-                  label: 'Windows · 安装版',
+                  label: "Windows · 安装版",
                   url: winSetup,
                 }),
               ],
             },
             {
-              tag: 'column',
-              width: 'weighted',
+              tag: "column",
+              width: "weighted",
               weight: 1,
               elements: [
                 makeDownloadButton({
-                  label: 'Windows · 便携版',
+                  label: "Windows · 便携版",
                   url: winPortable,
                 }),
               ],
@@ -499,12 +525,12 @@ export function buildDesktopReleaseCardPayload({
           ]
         : [
             {
-              tag: 'column',
-              width: 'weighted',
+              tag: "column",
+              width: "weighted",
               weight: 1,
               elements: [
                 makeDownloadButton({
-                  label: '下载 Windows (x64 安装版)',
+                  label: "下载 Windows (x64 安装版)",
                   url: winSetup,
                 }),
               ],
@@ -514,49 +540,49 @@ export function buildDesktopReleaseCardPayload({
     ...(mirrorLinks.length > 0
       ? [
           {
-            tag: 'markdown',
-            content: `**内网极速下载（Mirror）**　${mirrorLinks.join(' · ')}\n<font color='grey'>新包发布后约 10 分钟内自动同步至内网；若暂未就绪可进控制台点击「立即刷新」或下载历史存档</font>`,
-            text_size: 'notation',
-            margin: '0px 0px 10px 0px',
+            tag: "markdown",
+            content: `**内网极速下载（Mirror）**　${mirrorLinks.join(" · ")}\n<font color='grey'>新包发布后约 10 分钟内自动同步至内网；若暂未就绪可进控制台点击「立即刷新」或下载历史存档</font>`,
+            text_size: "notation",
+            margin: "0px 0px 10px 0px",
           },
         ]
       : []),
     {
-      tag: 'markdown',
-      content: footerParts.join('　·　'),
-      text_size: 'notation',
-      margin: '0px',
+      tag: "markdown",
+      content: footerParts.join("　·　"),
+      text_size: "notation",
+      margin: "0px",
     },
   ];
 
   const payload = {
-    msg_type: 'interactive',
+    msg_type: "interactive",
     card: {
-      schema: '2.0',
+      schema: "2.0",
       config: {
         update_multi: true,
-        width_mode: 'default',
+        width_mode: "default",
         summary: {
           content: `[${badgeText}] OpenDesign v${version} 已发布`,
         },
       },
       header: {
-        title: { tag: 'plain_text', content: title },
-        subtitle: { tag: 'plain_text', content: subtitleParts.join(' · ') },
+        title: { tag: "plain_text", content: title },
+        subtitle: { tag: "plain_text", content: subtitleParts.join(" · ") },
         template: themeColor,
-        icon: { tag: 'standard_icon', token: 'ai-common_colorful' },
+        icon: { tag: "standard_icon", token: "ai-common_colorful" },
         text_tag_list: [
           {
-            tag: 'text_tag',
-            text: { tag: 'plain_text', content: badgeText },
+            tag: "text_tag",
+            text: { tag: "plain_text", content: badgeText },
             color: themeColor,
           },
         ],
       },
       body: {
-        direction: 'vertical',
-        padding: '12px 12px 16px 12px',
-        vertical_spacing: '0px',
+        direction: "vertical",
+        padding: "12px 12px 16px 12px",
+        vertical_spacing: "0px",
         elements,
       },
     },
@@ -573,15 +599,15 @@ export function buildDesktopReleaseCardPayload({
 
 export async function sendFeishuReleaseNotification({
   webhookUrl,
-  secret = '',
+  secret = "",
   fetchImpl = fetch,
   ...releaseInfo
 }) {
   const safeUrl = validateFeishuWebhookUrl(webhookUrl);
   const payload = buildDesktopReleaseCardPayload({ ...releaseInfo, secret });
   const response = await fetchImpl(safeUrl, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8' },
+    method: "POST",
+    headers: { "content-type": "application/json; charset=utf-8" },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(15_000),
   });
@@ -597,7 +623,9 @@ export async function sendFeishuReleaseNotification({
   }
   const code = body?.code ?? body?.StatusCode ?? 0;
   if (code !== 0) {
-    throw new Error(`Feishu webhook rejected payload (code=${code}): ${body?.msg ?? body?.StatusMessage ?? text}`);
+    throw new Error(
+      `Feishu webhook rejected payload (code=${code}): ${body?.msg ?? body?.StatusMessage ?? text}`,
+    );
   }
   return { ok: true, response: body };
 }
@@ -614,12 +642,12 @@ function parseCommitsJson(raw) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
   const commits = parseCommitsJson(process.env.RELEASE_COMMITS_JSON);
-  const manualNotes = process.env.RELEASE_NOTES?.trim() || '';
-  const commitSubject = process.env.COMMIT_SUBJECT?.trim() || '';
-  const previousVersion = process.env.PREVIOUS_VERSION?.trim() || '';
-  const compareUrl = process.env.COMPARE_URL?.trim() || '';
-  const version = process.env.EXPECTED_VERSION || process.env.RELEASE_VERSION || '';
-  const channel = process.env.CHANNEL || process.env.OPENMOTION_RELEASE_CHANNEL || 'test';
+  const manualNotes = process.env.RELEASE_NOTES?.trim() || "";
+  const commitSubject = process.env.COMMIT_SUBJECT?.trim() || "";
+  const previousVersion = process.env.PREVIOUS_VERSION?.trim() || "";
+  const compareUrl = process.env.COMPARE_URL?.trim() || "";
+  const version = process.env.EXPECTED_VERSION || process.env.RELEASE_VERSION || "";
+  const channel = process.env.CHANNEL || process.env.OPENMOTION_RELEASE_CHANNEL || "test";
 
   const changelog = formatStructuredReleaseChangelog({
     commits,
@@ -635,25 +663,27 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
     if (compareUrl) {
       summaryLines.push(`\nCompare: ${compareUrl}`);
     }
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summaryLines.join('\n')}\n\n`, 'utf8');
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summaryLines.join("\n")}\n\n`, "utf8");
   }
 
-  const notifyEnabled = process.env.FEISHU_NOTIFY_ENABLED === 'true';
+  const notifyEnabled = process.env.FEISHU_NOTIFY_ENABLED === "true";
   if (!notifyEnabled) {
-    console.log('FEISHU_NOTIFY_ENABLED is not true; generated structured changelog only (Feishu send paused).');
+    console.log(
+      "FEISHU_NOTIFY_ENABLED is not true; generated structured changelog only (Feishu send paused).",
+    );
     process.exit(0);
   }
 
   const webhookUrl = process.env.FEISHU_WEBHOOK_URL?.trim();
   if (!webhookUrl) {
-    console.log('FEISHU_WEBHOOK_URL not configured; skipping Feishu desktop release notification.');
+    console.log("FEISHU_WEBHOOK_URL not configured; skipping Feishu desktop release notification.");
     process.exit(0);
   }
 
   const runUrl =
     process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID
       ? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
-      : '';
+      : "";
 
   const mirrorOriginEnv =
     process.env.MIRROR_PUBLIC_ORIGIN === undefined
@@ -666,28 +696,28 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
 
   await sendFeishuReleaseNotification({
     webhookUrl,
-    secret: process.env.FEISHU_WEBHOOK_SECRET?.trim() || '',
+    secret: process.env.FEISHU_WEBHOOK_SECRET?.trim() || "",
     channel,
     version,
-    buildVersion: process.env.RELEASE_BUILD_VERSION || '',
+    buildVersion: process.env.RELEASE_BUILD_VERSION || "",
     previousVersion,
-    publicOrigin: process.env.RELEASE_PUBLIC_ORIGIN || 'https://releases.open-design.ai',
+    publicOrigin: process.env.RELEASE_PUBLIC_ORIGIN || "https://releases.open-design.ai",
     mirrorOrigin: mirrorOriginEnv,
     mirrorSource: process.env.MIRROR_SOURCE_ID?.trim() || DEFAULT_MIRROR_SOURCE,
     mirrorConsoleUrl: mirrorConsoleEnv,
-    branch: process.env.GITHUB_REF_NAME || '',
-    commitSha: process.env.GITHUB_SHA || '',
+    branch: process.env.GITHUB_REF_NAME || "",
+    commitSha: process.env.GITHUB_SHA || "",
     commitSubject,
     commits,
     manualNotes,
     compareUrl,
-    actor: process.env.GITHUB_ACTOR || '',
+    actor: process.env.GITHUB_ACTOR || "",
     includeWinPortable:
       process.env.INCLUDE_WIN_PORTABLE !== undefined
-        ? process.env.INCLUDE_WIN_PORTABLE === 'true'
-        : channel === 'stable',
+        ? process.env.INCLUDE_WIN_PORTABLE === "true"
+        : channel === "stable",
     runUrl,
-    includeMacX64: process.env.INCLUDE_MAC_X64 !== 'false',
+    includeMacX64: process.env.INCLUDE_MAC_X64 !== "false",
   });
-  console.log('Sent Feishu desktop release notification.');
+  console.log("Sent Feishu desktop release notification.");
 }

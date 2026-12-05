@@ -184,22 +184,29 @@ export function computeStackingPatches(
     // Rebase every other node in the paint scope equally: their relative
     // order stays intact and the moved clip never goes behind the background.
     const above = overlapping.filter((other) => laneIsAbove(other, clip));
-    if (direction === "down" && above.length > 0 &&
-        overlapping.every((other) => laneIsAbove(other, clip)) &&
-        !above.every((other) => paintsAbove(other, clip))) {
+    if (
+      direction === "down" &&
+      above.length > 0 &&
+      overlapping.every((other) => laneIsAbove(other, clip)) &&
+      !above.every((other) => paintsAbove(other, clip))
+    ) {
       const shift = Math.max(0, 1 - Math.min(...above.map((other) => other.zIndex)));
       for (const other of live) {
         if (other.key !== clip.key && samePaintScope(clip, other)) other.zIndex += shift;
       }
       clip.zIndex = 0;
     }
-
   }
   for (const clip of edited) {
-    const overlapping = live.filter(other => other.key !== clip.key && overlapsInTime(clip, other) && samePaintScope(clip, other));
-    const matchesLaneOrder = overlapping.every(other =>
-      other.track === clip.track || (laneIsAbove(clip, other)
-        ? paintsAbove(clip, other) : paintsAbove(other, clip)));
+    const overlapping = live.filter(
+      (other) =>
+        other.key !== clip.key && overlapsInTime(clip, other) && samePaintScope(clip, other),
+    );
+    const matchesLaneOrder = overlapping.every(
+      (other) =>
+        other.track === clip.track ||
+        (laneIsAbove(clip, other) ? paintsAbove(clip, other) : paintsAbove(other, clip)),
+    );
     if (!matchesLaneOrder) {
       // No rank can put the moved clip between an upper z=1 and lower z=10.
       // Make room upward only among this clip's overlapping neighbours. Keep
@@ -207,27 +214,38 @@ export function computeStackingPatches(
       // an untracked decorative layer must not be affected by rank compression.
       const affected = [clip, ...overlapping];
       const scope = [...affected];
-      const included = new Set(scope.map(other => other.key));
+      const included = new Set(scope.map((other) => other.key));
       // A neighbour may meet a same-lane sibling after the edited text ends.
       // Shift that overlap chain together so their authored order stays intact.
       for (let index = 0; index < scope.length; index++) {
         const member = scope[index];
         for (const other of live) {
-          if (!included.has(other.key) && other.track === member.track &&
-              samePaintScope(member, other) && overlapsInTime(member, other)) {
+          if (
+            !included.has(other.key) &&
+            other.track === member.track &&
+            samePaintScope(member, other) &&
+            overlapsInTime(member, other)
+          ) {
             scope.push(other);
             included.add(other.key);
           }
         }
       }
-      const lanes = [...new Set(scope.map(other => other.track))].sort((a, b) => b - a);
+      const lanes = [...new Set(scope.map((other) => other.track))].sort((a, b) => b - a);
       const raised = new Set<string>();
       for (const lane of lanes) {
-        const members = scope.filter(other => other.track === lane);
-        const below = affected.filter(other => other.track > lane);
-        const shift = Math.max(0, ...affected.filter(member => member.track === lane).flatMap(member => below
-          .filter(other => overlapsInTime(member, other))
-          .map(other => other.zIndex + 1 - member.zIndex)));
+        const members = scope.filter((other) => other.track === lane);
+        const below = affected.filter((other) => other.track > lane);
+        const shift = Math.max(
+          0,
+          ...affected
+            .filter((member) => member.track === lane)
+            .flatMap((member) =>
+              below
+                .filter((other) => overlapsInTime(member, other))
+                .map((other) => other.zIndex + 1 - member.zIndex),
+            ),
+        );
         for (const member of members) {
           member.zIndex += shift;
           if (shift > 0) raised.add(member.key);
@@ -239,8 +257,12 @@ export function computeStackingPatches(
       for (const member of [...live].sort((a, b) => b.track - a.track)) {
         if (!raised.has(member.key)) continue;
         for (const other of live) {
-          if (laneIsAbove(other, member) && samePaintScope(member, other) &&
-              overlapsInTime(member, other) && other.zIndex < member.zIndex + 1) {
+          if (
+            laneIsAbove(other, member) &&
+            samePaintScope(member, other) &&
+            overlapsInTime(member, other) &&
+            other.zIndex < member.zIndex + 1
+          ) {
             other.zIndex = member.zIndex + 1;
             raised.add(other.key);
           }
@@ -248,6 +270,7 @@ export function computeStackingPatches(
       }
     }
   }
-  return live.filter((element) => element.zIndex !== originalZ.get(element.key))
+  return live
+    .filter((element) => element.zIndex !== originalZ.get(element.key))
     .map(({ key, zIndex }) => ({ key, zIndex }));
 }

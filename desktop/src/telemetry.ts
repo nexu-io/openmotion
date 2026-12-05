@@ -14,7 +14,7 @@
  *   strictly restricted to `isUrlInAllowedDomainScope`.
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -23,11 +23,11 @@ import {
   readFileSync,
   renameSync,
   writeFileSync,
-} from 'node:fs';
-import path from 'node:path';
-import { isUrlInAllowedDomainScope } from '../../shared/desktop-builtin-rules.ts';
-import type { HostPlatform, HostReleaseChannel } from '../../shared/desktop-contract.ts';
-import { TelemetryRecordEventParamsSchema } from '../../shared/desktop-schemas.ts';
+} from "node:fs";
+import path from "node:path";
+import { isUrlInAllowedDomainScope } from "../../shared/desktop-builtin-rules.ts";
+import type { HostPlatform, HostReleaseChannel } from "../../shared/desktop-contract.ts";
+import { TelemetryRecordEventParamsSchema } from "../../shared/desktop-schemas.ts";
 import type {
   DesktopTelemetryCategory,
   DesktopTelemetryCategoryCounters,
@@ -35,9 +35,9 @@ import type {
   DesktopTelemetryOutcome,
   DesktopTelemetryRecordInput,
   DesktopTelemetrySummary,
-} from '../../shared/desktop-telemetry.ts';
+} from "../../shared/desktop-telemetry.ts";
 
-const TELEMETRY_FILE_NAME = 'health-metrics.json';
+const TELEMETRY_FILE_NAME = "health-metrics.json";
 const TELEMETRY_SCHEMA_VERSION = 1 as const;
 const DEFAULT_MAX_RETAINED_EVENTS = 200;
 const SAFE_SHORT_TOKEN_RE = /^[a-zA-Z0-9._-]{1,64}$/;
@@ -78,9 +78,9 @@ export type DesktopTelemetryCollectorOptions = {
 
 function isTelemetryOptedOutByEnv(env: NodeJS.ProcessEnv): boolean {
   const dnt = env.DO_NOT_TRACK?.trim().toLowerCase();
-  if (dnt === '1' || dnt === 'true') return true;
+  if (dnt === "1" || dnt === "true") return true;
   const flag = env.OPENMOTION_TELEMETRY?.trim().toLowerCase();
-  if (flag === '0' || flag === 'false' || flag === 'off') return true;
+  if (flag === "0" || flag === "false" || flag === "off") return true;
   return false;
 }
 
@@ -112,7 +112,7 @@ export class DesktopTelemetryCollector {
   private state: PersistedTelemetryState;
 
   constructor(options: DesktopTelemetryCollectorOptions) {
-    this.dirPath = path.join(options.dataDir, 'telemetry');
+    this.dirPath = path.join(options.dataDir, "telemetry");
     this.filePath = path.join(this.dirPath, TELEMETRY_FILE_NAME);
     this.channel = options.channel;
     this.platform = options.platform;
@@ -150,14 +150,22 @@ export class DesktopTelemetryCollector {
       if (!existsSync(this.filePath)) {
         return this.emptyState(defaultEnabled);
       }
-      const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as Partial<PersistedTelemetryState>;
-      if (parsed && parsed.schemaVersion === TELEMETRY_SCHEMA_VERSION && typeof parsed.totalEvents === 'number') {
+      const parsed = JSON.parse(
+        readFileSync(this.filePath, "utf8"),
+      ) as Partial<PersistedTelemetryState>;
+      if (
+        parsed &&
+        parsed.schemaVersion === TELEMETRY_SCHEMA_VERSION &&
+        typeof parsed.totalEvents === "number"
+      ) {
         return {
           schemaVersion: TELEMETRY_SCHEMA_VERSION,
-          enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : defaultEnabled,
+          enabled: typeof parsed.enabled === "boolean" ? parsed.enabled : defaultEnabled,
           totalEvents: parsed.totalEvents,
-          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : this.now().toISOString(),
-          categories: parsed.categories && typeof parsed.categories === 'object' ? parsed.categories : {},
+          updatedAt:
+            typeof parsed.updatedAt === "string" ? parsed.updatedAt : this.now().toISOString(),
+          categories:
+            parsed.categories && typeof parsed.categories === "object" ? parsed.categories : {},
           recentEvents: Array.isArray(parsed.recentEvents)
             ? parsed.recentEvents.slice(-this.maxRetainedEvents)
             : [],
@@ -177,10 +185,10 @@ export class DesktopTelemetryCollector {
       assertNotSymlink(this.filePath);
       const tmpPath = path.join(
         this.dirPath,
-        `.${TELEMETRY_FILE_NAME}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`,
+        `.${TELEMETRY_FILE_NAME}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`,
       );
       writeFileSync(tmpPath, `${JSON.stringify(this.state, null, 2)}\n`, {
-        encoding: 'utf8',
+        encoding: "utf8",
         mode: 0o600,
       });
       try {
@@ -222,7 +230,7 @@ export class DesktopTelemetryCollector {
     }
     const valid = parsed.data;
     const durationMs =
-      typeof valid.durationMs === 'number' ? Math.max(0, Math.round(valid.durationMs)) : undefined;
+      typeof valid.durationMs === "number" ? Math.max(0, Math.round(valid.durationMs)) : undefined;
     const agentId = sanitizeShortToken(valid.agentId);
     const targetVersion = sanitizeShortToken(valid.targetVersion);
     const errorCode = sanitizeShortToken(valid.errorCode);
@@ -261,7 +269,9 @@ export class DesktopTelemetryCollector {
       bucket.durationSumMs += durationMs;
       bucket.durationCount += 1;
       bucket.maxDurationMs =
-        bucket.maxDurationMs === undefined ? durationMs : Math.max(bucket.maxDurationMs, durationMs);
+        bucket.maxDurationMs === undefined
+          ? durationMs
+          : Math.max(bucket.maxDurationMs, durationMs);
     }
 
     this.state.recentEvents.push(event);
@@ -273,9 +283,13 @@ export class DesktopTelemetryCollector {
   }
 
   getSummary(): DesktopTelemetrySummary {
-    const categories: Partial<Record<DesktopTelemetryCategory, DesktopTelemetryCategoryCounters>> = {};
+    const categories: Partial<Record<DesktopTelemetryCategory, DesktopTelemetryCategoryCounters>> =
+      {};
     for (const [cat, bucket] of Object.entries(this.state.categories) as Array<
-      [DesktopTelemetryCategory, NonNullable<PersistedTelemetryState['categories'][DesktopTelemetryCategory]>]
+      [
+        DesktopTelemetryCategory,
+        NonNullable<PersistedTelemetryState["categories"][DesktopTelemetryCategory]>,
+      ]
     >) {
       categories[cat] = {
         total: bucket.total,
@@ -309,29 +323,29 @@ export class DesktopTelemetryCollector {
    * Rejects out-of-scope URLs and fails silently when disabled or unconfigured.
    */
   async flush(): Promise<{ ok: boolean; reason?: string }> {
-    if (!this.state.enabled) return { ok: false, reason: 'disabled' };
-    if (!this.flushEndpointUrl) return { ok: false, reason: 'unconfigured' };
+    if (!this.state.enabled) return { ok: false, reason: "disabled" };
+    if (!this.flushEndpointUrl) return { ok: false, reason: "unconfigured" };
     if (
       !isUrlInAllowedDomainScope(this.flushEndpointUrl, {
         channel: this.channel,
         allowLocalDevLoopback: this.allowLocalDevLoopback,
       })
     ) {
-      return { ok: false, reason: 'origin_denied' };
+      return { ok: false, reason: "origin_denied" };
     }
     const fetchFn = this.fetchImpl ?? globalThis.fetch;
-    if (typeof fetchFn !== 'function') return { ok: false, reason: 'no_fetch' };
+    if (typeof fetchFn !== "function") return { ok: false, reason: "no_fetch" };
 
     try {
       const response = await fetchFn(this.flushEndpointUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(this.getSummary()),
         signal: AbortSignal.timeout(5_000),
       });
       return response.ok ? { ok: true } : { ok: false, reason: `http_${response.status}` };
     } catch {
-      return { ok: false, reason: 'network_error' };
+      return { ok: false, reason: "network_error" };
     }
   }
 }

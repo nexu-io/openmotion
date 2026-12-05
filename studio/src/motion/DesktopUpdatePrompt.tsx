@@ -1,17 +1,17 @@
-import { useState } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { DEFAULT_DESKTOP_DOWNLOAD_URL } from '../../../shared/desktop-builtin-rules';
-import type { DesktopUpdateState } from '../../../shared/platform-host';
-import { RemixIcon } from '../icons/RemixIcons';
-import { useI18n } from '../i18n/I18n';
-import { isDesktopApp, openExternalUrl, useDesktopUpdateState } from '../utils/platformHost';
+import { useState } from "react";
+import { Dialog } from "@base-ui/react/dialog";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { DEFAULT_DESKTOP_DOWNLOAD_URL } from "../../../shared/desktop-builtin-rules";
+import type { DesktopUpdateState } from "../../../shared/platform-host";
+import { RemixIcon } from "../icons/RemixIcons";
+import { useI18n } from "../i18n/I18n";
+import { isDesktopApp, openExternalUrl, useDesktopUpdateState } from "../utils/platformHost";
 
 export type ReleaseNotesBlock =
-  | { kind: 'heading'; text: string }
-  | { kind: 'list'; items: string[] }
-  | { kind: 'paragraph'; text: string };
+  | { kind: "heading"; text: string }
+  | { kind: "list"; items: string[] }
+  | { kind: "paragraph"; text: string };
 
 /**
  * Splits sanitized plain-text release notes into structured semantic blocks so
@@ -19,13 +19,13 @@ export type ReleaseNotesBlock =
  * `dangerouslySetInnerHTML`.
  */
 export function parseReleaseNotesBlocks(raw: string): ReleaseNotesBlock[] {
-  const lines = raw.replace(/\r\n?/g, '\n').split('\n');
+  const lines = raw.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReleaseNotesBlock[] = [];
   let pendingItems: string[] = [];
 
   const flushList = () => {
     if (pendingItems.length > 0) {
-      blocks.push({ kind: 'list', items: pendingItems });
+      blocks.push({ kind: "list", items: pendingItems });
       pendingItems = [];
     }
   };
@@ -44,23 +44,23 @@ export function parseReleaseNotesBlocks(raw: string): ReleaseNotesBlock[] {
     flushList();
     const headingMatch = /^#{1,6}\s+(.+)$/.exec(line);
     if (headingMatch?.[1]) {
-      blocks.push({ kind: 'heading', text: headingMatch[1].trim() });
+      blocks.push({ kind: "heading", text: headingMatch[1].trim() });
       continue;
     }
     if (/^v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/i.test(line)) {
-      blocks.push({ kind: 'heading', text: line });
+      blocks.push({ kind: "heading", text: line });
       continue;
     }
-    blocks.push({ kind: 'paragraph', text: line });
+    blocks.push({ kind: "paragraph", text: line });
   }
   flushList();
   return blocks;
 }
 
 function formatVersionLabel(version?: string): string {
-  if (!version) return '';
+  if (!version) return "";
   const trimmed = version.trim();
-  if (!trimmed) return '';
+  if (!trimmed) return "";
   return /^v/i.test(trimmed) ? trimmed : `v${trimmed}`;
 }
 
@@ -71,22 +71,22 @@ function ReleaseNotesBody({ notes, hasExternalUrl }: { notes?: string; hasExtern
     return (
       <p className="om-muted om-desktop-update-notes-paragraph">
         {hasExternalUrl
-          ? t('Release notes are available online for this version.')
-          : t('No release notes were provided for this version.')}
+          ? t("Release notes are available online for this version.")
+          : t("No release notes were provided for this version.")}
       </p>
     );
   }
   return (
     <div className="om-desktop-update-notes">
       {blocks.map((block, index) => {
-        if (block.kind === 'heading') {
+        if (block.kind === "heading") {
           return (
             <h3 key={`h-${index}`} className="om-desktop-update-notes-heading">
               {block.text}
             </h3>
           );
         }
-        if (block.kind === 'list') {
+        if (block.kind === "list") {
           return (
             <ul key={`l-${index}`} className="om-desktop-update-notes-list">
               {block.items.map((item, itemIdx) => (
@@ -127,20 +127,25 @@ export function DesktopReleaseNotesDialog({
   const currentVersion = formatVersionLabel(state.currentVersion);
   const title = targetVersion
     ? t("What's new in {version}", { version: targetVersion })
-    : t('Release notes');
+    : t("Release notes");
 
   return (
-    <Dialog.Root open onOpenChange={nextOpen => { if (!nextOpen) onClose(); }}>
+    <Dialog.Root
+      open
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop forceRender className="hf-overlay-backdrop om-settings-backdrop" />
         <Dialog.Popup
           data-feedback-modal
           className="om-dialog om-settings-dialog om-desktop-update-dialog"
-          onKeyDown={event => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
         >
           <header className="om-settings-row">
             <Dialog.Title className="om-subtitle">{title}</Dialog.Title>
-            <Dialog.Close className="motion-icon-button" aria-label={t('Close')}>
+            <Dialog.Close className="motion-icon-button" aria-label={t("Close")}>
               <RemixIcon name="close-line" size={20} />
             </Dialog.Close>
           </header>
@@ -168,30 +173,30 @@ export function DesktopReleaseNotesDialog({
                 onClick={() => void openExternalUrl(state.releaseNotesUrl!)}
               >
                 <RemixIcon name="external-link-line" size={14} />
-                {t('View full release notes')}
+                {t("View full release notes")}
               </Button>
             )}
             <Button variant="ghost" className="om-button h-auto" onClick={onClose}>
-              {t('Close')}
+              {t("Close")}
             </Button>
-            {state.status === 'downloaded' && onInstall && (
+            {state.status === "downloaded" && onInstall && (
               <Button
                 variant="primary"
                 className="om-button h-auto"
                 disabled={busy}
                 onClick={onInstall}
               >
-                {t('Restart and install update')}
+                {t("Restart and install update")}
               </Button>
             )}
-            {state.status === 'available' && onDownload && (
+            {state.status === "available" && onDownload && (
               <Button
                 variant="primary"
                 className="om-button h-auto"
                 disabled={busy}
                 onClick={onDownload}
               >
-                {t('Download update')}
+                {t("Download update")}
               </Button>
             )}
           </footer>
@@ -218,35 +223,42 @@ function DesktopMandatoryUpdateGate({
   const [showNotes, setShowNotes] = useState(false);
 
   const currentVersion = formatVersionLabel(state.currentVersion) || state.currentVersion;
-  const requiredVersion = formatVersionLabel(state.minRequiredVersion) || state.minRequiredVersion || '';
+  const requiredVersion =
+    formatVersionLabel(state.minRequiredVersion) || state.minRequiredVersion || "";
   const availableVersion = formatVersionLabel(state.availableVersion);
   const progress = Math.max(0, Math.min(100, Math.round(state.progress ?? 0)));
-  const manualDownloadUrl = state.downloadUrl || state.releaseNotesUrl || DEFAULT_DESKTOP_DOWNLOAD_URL;
+  const manualDownloadUrl =
+    state.downloadUrl || state.releaseNotesUrl || DEFAULT_DESKTOP_DOWNLOAD_URL;
 
   const statusText =
-    state.status === 'downloaded'
-      ? t('Update ready to install: {version}', { version: availableVersion || requiredVersion })
-      : state.status === 'downloading'
-        ? t('Downloading update… {progress}%', { progress: String(progress) })
-        : state.status === 'checking'
-          ? t('Checking for updates…')
-          : state.status === 'available'
-            ? t('Update available: {version}', { version: availableVersion || requiredVersion })
-            : state.status === 'error'
-              ? state.message || t('Update check failed')
-              : t('Automatic update is currently unavailable. Download the latest installer manually to continue.');
+    state.status === "downloaded"
+      ? t("Update ready to install: {version}", { version: availableVersion || requiredVersion })
+      : state.status === "downloading"
+        ? t("Downloading update… {progress}%", { progress: String(progress) })
+        : state.status === "checking"
+          ? t("Checking for updates…")
+          : state.status === "available"
+            ? t("Update available: {version}", { version: availableVersion || requiredVersion })
+            : state.status === "error"
+              ? state.message || t("Update check failed")
+              : t(
+                  "Automatic update is currently unavailable. Download the latest installer manually to continue.",
+                );
 
   return (
     <Dialog.Root open disablePointerDismissal onOpenChange={() => {}}>
       <Dialog.Portal>
-        <Dialog.Backdrop forceRender className="hf-overlay-backdrop om-desktop-mandatory-backdrop" />
+        <Dialog.Backdrop
+          forceRender
+          className="hf-overlay-backdrop om-desktop-mandatory-backdrop"
+        />
         <Dialog.Popup
           role="alertdialog"
           aria-modal="true"
           data-feedback-modal
           className="om-dialog om-settings-dialog om-desktop-mandatory-dialog"
-          onKeyDown={event => {
-            if (event.key === 'Escape') {
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
               event.preventDefault();
             }
             event.stopPropagation();
@@ -254,29 +266,30 @@ function DesktopMandatoryUpdateGate({
         >
           <div className="om-desktop-mandatory-badge">
             <RemixIcon name="alert-line" size={14} aria-hidden="true" />
-            <span>{t('Update required')}</span>
+            <span>{t("Update required")}</span>
           </div>
 
           <Dialog.Title className="om-subtitle">
-            {t('Please update OpenDesign to continue')}
+            {t("Please update OpenDesign to continue")}
           </Dialog.Title>
 
           <p className="om-muted om-desktop-update-notes-paragraph">
-            {t('This version ({current}) is no longer supported. Update to {required} or later to keep using OpenDesign.', {
-              current: currentVersion,
-              required: requiredVersion || availableVersion || t('the latest version'),
-            })}
+            {t(
+              "This version ({current}) is no longer supported. Update to {required} or later to keep using OpenDesign.",
+              {
+                current: currentVersion,
+                required: requiredVersion || availableVersion || t("the latest version"),
+              },
+            )}
           </p>
 
           {state.mandatoryReason && (
-            <div className="om-desktop-mandatory-reason">
-              {state.mandatoryReason}
-            </div>
+            <div className="om-desktop-mandatory-reason">{state.mandatoryReason}</div>
           )}
 
           <div className="om-desktop-mandatory-status" role="status" aria-live="polite">
             <p className="om-muted om-desktop-update-notes-paragraph">{statusText}</p>
-            {state.status === 'downloading' && (
+            {state.status === "downloading" && (
               <div
                 className="om-desktop-update-progress"
                 role="progressbar"
@@ -284,10 +297,7 @@ function DesktopMandatoryUpdateGate({
                 aria-valuemax={100}
                 aria-valuenow={progress}
               >
-                <div
-                  className="om-desktop-update-progress-bar"
-                  style={{ width: `${progress}%` }}
-                />
+                <div className="om-desktop-update-progress-bar" style={{ width: `${progress}%` }} />
               </div>
             )}
           </div>
@@ -297,10 +307,10 @@ function DesktopMandatoryUpdateGate({
               <Button
                 variant="plain"
                 className="om-button h-auto"
-                onClick={() => setShowNotes(prev => !prev)}
+                onClick={() => setShowNotes((prev) => !prev)}
               >
                 <RemixIcon name="file-text-line" size={14} />
-                {showNotes ? t('Hide release notes') : t('View release notes')}
+                {showNotes ? t("Hide release notes") : t("View release notes")}
               </Button>
               {showNotes && (
                 <ReleaseNotesBody
@@ -318,32 +328,32 @@ function DesktopMandatoryUpdateGate({
               onClick={() => void openExternalUrl(manualDownloadUrl)}
             >
               <RemixIcon name="external-link-line" size={14} />
-              {t('Download manually')}
+              {t("Download manually")}
             </Button>
 
-            {state.status === 'downloaded' ? (
+            {state.status === "downloaded" ? (
               <Button
                 variant="primary"
                 className="om-button h-auto"
                 disabled={busy}
                 onClick={onInstall}
               >
-                {t('Restart and install update')}
+                {t("Restart and install update")}
               </Button>
-            ) : state.status === 'available' ? (
+            ) : state.status === "available" ? (
               <Button
                 variant="primary"
                 className="om-button h-auto"
                 disabled={busy}
                 onClick={onDownload}
               >
-                {t('Download update')}
+                {t("Download update")}
               </Button>
-            ) : state.status === 'downloading' || state.status === 'checking' ? (
+            ) : state.status === "downloading" || state.status === "checking" ? (
               <Button variant="primary" className="om-button h-auto" disabled>
-                {state.status === 'downloading'
-                  ? t('Downloading update… {progress}%', { progress: String(progress) })
-                  : t('Checking for updates…')}
+                {state.status === "downloading"
+                  ? t("Downloading update… {progress}%", { progress: String(progress) })
+                  : t("Checking for updates…")}
               </Button>
             ) : (
               <Button
@@ -353,7 +363,7 @@ function DesktopMandatoryUpdateGate({
                 onClick={onCheck}
               >
                 <RemixIcon name="refresh-fill" size={14} />
-                {t('Check for updates')}
+                {t("Check for updates")}
               </Button>
             )}
           </footer>
@@ -395,14 +405,12 @@ export function DesktopUpdatePrompt() {
   }
 
   const showBannerStatus =
-    state.status === 'downloaded' ||
-    state.status === 'downloading' ||
-    state.status === 'available';
+    state.status === "downloaded" || state.status === "downloading" || state.status === "available";
 
   if (!showBannerStatus) return null;
 
-  const stage = state.status === 'downloaded' ? 'ready' : 'progress';
-  const currentDismissKey = `${stage}:${state.availableVersion ?? ''}`;
+  const stage = state.status === "downloaded" ? "ready" : "progress";
+  const currentDismissKey = `${stage}:${state.availableVersion ?? ""}`;
   const isDismissed = dismissedKey === currentDismissKey;
   const versionLabel = formatVersionLabel(state.availableVersion);
   const progress = Math.max(0, Math.min(100, Math.round(state.progress ?? 0)));
@@ -415,46 +423,46 @@ export function DesktopUpdatePrompt() {
           className="om-desktop-update-banner"
           role="status"
           aria-live="polite"
-          aria-label={t('Desktop updates')}
+          aria-label={t("Desktop updates")}
         >
           <div className="om-desktop-update-banner-head">
             <span className="om-desktop-update-banner-icon" aria-hidden="true">
               <RemixIcon
-                name={state.status === 'downloaded' ? 'sparkling-line' : 'download-2-fill'}
+                name={state.status === "downloaded" ? "sparkling-line" : "download-2-fill"}
                 size={16}
               />
             </span>
             <div className="om-desktop-update-banner-copy">
               <strong className="om-desktop-update-banner-title">
-                {state.status === 'downloaded'
+                {state.status === "downloaded"
                   ? versionLabel
-                    ? t('OpenDesign {version} is ready', { version: versionLabel })
-                    : t('Update ready to install')
-                  : state.status === 'downloading'
-                    ? t('Downloading update… {progress}%', { progress: String(progress) })
+                    ? t("OpenDesign {version} is ready", { version: versionLabel })
+                    : t("Update ready to install")
+                  : state.status === "downloading"
+                    ? t("Downloading update… {progress}%", { progress: String(progress) })
                     : versionLabel
-                      ? t('Update available: {version}', { version: versionLabel })
-                      : t('Update available')}
+                      ? t("Update available: {version}", { version: versionLabel })
+                      : t("Update available")}
               </strong>
               <span className="om-desktop-update-banner-desc">
-                {state.status === 'downloaded'
-                  ? t('Restart now to apply the latest desktop update.')
-                  : state.status === 'downloading'
-                    ? t('The update is downloading in the background.')
-                    : t('A newer desktop version is ready to download.')}
+                {state.status === "downloaded"
+                  ? t("Restart now to apply the latest desktop update.")
+                  : state.status === "downloading"
+                    ? t("The update is downloading in the background.")
+                    : t("A newer desktop version is ready to download.")}
               </span>
             </div>
             <IconButton
               variant="plain"
               type="button"
               className="motion-icon-button"
-              aria-label={t('Later')}
+              aria-label={t("Later")}
               onClick={() => setDismissedKey(currentDismissKey)}
               icon={<RemixIcon name="close-line" size={16} />}
             />
           </div>
 
-          {state.status === 'downloading' && (
+          {state.status === "downloading" && (
             <div
               className="om-desktop-update-progress"
               role="progressbar"
@@ -462,23 +470,20 @@ export function DesktopUpdatePrompt() {
               aria-valuemax={100}
               aria-valuenow={progress}
             >
-              <div
-                className="om-desktop-update-progress-bar"
-                style={{ width: `${progress}%` }}
-              />
+              <div className="om-desktop-update-progress-bar" style={{ width: `${progress}%` }} />
             </div>
           )}
 
-          {state.status !== 'downloading' && (
+          {state.status !== "downloading" && (
             <div className="om-desktop-update-banner-actions">
-              {state.status === 'downloaded' ? (
+              {state.status === "downloaded" ? (
                 <Button
                   variant="primary"
                   className="om-button h-auto"
                   disabled={updater.busy}
                   onClick={() => void updater.installUpdateNow()}
                 >
-                  {t('Restart and install update')}
+                  {t("Restart and install update")}
                 </Button>
               ) : (
                 <Button
@@ -487,7 +492,7 @@ export function DesktopUpdatePrompt() {
                   disabled={updater.busy}
                   onClick={() => void updater.downloadUpdate()}
                 >
-                  {t('Download update')}
+                  {t("Download update")}
                 </Button>
               )}
               {hasNotes && (
@@ -504,7 +509,7 @@ export function DesktopUpdatePrompt() {
                 className="om-button h-auto"
                 onClick={() => setDismissedKey(currentDismissKey)}
               >
-                {t('Later')}
+                {t("Later")}
               </Button>
             </div>
           )}

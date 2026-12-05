@@ -1,11 +1,11 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { isMain } from '../../shared/entry.ts';
-import { createDb, createDbPool } from './client.ts';
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { isMain } from "../../shared/entry.ts";
+import { createDb, createDbPool } from "./client.ts";
 
-const MIGRATION_LOCK_KEY = 'openmotion:db:migrate';
-const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(new URL('./migrations', import.meta.url));
+const MIGRATION_LOCK_KEY = "openmotion:db:migrate";
+const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(new URL("./migrations", import.meta.url));
 
 export interface RunMigrationsOptions {
   connectionString?: string;
@@ -19,7 +19,7 @@ export interface RunMigrationsOptions {
 export async function runMigrations(options: RunMigrationsOptions = {}): Promise<void> {
   const connectionString = options.connectionString ?? process.env.DATABASE_URL;
   if (!connectionString) {
-    throw new Error('DATABASE_URL is required to run database migrations.');
+    throw new Error("DATABASE_URL is required to run database migrations.");
   }
   const migrationsFolder = path.resolve(options.migrationsFolder ?? DEFAULT_MIGRATIONS_FOLDER);
   const pool = createDbPool({
@@ -29,12 +29,12 @@ export async function runMigrations(options: RunMigrationsOptions = {}): Promise
   });
   const lockClient = await pool.connect();
   try {
-    await lockClient.query('SELECT pg_advisory_lock(hashtext($1))', [MIGRATION_LOCK_KEY]);
+    await lockClient.query("SELECT pg_advisory_lock(hashtext($1))", [MIGRATION_LOCK_KEY]);
     try {
       const db = createDb(pool);
       await migrate(db, { migrationsFolder });
     } finally {
-      await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))', [MIGRATION_LOCK_KEY]);
+      await lockClient.query("SELECT pg_advisory_unlock(hashtext($1))", [MIGRATION_LOCK_KEY]);
     }
   } finally {
     lockClient.release();
@@ -45,16 +45,22 @@ export async function runMigrations(options: RunMigrationsOptions = {}): Promise
 if (isMain(import.meta.url)) {
   runMigrations()
     .then(() => {
-      process.stdout.write(JSON.stringify({ ts: new Date().toISOString(), level: 'info', msg: 'Database migrations applied' }) + '\n');
+      process.stdout.write(
+        JSON.stringify({
+          ts: new Date().toISOString(),
+          level: "info",
+          msg: "Database migrations applied",
+        }) + "\n",
+      );
     })
     .catch((error) => {
       process.stderr.write(
         JSON.stringify({
           ts: new Date().toISOString(),
-          level: 'error',
-          msg: 'Database migration failed',
+          level: "error",
+          msg: "Database migration failed",
           error: error instanceof Error ? error.message : String(error),
-        }) + '\n',
+        }) + "\n",
       );
       process.exitCode = 1;
     });

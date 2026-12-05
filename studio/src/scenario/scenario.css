@@ -964,7 +964,8 @@
   --om-tone: var(--motion-accent);
   height: 100%;
   background: var(--om-tone);
-  transition: width var(--motion-duration-normal) var(--motion-ease-out),
+  transition:
+    width var(--motion-duration-normal) var(--motion-ease-out),
     background-color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -1028,7 +1029,9 @@
 }
 
 .om-scenario-step-tab[aria-selected="true"],
-:root[data-motion-ui][data-motion-studio] .om-scenario-stepper .om-scenario-step-tab[aria-selected="true"]:is(:hover, :focus-visible) {
+:root[data-motion-ui][data-motion-studio]
+  .om-scenario-stepper
+  .om-scenario-step-tab[aria-selected="true"]:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--om-tone) 14%, var(--motion-raised));
   border: 0;
   color: var(--motion-strong);
@@ -1100,7 +1103,9 @@
 /* --- Immersive Split-Stage Body --- */
 .om-scenario-body {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) 12px var(--om-scenario-workbench-width, 620px) 12px var(--om-scenario-pool-width);
+  grid-template-columns: minmax(280px, 1fr) 12px var(--om-scenario-workbench-width, 620px) 12px var(
+      --om-scenario-pool-width
+    );
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -1737,7 +1742,7 @@
 
 .om-scenario-pool-resizer::after,
 .om-scenario-workbench-resizer::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 50%;
   left: 50%;
@@ -1879,7 +1884,7 @@
 }
 
 .om-scenario-card-tool-btn[data-tool-status]::after {
-  content: '';
+  content: "";
   position: absolute;
   top: 3px;
   right: 3px;
@@ -3556,7 +3561,10 @@
 @media (max-width: 1099px) {
   .om-scenario-body,
   .om-scenario-body[data-pool-collapsed="true"] {
-    grid-template-columns: minmax(220px, 1fr) 12px min(var(--om-scenario-workbench-width, 620px), 62vw);
+    grid-template-columns: minmax(220px, 1fr) 12px min(
+        var(--om-scenario-workbench-width, 620px),
+        62vw
+      );
   }
 
   .om-scenario-pool-resizer,
@@ -3888,7 +3896,9 @@
   text-align: left;
   cursor: pointer;
   min-width: 0;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
 }
 
 .om-agent-showcase-card:hover {
@@ -4044,15 +4054,21 @@
   min-height: 108px;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-agent-composer :is(.om-agent-input, .om-agent-textarea, .hf-od-field) {
+:root[data-motion-ui][data-motion-studio]
+  .om-agent-composer
+  :is(.om-agent-input, .om-agent-textarea, .hf-od-field) {
   background: var(--motion-bg);
   border: 1px solid var(--motion-border);
   border-radius: var(--motion-radius-md);
   color: var(--motion-strong);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-agent-composer :is(.om-agent-input, .om-agent-textarea, .hf-od-field):focus,
-:root[data-motion-ui][data-motion-studio] .om-agent-composer :is(.om-agent-input, .om-agent-textarea, .hf-od-field):focus-within {
+:root[data-motion-ui][data-motion-studio]
+  .om-agent-composer
+  :is(.om-agent-input, .om-agent-textarea, .hf-od-field):focus,
+:root[data-motion-ui][data-motion-studio]
+  .om-agent-composer
+  :is(.om-agent-input, .om-agent-textarea, .hf-od-field):focus-within {
   border-color: var(--motion-focus);
   box-shadow: 0 0 0 2px var(--motion-accent-soft);
 }

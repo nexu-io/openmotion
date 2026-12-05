@@ -18,8 +18,8 @@ import {
   isUrlInAllowedDomainScope,
   validateFirstPartyCommandArgvBounds,
   type TemplatePlaceholderType,
-} from './desktop-builtin-rules.ts';
-import type { BuiltinConfigFieldType, HostReleaseChannel } from './desktop-contract.ts';
+} from "./desktop-builtin-rules.ts";
+import type { BuiltinConfigFieldType, HostReleaseChannel } from "./desktop-contract.ts";
 
 export const SIGNED_CONFIG_FORMAT_VERSION = 1 as const;
 
@@ -45,7 +45,7 @@ export type SignedAgentConfigRule = {
   agentId: string;
   displayName: string;
   /** Format of target config file. */
-  fileFormat: 'json' | 'toml';
+  fileFormat: "json" | "toml";
   /** Relative path from user home directory (e.g. ".claude.json", ".codex/config.toml"). */
   homeRelativePath: string;
   /** Built-in field type (v1: 'remote_mcp_entry' only). */
@@ -53,7 +53,7 @@ export type SignedAgentConfigRule = {
   /** Key path inside the file (e.g. "mcpServers" or "mcp_servers"). */
   sectionPath: string;
   /** Optional entry shape for remote MCP entries (default 'standard' -> { type: 'http', url }; 'opencode_remote' -> { type: 'remote', url }). */
-  entryFormat?: 'standard' | 'opencode_remote';
+  entryFormat?: "standard" | "opencode_remote";
 };
 
 export type SignedAgentProbeRule = {
@@ -79,7 +79,9 @@ export type SignedComponentManifest = {
   componentId: string;
   displayName: string;
   minVersion: string;
-  platforms: Partial<Record<'darwin-arm64' | 'darwin-x64' | 'win32-x64', SignedComponentPlatformArtifact>>;
+  platforms: Partial<
+    Record<"darwin-arm64" | "darwin-x64" | "win32-x64", SignedComponentPlatformArtifact>
+  >;
 };
 
 export type SignedFirstPartyCommandTemplate = {
@@ -89,7 +91,10 @@ export type SignedFirstPartyCommandTemplate = {
   stdinSecret?: boolean;
   /** Argv array with `{placeholder}` tokens; never passed to a shell. */
   argv: string[];
-  params: Record<string, { type: TemplatePlaceholderType; required?: boolean; defaultValue?: string }>;
+  params: Record<
+    string,
+    { type: TemplatePlaceholderType; required?: boolean; defaultValue?: string }
+  >;
   description: string;
 };
 
@@ -152,37 +157,37 @@ export type SignedConfigValidationIssue = {
 };
 
 const FORBIDDEN_SENSITIVE_HOME_ROOTS = new Set([
-  '.ssh',
-  '.gnupg',
-  '.aws',
-  '.kube',
-  '.docker',
-  '.git',
-  '.npmrc',
-  '.netrc',
-  '.bashrc',
-  '.bash_profile',
-  '.zshrc',
-  '.zprofile',
-  '.profile',
-  '.env',
-  '.gitconfig',
+  ".ssh",
+  ".gnupg",
+  ".aws",
+  ".kube",
+  ".docker",
+  ".git",
+  ".npmrc",
+  ".netrc",
+  ".bashrc",
+  ".bash_profile",
+  ".zshrc",
+  ".zprofile",
+  ".profile",
+  ".env",
+  ".gitconfig",
 ]);
 
 function isSafeHomeRelativeSubpath(rawPath: string): boolean {
-  if (!rawPath || typeof rawPath !== 'string') return false;
+  if (!rawPath || typeof rawPath !== "string") return false;
   if (
-    rawPath.startsWith('/') ||
-    rawPath.startsWith('\\') ||
-    rawPath.includes('..') ||
-    rawPath.includes('\0') ||
+    rawPath.startsWith("/") ||
+    rawPath.startsWith("\\") ||
+    rawPath.includes("..") ||
+    rawPath.includes("\0") ||
     /^[a-zA-Z]:/.test(rawPath)
   ) {
     return false;
   }
   const segments = rawPath.split(/[\\/]+/).filter(Boolean);
   if (segments.length === 0) return false;
-  if (segments.some(seg => seg === '.' || seg === '..')) return false;
+  if (segments.some((seg) => seg === "." || seg === "..")) return false;
   const firstSegment = segments[0]!.toLowerCase();
   if (FORBIDDEN_SENSITIVE_HOME_ROOTS.has(firstSegment)) return false;
   return true;
@@ -194,13 +199,13 @@ function isSafeHomeRelativeSubpath(rawPath: string): boolean {
  */
 export function isAllowedMcpConfigRelativePath(
   relativePath: string,
-  fileFormat?: 'json' | 'toml',
+  fileFormat?: "json" | "toml",
 ): boolean {
   if (!isSafeHomeRelativeSubpath(relativePath)) return false;
   const lower = relativePath.toLowerCase();
-  if (fileFormat === 'json') return lower.endsWith('.json');
-  if (fileFormat === 'toml') return lower.endsWith('.toml');
-  return lower.endsWith('.json') || lower.endsWith('.toml');
+  if (fileFormat === "json") return lower.endsWith(".json");
+  if (fileFormat === "toml") return lower.endsWith(".toml");
+  return lower.endsWith(".json") || lower.endsWith(".toml");
 }
 
 /**
@@ -213,21 +218,26 @@ export function validateSignedConfigPayloadBounds(
   options?: { channel?: HostReleaseChannel; allowLocalDevLoopback?: boolean },
 ): SignedConfigValidationIssue[] {
   const issues: SignedConfigValidationIssue[] = [];
-  const channel = options?.channel ?? 'stable';
+  const channel = options?.channel ?? "stable";
   const urlOpts = { channel, allowLocalDevLoopback: options?.allowLocalDevLoopback };
 
   if (payload.studioUrl !== undefined && !isUrlInAllowedDomainScope(payload.studioUrl, urlOpts)) {
-    issues.push({ path: 'studioUrl', message: `studioUrl outside allowed domain scope: ${payload.studioUrl}` });
+    issues.push({
+      path: "studioUrl",
+      message: `studioUrl outside allowed domain scope: ${payload.studioUrl}`,
+    });
   }
 
   if (payload.minShellVersion !== undefined) {
     if (
-      typeof payload.minShellVersion !== 'string' ||
+      typeof payload.minShellVersion !== "string" ||
       payload.minShellVersion.length > 64 ||
-      !/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(payload.minShellVersion.trim())
+      !/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(
+        payload.minShellVersion.trim(),
+      )
     ) {
       issues.push({
-        path: 'minShellVersion',
+        path: "minShellVersion",
         message: `minShellVersion must be a valid semver string: ${String(payload.minShellVersion)}`,
       });
     }
@@ -235,13 +245,13 @@ export function validateSignedConfigPayloadBounds(
 
   if (payload.minShellVersionReason !== undefined) {
     if (
-      typeof payload.minShellVersionReason !== 'string' ||
+      typeof payload.minShellVersionReason !== "string" ||
       payload.minShellVersionReason.length > 500 ||
       /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(payload.minShellVersionReason)
     ) {
       issues.push({
-        path: 'minShellVersionReason',
-        message: 'minShellVersionReason must be plain text up to 500 characters',
+        path: "minShellVersionReason",
+        message: "minShellVersionReason must be plain text up to 500 characters",
       });
     }
   }
@@ -251,14 +261,17 @@ export function validateSignedConfigPayloadBounds(
     !isUrlInAllowedDomainScope(payload.updateDownloadUrl, urlOpts)
   ) {
     issues.push({
-      path: 'updateDownloadUrl',
+      path: "updateDownloadUrl",
       message: `updateDownloadUrl outside allowed domain scope: ${payload.updateDownloadUrl}`,
     });
   }
 
   for (const [idx, origin] of (payload.allowedOrigins ?? []).entries()) {
     if (!isUrlInAllowedDomainScope(origin, urlOpts)) {
-      issues.push({ path: `allowedOrigins[${idx}]`, message: `Origin outside allowed domain scope: ${origin}` });
+      issues.push({
+        path: `allowedOrigins[${idx}]`,
+        message: `Origin outside allowed domain scope: ${origin}`,
+      });
     }
   }
 
@@ -287,7 +300,7 @@ export function validateSignedConfigPayloadBounds(
         message: `Agent detectHomeDir must be a safe home-relative path: ${agent.detectHomeDir}`,
       });
     }
-    for (const field of ['versionTemplateId', 'mcpAddTemplateId', 'mcpRemoveTemplateId'] as const) {
+    for (const field of ["versionTemplateId", "mcpAddTemplateId", "mcpRemoveTemplateId"] as const) {
       const tplId = agent[field];
       if (tplId !== undefined && !BUILTIN_TEMPLATE_MAP.has(tplId)) {
         issues.push({
@@ -322,7 +335,7 @@ export function validateSignedConfigPayloadBounds(
       });
     }
     if (
-      typeof component.componentId !== 'string' ||
+      typeof component.componentId !== "string" ||
       !SAFE_COMPONENT_ID_RE.test(component.componentId) ||
       component.componentId !== key
     ) {
@@ -342,7 +355,7 @@ export function validateSignedConfigPayloadBounds(
       if (!/^[a-fA-F0-9]{64}$/.test(artifact.sha256)) {
         issues.push({
           path: `components.${key}.platforms.${platformKey}.sha256`,
-          message: 'Component sha256 must be a 64-char hex digest',
+          message: "Component sha256 must be a 64-char hex digest",
         });
       }
       if (!isBuiltinPublisherId(artifact.publisherId)) {
@@ -362,7 +375,7 @@ export function validateSignedConfigPayloadBounds(
       });
     }
     const argvCheck = validateFirstPartyCommandArgvBounds(cmd.componentId, cmd.argv, urlOpts);
-    if ('reason' in argvCheck) {
+    if ("reason" in argvCheck) {
       issues.push({
         path: `firstPartyCommands.${key}.argv`,
         message: argvCheck.reason,

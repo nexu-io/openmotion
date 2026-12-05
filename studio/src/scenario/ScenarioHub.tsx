@@ -1,32 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
 import {
   findScenario,
   scenarioCategories,
   scenarioDefinitions,
   type ScenarioCategory,
   type ScenarioId,
-} from '../../../shared/scenarios';
-import type { ScenarioRunSummary } from '../../../shared/scenario-runs';
-import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
-import { FilterChip } from '../components/ui/FilterChip';
-import { FieldInput } from '../components/ui/FormField';
-import { PanelEmptyState } from '../components/ui/PanelEmptyState';
-import { Skeleton } from '../components/ui/Skeleton';
-import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
-import { StudioToastViewport } from '../components/StudioToastViewport';
-import { useToast } from '../hooks/useToast';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { BackToExploreButton } from '../motion/BackToExploreButton';
-import { isDeferredP2Error } from '../motion/p2Deferred';
-import { ScenarioCard } from './ScenarioCard';
-import { scenarioClient } from './scenarioClient';
-import { scenarioCover } from './scenarioCovers';
-import { RUN_HISTORY_KEEP_LATEST } from './ScenarioRunHistoryDialog';
-import { makeScenarioRequestId } from './useScenarioRun';
-import './scenario.css';
+} from "../../../shared/scenarios";
+import type { ScenarioRunSummary } from "../../../shared/scenario-runs";
+import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
+import { FilterChip } from "../components/ui/FilterChip";
+import { FieldInput } from "../components/ui/FormField";
+import { PanelEmptyState } from "../components/ui/PanelEmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
+import { Tab, Tabs, TabsList } from "../components/ui/Tabs";
+import { StudioToastViewport } from "../components/StudioToastViewport";
+import { useToast } from "../hooks/useToast";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { BackToExploreButton } from "../motion/BackToExploreButton";
+import { isDeferredP2Error } from "../motion/p2Deferred";
+import { ScenarioCard } from "./ScenarioCard";
+import { scenarioClient } from "./scenarioClient";
+import { scenarioCover } from "./scenarioCovers";
+import { RUN_HISTORY_KEEP_LATEST } from "./ScenarioRunHistoryDialog";
+import { makeScenarioRequestId } from "./useScenarioRun";
+import "./scenario.css";
 
 const HUB_RUNS_PAGE_SIZE = 6;
 
@@ -81,10 +81,10 @@ export function ScenarioHub({
   const [deferred, setDeferred] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [tidying, setTidying] = useState(false);
-  const [scenarioFilter, setScenarioFilter] = useState<ScenarioId | 'all'>('all');
-  const [statusFilter, setStatusFilter] = useState<'active' | 'archived'>('active');
+  const [scenarioFilter, setScenarioFilter] = useState<ScenarioId | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<"active" | "archived">("active");
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
+  const [renameDraft, setRenameDraft] = useState("");
 
   const renameInputRef = useRef<HTMLInputElement>(null);
   const skipBlurRef = useRef(false);
@@ -96,18 +96,18 @@ export function ScenarioHub({
       setRunsError(null);
       try {
         const res = await scenarioClient.list({
-          ...(scenarioFilter !== 'all' ? { scenarioId: scenarioFilter } : {}),
-          ...(statusFilter === 'archived' ? { includeArchived: true } : {}),
+          ...(scenarioFilter !== "all" ? { scenarioId: scenarioFilter } : {}),
+          ...(statusFilter === "archived" ? { includeArchived: true } : {}),
           offset,
           limit: HUB_RUNS_PAGE_SIZE,
         });
-        const fetched = (res.runs ?? []).filter(item =>
-          statusFilter === 'archived' ? item.archivedAt !== null : item.archivedAt === null,
+        const fetched = (res.runs ?? []).filter((item) =>
+          statusFilter === "archived" ? item.archivedAt !== null : item.archivedAt === null,
         );
-        setRuns(prev => {
+        setRuns((prev) => {
           if (!append) return fetched;
-          const seen = new Set(prev.map(item => item.id));
-          return [...prev, ...fetched.filter(item => !seen.has(item.id))];
+          const seen = new Set(prev.map((item) => item.id));
+          return [...prev, ...fetched.filter((item) => !seen.has(item.id))];
         });
         setNextOffset(res.nextOffset ?? null);
         setDeferred(false);
@@ -117,7 +117,7 @@ export function ScenarioHub({
           setRuns([]);
           setRunsError(null);
         } else {
-          setRunsError(err instanceof Error ? err.message : t('Could not load recent drafts'));
+          setRunsError(err instanceof Error ? err.message : t("Could not load recent drafts"));
         }
       } finally {
         setRunsLoading(false);
@@ -140,12 +140,15 @@ export function ScenarioHub({
   }, [renamingId]);
 
   const filteredScenarios = useMemo(
-    () => (category ? scenarioDefinitions.filter(item => item.category === category) : [...scenarioDefinitions]),
+    () =>
+      category
+        ? scenarioDefinitions.filter((item) => item.category === category)
+        : [...scenarioDefinitions],
     [category],
   );
 
   const olderToTidy = useMemo(() => {
-    if (statusFilter !== 'active' || runs.length <= RUN_HISTORY_KEEP_LATEST) return [];
+    if (statusFilter !== "active" || runs.length <= RUN_HISTORY_KEEP_LATEST) return [];
     return runs.slice(RUN_HISTORY_KEEP_LATEST);
   }, [runs, statusFilter]);
 
@@ -169,22 +172,27 @@ export function ScenarioHub({
       const res = await scenarioClient.updateRun({
         runId: run.id,
         expectedRevision: run.revision,
-        requestId: makeScenarioRequestId('rename'),
+        requestId: makeScenarioRequestId("rename"),
         changes: { title: trimmed },
       });
-      setRuns(prev =>
-        prev.map(item =>
+      setRuns((prev) =>
+        prev.map((item) =>
           item.id === run.id
-            ? { ...item, title: res.run.title, revision: res.run.revision, updatedAt: res.run.updatedAt }
+            ? {
+                ...item,
+                title: res.run.title,
+                revision: res.run.revision,
+                updatedAt: res.run.updatedAt,
+              }
             : item,
         ),
       );
-      toast.showToast(t('Draft renamed'), 'info', 'feedback');
+      toast.showToast(t("Draft renamed"), "info", "feedback");
     } catch (err) {
       toast.showToast(
-        err instanceof Error ? err.message : t('Could not rename draft'),
-        'error',
-        'feedback',
+        err instanceof Error ? err.message : t("Could not rename draft"),
+        "error",
+        "feedback",
       );
     } finally {
       setBusyId(null);
@@ -198,24 +206,20 @@ export function ScenarioHub({
         await scenarioClient.updateRun({
           runId: run.id,
           expectedRevision: run.revision,
-          requestId: makeScenarioRequestId(archived ? 'archive' : 'restore'),
+          requestId: makeScenarioRequestId(archived ? "archive" : "restore"),
           changes: { archived },
         });
-        setRuns(prev => prev.filter(item => item.id !== run.id));
-        toast.showToast(
-          archived ? t('Draft archived') : t('Draft restored'),
-          'info',
-          'feedback',
-        );
+        setRuns((prev) => prev.filter((item) => item.id !== run.id));
+        toast.showToast(archived ? t("Draft archived") : t("Draft restored"), "info", "feedback");
       } catch (err) {
         toast.showToast(
           err instanceof Error
             ? err.message
             : archived
-              ? t('Could not archive draft')
-              : t('Could not restore draft'),
-          'error',
-          'feedback',
+              ? t("Could not archive draft")
+              : t("Could not restore draft"),
+          "error",
+          "feedback",
         );
       } finally {
         setBusyId(null);
@@ -234,7 +238,7 @@ export function ScenarioHub({
           await scenarioClient.updateRun({
             runId: item.id,
             expectedRevision: item.revision,
-            requestId: makeScenarioRequestId('tidy'),
+            requestId: makeScenarioRequestId("tidy"),
             changes: { archived: true },
           });
           archivedIds.add(item.id);
@@ -243,11 +247,11 @@ export function ScenarioHub({
         }
       }
       if (archivedIds.size > 0) {
-        setRuns(prev => prev.filter(item => !archivedIds.has(item.id)));
+        setRuns((prev) => prev.filter((item) => !archivedIds.has(item.id)));
         toast.showToast(
-          t('Archived {count} older draft(s)', { count: archivedIds.size }),
-          'info',
-          'feedback',
+          t("Archived {count} older draft(s)", { count: archivedIds.size }),
+          "info",
+          "feedback",
         );
       }
     } finally {
@@ -259,9 +263,9 @@ export function ScenarioHub({
     <section
       className="om-scenario-hub"
       data-scenario-hub=""
-      data-category={category ?? 'all'}
-      data-active={active ? 'true' : 'false'}
-      aria-label={t('Workflows')}
+      data-category={category ?? "all"}
+      data-active={active ? "true" : "false"}
+      aria-label={t("Workflows")}
     >
       <div className="om-scenario-hub-inner">
         <div className="om-scenario-hub-topbar">
@@ -270,24 +274,28 @@ export function ScenarioHub({
 
         <header className="om-scenario-hub-hero">
           <div className="om-scenario-hub-hero-copy">
-            <h1 className="om-title om-scenario-hub-title">{t('Workflows')}</h1>
+            <h1 className="om-title om-scenario-hub-title">{t("Workflows")}</h1>
             <p className="om-muted">
-              {t('Pick a workflow to build step by step with shared Assets, or copy its Skills to your Agent.')}
+              {t(
+                "Pick a workflow to build step by step with shared Assets, or copy its Skills to your Agent.",
+              )}
             </p>
           </div>
 
-          <nav aria-label={t('Workflow categories')}>
+          <nav aria-label={t("Workflow categories")}>
             <Tabs
-              value={category ?? 'all'}
-              onValueChange={value => onCategory(value === 'all' ? null : (value as ScenarioCategory))}
+              value={category ?? "all"}
+              onValueChange={(value) =>
+                onCategory(value === "all" ? null : (value as ScenarioCategory))
+              }
             >
-              <TabsList aria-label={t('Workflow categories')} className="om-scenario-hub-tabs">
+              <TabsList aria-label={t("Workflow categories")} className="om-scenario-hub-tabs">
                 <Tab value="all">
-                  <span>{t('All')}</span>
+                  <span>{t("All")}</span>
                   <span className="om-scenario-tab-count">{scenarioDefinitions.length}</span>
                 </Tab>
-                {scenarioCategories.map(cat => {
-                  const count = scenarioDefinitions.filter(s => s.category === cat.id).length;
+                {scenarioCategories.map((cat) => {
+                  const count = scenarioDefinitions.filter((s) => s.category === cat.id).length;
                   return (
                     <Tab key={cat.id} value={cat.id}>
                       <RemixIcon name={cat.icon} size={14} />
@@ -302,7 +310,7 @@ export function ScenarioHub({
         </header>
 
         <div className="om-scenario-hub-grid">
-          {filteredScenarios.map(scenario => (
+          {filteredScenarios.map((scenario) => (
             <ScenarioCard
               key={scenario.id}
               scenario={scenario}
@@ -316,10 +324,12 @@ export function ScenarioHub({
           <div className="om-scenario-hub-runs-header">
             <div>
               <h2 id="om-scenario-recent-runs-heading" className="om-subtitle">
-                {t('Recent drafts')}
+                {t("Recent drafts")}
               </h2>
               <p className="om-muted">
-                {t('Pick up right where you left off — your notes, versions, and assets are all saved.')}
+                {t(
+                  "Pick up right where you left off — your notes, versions, and assets are all saved.",
+                )}
               </p>
             </div>
             <div className="om-scenario-hub-runs-tools">
@@ -332,37 +342,40 @@ export function ScenarioHub({
                   icon={<RemixIcon name="delete-bin-line" size={14} />}
                   onClick={() => void handleTidyOlder()}
                 >
-                  {t('Keep latest {count}', { count: RUN_HISTORY_KEEP_LATEST })}
+                  {t("Keep latest {count}", { count: RUN_HISTORY_KEEP_LATEST })}
                 </Button>
               )}
               <Button
-                variant={statusFilter === 'archived' ? 'secondary' : 'ghost'}
+                variant={statusFilter === "archived" ? "secondary" : "ghost"}
                 size="sm"
                 type="button"
-                aria-pressed={statusFilter === 'archived'}
+                aria-pressed={statusFilter === "archived"}
                 icon={<RemixIcon name="history-line" size={14} />}
-                onClick={() => setStatusFilter(prev => (prev === 'active' ? 'archived' : 'active'))}
+                onClick={() =>
+                  setStatusFilter((prev) => (prev === "active" ? "archived" : "active"))
+                }
               >
-                {statusFilter === 'archived' ? t('Showing archived') : t('Archived')}
+                {statusFilter === "archived" ? t("Showing archived") : t("Archived")}
               </Button>
               <IconButton
                 variant="ghost"
                 size="sm"
-                aria-label={t('Refresh recent drafts')}
+                aria-label={t("Refresh recent drafts")}
                 onClick={() => void loadRuns(0, false)}
                 icon={<RemixIcon name="refresh-line" size={16} />}
               />
             </div>
           </div>
 
-          <div className="om-scenario-hub-run-filters" role="group" aria-label={t('Filter drafts by workflow')}>
-            <FilterChip
-              active={scenarioFilter === 'all'}
-              onClick={() => setScenarioFilter('all')}
-            >
-              {t('All')}
+          <div
+            className="om-scenario-hub-run-filters"
+            role="group"
+            aria-label={t("Filter drafts by workflow")}
+          >
+            <FilterChip active={scenarioFilter === "all"} onClick={() => setScenarioFilter("all")}>
+              {t("All")}
             </FilterChip>
-            {scenarioDefinitions.map(def => (
+            {scenarioDefinitions.map((def) => (
               <FilterChip
                 key={def.id}
                 active={scenarioFilter === def.id}
@@ -375,7 +388,11 @@ export function ScenarioHub({
           </div>
 
           {runsLoading ? (
-            <div className="om-scenario-runs-skeleton" role="status" aria-label={t('Loading recent drafts')}>
+            <div
+              className="om-scenario-runs-skeleton"
+              role="status"
+              aria-label={t("Loading recent drafts")}
+            >
               <Skeleton className="om-scenario-run-skeleton-row" />
               <Skeleton className="om-scenario-run-skeleton-row" />
               <Skeleton className="om-scenario-run-skeleton-row" />
@@ -384,8 +401,8 @@ export function ScenarioHub({
             <div className="om-scenario-runs-empty" role="status" data-deferred-p2="true">
               <PanelEmptyState
                 icon="route-line"
-                message={t('Workflows are coming in Phase 2.')}
-                description={t('Scenario workflows are scheduled for Phase 2 in OpenMotion Cloud.')}
+                message={t("Workflows are coming in Phase 2.")}
+                description={t("Scenario workflows are scheduled for Phase 2 in OpenMotion Cloud.")}
               />
             </div>
           ) : runsError ? (
@@ -393,25 +410,29 @@ export function ScenarioHub({
               <RemixIcon name="error-warning-line" size={20} />
               <span>{runsError}</span>
               <Button variant="secondary" size="sm" onClick={() => void loadRuns(0, false)}>
-                {t('Retry')}
+                {t("Retry")}
               </Button>
             </div>
           ) : runs.length === 0 ? (
             <div className="om-scenario-runs-empty">
               <PanelEmptyState
-                icon={statusFilter === 'archived' ? 'history-line' : 'route-line'}
-                message={statusFilter === 'archived' ? t('No archived drafts') : t('No drafts yet')}
+                icon={statusFilter === "archived" ? "history-line" : "route-line"}
+                message={statusFilter === "archived" ? t("No archived drafts") : t("No drafts yet")}
                 description={
-                  statusFilter === 'archived'
-                    ? t('Archived drafts for this workflow appear here so you can restore them anytime.')
-                    : t('Start any workflow above to keep your ideas, visuals, and exports organized in one place.')
+                  statusFilter === "archived"
+                    ? t(
+                        "Archived drafts for this workflow appear here so you can restore them anytime.",
+                      )
+                    : t(
+                        "Start any workflow above to keep your ideas, visuals, and exports organized in one place.",
+                      )
                 }
               />
             </div>
           ) : (
             <>
               <ul className="om-scenario-runs-list">
-                {runs.map(run => {
+                {runs.map((run) => {
                   const def = findScenario(run.scenarioId);
                   const totalSteps = def?.steps.length ?? 0;
                   const isBusy = busyId === run.id || tidying;
@@ -426,16 +447,16 @@ export function ScenarioHub({
                               ref={renameInputRef}
                               density="compact"
                               className="om-scenario-rename-input"
-                              aria-label={t('Rename draft')}
+                              aria-label={t("Rename draft")}
                               value={renameDraft}
                               maxLength={120}
-                              onChange={event => setRenameDraft(event.target.value)}
+                              onChange={(event) => setRenameDraft(event.target.value)}
                               onBlur={() => void commitRename(run)}
-                              onKeyDown={event => {
-                                if (event.key === 'Enter') {
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
                                   event.preventDefault();
                                   void commitRename(run);
-                                } else if (event.key === 'Escape') {
+                                } else if (event.key === "Escape") {
                                   event.preventDefault();
                                   skipBlurRef.current = true;
                                   setRenamingId(null);
@@ -448,28 +469,37 @@ export function ScenarioHub({
                           {def && <span className="om-badge">{t(def.title)}</span>}
                           {run.pendingJobs > 0 && (
                             <span className="om-badge" data-active="true">
-                              <RemixIcon name="loader-4-line" size={12} className="om-scenario-spin" />
-                              {t('{count} running', { count: run.pendingJobs })}
+                              <RemixIcon
+                                name="loader-4-line"
+                                size={12}
+                                className="om-scenario-spin"
+                              />
+                              {t("{count} running", { count: run.pendingJobs })}
                             </span>
                           )}
                         </div>
                         <div className="om-scenario-run-row-meta">
-                          <span>{t('{done}/{total} steps done', { done: run.doneSteps, total: totalSteps })}</span>
+                          <span>
+                            {t("{done}/{total} steps done", {
+                              done: run.doneSteps,
+                              total: totalSteps,
+                            })}
+                          </span>
                           <span>·</span>
-                          <span>{t('{count} assets', { count: run.poolCount })}</span>
+                          <span>{t("{count} assets", { count: run.poolCount })}</span>
                           <span>·</span>
                           <span>
                             {formatDate(run.updatedAt, {
-                              month: 'short',
-                              day: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
                             })}
                           </span>
                         </div>
                       </div>
                       <div className="om-scenario-run-row-actions">
-                        {statusFilter === 'active' ? (
+                        {statusFilter === "active" ? (
                           <>
                             <Button
                               variant="secondary"
@@ -477,14 +507,14 @@ export function ScenarioHub({
                               disabled={isBusy}
                               onClick={() => onOpenScenario(run.scenarioId, run.id)}
                             >
-                              {t('Resume')}
+                              {t("Resume")}
                             </Button>
                             <IconButton
                               variant="ghost"
                               size="sm"
                               disabled={isBusy}
-                              aria-label={t('Rename draft')}
-                              title={t('Rename draft')}
+                              aria-label={t("Rename draft")}
+                              title={t("Rename draft")}
                               onClick={() => beginRename(run)}
                               icon={<RemixIcon name="edit-line" size={15} />}
                             />
@@ -492,8 +522,8 @@ export function ScenarioHub({
                               variant="ghost"
                               size="sm"
                               disabled={isBusy}
-                              aria-label={t('Archive draft')}
-                              title={t('Archive draft')}
+                              aria-label={t("Archive draft")}
+                              title={t("Archive draft")}
                               onClick={() => void handleSetArchived(run, true)}
                               icon={<RemixIcon name="delete-bin-line" size={15} />}
                             />
@@ -506,7 +536,7 @@ export function ScenarioHub({
                             icon={<RemixIcon name="arrow-go-back-line" size={14} />}
                             onClick={() => void handleSetArchived(run, false)}
                           >
-                            {t('Restore')}
+                            {t("Restore")}
                           </Button>
                         )}
                       </div>
@@ -523,7 +553,7 @@ export function ScenarioHub({
                     loading={loadingMore}
                     onClick={() => void loadRuns(nextOffset, true)}
                   >
-                    {t('Show more')}
+                    {t("Show more")}
                   </Button>
                 </div>
               )}

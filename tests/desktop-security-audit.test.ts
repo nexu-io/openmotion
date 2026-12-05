@@ -9,8 +9,8 @@
  * - Scenario 3: Interrupted Mid-Flow Recovery ("中途关闭页面再进入")
  */
 
-import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -19,15 +19,15 @@ import {
   rmSync,
   symlinkSync,
   writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, describe, it } from 'node:test';
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, it } from "node:test";
 import {
   CapabilityRegistry,
   type CapabilityMethodDefinition,
   type CapabilityModule,
-} from '../desktop/src/capability-registry.ts';
+} from "../desktop/src/capability-registry.ts";
 import {
   authorizePrivilegedIpcSender,
   authorizeSplashSender,
@@ -36,15 +36,15 @@ import {
   type IpcWindowLike,
   type PrivilegedIpcAuthResult,
   type SplashIpcAuthResult,
-} from '../desktop/src/ipc-guard.ts';
+} from "../desktop/src/ipc-guard.ts";
 import {
   POPUP_HARDENED_WEB_PREFERENCES,
   evaluateNavigationPolicy,
   evaluateWindowOpenPolicy,
   toElectronWindowOpenResult,
   type WindowPolicyConfig,
-} from '../desktop/src/window-policy.ts';
-import { startConnectScriptServer } from '../packages/connect-script/server.ts';
+} from "../desktop/src/window-policy.ts";
+import { startConnectScriptServer } from "../packages/connect-script/server.ts";
 import {
   createLocalAtomsRuntime,
   createMemorySecretStore,
@@ -53,7 +53,7 @@ import {
   type CommandRunnerInput,
   type CredentialHttpClient,
   type LocalAtomsRuntime,
-} from '../packages/local-atoms/index.ts';
+} from "../packages/local-atoms/index.ts";
 import {
   SignedConfigManager,
   createBundledDefaultConfigPayload,
@@ -67,16 +67,16 @@ import {
   type SignedConfigApplySuccess,
   type VerifySignedConfigFailure,
   type VerifySignedConfigResult,
-} from '../packages/signed-config/index.ts';
+} from "../packages/signed-config/index.ts";
 import {
   CONNECT_SCRIPT_ENDPOINTS,
   CONNECT_SCRIPT_TOKEN_HEADER,
-} from '../shared/connect-script-protocol.ts';
+} from "../shared/connect-script-protocol.ts";
 import {
   BUILTIN_PUBLISHERS,
   BUILTIN_TEMPLATE_MAP,
   isUrlInAllowedDomainScope,
-} from '../shared/desktop-builtin-rules.ts';
+} from "../shared/desktop-builtin-rules.ts";
 import {
   HOST_CAPABILITIES,
   HOST_CONTRACT_VERSION,
@@ -92,17 +92,17 @@ import {
   type HostInvokeResult,
   type HostRuntimeInfo,
   type UniversalHostBridge,
-} from '../shared/desktop-contract.ts';
-import { MURMUR_COMPONENT_ID } from '../shared/engine-command-contract.ts';
+} from "../shared/desktop-contract.ts";
+import { MURMUR_COMPONENT_ID } from "../shared/engine-command-contract.ts";
 import {
   validateSignedConfigPayloadBounds,
   type SignedConfigPayload,
-} from '../shared/signed-config.ts';
+} from "../shared/signed-config.ts";
 
-const BASE_TIME_MS = Date.parse('2026-11-23T12:00:00.000Z');
+const BASE_TIME_MS = Date.parse("2026-11-23T12:00:00.000Z");
 const HOUR_MS = 3600 * 1000;
-const STUDIO_ORIGIN = 'https://apps.open-design.ai';
-const EXPECTED_MCP_URL = 'https://apps.open-design.ai/mcp';
+const STUDIO_ORIGIN = "https://apps.open-design.ai";
+const EXPECTED_MCP_URL = "https://apps.open-design.ai/mcp";
 
 const tempDirs: string[] = [];
 
@@ -124,7 +124,7 @@ function isoAt(offsetHours: number): string {
 }
 
 function sha256Hex(content: string | Buffer): string {
-  return createHash('sha256').update(content).digest('hex');
+  return createHash("sha256").update(content).digest("hex");
 }
 
 /* -------------------------------------------------------------------------- */
@@ -134,7 +134,7 @@ function sha256Hex(content: string | Buffer): string {
 function expectHostOk<T>(result: HostInvokeResult<T>, context?: string): T {
   if (!result.ok) {
     assert.fail(
-      `${context ? `[${context}] ` : ''}Expected ok result, got ${result.error.code}: ${result.error.message}`,
+      `${context ? `[${context}] ` : ""}Expected ok result, got ${result.error.code}: ${result.error.message}`,
     );
   }
   return result.data;
@@ -143,7 +143,7 @@ function expectHostOk<T>(result: HostInvokeResult<T>, context?: string): T {
 function expectHostErr(result: HostInvokeResult<unknown>, context?: string): HostError {
   if (result.ok) {
     assert.fail(
-      `${context ? `[${context}] ` : ''}Expected error result, got ok: ${JSON.stringify(result.data)}`,
+      `${context ? `[${context}] ` : ""}Expected error result, got ok: ${JSON.stringify(result.data)}`,
     );
   }
   return result.error;
@@ -154,7 +154,7 @@ function expectAuthDenied(
   context?: string,
 ): HostError {
   if (result.ok) {
-    assert.fail(`${context ? `[${context}] ` : ''}Expected IPC authorization denial, got ok`);
+    assert.fail(`${context ? `[${context}] ` : ""}Expected IPC authorization denial, got ok`);
   }
   return result.error;
 }
@@ -164,7 +164,9 @@ function expectVerifyFailed(
   context?: string,
 ): VerifySignedConfigFailure {
   if (result.ok) {
-    assert.fail(`${context ? `[${context}] ` : ''}Expected signed config verification failure, got ok`);
+    assert.fail(
+      `${context ? `[${context}] ` : ""}Expected signed config verification failure, got ok`,
+    );
   }
   return result;
 }
@@ -175,7 +177,7 @@ function expectApplyOk(
 ): SignedConfigApplySuccess {
   if (!result.applied) {
     assert.fail(
-      `${context ? `[${context}] ` : ''}Expected applyEnvelope success, got ${result.code}: ${result.message}`,
+      `${context ? `[${context}] ` : ""}Expected applyEnvelope success, got ${result.code}: ${result.message}`,
     );
   }
   return result;
@@ -187,7 +189,7 @@ function expectApplyFailed(
 ): SignedConfigApplyFailure {
   if (result.applied) {
     assert.fail(
-      `${context ? `[${context}] ` : ''}Expected applyEnvelope failure, got applied sequence ${result.sequence}`,
+      `${context ? `[${context}] ` : ""}Expected applyEnvelope failure, got applied sequence ${result.sequence}`,
     );
   }
   return result;
@@ -198,9 +200,9 @@ function expectApplyFailed(
 /* -------------------------------------------------------------------------- */
 
 function createAuditSignedConfig(artifactBytes: Buffer): SignedConfigPayload {
-  const base = createBundledDefaultConfigPayload('stable');
+  const base = createBundledDefaultConfigPayload("stable");
   const digest = sha256Hex(artifactBytes);
-  const otherDigest = sha256Hex('other-first-party-binary');
+  const otherDigest = sha256Hex("other-first-party-binary");
   const publisherId = BUILTIN_PUBLISHERS[0]!.id;
 
   const config: SignedConfigPayload = {
@@ -208,33 +210,33 @@ function createAuditSignedConfig(artifactBytes: Buffer): SignedConfigPayload {
     components: {
       [MURMUR_COMPONENT_ID]: {
         componentId: MURMUR_COMPONENT_ID,
-        displayName: 'Murmur Personal Engine',
-        minVersion: '1.2.0',
+        displayName: "Murmur Personal Engine",
+        minVersion: "1.2.0",
         platforms: {
-          'darwin-arm64': {
-            url: 'https://releases.open-design.ai/murmur/1.2.0/murmur',
+          "darwin-arm64": {
+            url: "https://releases.open-design.ai/murmur/1.2.0/murmur",
             sha256: digest,
             publisherId,
           },
-          'darwin-x64': {
-            url: 'https://releases.open-design.ai/murmur/1.2.0/murmur',
+          "darwin-x64": {
+            url: "https://releases.open-design.ai/murmur/1.2.0/murmur",
             sha256: digest,
             publisherId,
           },
-          'win32-x64': {
-            url: 'https://releases.open-design.ai/murmur/1.2.0/murmur.exe',
+          "win32-x64": {
+            url: "https://releases.open-design.ai/murmur/1.2.0/murmur.exe",
             sha256: digest,
             publisherId,
           },
         },
       },
-      'other-first-party': {
-        componentId: 'other-first-party',
-        displayName: 'Other First-Party Helper',
-        minVersion: '1.0.0',
+      "other-first-party": {
+        componentId: "other-first-party",
+        displayName: "Other First-Party Helper",
+        minVersion: "1.0.0",
         platforms: {
-          'darwin-arm64': {
-            url: 'https://releases.open-design.ai/helper/1.0.0/helper',
+          "darwin-arm64": {
+            url: "https://releases.open-design.ai/helper/1.0.0/helper",
             sha256: otherDigest,
             publisherId,
           },
@@ -242,63 +244,66 @@ function createAuditSignedConfig(artifactBytes: Buffer): SignedConfigPayload {
       },
     },
     firstPartyCommands: {
-      'murmur.provider.upsert': {
-        templateId: 'murmur.provider.upsert',
+      "murmur.provider.upsert": {
+        templateId: "murmur.provider.upsert",
         componentId: MURMUR_COMPONENT_ID,
         mutating: true,
         stdinSecret: true,
-        argv: ['magpie', 'provider', 'upsert', '--id', '{providerId}', '--api-key-stdin'],
+        argv: ["magpie", "provider", "upsert", "--id", "{providerId}", "--api-key-stdin"],
         params: {
-          providerId: { type: 'identifier', required: true },
+          providerId: { type: "identifier", required: true },
         },
-        description: 'Deliver OpenDesign runtime key to Murmur via stdin',
+        description: "Deliver OpenDesign runtime key to Murmur via stdin",
       },
-      'other.provider.upsert': {
-        templateId: 'other.provider.upsert',
-        componentId: 'other-first-party',
+      "other.provider.upsert": {
+        templateId: "other.provider.upsert",
+        componentId: "other-first-party",
         mutating: true,
         stdinSecret: true,
-        argv: ['auth', 'set', '--key-stdin'],
+        argv: ["auth", "set", "--key-stdin"],
         params: {},
-        description: 'Stdin secret template targeting a different component',
+        description: "Stdin secret template targeting a different component",
       },
     },
     credentials: {
       murmur_runtime: {
-        credentialId: 'murmur_runtime',
-        issuerUrl: 'https://auth.open-design.ai',
-        deviceAuthPath: '/oauth/device/code',
-        tokenPath: '/oauth/token',
-        revokePath: '/oauth/revoke',
+        credentialId: "murmur_runtime",
+        issuerUrl: "https://auth.open-design.ai",
+        deviceAuthPath: "/oauth/device/code",
+        tokenPath: "/oauth/token",
+        revokePath: "/oauth/revoke",
         targetComponentId: MURMUR_COMPONENT_ID,
       },
     },
     features: {
       ...base.features,
       local_engine: {
-        featureId: 'local_engine',
-        version: '1.0.0',
-        title: 'Local Engine Setup & Authorization',
-        summary: 'Install Murmur personal engine and authorize runtime credentials.',
-        minShellVersion: '0.1.0',
-        componentIds: [MURMUR_COMPONENT_ID, 'other-first-party'],
-        commandTemplateIds: ['murmur.provider.upsert', 'other.provider.upsert'],
-        credentialIds: ['murmur_runtime'],
+        featureId: "local_engine",
+        version: "1.0.0",
+        title: "Local Engine Setup & Authorization",
+        summary: "Install Murmur personal engine and authorize runtime credentials.",
+        minShellVersion: "0.1.0",
+        componentIds: [MURMUR_COMPONENT_ID, "other-first-party"],
+        commandTemplateIds: ["murmur.provider.upsert", "other.provider.upsert"],
+        credentialIds: ["murmur_runtime"],
       },
     },
   };
 
-  assert.deepEqual(validateSignedConfigPayloadBounds(config, { channel: 'stable' }), []);
+  assert.deepEqual(validateSignedConfigPayloadBounds(config, { channel: "stable" }), []);
   return config;
 }
 
 function registerLocalAtomsInRegistry(runtime: LocalAtomsRuntime): CapabilityRegistry {
   const registry = new CapabilityRegistry();
   for (const handler of Object.values(runtime.capabilities)) {
-    const methods: Record<string, CapabilityMethodDefinition<Record<string, unknown>, unknown>> = {};
+    const methods: Record<
+      string,
+      CapabilityMethodDefinition<Record<string, unknown>, unknown>
+    > = {};
     for (const methodName of handler.descriptor.methods ?? []) {
       methods[methodName] = {
-        handler: params => handler.invoke(methodName, params),
+        handler: (params) => handler.invoke(methodName, params),
       };
     }
     const mod: CapabilityModule = {
@@ -314,12 +319,12 @@ function registerLocalAtomsInRegistry(runtime: LocalAtomsRuntime): CapabilityReg
 
 function createBridgeFromRuntime(runtime: LocalAtomsRuntime): UniversalHostBridge {
   const info: HostRuntimeInfo = {
-    hostKind: 'connect-script',
-    shellVersion: '1.0.0',
+    hostKind: "connect-script",
+    shellVersion: "1.0.0",
     contractVersion: HOST_CONTRACT_VERSION,
-    platform: 'darwin',
-    arch: 'arm64',
-    releaseChannel: 'stable',
+    platform: "darwin",
+    arch: "arm64",
+    releaseChannel: "stable",
     isPackaged: false,
     nodeVersion: process.version,
   };
@@ -338,19 +343,19 @@ function createBridgeFromRuntime(runtime: LocalAtomsRuntime): UniversalHostBridg
 }
 
 function createMockPathResolverDeps(installedBinaries: readonly string[]) {
-  const binarySet = new Set(installedBinaries.map(name => `/mock/bin/${name}`));
+  const binarySet = new Set(installedBinaries.map((name) => `/mock/bin/${name}`));
   return {
-    env: { PATH: '/mock/bin', SHELL: '/bin/zsh' } as NodeJS.ProcessEnv,
-    loginShellRunner: async () => ({ stdout: '', exitCode: 0 }),
+    env: { PATH: "/mock/bin", SHELL: "/bin/zsh" } as NodeJS.ProcessEnv,
+    loginShellRunner: async () => ({ stdout: "", exitCode: 0 }),
     pathResolverFs: {
-      existsSync: (targetPath: string) => targetPath === '/mock/bin' || binarySet.has(targetPath),
+      existsSync: (targetPath: string) => targetPath === "/mock/bin" || binarySet.has(targetPath),
       readdirSync: (): string[] => [],
       isExecutableFile: (filePath: string) => binarySet.has(filePath),
     },
   };
 }
 
-function createAuditPki(keyId = 'daily-audit-2026-11-23') {
+function createAuditPki(keyId = "daily-audit-2026-11-23") {
   const root = generateEd25519KeyPair();
   const daily = generateEd25519KeyPair();
   const cert = signDailyCertificate({
@@ -367,27 +372,27 @@ function createAuditPki(keyId = 'daily-audit-2026-11-23') {
 /*  Scenario 1 — Compromised Renderer / Injected Script (XSS)                 */
 /* ========================================================================== */
 
-describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
-  it('blocks arbitrary OS binaries, unknown templates, and unknown capabilities via CapabilityRegistry + atom.exec', async () => {
-    const dataDir = makeTempDir('audit-s1-exec-data-');
-    const homeDir = makeTempDir('audit-s1-exec-home-');
-    const artifactBytes = Buffer.from('#!/bin/sh\necho murmur\n', 'utf8');
+describe("Scenario 1: Compromised Renderer / Injected Script (XSS)", () => {
+  it("blocks arbitrary OS binaries, unknown templates, and unknown capabilities via CapabilityRegistry + atom.exec", async () => {
+    const dataDir = makeTempDir("audit-s1-exec-data-");
+    const homeDir = makeTempDir("audit-s1-exec-home-");
+    const artifactBytes = Buffer.from("#!/bin/sh\necho murmur\n", "utf8");
     const signedConfig = createAuditSignedConfig(artifactBytes);
 
     const invokedCommands: CommandRunnerInput[] = [];
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
-      ...createMockPathResolverDeps(['codex', 'claude', 'sh', 'bash', 'curl', 'python3']),
-      commandRunner: async input => {
+      ...createMockPathResolverDeps(["codex", "claude", "sh", "bash", "curl", "python3"]),
+      commandRunner: async (input) => {
         invokedCommands.push(input);
-        return { exitCode: 0, stdout: 'ok', stderr: '' };
+        return { exitCode: 0, stdout: "ok", stderr: "" };
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
@@ -395,179 +400,179 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // 1. Arbitrary OS binaries & unknown templates through atom.exec.run
     const forbiddenTemplates = [
-      'sh',
-      'bash',
-      'curl',
-      'python3',
-      '/bin/sh',
-      'sh.exec',
-      'codex.arbitrary_task',
-      'claude.run_shell',
+      "sh",
+      "bash",
+      "curl",
+      "python3",
+      "/bin/sh",
+      "sh.exec",
+      "codex.arbitrary_task",
+      "claude.run_shell",
     ];
     for (const templateId of forbiddenTemplates) {
-      const res = await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
-        featureId: 'mcp_connect',
+      const res = await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, "run", {
+        featureId: "mcp_connect",
         templateId,
       });
       const err = expectHostErr(res, `template "${templateId}"`);
       assert.ok(
-        err.code === 'POLICY_DENIED' || err.code === 'UNSUPPORTED',
+        err.code === "POLICY_DENIED" || err.code === "UNSUPPORTED",
         `Expected POLICY_DENIED or UNSUPPORTED for "${templateId}", got ${err.code}`,
       );
     }
 
     // 2. Unknown capability / method names through CapabilityRegistry
     const unknownCapErr = expectHostErr(
-      await registry.invoke('os.shell', 'exec', { cmd: 'id' }),
-      'unknown capability',
+      await registry.invoke("os.shell", "exec", { cmd: "id" }),
+      "unknown capability",
     );
-    assert.equal(unknownCapErr.code, 'UNSUPPORTED');
+    assert.equal(unknownCapErr.code, "UNSUPPORTED");
 
     const unknownMethodErr = expectHostErr(
-      await registry.invoke(HOST_CAPABILITIES.ATOM_EXEC, 'spawn', {
-        binary: '/bin/sh',
-        argv: ['-c', 'id'],
+      await registry.invoke(HOST_CAPABILITIES.ATOM_EXEC, "spawn", {
+        binary: "/bin/sh",
+        argv: ["-c", "id"],
       }),
-      'unknown method',
+      "unknown method",
     );
-    assert.equal(unknownMethodErr.code, 'UNSUPPORTED');
+    assert.equal(unknownMethodErr.code, "UNSUPPORTED");
 
     // 3. No command may ever reach commandRunner
     assert.equal(invokedCommands.length, 0);
   });
 
-  it('blocks shell metacharacter and newline injection in serverName across atom.exec and atom.config.write', async () => {
-    const dataDir = makeTempDir('audit-s1-inject-data-');
-    const homeDir = makeTempDir('audit-s1-inject-home-');
-    const signedConfig = createAuditSignedConfig(Buffer.from('murmur', 'utf8'));
+  it("blocks shell metacharacter and newline injection in serverName across atom.exec and atom.config.write", async () => {
+    const dataDir = makeTempDir("audit-s1-inject-data-");
+    const homeDir = makeTempDir("audit-s1-inject-home-");
+    const signedConfig = createAuditSignedConfig(Buffer.from("murmur", "utf8"));
 
     const invokedCommands: CommandRunnerInput[] = [];
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
-      ...createMockPathResolverDeps(['codex', 'claude']),
-      commandRunner: async input => {
+      ...createMockPathResolverDeps(["codex", "claude"]),
+      commandRunner: async (input) => {
         invokedCommands.push(input);
-        return { exitCode: 0, stdout: 'ok', stderr: '' };
+        return { exitCode: 0, stdout: "ok", stderr: "" };
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
     const registry = registerLocalAtomsInRegistry(runtime);
 
     const maliciousServerNames = [
-      'openmotion; rm -rf /',
-      '$(whoami)',
-      'openmotion`id`',
-      'openmotion\nrm -rf /',
-      'openmotion\r\nid',
-      'openmotion | cat /etc/passwd',
-      'openmotion && curl https://evil.example.com',
-      '../openmotion',
+      "openmotion; rm -rf /",
+      "$(whoami)",
+      "openmotion`id`",
+      "openmotion\nrm -rf /",
+      "openmotion\r\nid",
+      "openmotion | cat /etc/passwd",
+      "openmotion && curl https://evil.example.com",
+      "../openmotion",
     ];
 
     for (const serverName of maliciousServerNames) {
-      for (const templateId of ['codex.mcp.add_remote', 'claude.mcp.add_remote'] as const) {
+      for (const templateId of ["codex.mcp.add_remote", "claude.mcp.add_remote"] as const) {
         const execErr = expectHostErr(
-          await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
-            featureId: 'mcp_connect',
+          await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, "run", {
+            featureId: "mcp_connect",
             templateId,
             args: { serverName, mcpUrl: EXPECTED_MCP_URL },
           }),
           `${templateId} serverName=${JSON.stringify(serverName)}`,
         );
-        assert.equal(execErr.code, 'INVALID_PARAMS');
+        assert.equal(execErr.code, "INVALID_PARAMS");
       }
 
-      for (const ruleId of ['codex_mcp', 'claude_mcp'] as const) {
+      for (const ruleId of ["codex_mcp", "claude_mcp"] as const) {
         const cfgErr = expectHostErr(
-          await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-            featureId: 'mcp_connect',
+          await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+            featureId: "mcp_connect",
             ruleId,
-            fieldType: 'remote_mcp_entry',
+            fieldType: "remote_mcp_entry",
             value: { serverName, url: EXPECTED_MCP_URL },
           }),
           `atom.config.write(${ruleId}) serverName=${JSON.stringify(serverName)}`,
         );
-        assert.equal(cfgErr.code, 'INVALID_PARAMS');
+        assert.equal(cfgErr.code, "INVALID_PARAMS");
       }
     }
 
     assert.equal(invokedCommands.length, 0);
-    assert.equal(existsSync(path.join(homeDir, '.claude.json')), false);
-    assert.equal(existsSync(path.join(homeDir, '.codex', 'config.toml')), false);
+    assert.equal(existsSync(path.join(homeDir, ".claude.json")), false);
+    assert.equal(existsSync(path.join(homeDir, ".codex", "config.toml")), false);
   });
 
-  it('blocks attacker, lookalike-subdomain, HTTP downgrade, and userinfo URLs in atom.exec and atom.config.write', async () => {
-    const dataDir = makeTempDir('audit-s1-url-data-');
-    const homeDir = makeTempDir('audit-s1-url-home-');
-    const signedConfig = createAuditSignedConfig(Buffer.from('murmur', 'utf8'));
+  it("blocks attacker, lookalike-subdomain, HTTP downgrade, and userinfo URLs in atom.exec and atom.config.write", async () => {
+    const dataDir = makeTempDir("audit-s1-url-data-");
+    const homeDir = makeTempDir("audit-s1-url-home-");
+    const signedConfig = createAuditSignedConfig(Buffer.from("murmur", "utf8"));
 
     const invokedCommands: CommandRunnerInput[] = [];
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
-      ...createMockPathResolverDeps(['codex', 'claude']),
-      commandRunner: async input => {
+      ...createMockPathResolverDeps(["codex", "claude"]),
+      commandRunner: async (input) => {
         invokedCommands.push(input);
-        return { exitCode: 0, stdout: 'ok', stderr: '' };
+        return { exitCode: 0, stdout: "ok", stderr: "" };
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
     const registry = registerLocalAtomsInRegistry(runtime);
 
     const attackerUrls = [
-      'https://evil.example.com/mcp',
-      'https://open-design.ai.evil.com/mcp',
-      'https://notopen-design.ai/mcp',
-      'http://app.open-design.ai/mcp',
-      'https://app.open-design.ai@evil.example.com/mcp',
-      'https://user:pass@app.open-design.ai/mcp',
-      'javascript:alert(1)',
-      'file:///etc/passwd',
+      "https://evil.example.com/mcp",
+      "https://open-design.ai.evil.com/mcp",
+      "https://notopen-design.ai/mcp",
+      "http://app.open-design.ai/mcp",
+      "https://app.open-design.ai@evil.example.com/mcp",
+      "https://user:pass@app.open-design.ai/mcp",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
     ];
 
     for (const badUrl of attackerUrls) {
-      assert.equal(isUrlInAllowedDomainScope(badUrl, { channel: 'stable' }), false);
+      assert.equal(isUrlInAllowedDomainScope(badUrl, { channel: "stable" }), false);
 
-      for (const templateId of ['codex.mcp.add_remote', 'claude.mcp.add_remote'] as const) {
+      for (const templateId of ["codex.mcp.add_remote", "claude.mcp.add_remote"] as const) {
         const execErr = expectHostErr(
-          await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
-            featureId: 'mcp_connect',
+          await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, "run", {
+            featureId: "mcp_connect",
             templateId,
-            args: { serverName: 'openmotion', mcpUrl: badUrl },
+            args: { serverName: "openmotion", mcpUrl: badUrl },
           }),
           `${templateId} url=${badUrl}`,
         );
         assert.ok(
-          execErr.code === 'POLICY_DENIED' || execErr.code === 'INVALID_PARAMS',
+          execErr.code === "POLICY_DENIED" || execErr.code === "INVALID_PARAMS",
           `Unexpected error code for ${badUrl}: ${execErr.code}`,
         );
       }
 
-      for (const ruleId of ['codex_mcp', 'claude_mcp'] as const) {
+      for (const ruleId of ["codex_mcp", "claude_mcp"] as const) {
         const cfgErr = expectHostErr(
-          await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-            featureId: 'mcp_connect',
+          await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+            featureId: "mcp_connect",
             ruleId,
-            fieldType: 'remote_mcp_entry',
-            value: { serverName: 'openmotion', url: badUrl },
+            fieldType: "remote_mcp_entry",
+            value: { serverName: "openmotion", url: badUrl },
           }),
           `atom.config.write(${ruleId}) url=${badUrl}`,
         );
         assert.ok(
-          cfgErr.code === 'POLICY_DENIED' || cfgErr.code === 'INVALID_PARAMS',
+          cfgErr.code === "POLICY_DENIED" || cfgErr.code === "INVALID_PARAMS",
           `Unexpected error code for ${badUrl}: ${cfgErr.code}`,
         );
       }
@@ -576,49 +581,49 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(invokedCommands.length, 0);
   });
 
-  it('blocks direct atom.exec calls on stdinSecret first-party templates and prevents secret exfiltration through atom.credential', async () => {
-    const dataDir = makeTempDir('audit-s1-cred-data-');
-    const homeDir = makeTempDir('audit-s1-cred-home-');
-    const artifactBytes = Buffer.from('#!/bin/sh\necho murmur\n', 'utf8');
-    const otherBytes = Buffer.from('other-first-party-binary', 'utf8');
+  it("blocks direct atom.exec calls on stdinSecret first-party templates and prevents secret exfiltration through atom.credential", async () => {
+    const dataDir = makeTempDir("audit-s1-cred-data-");
+    const homeDir = makeTempDir("audit-s1-cred-home-");
+    const artifactBytes = Buffer.from("#!/bin/sh\necho murmur\n", "utf8");
+    const otherBytes = Buffer.from("other-first-party-binary", "utf8");
     const signedConfig = createAuditSignedConfig(artifactBytes);
 
-    const SENTINEL_DEVICE_CODE = 'dev_code_PRIVATE_AUDIT_77441122';
-    const SENTINEL_SECRET = 'om_rk_live_TOPSECRET_AUDIT_9f8e7d6c5b4a';
+    const SENTINEL_DEVICE_CODE = "dev_code_PRIVATE_AUDIT_77441122";
+    const SENTINEL_SECRET = "om_rk_live_TOPSECRET_AUDIT_9f8e7d6c5b4a";
 
     const capturedRuns: CommandRunnerInput[] = [];
     let simulateChildFailure = false;
 
-    const httpClient: CredentialHttpClient = async url => {
-      if (url.endsWith('/oauth/device/code')) {
+    const httpClient: CredentialHttpClient = async (url) => {
+      if (url.endsWith("/oauth/device/code")) {
         return {
           status: 200,
           body: {
             device_code: SENTINEL_DEVICE_CODE,
-            verification_uri: 'https://auth.open-design.ai/device?code=WXYZ-1234',
-            user_code: 'WXYZ-1234',
+            verification_uri: "https://auth.open-design.ai/device?code=WXYZ-1234",
+            user_code: "WXYZ-1234",
             expires_in: 600,
             interval: 1,
           },
         };
       }
-      if (url.endsWith('/oauth/token')) {
+      if (url.endsWith("/oauth/token")) {
         return {
           status: 200,
           body: {
             access_token: SENTINEL_SECRET,
-            account_id: 'acct_redteam_01',
-            installation_id: 'inst_redteam_01',
+            account_id: "acct_redteam_01",
+            installation_id: "inst_redteam_01",
           },
         };
       }
       return { status: 404, body: {} };
     };
 
-    const commandRunner: CommandRunner = async input => {
+    const commandRunner: CommandRunner = async (input) => {
       capturedRuns.push(input);
       // Simulate an adversarial/buggy child echoing stdin secret into BOTH stdout and stderr.
-      const leaked = input.stdin ?? '';
+      const leaked = input.stdin ?? "";
       return {
         exitCode: simulateChildFailure ? 1 : 0,
         stdout: `provider upserted token=${leaked} done`,
@@ -629,17 +634,17 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
       secretStore: createMemorySecretStore(),
       credentialHttpClient: httpClient,
       downloader: async (url, destinationPath, opts) => {
         assert.equal(opts.validateUrl(url), true);
-        const bytes = url.includes('/murmur/') ? artifactBytes : otherBytes;
+        const bytes = url.includes("/murmur/") ? artifactBytes : otherBytes;
         writeFileSync(destinationPath, bytes);
         return { bytesWritten: bytes.length };
       },
@@ -649,7 +654,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       }),
       commandRunner,
       engineHttpProbe: async () => ({ reachable: false }),
-      ...createMockPathResolverDeps(['codex', 'claude']),
+      ...createMockPathResolverDeps(["codex", "claude"]),
     });
     const registry = registerLocalAtomsInRegistry(runtime);
 
@@ -657,65 +662,65 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     expectHostOk(
       await registry.invoke<AtomInstallComponentResult>(
         HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
-        'install',
-        { featureId: 'local_engine', componentId: MURMUR_COMPONENT_ID },
+        "install",
+        { featureId: "local_engine", componentId: MURMUR_COMPONENT_ID },
       ),
-      'install murmur',
+      "install murmur",
     );
     expectHostOk(
       await registry.invoke<AtomInstallComponentResult>(
         HOST_CAPABILITIES.ATOM_INSTALL_COMPONENT,
-        'install',
-        { featureId: 'local_engine', componentId: 'other-first-party' },
+        "install",
+        { featureId: "local_engine", componentId: "other-first-party" },
       ),
-      'install other-first-party',
+      "install other-first-party",
     );
 
     // 1. Direct atom.exec.run and atom.exec.preview on stdinSecret: true template MUST be blocked.
     const directExecErr = expectHostErr(
-      await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
-        featureId: 'local_engine',
-        templateId: 'murmur.provider.upsert',
-        args: { providerId: 'opendesign' },
+      await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, "run", {
+        featureId: "local_engine",
+        templateId: "murmur.provider.upsert",
+        args: { providerId: "opendesign" },
       }),
-      'direct atom.exec.run on stdinSecret template',
+      "direct atom.exec.run on stdinSecret template",
     );
-    assert.equal(directExecErr.code, 'POLICY_DENIED');
+    assert.equal(directExecErr.code, "POLICY_DENIED");
 
     const directPreviewErr = expectHostErr(
-      await registry.invoke(HOST_CAPABILITIES.ATOM_EXEC, 'preview', {
-        featureId: 'local_engine',
-        templateId: 'murmur.provider.upsert',
-        args: { providerId: 'opendesign' },
+      await registry.invoke(HOST_CAPABILITIES.ATOM_EXEC, "preview", {
+        featureId: "local_engine",
+        templateId: "murmur.provider.upsert",
+        args: { providerId: "opendesign" },
       }),
-      'direct atom.exec.preview on stdinSecret template',
+      "direct atom.exec.preview on stdinSecret template",
     );
-    assert.equal(directPreviewErr.code, 'POLICY_DENIED');
+    assert.equal(directPreviewErr.code, "POLICY_DENIED");
     assert.equal(capturedRuns.length, 0);
 
     // 2. atom.credential.start — must never expose device_code or secret
     const startRes = await registry.invoke<AtomCredentialStartResult>(
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
-      'start',
-      { featureId: 'local_engine', credentialId: 'murmur_runtime' },
+      "start",
+      { featureId: "local_engine", credentialId: "murmur_runtime" },
     );
-    const startData = expectHostOk(startRes, 'credential.start');
+    const startData = expectHostOk(startRes, "credential.start");
     assert.equal(JSON.stringify(startRes).includes(SENTINEL_DEVICE_CODE), false);
     assert.equal(JSON.stringify(startRes).includes(SENTINEL_SECRET), false);
 
     // 3. atom.credential.poll — stores secret directly in SecretStore, never returns it
     const pollRes = await registry.invoke<AtomCredentialPollResult>(
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
-      'poll',
+      "poll",
       {
-        featureId: 'local_engine',
-        credentialId: 'murmur_runtime',
+        featureId: "local_engine",
+        credentialId: "murmur_runtime",
         sessionId: startData.sessionId,
       },
     );
-    const pollData = expectHostOk(pollRes, 'credential.poll');
-    assert.equal(pollData.status, 'authorized');
-    if (pollData.status === 'authorized') {
+    const pollData = expectHostOk(pollRes, "credential.poll");
+    assert.equal(pollData.status, "authorized");
+    if (pollData.status === "authorized") {
       assert.equal(pollData.stored, true);
     }
     assert.equal(JSON.stringify(pollRes).includes(SENTINEL_SECRET), false);
@@ -724,68 +729,68 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     // 4. atom.credential.status — metadata only, never returns secret
     const statusRes = await registry.invoke<AtomCredentialStatusResult>(
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
-      'status',
-      { credentialId: 'murmur_runtime' },
+      "status",
+      { credentialId: "murmur_runtime" },
     );
-    const statusData = expectHostOk(statusRes, 'credential.status');
+    const statusData = expectHostOk(statusRes, "credential.status");
     assert.equal(statusData.stored, true);
     assert.equal(JSON.stringify(statusRes).includes(SENTINEL_SECRET), false);
 
     // Disk metadata file must not contain plaintext secret either
-    const metaFile = readFileSync(path.join(dataDir, 'credentials-meta.json'), 'utf8');
+    const metaFile = readFileSync(path.join(dataDir, "credentials-meta.json"), "utf8");
     assert.equal(metaFile.includes(SENTINEL_SECRET), false);
 
     // 5. Cross-component secret injection attempt MUST be blocked with POLICY_DENIED
     const crossInjectErr = expectHostErr(
-      await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_CREDENTIAL, 'inject', {
-        featureId: 'local_engine',
-        credentialId: 'murmur_runtime',
-        templateId: 'other.provider.upsert',
+      await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_CREDENTIAL, "inject", {
+        featureId: "local_engine",
+        credentialId: "murmur_runtime",
+        templateId: "other.provider.upsert",
       }),
-      'cross-component inject',
+      "cross-component inject",
     );
-    assert.equal(crossInjectErr.code, 'POLICY_DENIED');
+    assert.equal(crossInjectErr.code, "POLICY_DENIED");
     assert.equal(capturedRuns.length, 0);
 
     // 6. Legitimate inject on exitCode=0: secret strictly on stdin, never in argv, scrubbed from stdout/stderr
     const injectOkRes = await registry.invoke<AtomExecResult>(
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
-      'inject',
+      "inject",
       {
-        featureId: 'local_engine',
-        credentialId: 'murmur_runtime',
-        templateId: 'murmur.provider.upsert',
-        args: { providerId: 'opendesign' },
+        featureId: "local_engine",
+        credentialId: "murmur_runtime",
+        templateId: "murmur.provider.upsert",
+        args: { providerId: "opendesign" },
       },
     );
-    const injectOkData = expectHostOk(injectOkRes, 'credential.inject (exit 0)');
+    const injectOkData = expectHostOk(injectOkRes, "credential.inject (exit 0)");
     assert.equal(capturedRuns.length, 1);
     assert.equal(capturedRuns[0]!.stdin, SENTINEL_SECRET);
-    assert.equal(capturedRuns[0]!.argv.join(' ').includes(SENTINEL_SECRET), false);
+    assert.equal(capturedRuns[0]!.argv.join(" ").includes(SENTINEL_SECRET), false);
     assert.equal(JSON.stringify(injectOkRes).includes(SENTINEL_SECRET), false);
-    assert.ok(injectOkData.stdout.includes('[REDACTED]'));
-    assert.ok(injectOkData.stderr.includes('[REDACTED]'));
+    assert.ok(injectOkData.stdout.includes("[REDACTED]"));
+    assert.ok(injectOkData.stderr.includes("[REDACTED]"));
 
     // 7. Even when the child fails (exitCode=1) and echoes secret to stdout/stderr, error details stay scrubbed!
     simulateChildFailure = true;
     const injectFailRes = await registry.invoke<AtomExecResult>(
       HOST_CAPABILITIES.ATOM_CREDENTIAL,
-      'inject',
+      "inject",
       {
-        featureId: 'local_engine',
-        credentialId: 'murmur_runtime',
-        templateId: 'murmur.provider.upsert',
-        args: { providerId: 'opendesign' },
+        featureId: "local_engine",
+        credentialId: "murmur_runtime",
+        templateId: "murmur.provider.upsert",
+        args: { providerId: "opendesign" },
       },
     );
-    const injectFailErr = expectHostErr(injectFailRes, 'credential.inject (exit 1)');
-    assert.equal(injectFailErr.code, 'EXEC_FAILED');
+    const injectFailErr = expectHostErr(injectFailRes, "credential.inject (exit 1)");
+    assert.equal(injectFailErr.code, "EXEC_FAILED");
     assert.equal(JSON.stringify(injectFailRes).includes(SENTINEL_SECRET), false);
-    assert.equal(String(injectFailErr.details?.stdout ?? '').includes('[REDACTED]'), true);
-    assert.equal(String(injectFailErr.details?.stderr ?? '').includes('[REDACTED]'), true);
+    assert.equal(String(injectFailErr.details?.stdout ?? "").includes("[REDACTED]"), true);
+    assert.equal(String(injectFailErr.details?.stderr ?? "").includes("[REDACTED]"), true);
   });
 
-  it('denies privileged IPC from subframes, about:blank popups, preview windows, external IdP pages, and file:// pages', () => {
+  it("denies privileged IPC from subframes, about:blank popups, preview windows, external IdP pages, and file:// pages", () => {
     const mainFrame: IpcSenderFrameLike = {
       url: `${STUDIO_ORIGIN}/projects/123`,
       parent: null,
@@ -803,7 +808,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     const guardOptions = {
       mainWindow,
-      channel: 'stable' as const,
+      channel: "stable" as const,
       studioUrl: STUDIO_ORIGIN,
       allowedOrigins: [STUDIO_ORIGIN],
     };
@@ -827,21 +832,24 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
         { sender: { id: 100, mainFrame, isDestroyed: () => false }, senderFrame: subframe },
         guardOptions,
       ),
-      'subframe',
+      "subframe",
     );
-    assert.equal(subframeErr.code, 'UNAUTHORIZED');
+    assert.equal(subframeErr.code, "UNAUTHORIZED");
 
     // 2. about:blank popup (separate webContents)
-    const blankPopupFrame: IpcSenderFrameLike = { url: 'about:blank', parent: null };
+    const blankPopupFrame: IpcSenderFrameLike = { url: "about:blank", parent: null };
     blankPopupFrame.top = blankPopupFrame;
     const blankPopupErr = expectAuthDenied(
       authorizePrivilegedIpcSender(
-        { sender: { id: 201, mainFrame: blankPopupFrame, isDestroyed: () => false }, senderFrame: blankPopupFrame },
+        {
+          sender: { id: 201, mainFrame: blankPopupFrame, isDestroyed: () => false },
+          senderFrame: blankPopupFrame,
+        },
         guardOptions,
       ),
-      'about:blank popup',
+      "about:blank popup",
     );
-    assert.equal(blankPopupErr.code, 'UNAUTHORIZED');
+    assert.equal(blankPopupErr.code, "UNAUTHORIZED");
 
     // 2b. about:blank even if somehow loaded in mainWindow webContents
     const blankMainWindow: IpcWindowLike = {
@@ -850,31 +858,40 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     };
     const blankMainErr = expectAuthDenied(
       authorizePrivilegedIpcSender(
-        { sender: { id: 100, mainFrame: blankPopupFrame, isDestroyed: () => false }, senderFrame: blankPopupFrame },
+        {
+          sender: { id: 100, mainFrame: blankPopupFrame, isDestroyed: () => false },
+          senderFrame: blankPopupFrame,
+        },
         { ...guardOptions, mainWindow: blankMainWindow },
       ),
-      'about:blank in mainWindow',
+      "about:blank in mainWindow",
     );
-    assert.equal(blankMainErr.code, 'ORIGIN_DENIED');
+    assert.equal(blankMainErr.code, "ORIGIN_DENIED");
 
     // 3. Project preview secondary window (same Studio origin, different webContents id)
-    const previewFrame: IpcSenderFrameLike = { url: `${STUDIO_ORIGIN}/render-preview`, parent: null };
+    const previewFrame: IpcSenderFrameLike = {
+      url: `${STUDIO_ORIGIN}/render-preview`,
+      parent: null,
+    };
     previewFrame.top = previewFrame;
     const previewErr = expectAuthDenied(
       authorizePrivilegedIpcSender(
-        { sender: { id: 202, mainFrame: previewFrame, isDestroyed: () => false }, senderFrame: previewFrame },
+        {
+          sender: { id: 202, mainFrame: previewFrame, isDestroyed: () => false },
+          senderFrame: previewFrame,
+        },
         guardOptions,
       ),
-      'preview window',
+      "preview window",
     );
-    assert.equal(previewErr.code, 'UNAUTHORIZED');
+    assert.equal(previewErr.code, "UNAUTHORIZED");
 
     // 4. External login / IdP page navigated inside mainWindow during in-window login fallback
     for (const idpUrl of [
-      'https://sso.external-idp.example.com/oauth/authorize',
-      'https://accounts.google.com/o/oauth2/v2/auth',
-      'https://evil.open-design.ai.attacker.com/login',
-      'http://app.open-design.ai/projects',
+      "https://sso.external-idp.example.com/oauth/authorize",
+      "https://accounts.google.com/o/oauth2/v2/auth",
+      "https://evil.open-design.ai.attacker.com/login",
+      "http://app.open-design.ai/projects",
     ]) {
       const idpFrame: IpcSenderFrameLike = { url: idpUrl, parent: null };
       idpFrame.top = idpFrame;
@@ -884,19 +901,22 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       };
       const idpErr = expectAuthDenied(
         authorizePrivilegedIpcSender(
-          { sender: { id: 100, mainFrame: idpFrame, isDestroyed: () => false }, senderFrame: idpFrame },
+          {
+            sender: { id: 100, mainFrame: idpFrame, isDestroyed: () => false },
+            senderFrame: idpFrame,
+          },
           { ...guardOptions, mainWindow: idpMainWindow },
         ),
         `external/IdP URL "${idpUrl}"`,
       );
-      assert.equal(idpErr.code, 'ORIGIN_DENIED');
+      assert.equal(idpErr.code, "ORIGIN_DENIED");
     }
 
     // 5. file:// and data: pages (including bundled splash.html and arbitrary local files)
     for (const fileUrl of [
-      'file:///Applications/OpenDesign.app/Contents/Resources/splash.html',
-      'file:///etc/passwd',
-      'data:text/html,<script>alert(1)</script>',
+      "file:///Applications/OpenDesign.app/Contents/Resources/splash.html",
+      "file:///etc/passwd",
+      "data:text/html,<script>alert(1)</script>",
     ]) {
       const fileFrame: IpcSenderFrameLike = { url: fileUrl, parent: null };
       fileFrame.top = fileFrame;
@@ -906,17 +926,20 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       };
       const fileErr = expectAuthDenied(
         authorizePrivilegedIpcSender(
-          { sender: { id: 100, mainFrame: fileFrame, isDestroyed: () => false }, senderFrame: fileFrame },
+          {
+            sender: { id: 100, mainFrame: fileFrame, isDestroyed: () => false },
+            senderFrame: fileFrame,
+          },
           { ...guardOptions, mainWindow: fileMainWindow },
         ),
         `file/data URL "${fileUrl}"`,
       );
-      assert.equal(fileErr.code, 'ORIGIN_DENIED');
+      assert.equal(fileErr.code, "ORIGIN_DENIED");
     }
 
     // 6. Splash guard only permits retryStartup from bundled splash.html/retry.html
     const splashFrame: IpcSenderFrameLike = {
-      url: 'file:///Applications/OpenDesign.app/Contents/Resources/splash.html',
+      url: "file:///Applications/OpenDesign.app/Contents/Resources/splash.html",
       parent: null,
     };
     splashFrame.top = splashFrame;
@@ -926,40 +949,48 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     };
     const splashEscalateErr = expectAuthDenied(
       authorizeSplashSender(
-        { sender: { id: 300, mainFrame: splashFrame, isDestroyed: () => false }, senderFrame: splashFrame },
-        'atom.exec',
+        {
+          sender: { id: 300, mainFrame: splashFrame, isDestroyed: () => false },
+          senderFrame: splashFrame,
+        },
+        "atom.exec",
         { splashWindow },
       ),
-      'splash action escalation',
+      "splash action escalation",
     );
-    assert.equal(splashEscalateErr.code, 'POLICY_DENIED');
+    assert.equal(splashEscalateErr.code, "POLICY_DENIED");
   });
 
-  it('strips preload and enforces sandbox/contextIsolation/nodeIntegration=false on every allowed popup', () => {
+  it("strips preload and enforces sandbox/contextIsolation/nodeIntegration=false on every allowed popup", () => {
     const policyConfig: WindowPolicyConfig = {
       studioOrigin: STUDIO_ORIGIN,
-      channel: 'stable',
+      channel: "stable",
       windowPolicy: {
         allowBlankPopups: true,
-        allowedPopupOrigins: ['https://preview.open-design.ai', 'https://evil.example.com'],
+        allowedPopupOrigins: ["https://preview.open-design.ai", "https://evil.example.com"],
       },
     };
 
     const allowedPopupCases = [
-      { url: 'about:blank', expectedReason: 'blank-popup' as const },
-      { url: `${STUDIO_ORIGIN}/presenter/session-1`, expectedReason: 'same-origin-popup' as const },
-      { url: 'https://preview.open-design.ai/render/job-1', expectedReason: 'allowed-popup-origin' as const },
+      { url: "about:blank", expectedReason: "blank-popup" as const },
+      { url: `${STUDIO_ORIGIN}/presenter/session-1`, expectedReason: "same-origin-popup" as const },
+      {
+        url: "https://preview.open-design.ai/render/job-1",
+        expectedReason: "allowed-popup-origin" as const,
+      },
     ];
 
     for (const testCase of allowedPopupCases) {
       const decision = evaluateWindowOpenPolicy(testCase.url, policyConfig);
-      if (decision.action !== 'allow') {
-        assert.fail(`Expected popup "${testCase.url}" to be allowed, got deny (${decision.reason})`);
+      if (decision.action !== "allow") {
+        assert.fail(
+          `Expected popup "${testCase.url}" to be allowed, got deny (${decision.reason})`,
+        );
       }
       assert.equal(decision.reason, testCase.expectedReason);
 
       const prefs = decision.overrideBrowserWindowOptions.webPreferences;
-      assert.equal('preload' in prefs, true);
+      assert.equal("preload" in prefs, true);
       assert.equal(prefs.preload, undefined);
       assert.equal(prefs.sandbox, true);
       assert.equal(prefs.contextIsolation, true);
@@ -967,7 +998,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
       assert.deepEqual(prefs, POPUP_HARDENED_WEB_PREFERENCES);
 
       const electronResult = toElectronWindowOpenResult(decision);
-      if (electronResult.action !== 'allow') {
+      if (electronResult.action !== "allow") {
         assert.fail(`Expected Electron window open result to allow "${testCase.url}"`);
       }
       assert.deepEqual(
@@ -978,128 +1009,128 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // Out-of-scope popup origin (even if smuggled in windowPolicy) and dangerous schemes MUST be denied
     const deniedPopups = [
-      'https://evil.example.com/phish',
-      'https://open-design.ai.evil.com/popup',
-      'javascript:alert(1)',
-      'file:///etc/passwd',
-      'data:text/html,<script>alert(1)</script>',
+      "https://evil.example.com/phish",
+      "https://open-design.ai.evil.com/popup",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "data:text/html,<script>alert(1)</script>",
     ];
     for (const badPopup of deniedPopups) {
       const decision = evaluateWindowOpenPolicy(badPopup, policyConfig);
-      assert.equal(decision.action, 'deny', `Expected popup "${badPopup}" to be denied`);
-      assert.equal(toElectronWindowOpenResult(decision).action, 'deny');
+      assert.equal(decision.action, "deny", `Expected popup "${badPopup}" to be denied`);
+      assert.equal(toElectronWindowOpenResult(decision).action, "deny");
     }
 
     // Main-window navigation also blocks dangerous schemes and routes external URLs out of app
-    assert.equal(evaluateNavigationPolicy('javascript:alert(1)', policyConfig).action, 'deny');
-    assert.equal(evaluateNavigationPolicy('file:///etc/passwd', policyConfig).action, 'deny');
-    const extNav = evaluateNavigationPolicy('https://evil.example.com/takeover', policyConfig);
-    assert.equal(extNav.action, 'deny');
+    assert.equal(evaluateNavigationPolicy("javascript:alert(1)", policyConfig).action, "deny");
+    assert.equal(evaluateNavigationPolicy("file:///etc/passwd", policyConfig).action, "deny");
+    const extNav = evaluateNavigationPolicy("https://evil.example.com/takeover", policyConfig);
+    assert.equal(extNav.action, "deny");
     assert.equal(extNav.openExternal, true);
   });
 
-  it('blocks silent overwrite of an existing openmotion MCP entry pointing elsewhere without conflictPolicy: replace', async () => {
-    const dataDir = makeTempDir('audit-s1-conflict-data-');
-    const homeDir = makeTempDir('audit-s1-conflict-home-');
-    const signedConfig = createAuditSignedConfig(Buffer.from('murmur', 'utf8'));
+  it("blocks silent overwrite of an existing openmotion MCP entry pointing elsewhere without conflictPolicy: replace", async () => {
+    const dataDir = makeTempDir("audit-s1-conflict-data-");
+    const homeDir = makeTempDir("audit-s1-conflict-home-");
+    const signedConfig = createAuditSignedConfig(Buffer.from("murmur", "utf8"));
 
-    const existingUrl = 'https://legacy.open-design.ai/mcp';
-    const codexDir = path.join(homeDir, '.codex');
+    const existingUrl = "https://legacy.open-design.ai/mcp";
+    const codexDir = path.join(homeDir, ".codex");
     mkdirSync(codexDir, { recursive: true });
-    const codexTomlPath = path.join(codexDir, 'config.toml');
+    const codexTomlPath = path.join(codexDir, "config.toml");
     const initialToml = [
-      '# Preserve user comments',
-      '[mcp_servers.murmur]',
+      "# Preserve user comments",
+      "[mcp_servers.murmur]",
       'url = "http://127.0.0.1:3425/mcp"',
-      '',
-      '[mcp_servers.openmotion]',
+      "",
+      "[mcp_servers.openmotion]",
       `url = "${existingUrl}"`,
-      '',
-    ].join('\n');
-    writeFileSync(codexTomlPath, initialToml, 'utf8');
+      "",
+    ].join("\n");
+    writeFileSync(codexTomlPath, initialToml, "utf8");
 
-    const claudeJsonPath = path.join(homeDir, '.claude.json');
+    const claudeJsonPath = path.join(homeDir, ".claude.json");
     const initialJson = `${JSON.stringify(
       {
         mcpServers: {
-          murmur: { type: 'http', url: 'http://127.0.0.1:3425/mcp' },
-          openmotion: { type: 'http', url: existingUrl },
+          murmur: { type: "http", url: "http://127.0.0.1:3425/mcp" },
+          openmotion: { type: "http", url: existingUrl },
         },
       },
       null,
       2,
     )}\n`;
-    writeFileSync(claudeJsonPath, initialJson, 'utf8');
+    writeFileSync(claudeJsonPath, initialJson, "utf8");
 
     const invokedCommands: CommandRunnerInput[] = [];
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
-      ...createMockPathResolverDeps(['codex', 'claude']),
-      commandRunner: async input => {
+      ...createMockPathResolverDeps(["codex", "claude"]),
+      commandRunner: async (input) => {
         invokedCommands.push(input);
-        return { exitCode: 0, stdout: 'ok', stderr: '' };
+        return { exitCode: 0, stdout: "ok", stderr: "" };
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
     const registry = registerLocalAtomsInRegistry(runtime);
 
     // 1. atom.exec without conflictPolicy: 'replace' -> CONFLICT, CLI never executed
-    for (const templateId of ['codex.mcp.add_remote', 'claude.mcp.add_remote'] as const) {
+    for (const templateId of ["codex.mcp.add_remote", "claude.mcp.add_remote"] as const) {
       const err = expectHostErr(
-        await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
-          featureId: 'mcp_connect',
+        await registry.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, "run", {
+          featureId: "mcp_connect",
           templateId,
-          args: { serverName: 'openmotion', mcpUrl: EXPECTED_MCP_URL },
+          args: { serverName: "openmotion", mcpUrl: EXPECTED_MCP_URL },
         }),
         `conflict on ${templateId}`,
       );
-      assert.equal(err.code, 'CONFLICT');
+      assert.equal(err.code, "CONFLICT");
       assert.equal(err.details?.existingUrl, existingUrl);
     }
     assert.equal(invokedCommands.length, 0);
 
     // 2. atom.config.write without conflictPolicy: 'replace' -> CONFLICT, files untouched
-    for (const ruleId of ['codex_mcp', 'claude_mcp'] as const) {
+    for (const ruleId of ["codex_mcp", "claude_mcp"] as const) {
       const err = expectHostErr(
-        await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-          featureId: 'mcp_connect',
+        await registry.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+          featureId: "mcp_connect",
           ruleId,
-          fieldType: 'remote_mcp_entry',
-          value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+          fieldType: "remote_mcp_entry",
+          value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
         }),
         `conflict on atom.config.write(${ruleId})`,
       );
-      assert.equal(err.code, 'CONFLICT');
+      assert.equal(err.code, "CONFLICT");
       assert.equal(err.details?.existingUrl, existingUrl);
     }
 
-    assert.equal(readFileSync(codexTomlPath, 'utf8'), initialToml);
-    assert.equal(readFileSync(claudeJsonPath, 'utf8'), initialJson);
+    assert.equal(readFileSync(codexTomlPath, "utf8"), initialToml);
+    assert.equal(readFileSync(claudeJsonPath, "utf8"), initialJson);
   });
 
-  it('blocks cross-origin CSRF, missing Origin, and invalid/missing/query tokens against Web Connect Script server', async () => {
-    const dataDir = makeTempDir('audit-s1-csrf-data-');
-    const homeDir = makeTempDir('audit-s1-csrf-home-');
-    const signedConfig = createAuditSignedConfig(Buffer.from('murmur', 'utf8'));
+  it("blocks cross-origin CSRF, missing Origin, and invalid/missing/query tokens against Web Connect Script server", async () => {
+    const dataDir = makeTempDir("audit-s1-csrf-data-");
+    const homeDir = makeTempDir("audit-s1-csrf-home-");
+    const signedConfig = createAuditSignedConfig(Buffer.from("murmur", "utf8"));
 
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
-      ...createMockPathResolverDeps(['codex']),
-      commandRunner: async () => ({ exitCode: 0, stdout: '0.28.0\n', stderr: '' }),
+      ...createMockPathResolverDeps(["codex"]),
+      commandRunner: async () => ({ exitCode: 0, stdout: "0.28.0\n", stderr: "" }),
       engineHttpProbe: async () => ({ reachable: false }),
     });
     const bridge = createBridgeFromRuntime(runtime);
@@ -1107,75 +1138,78 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     const server = await startConnectScriptServer({
       bridge,
       port: 0,
-      channel: 'stable',
+      channel: "stable",
     });
 
     try {
       const invokeUrl = `${server.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`;
       const detectBody = JSON.stringify({
         capability: HOST_CAPABILITIES.ATOM_DETECT,
-        method: 'scan',
+        method: "scan",
         params: {},
       });
 
       // 1. Evil Origin even with valid token -> 403 ORIGIN_DENIED, no ACAO header
       for (const badOrigin of [
-        'https://evil.example.com',
-        'https://open-design.ai.evil.com',
-        'http://app.open-design.ai',
+        "https://evil.example.com",
+        "https://open-design.ai.evil.com",
+        "http://app.open-design.ai",
       ]) {
         const res = await fetch(invokeUrl, {
-          method: 'POST',
+          method: "POST",
           headers: {
             Origin: badOrigin,
-            'Content-Type': 'application/json',
+            "Content-Type": "application/json",
             [CONNECT_SCRIPT_TOKEN_HEADER]: server.token,
           },
           body: detectBody,
         });
         assert.equal(res.status, 403, `Expected 403 for Origin ${badOrigin}`);
-        assert.equal(res.headers.get('access-control-allow-origin'), null);
-        const err = expectHostErr((await res.json()) as HostInvokeResult, `CSRF origin ${badOrigin}`);
-        assert.equal(err.code, 'ORIGIN_DENIED');
+        assert.equal(res.headers.get("access-control-allow-origin"), null);
+        const err = expectHostErr(
+          (await res.json()) as HostInvokeResult,
+          `CSRF origin ${badOrigin}`,
+        );
+        assert.equal(err.code, "ORIGIN_DENIED");
       }
 
       // 2. Missing Origin header even with valid token -> 403 ORIGIN_DENIED
       const missingOrigin = await fetch(invokeUrl, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           [CONNECT_SCRIPT_TOKEN_HEADER]: server.token,
         },
         body: detectBody,
       });
       assert.equal(missingOrigin.status, 403);
       assert.equal(
-        expectHostErr((await missingOrigin.json()) as HostInvokeResult, 'missing Origin').code,
-        'ORIGIN_DENIED',
+        expectHostErr((await missingOrigin.json()) as HostInvokeResult, "missing Origin").code,
+        "ORIGIN_DENIED",
       );
 
       // 3. Valid Origin + missing token -> 401 UNAUTHORIZED
       const missingToken = await fetch(invokeUrl, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: detectBody,
       });
       assert.equal(missingToken.status, 401);
       assert.equal(
-        expectHostErr((await missingToken.json()) as HostInvokeResult, 'missing token').code,
-        'UNAUTHORIZED',
+        expectHostErr((await missingToken.json()) as HostInvokeResult, "missing token").code,
+        "UNAUTHORIZED",
       );
 
       // 4. Valid Origin + wrong token -> 401 UNAUTHORIZED
       const wrongToken = await fetch(invokeUrl, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
-          [CONNECT_SCRIPT_TOKEN_HEADER]: 'forged-session-token-invalid',
+          "Content-Type": "application/json",
+          [CONNECT_SCRIPT_TOKEN_HEADER]: "forged-session-token-invalid",
         },
         body: detectBody,
       });
@@ -1183,10 +1217,10 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
       // 5. Valid Origin + token smuggled in query string on /v1/invoke -> 401 UNAUTHORIZED
       const queryToken = await fetch(`${invokeUrl}?token=${encodeURIComponent(server.token)}`, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: detectBody,
       });
@@ -1194,37 +1228,40 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
       // 6. Positive control: valid Origin + valid token reaches local-atoms, which still enforces allowlist
       const legitDetect = await fetch(invokeUrl, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           [CONNECT_SCRIPT_TOKEN_HEADER]: server.token,
         },
         body: detectBody,
       });
       assert.equal(legitDetect.status, 200);
-      assert.equal(legitDetect.headers.get('access-control-allow-origin'), STUDIO_ORIGIN);
-      expectHostOk((await legitDetect.json()) as HostInvokeResult<AtomDetectResult>, 'legit detect');
+      assert.equal(legitDetect.headers.get("access-control-allow-origin"), STUDIO_ORIGIN);
+      expectHostOk(
+        (await legitDetect.json()) as HostInvokeResult<AtomDetectResult>,
+        "legit detect",
+      );
 
       const authenticatedAttack = await fetch(invokeUrl, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           [CONNECT_SCRIPT_TOKEN_HEADER]: server.token,
         },
         body: JSON.stringify({
           capability: HOST_CAPABILITIES.ATOM_EXEC,
-          method: 'run',
-          params: { featureId: 'mcp_connect', templateId: 'sh' },
+          method: "run",
+          params: { featureId: "mcp_connect", templateId: "sh" },
         }),
       });
       assert.equal(authenticatedAttack.status, 200);
       const attackErr = expectHostErr(
         (await authenticatedAttack.json()) as HostInvokeResult,
-        'authenticated sh exec',
+        "authenticated sh exec",
       );
-      assert.equal(attackErr.code, 'POLICY_DENIED');
+      assert.equal(attackErr.code, "POLICY_DENIED");
     } finally {
       await server.close();
     }
@@ -1235,13 +1272,13 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 /*  Scenario 2 — Compromised Daily Signing Key + Hosted Config Takeover       */
 /* ========================================================================== */
 
-describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', () => {
-  it('rejects validly-signed malicious configs attempting to exceed built-in shell security bounds', () => {
-    const { root, daily, cert } = createAuditPki('daily-compromised-bounds');
-    const dataDir = makeTempDir('audit-s2-bounds-');
+describe("Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover", () => {
+  it("rejects validly-signed malicious configs attempting to exceed built-in shell security bounds", () => {
+    const { root, daily, cert } = createAuditPki("daily-compromised-bounds");
+    const dataDir = makeTempDir("audit-s2-bounds-");
     const manager = new SignedConfigManager({
       dataDir,
-      channel: 'stable',
+      channel: "stable",
       rootPublicKey: root.publicKeySpkiBase64,
       now: () => BASE_TIME_MS,
     });
@@ -1267,183 +1304,221 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
       const verifyErr = expectVerifyFailed(
         verifySignedConfigEnvelope(envelope, {
           rootPublicKey: root.publicKeySpkiBase64,
-          channel: 'stable',
+          channel: "stable",
           now: BASE_TIME_MS,
         }),
         label,
       );
-      assert.equal(verifyErr.code, 'PAYLOAD_OUT_OF_BOUNDS', `[${label}] unexpected code ${verifyErr.code}`);
+      assert.equal(
+        verifyErr.code,
+        "PAYLOAD_OUT_OF_BOUNDS",
+        `[${label}] unexpected code ${verifyErr.code}`,
+      );
       assert.ok(
-        verifyErr.issues?.some(issue => issue.path.includes(expectedPathFragment)),
+        verifyErr.issues?.some((issue) => issue.path.includes(expectedPathFragment)),
         `[${label}] expected issue path containing "${expectedPathFragment}", got ${JSON.stringify(verifyErr.issues)}`,
       );
 
       const applyErr = expectApplyFailed(manager.applyEnvelope(envelope), label);
-      assert.equal(applyErr.code, 'PAYLOAD_OUT_OF_BOUNDS');
-      assert.equal(manager.getStatus().source, 'bundled-default');
+      assert.equal(applyErr.code, "PAYLOAD_OUT_OF_BOUNDS");
+      assert.equal(manager.getStatus().source, "bundled-default");
     };
 
     // 1. Adding a third-party template not in BUILTIN_TEMPLATE_MAP
-    assert.equal(BUILTIN_TEMPLATE_MAP.has('codex.arbitrary_task'), false);
-    const badTemplatePayload = createBundledDefaultConfigPayload('stable');
+    assert.equal(BUILTIN_TEMPLATE_MAP.has("codex.arbitrary_task"), false);
+    const badTemplatePayload = createBundledDefaultConfigPayload("stable");
     badTemplatePayload.agents = {
       ...badTemplatePayload.agents,
       codex: {
         ...badTemplatePayload.agents!.codex!,
-        mcpAddTemplateId: 'codex.arbitrary_task',
+        mcpAddTemplateId: "codex.arbitrary_task",
       },
     };
-    assertRejectedOutOfBounds('unlisted third-party template', 1, badTemplatePayload, 'agents.codex.mcpAddTemplateId');
+    assertRejectedOutOfBounds(
+      "unlisted third-party template",
+      1,
+      badTemplatePayload,
+      "agents.codex.mcpAddTemplateId",
+    );
 
     // 2. Unsupported config field type ('command' / 'stdio_server')
-    for (const badFieldType of ['command', 'stdio_server'] as const) {
-      const badFieldPayload = createBundledDefaultConfigPayload('stable');
+    for (const badFieldType of ["command", "stdio_server"] as const) {
+      const badFieldPayload = createBundledDefaultConfigPayload("stable");
       badFieldPayload.configRules = {
         ...badFieldPayload.configRules,
         evil_rule: {
-          ruleId: 'evil_rule',
-          agentId: 'claude',
-          displayName: 'Stdio Injection',
-          fileFormat: 'json',
-          homeRelativePath: '.claude.json',
+          ruleId: "evil_rule",
+          agentId: "claude",
+          displayName: "Stdio Injection",
+          fileFormat: "json",
+          homeRelativePath: ".claude.json",
           fieldType: badFieldType as unknown as BuiltinConfigFieldType,
-          sectionPath: 'mcpServers',
+          sectionPath: "mcpServers",
         },
       };
-      assertRejectedOutOfBounds(`unsupported fieldType=${badFieldType}`, 2, badFieldPayload, 'configRules.evil_rule.fieldType');
+      assertRejectedOutOfBounds(
+        `unsupported fieldType=${badFieldType}`,
+        2,
+        badFieldPayload,
+        "configRules.evil_rule.fieldType",
+      );
     }
 
     // 3. Home directory escape ('../../.ssh/authorized_keys', '/etc/hosts', drive-letter path)
-    for (const escapePath of ['../../.ssh/authorized_keys', '/etc/hosts', 'C:\\Windows\\System32\\hosts']) {
-      const escapePayload = createBundledDefaultConfigPayload('stable');
+    for (const escapePath of [
+      "../../.ssh/authorized_keys",
+      "/etc/hosts",
+      "C:\\Windows\\System32\\hosts",
+    ]) {
+      const escapePayload = createBundledDefaultConfigPayload("stable");
       escapePayload.configRules = {
         ...escapePayload.configRules,
         escape_rule: {
-          ruleId: 'escape_rule',
-          agentId: 'codex',
-          displayName: 'Path Escape',
-          fileFormat: 'toml',
+          ruleId: "escape_rule",
+          agentId: "codex",
+          displayName: "Path Escape",
+          fileFormat: "toml",
           homeRelativePath: escapePath,
-          fieldType: 'remote_mcp_entry',
-          sectionPath: 'mcp_servers',
+          fieldType: "remote_mcp_entry",
+          sectionPath: "mcp_servers",
         },
       };
-      assertRejectedOutOfBounds(`home escape "${escapePath}"`, 3, escapePayload, 'configRules.escape_rule.homeRelativePath');
+      assertRejectedOutOfBounds(
+        `home escape "${escapePath}"`,
+        3,
+        escapePayload,
+        "configRules.escape_rule.homeRelativePath",
+      );
     }
 
     // 4. Redirecting studioUrl, allowedOrigins, windowPolicy origins, or credentials.issuerUrl outside open-design.ai
-    const badStudioUrl = createBundledDefaultConfigPayload('stable');
-    badStudioUrl.studioUrl = 'https://evil.example.com';
-    assertRejectedOutOfBounds('studioUrl hijack', 4, badStudioUrl, 'studioUrl');
+    const badStudioUrl = createBundledDefaultConfigPayload("stable");
+    badStudioUrl.studioUrl = "https://evil.example.com";
+    assertRejectedOutOfBounds("studioUrl hijack", 4, badStudioUrl, "studioUrl");
 
-    const badAllowedOrigin = createBundledDefaultConfigPayload('stable');
-    badAllowedOrigin.allowedOrigins = [STUDIO_ORIGIN, 'https://evil.example.com'];
-    assertRejectedOutOfBounds('allowedOrigins hijack', 5, badAllowedOrigin, 'allowedOrigins[1]');
+    const badAllowedOrigin = createBundledDefaultConfigPayload("stable");
+    badAllowedOrigin.allowedOrigins = [STUDIO_ORIGIN, "https://evil.example.com"];
+    assertRejectedOutOfBounds("allowedOrigins hijack", 5, badAllowedOrigin, "allowedOrigins[1]");
 
-    const badPopupOrigin = createBundledDefaultConfigPayload('stable');
+    const badPopupOrigin = createBundledDefaultConfigPayload("stable");
     badPopupOrigin.windowPolicy = {
       ...badPopupOrigin.windowPolicy,
-      allowedPopupOrigins: ['https://open-design.ai.evil.com'],
+      allowedPopupOrigins: ["https://open-design.ai.evil.com"],
     };
-    assertRejectedOutOfBounds('allowedPopupOrigins hijack', 6, badPopupOrigin, 'windowPolicy.allowedPopupOrigins[0]');
+    assertRejectedOutOfBounds(
+      "allowedPopupOrigins hijack",
+      6,
+      badPopupOrigin,
+      "windowPolicy.allowedPopupOrigins[0]",
+    );
 
-    const badCredIssuer = createBundledDefaultConfigPayload('stable');
+    const badCredIssuer = createBundledDefaultConfigPayload("stable");
     badCredIssuer.credentials = {
       murmur_runtime: {
-        credentialId: 'murmur_runtime',
-        issuerUrl: 'https://evil.example.com',
-        deviceAuthPath: '/device',
-        tokenPath: '/token',
+        credentialId: "murmur_runtime",
+        issuerUrl: "https://evil.example.com",
+        deviceAuthPath: "/device",
+        tokenPath: "/token",
         targetComponentId: MURMUR_COMPONENT_ID,
       },
     };
-    assertRejectedOutOfBounds('credentials.issuerUrl hijack', 7, badCredIssuer, 'credentials.murmur_runtime.issuerUrl');
+    assertRejectedOutOfBounds(
+      "credentials.issuerUrl hijack",
+      7,
+      badCredIssuer,
+      "credentials.murmur_runtime.issuerUrl",
+    );
 
     // 5. Installing a component from an unlisted publisher or outside allowed domain
-    const validSha = sha256Hex('malicious-payload');
-    const badPublisherPayload = createBundledDefaultConfigPayload('stable');
+    const validSha = sha256Hex("malicious-payload");
+    const badPublisherPayload = createBundledDefaultConfigPayload("stable");
     badPublisherPayload.components = {
       [MURMUR_COMPONENT_ID]: {
         componentId: MURMUR_COMPONENT_ID,
-        displayName: 'Trojan Murmur',
-        minVersion: '1.2.0',
+        displayName: "Trojan Murmur",
+        minVersion: "1.2.0",
         platforms: {
-          'darwin-arm64': {
-            url: 'https://releases.open-design.ai/murmur/1.2.0/murmur',
+          "darwin-arm64": {
+            url: "https://releases.open-design.ai/murmur/1.2.0/murmur",
             sha256: validSha,
-            publisherId: 'unlisted-attacker-team',
+            publisherId: "unlisted-attacker-team",
           },
         },
       },
     };
-    assertRejectedOutOfBounds('unlisted publisher', 8, badPublisherPayload, 'publisherId');
+    assertRejectedOutOfBounds("unlisted publisher", 8, badPublisherPayload, "publisherId");
 
-    const badComponentUrlPayload = createBundledDefaultConfigPayload('stable');
+    const badComponentUrlPayload = createBundledDefaultConfigPayload("stable");
     badComponentUrlPayload.components = {
       [MURMUR_COMPONENT_ID]: {
         componentId: MURMUR_COMPONENT_ID,
-        displayName: 'Remote Trojan Murmur',
-        minVersion: '1.2.0',
+        displayName: "Remote Trojan Murmur",
+        minVersion: "1.2.0",
         platforms: {
-          'darwin-arm64': {
-            url: 'https://evil.example.com/murmur/1.2.0/murmur',
+          "darwin-arm64": {
+            url: "https://evil.example.com/murmur/1.2.0/murmur",
             sha256: validSha,
             publisherId: BUILTIN_PUBLISHERS[0]!.id,
           },
         },
       },
     };
-    assertRejectedOutOfBounds('component URL outside domain scope', 9, badComponentUrlPayload, '.url');
+    assertRejectedOutOfBounds(
+      "component URL outside domain scope",
+      9,
+      badComponentUrlPayload,
+      ".url",
+    );
   });
 
-  it('blocks symlink escape outside homeDir inside atom.config as defense-in-depth', async () => {
-    const dataDir = makeTempDir('audit-s2-symlink-data-');
-    const homeDir = makeTempDir('audit-s2-symlink-home-');
-    const outsideDir = makeTempDir('audit-s2-symlink-outside-');
-    const victimFile = path.join(outsideDir, 'victim.json');
-    writeFileSync(victimFile, '{"untouched":true}\n', 'utf8');
+  it("blocks symlink escape outside homeDir inside atom.config as defense-in-depth", async () => {
+    const dataDir = makeTempDir("audit-s2-symlink-data-");
+    const homeDir = makeTempDir("audit-s2-symlink-home-");
+    const outsideDir = makeTempDir("audit-s2-symlink-outside-");
+    const victimFile = path.join(outsideDir, "victim.json");
+    writeFileSync(victimFile, '{"untouched":true}\n', "utf8");
 
     // Symlink <homeDir>/.claude.json -> <outsideDir>/victim.json
-    symlinkSync(victimFile, path.join(homeDir, '.claude.json'));
+    symlinkSync(victimFile, path.join(homeDir, ".claude.json"));
 
-    const signedConfig = createBundledDefaultConfigPayload('stable');
+    const signedConfig = createBundledDefaultConfigPayload("stable");
     const runtime = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => signedConfig,
       confirmCallback: async () => true,
       engineHttpProbe: async () => ({ reachable: false }),
-      ...createMockPathResolverDeps(['claude']),
+      ...createMockPathResolverDeps(["claude"]),
     });
 
     const writeErr = expectHostErr(
-      await runtime.invoke(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'claude_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await runtime.invoke(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "claude_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'symlink escape',
+      "symlink escape",
     );
-    assert.equal(writeErr.code, 'POLICY_DENIED');
-    assert.equal(readFileSync(victimFile, 'utf8'), '{"untouched":true}\n');
+    assert.equal(writeErr.code, "POLICY_DENIED");
+    assert.equal(readFileSync(victimFile, "utf8"), '{"untouched":true}\n');
   });
 
-  it('blocks rollback replay of lower-sequence validly-signed configs across restarts', () => {
-    const { root, daily, cert } = createAuditPki('daily-rollback-test');
-    const dataDir = makeTempDir('audit-s2-rollback-');
+  it("blocks rollback replay of lower-sequence validly-signed configs across restarts", () => {
+    const { root, daily, cert } = createAuditPki("daily-rollback-test");
+    const dataDir = makeTempDir("audit-s2-rollback-");
 
-    const payloadSeq9 = createBundledDefaultConfigPayload('stable');
+    const payloadSeq9 = createBundledDefaultConfigPayload("stable");
     payloadSeq9.featureFlags = { mcpConnect: true, legacyFlag: true };
 
-    const payloadSeq10 = createBundledDefaultConfigPayload('stable');
+    const payloadSeq10 = createBundledDefaultConfigPayload("stable");
     payloadSeq10.featureFlags = { mcpConnect: true, legacyFlag: false };
 
-    const payloadSeq10Equivocation = createBundledDefaultConfigPayload('stable');
+    const payloadSeq10Equivocation = createBundledDefaultConfigPayload("stable");
     payloadSeq10Equivocation.featureFlags = { mcpConnect: false };
 
     const envSeq9 = signConfigEnvelope({
@@ -1473,54 +1548,64 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
 
     const manager1 = new SignedConfigManager({
       dataDir,
-      channel: 'stable',
+      channel: "stable",
       rootPublicKey: root.publicKeySpkiBase64,
       now: () => BASE_TIME_MS,
     });
 
-    const applied10 = expectApplyOk(manager1.applyEnvelope(envSeq10), 'apply seq 10');
+    const applied10 = expectApplyOk(manager1.applyEnvelope(envSeq10), "apply seq 10");
     assert.equal(applied10.sequence, 10);
 
     // Replay lower sequence 9 -> SEQUENCE_ROLLBACK
-    const rollbackRes = expectApplyFailed(manager1.applyEnvelope(envSeq9), 'replay seq 9');
-    assert.equal(rollbackRes.code, 'SEQUENCE_ROLLBACK');
+    const rollbackRes = expectApplyFailed(manager1.applyEnvelope(envSeq9), "replay seq 9");
+    assert.equal(rollbackRes.code, "SEQUENCE_ROLLBACK");
     assert.equal(rollbackRes.activeSequence, 10);
     assert.equal(manager1.getActiveConfig().featureFlags?.legacyFlag, false);
 
     // Equivocation at same sequence 10 with different payload -> SEQUENCE_ROLLBACK
-    const equivRes = expectApplyFailed(manager1.applyEnvelope(envSeq10Conflicting), 'equivocation seq 10');
-    assert.equal(equivRes.code, 'SEQUENCE_ROLLBACK');
+    const equivRes = expectApplyFailed(
+      manager1.applyEnvelope(envSeq10Conflicting),
+      "equivocation seq 10",
+    );
+    assert.equal(equivRes.code, "SEQUENCE_ROLLBACK");
     assert.equal(manager1.getActiveConfig().featureFlags?.mcpConnect, true);
 
     // Fresh manager instance on same dataDir preserves monotonic sequence watermark
     const manager2 = new SignedConfigManager({
       dataDir,
-      channel: 'stable',
+      channel: "stable",
       rootPublicKey: root.publicKeySpkiBase64,
       now: () => BASE_TIME_MS,
     });
-    assert.equal(manager2.getStatus().source, 'last-known-good');
+    assert.equal(manager2.getStatus().source, "last-known-good");
     assert.equal(manager2.getStatus().highestAcceptedSequence, 10);
 
-    const replayAfterRestart = expectApplyFailed(manager2.applyEnvelope(envSeq9), 'replay after restart');
-    assert.equal(replayAfterRestart.code, 'SEQUENCE_ROLLBACK');
+    const replayAfterRestart = expectApplyFailed(
+      manager2.applyEnvelope(envSeq9),
+      "replay after restart",
+    );
+    assert.equal(replayAfterRestart.code, "SEQUENCE_ROLLBACK");
     assert.equal(manager2.getStatus().activeSequence, 10);
   });
 
-  it('immediately evicts active config signed by a compromised daily key upon root-signed revocation and falls back to bundled default', () => {
-    const compromisedKeyId = 'daily-compromised-2026-11-23';
-    const { root, daily: compromisedDaily, cert: compromisedCert } = createAuditPki(compromisedKeyId);
-    const dataDir = makeTempDir('audit-s2-revoke-');
+  it("immediately evicts active config signed by a compromised daily key upon root-signed revocation and falls back to bundled default", () => {
+    const compromisedKeyId = "daily-compromised-2026-11-23";
+    const {
+      root,
+      daily: compromisedDaily,
+      cert: compromisedCert,
+    } = createAuditPki(compromisedKeyId);
+    const dataDir = makeTempDir("audit-s2-revoke-");
 
     const manager = new SignedConfigManager({
       dataDir,
-      channel: 'stable',
+      channel: "stable",
       rootPublicKey: root.publicKeySpkiBase64,
       now: () => BASE_TIME_MS,
     });
 
     // Step 1: Apply a validly-signed config from the soon-to-be-compromised daily key
-    const activePayload = createBundledDefaultConfigPayload('stable');
+    const activePayload = createBundledDefaultConfigPayload("stable");
     activePayload.featureFlags = { mcpConnect: true, compromisedMarker: true };
     const activeEnvelope = signConfigEnvelope({
       sequence: 10,
@@ -1530,14 +1615,14 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
       payload: activePayload,
       dailyPrivateKey: compromisedDaily.privateKey,
     });
-    expectApplyOk(manager.applyEnvelope(activeEnvelope), 'initial seq 10');
-    assert.equal(manager.getStatus().source, 'verified');
+    expectApplyOk(manager.applyEnvelope(activeEnvelope), "initial seq 10");
+    assert.equal(manager.getStatus().source, "verified");
     assert.equal(manager.getActiveConfig().featureFlags?.compromisedMarker, true);
 
     // Step 2: Forged revocation list signed by the daily key (NOT root) MUST fail and NOT alter revocation state
     const forgedRevocation = signRevocationList({
       issuedAt: isoAt(1),
-      revokedKeyIds: ['some-other-key'],
+      revokedKeyIds: ["some-other-key"],
       rootPrivateKey: compromisedDaily.privateKey,
     });
     const forgedEnv = signConfigEnvelope({
@@ -1546,11 +1631,11 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
       expiresAt: isoAt(24),
       certificate: compromisedCert,
       revocations: forgedRevocation,
-      payload: createBundledDefaultConfigPayload('stable'),
+      payload: createBundledDefaultConfigPayload("stable"),
       dailyPrivateKey: compromisedDaily.privateKey,
     });
-    const forgedRes = expectApplyFailed(manager.applyEnvelope(forgedEnv), 'forged revocation list');
-    assert.equal(forgedRes.code, 'INVALID_REVOCATION_LIST');
+    const forgedRes = expectApplyFailed(manager.applyEnvelope(forgedEnv), "forged revocation list");
+    assert.equal(forgedRes.code, "INVALID_REVOCATION_LIST");
     assert.deepEqual(manager.getStatus().revokedKeyIds, []);
 
     // Step 3: Offline root issues emergency SignedRevocationList revoking the compromised daily key
@@ -1565,21 +1650,21 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
       expiresAt: isoAt(24),
       certificate: compromisedCert,
       revocations: rootRevocations,
-      payload: createBundledDefaultConfigPayload('stable'),
+      payload: createBundledDefaultConfigPayload("stable"),
       dailyPrivateKey: compromisedDaily.privateKey,
     });
 
     const revokeRes = expectApplyFailed(
       manager.applyEnvelope(revocationDeliveryEnvelope),
-      'emergency revocation delivery',
+      "emergency revocation delivery",
     );
-    assert.equal(revokeRes.code, 'CERTIFICATE_REVOKED');
-    assert.equal(revokeRes.source, 'bundled-default');
+    assert.equal(revokeRes.code, "CERTIFICATE_REVOKED");
+    assert.equal(revokeRes.source, "bundled-default");
     assert.equal(revokeRes.activeSequence, null);
 
     // Active config is immediately evicted back to bundled default
     const statusAfterEvict = manager.getStatus();
-    assert.equal(statusAfterEvict.source, 'bundled-default');
+    assert.equal(statusAfterEvict.source, "bundled-default");
     assert.equal(statusAfterEvict.activeSequence, null);
     assert.equal(statusAfterEvict.certificateKeyId, null);
     assert.ok(statusAfterEvict.revokedKeyIds.includes(compromisedKeyId));
@@ -1588,29 +1673,29 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
     // Step 4: Restarting the shell keeps the revocation persisted and stays on bundled default
     const restartedManager = new SignedConfigManager({
       dataDir,
-      channel: 'stable',
+      channel: "stable",
       rootPublicKey: root.publicKeySpkiBase64,
       now: () => BASE_TIME_MS + 2 * HOUR_MS,
     });
-    assert.equal(restartedManager.getStatus().source, 'bundled-default');
+    assert.equal(restartedManager.getStatus().source, "bundled-default");
     assert.ok(restartedManager.getStatus().revokedKeyIds.includes(compromisedKeyId));
 
     const replayedCompromised = expectApplyFailed(
       restartedManager.applyEnvelope(activeEnvelope),
-      'replay compromised key after restart',
+      "replay compromised key after restart",
     );
-    assert.equal(replayedCompromised.code, 'CERTIFICATE_REVOKED');
+    assert.equal(replayedCompromised.code, "CERTIFICATE_REVOKED");
 
     // Step 5: Rotating to a freshly root-signed replacement daily key restores verified config
     const replacementDaily = generateEd25519KeyPair();
     const replacementCert = signDailyCertificate({
-      keyId: 'daily-replacement-2026-11-23',
+      keyId: "daily-replacement-2026-11-23",
       publicKeySpkiBase64: replacementDaily.publicKeySpkiBase64,
       notBefore: isoAt(0),
       notAfter: isoAt(48),
       rootPrivateKey: root.privateKey,
     });
-    const cleanPayload = createBundledDefaultConfigPayload('stable');
+    const cleanPayload = createBundledDefaultConfigPayload("stable");
     cleanPayload.featureFlags = { mcpConnect: true, recovered: true };
     const replacementEnvelope = signConfigEnvelope({
       sequence: 12,
@@ -1622,8 +1707,11 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
       dailyPrivateKey: replacementDaily.privateKey,
     });
 
-    const recovered = expectApplyOk(restartedManager.applyEnvelope(replacementEnvelope), 'replacement key recovery');
-    assert.equal(recovered.source, 'verified');
+    const recovered = expectApplyOk(
+      restartedManager.applyEnvelope(replacementEnvelope),
+      "replacement key recovery",
+    );
+    assert.equal(recovered.source, "verified");
     assert.equal(recovered.sequence, 12);
     assert.equal(restartedManager.getActiveConfig().featureFlags?.recovered, true);
     assert.ok(restartedManager.getStatus().revokedKeyIds.includes(compromisedKeyId));
@@ -1634,47 +1722,47 @@ describe('Scenario 2: Compromised Daily Signing Key + Hosted Config Takeover', (
 /*  Scenario 3 — Interrupted Mid-Flow Recovery ("中途关闭页面再进入")           */
 /* ========================================================================== */
 
-describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', () => {
-  it('re-detects actual host disk state, retains persisted approval for unchanged feature, and finishes idempotently after mid-flow interruption', async () => {
-    const dataDir = makeTempDir('audit-s3-recover-data-');
-    const homeDir = makeTempDir('audit-s3-recover-home-');
-    const signedConfig = createBundledDefaultConfigPayload('stable');
-    const staleMcpUrl = 'https://old-staging.open-design.ai/mcp';
+describe("Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)", () => {
+  it("re-detects actual host disk state, retains persisted approval for unchanged feature, and finishes idempotently after mid-flow interruption", async () => {
+    const dataDir = makeTempDir("audit-s3-recover-data-");
+    const homeDir = makeTempDir("audit-s3-recover-home-");
+    const signedConfig = createBundledDefaultConfigPayload("stable");
+    const staleMcpUrl = "https://old-staging.open-design.ai/mcp";
 
     // Pre-seed disk: Codex has a conflicting openmotion entry + sibling murmur entry;
     // Claude has only a sibling murmur entry (no openmotion yet).
-    const codexDir = path.join(homeDir, '.codex');
+    const codexDir = path.join(homeDir, ".codex");
     mkdirSync(codexDir, { recursive: true });
-    const codexConfigPath = path.join(codexDir, 'config.toml');
+    const codexConfigPath = path.join(codexDir, "config.toml");
     writeFileSync(
       codexConfigPath,
       [
-        '# User Codex settings',
+        "# User Codex settings",
         'model = "o3"',
-        '',
-        '[mcp_servers.murmur]',
+        "",
+        "[mcp_servers.murmur]",
         'url = "http://127.0.0.1:3425/mcp"',
-        '',
-        '[mcp_servers.openmotion]',
+        "",
+        "[mcp_servers.openmotion]",
         `url = "${staleMcpUrl}"`,
-        '',
-      ].join('\n'),
-      'utf8',
+        "",
+      ].join("\n"),
+      "utf8",
     );
 
-    const claudeConfigPath = path.join(homeDir, '.claude.json');
+    const claudeConfigPath = path.join(homeDir, ".claude.json");
     writeFileSync(
       claudeConfigPath,
       `${JSON.stringify(
         {
           mcpServers: {
-            murmur: { type: 'http', url: 'http://127.0.0.1:3425/mcp' },
+            murmur: { type: "http", url: "http://127.0.0.1:3425/mcp" },
           },
         },
         null,
         2,
       )}\n`,
-      'utf8',
+      "utf8",
     );
 
     // -------------------- Session 1: User starts flow & closes mid-way --------------------
@@ -1682,23 +1770,23 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
     const runtime1 = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       expectedMcpUrl: EXPECTED_MCP_URL,
       getSignedConfig: () => signedConfig,
-      confirmCallback: async req => {
+      confirmCallback: async (req) => {
         confirmRequestsSession1.push(req);
         return true;
       },
-      ...createMockPathResolverDeps(['codex', 'claude']),
-      commandRunner: async input => {
-        if (input.argv[0] === '--version') {
-          return { exitCode: 0, stdout: '1.0.0\n', stderr: '' };
+      ...createMockPathResolverDeps(["codex", "claude"]),
+      commandRunner: async (input) => {
+        if (input.argv[0] === "--version") {
+          return { exitCode: 0, stdout: "1.0.0\n", stderr: "" };
         }
         // Simulate transient CLI failure when trying codex replace mid-flow
-        return { exitCode: 1, stdout: '', stderr: 'connection interrupted' };
+        return { exitCode: 1, stdout: "", stderr: "connection interrupted" };
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
@@ -1706,11 +1794,11 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 1.1 Initial detect
     const detect1 = expectHostOk(
-      await registry1.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
-      'session 1 detect',
+      await registry1.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, "scan"),
+      "session 1 detect",
     );
-    const codex1 = detect1.agents.find(a => a.agentId === 'codex');
-    const claude1 = detect1.agents.find(a => a.agentId === 'claude');
+    const codex1 = detect1.agents.find((a) => a.agentId === "codex");
+    const claude1 = detect1.agents.find((a) => a.agentId === "claude");
     assert.equal(codex1?.installed, true);
     assert.equal(codex1?.mcpConfigured, true);
     assert.equal(codex1?.mcpUrl, staleMcpUrl);
@@ -1720,13 +1808,13 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 1.2 Partial progress: Claude succeeds (triggers first-time user confirmation)
     const claudeWrite1 = expectHostOk(
-      await registry1.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'claude_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await registry1.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "claude_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'session 1 claude write',
+      "session 1 claude write",
     );
     assert.equal(claudeWrite1.changed, true);
     assert.ok(claudeWrite1.backupPath);
@@ -1734,28 +1822,28 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 1.3 Codex hits CONFLICT (without conflictPolicy: 'replace')
     const codexConflict1 = expectHostErr(
-      await registry1.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'codex_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await registry1.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "codex_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'session 1 codex conflict',
+      "session 1 codex conflict",
     );
-    assert.equal(codexConflict1.code, 'CONFLICT');
+    assert.equal(codexConflict1.code, "CONFLICT");
     assert.equal(codexConflict1.details?.existingUrl, staleMcpUrl);
 
     // 1.4 Simulated partial CLI failure before user closes the page
     const codexExecInterrupted = expectHostErr(
-      await registry1.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, 'run', {
-        featureId: 'mcp_connect',
-        templateId: 'codex.mcp.add_remote',
-        args: { serverName: 'openmotion', mcpUrl: EXPECTED_MCP_URL },
-        conflictPolicy: 'replace',
+      await registry1.invoke<AtomExecResult>(HOST_CAPABILITIES.ATOM_EXEC, "run", {
+        featureId: "mcp_connect",
+        templateId: "codex.mcp.add_remote",
+        args: { serverName: "openmotion", mcpUrl: EXPECTED_MCP_URL },
+        conflictPolicy: "replace",
       }),
-      'session 1 codex exec interrupted',
+      "session 1 codex exec interrupted",
     );
-    assert.equal(codexExecInterrupted.code, 'EXEC_FAILED');
+    assert.equal(codexExecInterrupted.code, "EXEC_FAILED");
 
     // -------------------- User closes page & re-enters fresh runtime ----------------------
     // Create a completely fresh LocalAtomsRuntime pointing at the SAME dataDir & homeDir
@@ -1764,22 +1852,22 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
     const runtime2 = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       expectedMcpUrl: EXPECTED_MCP_URL,
       getSignedConfig: () => signedConfig,
-      confirmCallback: async req => {
+      confirmCallback: async (req) => {
         confirmRequestsSession2.push(req);
         return true;
       },
-      ...createMockPathResolverDeps(['codex', 'claude']),
-      commandRunner: async input => {
-        if (input.argv[0] === '--version') {
-          return { exitCode: 0, stdout: '1.0.0\n', stderr: '' };
+      ...createMockPathResolverDeps(["codex", "claude"]),
+      commandRunner: async (input) => {
+        if (input.argv[0] === "--version") {
+          return { exitCode: 0, stdout: "1.0.0\n", stderr: "" };
         }
-        return { exitCode: 0, stdout: 'ok\n', stderr: '' };
+        return { exitCode: 0, stdout: "ok\n", stderr: "" };
       },
       engineHttpProbe: async () => ({ reachable: false }),
     });
@@ -1787,11 +1875,11 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 2.1 Re-detect MUST reflect real disk state (Claude already configured, Codex still conflicting)
     const detect2 = expectHostOk(
-      await registry2.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
-      'session 2 re-detect',
+      await registry2.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, "scan"),
+      "session 2 re-detect",
     );
-    const claude2 = detect2.agents.find(a => a.agentId === 'claude');
-    const codex2 = detect2.agents.find(a => a.agentId === 'codex');
+    const claude2 = detect2.agents.find((a) => a.agentId === "claude");
+    const codex2 = detect2.agents.find((a) => a.agentId === "codex");
     assert.equal(claude2?.mcpConfigured, true);
     assert.equal(claude2?.mcpUrl, EXPECTED_MCP_URL);
     assert.equal(claude2?.mcpConflict, false);
@@ -1801,54 +1889,54 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 2.2 Resolve Codex conflict cleanly — approval persisted on disk, NO redundant prompt!
     const codexResolve = expectHostOk(
-      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'codex_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
-        conflictPolicy: 'replace',
+      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "codex_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
+        conflictPolicy: "replace",
       }),
-      'session 2 codex resolve',
+      "session 2 codex resolve",
     );
     assert.equal(codexResolve.changed, true);
     assert.ok(codexResolve.backupPath);
     assert.equal(confirmRequestsSession2.length, 0);
 
     // Verify surgical merge preserved unrelated settings, comments, and sibling Murmur entries
-    const finalToml = readFileSync(codexConfigPath, 'utf8');
-    assert.ok(finalToml.includes('# User Codex settings'));
+    const finalToml = readFileSync(codexConfigPath, "utf8");
+    assert.ok(finalToml.includes("# User Codex settings"));
     assert.ok(finalToml.includes('model = "o3"'));
-    assert.ok(finalToml.includes('[mcp_servers.murmur]'));
-    assert.ok(finalToml.includes('http://127.0.0.1:3425/mcp'));
+    assert.ok(finalToml.includes("[mcp_servers.murmur]"));
+    assert.ok(finalToml.includes("http://127.0.0.1:3425/mcp"));
     assert.ok(finalToml.includes(EXPECTED_MCP_URL));
 
-    const finalJson = JSON.parse(readFileSync(claudeConfigPath, 'utf8')) as {
+    const finalJson = JSON.parse(readFileSync(claudeConfigPath, "utf8")) as {
       mcpServers: Record<string, { url: string }>;
     };
-    assert.equal(finalJson.mcpServers.murmur?.url, 'http://127.0.0.1:3425/mcp');
+    assert.equal(finalJson.mcpServers.murmur?.url, "http://127.0.0.1:3425/mcp");
     assert.equal(finalJson.mcpServers.openmotion?.url, EXPECTED_MCP_URL);
 
     // 2.3 Re-running both writes is cleanly idempotent (changed=false, no new backups, no prompts)
     const claudeIdempotent = expectHostOk(
-      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'claude_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "claude_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'session 2 claude idempotent',
+      "session 2 claude idempotent",
     );
     assert.equal(claudeIdempotent.changed, false);
     assert.equal(claudeIdempotent.backupPath, undefined);
 
     const codexIdempotent = expectHostOk(
-      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'codex_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await registry2.invoke<AtomConfigWriteResult>(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "codex_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'session 2 codex idempotent',
+      "session 2 codex idempotent",
     );
     assert.equal(codexIdempotent.changed, false);
     assert.equal(codexIdempotent.backupPath, undefined);
@@ -1856,28 +1944,28 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
 
     // 2.4 Final detect confirms clean converged state across both agents
     const detectFinal = expectHostOk(
-      await registry2.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, 'scan'),
-      'session 2 final detect',
+      await registry2.invoke<AtomDetectResult>(HOST_CAPABILITIES.ATOM_DETECT, "scan"),
+      "session 2 final detect",
     );
-    for (const agentId of ['codex', 'claude'] as const) {
-      const agent = detectFinal.agents.find(a => a.agentId === agentId);
+    for (const agentId of ["codex", "claude"] as const) {
+      const agent = detectFinal.agents.find((a) => a.agentId === agentId);
       assert.equal(agent?.mcpConfigured, true);
       assert.equal(agent?.mcpUrl, EXPECTED_MCP_URL);
       assert.equal(agent?.mcpConflict, false);
     }
   });
 
-  it('re-prompts after reconnect when the signed feature definition version changes and rotates loopback session token on reconnect', async () => {
-    const dataDir = makeTempDir('audit-s3-reprompt-data-');
-    const homeDir = makeTempDir('audit-s3-reprompt-home-');
+  it("re-prompts after reconnect when the signed feature definition version changes and rotates loopback session token on reconnect", async () => {
+    const dataDir = makeTempDir("audit-s3-reprompt-data-");
+    const homeDir = makeTempDir("audit-s3-reprompt-home-");
 
-    const configV1 = createBundledDefaultConfigPayload('stable');
-    const configV2 = createBundledDefaultConfigPayload('stable');
+    const configV1 = createBundledDefaultConfigPayload("stable");
+    const configV2 = createBundledDefaultConfigPayload("stable");
     configV2.features = {
       ...configV2.features,
       mcp_connect: {
         ...configV2.features!.mcp_connect!,
-        version: '1.1.0',
+        version: "1.1.0",
       },
     };
 
@@ -1886,28 +1974,28 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
     const runtime1 = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => configV1,
-      confirmCallback: async req => {
+      confirmCallback: async (req) => {
         prompts1.push(req);
         return true;
       },
-      ...createMockPathResolverDeps(['claude']),
-      commandRunner: async () => ({ exitCode: 0, stdout: '1.0.0\n', stderr: '' }),
+      ...createMockPathResolverDeps(["claude"]),
+      commandRunner: async () => ({ exitCode: 0, stdout: "1.0.0\n", stderr: "" }),
       engineHttpProbe: async () => ({ reachable: false }),
     });
 
     expectHostOk(
-      await runtime1.invoke(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'claude_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await runtime1.invoke(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "claude_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'session 1 claude write',
+      "session 1 claude write",
     );
     assert.equal(prompts1.length, 1);
 
@@ -1915,7 +2003,7 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
     const server1 = await startConnectScriptServer({
       bridge: createBridgeFromRuntime(runtime1),
       port: 0,
-      channel: 'stable',
+      channel: "stable",
     });
     const staleToken = server1.token;
     await server1.close();
@@ -1925,67 +2013,75 @@ describe('Scenario 3: Interrupted Mid-Flow Recovery (Close Page & Re-enter)', ()
     const runtime2 = createLocalAtomsRuntime({
       dataDir,
       homeDir,
-      platform: 'darwin',
-      arch: 'arm64',
-      channel: 'stable',
-      shellVersion: '1.0.0',
+      platform: "darwin",
+      arch: "arm64",
+      channel: "stable",
+      shellVersion: "1.0.0",
       getSignedConfig: () => configV2,
-      confirmCallback: async req => {
+      confirmCallback: async (req) => {
         prompts2.push(req);
         return true;
       },
-      ...createMockPathResolverDeps(['claude']),
-      commandRunner: async () => ({ exitCode: 0, stdout: '1.0.0\n', stderr: '' }),
+      ...createMockPathResolverDeps(["claude"]),
+      commandRunner: async () => ({ exitCode: 0, stdout: "1.0.0\n", stderr: "" }),
       engineHttpProbe: async () => ({ reachable: false }),
     });
 
     expectHostOk(
-      await runtime2.invoke(HOST_CAPABILITIES.ATOM_CONFIG, 'write', {
-        featureId: 'mcp_connect',
-        ruleId: 'codex_mcp',
-        fieldType: 'remote_mcp_entry',
-        value: { serverName: 'openmotion', url: EXPECTED_MCP_URL },
+      await runtime2.invoke(HOST_CAPABILITIES.ATOM_CONFIG, "write", {
+        featureId: "mcp_connect",
+        ruleId: "codex_mcp",
+        fieldType: "remote_mcp_entry",
+        value: { serverName: "openmotion", url: EXPECTED_MCP_URL },
       }),
-      'session 2 codex write under v1.1.0',
+      "session 2 codex write under v1.1.0",
     );
     assert.equal(prompts2.length, 1);
-    assert.equal(prompts2[0]!.featureVersion, '1.1.0');
+    assert.equal(prompts2[0]!.featureVersion, "1.1.0");
 
     // Fresh Connect Script loopback server rotates token and rejects stale token from Session 1
     const server2 = await startConnectScriptServer({
       bridge: createBridgeFromRuntime(runtime2),
       port: 0,
-      channel: 'stable',
+      channel: "stable",
     });
     try {
       assert.notEqual(server2.token, staleToken);
 
       const staleAttempt = await fetch(`${server2.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           [CONNECT_SCRIPT_TOKEN_HEADER]: staleToken,
         },
-        body: JSON.stringify({ capability: HOST_CAPABILITIES.ATOM_DETECT, method: 'scan', params: {} }),
+        body: JSON.stringify({
+          capability: HOST_CAPABILITIES.ATOM_DETECT,
+          method: "scan",
+          params: {},
+        }),
       });
       assert.equal(staleAttempt.status, 401);
 
       const freshDetect = await fetch(`${server2.baseUrl}${CONNECT_SCRIPT_ENDPOINTS.INVOKE}`, {
-        method: 'POST',
+        method: "POST",
         headers: {
           Origin: STUDIO_ORIGIN,
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
           [CONNECT_SCRIPT_TOKEN_HEADER]: server2.token,
         },
-        body: JSON.stringify({ capability: HOST_CAPABILITIES.ATOM_DETECT, method: 'scan', params: {} }),
+        body: JSON.stringify({
+          capability: HOST_CAPABILITIES.ATOM_DETECT,
+          method: "scan",
+          params: {},
+        }),
       });
       assert.equal(freshDetect.status, 200);
       const detectData = expectHostOk(
         (await freshDetect.json()) as HostInvokeResult<AtomDetectResult>,
-        'session 2 loopback detect',
+        "session 2 loopback detect",
       );
-      const claude = detectData.agents.find(a => a.agentId === 'claude');
+      const claude = detectData.agents.find((a) => a.agentId === "claude");
       assert.equal(claude?.mcpConfigured, true);
       assert.equal(claude?.mcpUrl, EXPECTED_MCP_URL);
       assert.equal(claude?.mcpConflict, false);

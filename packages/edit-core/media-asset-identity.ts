@@ -1,9 +1,10 @@
 const SOURCE_BASE = "https://project.invalid/";
 const SOURCE_ORIGIN = new URL(SOURCE_BASE).origin;
 
-export function mediaAssetIdentity(
-  element: { src?: string | null; sourceFile?: string | null },
-): string | null {
+export function mediaAssetIdentity(element: {
+  src?: string | null;
+  sourceFile?: string | null;
+}): string | null {
   const src = element.src?.trim();
   if (!src) return null;
   try {

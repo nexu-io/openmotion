@@ -118,12 +118,19 @@ try {
     ).length;
 
   await page.goto(STUDIO_URL, { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => window.__undoPool?.has("openmotion_studio_seek"), { timeout: 90_000 });
-  await until(async () => (await call("openmotion_studio_seek", { time: 1 }).catch(() => null))?.ok, 30_000);
+  await page.waitForFunction(() => window.__undoPool?.has("openmotion_studio_seek"), {
+    timeout: 90_000,
+  });
+  await until(
+    async () => (await call("openmotion_studio_seek", { time: 1 }).catch(() => null))?.ok,
+    30_000,
+  );
   const look = await call("openmotion_studio_look", { limit: 50 });
   const target = (look.elements ?? []).find((element) => element.label === "Target");
   if (!target)
-    throw new Error(`openmotion_studio_look found no #target: ${JSON.stringify(look).slice(0, 400)}`);
+    throw new Error(
+      `openmotion_studio_look found no #target: ${JSON.stringify(look).slice(0, 400)}`,
+    );
   // Chrome cancels a paused video's request about 15 s after its last use, so on a slow runner the videos stopped
   // pinning between rounds. An unread fetch per video, sent with cookies as the videos are, never idles out.
   const findVideos = async () => {

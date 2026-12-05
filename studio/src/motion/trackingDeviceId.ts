@@ -1,17 +1,17 @@
-const STORAGE_KEY = 'openmotion:tracking:device_id';
+const STORAGE_KEY = "openmotion:tracking:device_id";
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9._-]{8,128}$/;
 
 let cachedDeviceId: string | null = null;
 
 function sanitizeDeviceId(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
+  if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return DEVICE_ID_PATTERN.test(trimmed) ? trimmed : null;
 }
 
 function readStoredDeviceId(): string | null {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return null;
+    if (typeof window === "undefined" || !window.localStorage) return null;
     return sanitizeDeviceId(window.localStorage.getItem(STORAGE_KEY));
   } catch {
     return null;
@@ -20,7 +20,7 @@ function readStoredDeviceId(): string | null {
 
 function writeStoredDeviceId(value: string): void {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.setItem(STORAGE_KEY, value);
     }
   } catch {
@@ -30,7 +30,7 @@ function writeStoredDeviceId(value: string): void {
 
 function removeStoredDeviceId(): void {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.removeItem(STORAGE_KEY);
     }
   } catch {

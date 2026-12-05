@@ -18,8 +18,8 @@ import {
   sign as cryptoSign,
   verify as cryptoVerify,
   type KeyObject,
-} from 'node:crypto';
-import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
+} from "node:crypto";
+import type { HostReleaseChannel } from "../../shared/desktop-contract.ts";
 import {
   SIGNED_CONFIG_FORMAT_VERSION,
   validateSignedConfigPayloadBounds,
@@ -28,25 +28,25 @@ import {
   type SignedConfigPayload,
   type SignedConfigValidationIssue,
   type SignedRevocationList,
-} from '../../shared/signed-config.ts';
-import { canonicalJsonBytes } from './canonical.ts';
-import { BUILTIN_REVOKED_KEY_IDS, resolveEmbeddedRootPublicKeySpki } from './default-config.ts';
+} from "../../shared/signed-config.ts";
+import { canonicalJsonBytes } from "./canonical.ts";
+import { BUILTIN_REVOKED_KEY_IDS, resolveEmbeddedRootPublicKeySpki } from "./default-config.ts";
 
 export type SignedConfigFailureCode =
-  | 'INVALID_ENVELOPE'
-  | 'UNSUPPORTED_FORMAT_VERSION'
-  | 'INVALID_ROOT_KEY'
-  | 'INVALID_CERTIFICATE'
-  | 'INVALID_CERTIFICATE_SIGNATURE'
-  | 'CERTIFICATE_NOT_YET_VALID'
-  | 'CERTIFICATE_EXPIRED'
-  | 'INVALID_REVOCATION_LIST'
-  | 'CERTIFICATE_REVOKED'
-  | 'INVALID_ENVELOPE_SIGNATURE'
-  | 'ENVELOPE_EXPIRED'
-  | 'INVALID_SEQUENCE'
-  | 'SEQUENCE_ROLLBACK'
-  | 'PAYLOAD_OUT_OF_BOUNDS';
+  | "INVALID_ENVELOPE"
+  | "UNSUPPORTED_FORMAT_VERSION"
+  | "INVALID_ROOT_KEY"
+  | "INVALID_CERTIFICATE"
+  | "INVALID_CERTIFICATE_SIGNATURE"
+  | "CERTIFICATE_NOT_YET_VALID"
+  | "CERTIFICATE_EXPIRED"
+  | "INVALID_REVOCATION_LIST"
+  | "CERTIFICATE_REVOKED"
+  | "INVALID_ENVELOPE_SIGNATURE"
+  | "ENVELOPE_EXPIRED"
+  | "INVALID_SEQUENCE"
+  | "SEQUENCE_ROLLBACK"
+  | "PAYLOAD_OUT_OF_BOUNDS";
 
 export type VerifySignedConfigOptions = {
   /** Root Ed25519 public key as PEM, base64 SPKI DER, or KeyObject. */
@@ -110,15 +110,15 @@ export type Ed25519KeyPair = {
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
+  return typeof value === "string" && value.trim().length > 0;
 }
 
 function parseIsoTimestampMs(value: unknown): number | null {
-  if (typeof value !== 'string' || !value.trim()) return null;
+  if (typeof value !== "string" || !value.trim()) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -126,7 +126,7 @@ function parseIsoTimestampMs(value: unknown): number | null {
 function resolveNowMs(now: Date | number | string | undefined): number {
   if (now === undefined) return Date.now();
   if (now instanceof Date) return now.getTime();
-  if (typeof now === 'number') return now;
+  if (typeof now === "number") return now;
   const parsed = Date.parse(now);
   return Number.isFinite(parsed) ? parsed : Date.now();
 }
@@ -136,15 +136,15 @@ function decodeStrictBase64(raw: string): Buffer | null {
   if (!trimmed || trimmed.length % 4 !== 0 || !BASE64_RE.test(trimmed)) {
     return null;
   }
-  const buf = Buffer.from(trimmed, 'base64');
+  const buf = Buffer.from(trimmed, "base64");
   if (buf.length === 0) return null;
   return buf;
 }
 
 export function generateEd25519KeyPair(): Ed25519KeyPair {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const publicKeyPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
-  const privateKeyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+  const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
   const publicKeySpkiBase64 = exportPublicKeySpkiBase64(publicKey);
   return {
     publicKey,
@@ -157,61 +157,69 @@ export function generateEd25519KeyPair(): Ed25519KeyPair {
 
 export function exportPublicKeySpkiBase64(key: string | KeyObject): string {
   const pub = parseEd25519PublicKey(key);
-  const der = pub.export({ type: 'spki', format: 'der' });
-  return Buffer.from(der).toString('base64');
+  const der = pub.export({ type: "spki", format: "der" });
+  return Buffer.from(der).toString("base64");
 }
 
 export function parseEd25519PublicKey(key: string | KeyObject): KeyObject {
   let keyObj: KeyObject;
-  if (typeof key !== 'string') {
+  if (typeof key !== "string") {
     keyObj = key;
   } else {
     const trimmed = key.trim();
     if (!trimmed) {
-      throw new Error('Ed25519 public key is empty');
+      throw new Error("Ed25519 public key is empty");
     }
-    if (trimmed.startsWith('-----BEGIN ')) {
-      keyObj = createPublicKey({ key: trimmed, format: 'pem' });
+    if (trimmed.startsWith("-----BEGIN ")) {
+      keyObj = createPublicKey({ key: trimmed, format: "pem" });
     } else {
       const der = decodeStrictBase64(trimmed);
       if (!der) {
-        throw new Error('Invalid base64 SPKI public key encoding');
+        throw new Error("Invalid base64 SPKI public key encoding");
       }
-      keyObj = createPublicKey({ key: der, format: 'der', type: 'spki' });
+      keyObj = createPublicKey({ key: der, format: "der", type: "spki" });
     }
   }
-  if (keyObj.type !== 'public' || keyObj.asymmetricKeyType !== 'ed25519') {
-    throw new Error(`Expected Ed25519 public key, received ${keyObj.type}/${String(keyObj.asymmetricKeyType)}`);
+  if (keyObj.type !== "public" || keyObj.asymmetricKeyType !== "ed25519") {
+    throw new Error(
+      `Expected Ed25519 public key, received ${keyObj.type}/${String(keyObj.asymmetricKeyType)}`,
+    );
   }
   return keyObj;
 }
 
 export function parseEd25519PrivateKey(key: string | KeyObject): KeyObject {
   let keyObj: KeyObject;
-  if (typeof key !== 'string') {
+  if (typeof key !== "string") {
     keyObj = key;
   } else {
     const trimmed = key.trim();
     if (!trimmed) {
-      throw new Error('Ed25519 private key is empty');
+      throw new Error("Ed25519 private key is empty");
     }
-    if (trimmed.startsWith('-----BEGIN ')) {
-      keyObj = createPrivateKey({ key: trimmed, format: 'pem' });
+    if (trimmed.startsWith("-----BEGIN ")) {
+      keyObj = createPrivateKey({ key: trimmed, format: "pem" });
     } else {
       const der = decodeStrictBase64(trimmed);
       if (!der) {
-        throw new Error('Invalid base64 PKCS8 private key encoding');
+        throw new Error("Invalid base64 PKCS8 private key encoding");
       }
-      keyObj = createPrivateKey({ key: der, format: 'der', type: 'pkcs8' });
+      keyObj = createPrivateKey({ key: der, format: "der", type: "pkcs8" });
     }
   }
-  if (keyObj.type !== 'private' || keyObj.asymmetricKeyType !== 'ed25519') {
-    throw new Error(`Expected Ed25519 private key, received ${keyObj.type}/${String(keyObj.asymmetricKeyType)}`);
+  if (keyObj.type !== "private" || keyObj.asymmetricKeyType !== "ed25519") {
+    throw new Error(
+      `Expected Ed25519 private key, received ${keyObj.type}/${String(keyObj.asymmetricKeyType)}`,
+    );
   }
   return keyObj;
 }
 
-function verifyEd25519Canonical(publicKey: KeyObject, body: unknown, signatureBase64: string): boolean {
+function verifyEd25519Canonical(
+  publicKey: KeyObject,
+  body: unknown,
+  signatureBase64: string,
+): boolean {
   try {
     const sigBytes = decodeStrictBase64(signatureBase64);
     if (!sigBytes || sigBytes.length !== 64) {
@@ -226,10 +234,12 @@ function verifyEd25519Canonical(publicKey: KeyObject, body: unknown, signatureBa
 
 function signEd25519Canonical(privateKey: KeyObject, body: unknown): string {
   const data = canonicalJsonBytes(body);
-  return cryptoSign(null, data, privateKey).toString('base64');
+  return cryptoSign(null, data, privateKey).toString("base64");
 }
 
-function certificateSigningBody(cert: Pick<DailySigningCertificate, 'keyId' | 'publicKeySpkiBase64' | 'notBefore' | 'notAfter'>) {
+function certificateSigningBody(
+  cert: Pick<DailySigningCertificate, "keyId" | "publicKeySpkiBase64" | "notBefore" | "notAfter">,
+) {
   return {
     keyId: cert.keyId,
     publicKeySpkiBase64: cert.publicKeySpkiBase64,
@@ -238,7 +248,9 @@ function certificateSigningBody(cert: Pick<DailySigningCertificate, 'keyId' | 'p
   };
 }
 
-function revocationSigningBody(revocations: Pick<SignedRevocationList, 'issuedAt' | 'revokedKeyIds'>) {
+function revocationSigningBody(
+  revocations: Pick<SignedRevocationList, "issuedAt" | "revokedKeyIds">,
+) {
   return {
     issuedAt: revocations.issuedAt,
     revokedKeyIds: revocations.revokedKeyIds,
@@ -246,7 +258,10 @@ function revocationSigningBody(revocations: Pick<SignedRevocationList, 'issuedAt
 }
 
 function envelopeSigningBody(
-  envelope: Pick<SignedConfigEnvelope, 'formatVersion' | 'sequence' | 'issuedAt' | 'expiresAt' | 'payload'>,
+  envelope: Pick<
+    SignedConfigEnvelope,
+    "formatVersion" | "sequence" | "issuedAt" | "expiresAt" | "payload"
+  >,
 ) {
   const body: {
     formatVersion: number;
@@ -274,17 +289,19 @@ export function signDailyCertificate(params: {
   rootPrivateKey: string | KeyObject;
 }): DailySigningCertificate {
   if (!isNonEmptyString(params.keyId)) {
-    throw new Error('Certificate keyId must be a non-empty string');
+    throw new Error("Certificate keyId must be a non-empty string");
   }
   const notBeforeMs = parseIsoTimestampMs(params.notBefore);
   const notAfterMs = parseIsoTimestampMs(params.notAfter);
   if (notBeforeMs === null || notAfterMs === null || notAfterMs < notBeforeMs) {
-    throw new Error('Certificate notBefore/notAfter must be valid ISO timestamps with notBefore <= notAfter');
+    throw new Error(
+      "Certificate notBefore/notAfter must be valid ISO timestamps with notBefore <= notAfter",
+    );
   }
   // Ensure daily public key is valid SPKI DER Ed25519.
   const dailyPubDer = decodeStrictBase64(params.publicKeySpkiBase64);
   if (!dailyPubDer) {
-    throw new Error('Certificate publicKeySpkiBase64 must be valid base64 SPKI DER');
+    throw new Error("Certificate publicKeySpkiBase64 must be valid base64 SPKI DER");
   }
   parseEd25519PublicKey(params.publicKeySpkiBase64);
 
@@ -303,11 +320,11 @@ export function signRevocationList(params: {
   rootPrivateKey: string | KeyObject;
 }): SignedRevocationList {
   if (parseIsoTimestampMs(params.issuedAt) === null) {
-    throw new Error('Revocation list issuedAt must be a valid ISO timestamp');
+    throw new Error("Revocation list issuedAt must be a valid ISO timestamp");
   }
-  const revokedKeyIds = params.revokedKeyIds.map(id => {
+  const revokedKeyIds = params.revokedKeyIds.map((id) => {
     if (!isNonEmptyString(id)) {
-      throw new Error('Revoked key IDs must be non-empty strings');
+      throw new Error("Revoked key IDs must be non-empty strings");
     }
     return id;
   });
@@ -320,7 +337,9 @@ export function signRevocationList(params: {
   };
 }
 
-export function signConfigEnvelope<TPayload extends SignedConfigPayload = SignedConfigPayload>(params: {
+export function signConfigEnvelope<
+  TPayload extends SignedConfigPayload = SignedConfigPayload,
+>(params: {
   formatVersion?: number;
   sequence: number;
   issuedAt: string;
@@ -332,16 +351,16 @@ export function signConfigEnvelope<TPayload extends SignedConfigPayload = Signed
 }): SignedConfigEnvelope {
   const formatVersion = params.formatVersion ?? SIGNED_CONFIG_FORMAT_VERSION;
   if (!Number.isSafeInteger(params.sequence) || params.sequence < 1) {
-    throw new Error('Envelope sequence must be a positive safe integer');
+    throw new Error("Envelope sequence must be a positive safe integer");
   }
   if (parseIsoTimestampMs(params.issuedAt) === null) {
-    throw new Error('Envelope issuedAt must be a valid ISO timestamp');
+    throw new Error("Envelope issuedAt must be a valid ISO timestamp");
   }
   if (params.expiresAt !== undefined && parseIsoTimestampMs(params.expiresAt) === null) {
-    throw new Error('Envelope expiresAt must be a valid ISO timestamp');
+    throw new Error("Envelope expiresAt must be a valid ISO timestamp");
   }
   if (!isPlainRecord(params.payload)) {
-    throw new Error('Envelope payload must be a plain object');
+    throw new Error("Envelope payload must be a plain object");
   }
 
   const dailyPriv = parseEd25519PrivateKey(params.dailyPrivateKey);
@@ -371,24 +390,32 @@ export function signConfigEnvelope<TPayload extends SignedConfigPayload = Signed
   return envelope;
 }
 
-function validateKnownPayloadContainers(payload: Record<string, unknown>): SignedConfigValidationIssue[] {
+function validateKnownPayloadContainers(
+  payload: Record<string, unknown>,
+): SignedConfigValidationIssue[] {
   const issues: SignedConfigValidationIssue[] = [];
 
-  if (payload.studioUrl !== undefined && typeof payload.studioUrl !== 'string') {
-    issues.push({ path: 'studioUrl', message: 'studioUrl must be a string' });
+  if (payload.studioUrl !== undefined && typeof payload.studioUrl !== "string") {
+    issues.push({ path: "studioUrl", message: "studioUrl must be a string" });
   }
   if (payload.allowedOrigins !== undefined) {
-    if (!Array.isArray(payload.allowedOrigins) || payload.allowedOrigins.some(v => typeof v !== 'string')) {
-      issues.push({ path: 'allowedOrigins', message: 'allowedOrigins must be an array of strings' });
+    if (
+      !Array.isArray(payload.allowedOrigins) ||
+      payload.allowedOrigins.some((v) => typeof v !== "string")
+    ) {
+      issues.push({
+        path: "allowedOrigins",
+        message: "allowedOrigins must be an array of strings",
+      });
     }
   }
   if (payload.windowPolicy !== undefined) {
     if (!isPlainRecord(payload.windowPolicy)) {
-      issues.push({ path: 'windowPolicy', message: 'windowPolicy must be an object' });
+      issues.push({ path: "windowPolicy", message: "windowPolicy must be an object" });
     } else {
-      for (const arrayField of ['allowedPopupOrigins', 'allowedAuthOrigins'] as const) {
+      for (const arrayField of ["allowedPopupOrigins", "allowedAuthOrigins"] as const) {
         const val = payload.windowPolicy[arrayField];
-        if (val !== undefined && (!Array.isArray(val) || val.some(v => typeof v !== 'string'))) {
+        if (val !== undefined && (!Array.isArray(val) || val.some((v) => typeof v !== "string"))) {
           issues.push({
             path: `windowPolicy.${arrayField}`,
             message: `windowPolicy.${arrayField} must be an array of strings`,
@@ -399,12 +426,12 @@ function validateKnownPayloadContainers(payload: Record<string, unknown>): Signe
   }
 
   for (const mapField of [
-    'agents',
-    'configRules',
-    'components',
-    'firstPartyCommands',
-    'credentials',
-    'features',
+    "agents",
+    "configRules",
+    "components",
+    "firstPartyCommands",
+    "credentials",
+    "features",
   ] as const) {
     const val = payload[mapField];
     if (val === undefined) continue;
@@ -414,7 +441,10 @@ function validateKnownPayloadContainers(payload: Record<string, unknown>): Signe
     }
     for (const [entryKey, entryVal] of Object.entries(val)) {
       if (!isPlainRecord(entryVal)) {
-        issues.push({ path: `${mapField}.${entryKey}`, message: `${mapField}.${entryKey} must be an object` });
+        issues.push({
+          path: `${mapField}.${entryKey}`,
+          message: `${mapField}.${entryKey} must be an object`,
+        });
       }
     }
   }
@@ -434,24 +464,24 @@ export function verifySignedConfigEnvelope(
   if (!isPlainRecord(rawEnvelope)) {
     return {
       ok: false,
-      code: 'INVALID_ENVELOPE',
-      message: 'Signed config envelope must be a JSON object',
+      code: "INVALID_ENVELOPE",
+      message: "Signed config envelope must be a JSON object",
     };
   }
 
   // 1. Format version check first so future formats trigger clean fallback.
   const formatVersion = rawEnvelope.formatVersion;
-  if (typeof formatVersion !== 'number' || !Number.isInteger(formatVersion)) {
+  if (typeof formatVersion !== "number" || !Number.isInteger(formatVersion)) {
     return {
       ok: false,
-      code: 'INVALID_ENVELOPE',
-      message: 'Signed config envelope formatVersion must be an integer',
+      code: "INVALID_ENVELOPE",
+      message: "Signed config envelope formatVersion must be an integer",
     };
   }
   if (formatVersion !== SIGNED_CONFIG_FORMAT_VERSION) {
     return {
       ok: false,
-      code: 'UNSUPPORTED_FORMAT_VERSION',
+      code: "UNSUPPORTED_FORMAT_VERSION",
       message: `Unsupported signed config formatVersion: ${formatVersion} (supported: ${SIGNED_CONFIG_FORMAT_VERSION})`,
     };
   }
@@ -459,13 +489,14 @@ export function verifySignedConfigEnvelope(
   // 2. Parse root Ed25519 public key.
   let rootPublicKey: KeyObject;
   try {
-    const rawRootKey = options.rootPublicKey ?? options.rootPublicKeyPem ?? resolveEmbeddedRootPublicKeySpki();
+    const rawRootKey =
+      options.rootPublicKey ?? options.rootPublicKeyPem ?? resolveEmbeddedRootPublicKeySpki();
     rootPublicKey = parseEd25519PublicKey(rawRootKey);
   } catch (err) {
     return {
       ok: false,
-      code: 'INVALID_ROOT_KEY',
-      message: err instanceof Error ? err.message : 'Invalid root Ed25519 public key',
+      code: "INVALID_ROOT_KEY",
+      message: err instanceof Error ? err.message : "Invalid root Ed25519 public key",
     };
   }
 
@@ -486,13 +517,13 @@ export function verifySignedConfigEnvelope(
       !isPlainRecord(rev) ||
       parseIsoTimestampMs(rev.issuedAt) === null ||
       !Array.isArray(rev.revokedKeyIds) ||
-      rev.revokedKeyIds.some(id => !isNonEmptyString(id)) ||
+      rev.revokedKeyIds.some((id) => !isNonEmptyString(id)) ||
       !isNonEmptyString(rev.rootSignature)
     ) {
       return {
         ok: false,
-        code: 'INVALID_REVOCATION_LIST',
-        message: 'Revocation list is malformed',
+        code: "INVALID_REVOCATION_LIST",
+        message: "Revocation list is malformed",
       };
     }
 
@@ -503,8 +534,8 @@ export function verifySignedConfigEnvelope(
     if (!verifyEd25519Canonical(rootPublicKey, revocationBody, rev.rootSignature)) {
       return {
         ok: false,
-        code: 'INVALID_REVOCATION_LIST',
-        message: 'Revocation list rootSignature verification failed',
+        code: "INVALID_REVOCATION_LIST",
+        message: "Revocation list rootSignature verification failed",
       };
     }
 
@@ -536,26 +567,35 @@ export function verifySignedConfigEnvelope(
     !isNonEmptyString(cert.notAfter) ||
     !isNonEmptyString(cert.rootSignature)
   ) {
-    return failWithRevocations('INVALID_CERTIFICATE', 'Daily signing certificate is missing required fields');
+    return failWithRevocations(
+      "INVALID_CERTIFICATE",
+      "Daily signing certificate is missing required fields",
+    );
   }
 
   const notBeforeMs = parseIsoTimestampMs(cert.notBefore);
   const notAfterMs = parseIsoTimestampMs(cert.notAfter);
   if (notBeforeMs === null || notAfterMs === null || notAfterMs < notBeforeMs) {
-    return failWithRevocations('INVALID_CERTIFICATE', 'Daily signing certificate has invalid validity timestamps');
+    return failWithRevocations(
+      "INVALID_CERTIFICATE",
+      "Daily signing certificate has invalid validity timestamps",
+    );
   }
 
   // Certificate publicKeySpkiBase64 must be base64 SPKI DER (not PEM).
-  if (cert.publicKeySpkiBase64.trim().startsWith('-----BEGIN ')) {
-    return failWithRevocations('INVALID_CERTIFICATE', 'Daily signing certificate publicKeySpkiBase64 must be base64 SPKI DER');
+  if (cert.publicKeySpkiBase64.trim().startsWith("-----BEGIN ")) {
+    return failWithRevocations(
+      "INVALID_CERTIFICATE",
+      "Daily signing certificate publicKeySpkiBase64 must be base64 SPKI DER",
+    );
   }
   let dailyPublicKey: KeyObject;
   try {
     dailyPublicKey = parseEd25519PublicKey(cert.publicKeySpkiBase64);
   } catch (err) {
     return failWithRevocations(
-      'INVALID_CERTIFICATE',
-      err instanceof Error ? err.message : 'Invalid daily signing public key',
+      "INVALID_CERTIFICATE",
+      err instanceof Error ? err.message : "Invalid daily signing public key",
     );
   }
 
@@ -567,7 +607,7 @@ export function verifySignedConfigEnvelope(
   });
   if (!verifyEd25519Canonical(rootPublicKey, certBody, cert.rootSignature)) {
     return failWithRevocations(
-      'INVALID_CERTIFICATE_SIGNATURE',
+      "INVALID_CERTIFICATE_SIGNATURE",
       `Daily signing certificate "${cert.keyId}" failed root signature verification`,
     );
   }
@@ -575,7 +615,7 @@ export function verifySignedConfigEnvelope(
   // 5. Reject revoked daily signing keys.
   if (effectiveRevoked.has(cert.keyId)) {
     return failWithRevocations(
-      'CERTIFICATE_REVOKED',
+      "CERTIFICATE_REVOKED",
       `Daily signing certificate "${cert.keyId}" has been revoked`,
     );
   }
@@ -585,13 +625,13 @@ export function verifySignedConfigEnvelope(
   if (!options.ignoreExpiration) {
     if (nowMs < notBeforeMs) {
       return failWithRevocations(
-        'CERTIFICATE_NOT_YET_VALID',
+        "CERTIFICATE_NOT_YET_VALID",
         `Daily signing certificate "${cert.keyId}" is not valid until ${cert.notBefore}`,
       );
     }
     if (nowMs > notAfterMs) {
       return failWithRevocations(
-        'CERTIFICATE_EXPIRED',
+        "CERTIFICATE_EXPIRED",
         `Daily signing certificate "${cert.keyId}" expired at ${cert.notAfter}`,
       );
     }
@@ -599,33 +639,45 @@ export function verifySignedConfigEnvelope(
 
   // 7. Validate envelope metadata and payload container.
   const sequence = rawEnvelope.sequence;
-  if (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 1) {
-    return failWithRevocations('INVALID_SEQUENCE', 'Envelope sequence must be a positive safe integer');
+  if (typeof sequence !== "number" || !Number.isSafeInteger(sequence) || sequence < 1) {
+    return failWithRevocations(
+      "INVALID_SEQUENCE",
+      "Envelope sequence must be a positive safe integer",
+    );
   }
 
   const issuedAt = rawEnvelope.issuedAt;
   if (!isNonEmptyString(issuedAt) || parseIsoTimestampMs(issuedAt) === null) {
-    return failWithRevocations('INVALID_ENVELOPE', 'Envelope issuedAt must be a valid ISO timestamp');
+    return failWithRevocations(
+      "INVALID_ENVELOPE",
+      "Envelope issuedAt must be a valid ISO timestamp",
+    );
   }
 
   const expiresAt = rawEnvelope.expiresAt;
   let expiresAtMs: number | null = null;
   if (expiresAt !== undefined) {
     if (!isNonEmptyString(expiresAt)) {
-      return failWithRevocations('INVALID_ENVELOPE', 'Envelope expiresAt must be a valid ISO timestamp when present');
+      return failWithRevocations(
+        "INVALID_ENVELOPE",
+        "Envelope expiresAt must be a valid ISO timestamp when present",
+      );
     }
     expiresAtMs = parseIsoTimestampMs(expiresAt);
     if (expiresAtMs === null) {
-      return failWithRevocations('INVALID_ENVELOPE', 'Envelope expiresAt must be a valid ISO timestamp');
+      return failWithRevocations(
+        "INVALID_ENVELOPE",
+        "Envelope expiresAt must be a valid ISO timestamp",
+      );
     }
   }
 
   if (!isPlainRecord(rawEnvelope.payload)) {
-    return failWithRevocations('INVALID_ENVELOPE', 'Envelope payload must be a JSON object');
+    return failWithRevocations("INVALID_ENVELOPE", "Envelope payload must be a JSON object");
   }
 
   if (!isNonEmptyString(rawEnvelope.signature)) {
-    return failWithRevocations('INVALID_ENVELOPE', 'Envelope signature must be a non-empty string');
+    return failWithRevocations("INVALID_ENVELOPE", "Envelope signature must be a non-empty string");
   }
 
   // 8. Verify daily signing key signature over canonical envelope body.
@@ -638,15 +690,15 @@ export function verifySignedConfigEnvelope(
   });
   if (!verifyEd25519Canonical(dailyPublicKey, envBody, rawEnvelope.signature)) {
     return failWithRevocations(
-      'INVALID_ENVELOPE_SIGNATURE',
-      'Signed config envelope signature verification failed',
+      "INVALID_ENVELOPE_SIGNATURE",
+      "Signed config envelope signature verification failed",
     );
   }
 
   // 9. Check optional envelope expiration timestamp.
   if (!options.ignoreExpiration && expiresAtMs !== null && nowMs > expiresAtMs) {
     return failWithRevocations(
-      'ENVELOPE_EXPIRED',
+      "ENVELOPE_EXPIRED",
       `Signed config envelope expired at ${expiresAt as string}`,
     );
   }
@@ -655,12 +707,15 @@ export function verifySignedConfigEnvelope(
   if (options.lastAcceptedSequence !== undefined) {
     const lastSeq = options.lastAcceptedSequence;
     if (!Number.isSafeInteger(lastSeq) || lastSeq < 0) {
-      return failWithRevocations('INVALID_SEQUENCE', 'lastAcceptedSequence must be a non-negative safe integer');
+      return failWithRevocations(
+        "INVALID_SEQUENCE",
+        "lastAcceptedSequence must be a non-negative safe integer",
+      );
     }
     const allowEqual = options.allowEqualSequence ?? true;
     if (sequence < lastSeq || (!allowEqual && lastSeq > 0 && sequence <= lastSeq)) {
       return failWithRevocations(
-        'SEQUENCE_ROLLBACK',
+        "SEQUENCE_ROLLBACK",
         `Rejected config sequence ${sequence} (last accepted sequence: ${lastSeq})`,
       );
     }
@@ -670,20 +725,23 @@ export function verifySignedConfigEnvelope(
   const containerIssues = validateKnownPayloadContainers(rawEnvelope.payload);
   if (containerIssues.length > 0) {
     return failWithRevocations(
-      'PAYLOAD_OUT_OF_BOUNDS',
-      `Signed config payload structure failed validation (${containerIssues[0]?.message ?? 'invalid payload'})`,
+      "PAYLOAD_OUT_OF_BOUNDS",
+      `Signed config payload structure failed validation (${containerIssues[0]?.message ?? "invalid payload"})`,
       containerIssues,
     );
   }
 
-  const boundsIssues = validateSignedConfigPayloadBounds(rawEnvelope.payload as SignedConfigPayload, {
-    channel: options.channel ?? 'stable',
-    allowLocalDevLoopback: options.allowLocalDevLoopback,
-  });
+  const boundsIssues = validateSignedConfigPayloadBounds(
+    rawEnvelope.payload as SignedConfigPayload,
+    {
+      channel: options.channel ?? "stable",
+      allowLocalDevLoopback: options.allowLocalDevLoopback,
+    },
+  );
   if (boundsIssues.length > 0) {
     return failWithRevocations(
-      'PAYLOAD_OUT_OF_BOUNDS',
-      `Signed config payload exceeds built-in shell security bounds: ${boundsIssues[0]?.message ?? 'policy violation'}`,
+      "PAYLOAD_OUT_OF_BOUNDS",
+      `Signed config payload exceeds built-in shell security bounds: ${boundsIssues[0]?.message ?? "policy violation"}`,
       boundsIssues,
     );
   }

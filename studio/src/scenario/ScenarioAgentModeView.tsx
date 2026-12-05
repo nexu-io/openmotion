@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
 import {
   scenarioCategories,
   scenarioConcisePrompt,
@@ -12,36 +12,36 @@ import {
   type ScenarioPromptIntegration,
   type ScenarioRunSummaryForPrompt,
   type ScenarioStepDefinition,
-} from '../../../shared/scenarios';
+} from "../../../shared/scenarios";
 import type {
   PoolItem,
   PoolRef,
   ScenarioBundleReceipt,
   ScenarioRun,
   ScenarioStepState,
-} from '../../../shared/scenario-runs';
-import { Select } from '../components/ui';
-import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
-import { FilterChip } from '../components/ui/FilterChip';
-import { FieldInput, FieldTextarea } from '../components/ui/FormField';
-import type { useToast } from '../hooks/useToast';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { AssetPoolPanel, type PoolExportOptions } from './AssetPoolPanel';
-import { scenarioCover } from './scenarioCovers';
-import { buildShowcaseSlides } from './ScenarioStage';
-import type { BriefSaveRef, ScenarioRunApi } from './stepContract';
-import { briefPresetsFor, type BriefPreset } from './steps/briefPresets';
-import { SocialPlatformGlyph } from './steps/SocialPlatformGlyph';
-import { isScenarioConflictError, stepStatusLabel } from './steps/stepUtils';
-import { cleanBriefForSave, useBriefAutosave } from './useBriefAutosave';
+} from "../../../shared/scenario-runs";
+import { Select } from "../components/ui";
+import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
+import { FilterChip } from "../components/ui/FilterChip";
+import { FieldInput, FieldTextarea } from "../components/ui/FormField";
+import type { useToast } from "../hooks/useToast";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { AssetPoolPanel, type PoolExportOptions } from "./AssetPoolPanel";
+import { scenarioCover } from "./scenarioCovers";
+import { buildShowcaseSlides } from "./ScenarioStage";
+import type { BriefSaveRef, ScenarioRunApi } from "./stepContract";
+import { briefPresetsFor, type BriefPreset } from "./steps/briefPresets";
+import { SocialPlatformGlyph } from "./steps/SocialPlatformGlyph";
+import { isScenarioConflictError, stepStatusLabel } from "./steps/stepUtils";
+import { cleanBriefForSave, useBriefAutosave } from "./useBriefAutosave";
 
 const PRIMARY_FIELDS_BY_SCENARIO: Record<ScenarioId, readonly string[]> = {
-  'black-friday': ['productName', 'salePrice', 'promoCode', 'saleWindow', 'audience', 'cta'],
-  'motion-full-chain': ['concept', 'durationSeconds', 'aspect', 'visualStyle', 'audience'],
-  'gemini-4-neon': ['concept', 'codeStyle', 'durationSeconds', 'audience'],
-  'design-full-chain': ['productName', 'audience', 'visualStyle', 'cta'],
-  'ai-influencer': ['personaName', 'niche', 'topic', 'voiceStyle', 'audience'],
+  "black-friday": ["productName", "salePrice", "promoCode", "saleWindow", "audience", "cta"],
+  "motion-full-chain": ["concept", "durationSeconds", "aspect", "visualStyle", "audience"],
+  "gemini-4-neon": ["concept", "codeStyle", "durationSeconds", "audience"],
+  "design-full-chain": ["productName", "audience", "visualStyle", "cta"],
+  "ai-influencer": ["personaName", "niche", "topic", "voiceStyle", "audience"],
 };
 
 function initialBriefValues(
@@ -52,14 +52,14 @@ function initialBriefValues(
   const next: Record<string, string | string[]> = {};
   for (const field of fields) {
     const existing = brief?.[field.id];
-    if (field.kind === 'list' || field.kind === 'multi') {
+    if (field.kind === "list" || field.kind === "multi") {
       next[field.id] = Array.isArray(existing) ? [...existing] : [];
-    } else if (typeof existing === 'string') {
+    } else if (typeof existing === "string") {
       next[field.id] = existing;
-    } else if (field.id === 'language') {
-      next[field.id] = locale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+    } else if (field.id === "language") {
+      next[field.id] = locale.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
     } else {
-      next[field.id] = '';
+      next[field.id] = "";
     }
   }
   return next;
@@ -72,7 +72,7 @@ export type ScenarioAgentModeViewProps = {
   api: ScenarioRunApi;
   briefSaveRef: BriefSaveRef;
   integration: ScenarioPromptIntegration | null;
-  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
+  toast: Pick<ReturnType<typeof useToast>, "showToast">;
   poolItems: PoolItem[];
   highlightedIds: ReadonlySet<string>;
   onRefresh(): Promise<void>;
@@ -82,7 +82,7 @@ export type ScenarioAgentModeViewProps = {
       label?: string;
       tags?: string[];
       stepId?: string | null;
-      source: PoolItem['source'];
+      source: PoolItem["source"];
     }[],
   ): Promise<string[]>;
   onUpdatePoolItem(
@@ -141,16 +141,19 @@ export function ScenarioAgentModeView({
 
   const coverSrc = scenarioCover(scenario.id);
   const category = useMemo(
-    () => scenarioCategories.find(item => item.id === scenario.category),
+    () => scenarioCategories.find((item) => item.id === scenario.category),
     [scenario.category],
   );
   const showcaseSlides = useMemo(() => buildShowcaseSlides(scenario), [scenario]);
   const selectedSlide = useMemo(
-    () => showcaseSlides.find(slide => slide.id === selectedSlideId) ?? null,
+    () => showcaseSlides.find((slide) => slide.id === selectedSlideId) ?? null,
     [selectedSlideId, showcaseSlides],
   );
   const selectedSlideStep = useMemo(
-    () => (selectedSlide ? scenario.steps.find(step => step.id === selectedSlide.stepId) ?? null : null),
+    () =>
+      selectedSlide
+        ? (scenario.steps.find((step) => step.id === selectedSlide.stepId) ?? null)
+        : null,
     [scenario.steps, selectedSlide],
   );
 
@@ -174,8 +177,7 @@ export function ScenarioAgentModeView({
   useEffect(() => {
     const scenarioChanged = prevScenarioIdRef.current !== scenario.id;
     const prevRunId = prevRunIdRef.current;
-    const switchedToDifferentRun =
-      prevRunId !== runId && (prevRunId !== null || runId === null);
+    const switchedToDifferentRun = prevRunId !== runId && (prevRunId !== null || runId === null);
 
     prevScenarioIdRef.current = scenario.id;
     prevRunIdRef.current = runId;
@@ -193,14 +195,14 @@ export function ScenarioAgentModeView({
   // Merge remote brief updates without overwriting dirty or actively focused user inputs.
   useEffect(() => {
     if (!run?.brief) return;
-    setValues(prev => {
+    setValues((prev) => {
       const next = { ...prev };
       let changed = false;
       for (const field of scenario.briefFields) {
         if (dirtyFieldsRef.current.has(field.id) || activeFieldRef.current === field.id) continue;
         const remote = run.brief[field.id];
         if (remote === undefined) continue;
-        const prevSerialized = JSON.stringify(prev[field.id] ?? '');
+        const prevSerialized = JSON.stringify(prev[field.id] ?? "");
         const nextSerialized = JSON.stringify(remote);
         if (prevSerialized !== nextSerialized) {
           next[field.id] = Array.isArray(remote) ? [...remote] : remote;
@@ -215,7 +217,11 @@ export function ScenarioAgentModeView({
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
   const { flushBrief, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
+    scenario.briefFields,
+    api.mutate,
+    dirtyFieldsRef,
+    latestValuesRef,
+    briefSaveRef,
   );
 
   const updateField = (fieldId: string, value: string | string[]) => {
@@ -236,7 +242,7 @@ export function ScenarioAgentModeView({
     latestValuesRef.current = merged;
     setValues(merged);
     scheduleAutosave();
-    toast.showToast(t('Example applied'), 'info', 'feedback');
+    toast.showToast(t("Example applied"), "info", "feedback");
   };
 
   const handleClearAll = () => {
@@ -251,17 +257,18 @@ export function ScenarioAgentModeView({
 
   const hasAnyText = useMemo(
     () =>
-      scenario.briefFields.some(field => {
-        if (field.id === 'tone' || field.id === 'language') return false;
+      scenario.briefFields.some((field) => {
+        if (field.id === "tone" || field.id === "language") return false;
         const raw = values[field.id];
-        if (Array.isArray(raw)) return raw.some(v => v.trim().length > 0);
-        return typeof raw === 'string' && raw.trim().length > 0;
+        if (Array.isArray(raw)) return raw.some((v) => v.trim().length > 0);
+        return typeof raw === "string" && raw.trim().length > 0;
       }),
     [scenario.briefFields, values],
   );
 
   const fieldsById = useMemo(
-    () => new Map<string, ScenarioBriefField>(scenario.briefFields.map(field => [field.id, field])),
+    () =>
+      new Map<string, ScenarioBriefField>(scenario.briefFields.map((field) => [field.id, field])),
     [scenario.briefFields],
   );
 
@@ -269,24 +276,24 @@ export function ScenarioAgentModeView({
   const primaryFields = useMemo(
     () =>
       primaryFieldIds
-        .map(id => fieldsById.get(id))
+        .map((id) => fieldsById.get(id))
         .filter((field): field is ScenarioBriefField => Boolean(field)),
     [fieldsById, primaryFieldIds],
   );
 
   const remainingFields = useMemo(() => {
-    const primarySet = new Set<string>(['idea', ...primaryFieldIds]);
-    return scenario.briefFields.filter(field => !primarySet.has(field.id));
+    const primarySet = new Set<string>(["idea", ...primaryFieldIds]);
+    return scenario.briefFields.filter((field) => !primarySet.has(field.id));
   }, [primaryFieldIds, scenario.briefFields]);
 
-  const ideaField = fieldsById.get('idea');
-  const ideaValue = typeof values.idea === 'string' ? values.idea : '';
+  const ideaField = fieldsById.get("idea");
+  const ideaValue = typeof values.idea === "string" ? values.idea : "";
 
   const uniqueSkills = useMemo(() => scenarioSkills(scenario), [scenario]);
 
   const previewRunSummary: ScenarioRunSummaryForPrompt | null = useMemo(() => {
     if (!run) return null;
-    const stepsSummary: ScenarioRunSummaryForPrompt['steps'] = {};
+    const stepsSummary: ScenarioRunSummaryForPrompt["steps"] = {};
     for (const [key, st] of Object.entries(run.steps)) {
       stepsSummary[key] = {
         stepId: st.stepId,
@@ -303,7 +310,7 @@ export function ScenarioAgentModeView({
       brief: cleanBriefForSave(scenario.briefFields, values),
       activeStepId: run.activeStepId,
       steps: stepsSummary,
-      pool: run.pool.map(item => ({
+      pool: run.pool.map((item) => ({
         id: item.id,
         kind: item.kind as PoolKind,
         label: item.label,
@@ -315,8 +322,8 @@ export function ScenarioAgentModeView({
   }, [run, scenario.briefFields, values]);
 
   const previewPromptText = useMemo(() => {
-    if (!promptPreviewOpen) return '';
-    const currentIdea = typeof values.idea === 'string' ? values.idea : '';
+    if (!promptPreviewOpen) return "";
+    const currentIdea = typeof values.idea === "string" ? values.idea : "";
     return scenarioConcisePrompt(scenario, previewRunSummary, {
       customPrompt: currentIdea,
       locale,
@@ -330,10 +337,11 @@ export function ScenarioAgentModeView({
     try {
       await flushBrief();
       const currentIdeaText =
-        typeof latestValuesRef.current.idea === 'string' ? latestValuesRef.current.idea : '';
+        typeof latestValuesRef.current.idea === "string" ? latestValuesRef.current.idea : "";
       await onCopyAgentPrompt(currentIdeaText);
     } catch (error) {
-      if (!isScenarioConflictError(error)) toast.showToast(t('Could not save. Try again.'), 'error', 'feedback');
+      if (!isScenarioConflictError(error))
+        toast.showToast(t("Could not save. Try again."), "error", "feedback");
     } finally {
       setCopying(false);
     }
@@ -351,23 +359,29 @@ export function ScenarioAgentModeView({
 
   const renderField = (field: ScenarioBriefField, compact = false) => {
     const raw = values[field.id];
-    const stringVal = typeof raw === 'string' ? raw : '';
+    const stringVal = typeof raw === "string" ? raw : "";
     const arrayVal = Array.isArray(raw) ? raw : [];
     const inputId = `agent-brief-${scenario.id}-${field.id}`;
-    const isWide = field.kind === 'textarea' || field.kind === 'list' || field.kind === 'multi';
+    const isWide = field.kind === "textarea" || field.kind === "list" || field.kind === "multi";
 
     return (
       <div
         key={field.id}
-        className={isWide ? 'om-agent-param-field om-agent-param-field--wide' : 'om-agent-param-field'}
+        className={
+          isWide ? "om-agent-param-field om-agent-param-field--wide" : "om-agent-param-field"
+        }
         data-agent-field={field.id}
       >
         <label className="om-agent-param-label" htmlFor={inputId}>
           {t(field.label)}
-          {field.required && <span className="om-step-required" aria-hidden="true">*</span>}
+          {field.required && (
+            <span className="om-step-required" aria-hidden="true">
+              *
+            </span>
+          )}
         </label>
 
-        {field.kind === 'textarea' && (
+        {field.kind === "textarea" && (
           <FieldTextarea
             id={inputId}
             className="om-agent-textarea"
@@ -375,53 +389,63 @@ export function ScenarioAgentModeView({
             value={stringVal}
             maxLength={field.maxLength}
             placeholder={field.placeholder ? t(field.placeholder) : undefined}
-            onFocus={() => { activeFieldRef.current = field.id; }}
-            onBlur={() => { activeFieldRef.current = null; }}
-            onChange={e => updateField(field.id, e.target.value)}
+            onFocus={() => {
+              activeFieldRef.current = field.id;
+            }}
+            onBlur={() => {
+              activeFieldRef.current = null;
+            }}
+            onChange={(e) => updateField(field.id, e.target.value)}
           />
         )}
 
-        {(field.kind === 'text' || field.kind === 'url' || field.kind === 'price') && (
+        {(field.kind === "text" || field.kind === "url" || field.kind === "price") && (
           <FieldInput
             id={inputId}
-            density={compact ? 'compact' : 'regular'}
+            density={compact ? "compact" : "regular"}
             className="om-agent-input"
-            type={field.kind === 'url' ? 'url' : 'text'}
+            type={field.kind === "url" ? "url" : "text"}
             value={stringVal}
             maxLength={field.maxLength}
             placeholder={field.placeholder ? t(field.placeholder) : undefined}
-            onFocus={() => { activeFieldRef.current = field.id; }}
-            onBlur={() => { activeFieldRef.current = null; }}
-            onChange={e => updateField(field.id, e.target.value)}
+            onFocus={() => {
+              activeFieldRef.current = field.id;
+            }}
+            onBlur={() => {
+              activeFieldRef.current = null;
+            }}
+            onChange={(e) => updateField(field.id, e.target.value)}
           />
         )}
 
-        {field.kind === 'select' && field.options && (
+        {field.kind === "select" && field.options && (
           <Select
             label={t(field.label)}
-            value={stringVal || field.options[0]?.id || ''}
-            options={field.options.map(opt => ({ value: opt.id, label: t(opt.label) }))}
-            onCommit={next => updateField(field.id, next)}
+            value={stringVal || field.options[0]?.id || ""}
+            options={field.options.map((opt) => ({ value: opt.id, label: t(opt.label) }))}
+            onCommit={(next) => updateField(field.id, next)}
           />
         )}
 
-        {field.kind === 'multi' && field.options && (
+        {field.kind === "multi" && field.options && (
           <div className="om-step-chip-list" role="group" aria-label={t(field.label)}>
-            {field.options.map(opt => {
+            {field.options.map((opt) => {
               const selected = arrayVal.includes(opt.id);
               return (
                 <FilterChip
                   key={opt.id}
                   active={selected}
-                  className={field.id === 'platformFocus' ? 'om-step-platform-chip' : undefined}
+                  className={field.id === "platformFocus" ? "om-step-platform-chip" : undefined}
                   onClick={() => {
                     const next = selected
-                      ? arrayVal.filter(id => id !== opt.id)
+                      ? arrayVal.filter((id) => id !== opt.id)
                       : [...arrayVal, opt.id];
                     updateField(field.id, next);
                   }}
                 >
-                  {field.id === 'platformFocus' && <SocialPlatformGlyph platform={opt.id} size="sm" />}
+                  {field.id === "platformFocus" && (
+                    <SocialPlatformGlyph platform={opt.id} size="sm" />
+                  )}
                   <span>{t(opt.label)}</span>
                 </FilterChip>
               );
@@ -429,9 +453,9 @@ export function ScenarioAgentModeView({
           </div>
         )}
 
-        {field.kind === 'list' && (
+        {field.kind === "list" && (
           <div className="om-step-list-field">
-            {(arrayVal.length ? arrayVal : ['']).map((entry, idx) => (
+            {(arrayVal.length ? arrayVal : [""]).map((entry, idx) => (
               <div key={idx} className="om-step-list-row">
                 <FieldInput
                   density="compact"
@@ -440,10 +464,14 @@ export function ScenarioAgentModeView({
                   maxLength={field.maxLength}
                   placeholder={field.placeholder ? t(field.placeholder) : undefined}
                   aria-label={`${t(field.label)} ${idx + 1}`}
-                  onFocus={() => { activeFieldRef.current = field.id; }}
-                  onBlur={() => { activeFieldRef.current = null; }}
-                  onChange={e => {
-                    const next = arrayVal.length ? [...arrayVal] : [''];
+                  onFocus={() => {
+                    activeFieldRef.current = field.id;
+                  }}
+                  onBlur={() => {
+                    activeFieldRef.current = null;
+                  }}
+                  onChange={(e) => {
+                    const next = arrayVal.length ? [...arrayVal] : [""];
                     next[idx] = e.target.value;
                     updateField(field.id, next);
                   }}
@@ -453,7 +481,7 @@ export function ScenarioAgentModeView({
                     size="sm"
                     variant="ghost"
                     type="button"
-                    aria-label={t('Remove item')}
+                    aria-label={t("Remove item")}
                     icon={<RemixIcon name="close-line" size={14} />}
                     onClick={() => {
                       const next = arrayVal.filter((_, i) => i !== idx);
@@ -469,9 +497,9 @@ export function ScenarioAgentModeView({
                 size="sm"
                 type="button"
                 icon={<RemixIcon name="add-line" size={14} />}
-                onClick={() => updateField(field.id, [...(arrayVal.length ? arrayVal : ['']), ''])}
+                onClick={() => updateField(field.id, [...(arrayVal.length ? arrayVal : [""]), ""])}
               >
-                {t('Add item')}
+                {t("Add item")}
               </Button>
             )}
           </div>
@@ -486,21 +514,16 @@ export function ScenarioAgentModeView({
         <section
           className="om-agent-showcase"
           data-agent-section="showcase"
-          aria-label={t('Examples')}
+          aria-label={t("Examples")}
         >
           <header className="om-agent-showcase-hero">
             <span
               className="om-agent-showcase-cover"
-              data-has-cover={coverSrc && !coverFailed ? 'true' : undefined}
+              data-has-cover={coverSrc && !coverFailed ? "true" : undefined}
               aria-hidden="true"
             >
               {coverSrc && !coverFailed ? (
-                <img
-                  src={coverSrc}
-                  alt=""
-                  draggable={false}
-                  onError={() => setCoverFailed(true)}
-                />
+                <img src={coverSrc} alt="" draggable={false} onError={() => setCoverFailed(true)} />
               ) : (
                 <CoverPlaceholder fill />
               )}
@@ -531,12 +554,12 @@ export function ScenarioAgentModeView({
                   icon={<RemixIcon name="close-line" size={14} />}
                   onClick={() => setSelectedSlideId(null)}
                 >
-                  {t('Hide preview')}
+                  {t("Hide preview")}
                 </Button>
               ) : (
                 <span className="om-badge om-agent-showcase-tag">
                   <RemixIcon name="sparkling-line" size={11} />
-                  <span>{t('Examples')}</span>
+                  <span>{t("Examples")}</span>
                 </span>
               )}
             </div>
@@ -559,11 +582,7 @@ export function ScenarioAgentModeView({
                     onError={() => setVideoFailedId(selectedSlide.id)}
                   />
                 ) : selectedSlide.poster && !failedThumbs.has(selectedSlide.id) ? (
-                  <img
-                    src={selectedSlide.poster}
-                    alt={t(selectedSlide.title)}
-                    draggable={false}
-                  />
+                  <img src={selectedSlide.poster} alt={t(selectedSlide.title)} draggable={false} />
                 ) : (
                   <CoverPlaceholder fill />
                 )}
@@ -591,14 +610,14 @@ export function ScenarioAgentModeView({
                   icon={<RemixIcon name="arrow-right-line" size={13} />}
                   onClick={() => onOpenStep(selectedSlide.stepId)}
                 >
-                  {t('Open step')}
+                  {t("Open step")}
                 </Button>
               </div>
             </div>
           )}
 
-          <div className="om-agent-showcase-strip" role="list" aria-label={t('Example preview')}>
-            {showcaseSlides.map(slide => {
+          <div className="om-agent-showcase-strip" role="list" aria-label={t("Example preview")}>
+            {showcaseSlides.map((slide) => {
               const selected = slide.id === selectedSlideId;
               const thumbFailed = failedThumbs.has(slide.id);
               return (
@@ -608,12 +627,12 @@ export function ScenarioAgentModeView({
                   type="button"
                   role="listitem"
                   className="om-agent-showcase-card"
-                  data-selected={selected ? 'true' : undefined}
+                  data-selected={selected ? "true" : undefined}
                   data-showcase-step={slide.stepId}
                   aria-pressed={selected}
                   onClick={() => {
                     setVideoFailedId(null);
-                    setSelectedSlideId(prev => (prev === slide.id ? null : slide.id));
+                    setSelectedSlideId((prev) => (prev === slide.id ? null : slide.id));
                   }}
                 >
                   <span className="om-agent-showcase-thumb">
@@ -624,7 +643,7 @@ export function ScenarioAgentModeView({
                         loading="lazy"
                         draggable={false}
                         onError={() =>
-                          setFailedThumbs(prev => {
+                          setFailedThumbs((prev) => {
                             const next = new Set(prev);
                             next.add(slide.id);
                             return next;
@@ -686,24 +705,24 @@ export function ScenarioAgentModeView({
         <section
           className="om-agent-composer"
           data-agent-section="composer"
-          inert={api.busy.has('create-new-run')}
-          aria-label={t('Input')}
+          inert={api.busy.has("create-new-run")}
+          aria-label={t("Input")}
         >
           <header className="om-agent-composer-header">
             <div className="om-agent-composer-title-group">
               <span className="om-agent-composer-icon" aria-hidden="true">
                 <RemixIcon name="sparkling-line" size={16} />
               </span>
-              <h2 className="om-agent-composer-title">{t('Input')}</h2>
-              {api.busy.has('brief-autosave') && (
-                <span className="om-step-muted">{t('Saving…')}</span>
+              <h2 className="om-agent-composer-title">{t("Input")}</h2>
+              {api.busy.has("brief-autosave") && (
+                <span className="om-step-muted">{t("Saving…")}</span>
               )}
             </div>
 
             <div className="om-agent-composer-presets">
-              <span className="om-brief-presets-label">{t('Try:')}</span>
+              <span className="om-brief-presets-label">{t("Try:")}</span>
               <div className="om-step-chip-list">
-                {presets.map(preset => (
+                {presets.map((preset) => (
                   <Button
                     key={preset.id}
                     variant="ghost"
@@ -717,7 +736,7 @@ export function ScenarioAgentModeView({
                 ))}
                 {hasAnyText && (
                   <Button variant="ghost" size="sm" type="button" onClick={handleClearAll}>
-                    {t('Clear')}
+                    {t("Clear")}
                   </Button>
                 )}
               </div>
@@ -728,17 +747,21 @@ export function ScenarioAgentModeView({
             id={`agent-prompt-${scenario.id}`}
             className="om-agent-prompt-input"
             rows={4}
-            aria-label={t('Prompt')}
-            placeholder={t('Describe what you want this workflow to create…')}
+            aria-label={t("Prompt")}
+            placeholder={t("Describe what you want this workflow to create…")}
             value={ideaValue}
             maxLength={ideaField?.maxLength}
-            onFocus={() => { activeFieldRef.current = 'idea'; }}
-            onBlur={() => { activeFieldRef.current = null; }}
-            onChange={e => updateField('idea', e.target.value)}
+            onFocus={() => {
+              activeFieldRef.current = "idea";
+            }}
+            onBlur={() => {
+              activeFieldRef.current = null;
+            }}
+            onChange={(e) => updateField("idea", e.target.value)}
           />
 
           <div className="om-agent-param-grid">
-            {primaryFields.map(field => renderField(field, true))}
+            {primaryFields.map((field) => renderField(field, true))}
           </div>
 
           {remainingFields.length > 0 && (
@@ -749,13 +772,13 @@ export function ScenarioAgentModeView({
                 type="button"
                 aria-expanded={moreExpanded}
                 icon={<RemixIcon name="equalizer-line" size={14} />}
-                onClick={() => setMoreExpanded(prev => !prev)}
+                onClick={() => setMoreExpanded((prev) => !prev)}
               >
-                {t(moreExpanded ? 'Hide parameters' : 'More parameters')}
+                {t(moreExpanded ? "Hide parameters" : "More parameters")}
               </Button>
               {moreExpanded && (
                 <div className="om-agent-param-grid om-agent-param-grid--more">
-                  {remainingFields.map(field => renderField(field, true))}
+                  {remainingFields.map((field) => renderField(field, true))}
                 </div>
               )}
             </div>
@@ -764,8 +787,8 @@ export function ScenarioAgentModeView({
           <footer className="om-agent-composer-footer">
             <span className="om-agent-composer-status">
               {poolItems.length > 0
-                ? t('{count} assets ready for Agent', { count: poolItems.length })
-                : t('Add reference files above to share with your Agent.')}
+                ? t("{count} assets ready for Agent", { count: poolItems.length })
+                : t("Add reference files above to share with your Agent.")}
             </span>
             <Button
               variant="ghost"
@@ -774,18 +797,14 @@ export function ScenarioAgentModeView({
               icon={<RemixIcon name="route-line" size={14} />}
               onClick={onSwitchToManual}
             >
-              {t('Switch to step by step')}
+              {t("Switch to step by step")}
             </Button>
           </footer>
         </section>
       </div>
 
-      <aside className="om-agent-mode-sidebar" aria-label={t('MCP instructions')}>
-        <section
-          className="om-agent-copy-panel"
-          data-agent-section="copy-agent"
-          aria-label="MCP"
-        >
+      <aside className="om-agent-mode-sidebar" aria-label={t("MCP instructions")}>
+        <section className="om-agent-copy-panel" data-agent-section="copy-agent" aria-label="MCP">
           <Button
             variant="primary"
             size="md"
@@ -793,13 +812,15 @@ export function ScenarioAgentModeView({
             className="om-agent-copy-primary"
             loading={copying}
             icon={<RemixIcon name="plug-line" size={16} />}
-            title={t('Copy MCP prompt')}
+            title={t("Copy MCP prompt")}
             onClick={() => void handleCopyClick()}
           >
             MCP
           </Button>
           <p className="om-agent-copy-subtitle">
-            {t('Copies concise metadata, attached Assets, and this workflow’s Skills for your Agent.')}
+            {t(
+              "Copies concise metadata, attached Assets, and this workflow’s Skills for your Agent.",
+            )}
           </p>
           <div className="om-agent-copy-actions">
             <Button
@@ -810,7 +831,7 @@ export function ScenarioAgentModeView({
               icon={<RemixIcon name="refresh-line" size={14} />}
               onClick={() => void handleSyncClick()}
             >
-              {t('Sync')}
+              {t("Sync")}
             </Button>
             <Button
               variant="ghost"
@@ -819,7 +840,7 @@ export function ScenarioAgentModeView({
               icon={<RemixIcon name="plug-line" size={14} />}
               onClick={() => onOpenMcp()}
             >
-              {t('MCP guide')}
+              {t("MCP guide")}
             </Button>
             <Button
               variant="ghost"
@@ -827,25 +848,23 @@ export function ScenarioAgentModeView({
               type="button"
               aria-expanded={promptPreviewOpen}
               icon={<RemixIcon name="code-s-slash-line" size={14} />}
-              onClick={() => setPromptPreviewOpen(prev => !prev)}
+              onClick={() => setPromptPreviewOpen((prev) => !prev)}
             >
-              {t(promptPreviewOpen ? 'Hide prompt' : 'Preview prompt')}
+              {t(promptPreviewOpen ? "Hide prompt" : "Preview prompt")}
             </Button>
           </div>
-          {promptPreviewOpen && (
-            <pre className="om-agent-prompt-preview">{previewPromptText}</pre>
-          )}
+          {promptPreviewOpen && <pre className="om-agent-prompt-preview">{previewPromptText}</pre>}
         </section>
 
         <section
           className="om-agent-skills-panel"
           data-agent-section="skills-workflow"
-          aria-label={t('Skills workflow')}
+          aria-label={t("Skills workflow")}
         >
           <header className="om-agent-skills-header">
-            <h2 className="om-agent-skills-title">{t('Skills workflow')}</h2>
+            <h2 className="om-agent-skills-title">{t("Skills workflow")}</h2>
             <span className="om-agent-skills-meta">
-              {t('{steps} steps · {skills} skills', {
+              {t("{steps} steps · {skills} skills", {
                 steps: scenario.steps.length,
                 skills: uniqueSkills.length,
               })}
@@ -853,17 +872,13 @@ export function ScenarioAgentModeView({
           </header>
 
           <ol className="om-agent-skills-timeline">
-            {scenario.steps.map(step => {
+            {scenario.steps.map((step) => {
               const stepState = run?.steps[step.id];
-              const status: ScenarioStepState['status'] =
-                stepState?.status ?? (step.type === 'brief' ? 'in-progress' : 'todo');
+              const status: ScenarioStepState["status"] =
+                stepState?.status ?? (step.type === "brief" ? "in-progress" : "todo");
               const iterationsCount = stepState?.iterations.length ?? 0;
               return (
-                <li
-                  key={step.id}
-                  className="om-agent-skills-step"
-                  data-agent-step={step.id}
-                >
+                <li key={step.id} className="om-agent-skills-step" data-agent-step={step.id}>
                   <span
                     className="om-agent-skills-step-icon"
                     data-step-type={step.type}
@@ -880,7 +895,7 @@ export function ScenarioAgentModeView({
                         </span>
                         {iterationsCount > 0 && (
                           <span className="om-step-badge">
-                            {t('{count} versions', { count: iterationsCount })}
+                            {t("{count} versions", { count: iterationsCount })}
                           </span>
                         )}
                       </div>
@@ -888,10 +903,10 @@ export function ScenarioAgentModeView({
                         variant="ghost"
                         size="sm"
                         type="button"
-                        aria-label={t('Open {step} in step-by-step mode', {
+                        aria-label={t("Open {step} in step-by-step mode", {
                           step: t(step.title),
                         })}
-                        title={t('Open {step} in step-by-step mode', {
+                        title={t("Open {step} in step-by-step mode", {
                           step: t(step.title),
                         })}
                         icon={<RemixIcon name="arrow-right-line" size={14} />}
@@ -901,7 +916,7 @@ export function ScenarioAgentModeView({
                     <p className="om-agent-skills-step-hint">{t(step.hint)}</p>
                     {step.skills && step.skills.length > 0 && (
                       <div className="om-agent-skill-list">
-                        {step.skills.map(skill => (
+                        {step.skills.map((skill) => (
                           <span
                             key={`${step.id}:${skill.id}`}
                             className="om-agent-skill-chip"
@@ -909,7 +924,7 @@ export function ScenarioAgentModeView({
                             title={t(skill.role)}
                           >
                             <RemixIcon
-                              name={skill.source === 'library' ? 'book-open-line' : 'route-line'}
+                              name={skill.source === "library" ? "book-open-line" : "route-line"}
                               size={12}
                             />
                             <span>{t(skill.label)}</span>

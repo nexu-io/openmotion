@@ -1,50 +1,50 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { assetMediaUrl } from '../../../shared/asset-library';
-import { designRoutes } from '../../../shared/design-project';
-import type { PoolItem, ScenarioRun } from '../../../shared/scenario-runs';
-import { Skeleton } from '../components/ui/Skeleton';
-import { VideoFrameThumbnail } from '../components/ui/VideoFrameThumbnail';
-import { ScaledPreviewThumb } from '../design/ScaledPreviewThumb';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { AssetAudioPreview } from '../motion/AssetAudioPreview';
-import { AssetHoverVideo } from '../motion/AssetHoverVideo';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Dialog } from "@base-ui/react/dialog";
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { assetMediaUrl } from "../../../shared/asset-library";
+import { designRoutes } from "../../../shared/design-project";
+import type { PoolItem, ScenarioRun } from "../../../shared/scenario-runs";
+import { Skeleton } from "../components/ui/Skeleton";
+import { VideoFrameThumbnail } from "../components/ui/VideoFrameThumbnail";
+import { ScaledPreviewThumb } from "../design/ScaledPreviewThumb";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { AssetAudioPreview } from "../motion/AssetAudioPreview";
+import { AssetHoverVideo } from "../motion/AssetHoverVideo";
 
 export function resolvePoolTextContent(item: PoolItem, run?: ScenarioRun | null): string {
-  if (item.ref.type !== 'text' || !run) return item.label;
+  if (item.ref.type !== "text" || !run) return item.label;
   const { stepId, iterationId } = item.ref;
   const stepState = run.steps[stepId];
-  const iteration = stepState?.iterations.find(it => it.id === iterationId);
+  const iteration = stepState?.iterations.find((it) => it.id === iterationId);
   if (!iteration) return item.label;
 
   for (const output of iteration.outputs) {
-    if (output.type === 'script' && output.text.trim()) {
+    if (output.type === "script" && output.text.trim()) {
       return output.text.trim();
     }
-    if (output.type === 'social' && output.posts.length > 0) {
+    if (output.type === "social" && output.posts.length > 0) {
       return output.posts
-        .map(post => `[${post.platform}] ${post.title ? `${post.title}\n` : ''}${post.text}`)
-        .join('\n\n');
+        .map((post) => `[${post.platform}] ${post.title ? `${post.title}\n` : ""}${post.text}`)
+        .join("\n\n");
     }
-    if (output.type === 'brief') {
+    if (output.type === "brief") {
       const pairs = Object.entries(output.values)
         .map(([key, value]) => {
-          const text = Array.isArray(value) ? value.join(', ') : value;
-          return text ? `${key}: ${text}` : '';
+          const text = Array.isArray(value) ? value.join(", ") : value;
+          return text ? `${key}: ${text}` : "";
         })
         .filter(Boolean);
-      if (pairs.length > 0) return pairs.join('\n');
+      if (pairs.length > 0) return pairs.join("\n");
     }
   }
   return item.label;
 }
 
 export function designPreviewUrlForPoolItem(item: PoolItem): string | null {
-  if (item.ref.type !== 'design') return null;
-  const base = designRoutes.raw(item.ref.projectId, 'index.html');
+  if (item.ref.type !== "design") return null;
+  const base = designRoutes.raw(item.ref.projectId, "index.html");
   if (item.ref.versionId) {
     return `${base}?version=${encodeURIComponent(item.ref.versionId)}`;
   }
@@ -54,7 +54,7 @@ export function designPreviewUrlForPoolItem(item: PoolItem): string | null {
 export type PoolThumbProps = {
   item: PoolItem;
   run?: ScenarioRun | null;
-  size?: 'sm' | 'md' | 'lg';
+  size?: "sm" | "md" | "lg";
   hoverPreview?: boolean;
   className?: string;
 };
@@ -62,9 +62,9 @@ export type PoolThumbProps = {
 export function PoolThumb({
   item,
   run,
-  size = 'md',
+  size = "md",
   hoverPreview = false,
-  className = '',
+  className = "",
 }: PoolThumbProps) {
   const { t } = useI18n();
   const [loaded, setLoaded] = useState(false);
@@ -72,10 +72,10 @@ export function PoolThumb({
   const [hovered, setHovered] = useState(false);
 
   const src = useMemo(() => {
-    if (item.ref.type === 'asset') {
+    if (item.ref.type === "asset") {
       return assetMediaUrl(item.ref.assetId, item.ref.versionId);
     }
-    return designPreviewUrlForPoolItem(item) ?? '';
+    return designPreviewUrlForPoolItem(item) ?? "";
   }, [item]);
 
   useEffect(() => {
@@ -84,16 +84,19 @@ export function PoolThumb({
   }, [src]);
 
   const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  if (item.kind === 'image' && item.ref.type === 'asset') {
+  if (item.kind === "image" && item.ref.type === "asset") {
     return (
-      <div className={`om-scenario-thumb om-scenario-thumb--${size} ${className}`} data-kind="image">
+      <div
+        className={`om-scenario-thumb om-scenario-thumb--${size} ${className}`}
+        data-kind="image"
+      >
         {failed ? (
           <div className="om-scenario-thumb-fallback">
-            <RemixIcon name="image-line" size={size === 'sm' ? 14 : 20} />
+            <RemixIcon name="image-line" size={size === "sm" ? 14 : 20} />
           </div>
         ) : (
           <>
@@ -113,26 +116,26 @@ export function PoolThumb({
     );
   }
 
-  if (item.kind === 'video' && item.ref.type === 'asset') {
+  if (item.kind === "video" && item.ref.type === "asset") {
     return (
       <div
         className={`om-scenario-thumb om-scenario-thumb--${size} ${className}`}
         data-kind="video"
-        onPointerEnter={event => {
-          if (hoverPreview && event.pointerType !== 'touch' && !prefersReducedMotion) {
+        onPointerEnter={(event) => {
+          if (hoverPreview && event.pointerType !== "touch" && !prefersReducedMotion) {
             setHovered(true);
           }
         }}
         onPointerLeave={() => setHovered(false)}
       >
-        <VideoFrameThumbnail src={src} fallbackLabel={t('Video')} />
+        <VideoFrameThumbnail src={src} fallbackLabel={t("Video")} />
         {hoverPreview && hovered && !prefersReducedMotion && <AssetHoverVideo src={src} />}
       </div>
     );
   }
 
-  if (item.kind === 'audio' && item.ref.type === 'asset') {
-    if (size === 'sm') {
+  if (item.kind === "audio" && item.ref.type === "asset") {
+    if (size === "sm") {
       return (
         <div className={`om-scenario-thumb om-scenario-thumb--sm ${className}`} data-kind="audio">
           <div className="om-scenario-thumb-fallback">
@@ -145,14 +148,14 @@ export function PoolThumb({
       <div
         className={`om-scenario-thumb om-scenario-thumb--${size} om-scenario-thumb--audio ${className}`}
         data-kind="audio"
-        onClick={event => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
         {failed ? (
           <div className="om-scenario-thumb-fallback">
             <RemixIcon name="error-warning-line" size={18} />
-            <span>{t('Audio unavailable')}</span>
+            <span>{t("Audio unavailable")}</span>
             <Button variant="ghost" size="sm" onClick={() => setFailed(false)}>
-              {t('Retry')}
+              {t("Retry")}
             </Button>
           </div>
         ) : (
@@ -162,8 +165,8 @@ export function PoolThumb({
     );
   }
 
-  if (item.kind === 'page' && item.ref.type === 'design') {
-    if (size === 'sm') {
+  if (item.kind === "page" && item.ref.type === "design") {
+    if (size === "sm") {
       return (
         <div className={`om-scenario-thumb om-scenario-thumb--sm ${className}`} data-kind="page">
           <div className="om-scenario-thumb-fallback">
@@ -179,11 +182,14 @@ export function PoolThumb({
     );
   }
 
-  if (item.kind === 'motion') {
+  if (item.kind === "motion") {
     return (
-      <div className={`om-scenario-thumb om-scenario-thumb--${size} om-scenario-thumb--motion ${className}`} data-kind="motion">
-        <RemixIcon name="film-line" size={size === 'sm' ? 14 : 24} />
-        {size !== 'sm' && <span className="om-scenario-thumb-caption">{item.label}</span>}
+      <div
+        className={`om-scenario-thumb om-scenario-thumb--${size} om-scenario-thumb--motion ${className}`}
+        data-kind="motion"
+      >
+        <RemixIcon name="film-line" size={size === "sm" ? 14 : 24} />
+        {size !== "sm" && <span className="om-scenario-thumb-caption">{item.label}</span>}
       </div>
     );
   }
@@ -192,8 +198,11 @@ export function PoolThumb({
   const snippet = textBody.length > 120 ? `${textBody.slice(0, 120)}…` : textBody;
 
   return (
-    <div className={`om-scenario-thumb om-scenario-thumb--${size} om-scenario-thumb--text ${className}`} data-kind="text">
-      {size === 'sm' ? (
+    <div
+      className={`om-scenario-thumb om-scenario-thumb--${size} om-scenario-thumb--text ${className}`}
+      data-kind="text"
+    >
+      {size === "sm" ? (
         <RemixIcon name="file-text-line" size={14} />
       ) : (
         <p className="om-scenario-thumb-snippet">{snippet}</p>
@@ -214,13 +223,13 @@ export type PoolItemPreviewDialogProps = {
   onCopyReference?(item: PoolItem): void;
 };
 
-const POOL_KIND_LABELS: Record<PoolItem['kind'], string> = {
-  image: 'Image',
-  video: 'Video',
-  audio: 'Audio',
-  page: 'Page',
-  motion: 'Motion',
-  text: 'Text',
+const POOL_KIND_LABELS: Record<PoolItem["kind"], string> = {
+  image: "Image",
+  video: "Video",
+  audio: "Audio",
+  page: "Page",
+  motion: "Motion",
+  text: "Text",
 };
 
 export function PoolItemPreviewDialog({
@@ -245,11 +254,11 @@ export function PoolItemPreviewDialog({
   // Pause video automatically when offscreen or unmounted.
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !item || item.kind !== 'video') return;
+    if (!video || !item || item.kind !== "video") return;
     let observer: IntersectionObserver | undefined;
-    if (typeof IntersectionObserver !== 'undefined') {
-      observer = new IntersectionObserver(entries => {
-        if (entries.some(entry => !entry.isIntersecting)) {
+    if (typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => !entry.isIntersecting)) {
           video.pause();
         }
       });
@@ -263,24 +272,31 @@ export function PoolItemPreviewDialog({
 
   if (!item) return null;
 
-  const assetUrl = item.ref.type === 'asset' ? assetMediaUrl(item.ref.assetId, item.ref.versionId) : null;
+  const assetUrl =
+    item.ref.type === "asset" ? assetMediaUrl(item.ref.assetId, item.ref.versionId) : null;
   const pageUrl = designPreviewUrlForPoolItem(item);
-  const fullText = item.ref.type === 'text' ? resolvePoolTextContent(item, run) : null;
-  const canOpen = item.ref.type === 'asset' || item.ref.type === 'design' || item.ref.type === 'motion';
+  const fullText = item.ref.type === "text" ? resolvePoolTextContent(item, run) : null;
+  const canOpen =
+    item.ref.type === "asset" || item.ref.type === "design" || item.ref.type === "motion";
   const canDownload =
-    item.ref.type === 'asset' ||
-    item.ref.type === 'design' ||
-    item.ref.type === 'text' ||
-    (item.ref.type === 'motion' && canDownloadMotion);
+    item.ref.type === "asset" ||
+    item.ref.type === "design" ||
+    item.ref.type === "text" ||
+    (item.ref.type === "motion" && canDownloadMotion);
 
   return (
-    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="hf-overlay-backdrop om-scenario-backdrop" />
         <Dialog.Popup
           data-feedback-modal=""
           className="om-dialog om-scenario-preview-dialog"
-          onKeyDown={event => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
         >
           <header className="om-scenario-preview-header">
             <div className="om-scenario-preview-heading">
@@ -290,7 +306,7 @@ export function PoolItemPreviewDialog({
             <IconButton
               variant="ghost"
               size="sm"
-              aria-label={t('Close preview')}
+              aria-label={t("Close preview")}
               onClick={onClose}
               icon={<RemixIcon name="close-line" size={18} />}
             />
@@ -300,19 +316,19 @@ export function PoolItemPreviewDialog({
             {failed ? (
               <div className="om-scenario-preview-error" role="alert">
                 <RemixIcon name="error-warning-line" size={24} />
-                <p>{t('Preview unavailable')}</p>
+                <p>{t("Preview unavailable")}</p>
                 <Button variant="secondary" size="sm" onClick={() => setFailed(false)}>
-                  {t('Retry')}
+                  {t("Retry")}
                 </Button>
               </div>
-            ) : item.kind === 'image' && assetUrl ? (
+            ) : item.kind === "image" && assetUrl ? (
               <img
                 className="om-scenario-preview-media"
                 src={assetUrl}
                 alt={item.label}
                 onError={() => setFailed(true)}
               />
-            ) : item.kind === 'video' && assetUrl ? (
+            ) : item.kind === "video" && assetUrl ? (
               <video
                 ref={videoRef}
                 className="om-scenario-preview-media"
@@ -322,18 +338,18 @@ export function PoolItemPreviewDialog({
                 preload="metadata"
                 onError={() => setFailed(true)}
               />
-            ) : item.kind === 'audio' && assetUrl ? (
+            ) : item.kind === "audio" && assetUrl ? (
               <div className="om-scenario-preview-audio">
                 <AssetAudioPreview src={assetUrl} onError={() => setFailed(true)} />
               </div>
-            ) : item.kind === 'page' && pageUrl ? (
+            ) : item.kind === "page" && pageUrl ? (
               <iframe
                 className="om-scenario-preview-iframe"
                 sandbox="allow-scripts"
                 src={pageUrl}
                 title={item.label}
               />
-            ) : item.kind === 'motion' && item.ref.type === 'motion' ? (
+            ) : item.kind === "motion" && item.ref.type === "motion" ? (
               <div className="om-scenario-preview-motion">
                 <RemixIcon name="film-line" size={36} />
                 <strong>{item.label}</strong>
@@ -355,7 +371,7 @@ export function PoolItemPreviewDialog({
                   onClose();
                 }}
               >
-                {t('Use in current step')}
+                {t("Use in current step")}
               </Button>
             )}
             {canDownload && onDownload && (
@@ -365,7 +381,7 @@ export function PoolItemPreviewDialog({
                 icon={<RemixIcon name="download-2-line" size={14} />}
                 onClick={() => onDownload(item)}
               >
-                {t('Download')}
+                {t("Download")}
               </Button>
             )}
             {canOpen && onOpen && (
@@ -378,7 +394,7 @@ export function PoolItemPreviewDialog({
                   onClose();
                 }}
               >
-                {t('Open')}
+                {t("Open")}
               </Button>
             )}
             {onCopyReference && (
@@ -388,7 +404,7 @@ export function PoolItemPreviewDialog({
                 icon={<RemixIcon name="file-copy-line" size={14} />}
                 onClick={() => onCopyReference(item)}
               >
-                {t('Copy reference')}
+                {t("Copy reference")}
               </Button>
             )}
           </footer>

@@ -1,34 +1,34 @@
-import type { PrismMotionCatalog, PreparedCatalogTemplate } from './prism-motion-catalog.ts';
-import { BUILTIN_TEMPLATES, builtinTemplateMetadata, getBuiltinTemplateSource } from './builtin-template-source.ts';
-import { createHash, randomUUID } from 'node:crypto';
-import { mimeTypeForPath, normalizeCatalogAssetPath } from './catalog-template-source.ts';
-import { and, asc, eq } from 'drizzle-orm';
+import type { PrismMotionCatalog, PreparedCatalogTemplate } from "./prism-motion-catalog.ts";
 import {
-  hasMinRole,
-  hasScope,
-  type AuthContext,
-} from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { BlobMetadata, StoragePort } from '../contracts/storage.ts';
-import type { Database, DbExecutor } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { workspaces } from '../db/schema/auth.ts';
-import { idempotencyReceipts as receipts } from '../db/schema/jobs.ts';
+  BUILTIN_TEMPLATES,
+  builtinTemplateMetadata,
+  getBuiltinTemplateSource,
+} from "./builtin-template-source.ts";
+import { createHash, randomUUID } from "node:crypto";
+import { mimeTypeForPath, normalizeCatalogAssetPath } from "./catalog-template-source.ts";
+import { and, asc, eq } from "drizzle-orm";
+import { hasMinRole, hasScope, type AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { BlobMetadata, StoragePort } from "../contracts/storage.ts";
+import type { Database, DbExecutor } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { workspaces } from "../db/schema/auth.ts";
+import { idempotencyReceipts as receipts } from "../db/schema/jobs.ts";
 import {
   catalogTemplateFiles,
   catalogTemplates,
   type CatalogTemplateKind,
-} from '../db/schema/blobs-assets.ts';
+} from "../db/schema/blobs-assets.ts";
 import {
   projectFiles,
   projectHistoryEntries,
   projectVersionFiles,
   projectVersions,
-} from '../db/schema/project-files.ts';
-import { projects, sessions } from '../db/schema/projects.ts';
-import type { Logger } from '../infra/logger.ts';
-import type { HotTextCache } from '../infra/redis.ts';
-import { catalogBlobKey } from '../infra/storage.ts';
+} from "../db/schema/project-files.ts";
+import { projects, sessions } from "../db/schema/projects.ts";
+import type { Logger } from "../infra/logger.ts";
+import type { HotTextCache } from "../infra/redis.ts";
+import { catalogBlobKey } from "../infra/storage.ts";
 import {
   compareFeaturedTemplates,
   isEditableTemplate,
@@ -36,7 +36,7 @@ import {
   templateWorkflow,
   type GalleryTemplate,
   type TemplatePage,
-} from '../../shared/catalog.ts';
+} from "../../shared/catalog.ts";
 import {
   computeProjectRevision,
   isSha256Hex,
@@ -45,32 +45,40 @@ import {
   projectPath,
   validateProjectTitle,
   validateStableRequestId,
-} from '../../shared/project-validation.ts';
+} from "../../shared/project-validation.ts";
 import {
   authoredTemplateGuide,
   compactNativeGuideStage,
   upgradeTemplateGuidePage,
-} from '../../shared/template-guide.ts';
-import { catalogLocale } from '../../shared/template-locale.ts';
-import { assertAgentSessionAccess } from './project-files-service.ts';
-import { RuntimeTemplateAssets } from './runtime-template-assets.ts';
+} from "../../shared/template-guide.ts";
+import { catalogLocale } from "../../shared/template-locale.ts";
+import { assertAgentSessionAccess } from "./project-files-service.ts";
+import { RuntimeTemplateAssets } from "./runtime-template-assets.ts";
 
 export {
-  BUILTIN_TEMPLATES, GSAP_CDN_URL, NATIVE_PROJECT_CONFIG, WELCOME_PROJECT_TITLE,
-  WELCOME_PROJECT_TITLE_KEY, WELCOME_SHARED_ASSETS, WELCOME_TEMPLATE_ID,
+  BUILTIN_TEMPLATES,
+  GSAP_CDN_URL,
+  NATIVE_PROJECT_CONFIG,
+  WELCOME_PROJECT_TITLE,
+  WELCOME_PROJECT_TITLE_KEY,
+  WELCOME_SHARED_ASSETS,
+  WELCOME_TEMPLATE_ID,
   type BuiltinTemplateDefinition,
-} from './builtin-template-source.ts';
-export { mimeTypeForPath, normalizeCatalogAssetPath } from './catalog-template-source.ts';
+} from "./builtin-template-source.ts";
+export { mimeTypeForPath, normalizeCatalogAssetPath } from "./catalog-template-source.ts";
 
 const TEMPLATE_ID_REGEX = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
 const DEFAULT_PRESIGN_GET_TTL_SEC = 900;
-const REDIRECT_CACHE_CONTROL = 'public, max-age=300, s-maxage=300';
-const REDIRECT_VARY = 'Origin';
+const REDIRECT_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
+const REDIRECT_VARY = "Origin";
 const NO_PRISM_TEMPLATES: readonly PreparedCatalogTemplate[] = [];
 
 export function validateTemplateId(value: string): string {
-  if (typeof value !== 'string' || !TEMPLATE_ID_REGEX.test(value)) {
-    throw new CloudError('INVALID_ARGUMENT', 'Invalid template ID', { status: 400, applied: false });
+  if (typeof value !== "string" || !TEMPLATE_ID_REGEX.test(value)) {
+    throw new CloudError("INVALID_ARGUMENT", "Invalid template ID", {
+      status: 400,
+      applied: false,
+    });
   }
   return value;
 }
@@ -79,7 +87,7 @@ export function formatStrongShaEtag(sha256: string): string {
   return `"sha256:${sha256}"`;
 }
 
-function splitTags(value = ''): string[] {
+function splitTags(value = ""): string[] {
   return value
     .split(/[,，]/)
     .map((tag) => tag.trim())
@@ -87,10 +95,10 @@ function splitTags(value = ''): string[] {
 }
 
 function isSafeHttpsUrl(value: unknown): value is string {
-  if (typeof value !== 'string' || !value) return false;
+  if (typeof value !== "string" || !value) return false;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
   } catch {
     return false;
   }
@@ -100,23 +108,23 @@ export function buildTemplateRecipe(template: GalleryTemplate): string {
   const workflow = templateWorkflow(template);
   const editable = isEditableTemplate(template);
   const lines = [
-    `## ${workflow === 'recreate' ? 'Recreate reference' : 'Use template'} "${template.title}"`,
-    '',
+    `## ${workflow === "recreate" ? "Recreate reference" : "Use template"} "${template.title}"`,
+    "",
     `- Template ID: ${template.id}`,
     `- Collection: ${template.collection}`,
-    `- Author: ${template.author || 'OpenMotion'}`,
-    `- Duration: ${template.duration === undefined ? 'Inspect media or source' : `${template.duration}s`}`,
+    `- Author: ${template.author || "OpenMotion"}`,
+    `- Duration: ${template.duration === undefined ? "Inspect media or source" : `${template.duration}s`}`,
     ...(template.ratio ? [`- Aspect ratio: ${template.ratio}`] : []),
     `- Summary: ${template.description || template.subtitle}`,
     ...(template.previewUrl ? [`- Preview URL: ${template.previewUrl}`] : []),
     ...(template.posterUrl ? [`- Poster URL: ${template.posterUrl}`] : []),
     ...(template.sourceUrl ? [`- Source URL: ${template.sourceUrl}`] : []),
-    '',
+    "",
     editable
-      ? 'Clone this template into an editable workspace project using openmotion_create_project with projectType=template and the templateId above.'
-      : 'Study the motion guide and reference media, then author an editable Hyperframes project in your workspace.',
+      ? "Clone this template into an editable workspace project using openmotion_create_project with projectType=template and the templateId above."
+      : "Study the motion guide and reference media, then author an editable Hyperframes project in your workspace.",
   ];
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -135,7 +143,7 @@ export interface CatalogListOptions {
 }
 
 export interface CatalogListResult extends TemplatePage {
-  source: 'catalog-cas' | 'prism';
+  source: "catalog-cas" | "prism";
 }
 
 export interface CatalogFileSummary {
@@ -152,7 +160,7 @@ export interface CatalogTemplateDetail extends GalleryTemplate {
   catalogVersion: string;
   instructions: string;
   motionDocument?: { path: string; content: string };
-  workflowGuide: { workflow: 'template' | 'recreate'; section: 'start'; status: 'ready' };
+  workflowGuide: { workflow: "template" | "recreate"; section: "start"; status: "ready" };
   files: CatalogFileSummary[];
 }
 
@@ -169,7 +177,7 @@ export interface CatalogAssetHead {
 
 export type ResolvedCatalogAsset =
   | {
-      kind: 'redirect';
+      kind: "redirect";
       location: string;
       sha256?: string;
       sizeBytes?: number;
@@ -180,7 +188,7 @@ export type ResolvedCatalogAsset =
       vary: string;
     }
   | {
-      kind: 'inline';
+      kind: "inline";
       body: Buffer;
       sha256: string;
       sizeBytes: number;
@@ -192,7 +200,7 @@ export type ResolvedCatalogAsset =
       contentDisposition?: string;
     };
 
-export type CatalogHead = CatalogAssetHead | Extract<ResolvedCatalogAsset, { kind: 'redirect' }>;
+export type CatalogHead = CatalogAssetHead | Extract<ResolvedCatalogAsset, { kind: "redirect" }>;
 
 export interface ResolveSourceAssetOptions {
   raw?: boolean;
@@ -206,7 +214,7 @@ export interface ResolveSourceAssetOptions {
 export interface CloneTemplateOptions {
   templateId: string;
   title?: string;
-  titleKey?: 'OpenMotion Sample Video' | null;
+  titleKey?: "OpenMotion Sample Video" | null;
   sessionId?: string;
   requirements?: string;
   namingLanguage?: string;
@@ -221,7 +229,7 @@ export interface CloneTemplateOptions {
 
 export interface ClonedProjectFile {
   path: string;
-  blobScope: 'catalog';
+  blobScope: "catalog";
   sha256: string;
   sizeBytes: number;
   mimeType: string;
@@ -236,7 +244,7 @@ export interface CloneTemplateResult {
   title: string;
   titleKey: string | null;
   templateId: string;
-  projectType: 'template';
+  projectType: "template";
   revision: string;
   versionId: string;
   versionNumber: number;
@@ -246,44 +254,96 @@ export interface CloneTemplateResult {
 }
 
 function cloneReceipt(ctx: AuthContext, options: CloneTemplateOptions, requestId: string) {
-  const key = { workspaceId: ctx.workspaceId, scope: 'template:clone', requestId };
-  const inputHash = createHash('sha256').update(JSON.stringify([
-    ctx.userId, options.templateId.trim(), options.sessionId, options.title?.trim(), options.titleKey,
-    options.requirements, options.namingLanguage, options.locale, Boolean(options.activateWorkspace),
-  ])).digest('hex');
-  const where = and(eq(receipts.workspaceId, key.workspaceId), eq(receipts.scope, key.scope), eq(receipts.requestId, requestId));
+  const key = { workspaceId: ctx.workspaceId, scope: "template:clone", requestId };
+  const inputHash = createHash("sha256")
+    .update(
+      JSON.stringify([
+        ctx.userId,
+        options.templateId.trim(),
+        options.sessionId,
+        options.title?.trim(),
+        options.titleKey,
+        options.requirements,
+        options.namingLanguage,
+        options.locale,
+        Boolean(options.activateWorkspace),
+      ]),
+    )
+    .digest("hex");
+  const where = and(
+    eq(receipts.workspaceId, key.workspaceId),
+    eq(receipts.scope, key.scope),
+    eq(receipts.requestId, requestId),
+  );
   return { key, inputHash, where };
 }
 
-async function replayClone(db: DbExecutor, { key, inputHash, where }: ReturnType<typeof cloneReceipt>): Promise<CloneTemplateResult | null> {
+async function replayClone(
+  db: DbExecutor,
+  { key, inputHash, where }: ReturnType<typeof cloneReceipt>,
+): Promise<CloneTemplateResult | null> {
   const [prior] = await db.select().from(receipts).where(where);
   if (!prior) return null;
   if (prior.inputHash !== inputHash) {
-    throw new CloudError('REQUEST_ID_CONFLICT', 'This request already belongs to a different template clone', { status: 409, applied: false });
+    throw new CloudError(
+      "REQUEST_ID_CONFLICT",
+      "This request already belongs to a different template clone",
+      { status: 409, applied: false },
+    );
   }
   if (!prior.responsePayload) return null;
-  const result = prior.responsePayload as unknown as Omit<CloneTemplateResult, 'files'>;
-  const files = await db.select({
-    path: projectVersionFiles.path, sha256: projectVersionFiles.sha256,
-    sizeBytes: projectVersionFiles.sizeBytes, mimeType: projectVersionFiles.mimeType,
-  }).from(projectVersionFiles).where(and(eq(projectVersionFiles.workspaceId, key.workspaceId),
-    eq(projectVersionFiles.versionId, result.versionId))).orderBy(asc(projectVersionFiles.path));
-  return { ...result, replayed: true, files: files.map(file => ({ ...file, blobScope: 'catalog', isText: isTextProjectPath(file.path) })) };
+  const result = prior.responsePayload as unknown as Omit<CloneTemplateResult, "files">;
+  const files = await db
+    .select({
+      path: projectVersionFiles.path,
+      sha256: projectVersionFiles.sha256,
+      sizeBytes: projectVersionFiles.sizeBytes,
+      mimeType: projectVersionFiles.mimeType,
+    })
+    .from(projectVersionFiles)
+    .where(
+      and(
+        eq(projectVersionFiles.workspaceId, key.workspaceId),
+        eq(projectVersionFiles.versionId, result.versionId),
+      ),
+    )
+    .orderBy(asc(projectVersionFiles.path));
+  return {
+    ...result,
+    replayed: true,
+    files: files.map((file) => ({
+      ...file,
+      blobScope: "catalog",
+      isText: isTextProjectPath(file.path),
+    })),
+  };
 }
 
 /** The unique insert waits for a competing transaction before the receipt is read. */
 async function cloneOnce(
-  tx: DbExecutor, request: ReturnType<typeof cloneReceipt>, clone: (tx: DbExecutor) => Promise<CloneTemplateResult>,
+  tx: DbExecutor,
+  request: ReturnType<typeof cloneReceipt>,
+  clone: (tx: DbExecutor) => Promise<CloneTemplateResult>,
 ): Promise<CloneTemplateResult> {
-  await tx.insert(receipts).values(asInsert(receipts, { ...request.key, inputHash: request.inputHash, state: 'pending' }))
+  await tx
+    .insert(receipts)
+    .values(asInsert(receipts, { ...request.key, inputHash: request.inputHash, state: "pending" }))
     .onConflictDoNothing({ target: [receipts.workspaceId, receipts.scope, receipts.requestId] });
   const replayed = await replayClone(tx, request);
   if (replayed) return replayed;
   const result = await clone(tx);
   const { files: _files, ...responsePayload } = result;
-  await tx.update(receipts).set(asUpdate(receipts, {
-    state: 'completed', resourceId: result.projectId, responsePayload, updatedAt: new Date(),
-  })).where(request.where);
+  await tx
+    .update(receipts)
+    .set(
+      asUpdate(receipts, {
+        state: "completed",
+        resourceId: result.projectId,
+        responsePayload,
+        updatedAt: new Date(),
+      }),
+    )
+    .where(request.where);
   return result;
 }
 
@@ -292,17 +352,29 @@ export interface CatalogPort {
   listBuiltinTemplates(locale?: string): Promise<GalleryTemplate[]>;
   getTemplate(templateId: string, options?: { locale?: string }): Promise<CatalogTemplateDetail>;
   headPosterAsset(templateId: string): Promise<CatalogHead>;
-  resolvePosterAsset(templateId: string, options?: { presignTtlSec?: number }): Promise<ResolvedCatalogAsset>;
+  resolvePosterAsset(
+    templateId: string,
+    options?: { presignTtlSec?: number },
+  ): Promise<ResolvedCatalogAsset>;
   headPreviewAsset(templateId: string): Promise<CatalogHead>;
-  resolvePreviewAsset(templateId: string, options?: { presignTtlSec?: number }): Promise<ResolvedCatalogAsset>;
+  resolvePreviewAsset(
+    templateId: string,
+    options?: { presignTtlSec?: number },
+  ): Promise<ResolvedCatalogAsset>;
   headTemplateAsset(templateId: string, assetPath: string): Promise<CatalogHead>;
   resolveSourceAsset(
     templateId: string,
     assetPath: string,
     options?: ResolveSourceAssetOptions,
   ): Promise<ResolvedCatalogAsset>;
-  cloneTemplateToProject(ctx: AuthContext, options: CloneTemplateOptions): Promise<CloneTemplateResult>;
-  instantiateTemplateToProject(ctx: AuthContext, options: CloneTemplateOptions): Promise<CloneTemplateResult>;
+  cloneTemplateToProject(
+    ctx: AuthContext,
+    options: CloneTemplateOptions,
+  ): Promise<CloneTemplateResult>;
+  instantiateTemplateToProject(
+    ctx: AuthContext,
+    options: CloneTemplateOptions,
+  ): Promise<CloneTemplateResult>;
 }
 
 // ---------------------------------------------------------------------------
@@ -330,7 +402,7 @@ interface StoredCatalogMetadata {
   subtitle?: string;
   description?: string;
   author?: string;
-  collection?: GalleryTemplate['collection'];
+  collection?: GalleryTemplate["collection"];
   tags?: string[];
   duration?: number;
   width?: number;
@@ -362,7 +434,13 @@ interface StoredCatalogMetadata {
     height?: number;
     conversionStatus?: string;
     conversionNotes?: string;
-    files?: Array<{ path: string; sha256?: string; bytes?: number; mimeType?: string; url?: string }>;
+    files?: Array<{
+      path: string;
+      sha256?: string;
+      bytes?: number;
+      mimeType?: string;
+      url?: string;
+    }>;
   };
   locales?: Record<string, StoredPrismLocalePayload>;
   brands?: Record<string, string>;
@@ -370,32 +448,32 @@ interface StoredCatalogMetadata {
   remoteAssets?: StoredRemoteAsset[];
 }
 
-type CatalogTemplateRow = Omit<typeof catalogTemplates.$inferSelect, 'updatedAt'>;
+type CatalogTemplateRow = Omit<typeof catalogTemplates.$inferSelect, "updatedAt">;
 type CatalogTemplateFileRow = typeof catalogTemplateFiles.$inferSelect;
 
 function projectRowToGalleryTemplate(
   row: CatalogTemplateRow,
-  requestedLocale = 'en',
+  requestedLocale = "en",
 ): GalleryTemplate {
   const meta = (row.metadata ?? {}) as StoredCatalogMetadata;
 
-  if (row.kind === 'builtin') {
-    const label = meta.label ?? 'Official';
-    const author = meta.author ?? 'OpenMotion';
+  if (row.kind === "builtin") {
+    const label = meta.label ?? "Official";
+    const author = meta.author ?? "OpenMotion";
     return {
       id: row.id,
       title: meta.title ?? row.id,
       subtitle: meta.subtitle ?? `${label} · ${author}`,
-      description: meta.description ?? '',
-      collection: 'builtin',
-      kind: 'builtin',
+      description: meta.description ?? "",
+      collection: "builtin",
+      kind: "builtin",
       tags: Array.isArray(meta.tags) && meta.tags.length > 0 ? meta.tags : [label],
-      duration: typeof meta.duration === 'number' ? meta.duration : undefined,
-      ratio: meta.ratio ?? '16:9',
-      width: typeof meta.width === 'number' ? meta.width : undefined,
-      height: typeof meta.height === 'number' ? meta.height : undefined,
+      duration: typeof meta.duration === "number" ? meta.duration : undefined,
+      ratio: meta.ratio ?? "16:9",
+      width: typeof meta.width === "number" ? meta.width : undefined,
+      height: typeof meta.height === "number" ? meta.height : undefined,
       posterUrl: `/api/templates/${encodeURIComponent(row.id)}/poster`,
-      sourceUrl: typeof meta.sourceUrl === 'string' ? meta.sourceUrl : undefined,
+      sourceUrl: typeof meta.sourceUrl === "string" ? meta.sourceUrl : undefined,
       author,
       sortOrder: row.sortOrder,
       featuredOrder: row.featuredOrder ?? null,
@@ -406,9 +484,11 @@ function projectRowToGalleryTemplate(
   const entry = meta.entry ?? {};
   const locales = meta.locales ?? {};
   const localeKeys = Object.keys(locales);
-  const defaultLocale = meta.defaultLocale ?? 'zh-CN';
+  const defaultLocale = meta.defaultLocale ?? "zh-CN";
   const resolvedLocale =
-    localeKeys.length > 0 ? catalogLocale(localeKeys, requestedLocale, defaultLocale) : defaultLocale;
+    localeKeys.length > 0
+      ? catalogLocale(localeKeys, requestedLocale, defaultLocale)
+      : defaultLocale;
   const localized = locales[resolvedLocale];
   const original: Record<string, string> = {
     ...(entry.original ?? {}),
@@ -418,12 +498,12 @@ function projectRowToGalleryTemplate(
   const localMedia = meta.localMedia ?? null;
   const posterUrl = localMedia?.poster
     ? `/api/templates/${encodeURIComponent(row.id)}/poster`
-    : typeof entry.coverUrl === 'string' && entry.coverUrl
+    : typeof entry.coverUrl === "string" && entry.coverUrl
       ? entry.coverUrl
       : undefined;
   const previewUrl = localMedia?.preview
     ? `/api/templates/${encodeURIComponent(row.id)}/preview`
-    : typeof entry.previewUrl === 'string' && entry.previewUrl
+    : typeof entry.previewUrl === "string" && entry.previewUrl
       ? entry.previewUrl
       : undefined;
 
@@ -437,29 +517,29 @@ function projectRowToGalleryTemplate(
     );
 
   const parsedDuration = Number(original.durationSeconds);
-  const published = row.catalogVersion.startsWith('prism:');
+  const published = row.catalogVersion.startsWith("prism:");
 
   return {
     id: row.id,
     title: original.templateName || row.id,
-    subtitle: original.category || 'Motion',
-    description: original.summary || '',
-    collection: 'example',
-    kind: 'prism',
+    subtitle: original.category || "Motion",
+    description: original.summary || "",
+    collection: "example",
+    kind: "prism",
     tags,
     duration: Number.isFinite(parsedDuration) && parsedDuration > 0 ? parsedDuration : undefined,
-    author: original.author || original.attributionNickname || '',
+    author: original.author || original.attributionNickname || "",
     sourceUrl: original.sourceUrl || undefined,
     previewUrl,
     posterUrl,
     motionDocumentUrl: published
-      ? localized?.motionDocumentUrl ?? entry.motionDocumentUrl ?? undefined
+      ? (localized?.motionDocumentUrl ?? entry.motionDocumentUrl ?? undefined)
       : `/api/template-source/${encodeURIComponent(row.id)}/motion.md`,
     motionGuideUrl: published
-      ? localized?.motionGuideUrl ?? entry.motionGuideUrl ?? undefined
+      ? (localized?.motionGuideUrl ?? entry.motionGuideUrl ?? undefined)
       : `/api/template-source/${encodeURIComponent(row.id)}/preview.html`,
-    projectFileUrl: typeof entry.projectFileUrl === 'string' ? entry.projectFileUrl : undefined,
-    authorAvatarUrl: typeof entry.authorAvatarUrl === 'string' ? entry.authorAvatarUrl : undefined,
+    projectFileUrl: typeof entry.projectFileUrl === "string" ? entry.projectFileUrl : undefined,
+    authorAvatarUrl: typeof entry.authorAvatarUrl === "string" ? entry.authorAvatarUrl : undefined,
     styleDescription: original.styleDescription || undefined,
     reviewFocus: original.reviewFocus || undefined,
     brand: entry.brand || undefined,
@@ -469,8 +549,8 @@ function projectRowToGalleryTemplate(
     industries: Array.isArray(entry.industries) ? entry.industries : [],
     creationModels: Array.isArray(entry.creationModels) ? entry.creationModels : [],
     colors: Array.isArray(entry.colors) ? entry.colors : [],
-    width: typeof entry.width === 'number' ? entry.width : undefined,
-    height: typeof entry.height === 'number' ? entry.height : undefined,
+    width: typeof entry.width === "number" ? entry.width : undefined,
+    height: typeof entry.height === "number" ? entry.height : undefined,
     sortOrder: row.sortOrder,
     featuredOrder: row.featuredOrder ?? null,
     hasHtmlProject: row.hasHtmlProject,
@@ -481,7 +561,7 @@ function resolvePosterPathForRow(row: CatalogTemplateRow): string {
   const meta = (row.metadata ?? {}) as StoredCatalogMetadata;
   if (meta.posterPath) return normalizeCatalogAssetPath(meta.posterPath);
   if (meta.localMedia?.poster) return normalizeCatalogAssetPath(meta.localMedia.poster);
-  return row.kind === 'builtin' ? 'poster.jpg' : 'assets/poster.jpg';
+  return row.kind === "builtin" ? "poster.jpg" : "assets/poster.jpg";
 }
 
 function resolvePreviewPathForRow(row: CatalogTemplateRow): string | null {
@@ -500,9 +580,12 @@ function findRemoteAssetUrl(row: CatalogTemplateRow, assetPath: string): string 
   return null;
 }
 
-function deriveDefaultProjectTitle(row: CatalogTemplateRow, locale = 'en'): string {
+function deriveDefaultProjectTitle(row: CatalogTemplateRow, locale = "en"): string {
   const gallery = projectRowToGalleryTemplate(row, locale);
-  const candidate = (gallery.title || row.id).replace(/[\x00-\x1f]/g, ' ').trim().slice(0, 100);
+  const candidate = (gallery.title || row.id)
+    .replace(/[\x00-\x1f]/g, " ")
+    .trim()
+    .slice(0, 100);
   return candidate || row.id.slice(0, 100);
 }
 
@@ -511,7 +594,7 @@ function deriveDefaultProjectTitle(row: CatalogTemplateRow, locale = 'en'): stri
 // ---------------------------------------------------------------------------
 
 export interface CatalogServiceDeps {
-  prismCatalog?: Pick<PrismMotionCatalog, 'getTemplates' | 'getPublication'>;
+  prismCatalog?: Pick<PrismMotionCatalog, "getTemplates" | "getPublication">;
   db: Database;
   storage: StoragePort;
   textCache?: HotTextCache;
@@ -528,8 +611,11 @@ export class CatalogService implements CatalogPort {
   private readonly defaultLocale: string;
   private readonly presignGetTtlSec: number;
 
-  private readonly publishedCards = new WeakMap<readonly PreparedCatalogTemplate[], Map<string, GalleryTemplate[]>>();
-  private readonly prismCatalog?: CatalogServiceDeps['prismCatalog'];
+  private readonly publishedCards = new WeakMap<
+    readonly PreparedCatalogTemplate[],
+    Map<string, GalleryTemplate[]>
+  >();
+  private readonly prismCatalog?: CatalogServiceDeps["prismCatalog"];
   private readonly runtimeAssets: RuntimeTemplateAssets;
 
   constructor(deps: CatalogServiceDeps) {
@@ -539,34 +625,47 @@ export class CatalogService implements CatalogPort {
     this.storage = deps.storage;
     this.textCache = deps.textCache;
     this.logger = deps.logger;
-    this.defaultLocale = deps.defaultLocale ?? 'en';
+    this.defaultLocale = deps.defaultLocale ?? "en";
     this.presignGetTtlSec = deps.presignGetTtlSec ?? DEFAULT_PRESIGN_GET_TTL_SEC;
   }
 
-  private async loadTemplateIndex(options: Pick<CatalogListOptions, 'kind' | 'locale'>) {
+  private async loadTemplateIndex(options: Pick<CatalogListOptions, "kind" | "locale">) {
     if (this.prismCatalog) {
-      const includePrism = options.kind !== 'builtin';
+      const includePrism = options.kind !== "builtin";
       const publication = includePrism ? this.prismCatalog.getPublication() : undefined;
       const cms = publication ?? NO_PRISM_TEMPLATES;
       const first = cms[0];
-      const locale = catalogLocale(Object.keys(first?.metadata.locales ?? {}), options.locale ?? this.defaultLocale, this.defaultLocale);
-      const key = (options.kind ?? 'all') + '/' + locale;
+      const locale = catalogLocale(
+        Object.keys(first?.metadata.locales ?? {}),
+        options.locale ?? this.defaultLocale,
+        this.defaultLocale,
+      );
+      const key = (options.kind ?? "all") + "/" + locale;
       const cards = this.publishedCards.get(cms) ?? new Map<string, GalleryTemplate[]>();
       let items = cards.get(key);
       if (!items) {
-        const builtins = options.kind === 'prism' ? [] : BUILTIN_TEMPLATES.map(builtinTemplateMetadata);
+        const builtins =
+          options.kind === "prism" ? [] : BUILTIN_TEMPLATES.map(builtinTemplateMetadata);
         const rows = [...cms].sort((a, b) => a.sortOrder - b.sortOrder).concat(builtins);
-        items = rows.map(row => projectRowToGalleryTemplate(row, locale));
+        items = rows.map((row) => projectRowToGalleryTemplate(row, locale));
         cards.set(key, items);
         this.publishedCards.set(cms, cards);
       }
-      return { items, catalogVersion: first?.catalogVersion ?? 'builtin', catalogReady: !includePrism || publication !== undefined };
+      return {
+        items,
+        catalogVersion: first?.catalogVersion ?? "builtin",
+        catalogReady: !includePrism || publication !== undefined,
+      };
     }
     const baseQuery = this.db.select().from(catalogTemplates);
     const rows = options.kind
       ? await baseQuery
           .where(eq(catalogTemplates.kind, options.kind))
-          .orderBy(asc(catalogTemplates.kind), asc(catalogTemplates.sortOrder), asc(catalogTemplates.id))
+          .orderBy(
+            asc(catalogTemplates.kind),
+            asc(catalogTemplates.sortOrder),
+            asc(catalogTemplates.id),
+          )
       : await baseQuery.orderBy(
           asc(catalogTemplates.kind),
           asc(catalogTemplates.sortOrder),
@@ -575,17 +674,25 @@ export class CatalogService implements CatalogPort {
 
     const locale = options.locale ?? this.defaultLocale;
     // Match legacy ordering: prism templates sorted by sortOrder, followed by built-ins sorted by sortOrder.
-    const prismRows = rows.filter((row) => row.kind === 'prism').sort((a, b) => a.sortOrder - b.sortOrder);
-    const builtinRows = rows.filter((row) => row.kind === 'builtin').sort((a, b) => a.sortOrder - b.sortOrder);
+    const prismRows = rows
+      .filter((row) => row.kind === "prism")
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+    const builtinRows = rows
+      .filter((row) => row.kind === "builtin")
+      .sort((a, b) => a.sortOrder - b.sortOrder);
     const ordered = [...prismRows, ...builtinRows];
     const items = ordered.map((row) => projectRowToGalleryTemplate(row, locale));
-    return { items, catalogVersion: ordered[0]?.catalogVersion ?? 'empty', catalogReady: true };
+    return { items, catalogVersion: ordered[0]?.catalogVersion ?? "empty", catalogReady: true };
   }
 
   async listAllTemplates() {
     const { items, catalogVersion } = await this.loadTemplateIndex({});
-    return { templates: items.toSorted(compareFeaturedTemplates), catalogVersion, total: items.length,
-      source: this.prismCatalog ? 'prism' : 'cloud-catalog-cas' };
+    return {
+      templates: items.toSorted(compareFeaturedTemplates),
+      catalogVersion,
+      total: items.length,
+      source: this.prismCatalog ? "prism" : "cloud-catalog-cas",
+    };
   }
 
   async listTemplates(options: CatalogListOptions = {}): Promise<CatalogListResult> {
@@ -595,16 +702,16 @@ export class CatalogService implements CatalogPort {
     let page: TemplatePage;
     try {
       page = templatePage(visible, {
-        category: options.category ?? 'featured',
-        query: options.query ?? '',
+        category: options.category ?? "featured",
+        query: options.query ?? "",
         offset: options.offset ?? 0,
         limit: options.limit ?? 12,
         grouped: options.grouped ?? false,
       });
     } catch (error) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
-        error instanceof Error ? error.message : 'Invalid template pagination parameters',
+        "INVALID_ARGUMENT",
+        error instanceof Error ? error.message : "Invalid template pagination parameters",
         { status: 400, applied: false },
       );
     }
@@ -613,17 +720,17 @@ export class CatalogService implements CatalogPort {
       ...page,
       catalogTotal: items.length,
       catalogVersion,
-      ...(this.prismCatalog && options.kind !== 'builtin' ? { catalogReady } : {}),
-      source: this.prismCatalog ? 'prism' : 'catalog-cas',
+      ...(this.prismCatalog && options.kind !== "builtin" ? { catalogReady } : {}),
+      source: this.prismCatalog ? "prism" : "catalog-cas",
     };
   }
 
   async listBuiltinTemplates(locale?: string): Promise<GalleryTemplate[]> {
-    if (this.prismCatalog) return (await this.loadTemplateIndex({ kind: 'builtin', locale })).items;
+    if (this.prismCatalog) return (await this.loadTemplateIndex({ kind: "builtin", locale })).items;
     const rows = await this.db
       .select()
       .from(catalogTemplates)
-      .where(eq(catalogTemplates.kind, 'builtin'))
+      .where(eq(catalogTemplates.kind, "builtin"))
       .orderBy(asc(catalogTemplates.sortOrder), asc(catalogTemplates.id));
     const resolvedLocale = locale ?? this.defaultLocale;
     return rows.map((row) => projectRowToGalleryTemplate(row, resolvedLocale));
@@ -632,17 +739,31 @@ export class CatalogService implements CatalogPort {
   private async getPreparedTemplateForClone(id: string): Promise<PreparedCatalogTemplate> {
     const builtin = await getBuiltinTemplateSource(id);
     if (builtin) return builtin;
-    const template = (await this.prismCatalog!.getTemplates({ requirePublication: true })).find(item => item.id === id);
-    if (!template) throw new CloudError('NOT_FOUND', `Template '${id}' not found`, { status: 404, applied: false });
+    const template = (await this.prismCatalog!.getTemplates({ requirePublication: true })).find(
+      (item) => item.id === id,
+    );
+    if (!template)
+      throw new CloudError("NOT_FOUND", `Template '${id}' not found`, {
+        status: 404,
+        applied: false,
+      });
     return template;
   }
 
-  async getTemplate(templateId: string, options: { locale?: string } = {}): Promise<CatalogTemplateDetail> {
+  async getTemplate(
+    templateId: string,
+    options: { locale?: string } = {},
+  ): Promise<CatalogTemplateDetail> {
     const id = validateTemplateId(templateId);
     const source = this.prismCatalog ? await this.getPreparedTemplateForClone(id) : undefined;
-    const row = source ?? await this.requireTemplateRow(id);
-    const fileRows = source?.files ?? await this.db.select().from(catalogTemplateFiles)
-      .where(eq(catalogTemplateFiles.templateId, id)).orderBy(asc(catalogTemplateFiles.path));
+    const row = source ?? (await this.requireTemplateRow(id));
+    const fileRows =
+      source?.files ??
+      (await this.db
+        .select()
+        .from(catalogTemplateFiles)
+        .where(eq(catalogTemplateFiles.templateId, id))
+        .orderBy(asc(catalogTemplateFiles.path)));
 
     const gallery = projectRowToGalleryTemplate(row, options.locale ?? this.defaultLocale);
     const instructions = row.instructionsMd ?? buildTemplateRecipe(gallery);
@@ -670,39 +791,70 @@ export class CatalogService implements CatalogPort {
         : {}),
       workflowGuide: {
         workflow: templateWorkflow(gallery),
-        section: 'start',
-        status: 'ready',
+        section: "start",
+        status: "ready",
       },
       files,
     };
   }
 
-  private async publishedAsset(id: string, path: string, locale?: string): Promise<ResolvedCatalogAsset> {
+  private async publishedAsset(
+    id: string,
+    path: string,
+    locale?: string,
+  ): Promise<ResolvedCatalogAsset> {
     const template = await this.getPreparedTemplateForClone(id);
-    const file = template.files.find(item => item.path === path);
+    const file = template.files.find((item) => item.path === path);
     const headers = { cacheControl: REDIRECT_CACHE_CONTROL, vary: REDIRECT_VARY };
-    if (file?.bytes) return {
-      ...headers, kind: 'inline', body: file.bytes, sizeBytes: file.sizeBytes, sha256: file.sha256,
-      etag: formatStrongShaEtag(file.sha256), mimeType: file.mimeType, metadata: file.metadata,
-    };
+    if (file?.bytes)
+      return {
+        ...headers,
+        kind: "inline",
+        body: file.bytes,
+        sizeBytes: file.sizeBytes,
+        sha256: file.sha256,
+        etag: formatStrongShaEtag(file.sha256),
+        mimeType: file.mimeType,
+        metadata: file.metadata,
+      };
     const card = projectRowToGalleryTemplate(template, locale ?? this.defaultLocale);
-    const links: Record<string, string | undefined> = template.kind === 'prism' ? {
-      'poster.jpg': card.posterUrl, 'preview.webm': card.previewUrl,
-      'motion.md': card.motionDocumentUrl, 'preview.html': card.motionGuideUrl,
-    } : {};
+    const links: Record<string, string | undefined> =
+      template.kind === "prism"
+        ? {
+            "poster.jpg": card.posterUrl,
+            "preview.webm": card.previewUrl,
+            "motion.md": card.motionDocumentUrl,
+            "preview.html": card.motionGuideUrl,
+          }
+        : {};
     const location = file?.remoteUrl ?? links[path];
-    if (location) return {
-      ...headers, kind: 'redirect', location, mimeType: file?.mimeType ?? mimeTypeForPath(path),
-      metadata: file?.metadata ?? null,
-    };
-    throw new CloudError('NOT_FOUND', `No published '${path}' for template '${id}'`, { status: 404, applied: false });
+    if (location)
+      return {
+        ...headers,
+        kind: "redirect",
+        location,
+        mimeType: file?.mimeType ?? mimeTypeForPath(path),
+        metadata: file?.metadata ?? null,
+      };
+    throw new CloudError("NOT_FOUND", `No published '${path}' for template '${id}'`, {
+      status: 404,
+      applied: false,
+    });
   }
 
   private async publishedHead(id: string, path: string): Promise<CatalogHead> {
     const asset = await this.publishedAsset(id, path);
-    if (asset.kind === 'redirect') return asset;
-    return { templateId: id, path, sha256: asset.sha256, sizeBytes: asset.sizeBytes, mimeType: asset.mimeType,
-      etag: asset.etag, metadata: asset.metadata, isAvailable: true };
+    if (asset.kind === "redirect") return asset;
+    return {
+      templateId: id,
+      path,
+      sha256: asset.sha256,
+      sizeBytes: asset.sizeBytes,
+      mimeType: asset.mimeType,
+      etag: asset.etag,
+      metadata: asset.metadata,
+      isAvailable: true,
+    };
   }
 
   async headTemplateAsset(templateId: string, assetPath: string): Promise<CatalogHead> {
@@ -712,17 +864,23 @@ export class CatalogService implements CatalogPort {
     const rows = await this.db
       .select()
       .from(catalogTemplateFiles)
-      .where(and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, normalizedPath)));
+      .where(
+        and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, normalizedPath)),
+      );
     const file = rows[0];
     if (!file) {
-      throw new CloudError('NOT_FOUND', `Catalog asset '${normalizedPath}' not found for template '${id}'`, {
-        status: 404,
-        applied: false,
-      });
+      throw new CloudError(
+        "NOT_FOUND",
+        `Catalog asset '${normalizedPath}' not found for template '${id}'`,
+        {
+          status: 404,
+          applied: false,
+        },
+      );
     }
     if (!file.isAvailable) {
       throw new CloudError(
-        'TEMPLATE_MEDIA_UNAVAILABLE',
+        "TEMPLATE_MEDIA_UNAVAILABLE",
         `Catalog asset '${normalizedPath}' for template '${id}' is not available in CAS`,
         { details: { templateId: id, path: normalizedPath }, applied: false },
       );
@@ -741,7 +899,7 @@ export class CatalogService implements CatalogPort {
 
   async headPosterAsset(templateId: string): Promise<CatalogHead> {
     const id = validateTemplateId(templateId);
-    if (this.prismCatalog) return this.publishedHead(id, 'poster.jpg');
+    if (this.prismCatalog) return this.publishedHead(id, "poster.jpg");
     const row = await this.requireTemplateRow(id);
     const posterPath = resolvePosterPathForRow(row);
     return this.headTemplateAsset(id, posterPath);
@@ -752,14 +910,16 @@ export class CatalogService implements CatalogPort {
     options: { presignTtlSec?: number } = {},
   ): Promise<ResolvedCatalogAsset> {
     const id = validateTemplateId(templateId);
-    if (this.prismCatalog) return this.publishedAsset(id, 'poster.jpg');
+    if (this.prismCatalog) return this.publishedAsset(id, "poster.jpg");
     const row = await this.requireTemplateRow(id);
     const posterPath = resolvePosterPathForRow(row);
 
     const fileRows = await this.db
       .select()
       .from(catalogTemplateFiles)
-      .where(and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, posterPath)));
+      .where(
+        and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, posterPath)),
+      );
     const file = fileRows[0];
 
     if (file && file.isAvailable) {
@@ -769,7 +929,7 @@ export class CatalogService implements CatalogPort {
     const remoteUrl = findRemoteAssetUrl(row, posterPath);
     if (remoteUrl) {
       return {
-        kind: 'redirect',
+        kind: "redirect",
         location: remoteUrl,
         mimeType: mimeTypeForPath(posterPath),
         metadata: file?.metadata ?? null,
@@ -781,9 +941,9 @@ export class CatalogService implements CatalogPort {
     const meta = (row.metadata ?? {}) as StoredCatalogMetadata;
     if (isSafeHttpsUrl(meta.entry?.coverUrl)) {
       return {
-        kind: 'redirect',
+        kind: "redirect",
         location: meta.entry.coverUrl,
-        mimeType: 'image/jpeg',
+        mimeType: "image/jpeg",
         metadata: null,
         cacheControl: REDIRECT_CACHE_CONTROL,
         vary: REDIRECT_VARY,
@@ -791,22 +951,29 @@ export class CatalogService implements CatalogPort {
     }
 
     if (file && !file.isAvailable) {
-      throw new CloudError('TEMPLATE_MEDIA_UNAVAILABLE', `Poster for template '${id}' is unavailable`, {
-        details: { templateId: id, path: posterPath },
-        applied: false,
-      });
+      throw new CloudError(
+        "TEMPLATE_MEDIA_UNAVAILABLE",
+        `Poster for template '${id}' is unavailable`,
+        {
+          details: { templateId: id, path: posterPath },
+          applied: false,
+        },
+      );
     }
 
-    throw new CloudError('NOT_FOUND', `Poster not found for template '${id}'`, { status: 404, applied: false });
+    throw new CloudError("NOT_FOUND", `Poster not found for template '${id}'`, {
+      status: 404,
+      applied: false,
+    });
   }
 
   async headPreviewAsset(templateId: string): Promise<CatalogHead> {
     const id = validateTemplateId(templateId);
-    if (this.prismCatalog) return this.publishedHead(id, 'preview.webm');
+    if (this.prismCatalog) return this.publishedHead(id, "preview.webm");
     const row = await this.requireTemplateRow(id);
     const previewPath = resolvePreviewPathForRow(row);
     if (!previewPath) {
-      throw new CloudError('NOT_FOUND', `Local CAS preview asset not found for template '${id}'`, {
+      throw new CloudError("NOT_FOUND", `Local CAS preview asset not found for template '${id}'`, {
         status: 404,
         applied: false,
       });
@@ -819,7 +986,7 @@ export class CatalogService implements CatalogPort {
     options: { presignTtlSec?: number } = {},
   ): Promise<ResolvedCatalogAsset> {
     const id = validateTemplateId(templateId);
-    if (this.prismCatalog) return this.publishedAsset(id, 'preview.webm');
+    if (this.prismCatalog) return this.publishedAsset(id, "preview.webm");
     const row = await this.requireTemplateRow(id);
     const previewPath = resolvePreviewPathForRow(row);
 
@@ -827,7 +994,9 @@ export class CatalogService implements CatalogPort {
       const fileRows = await this.db
         .select()
         .from(catalogTemplateFiles)
-        .where(and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, previewPath)));
+        .where(
+          and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, previewPath)),
+        );
       const file = fileRows[0];
       if (file && file.isAvailable) {
         return this.presignCatalogFile(file, options.presignTtlSec);
@@ -835,7 +1004,7 @@ export class CatalogService implements CatalogPort {
       const remoteUrl = findRemoteAssetUrl(row, previewPath);
       if (remoteUrl) {
         return {
-          kind: 'redirect',
+          kind: "redirect",
           location: remoteUrl,
           mimeType: mimeTypeForPath(previewPath),
           metadata: file?.metadata ?? null,
@@ -844,26 +1013,33 @@ export class CatalogService implements CatalogPort {
         };
       }
       if (file && !file.isAvailable) {
-        throw new CloudError('TEMPLATE_MEDIA_UNAVAILABLE', `Preview media for template '${id}' is unavailable`, {
-          details: { templateId: id, path: previewPath },
-          applied: false,
-        });
+        throw new CloudError(
+          "TEMPLATE_MEDIA_UNAVAILABLE",
+          `Preview media for template '${id}' is unavailable`,
+          {
+            details: { templateId: id, path: previewPath },
+            applied: false,
+          },
+        );
       }
     }
 
     const meta = (row.metadata ?? {}) as StoredCatalogMetadata;
     if (isSafeHttpsUrl(meta.entry?.previewUrl)) {
       return {
-        kind: 'redirect',
+        kind: "redirect",
         location: meta.entry.previewUrl,
-        mimeType: 'video/mp4',
+        mimeType: "video/mp4",
         metadata: null,
         cacheControl: REDIRECT_CACHE_CONTROL,
         vary: REDIRECT_VARY,
       };
     }
 
-    throw new CloudError('NOT_FOUND', `Preview not found for template '${id}'`, { status: 404, applied: false });
+    throw new CloudError("NOT_FOUND", `Preview not found for template '${id}'`, {
+      status: 404,
+      applied: false,
+    });
   }
 
   async resolveSourceAsset(
@@ -872,18 +1048,21 @@ export class CatalogService implements CatalogPort {
     options: ResolveSourceAssetOptions = {},
   ): Promise<ResolvedCatalogAsset> {
     const id = validateTemplateId(templateId);
-    if (this.prismCatalog) return this.publishedAsset(id, normalizeCatalogAssetPath(assetPath), options.locale);
+    if (this.prismCatalog)
+      return this.publishedAsset(id, normalizeCatalogAssetPath(assetPath), options.locale);
     const normalizedPath = normalizeCatalogAssetPath(assetPath);
     const row = await this.requireTemplateRow(id);
 
     const fileRows = await this.db
       .select()
       .from(catalogTemplateFiles)
-      .where(and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, normalizedPath)));
+      .where(
+        and(eq(catalogTemplateFiles.templateId, id), eq(catalogTemplateFiles.path, normalizedPath)),
+      );
     const file = fileRows[0];
 
     if (!file) {
-      throw new CloudError('NOT_FOUND', `Template source file '${normalizedPath}' not found`, {
+      throw new CloudError("NOT_FOUND", `Template source file '${normalizedPath}' not found`, {
         status: 404,
         applied: false,
       });
@@ -893,7 +1072,7 @@ export class CatalogService implements CatalogPort {
       const remoteUrl = findRemoteAssetUrl(row, normalizedPath);
       if (remoteUrl) {
         return {
-          kind: 'redirect',
+          kind: "redirect",
           location: remoteUrl,
           mimeType: file.mimeType,
           metadata: file.metadata ?? null,
@@ -902,7 +1081,7 @@ export class CatalogService implements CatalogPort {
         };
       }
       throw new CloudError(
-        'TEMPLATE_MEDIA_UNAVAILABLE',
+        "TEMPLATE_MEDIA_UNAVAILABLE",
         `Template source file '${normalizedPath}' is not available in catalog CAS`,
         { details: { templateId: id, path: normalizedPath }, applied: false },
       );
@@ -912,20 +1091,22 @@ export class CatalogService implements CatalogPort {
     // transforms work on the API origin; redirect binary media (or explicit ?redirect=1) via 302 presign.
     const shouldServeInline =
       !options.forceRedirect &&
-      (normalizedPath === 'preview.html' ||
-        normalizedPath === 'motion.md' ||
-        normalizedPath.endsWith('.html'));
+      (normalizedPath === "preview.html" ||
+        normalizedPath === "motion.md" ||
+        normalizedPath.endsWith(".html"));
 
     if (!shouldServeInline) {
       return this.presignCatalogFile(file, options.presignTtlSec, {
         responseContentDisposition:
-          options.download && normalizedPath === 'motion.md' ? 'attachment; filename="motion.md"' : undefined,
+          options.download && normalizedPath === "motion.md"
+            ? 'attachment; filename="motion.md"'
+            : undefined,
       });
     }
 
     let text = await this.readCatalogText(file.sha256);
     let transformed = false;
-    if (normalizedPath === 'preview.html') {
+    if (normalizedPath === "preview.html") {
       if (!options.raw) {
         const gallery = projectRowToGalleryTemplate(row, options.locale ?? this.defaultLocale);
         const motionDocument =
@@ -947,10 +1128,10 @@ export class CatalogService implements CatalogPort {
       }
     }
 
-    const body = Buffer.from(text, 'utf8');
-    const responseSha = transformed ? createHash('sha256').update(body).digest('hex') : file.sha256;
+    const body = Buffer.from(text, "utf8");
+    const responseSha = transformed ? createHash("sha256").update(body).digest("hex") : file.sha256;
     return {
-      kind: 'inline',
+      kind: "inline",
       body,
       sha256: responseSha,
       sizeBytes: body.byteLength,
@@ -959,7 +1140,7 @@ export class CatalogService implements CatalogPort {
       metadata: file.metadata ?? null,
       cacheControl: REDIRECT_CACHE_CONTROL,
       vary: REDIRECT_VARY,
-      ...(normalizedPath === 'motion.md' && options.download
+      ...(normalizedPath === "motion.md" && options.download
         ? { contentDisposition: 'attachment; filename="motion.md"' }
         : {}),
     };
@@ -980,21 +1161,25 @@ export class CatalogService implements CatalogPort {
     options: CloneTemplateOptions,
   ): Promise<CloneTemplateResult> {
     if (!isUuid(ctx.workspaceId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'AuthContext.workspaceId must be a valid UUID', {
+      throw new CloudError("INVALID_ARGUMENT", "AuthContext.workspaceId must be a valid UUID", {
         status: 400,
         applied: false,
       });
     }
 
     if (!options.internalSystemBootstrap) {
-      if (!hasScope(ctx, 'projects:write')) {
-        throw new CloudError('INSUFFICIENT_SCOPE', 'Scope projects:write is required to clone templates', {
-          status: 403,
-          applied: false,
-        });
+      if (!hasScope(ctx, "projects:write")) {
+        throw new CloudError(
+          "INSUFFICIENT_SCOPE",
+          "Scope projects:write is required to clone templates",
+          {
+            status: 403,
+            applied: false,
+          },
+        );
       }
-      if (!hasMinRole(ctx, 'editor')) {
-        throw new CloudError('FORBIDDEN', 'Editor role or higher is required to clone templates', {
+      if (!hasMinRole(ctx, "editor")) {
+        throw new CloudError("FORBIDDEN", "Editor role or higher is required to clone templates", {
           status: 403,
           applied: false,
         });
@@ -1003,7 +1188,10 @@ export class CatalogService implements CatalogPort {
 
     const templateId = validateTemplateId(options.templateId);
     if (options.sessionId !== undefined && !isUuid(options.sessionId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'sessionId must be a valid UUID', { status: 400, applied: false });
+      throw new CloudError("INVALID_ARGUMENT", "sessionId must be a valid UUID", {
+        status: 400,
+        applied: false,
+      });
     }
 
     let validatedRequestId: string | null = null;
@@ -1012,8 +1200,8 @@ export class CatalogService implements CatalogPort {
         validatedRequestId = validateStableRequestId(options.requestId);
       } catch (error) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
-          error instanceof Error ? error.message : 'Invalid requestId',
+          "INVALID_ARGUMENT",
+          error instanceof Error ? error.message : "Invalid requestId",
           { status: 400, applied: false },
         );
       }
@@ -1025,8 +1213,8 @@ export class CatalogService implements CatalogPort {
         explicitTitle = validateProjectTitle(options.title);
       } catch (error) {
         throw new CloudError(
-          'INVALID_ARGUMENT',
-          error instanceof Error ? error.message : 'Invalid project title',
+          "INVALID_ARGUMENT",
+          error instanceof Error ? error.message : "Invalid project title",
           { status: 400, applied: false },
         );
       }
@@ -1038,10 +1226,18 @@ export class CatalogService implements CatalogPort {
       await this.runtimeAssets.ensure(template);
       // Only immutable bytes were touched so far. A withdrawal or a newer publication
       // seen while they were loading must not silently produce the older project.
-      if ((await this.getPreparedTemplateForClone(templateId)).catalogVersion !== template.catalogVersion) {
-        throw new CloudError('REVISION_CONFLICT', 'The selected template was republished. Retry to open its current version.', {
-          status: 409, applied: false,
-        });
+      if (
+        (await this.getPreparedTemplateForClone(templateId)).catalogVersion !==
+        template.catalogVersion
+      ) {
+        throw new CloudError(
+          "REVISION_CONFLICT",
+          "The selected template was republished. Retry to open its current version.",
+          {
+            status: 409,
+            applied: false,
+          },
+        );
       }
       return template;
     };
@@ -1052,27 +1248,42 @@ export class CatalogService implements CatalogPort {
     }
     const source = this.prismCatalog ? await prepareSource() : null;
     const executeClone = async (tx: DbExecutor): Promise<CloneTemplateResult> => {
-      const templateRow = source ?? (await tx.select().from(catalogTemplates).where(eq(catalogTemplates.id, templateId)))[0];
+      const templateRow =
+        source ??
+        (await tx.select().from(catalogTemplates).where(eq(catalogTemplates.id, templateId)))[0];
       if (!templateRow) {
-        throw new CloudError('NOT_FOUND', `Template '${templateId}' not found`, { status: 404, applied: false });
+        throw new CloudError("NOT_FOUND", `Template '${templateId}' not found`, {
+          status: 404,
+          applied: false,
+        });
       }
-      const fileRows = source ? source.files.filter(file => file.isProjectFile).sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0)
-        : await tx.select().from(catalogTemplateFiles).where(and(
-          eq(catalogTemplateFiles.templateId, templateId), eq(catalogTemplateFiles.isProjectFile, true),
-        )).orderBy(asc(catalogTemplateFiles.path));
+      const fileRows = source
+        ? source.files
+            .filter((file) => file.isProjectFile)
+            .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+        : await tx
+            .select()
+            .from(catalogTemplateFiles)
+            .where(
+              and(
+                eq(catalogTemplateFiles.templateId, templateId),
+                eq(catalogTemplateFiles.isProjectFile, true),
+              ),
+            )
+            .orderBy(asc(catalogTemplateFiles.path));
 
-      if (fileRows.length === 0 || !fileRows.some((file) => file.path === 'index.html')) {
+      if (fileRows.length === 0 || !fileRows.some((file) => file.path === "index.html")) {
         throw new CloudError(
-          'TEMPLATE_NOT_COPYABLE',
+          "TEMPLATE_NOT_COPYABLE",
           `Template '${templateId}' does not provide an editable HTML project (missing index.html)`,
           { details: { templateId }, applied: false },
         );
       }
 
-      const unavailable = source ? [] : fileRows.filter(file => !file.isAvailable);
+      const unavailable = source ? [] : fileRows.filter((file) => !file.isAvailable);
       if (unavailable.length > 0) {
         throw new CloudError(
-          'TEMPLATE_MEDIA_UNAVAILABLE',
+          "TEMPLATE_MEDIA_UNAVAILABLE",
           `Template '${templateId}' has unavailable catalog blobs that must be synced before cloning`,
           {
             details: {
@@ -1090,20 +1301,20 @@ export class CatalogService implements CatalogPort {
           normalized = projectPath(file.path, true);
         } catch (error) {
           throw new CloudError(
-            'INVALID_PATH',
+            "INVALID_PATH",
             error instanceof Error ? error.message : `Invalid template file path: ${file.path}`,
             { status: 400, applied: false },
           );
         }
         if (!isSha256Hex(file.sha256)) {
-          throw new CloudError('STORAGE_ERROR', `Corrupt catalog sha256 digest for ${file.path}`, {
+          throw new CloudError("STORAGE_ERROR", `Corrupt catalog sha256 digest for ${file.path}`, {
             status: 500,
             applied: false,
           });
         }
         return {
           path: normalized,
-          blobScope: 'catalog',
+          blobScope: "catalog",
           sha256: file.sha256,
           sizeBytes: file.sizeBytes,
           mimeType: file.mimeType,
@@ -1119,7 +1330,9 @@ export class CatalogService implements CatalogPort {
         })),
       );
 
-      const title = explicitTitle ?? deriveDefaultProjectTitle(templateRow, options.locale ?? this.defaultLocale);
+      const title =
+        explicitTitle ??
+        deriveDefaultProjectTitle(templateRow, options.locale ?? this.defaultLocale);
       const titleKey = options.titleKey ?? null;
       const projectId = randomUUID();
       const artifactId = randomUUID();
@@ -1131,12 +1344,18 @@ export class CatalogService implements CatalogPort {
         const existingSession = await tx
           .select({ id: sessions.id })
           .from(sessions)
-          .where(and(eq(sessions.id, options.sessionId), eq(sessions.workspaceId, ctx.workspaceId)));
+          .where(
+            and(eq(sessions.id, options.sessionId), eq(sessions.workspaceId, ctx.workspaceId)),
+          );
         if (existingSession.length === 0) {
-          throw new CloudError('SESSION_NOT_FOUND', `Session '${options.sessionId}' not found in workspace`, {
-            status: 404,
-            applied: false,
-          });
+          throw new CloudError(
+            "SESSION_NOT_FOUND",
+            `Session '${options.sessionId}' not found in workspace`,
+            {
+              status: 404,
+              applied: false,
+            },
+          );
         }
         // The clone is auto-granted, so it must not open someone else's conversation to the agent.
         await assertAgentSessionAccess(tx, ctx, options.sessionId);
@@ -1158,7 +1377,7 @@ export class CatalogService implements CatalogPort {
             id: sessionId,
             workspaceId: ctx.workspaceId,
             title,
-            mode: 'motion',
+            mode: "motion",
             templateId,
             activeArtifactId: artifactId,
             createdAt: now,
@@ -1168,7 +1387,10 @@ export class CatalogService implements CatalogPort {
         );
       }
 
-      const gallery = projectRowToGalleryTemplate(templateRow, options.locale ?? this.defaultLocale);
+      const gallery = projectRowToGalleryTemplate(
+        templateRow,
+        options.locale ?? this.defaultLocale,
+      );
       const sourceMeta: Record<string, unknown> = {
         id: templateRow.id,
         kind: templateRow.kind,
@@ -1187,7 +1409,7 @@ export class CatalogService implements CatalogPort {
           artifactId,
           title,
           titleKey,
-          projectType: 'template',
+          projectType: "template",
           templateId,
           requirements: options.requirements ?? null,
           namingLanguage: options.namingLanguage ?? null,
@@ -1213,7 +1435,7 @@ export class CatalogService implements CatalogPort {
             workspaceId: ctx.workspaceId,
             projectId,
             path: file.path,
-            blobScope: 'catalog',
+            blobScope: "catalog",
             sha256: file.sha256,
             sizeBytes: file.sizeBytes,
             mimeType: file.mimeType,
@@ -1231,7 +1453,7 @@ export class CatalogService implements CatalogPort {
           projectId,
           versionNumber: 1,
           revision,
-          source: 'baseline',
+          source: "baseline",
           summary,
           requestId: validatedRequestId,
           restoredFromVersionId: null,
@@ -1247,7 +1469,7 @@ export class CatalogService implements CatalogPort {
             workspaceId: ctx.workspaceId,
             projectId,
             path: file.path,
-            blobScope: 'catalog',
+            blobScope: "catalog",
             sha256: file.sha256,
             sizeBytes: file.sizeBytes,
             mimeType: file.mimeType,
@@ -1262,8 +1484,8 @@ export class CatalogService implements CatalogPort {
           seq: 1,
           versionId,
           parentEntryId: null,
-          actorKind: 'system',
-          actorName: 'catalog',
+          actorKind: "system",
+          actorName: "catalog",
           label: summary,
           windowId: null,
           pinned: false,
@@ -1293,7 +1515,7 @@ export class CatalogService implements CatalogPort {
         title,
         titleKey,
         templateId,
-        projectType: 'template',
+        projectType: "template",
         revision,
         versionId,
         versionNumber: 1,
@@ -1303,9 +1525,10 @@ export class CatalogService implements CatalogPort {
       };
     };
 
-    const run = (tx: DbExecutor) => request ? cloneOnce(tx, request, executeClone) : executeClone(tx);
+    const run = (tx: DbExecutor) =>
+      request ? cloneOnce(tx, request, executeClone) : executeClone(tx);
     const result = options.tx ? await run(options.tx) : await this.db.transaction(run);
-    this.logger?.info('Cloned catalog template zero-copy into workspace', {
+    this.logger?.info("Cloned catalog template zero-copy into workspace", {
       workspaceId: ctx.workspaceId,
       projectId: result.projectId,
       templateId: result.templateId,
@@ -1325,7 +1548,10 @@ export class CatalogService implements CatalogPort {
     const rows = await this.db.select().from(catalogTemplates).where(eq(catalogTemplates.id, id));
     const row = rows[0];
     if (!row) {
-      throw new CloudError('NOT_FOUND', `Template '${id}' not found`, { status: 404, applied: false });
+      throw new CloudError("NOT_FOUND", `Template '${id}' not found`, {
+        status: 404,
+        applied: false,
+      });
     }
     return row;
   }
@@ -1344,7 +1570,7 @@ export class CatalogService implements CatalogPort {
         : {}),
     });
     return {
-      kind: 'redirect',
+      kind: "redirect",
       location,
       sha256: file.sha256,
       sizeBytes: file.sizeBytes,
@@ -1364,7 +1590,7 @@ export class CatalogService implements CatalogPort {
           return cached;
         }
       } catch (error) {
-        this.logger?.warn('HotTextCache read failed for catalog blob; falling back to S3', {
+        this.logger?.warn("HotTextCache read failed for catalog blob; falling back to S3", {
           sha256,
           error,
         });
@@ -1372,11 +1598,11 @@ export class CatalogService implements CatalogPort {
     }
 
     const buffer = await this.storage.getObjectBuffer(catalogBlobKey(sha256));
-    const text = buffer.toString('utf8');
+    const text = buffer.toString("utf8");
 
     if (this.textCache) {
       void this.textCache.setText(sha256, text).catch((error) => {
-        this.logger?.warn('HotTextCache warm failed for catalog blob', { sha256, error });
+        this.logger?.warn("HotTextCache warm failed for catalog blob", { sha256, error });
       });
     }
     return text;

@@ -1,12 +1,12 @@
-import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GameCard, GameGenre } from '../../../../shared/game-contract';
-import { Select, type SelectOption } from '../../components/ui/Select';
-import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
-import { useCardImpressions } from '../useTemplateImpressions';
-import { isExternalEmbedRemixBlocked, warmExternalGameOrigins } from './externalPlayableGames';
-import { coverUrl, formatPlays, genreCovers, genreLabels, settingCovers } from './gameCatalog';
+import { Button } from "open-design-ui/button";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { GameCard, GameGenre } from "../../../../shared/game-contract";
+import { Select, type SelectOption } from "../../components/ui/Select";
+import { useI18n } from "../../i18n/I18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import { useCardImpressions } from "../useTemplateImpressions";
+import { isExternalEmbedRemixBlocked, warmExternalGameOrigins } from "./externalPlayableGames";
+import { coverUrl, formatPlays, genreCovers, genreLabels, settingCovers } from "./gameCatalog";
 import {
   buildGameLeaderboards,
   buildOpportunityBoard,
@@ -16,7 +16,7 @@ import {
   type LeaderboardId,
   type OpportunityEntry,
   type OpportunityLeaderboard,
-} from './gameLeaderboardData';
+} from "./gameLeaderboardData";
 import {
   bundledMarketTrendsSnapshot,
   defaultTrendRegionForLocale,
@@ -27,7 +27,7 @@ import {
   type MarketTrendRegion,
   type MarketTrendsSnapshot,
   type MechanicId,
-} from './gameMarketTrends';
+} from "./gameMarketTrends";
 import {
   reportLeaderboardChipClick,
   reportLeaderboardClick,
@@ -36,33 +36,40 @@ import {
   reportLeaderboardRemix,
   reportLeaderboardShown,
   reportLeaderboardTabShown,
-} from './gameTracking';
-import guideHandUrl from './art/guide-hand.webp';
-import './gameLeaderboards.css';
+} from "./gameTracking";
+import guideHandUrl from "./art/guide-hand.webp";
+import "./gameLeaderboards.css";
 
 export interface OpportunitySelection {
   mechanicId: MechanicId;
   title: string;
   gameGenre: GameGenre;
-  orientation: 'portrait' | 'landscape';
+  orientation: "portrait" | "landscape";
   prompt: string;
   seoKeywords: string[];
 }
 
 const boardCopy: Record<LeaderboardId, { title: string; icon: string }> = {
-  h5_playable: { title: 'Global H5 playable', icon: 'gamepad-line' },
-  market_trends: { title: 'Regional gameplay trends', icon: 'bar-chart-box-line' },
-  opportunities: { title: 'Blue-ocean opportunities', icon: 'flashlight-line' },
-  monetize: { title: 'WeChat Mini Game earners', icon: 'gamepad-line' },
-  new: { title: 'New games', icon: 'time-line' },
-  social: { title: 'Viral on social', icon: 'share-forward-line' },
-  origin_earn: { title: 'Original hits', icon: 'bar-chart-box-line' },
-  hot: { title: 'Trending', icon: 'fire-line' },
-  remix: { title: 'Most remixed', icon: 'file-copy-line' },
+  h5_playable: { title: "Global H5 playable", icon: "gamepad-line" },
+  market_trends: { title: "Regional gameplay trends", icon: "bar-chart-box-line" },
+  opportunities: { title: "Blue-ocean opportunities", icon: "flashlight-line" },
+  monetize: { title: "WeChat Mini Game earners", icon: "gamepad-line" },
+  new: { title: "New games", icon: "time-line" },
+  social: { title: "Viral on social", icon: "share-forward-line" },
+  origin_earn: { title: "Original hits", icon: "bar-chart-box-line" },
+  hot: { title: "Trending", icon: "fire-line" },
+  remix: { title: "Most remixed", icon: "file-copy-line" },
 };
 
 /** Boards shown on the Leaderboards tab, in display order; every board uses live or curated data. */
-const firstReleaseBoards: LeaderboardId[] = ['h5_playable', 'market_trends', 'opportunities', 'monetize', 'social', 'new'];
+const firstReleaseBoards: LeaderboardId[] = [
+  "h5_playable",
+  "market_trends",
+  "opportunities",
+  "monetize",
+  "social",
+  "new",
+];
 
 /**
  * The Leaderboards tab of the Game Studio market (ported from OpenGame's GameLeaderboards):
@@ -101,12 +108,15 @@ export function GameLeaderboards({
       remixPendingRef.current = false;
     }
   }, [remixingGameId]);
-  useEffect(() => () => {
-    if (remixCooldownTimerRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(remixCooldownTimerRef.current);
-      remixCooldownTimerRef.current = null;
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (remixCooldownTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(remixCooldownTimerRef.current);
+        remixCooldownTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const gameBoards = useMemo(
     () => buildGameLeaderboards(games, { region, snapshot: trendsSnapshot, externalGames }),
@@ -117,13 +127,16 @@ export function GameLeaderboards({
     [region, trendsSnapshot],
   );
   const fallbackTemplateFor = useMemo(() => {
-    const byId = new Map(games.map(game => [game.id, game]));
-    return (entry: OpportunityEntry) => entry.recommendedTemplateIds.map(id => byId.get(id)).find((game): game is GameCard => Boolean(game)) ?? null;
+    const byId = new Map(games.map((game) => [game.id, game]));
+    return (entry: OpportunityEntry) =>
+      entry.recommendedTemplateIds
+        .map((id) => byId.get(id))
+        .find((game): game is GameCard => Boolean(game)) ?? null;
   }, [games]);
   const opportunityBoard = useMemo<OpportunityLeaderboard>(() => {
     if (onCreateFromTrend) return rawOpportunityBoard;
     const actionable = rawOpportunityBoard.entries
-      .filter(entry => Boolean(fallbackTemplateFor(entry)))
+      .filter((entry) => Boolean(fallbackTemplateFor(entry)))
       .map((entry, index) => ({ ...entry, rank: index + 1 }));
     return { ...rawOpportunityBoard, entries: actionable };
   }, [fallbackTemplateFor, onCreateFromTrend, rawOpportunityBoard]);
@@ -133,83 +146,106 @@ export function GameLeaderboards({
     for (const board of gameBoards) {
       if (board.entries.length > 0) byId.set(board.id, board);
     }
-    if (opportunityBoard.entries.length > 0) byId.set('opportunities', opportunityBoard);
+    if (opportunityBoard.entries.length > 0) byId.set("opportunities", opportunityBoard);
     return firstReleaseBoards
-      .map(id => byId.get(id))
+      .map((id) => byId.get(id))
       .filter((board): board is GameLeaderboard | OpportunityLeaderboard => Boolean(board));
   }, [gameBoards, opportunityBoard]);
 
-  const regionOptions = useMemo<SelectOption[]>(() => MARKET_TREND_REGIONS.map(id => ({
-    value: id,
-    label: t(REGION_LABELS[id]),
-    icon: <RemixIcon name="global-line" size={13} />,
-  })), [t]);
+  const regionOptions = useMemo<SelectOption[]>(
+    () =>
+      MARKET_TREND_REGIONS.map((id) => ({
+        value: id,
+        label: t(REGION_LABELS[id]),
+        icon: <RemixIcon name="global-line" size={13} />,
+      })),
+    [t],
+  );
 
   // The chart-sample note belongs to the trend-backed boards only: it must not leak onto a surface that
   // shows no trend column, and it must still show when an empty regional list falls back to global trends.
-  const hasChartSampleBoard = visibleBoards.some(board => board.id === 'market_trends' || board.id === 'opportunities');
+  const hasChartSampleBoard = visibleBoards.some(
+    (board) => board.id === "market_trends" || board.id === "opportunities",
+  );
   const activeRegionSamples = trendsSnapshot.regionSamples?.[region] ?? 0;
   const activeRegionEntries = trendsSnapshot.regions[region]?.length ?? 0;
   const globalTrendEntries = trendsSnapshot.regions.global?.length ?? 0;
   const globalRegionSamples = trendsSnapshot.regionSamples?.global ?? 0;
-  const trendBoardFallsBackToGlobal = region !== 'global'
-    && activeRegionEntries === 0
-    && globalTrendEntries > 0
-    && globalRegionSamples > 0;
-  const showChartSampleNote = hasChartSampleBoard && (activeRegionSamples > 0 || trendBoardFallsBackToGlobal);
+  const trendBoardFallsBackToGlobal =
+    region !== "global" &&
+    activeRegionEntries === 0 &&
+    globalTrendEntries > 0 &&
+    globalRegionSamples > 0;
+  const showChartSampleNote =
+    hasChartSampleBoard && (activeRegionSamples > 0 || trendBoardFallsBackToGlobal);
 
   const boardsRef = useRef<HTMLElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState<LeaderboardId | null>(null);
-  const [guidedTarget, setGuidedTarget] = useState<{ boardId: LeaderboardId; itemKey: string } | null>(null);
+  const [guidedTarget, setGuidedTarget] = useState<{
+    boardId: LeaderboardId;
+    itemKey: string;
+  } | null>(null);
   const guideTriggeredRef = useRef(false);
   const guideTimerRef = useRef<number | null>(null);
   const dismissGuide = () => {
     setGuidedTarget(null);
-    if (guideTimerRef.current !== null && typeof window !== 'undefined') {
+    if (guideTimerRef.current !== null && typeof window !== "undefined") {
       window.clearTimeout(guideTimerRef.current);
       guideTimerRef.current = null;
     }
   };
   // The tab mounts this component, so mounting is one tab view.
-  useEffect(() => { reportLeaderboardTabShown(); }, []);
+  useEffect(() => {
+    reportLeaderboardTabShown();
+  }, []);
 
   // Once the user scrolls the leaderboards into view, randomly spotlight one top-3 CTA button
   // inside a currently visible column with a brief pointing-hand nudge animation.
   useEffect(() => {
     const node = boardsRef.current;
     if (!node || !visibleBoards.length || guideTriggeredRef.current) return;
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
       return;
     }
-    if (typeof IntersectionObserver !== 'function') return;
+    if (typeof IntersectionObserver !== "function") return;
 
     const triggerRandomGuide = () => {
       if (guideTriggeredRef.current) return;
-      const containerWidth = scroller.current?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
+      const containerWidth =
+        scroller.current?.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 0);
       const isNarrow = containerWidth > 0 && containerWidth < 720;
-      const activeBoardId = current && visibleBoards.some(b => b.id === current) ? current : visibleBoards[0].id;
+      const activeBoardId =
+        current && visibleBoards.some((b) => b.id === current) ? current : visibleBoards[0].id;
       const candidateBoards = isNarrow
-        ? visibleBoards.filter(b => b.id === activeBoardId)
+        ? visibleBoards.filter((b) => b.id === activeBoardId)
         : visibleBoards.slice(0, 3);
       const pools = candidateBoards
-        .map(board => {
-          const topKeys: string[] = board.id === 'opportunities'
-            ? (board as OpportunityLeaderboard).entries.slice(0, 3).map(e => e.mechanicId)
-            : (board as GameLeaderboard).entries
-                .slice(0, 3)
-                .filter(e => isExternalEmbedRemixBlocked(e.game.id) || (Boolean(onRemix) && !e.game.multiplayer))
-                .map(e => e.game.id);
+        .map((board) => {
+          const topKeys: string[] =
+            board.id === "opportunities"
+              ? (board as OpportunityLeaderboard).entries.slice(0, 3).map((e) => e.mechanicId)
+              : (board as GameLeaderboard).entries
+                  .slice(0, 3)
+                  .filter(
+                    (e) =>
+                      isExternalEmbedRemixBlocked(e.game.id) ||
+                      (Boolean(onRemix) && !e.game.multiplayer),
+                  )
+                  .map((e) => e.game.id);
           return { boardId: board.id, topKeys };
         })
-        .filter(pool => pool.topKeys.length > 0);
+        .filter((pool) => pool.topKeys.length > 0);
       if (!pools.length) return;
       guideTriggeredRef.current = true;
       const chosenBoard = pools[Math.floor(Math.random() * pools.length)];
       const chosenKey = chosenBoard.topKeys[Math.floor(Math.random() * chosenBoard.topKeys.length)];
       setGuidedTarget({ boardId: chosenBoard.boardId, itemKey: chosenKey });
-      if (typeof window !== 'undefined') {
+      if (typeof window !== "undefined") {
         guideTimerRef.current = window.setTimeout(() => {
           setGuidedTarget(null);
           guideTimerRef.current = null;
@@ -217,24 +253,34 @@ export function GameLeaderboards({
       }
     };
 
-    const observer = new IntersectionObserver(entries => {
-      const hit = entries.some(entry => entry.isIntersecting && (entry.intersectionRatio === 0 || entry.intersectionRatio >= 0.2));
-      if (hit) {
-        triggerRandomGuide();
-        observer.disconnect();
-      }
-    }, { threshold: [0.2] });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const hit = entries.some(
+          (entry) =>
+            entry.isIntersecting &&
+            (entry.intersectionRatio === 0 || entry.intersectionRatio >= 0.2),
+        );
+        if (hit) {
+          triggerRandomGuide();
+          observer.disconnect();
+        }
+      },
+      { threshold: [0.2] },
+    );
     observer.observe(node);
     return () => {
       observer.disconnect();
     };
   }, [current, onRemix, visibleBoards]);
 
-  useEffect(() => () => {
-    if (guideTimerRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(guideTimerRef.current);
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (guideTimerRef.current !== null && typeof window !== "undefined") {
+        window.clearTimeout(guideTimerRef.current);
+      }
+    },
+    [],
+  );
 
   // Warm DNS + TLS connections to external H5 hosts before the user clicks a row.
   useEffect(() => {
@@ -247,7 +293,11 @@ export function GameLeaderboards({
   const jump = (id: LeaderboardId) => {
     setCurrent(id);
     const node = scroller.current?.querySelector<HTMLElement>(`[data-board="${id}"]`);
-    if (node && scroller.current) scroller.current.scrollTo({ left: node.offsetLeft - scroller.current.offsetLeft, behavior: 'smooth' });
+    if (node && scroller.current)
+      scroller.current.scrollTo({
+        left: node.offsetLeft - scroller.current.offsetLeft,
+        behavior: "smooth",
+      });
   };
 
   const handleSelectOpportunity = (entry: OpportunityEntry) => {
@@ -273,58 +323,61 @@ export function GameLeaderboards({
   };
 
   if (!visibleBoards.length) return null;
-  const active = current && visibleBoards.some(board => board.id === current) ? current : visibleBoards[0].id;
+  const active =
+    current && visibleBoards.some((board) => board.id === current) ? current : visibleBoards[0].id;
 
-  return <section ref={boardsRef} className="om-game-boards" aria-label={t('Leaderboards')}>
-    <div className="om-game-boards-toolbar">
-      <div className="om-game-boards-chips" role="group" aria-label={t('Leaderboards')}>
-        {visibleBoards.map(board => (
-          <Button
-            key={board.id}
-            variant="plain"
-            type="button"
-            className="om-game-boards-chip"
-            aria-pressed={active === board.id}
-            onClick={() => {
+  return (
+    <section ref={boardsRef} className="om-game-boards" aria-label={t("Leaderboards")}>
+      <div className="om-game-boards-toolbar">
+        <div className="om-game-boards-chips" role="group" aria-label={t("Leaderboards")}>
+          {visibleBoards.map((board) => (
+            <Button
+              key={board.id}
+              variant="plain"
+              type="button"
+              className="om-game-boards-chip"
+              aria-pressed={active === board.id}
+              onClick={() => {
+                dismissGuide();
+                reportLeaderboardChipClick(board);
+                jump(board.id);
+              }}
+            >
+              {t(boardCopy[board.id].title)}
+            </Button>
+          ))}
+        </div>
+        <div className="om-game-boards-region">
+          <Select
+            label={t("Trend region")}
+            value={region}
+            options={regionOptions}
+            className="om-game-region-select"
+            onCommit={(next) => {
               dismissGuide();
-              reportLeaderboardChipClick(board);
-              jump(board.id);
+              const nextRegion = next as MarketTrendRegion;
+              setManualRegion(nextRegion);
+              reportLeaderboardRegionChange(nextRegion);
             }}
-          >
-            {t(boardCopy[board.id].title)}
-          </Button>
-        ))}
+          />
+        </div>
       </div>
-      <div className="om-game-boards-region">
-        <Select
-          label={t('Trend region')}
-          value={region}
-          options={regionOptions}
-          className="om-game-region-select"
-          onCommit={(next) => {
-            dismissGuide();
-            const nextRegion = next as MarketTrendRegion;
-            setManualRegion(nextRegion);
-            reportLeaderboardRegionChange(nextRegion);
-          }}
-        />
-      </div>
-    </div>
 
-    <div ref={scroller} className="om-game-boards-scroll">
-      {visibleBoards.map(board => (
-        board.id === 'opportunities'
-          ? <OpportunityColumn
+      <div ref={scroller} className="om-game-boards-scroll">
+        {visibleBoards.map((board) =>
+          board.id === "opportunities" ? (
+            <OpportunityColumn
               key={board.id}
               board={board as OpportunityLeaderboard}
               createsOriginal={Boolean(onCreateFromTrend)}
               guidedItemKey={guidedTarget?.boardId === board.id ? guidedTarget.itemKey : null}
-              onCreate={entry => {
+              onCreate={(entry) => {
                 dismissGuide();
                 handleSelectOpportunity(entry);
               }}
             />
-          : <LeaderboardColumn
+          ) : (
+            <LeaderboardColumn
               key={board.id}
               board={board as GameLeaderboard}
               getTitle={getTitle}
@@ -335,32 +388,37 @@ export function GameLeaderboards({
                 reportLeaderboardClick(board, entry.rank, entry.game);
                 onOpen(entry.game);
               }}
-              onRemix={onRemix
-                ? (entry) => {
-                    dismissGuide();
-                    if (isExternalEmbedRemixBlocked(entry.game.id)) return;
-                    if (remixingGameId || remixPendingRef.current) return;
-                    remixPendingRef.current = true;
-                    reportLeaderboardRemix(board, entry.rank, entry.game);
-                    onRemix(entry.game);
-                    if (typeof window !== 'undefined') {
-                      if (remixCooldownTimerRef.current !== null) window.clearTimeout(remixCooldownTimerRef.current);
-                      remixCooldownTimerRef.current = window.setTimeout(() => {
-                        remixCooldownTimerRef.current = null;
+              onRemix={
+                onRemix
+                  ? (entry) => {
+                      dismissGuide();
+                      if (isExternalEmbedRemixBlocked(entry.game.id)) return;
+                      if (remixingGameId || remixPendingRef.current) return;
+                      remixPendingRef.current = true;
+                      reportLeaderboardRemix(board, entry.rank, entry.game);
+                      onRemix(entry.game);
+                      if (typeof window !== "undefined") {
+                        if (remixCooldownTimerRef.current !== null)
+                          window.clearTimeout(remixCooldownTimerRef.current);
+                        remixCooldownTimerRef.current = window.setTimeout(() => {
+                          remixCooldownTimerRef.current = null;
+                          remixPendingRef.current = false;
+                        }, 700);
+                      } else {
                         remixPendingRef.current = false;
-                      }, 700);
-                    } else {
-                      remixPendingRef.current = false;
+                      }
                     }
-                  }
-                : undefined}
+                  : undefined
+              }
             />
-      ))}
-    </div>
-    {showChartSampleNote && (
-      <p className="om-game-boards-footnote">{t('Based on public chart samples')}</p>
-    )}
-  </section>;
+          ),
+        )}
+      </div>
+      {showChartSampleNote && (
+        <p className="om-game-boards-footnote">{t("Based on public chart samples")}</p>
+      )}
+    </section>
+  );
 }
 
 function PointingHandCue() {
@@ -391,25 +449,48 @@ function LeaderboardColumn({
   const ref = useRef<HTMLElement>(null);
   // Exposure uses the shared rule: the board header at least half visible, in a visible tab and not under a modal, for
   // one unbroken second; once per board per visit. A whole board is taller than short windows, so its header stands in.
-  useCardImpressions(ref, board.id, true, board.data, () => { reportLeaderboardShown(board); return true; }, 'data-leaderboard-id');
-  return <section className="om-game-board" data-board={board.id} data-data={board.data} aria-label={t(copy.title)}>
-    <header ref={ref} className="om-game-board-header" data-leaderboard-id={board.id}>
-      <h3><RemixIcon name="sparkling-line" size={14} />{t(copy.title)}<RemixIcon name="sparkling-line" size={14} /></h3>
-    </header>
-    <ol className="om-game-board-list">
-      {board.entries.map(entry => <li key={entry.game.id}>
-        <LeaderboardRow
-          entry={entry}
-          title={getTitle(entry.game)}
-          remixing={remixingGameId === entry.game.id}
-          remixBusy={Boolean(remixingGameId)}
-          guided={guidedItemKey === entry.game.id}
-          onOpen={() => onOpen(entry)}
-          onRemix={onRemix ? () => onRemix(entry) : undefined}
-        />
-      </li>)}
-    </ol>
-  </section>;
+  useCardImpressions(
+    ref,
+    board.id,
+    true,
+    board.data,
+    () => {
+      reportLeaderboardShown(board);
+      return true;
+    },
+    "data-leaderboard-id",
+  );
+  return (
+    <section
+      className="om-game-board"
+      data-board={board.id}
+      data-data={board.data}
+      aria-label={t(copy.title)}
+    >
+      <header ref={ref} className="om-game-board-header" data-leaderboard-id={board.id}>
+        <h3>
+          <RemixIcon name="sparkling-line" size={14} />
+          {t(copy.title)}
+          <RemixIcon name="sparkling-line" size={14} />
+        </h3>
+      </header>
+      <ol className="om-game-board-list">
+        {board.entries.map((entry) => (
+          <li key={entry.game.id}>
+            <LeaderboardRow
+              entry={entry}
+              title={getTitle(entry.game)}
+              remixing={remixingGameId === entry.game.id}
+              remixBusy={Boolean(remixingGameId)}
+              guided={guidedItemKey === entry.game.id}
+              onOpen={() => onOpen(entry)}
+              onRemix={onRemix ? () => onRemix(entry) : undefined}
+            />
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
 }
 
 function LeaderboardRow({
@@ -441,92 +522,105 @@ function LeaderboardRow({
   const remixBlocked = isExternalEmbedRemixBlocked(entry.game.id);
   const author = leaderboardAuthor(entry.game);
   const subtitle = entry.trendMeta
-    ? `${t(MECHANIC_DESCRIPTORS[entry.trendMeta.mechanicId]?.title ?? entry.trendMeta.mechanicId)} · ${t('{value} chart hits', { value: entry.trendMeta.marketHits })}`
+    ? `${t(MECHANIC_DESCRIPTORS[entry.trendMeta.mechanicId]?.title ?? entry.trendMeta.mechanicId)} · ${t("{value} chart hits", { value: entry.trendMeta.marketHits })}`
     : !author.mock
       ? author.handle
-      : entry.game.source === 'template'
-        ? t('Official template')
+      : entry.game.source === "template"
+        ? t("Official template")
         : null;
   const warmExternalOrigin = () => {
     if (entry.game.external?.embeddable) warmExternalGameOrigins(entry.game.external.url);
   };
 
-  return <div
-    className="om-game-board-row"
-    data-top={entry.rank <= 3 || undefined}
-    data-guided-row={guided || undefined}
-    onPointerEnter={warmExternalOrigin}
-  >
-    <Button
-      variant="plain"
-      type="button"
-      className="om-game-board-main"
-      aria-label={`${t('Rank {rank}', { rank: entry.rank })} · ${t('Play {title}', { title })} · ${metric}`}
-      onFocus={warmExternalOrigin}
-      onClick={onOpen}
+  return (
+    <div
+      className="om-game-board-row"
+      data-top={entry.rank <= 3 || undefined}
+      data-guided-row={guided || undefined}
+      onPointerEnter={warmExternalOrigin}
     >
-      <span className="om-game-board-rank" aria-hidden="true">{entry.rank}</span>
-      <span className="om-game-board-thumb" aria-hidden="true">
-        {cover && (
-          <img
-            src={cover}
-            alt=""
-            loading={entry.rank <= 6 ? 'eager' : 'lazy'}
-            decoding="async"
-            onError={() => {
-              if (!coverFailed && fallbackCover && cover !== fallbackCover) setCoverFailed(true);
-            }}
-          />
-        )}
-        <span className="om-game-board-thumb-badge" data-kind="game">
-          <RemixIcon name="gamepad-line" size={11} />
+      <Button
+        variant="plain"
+        type="button"
+        className="om-game-board-main"
+        aria-label={`${t("Rank {rank}", { rank: entry.rank })} · ${t("Play {title}", { title })} · ${metric}`}
+        onFocus={warmExternalOrigin}
+        onClick={onOpen}
+      >
+        <span className="om-game-board-rank" aria-hidden="true">
+          {entry.rank}
         </span>
-      </span>
-      <span className="om-game-board-name">
-        <strong>{title}</strong>
-        <span className="om-game-board-metric" aria-hidden="true">{metric}</span>
-        {subtitle && <span className="om-game-board-author" aria-hidden="true">{subtitle}</span>}
-      </span>
-    </Button>
-    {remixBlocked ? (
-      <span className="om-game-board-action-wrap">
-        <Button
-          variant="plain"
-          type="button"
-          className="om-game-board-action"
-          data-action="play"
-          data-guided={guided || undefined}
-          title={t('Play {title}', { title })}
-          aria-label={t('Play {title}', { title })}
-          onClick={onOpen}
-        >
-          <RemixIcon name="play-fill" size={12} />
-          <span>{t('Play now')}</span>
-        </Button>
-        {guided && <PointingHandCue />}
-      </span>
-    ) : onRemix && !entry.game.multiplayer && (
-      <span className="om-game-board-action-wrap">
-        <Button
-          variant="plain"
-          type="button"
-          className="om-game-board-action"
-          data-action="remix"
-          data-composer-source
-          data-busy={remixing || undefined}
-          data-guided={guided || undefined}
-          disabled={remixBusy}
-          title={`${t('Remix', undefined, 'game leaderboard')}: ${title}`}
-          aria-label={`${t('Remix', undefined, 'game leaderboard')}: ${title}`}
-          onClick={onRemix}
-        >
-          <RemixIcon name={remixing ? 'loader-4-line' : 'sparkling-line'} size={12} />
-          <span>{t('Remix', undefined, 'game leaderboard')}</span>
-        </Button>
-        {guided && <PointingHandCue />}
-      </span>
-    )}
-  </div>;
+        <span className="om-game-board-thumb" aria-hidden="true">
+          {cover && (
+            <img
+              src={cover}
+              alt=""
+              loading={entry.rank <= 6 ? "eager" : "lazy"}
+              decoding="async"
+              onError={() => {
+                if (!coverFailed && fallbackCover && cover !== fallbackCover) setCoverFailed(true);
+              }}
+            />
+          )}
+          <span className="om-game-board-thumb-badge" data-kind="game">
+            <RemixIcon name="gamepad-line" size={11} />
+          </span>
+        </span>
+        <span className="om-game-board-name">
+          <strong>{title}</strong>
+          <span className="om-game-board-metric" aria-hidden="true">
+            {metric}
+          </span>
+          {subtitle && (
+            <span className="om-game-board-author" aria-hidden="true">
+              {subtitle}
+            </span>
+          )}
+        </span>
+      </Button>
+      {remixBlocked ? (
+        <span className="om-game-board-action-wrap">
+          <Button
+            variant="plain"
+            type="button"
+            className="om-game-board-action"
+            data-action="play"
+            data-guided={guided || undefined}
+            title={t("Play {title}", { title })}
+            aria-label={t("Play {title}", { title })}
+            onClick={onOpen}
+          >
+            <RemixIcon name="play-fill" size={12} />
+            <span>{t("Play now")}</span>
+          </Button>
+          {guided && <PointingHandCue />}
+        </span>
+      ) : (
+        onRemix &&
+        !entry.game.multiplayer && (
+          <span className="om-game-board-action-wrap">
+            <Button
+              variant="plain"
+              type="button"
+              className="om-game-board-action"
+              data-action="remix"
+              data-composer-source
+              data-busy={remixing || undefined}
+              data-guided={guided || undefined}
+              disabled={remixBusy}
+              title={`${t("Remix", undefined, "game leaderboard")}: ${title}`}
+              aria-label={`${t("Remix", undefined, "game leaderboard")}: ${title}`}
+              onClick={onRemix}
+            >
+              <RemixIcon name={remixing ? "loader-4-line" : "sparkling-line"} size={12} />
+              <span>{t("Remix", undefined, "game leaderboard")}</span>
+            </Button>
+            {guided && <PointingHandCue />}
+          </span>
+        )
+      )}
+    </div>
+  );
 }
 
 function OpportunityColumn({
@@ -543,94 +637,143 @@ function OpportunityColumn({
   const { t } = useI18n();
   const copy = boardCopy.opportunities;
   const ref = useRef<HTMLElement>(null);
-  useCardImpressions(ref, board.id, true, board.data, () => { reportLeaderboardShown(board); return true; }, 'data-leaderboard-id');
+  useCardImpressions(
+    ref,
+    board.id,
+    true,
+    board.data,
+    () => {
+      reportLeaderboardShown(board);
+      return true;
+    },
+    "data-leaderboard-id",
+  );
 
-  return <section className="om-game-board" data-board={board.id} data-data={board.data} aria-label={t(copy.title)}>
-    <header ref={ref} className="om-game-board-header" data-leaderboard-id={board.id}>
-      <h3><RemixIcon name="flashlight-line" size={14} />{t(copy.title)}<RemixIcon name="flashlight-line" size={14} /></h3>
-    </header>
-    <ol className="om-game-board-list">
-      {board.entries.map(entry => {
-        const descriptor = MECHANIC_DESCRIPTORS[entry.mechanicId];
-        if (!descriptor) return null;
-        const title = t(descriptor.title);
-        const cover = descriptor.coverKind.kind === 'genre'
-          ? genreCovers[descriptor.coverKind.key]
-          : settingCovers[descriptor.coverKind.key];
-        const gapText = t('{hits} market hits · {count} templates', {
-          hits: entry.marketHits,
-          count: entry.templateCount,
-        });
-        const keywords = entry.seoKeywords.slice(0, 2).join(' · ');
-        const ctaLabel = createsOriginal ? t('Create original') : t('Play now');
-        return <li key={entry.mechanicId}>
-          <div className="om-game-board-row" data-top={entry.rank <= 3 || undefined} data-guided-row={guidedItemKey === entry.mechanicId || undefined} data-opportunity={entry.mechanicId}>
-            <Button
-              variant="plain"
-              type="button"
-              className="om-game-board-main"
-              aria-label={`${t('Rank {rank}', { rank: entry.rank })} · ${title} · ${gapText}`}
-              onClick={() => onCreate(entry)}
-            >
-              <span className="om-game-board-rank" aria-hidden="true">{entry.rank}</span>
-              <span className="om-game-board-thumb" aria-hidden="true">
-                {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
-                <span className="om-game-board-thumb-badge" data-kind="mechanic">
-                  <RemixIcon name="puzzle-fill" size={11} />
-                </span>
-              </span>
-              <span className="om-game-board-name">
-                <strong>{title}</strong>
-                <span className="om-game-board-metric" aria-hidden="true">{gapText}</span>
-                <span className="om-game-board-author" aria-hidden="true">{keywords}</span>
-              </span>
-            </Button>
-            <span className="om-game-board-action-wrap">
-              <Button
-                variant="plain"
-                type="button"
-                className="om-game-board-action"
-                data-tone={createsOriginal ? 'accent' : undefined}
-                data-guided={guidedItemKey === entry.mechanicId || undefined}
-                title={`${ctaLabel}: ${title}`}
-                aria-label={`${ctaLabel}: ${title}`}
-                onClick={() => onCreate(entry)}
+  return (
+    <section
+      className="om-game-board"
+      data-board={board.id}
+      data-data={board.data}
+      aria-label={t(copy.title)}
+    >
+      <header ref={ref} className="om-game-board-header" data-leaderboard-id={board.id}>
+        <h3>
+          <RemixIcon name="flashlight-line" size={14} />
+          {t(copy.title)}
+          <RemixIcon name="flashlight-line" size={14} />
+        </h3>
+      </header>
+      <ol className="om-game-board-list">
+        {board.entries.map((entry) => {
+          const descriptor = MECHANIC_DESCRIPTORS[entry.mechanicId];
+          if (!descriptor) return null;
+          const title = t(descriptor.title);
+          const cover =
+            descriptor.coverKind.kind === "genre"
+              ? genreCovers[descriptor.coverKind.key]
+              : settingCovers[descriptor.coverKind.key];
+          const gapText = t("{hits} market hits · {count} templates", {
+            hits: entry.marketHits,
+            count: entry.templateCount,
+          });
+          const keywords = entry.seoKeywords.slice(0, 2).join(" · ");
+          const ctaLabel = createsOriginal ? t("Create original") : t("Play now");
+          return (
+            <li key={entry.mechanicId}>
+              <div
+                className="om-game-board-row"
+                data-top={entry.rank <= 3 || undefined}
+                data-guided-row={guidedItemKey === entry.mechanicId || undefined}
+                data-opportunity={entry.mechanicId}
               >
-                <RemixIcon name={createsOriginal ? 'flashlight-line' : 'play-fill'} size={12} />
-                <span>{ctaLabel}</span>
-              </Button>
-              {guidedItemKey === entry.mechanicId && <PointingHandCue />}
-            </span>
-          </div>
-        </li>;
-      })}
-    </ol>
-  </section>;
+                <Button
+                  variant="plain"
+                  type="button"
+                  className="om-game-board-main"
+                  aria-label={`${t("Rank {rank}", { rank: entry.rank })} · ${title} · ${gapText}`}
+                  onClick={() => onCreate(entry)}
+                >
+                  <span className="om-game-board-rank" aria-hidden="true">
+                    {entry.rank}
+                  </span>
+                  <span className="om-game-board-thumb" aria-hidden="true">
+                    {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
+                    <span className="om-game-board-thumb-badge" data-kind="mechanic">
+                      <RemixIcon name="puzzle-fill" size={11} />
+                    </span>
+                  </span>
+                  <span className="om-game-board-name">
+                    <strong>{title}</strong>
+                    <span className="om-game-board-metric" aria-hidden="true">
+                      {gapText}
+                    </span>
+                    <span className="om-game-board-author" aria-hidden="true">
+                      {keywords}
+                    </span>
+                  </span>
+                </Button>
+                <span className="om-game-board-action-wrap">
+                  <Button
+                    variant="plain"
+                    type="button"
+                    className="om-game-board-action"
+                    data-tone={createsOriginal ? "accent" : undefined}
+                    data-guided={guidedItemKey === entry.mechanicId || undefined}
+                    title={`${ctaLabel}: ${title}`}
+                    aria-label={`${ctaLabel}: ${title}`}
+                    onClick={() => onCreate(entry)}
+                  >
+                    <RemixIcon name={createsOriginal ? "flashlight-line" : "play-fill"} size={12} />
+                    <span>{ctaLabel}</span>
+                  </Button>
+                  {guidedItemKey === entry.mechanicId && <PointingHandCue />}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
 }
 
 export function formatMetric(
-  metric: LeaderboardEntry['metric'],
+  metric: LeaderboardEntry["metric"],
   locale: string,
   t: (key: string, values?: Record<string, string | number>) => string,
-  trendMeta?: LeaderboardEntry['trendMeta'],
+  trendMeta?: LeaderboardEntry["trendMeta"],
 ) {
   switch (metric.unit) {
-    case 'h5_source': return t(genreLabels[metric.value as keyof typeof genreLabels] ?? String(metric.value));
-    case 'trend_heat': {
-      const regionName = trendMeta ? t(REGION_LABELS[trendMeta.region]) : t('All regions');
-      return t('{region} heat {value}', { region: regionName, value: metric.value });
+    case "h5_source":
+      return t(genreLabels[metric.value as keyof typeof genreLabels] ?? String(metric.value));
+    case "trend_heat": {
+      const regionName = trendMeta ? t(REGION_LABELS[trendMeta.region]) : t("All regions");
+      return t("{region} heat {value}", { region: regionName, value: metric.value });
     }
-    case 'opportunity_gap': return t('Opportunity {value}', { value: metric.value });
-    case 'genre': return t('Portrait · {genre}', { genre: t(genreLabels[metric.value as keyof typeof genreLabels] ?? String(metric.value)) });
-    case 'date': {
+    case "opportunity_gap":
+      return t("Opportunity {value}", { value: metric.value });
+    case "genre":
+      return t("Portrait · {genre}", {
+        genre: t(genreLabels[metric.value as keyof typeof genreLabels] ?? String(metric.value)),
+      });
+    case "date": {
       const date = new Date(String(metric.value));
-      const label = Number.isNaN(date.getTime()) ? String(metric.value)
-        : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date);
-      return t('Added {date}', { date: label });
+      const label = Number.isNaN(date.getTime())
+        ? String(metric.value)
+        : new Intl.DateTimeFormat(locale, {
+            month: "short",
+            day: "numeric",
+            timeZone: "UTC",
+          }).format(date);
+      return t("Added {date}", { date: label });
     }
-    case 'views': return t('{value} views', { value: formatPlays(Number(metric.value), locale) });
-    case 'chart_rank': return t('Chart #{value}', { value: metric.value });
-    case 'remixers': return t('{value} remixers', { value: formatPlays(Number(metric.value), locale) });
-    case 'remixes': return t('{value} remixes', { value: formatPlays(Number(metric.value), locale) });
+    case "views":
+      return t("{value} views", { value: formatPlays(Number(metric.value), locale) });
+    case "chart_rank":
+      return t("Chart #{value}", { value: metric.value });
+    case "remixers":
+      return t("{value} remixers", { value: formatPlays(Number(metric.value), locale) });
+    case "remixes":
+      return t("{value} remixes", { value: formatPlays(Number(metric.value), locale) });
   }
 }

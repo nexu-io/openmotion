@@ -1,12 +1,12 @@
-import { setTimeout as delay } from 'node:timers/promises';
-import { and, eq, sql } from 'drizzle-orm';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import { DEFAULT_BLOB_GC_GRACE_SECONDS } from '../contracts/jobs.ts';
-import type { BlobMetadata } from '../contracts/storage.ts';
-import { isSha256Hex, isUuid } from '../../shared/project-validation.ts';
-import type { Database, DbExecutor } from './client.ts';
-import { asInsert, asUpdate } from './helpers.ts';
-import { workspaceBlobs } from './schema/blobs-assets.ts';
+import { setTimeout as delay } from "node:timers/promises";
+import { and, eq, sql } from "drizzle-orm";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import { DEFAULT_BLOB_GC_GRACE_SECONDS } from "../contracts/jobs.ts";
+import type { BlobMetadata } from "../contracts/storage.ts";
+import { isSha256Hex, isUuid } from "../../shared/project-validation.ts";
+import type { Database, DbExecutor } from "./client.ts";
+import { asInsert, asUpdate } from "./helpers.ts";
+import { workspaceBlobs } from "./schema/blobs-assets.ts";
 
 export { DEFAULT_BLOB_GC_GRACE_SECONDS };
 
@@ -16,10 +16,17 @@ export async function withBlobGcRetry<T>(publish: () => Promise<T>): Promise<T> 
     try {
       return await publish();
     } catch (error) {
-      if (!isCloudError(error) || error.code !== 'BLOB_GC_IN_PROGRESS') throw error;
-      if (attempt === 3) throw new CloudError('BLOB_GC_IN_PROGRESS', 'Storage cleanup is in progress. Retry the request.', {
-        status: 503, applied: false, cause: error,
-      });
+      if (!isCloudError(error) || error.code !== "BLOB_GC_IN_PROGRESS") throw error;
+      if (attempt === 3)
+        throw new CloudError(
+          "BLOB_GC_IN_PROGRESS",
+          "Storage cleanup is in progress. Retry the request.",
+          {
+            status: 503,
+            applied: false,
+            cause: error,
+          },
+        );
       // Give the collector time to finish outside the failed transaction and its locks.
       await delay(50 * attempt);
     }
@@ -31,7 +38,7 @@ export async function withBlobGcRetry<T>(publish: () => Promise<T>): Promise<T> 
  * into `workspace_blobs.metadata.previewProxy` and read by Studio preview routes.
  */
 export interface PreviewProxyMetadata {
-  status: 'ready' | 'failed';
+  status: "ready" | "failed";
   s3Key: string;
   mimeType: string;
   sizeBytes: number;
@@ -93,16 +100,24 @@ export function normalizeBlobRefDeltas(deltas: readonly BlobRefDelta[]): Normali
 
   for (const item of deltas) {
     if (!isSha256Hex(item.sha256)) {
-      throw new CloudError('INVALID_ARGUMENT', `Invalid CAS blob sha256 digest: ${String(item.sha256)}`, {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `Invalid CAS blob sha256 digest: ${String(item.sha256)}`,
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
     if (!Number.isInteger(item.delta)) {
-      throw new CloudError('INVALID_ARGUMENT', `CAS refcount delta must be an integer: ${String(item.delta)}`, {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `CAS refcount delta must be an integer: ${String(item.delta)}`,
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
     const existing = merged.get(item.sha256);
     if (!existing) {
@@ -119,7 +134,9 @@ export function normalizeBlobRefDeltas(deltas: readonly BlobRefDelta[]): Normali
       if (item.mimeType !== undefined) existing.mimeType = item.mimeType;
       if (item.s3Key !== undefined) existing.s3Key = item.s3Key;
       if (item.metadata !== undefined && item.metadata !== null) {
-        existing.metadata = existing.metadata ? { ...existing.metadata, ...item.metadata } : { ...item.metadata };
+        existing.metadata = existing.metadata
+          ? { ...existing.metadata, ...item.metadata }
+          : { ...item.metadata };
       }
     }
   }
@@ -139,7 +156,7 @@ export function normalizeBlobRefDeltas(deltas: readonly BlobRefDelta[]): Normali
 
 function assertWorkspaceId(workspaceId: string): void {
   if (!isUuid(workspaceId)) {
-    throw new CloudError('INVALID_ARGUMENT', 'workspaceId must be a valid UUID', {
+    throw new CloudError("INVALID_ARGUMENT", "workspaceId must be a valid UUID", {
       status: 400,
       applied: false,
     });
@@ -153,16 +170,21 @@ function workspaceBlobInsert(workspaceId: string, item: NormalizedBlobRefDelta) 
   const sizeBytes = item.sizeBytes;
   if (sizeBytes === undefined || !Number.isSafeInteger(sizeBytes) || sizeBytes < 0) {
     throw new CloudError(
-      'INVALID_ARGUMENT',
+      "INVALID_ARGUMENT",
       `Positive CAS refcount delta for ${item.sha256} requires non-negative sizeBytes`,
       { status: 400, applied: false },
     );
   }
   return asInsert(workspaceBlobs, {
-    workspaceId, sha256: item.sha256, sizeBytes,
-    mimeType: item.mimeType ?? 'application/octet-stream',
+    workspaceId,
+    sha256: item.sha256,
+    sizeBytes,
+    mimeType: item.mimeType ?? "application/octet-stream",
     s3Key: item.s3Key ?? `workspaces/${workspaceId}/blobs/${item.sha256}`,
-    metadata: item.metadata ?? null, refCount: item.delta, zeroRefSince: null, gcState: 'active',
+    metadata: item.metadata ?? null,
+    refCount: item.delta,
+    zeroRefSince: null,
+    gcState: "active",
   });
 }
 
@@ -210,15 +232,15 @@ export async function applyWorkspaceBlobRefDeltas(
                 }
               : {}),
           }),
-          setWhere: eq(workspaceBlobs.gcState, 'active'),
+          setWhere: eq(workspaceBlobs.gcState, "active"),
         })
         .returning({ sha256: workspaceBlobs.sha256 });
 
       if (rows.length !== batch.length) {
-        const retained = new Set(rows.map(row => row.sha256));
-        const sha256 = batch.find(row => !retained.has(row.sha256))!.sha256;
+        const retained = new Set(rows.map((row) => row.sha256));
+        const sha256 = batch.find((row) => !retained.has(row.sha256))!.sha256;
         throw new CloudError(
-          'BLOB_GC_IN_PROGRESS',
+          "BLOB_GC_IN_PROGRESS",
           `Blob ${sha256} is currently being garbage-collected; re-upload and retry.`,
           { status: 409, applied: false, details: { sha256 } },
         );
@@ -244,9 +266,13 @@ export async function applyWorkspaceBlobRefDeltas(
 
       if (rows.length === 0) {
         throw new CloudError(
-          'STORAGE_ERROR',
+          "STORAGE_ERROR",
           `CAS refcount underflow or missing workspace blob ${item.sha256}`,
-          { status: 500, applied: false, details: { workspaceId, sha256: item.sha256, delta: item.delta } },
+          {
+            status: 500,
+            applied: false,
+            details: { workspaceId, sha256: item.sha256, delta: item.delta },
+          },
         );
       }
     }
@@ -261,10 +287,13 @@ export async function updateWorkspaceBlobMetadata(
 ): Promise<boolean> {
   assertWorkspaceId(workspaceId);
   if (!isSha256Hex(sha256)) {
-    throw new CloudError('INVALID_ARGUMENT', `Invalid sha256 digest: ${sha256}`, { status: 400, applied: false });
+    throw new CloudError("INVALID_ARGUMENT", `Invalid sha256 digest: ${sha256}`, {
+      status: 400,
+      applied: false,
+    });
   }
-  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
-    throw new CloudError('INVALID_ARGUMENT', 'Blob metadata must be a non-null JSON object', {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
+    throw new CloudError("INVALID_ARGUMENT", "Blob metadata must be a non-null JSON object", {
       status: 400,
       applied: false,
     });
@@ -440,7 +469,8 @@ export async function markZeroRefForDeletion(
   db: Database,
   options: MarkUnreferencedBlobsOptions,
 ): Promise<ClaimedGcBlob[]> {
-  const rawGrace = options.graceSeconds ?? options.gracePeriodSeconds ?? DEFAULT_BLOB_GC_GRACE_SECONDS;
+  const rawGrace =
+    options.graceSeconds ?? options.gracePeriodSeconds ?? DEFAULT_BLOB_GC_GRACE_SECONDS;
   const graceSeconds = Math.max(0, Math.floor(rawGrace));
   const batchSize = Math.max(1, Math.min(2000, Math.floor(options.batchSize)));
 
@@ -515,7 +545,10 @@ export async function finalizeBlobDeletion(
 ): Promise<boolean> {
   assertWorkspaceId(workspaceId);
   if (!isSha256Hex(sha256)) {
-    throw new CloudError('INVALID_ARGUMENT', `Invalid sha256 digest: ${sha256}`, { status: 400, applied: false });
+    throw new CloudError("INVALID_ARGUMENT", `Invalid sha256 digest: ${sha256}`, {
+      status: 400,
+      applied: false,
+    });
   }
   const result = await db.execute(sql`
     DELETE FROM workspace_blobs wb
@@ -568,13 +601,16 @@ export async function resurrectBlobIfReferenced(
 ): Promise<boolean> {
   assertWorkspaceId(workspaceId);
   if (!isSha256Hex(sha256)) {
-    throw new CloudError('INVALID_ARGUMENT', `Invalid sha256 digest: ${sha256}`, { status: 400, applied: false });
+    throw new CloudError("INVALID_ARGUMENT", `Invalid sha256 digest: ${sha256}`, {
+      status: 400,
+      applied: false,
+    });
   }
   const rows = await db
     .update(workspaceBlobs)
     .set(
       asUpdate(workspaceBlobs, {
-        gcState: 'active',
+        gcState: "active",
         zeroRefSince: sql`CASE WHEN ${workspaceBlobs.refCount} > 0 THEN NULL ELSE COALESCE(${workspaceBlobs.zeroRefSince}, now()) END`,
       }),
     )
@@ -582,7 +618,7 @@ export async function resurrectBlobIfReferenced(
       and(
         eq(workspaceBlobs.workspaceId, workspaceId),
         eq(workspaceBlobs.sha256, sha256),
-        eq(workspaceBlobs.gcState, 'deleting'),
+        eq(workspaceBlobs.gcState, "deleting"),
       ),
     )
     .returning({ sha256: workspaceBlobs.sha256 });

@@ -1,22 +1,22 @@
-import { getCachedCloudDisklessMode, useCloudDisklessMode } from '../utils/cloudRuntime';
-import { ENTITLEMENT_HOOK_IDS, type EntitlementHookId } from '../../../shared/entitlement-hooks';
+import { getCachedCloudDisklessMode, useCloudDisklessMode } from "../utils/cloudRuntime";
+import { ENTITLEMENT_HOOK_IDS, type EntitlementHookId } from "../../../shared/entitlement-hooks";
 
 export { ENTITLEMENT_HOOK_IDS, type EntitlementHookId };
 
-export type EntitlementModalMode = 'guest' | 'upgrade';
+export type EntitlementModalMode = "guest" | "upgrade";
 export type EntitlementGateReason =
-  | 'guest_signin'
-  | 'plan_locked'
-  | 'insufficient_credits'
-  | 'quota_exhausted'
-  | 'resolution_locked'
-  | 'session_expired'
-  | 'other';
+  | "guest_signin"
+  | "plan_locked"
+  | "insufficient_credits"
+  | "quota_exhausted"
+  | "resolution_locked"
+  | "session_expired"
+  | "other";
 
 export interface EntitlementAttributionContext {
   modelId?: string;
   modelProvider?: string;
-  modality?: 'image' | 'video' | 'audio';
+  modality?: "image" | "video" | "audio";
   studioId?: string;
   sceneId?: string;
   gateReason?: EntitlementGateReason;
@@ -74,13 +74,21 @@ const CODE_RE = /^[A-Za-z0-9_.-]{1,128}$/;
 
 function cleanSlug(value?: string | null): string | undefined {
   if (!value) return undefined;
-  const normalized = value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
   return SLUG_RE.test(normalized) ? normalized : undefined;
 }
 
 function cleanCode(value?: string | null): string | undefined {
   if (!value) return undefined;
-  const normalized = value.trim().replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 128);
+  const normalized = value
+    .trim()
+    .replace(/[^A-Za-z0-9_.-]+/g, "_")
+    .slice(0, 128);
   return CODE_RE.test(normalized) ? normalized : undefined;
 }
 

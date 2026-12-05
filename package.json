@@ -3,9 +3,6 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22.18.0"
-  },
   "scripts": {
     "predev": "node scripts/check-source-update.mjs",
     "dev": "npm run build:studio && node --env-file=.env.development --experimental-strip-types src/entrypoints/api.ts",
@@ -86,10 +83,6 @@
     "sharp": "0.35.5",
     "zod": "4.6.7"
   },
-  "overrides": {
-    "undici": "7.30.1",
-    "@modelcontextprotocol/server": "2.4.0"
-  },
   "devDependencies": {
     "@base-ui/react": "1.7.0",
     "@codemirror/autocomplete": "6.20.4",
@@ -135,5 +128,12 @@
     "vite": "8.4.1",
     "vitest": "5.1.2",
     "zustand": "5.0.11"
+  },
+  "overrides": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "undici": "7.30.1"
+  },
+  "engines": {
+    "node": ">=22.18.0"
   }
 }

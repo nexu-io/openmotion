@@ -26,15 +26,11 @@ export class TemplatePlayback {
       this.reconcile();
     };
   }
-  update(
-    id: string,
-    patch: Partial<Pick<Preview, "visible" | "ready" | "priority">>,
-  ) {
+  update(id: string, patch: Partial<Pick<Preview, "visible" | "ready" | "priority">>) {
     const entry = this.entries.get(id);
     if (!entry) return;
     if (patch.priority === true) this.preferred = id;
-    else if (patch.priority === false && this.preferred === id)
-      this.preferred = undefined;
+    else if (patch.priority === false && this.preferred === id) this.preferred = undefined;
     Object.assign(entry, patch);
     this.reconcile();
   }
@@ -50,8 +46,7 @@ export class TemplatePlayback {
   private reconcile() {
     const visible = [...this.entries].filter(([, entry]) => entry.visible);
     const focused = visible.filter(([, entry]) => entry.priority);
-    const preferred =
-      focused.find(([id]) => id === this.preferred) || focused.at(-1);
+    const preferred = focused.find(([id]) => id === this.preferred) || focused.at(-1);
     const eligible = visible.filter(([, entry]) => entry.ready);
     const selected = new Set(
       !this.enabled
@@ -65,8 +60,7 @@ export class TemplatePlayback {
               (_, i) => eligible[(this.offset + i) % eligible.length][0],
             ),
     );
-    for (const [id, entry] of this.entries)
-      if (!selected.has(id)) entry.pause();
+    for (const [id, entry] of this.entries) if (!selected.has(id)) entry.pause();
     for (const [id, entry] of this.entries) if (selected.has(id)) entry.play();
   }
 }

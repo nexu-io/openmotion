@@ -85,9 +85,16 @@
   aspect-ratio: 16 / 10.2;
   padding: var(--motion-space-10) var(--motion-space-12);
   border-radius: var(--motion-radius-xl);
-  background: radial-gradient(ellipse at 50% 0%, var(--motion-neutral-n10), var(--motion-on-brand) 68%, var(--motion-neutral-n11));
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    var(--motion-neutral-n10),
+    var(--motion-on-brand) 68%,
+    var(--motion-neutral-n11)
+  );
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-neutral-n0) 10%, transparent);
-  transition: box-shadow var(--motion-duration-fast) var(--motion-ease-out), transform var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
   text-align: start;
 }
 
@@ -358,13 +365,23 @@
 }
 
 @keyframes om-audio-bar-pulse {
-  0%, 100% { transform: scaleY(1); }
-  50% { transform: scaleY(0.66); }
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.66);
+  }
 }
 
 @keyframes om-audio-orb-glow {
-  0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--motion-signature-band) 36%, transparent); }
-  50% { box-shadow: 0 0 16px color-mix(in srgb, var(--motion-signature-band) 62%, transparent); }
+  0%,
+  100% {
+    box-shadow: 0 0 10px color-mix(in srgb, var(--motion-signature-band) 36%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 16px color-mix(in srgb, var(--motion-signature-band) 62%, transparent);
+  }
 }
 
 /* Tier 2: 2-column audio models directory */
@@ -482,7 +499,9 @@
   color: var(--motion-strong);
   text-align: start;
   cursor: pointer;
-  transition: background-color var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-audio-menu-spotlight:hover {

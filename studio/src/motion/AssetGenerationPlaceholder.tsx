@@ -1,14 +1,14 @@
-import { Button } from 'open-design-ui/button';
-import { useEffect, useRef, useState } from 'react';
-import { assetMediaUrl } from '../../../shared/asset-library';
-import { resumableJob, type GenerationJob, type Model } from '../../../shared/gateway';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { Tooltip } from '../components/ui/Tooltip';
-import { WorkingIndicator } from './AssetCreationVisuals';
-import { formatElapsed, modelDisplayLabel } from './generationLabels';
-import { formatGenerationJobError, jobBillingAction } from './jobErrors';
-import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
+import { Button } from "open-design-ui/button";
+import { useEffect, useRef, useState } from "react";
+import { assetMediaUrl } from "../../../shared/asset-library";
+import { resumableJob, type GenerationJob, type Model } from "../../../shared/gateway";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { Tooltip } from "../components/ui/Tooltip";
+import { WorkingIndicator } from "./AssetCreationVisuals";
+import { formatElapsed, modelDisplayLabel } from "./generationLabels";
+import { formatGenerationJobError, jobBillingAction } from "./jobErrors";
+import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
 
 function useElapsedLabel(startedAt: number, active: boolean): string {
   const [now, setNow] = useState(() => Date.now());
@@ -31,7 +31,7 @@ function useElapsedLabel(startedAt: number, active: boolean): string {
  */
 export function AssetGenerationPlaceholder({
   job,
-  variant = 'tile',
+  variant = "tile",
   active = true,
   models,
   onCancel,
@@ -43,7 +43,7 @@ export function AssetGenerationPlaceholder({
   onOpenBilling,
 }: {
   job: GenerationJob;
-  variant?: 'overlay' | 'tile';
+  variant?: "overlay" | "tile";
   active?: boolean;
   models?: readonly Model[];
   onCancel: (job: GenerationJob) => void;
@@ -56,13 +56,14 @@ export function AssetGenerationPlaceholder({
 }) {
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
-  const openBilling = onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
+  const openBilling =
+    onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
   const billingAction = jobBillingAction(job);
-  const working = job.state === 'queued' || job.state === 'running';
-  const done = job.state === 'completed';
-  const saving = job.phase === 'downloading' || job.phase === 'saving';
+  const working = job.state === "queued" || job.state === "running";
+  const done = job.state === "completed";
+  const saving = job.phase === "downloading" || job.phase === "saving";
   const resumable = resumableJob(job);
-  const accountImage = job.model.provider === 'account' && job.modality === 'image';
+  const accountImage = job.model.provider === "account" && job.modality === "image";
   const [retrying, setRetrying] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
   const resuming = useRef(false);
@@ -72,28 +73,29 @@ export function AssetGenerationPlaceholder({
   const reference = job.library?.references?.[0];
   const result = job.libraryAssets?.[0];
   const backdropUrl = !backdropFailed
-    ? (done && result && job.modality === 'image'
+    ? done && result && job.modality === "image"
       ? assetMediaUrl(result.assetId, result.versionId)
       : reference
         ? assetMediaUrl(reference.assetId, reference.versionId)
-        : undefined)
+        : undefined
     : undefined;
 
-  const statusLine = saving && working
-    ? t('Saving to assets')
-    : working && job.phase === 'reconnecting'
-      ? t('Reconnecting…')
-      : job.state === 'queued'
-        ? t(job.phase === 'resuming' ? 'Checking original task…' : 'Queued')
-        : working
-          ? `${t('Generating')} · ${elapsed}`
-          : done
-            ? t('Saving to assets')
-            : job.savePending && job.state === 'failed'
-              ? t('Saving needs attention')
-              : job.state === 'failed'
-                ? t('Generation failed')
-                : t('Generation stopped');
+  const statusLine =
+    saving && working
+      ? t("Saving to assets")
+      : working && job.phase === "reconnecting"
+        ? t("Reconnecting…")
+        : job.state === "queued"
+          ? t(job.phase === "resuming" ? "Checking original task…" : "Queued")
+          : working
+            ? `${t("Generating")} · ${elapsed}`
+            : done
+              ? t("Saving to assets")
+              : job.savePending && job.state === "failed"
+                ? t("Saving needs attention")
+                : job.state === "failed"
+                  ? t("Generation failed")
+                  : t("Generation stopped");
 
   const errorText = formatGenerationJobError(job.error, t);
   const modelName = modelDisplayLabel(models, job.model.id, job.model.label);
@@ -101,17 +103,26 @@ export function AssetGenerationPlaceholder({
   const retrySave = async () => {
     if (!onRetrySave || retrying) return;
     setRetrying(true);
-    try { await onRetrySave(job); } finally { setRetrying(false); }
+    try {
+      await onRetrySave(job);
+    } finally {
+      setRetrying(false);
+    }
   };
   const resume = async () => {
     if (!onResume || resuming.current) return;
     resuming.current = true;
     setRetrying(true);
-    try { await onResume(job); } finally { resuming.current = false; setRetrying(false); }
+    try {
+      await onResume(job);
+    } finally {
+      resuming.current = false;
+      setRetrying(false);
+    }
   };
 
   // 3-segment 2px progress bar: 0 = queued, 1 = generating, 2 = saving
-  const activeSegment = done ? 3 : saving ? 2 : job.state === 'running' ? 1 : 0;
+  const activeSegment = done ? 3 : saving ? 2 : job.state === "running" ? 1 : 0;
 
   const stage = (
     <div
@@ -119,7 +130,7 @@ export function AssetGenerationPlaceholder({
       data-state={job.state}
       data-phase={job.phase}
       data-variant={variant}
-      aria-label={t('Generation activity')}
+      aria-label={t("Generation activity")}
       aria-busy={working}
     >
       {backdropUrl ? (
@@ -138,23 +149,23 @@ export function AssetGenerationPlaceholder({
       <div className="om-placeholder-overlay">
         <div className="om-placeholder-corner">
           {working ? (
-            <Tooltip label={t('Cancel')} wrap>
+            <Tooltip label={t("Cancel")} wrap>
               <Button
                 variant="plain"
                 className="om-gen-icon-pill om-placeholder-close"
-                aria-label={t('Cancel')}
+                aria-label={t("Cancel")}
                 onClick={() => onCancel(job)}
               >
                 <RemixIcon name="close-line" size={14} />
               </Button>
             </Tooltip>
           ) : onDismiss ? (
-            <Tooltip label={t('Dismiss')} wrap>
+            <Tooltip label={t("Dismiss")} wrap>
               <Button
                 variant="plain"
                 className="om-gen-icon-pill om-placeholder-close"
                 data-pinned="true"
-                aria-label={t('Dismiss')}
+                aria-label={t("Dismiss")}
                 onClick={() => onDismiss(job.id)}
               >
                 <RemixIcon name="close-line" size={14} />
@@ -168,14 +179,17 @@ export function AssetGenerationPlaceholder({
             <WorkingIndicator />
           ) : (
             <RemixIcon
-              name={job.state === 'failed' ? 'error-warning-line' : 'pause-line'}
+              name={job.state === "failed" ? "error-warning-line" : "pause-line"}
               size={22}
             />
           )}
-          <span className="om-placeholder-status-line" role="status">{statusLine}</span>
+          <span className="om-placeholder-status-line" role="status">
+            {statusLine}
+          </span>
           {accountImage && job.download && !done && (
             <span className="om-placeholder-download" role="status">
-              {(job.download.receivedBytes / 1024 / 1024).toFixed(1)} / {(job.download.totalBytes / 1024 / 1024).toFixed(1)} MB
+              {(job.download.receivedBytes / 1024 / 1024).toFixed(1)} /{" "}
+              {(job.download.totalBytes / 1024 / 1024).toFixed(1)} MB
             </span>
           )}
           {!working && !done && errorText && (
@@ -187,28 +201,55 @@ export function AssetGenerationPlaceholder({
             <div className="om-placeholder-actions">
               {billingAction && openBilling && (
                 <Button variant="plain" className="om-gen-action-pill" onClick={openBilling}>
-                  <RemixIcon name={billingAction === 'topup' ? 'bank-card-line' : 'sparkling-line'} size={12} />
-                  {t(billingAction === 'topup' ? 'Top up balance' : 'Manage subscription')}
+                  <RemixIcon
+                    name={billingAction === "topup" ? "bank-card-line" : "sparkling-line"}
+                    size={12}
+                  />
+                  {t(billingAction === "topup" ? "Top up balance" : "Manage subscription")}
                 </Button>
               )}
               {resumable && onResume && (
-                <Button variant="plain" className="om-gen-action-pill" disabled={retrying} onClick={() => void resume()}>
-                  {t(accountImage ? (retrying ? 'Continuing download…' : 'Continue download') : (retrying ? 'Checking original task…' : 'Check original task'))}
+                <Button
+                  variant="plain"
+                  className="om-gen-action-pill"
+                  disabled={retrying}
+                  onClick={() => void resume()}
+                >
+                  {t(
+                    accountImage
+                      ? retrying
+                        ? "Continuing download…"
+                        : "Continue download"
+                      : retrying
+                        ? "Checking original task…"
+                        : "Check original task",
+                  )}
                 </Button>
               )}
               {job.savePending && onRetrySave && (
-                <Button variant="plain" className="om-gen-action-pill" disabled={retrying} onClick={() => void retrySave()}>
-                  {t(retrying ? 'Retrying save…' : 'Retry saving')}
+                <Button
+                  variant="plain"
+                  className="om-gen-action-pill"
+                  disabled={retrying}
+                  onClick={() => void retrySave()}
+                >
+                  {t(retrying ? "Retrying save…" : "Retry saving")}
                 </Button>
               )}
               {job.prompt && onReusePrompt && (
-                <Button variant="plain" className="om-gen-action-pill" onClick={() => onReusePrompt(job.prompt)}>
-                  <RemixIcon name="refresh-line" size={12} />{t('Reuse prompt')}
+                <Button
+                  variant="plain"
+                  className="om-gen-action-pill"
+                  onClick={() => onReusePrompt(job.prompt)}
+                >
+                  <RemixIcon name="refresh-line" size={12} />
+                  {t("Reuse prompt")}
                 </Button>
               )}
               {result && (
                 <Button variant="plain" className="om-gen-action-pill" onClick={() => onView(job)}>
-                  {t('View asset')}<RemixIcon name="arrow-right-up-line" size={12} />
+                  {t("View asset")}
+                  <RemixIcon name="arrow-right-up-line" size={12} />
                 </Button>
               )}
             </div>
@@ -216,13 +257,20 @@ export function AssetGenerationPlaceholder({
         </div>
 
         {(working || done) && (
-          <div className="om-placeholder-progress" role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={activeSegment} aria-label={t('Generation progress')}>
-            {[0, 1, 2].map(segment => (
+          <div
+            className="om-placeholder-progress"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={3}
+            aria-valuenow={activeSegment}
+            aria-label={t("Generation progress")}
+          >
+            {[0, 1, 2].map((segment) => (
               <span
                 key={segment}
                 className="om-placeholder-segment"
                 data-complete={segment < activeSegment || undefined}
-                data-current={working && segment === activeSegment || undefined}
+                data-current={(working && segment === activeSegment) || undefined}
               />
             ))}
           </div>
@@ -231,9 +279,13 @@ export function AssetGenerationPlaceholder({
     </div>
   );
 
-  if (variant === 'overlay') {
+  if (variant === "overlay") {
     return (
-      <div className="om-placeholder-tile om-placeholder-overlay-host" data-state={job.state} data-tone={job.modality}>
+      <div
+        className="om-placeholder-tile om-placeholder-overlay-host"
+        data-state={job.state}
+        data-tone={job.modality}
+      >
         {stage}
       </div>
     );
@@ -244,7 +296,7 @@ export function AssetGenerationPlaceholder({
       className="om-asset-tile om-card om-placeholder-tile om-creation-job"
       data-tone={job.modality}
       data-state={job.state}
-      data-aspect={job.modality === 'video' ? 'wide' : 'card'}
+      data-aspect={job.modality === "video" ? "wide" : "card"}
     >
       <div className="om-asset-preview">{stage}</div>
       <div className="om-asset-tile-caption">

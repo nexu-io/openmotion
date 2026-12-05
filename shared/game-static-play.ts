@@ -1,14 +1,14 @@
-import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { crc32, deflateRawSync } from 'node:zlib';
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { crc32, deflateRawSync } from "node:zlib";
 import {
   GAME_BUNDLE_OBJECT_PREFIX,
   GAME_TEMPLATE_ID_PATTERN,
   isTopEarningGameTags,
   TOP_EARNING_GAME_TAG,
   WITHDRAWN_GAME_TEMPLATES,
-} from './game-contract.ts';
-import { mediaOrigin } from './repository-media.ts';
+} from "./game-contract.ts";
+import { mediaOrigin } from "./repository-media.ts";
 
 export { GAME_BUNDLE_OBJECT_PREFIX, isTopEarningGameTags };
 
@@ -23,14 +23,14 @@ export { GAME_BUNDLE_OBJECT_PREFIX, isTopEarningGameTags };
  *   zips (defaults to `mediaOrigin` from `shared/repository-media.ts`).
  */
 
-export const GAME_PLAY_ENV_VAR = 'GAME_PLAY_PUBLIC_ORIGIN';
-export const GAME_BUNDLE_ORIGIN_ENV_VAR = 'GAME_BUNDLE_PUBLIC_ORIGIN';
-export const GAME_PLAY_PATH_PREFIX = 'games';
+export const GAME_PLAY_ENV_VAR = "GAME_PLAY_PUBLIC_ORIGIN";
+export const GAME_BUNDLE_ORIGIN_ENV_VAR = "GAME_BUNDLE_PUBLIC_ORIGIN";
+export const GAME_PLAY_PATH_PREFIX = "games";
 export const MAX_GAME_BUNDLE_BYTES = 150 * 1024 * 1024;
 export const TOP_EARNING_TAG = TOP_EARNING_GAME_TAG;
-export const OFFLINE_STARTER_GAME_ID = 'tidebreaker';
+export const OFFLINE_STARTER_GAME_ID = "tidebreaker";
 
-const LFS_POINTER_PREFIX = 'version https://git-lfs.github.com/spec/v1';
+const LFS_POINTER_PREFIX = "version https://git-lfs.github.com/spec/v1";
 const SHA256_RE = /^[a-f0-9]{64}$/;
 
 /** Official templates withdrawn from the Stage 1 catalog and static playable routes (same set as the catalog). */
@@ -41,9 +41,9 @@ export const WITHDRAWN_GAME_TEMPLATE_IDS: ReadonlySet<string> = WITHDRAWN_GAME_T
  * `x-vercel-error: DEPLOYMENT_PAUSED`), excluded from the catalog per opengame #182.
  */
 export const HISTORICAL_503_COMMUNITY_GAME_IDS: ReadonlySet<string> = new Set([
-  'what-the-water-keeps',
-  'evensong',
-  'gilt-and-gutter',
+  "what-the-water-keeps",
+  "evensong",
+  "gilt-and-gutter",
 ]);
 
 export type GameBundleLock = {
@@ -58,13 +58,13 @@ export type GameDownloadManifest = {
 
 export type StaticGameManifestEntry = {
   id: string;
-  source: 'in-repo' | 'r2-hosted';
+  source: "in-repo" | "r2-hosted";
   sha256: string;
   bytes: number;
   fileCount: number;
   unpackedBytes: number;
   topEarning: boolean;
-  orientation: 'portrait' | 'landscape';
+  orientation: "portrait" | "landscape";
   entryPath: string;
   playUrl: string | null;
   bundleUrl: string;
@@ -98,12 +98,12 @@ export type StaticGameAuditResult = {
     hasViewport: boolean;
     hasCocosSystemJs: boolean;
     isTopEarning: boolean;
-    orientation: 'portrait' | 'landscape';
+    orientation: "portrait" | "landscape";
   };
 };
 
 export function isValidGameTemplateId(id: string): boolean {
-  return typeof id === 'string' && GAME_TEMPLATE_ID_PATTERN.test(id);
+  return typeof id === "string" && GAME_TEMPLATE_ID_PATTERN.test(id);
 }
 
 export function isListedStaticGameTemplate(id: string): boolean {
@@ -111,16 +111,20 @@ export function isListedStaticGameTemplate(id: string): boolean {
 }
 
 export function sha256Hex(bytes: Buffer | Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex');
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 export function isLfsPointerBuffer(data: Buffer): boolean {
-  return data.length >= 45 && data.length <= 1024 && data.subarray(0, 45).toString('utf8').startsWith(LFS_POINTER_PREFIX);
+  return (
+    data.length >= 45 &&
+    data.length <= 1024 &&
+    data.subarray(0, 45).toString("utf8").startsWith(LFS_POINTER_PREFIX)
+  );
 }
 
 export function parseLfsPointer(data: Buffer): { sha256: string; bytes: number } | null {
   if (!isLfsPointerBuffer(data)) return null;
-  const text = data.toString('utf8');
+  const text = data.toString("utf8");
   const match = /oid sha256:([a-f0-9]{64})\nsize (\d+)/.exec(text);
   if (!match) return null;
   const bytes = Number(match[2]);
@@ -129,7 +133,12 @@ export function parseLfsPointer(data: Buffer): { sha256: string; bytes: number }
 }
 
 function isLoopbackHost(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]';
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
 }
 
 export function normalizeStaticPlayOrigin(raw: string | undefined | null): string | null {
@@ -137,12 +146,16 @@ export function normalizeStaticPlayOrigin(raw: string | undefined | null): strin
   if (!trimmed) return null;
   const parsed = new URL(trimmed);
   assert(
-    parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname)),
+    parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" && isLoopbackHost(parsed.hostname)),
     `GAME_PLAY_PUBLIC_ORIGIN must use https (or loopback http for local dev): ${trimmed}`,
   );
-  assert(!parsed.username && !parsed.password, 'GAME_PLAY_PUBLIC_ORIGIN must not contain credentials');
   assert(
-    (parsed.pathname === '/' || parsed.pathname === '') && !parsed.search && !parsed.hash,
+    !parsed.username && !parsed.password,
+    "GAME_PLAY_PUBLIC_ORIGIN must not contain credentials",
+  );
+  assert(
+    (parsed.pathname === "/" || parsed.pathname === "") && !parsed.search && !parsed.hash,
     `GAME_PLAY_PUBLIC_ORIGIN must be an origin without path, query, or hash: ${trimmed}`,
   );
   return parsed.origin;
@@ -158,7 +171,7 @@ export function assertDistinctCookielessPlayOrigin(
   appOrigin?: string | null,
 ): URL {
   const normalizedPlay = normalizeStaticPlayOrigin(playOrigin);
-  assert(normalizedPlay, 'Missing static playable origin');
+  assert(normalizedPlay, "Missing static playable origin");
   const playUrl = new URL(normalizedPlay);
   if (appOrigin?.trim()) {
     const appUrl = new URL(appOrigin.trim());
@@ -183,26 +196,37 @@ export function assertDistinctCookielessPlayOrigin(
   return playUrl;
 }
 
-export function resolveStaticPlayOriginFromEnv(env: Record<string, string | undefined> = process.env): string | null {
+export function resolveStaticPlayOriginFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
   return normalizeStaticPlayOrigin(env[GAME_PLAY_ENV_VAR]);
 }
 
-export function resolveGameBundleOriginFromEnv(env: Record<string, string | undefined> = process.env): string {
+export function resolveGameBundleOriginFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): string {
   const configured = env[GAME_BUNDLE_ORIGIN_ENV_VAR]?.trim();
   if (!configured) return mediaOrigin;
   const parsed = new URL(configured);
   assert(
-    parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isLoopbackHost(parsed.hostname)),
+    parsed.protocol === "https:" ||
+      (parsed.protocol === "http:" && isLoopbackHost(parsed.hostname)),
     `GAME_BUNDLE_PUBLIC_ORIGIN must use https (or loopback http for local dev): ${configured}`,
   );
-  assert(!parsed.username && !parsed.password && !parsed.search && !parsed.hash, 'Invalid GAME_BUNDLE_PUBLIC_ORIGIN');
+  assert(
+    !parsed.username && !parsed.password && !parsed.search && !parsed.hash,
+    "Invalid GAME_BUNDLE_PUBLIC_ORIGIN",
+  );
   return parsed.origin;
 }
 
 export function buildStaticGameEntryPath(id: string, prefix = GAME_PLAY_PATH_PREFIX): string {
   assert(isValidGameTemplateId(id), `Invalid game template id: ${id}`);
-  assert(isListedStaticGameTemplate(id), `Withdrawn game template cannot be published for static play: ${id}`);
-  const cleanPrefix = prefix.replace(/^\/+|\/+$/g, '');
+  assert(
+    isListedStaticGameTemplate(id),
+    `Withdrawn game template cannot be published for static play: ${id}`,
+  );
+  const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
   const encoded = encodeURIComponent(id);
   return cleanPrefix ? `${cleanPrefix}/${encoded}/index.html` : `${encoded}/index.html`;
 }
@@ -227,16 +251,17 @@ export function buildGameBundleObjectKey(sha256: string): string {
 }
 
 export function buildGameBundleUrl(sha256: string, bundleOrigin = mediaOrigin): string {
-  const cleanOrigin = bundleOrigin.replace(/\/+$/, '');
+  const cleanOrigin = bundleOrigin.replace(/\/+$/, "");
   return `${cleanOrigin}/${buildGameBundleObjectKey(sha256)}`;
 }
 
 /** Exclude hidden dotfiles and local publish/trailer artifacts from packaged/deployed game templates. */
 export function includedGameBundlePath(relative: string): boolean {
-  const normalized = relative.replace(/\\/g, '/').replace(/^\/+/, '');
+  const normalized = relative.replace(/\\/g, "/").replace(/^\/+/, "");
   if (!normalized) return false;
-  const parts = normalized.split('/');
-  if (parts.some(part => !part || part === '.' || part === '..' || part.startsWith('.'))) return false;
+  const parts = normalized.split("/");
+  if (parts.some((part) => !part || part === "." || part === ".." || part.startsWith(".")))
+    return false;
   if (/^(?:publish|trailer)$/i.test(parts[0])) return false;
   return true;
 }
@@ -256,9 +281,10 @@ export function deflateZip(
   let offset = 0;
   let directorySize = 0;
   for (const entry of sorted) {
-    const name = Buffer.from(entry.name, 'utf8');
+    const name = Buffer.from(entry.name, "utf8");
     const crc = crc32(entry.data);
-    const compressed = deflate && entry.data.length >= 128 ? deflateRawSync(entry.data) : entry.data;
+    const compressed =
+      deflate && entry.data.length >= 128 ? deflateRawSync(entry.data) : entry.data;
     const useDeflate = compressed.length < entry.data.length;
     const payload = useDeflate ? compressed : entry.data;
 
@@ -302,66 +328,73 @@ export function deflateZip(
 }
 
 const STATIC_MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.htm': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.cjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.map': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.gif': 'image/gif',
-  '.ico': 'image/x-icon',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.ttf': 'font/ttf',
-  '.otf': 'font/otf',
-  '.mp3': 'audio/mpeg',
-  '.ogg': 'audio/ogg',
-  '.wav': 'audio/wav',
-  '.m4a': 'audio/mp4',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.wasm': 'application/wasm',
-  '.glb': 'model/gltf-binary',
-  '.gltf': 'model/gltf+json',
-  '.bin': 'application/octet-stream',
-  '.cconb': 'application/octet-stream',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-  '.csv': 'text/csv; charset=utf-8',
-  '.xml': 'application/xml; charset=utf-8',
-  '.atlas': 'text/plain; charset=utf-8',
-  '.fnt': 'text/plain; charset=utf-8',
-  '.plist': 'application/xml; charset=utf-8',
-  '.glsl': 'text/plain; charset=utf-8',
-  '.vert': 'text/plain; charset=utf-8',
-  '.frag': 'text/plain; charset=utf-8',
+  ".html": "text/html; charset=utf-8",
+  ".htm": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".cjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".wasm": "application/wasm",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".bin": "application/octet-stream",
+  ".cconb": "application/octet-stream",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".csv": "text/csv; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".atlas": "text/plain; charset=utf-8",
+  ".fnt": "text/plain; charset=utf-8",
+  ".plist": "application/xml; charset=utf-8",
+  ".glsl": "text/plain; charset=utf-8",
+  ".vert": "text/plain; charset=utf-8",
+  ".frag": "text/plain; charset=utf-8",
 };
 
 export function contentTypeForStaticGamePath(relativePath: string): string {
   const lower = relativePath.toLowerCase();
-  if (/\.part\d+$/.test(lower)) return 'application/octet-stream';
-  const dot = lower.lastIndexOf('.');
-  if (dot < 0) return 'application/octet-stream';
-  return STATIC_MIME_TYPES[lower.slice(dot)] ?? 'application/octet-stream';
+  if (/\.part\d+$/.test(lower)) return "application/octet-stream";
+  const dot = lower.lastIndexOf(".");
+  if (dot < 0) return "application/octet-stream";
+  return STATIC_MIME_TYPES[lower.slice(dot)] ?? "application/octet-stream";
 }
 
 export function cacheControlForStaticGamePath(relativePath: string): string {
-  const normalized = relativePath.replace(/\\/g, '/').replace(/^\/+/, '');
-  if (normalized === 'index.html' || normalized.endsWith('/index.html') || normalized === 'manifest.json') {
-    return 'public, max-age=300, must-revalidate';
+  const normalized = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (
+    normalized === "index.html" ||
+    normalized.endsWith("/index.html") ||
+    normalized === "manifest.json"
+  ) {
+    return "public, max-age=300, must-revalidate";
   }
-  if (/[-.][a-f0-9]{8,}\.[a-z0-9]+$/i.test(normalized) || /\/(?:import|native)\/[a-f0-9]{2}\//i.test(normalized)) {
-    return 'public, max-age=31536000, immutable';
+  if (
+    /[-.][a-f0-9]{8,}\.[a-z0-9]+$/i.test(normalized) ||
+    /\/(?:import|native)\/[a-f0-9]{2}\//i.test(normalized)
+  ) {
+    return "public, max-age=31536000, immutable";
   }
-  return 'public, max-age=86400';
+  return "public, max-age=86400";
 }
 
 /**
@@ -430,13 +463,13 @@ const GAME_READY_SIGNAL_SCRIPT = `<script data-om-game-ready-signal="1">(functio
 
 function insertAfterHeadOpen(html: string, snippet: string): string {
   if (/<head\b[^>]*>/i.test(html)) {
-    return html.replace(/<head\b[^>]*>/i, match => `${match}\n${snippet}`);
+    return html.replace(/<head\b[^>]*>/i, (match) => `${match}\n${snippet}`);
   }
   if (/<html\b[^>]*>/i.test(html)) {
-    return html.replace(/<html\b[^>]*>/i, match => `${match}\n<head>\n${snippet}\n</head>`);
+    return html.replace(/<html\b[^>]*>/i, (match) => `${match}\n<head>\n${snippet}\n</head>`);
   }
   if (/^\s*<!doctype[^>]*>/i.test(html)) {
-    return html.replace(/^\s*<!doctype[^>]*>/i, match => `${match}\n${snippet}`);
+    return html.replace(/^\s*<!doctype[^>]*>/i, (match) => `${match}\n${snippet}`);
   }
   return `${snippet}\n${html}`;
 }
@@ -453,7 +486,7 @@ export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
   injectedTouchGuard: boolean;
   injectedReadySignal: boolean;
 } {
-  let html = Buffer.isBuffer(rawHtml) ? rawHtml.toString('utf8') : rawHtml;
+  let html = Buffer.isBuffer(rawHtml) ? rawHtml.toString("utf8") : rawHtml;
   let injectedViewport = false;
   let injectedCocosGuard = false;
   let injectedTouchGuard = false;
@@ -464,7 +497,7 @@ export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
     injectedViewport = true;
   }
 
-  if (!html.includes('data-om-static-touch-guard') && !/overscroll-behavior\s*:/i.test(html)) {
+  if (!html.includes("data-om-static-touch-guard") && !/overscroll-behavior\s*:/i.test(html)) {
     if (/<\/head>/i.test(html)) {
       html = html.replace(/<\/head>/i, `${MOBILE_TOUCH_STYLE}\n</head>`);
     } else {
@@ -473,7 +506,7 @@ export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
     injectedTouchGuard = true;
   }
 
-  if (!html.includes('data-om-game-ready-signal')) {
+  if (!html.includes("data-om-game-ready-signal")) {
     if (/<\/head>/i.test(html)) {
       html = html.replace(/<\/head>/i, `${GAME_READY_SIGNAL_SCRIPT}\n</head>`);
     } else {
@@ -482,17 +515,18 @@ export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
     injectedReadySignal = true;
   }
 
-  if (!html.includes('data-om-cocos-chunk-guard')) {
-    const sysMatch = /<script\b[^>]*\bsrc=["'][^"']*system\.bundle\.js["'][^>]*>\s*<\/script>/i.exec(html);
+  if (!html.includes("data-om-cocos-chunk-guard")) {
+    const sysMatch =
+      /<script\b[^>]*\bsrc=["'][^"']*system\.bundle\.js["'][^>]*>\s*<\/script>/i.exec(html);
     if (sysMatch) {
       const insertAt = sysMatch.index + sysMatch[0].length;
-      html = html.slice(0, insertAt) + '\n' + COCOS_CHUNK_GUARD_SCRIPT + html.slice(insertAt);
+      html = html.slice(0, insertAt) + "\n" + COCOS_CHUNK_GUARD_SCRIPT + html.slice(insertAt);
       injectedCocosGuard = true;
     }
   }
 
   return {
-    html: Buffer.from(html, 'utf8'),
+    html: Buffer.from(html, "utf8"),
     injectedViewport,
     injectedCocosGuard,
     injectedTouchGuard,
@@ -506,20 +540,20 @@ export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
  */
 export function buildStaticPlayHeadersFile(): string {
   return [
-    '# Independent cookieless static playable domain headers (OpenGame Stage 1)',
-    '/*',
-    '  X-Content-Type-Options: nosniff',
-    '  Referrer-Policy: no-referrer',
-    '  Cross-Origin-Resource-Policy: cross-origin',
-    '  Access-Control-Allow-Origin: *',
-    '',
-    '/games/*/index.html',
-    '  Cache-Control: public, max-age=300, must-revalidate',
-    '',
-    '/manifest.json',
-    '  Cache-Control: public, max-age=300, must-revalidate',
-    '',
-  ].join('\n');
+    "# Independent cookieless static playable domain headers (OpenGame Stage 1)",
+    "/*",
+    "  X-Content-Type-Options: nosniff",
+    "  Referrer-Policy: no-referrer",
+    "  Cross-Origin-Resource-Policy: cross-origin",
+    "  Access-Control-Allow-Origin: *",
+    "",
+    "/games/*/index.html",
+    "  Cache-Control: public, max-age=300, must-revalidate",
+    "",
+    "/manifest.json",
+    "  Cache-Control: public, max-age=300, must-revalidate",
+    "",
+  ].join("\n");
 }
 
 function extractInlineChunkKeys(html: string): Set<string> {
@@ -528,7 +562,7 @@ function extractInlineChunkKeys(html: string): Set<string> {
   for (const match of mapMatches) {
     try {
       const parsed = JSON.parse(match[1]) as Record<string, unknown>;
-      for (const key of Object.keys(parsed)) keys.add(key.replace(/^\.\//, ''));
+      for (const key of Object.keys(parsed)) keys.add(key.replace(/^\.\//, ""));
     } catch {
       // Ignore non-JSON object literals.
     }
@@ -564,39 +598,47 @@ export function auditStaticGameFiles(
     }
   }
 
-  const cardBuf = files.get('game.json');
+  const cardBuf = files.get("game.json");
   let isTopEarning = false;
-  let orientation: 'portrait' | 'landscape' = 'landscape';
+  let orientation: "portrait" | "landscape" = "landscape";
   if (!cardBuf) {
-    errors.push('Missing game.json');
+    errors.push("Missing game.json");
   } else {
     try {
-      const card = JSON.parse(cardBuf.toString('utf8')) as {
+      const card = JSON.parse(cardBuf.toString("utf8")) as {
         id?: unknown;
         cover?: unknown;
         tags?: unknown;
         orientation?: unknown;
       };
-      if (card.id !== id) errors.push(`game.json id mismatch: expected "${id}", got "${String(card.id)}"`);
-      if (isTopEarningGameTags(card.tags as readonly string[] | null | undefined)) isTopEarning = true;
-      if (card.orientation === 'portrait') orientation = 'portrait';
-      if (checkCover && typeof card.cover === 'string' && card.cover && !/^(?:https?:|data:|\/)/i.test(card.cover)) {
-        const coverKey = card.cover.replace(/^\.\//, '');
-        if (!files.has(coverKey)) errors.push(`Missing cover referenced by game.json: ${card.cover}`);
+      if (card.id !== id)
+        errors.push(`game.json id mismatch: expected "${id}", got "${String(card.id)}"`);
+      if (isTopEarningGameTags(card.tags as readonly string[] | null | undefined))
+        isTopEarning = true;
+      if (card.orientation === "portrait") orientation = "portrait";
+      if (
+        checkCover &&
+        typeof card.cover === "string" &&
+        card.cover &&
+        !/^(?:https?:|data:|\/)/i.test(card.cover)
+      ) {
+        const coverKey = card.cover.replace(/^\.\//, "");
+        if (!files.has(coverKey))
+          errors.push(`Missing cover referenced by game.json: ${card.cover}`);
       }
     } catch (error) {
       errors.push(`Malformed game.json: ${(error as Error).message}`);
     }
   }
 
-  const indexBuf = files.get('index.html');
+  const indexBuf = files.get("index.html");
   let hasViewport = false;
   let hasCocosSystemJs = false;
   if (!indexBuf || indexBuf.length === 0) {
-    errors.push('Missing or empty index.html');
+    errors.push("Missing or empty index.html");
   } else {
-    const html = indexBuf.toString('utf8');
-    const htmlNoComments = html.replace(/<!--[\s\S]*?-->/g, '');
+    const html = indexBuf.toString("utf8");
+    const htmlNoComments = html.replace(/<!--[\s\S]*?-->/g, "");
     hasViewport = /<meta\b[^>]*\bname=["']viewport["']/i.test(htmlNoComments);
     hasCocosSystemJs = /<script\b[^>]*\bsrc=["'][^"']*system\.bundle\.js["']/i.test(htmlNoComments);
 
@@ -609,40 +651,54 @@ export function auditStaticGameFiles(
       errors.push(`HTML contains X-Frame-Options meta blocker: ${xfoMeta[0]}`);
     }
 
-    const cspMeta = /<meta\b[^>]*http-equiv=["']content-security-policy["'][^>]*content=["']([^"']+)["'][^>]*>/i.exec(htmlNoComments);
+    const cspMeta =
+      /<meta\b[^>]*http-equiv=["']content-security-policy["'][^>]*content=["']([^"']+)["'][^>]*>/i.exec(
+        htmlNoComments,
+      );
     if (cspMeta && /frame-ancestors\s+['"]?(?:none|self)['"]?/i.test(cspMeta[1])) {
       errors.push(`HTML CSP meta blocks iframe embedding: ${cspMeta[1]}`);
     }
 
-    if (/\b(?:top|parent)\.location(?:\.href)?\s*=|\bwindow\.top\s*!==?\s*window\.self\b/i.test(htmlNoComments)) {
-      errors.push('HTML contains frame-busting script incompatible with desktop iframe play');
+    if (
+      /\b(?:top|parent)\.location(?:\.href)?\s*=|\bwindow\.top\s*!==?\s*window\.self\b/i.test(
+        htmlNoComments,
+      )
+    ) {
+      errors.push("HTML contains frame-busting script incompatible with desktop iframe play");
     }
 
-    const internalApiMatches = [...htmlNoComments.matchAll(/\/(?:motion-api|api\/games|api\/assets)\/[^"'\s)]+/gi)].map(m => m[0]);
+    const internalApiMatches = [
+      ...htmlNoComments.matchAll(/\/(?:motion-api|api\/games|api\/assets)\/[^"'\s)]+/gi),
+    ].map((m) => m[0]);
     if (internalApiMatches.length) {
-      errors.push(`HTML references non-static internal API path(s): ${internalApiMatches.slice(0, 5).join(', ')}`);
+      errors.push(
+        `HTML references non-static internal API path(s): ${internalApiMatches.slice(0, 5).join(", ")}`,
+      );
     }
 
     // Check HTML <script src>, <link href>, <img src>, <audio src>, <source src> references.
     const chunkKeys = extractInlineChunkKeys(htmlNoComments);
-    const refPattern = /<(?:script|link|img|audio|video|source)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi;
+    const refPattern =
+      /<(?:script|link|img|audio|video|source)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi;
     for (const match of htmlNoComments.matchAll(refPattern)) {
       const rawRef = match[1].trim();
       if (!rawRef || /^(?:https?:|data:|blob:|#|\/\/|mailto:|javascript:)/i.test(rawRef)) continue;
-      const cleanRef = rawRef.split('?')[0].split('#')[0];
+      const cleanRef = rawRef.split("?")[0].split("#")[0];
       if (!cleanRef) continue;
-      if (cleanRef.startsWith('/')) {
+      if (cleanRef.startsWith("/")) {
         errors.push(`Broken root-absolute asset path in index.html: ${rawRef}`);
         continue;
       }
-      const normalized = cleanRef.replace(/^\.\//, '');
+      const normalized = cleanRef.replace(/^\.\//, "");
       if (files.has(normalized) || chunkKeys.has(normalized)) continue;
       errors.push(`Missing local asset referenced by index.html: ${rawRef}`);
     }
 
-    const externalScripts = [...htmlNoComments.matchAll(/<script\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["']/gi)].map(m => m[1]);
+    const externalScripts = [
+      ...htmlNoComments.matchAll(/<script\b[^>]*\bsrc=["'](https?:\/\/[^"']+)["']/gi),
+    ].map((m) => m[1]);
     if (externalScripts.length) {
-      warnings.push(`External script dependency: ${externalScripts.join(', ')}`);
+      warnings.push(`External script dependency: ${externalScripts.join(", ")}`);
     }
   }
 

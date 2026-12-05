@@ -1,14 +1,14 @@
-import { isTextProjectPath, projectPath } from '../../shared/project-validation.ts';
-import { boundedMediaBody, cmsUrl, mediaDigest } from '../../shared/repository-media.ts';
-import type { RenderExportPayloadMap } from '../contracts/jobs.ts';
-import type { StoragePort } from '../contracts/storage.ts';
-import type { Logger } from '../infra/logger.ts';
-import { catalogBlobKey, catalogCompFilmstripKey } from '../infra/storage.ts';
-import { getBuiltinCompositionFilmstrip } from '../services/builtin-filmstrip-store.ts';
+import { isTextProjectPath, projectPath } from "../../shared/project-validation.ts";
+import { boundedMediaBody, cmsUrl, mediaDigest } from "../../shared/repository-media.ts";
+import type { RenderExportPayloadMap } from "../contracts/jobs.ts";
+import type { StoragePort } from "../contracts/storage.ts";
+import type { Logger } from "../infra/logger.ts";
+import { catalogBlobKey, catalogCompFilmstripKey } from "../infra/storage.ts";
+import { getBuiltinCompositionFilmstrip } from "../services/builtin-filmstrip-store.ts";
 import {
   computeTemplateBakeHash,
   type CatalogFilmstripBakeStatePort,
-} from '../services/catalog-filmstrip-autobake.ts';
+} from "../services/catalog-filmstrip-autobake.ts";
 import {
   computeCompositionFilmstripDepsDigest,
   extractFilmstripMeta,
@@ -16,21 +16,21 @@ import {
   isHtmlCompositionPath,
   MAX_FILMSTRIP_JPEG_BYTES,
   preloadTransitiveReferencedCodeAssets,
-} from '../studio/engine/composition-filmstrip-sprite.ts';
+} from "../studio/engine/composition-filmstrip-sprite.ts";
 import {
   listVirtualCompositions,
   type VirtualFileRecord,
-} from '../studio/virtual-project-store.ts';
+} from "../studio/virtual-project-store.ts";
 import {
   bakeVirtualCompositionsWithChromium,
   type BakeVirtualCompositionsResult,
   type CapturedFilmstripSprite,
   type CompositionCaptureOutcome,
   type VirtualPreviewServerInput,
-} from './filmstrip-renderer.ts';
+} from "./filmstrip-renderer.ts";
 
-type BakePayload = RenderExportPayloadMap['bake_catalog_filmstrips'];
-type BakePayloadFile = BakePayload['files'][number];
+type BakePayload = RenderExportPayloadMap["bake_catalog_filmstrips"];
+type BakePayloadFile = BakePayload["files"][number];
 
 const MAX_HTML_PREFETCH_CONCURRENCY = 4;
 const REMOTE_ASSET_FETCH_TIMEOUT_MS = 60_000;
@@ -54,7 +54,7 @@ export interface BakeCatalogFilmstripsDeps {
 }
 
 export interface BakeCatalogFilmstripsResult {
-  readonly status: 'already_baked' | 'baked' | 'yielded' | 'partial_failure' | 'failed';
+  readonly status: "already_baked" | "baked" | "yielded" | "partial_failure" | "failed";
   readonly templateId: string;
   readonly templateBakeHash: string;
   readonly formatVersion: number;
@@ -89,7 +89,7 @@ async function fetchVerifiedCatalogFileBytes(
     throw new Error(`Content URL does not match source digest for ${file.path}`);
   }
   const response = await fetchImpl(verifiedUrl, {
-    redirect: 'error',
+    redirect: "error",
     signal: AbortSignal.timeout(REMOTE_ASSET_FETCH_TIMEOUT_MS),
   });
   const bytes = await boundedMediaBody(response, file.sizeBytes);
@@ -105,11 +105,14 @@ async function mapBounded<T>(
   worker: (item: T) => Promise<void>,
 ): Promise<void> {
   const queue = items.values();
-  const runners = Array.from({ length: Math.min(concurrency, Math.max(1, items.length)) }, async () => {
-    for (const item of queue) {
-      await worker(item);
-    }
-  });
+  const runners = Array.from(
+    { length: Math.min(concurrency, Math.max(1, items.length)) },
+    async () => {
+      for (const item of queue) {
+        await worker(item);
+      }
+    },
+  );
   await Promise.all(runners);
 }
 
@@ -139,14 +142,16 @@ export async function processBakeCatalogFilmstripsJob(
   const computedHash = computeTemplateBakeHash(normalizedFiles, formatVersion);
   if (computedHash !== payload.templateBakeHash) {
     const reason = `templateBakeHash mismatch (expected ${computedHash}, got ${payload.templateBakeHash})`;
-    deps.logger.warn('Rejected catalog filmstrip bake job due to hash mismatch', {
+    deps.logger.warn("Rejected catalog filmstrip bake job due to hash mismatch", {
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       computedHash,
     });
-    await deps.bakeState?.markFailed(formatVersion, payload.templateBakeHash, reason).catch(() => {});
+    await deps.bakeState
+      ?.markFailed(formatVersion, payload.templateBakeHash, reason)
+      .catch(() => {});
     return {
-      status: 'failed',
+      status: "failed",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -165,7 +170,7 @@ export async function processBakeCatalogFilmstripsJob(
     byPath.set(file.path, file);
     return {
       path: file.path,
-      blobScope: 'catalog',
+      blobScope: "catalog",
       sha256: file.sha256,
       sizeBytes: file.sizeBytes,
       mimeType: file.mimeType,
@@ -179,7 +184,7 @@ export async function processBakeCatalogFilmstripsJob(
   if (allCompositions.length === 0) {
     await deps.bakeState?.markBaked(formatVersion, payload.templateBakeHash).catch(() => {});
     return {
-      status: 'already_baked',
+      status: "already_baked",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -196,24 +201,28 @@ export async function processBakeCatalogFilmstripsJob(
   // and skip already-baked compositions via S3 HEAD without downloading media or launching Chromium.
   const assetBytesCache = new Map<string, Buffer>();
   const textContents = new Map<string, string>();
-  const htmlFiles = normalizedFiles.filter((f) => isTextProjectPath(f.path) && isHtmlCompositionPath(f.path));
+  const htmlFiles = normalizedFiles.filter(
+    (f) => isTextProjectPath(f.path) && isHtmlCompositionPath(f.path),
+  );
 
   try {
     await mapBounded(htmlFiles, MAX_HTML_PREFETCH_CONCURRENCY, async (file) => {
       const bytes = await fetchVerifiedCatalogFileBytes(file, deps.storage, fetchImpl);
       assetBytesCache.set(file.path, bytes);
-      textContents.set(file.path, bytes.toString('utf8'));
+      textContents.set(file.path, bytes.toString("utf8"));
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    deps.logger.warn('Failed to load catalog template HTML for filmstrip baking', {
+    deps.logger.warn("Failed to load catalog template HTML for filmstrip baking", {
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       error: reason,
     });
-    await deps.bakeState?.markFailed(formatVersion, payload.templateBakeHash, reason).catch(() => {});
+    await deps.bakeState
+      ?.markFailed(formatVersion, payload.templateBakeHash, reason)
+      .catch(() => {});
     return {
-      status: 'failed',
+      status: "failed",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -226,7 +235,7 @@ export async function processBakeCatalogFilmstripsJob(
     };
   }
 
-  const indexHead = extractIndexHeadMarkup(textContents.get('index.html'));
+  const indexHead = extractIndexHeadMarkup(textContents.get("index.html"));
   // When the template includes image/video assets, transitively prefetch referenced small
   // non-vendor CSS/JS before computing depsSha256 so baked S3 keys match composition-filmstrips.ts
   // identically. Any fetch error aborts the bake instead of persisting sprites under a degraded key.
@@ -240,22 +249,25 @@ export async function processBakeCatalogFilmstripsJob(
         const file = byPath.get(codePath);
         if (!file) return null;
         const cachedBytes = assetBytesCache.get(file.path);
-        const bytes = cachedBytes ?? (await fetchVerifiedCatalogFileBytes(file, deps.storage, fetchImpl));
+        const bytes =
+          cachedBytes ?? (await fetchVerifiedCatalogFileBytes(file, deps.storage, fetchImpl));
         assetBytesCache.set(file.path, bytes);
-        const text = bytes.toString('utf8');
+        const text = bytes.toString("utf8");
         textContents.set(file.path, text);
         return text;
       },
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    deps.logger.error('Failed to prefetch referenced catalog code assets for filmstrip baking', {
+    deps.logger.error("Failed to prefetch referenced catalog code assets for filmstrip baking", {
       templateId: payload.templateId,
       error: reason,
     });
-    await deps.bakeState?.markFailed(formatVersion, payload.templateBakeHash, reason).catch(() => {});
+    await deps.bakeState
+      ?.markFailed(formatVersion, payload.templateBakeHash, reason)
+      .catch(() => {});
     return {
-      status: 'failed',
+      status: "failed",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -309,16 +321,19 @@ export async function processBakeCatalogFilmstripsJob(
 
   if (targetsToBake.length === 0) {
     await deps.bakeState?.markBaked(formatVersion, payload.templateBakeHash).catch(() => {});
-    deps.logger.info('Catalog template filmstrips already present in S3/builtin; skipped Chromium', {
-      templateId: payload.templateId,
-      templateBakeHash: payload.templateBakeHash,
-      totalCompositions: allCompositions.length,
-      skippedBuiltinCount,
-      skippedExistingCount,
-      durationMs: Date.now() - startedAt,
-    });
+    deps.logger.info(
+      "Catalog template filmstrips already present in S3/builtin; skipped Chromium",
+      {
+        templateId: payload.templateId,
+        templateBakeHash: payload.templateBakeHash,
+        totalCompositions: allCompositions.length,
+        skippedBuiltinCount,
+        skippedExistingCount,
+        durationMs: Date.now() - startedAt,
+      },
+    );
     return {
-      status: 'already_baked',
+      status: "already_baked",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -332,14 +347,17 @@ export async function processBakeCatalogFilmstripsJob(
   }
 
   if (deps.shouldYield && (await deps.shouldYield())) {
-    deps.logger.info('Catalog template filmstrip bake yielded before Chromium launch for user render work', {
-      templateId: payload.templateId,
-      templateBakeHash: payload.templateBakeHash,
-      remainingCompositions: targetsToBake.length,
-      durationMs: Date.now() - startedAt,
-    });
+    deps.logger.info(
+      "Catalog template filmstrip bake yielded before Chromium launch for user render work",
+      {
+        templateId: payload.templateId,
+        templateBakeHash: payload.templateBakeHash,
+        remainingCompositions: targetsToBake.length,
+        durationMs: Date.now() - startedAt,
+      },
+    );
     return {
-      status: 'yielded',
+      status: "yielded",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -361,18 +379,20 @@ export async function processBakeCatalogFilmstripsJob(
     await mapBounded(otherTextFiles, MAX_HTML_PREFETCH_CONCURRENCY, async (file) => {
       const bytes = await fetchVerifiedCatalogFileBytes(file, deps.storage, fetchImpl);
       assetBytesCache.set(file.path, bytes);
-      textContents.set(file.path, bytes.toString('utf8'));
+      textContents.set(file.path, bytes.toString("utf8"));
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    deps.logger.warn('Failed to load catalog template text assets for filmstrip baking', {
+    deps.logger.warn("Failed to load catalog template text assets for filmstrip baking", {
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       error: reason,
     });
-    await deps.bakeState?.markFailed(formatVersion, payload.templateBakeHash, reason).catch(() => {});
+    await deps.bakeState
+      ?.markFailed(formatVersion, payload.templateBakeHash, reason)
+      .catch(() => {});
     return {
-      status: 'failed',
+      status: "failed",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -449,14 +469,16 @@ export async function processBakeCatalogFilmstripsJob(
     }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    deps.logger.warn('Catalog filmstrip Chromium session failed', {
+    deps.logger.warn("Catalog filmstrip Chromium session failed", {
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       error: reason,
     });
-    await deps.bakeState?.markFailed(formatVersion, payload.templateBakeHash, reason).catch(() => {});
+    await deps.bakeState
+      ?.markFailed(formatVersion, payload.templateBakeHash, reason)
+      .catch(() => {});
     return {
-      status: 'failed',
+      status: "failed",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -488,7 +510,7 @@ export async function processBakeCatalogFilmstripsJob(
     }
     if (!outcome.ok) {
       failedCompositions.push(target.compPath);
-      const errText = 'error' in outcome ? outcome.error : 'missing render result';
+      const errText = "error" in outcome ? outcome.error : "missing render result";
       failureReasons.push(`${target.compPath}: ${errText}`);
       continue;
     }
@@ -499,7 +521,7 @@ export async function processBakeCatalogFilmstripsJob(
       continue;
     }
     try {
-      await deps.storage.putBlobIfAbsent(target.s3Key, outcome.sprite.jpeg, 'image/jpeg');
+      await deps.storage.putBlobIfAbsent(target.s3Key, outcome.sprite.jpeg, "image/jpeg");
       bakedCount += 1;
       totalBytes += outcome.sprite.jpeg.byteLength;
     } catch (error) {
@@ -511,7 +533,7 @@ export async function processBakeCatalogFilmstripsJob(
   }
 
   if (yielded && remainingOnYield > 0) {
-    deps.logger.info('Catalog template filmstrip bake yielded mid-template for user render work', {
+    deps.logger.info("Catalog template filmstrip bake yielded mid-template for user render work", {
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       bakedCount,
@@ -521,7 +543,7 @@ export async function processBakeCatalogFilmstripsJob(
       durationMs: Date.now() - startedAt,
     });
     return {
-      status: 'yielded',
+      status: "yielded",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -536,7 +558,7 @@ export async function processBakeCatalogFilmstripsJob(
 
   if (failedCompositions.length === 0) {
     await deps.bakeState?.markBaked(formatVersion, payload.templateBakeHash).catch(() => {});
-    deps.logger.info('Baked catalog template filmstrips into shared S3 cache', {
+    deps.logger.info("Baked catalog template filmstrips into shared S3 cache", {
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       bakedCount,
@@ -546,7 +568,7 @@ export async function processBakeCatalogFilmstripsJob(
       durationMs: Date.now() - startedAt,
     });
     return {
-      status: 'baked',
+      status: "baked",
       templateId: payload.templateId,
       templateBakeHash: payload.templateBakeHash,
       formatVersion,
@@ -559,10 +581,12 @@ export async function processBakeCatalogFilmstripsJob(
     };
   }
 
-  const reasonSummary = failureReasons.join('; ');
-  await deps.bakeState?.markFailed(formatVersion, payload.templateBakeHash, reasonSummary).catch(() => {});
-  const status = bakedCount > 0 ? 'partial_failure' : 'failed';
-  deps.logger.warn('Catalog template filmstrip bake completed with failures; entering cooldown', {
+  const reasonSummary = failureReasons.join("; ");
+  await deps.bakeState
+    ?.markFailed(formatVersion, payload.templateBakeHash, reasonSummary)
+    .catch(() => {});
+  const status = bakedCount > 0 ? "partial_failure" : "failed";
+  deps.logger.warn("Catalog template filmstrip bake completed with failures; entering cooldown", {
     templateId: payload.templateId,
     templateBakeHash: payload.templateBakeHash,
     status,

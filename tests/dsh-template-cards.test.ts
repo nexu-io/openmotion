@@ -1,20 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { detailsSchema, registerOpenMotionTemplateCards } from "../integrations/dsh/plugin/src/templateRecommendationCards.ts";
+import {
+  detailsSchema,
+  registerOpenMotionTemplateCards,
+} from "../integrations/dsh/plugin/src/templateRecommendationCards.ts";
 import { buildDshCardPresentation } from "../src/services/cloud-onboarding.ts";
 
 function fixture() {
-  const registered: any[] = [], providers: any[] = [], decisions: any[] = [], follows: any[] = [];
+  const registered: any[] = [],
+    providers: any[] = [],
+    decisions: any[] = [],
+    follows: any[] = [];
   const ctx = {
     effect: (run: () => unknown) => run(),
-    skills: { registerProvider: (provider: unknown) => { providers.push(provider); return () => {}; } },
-    actionCards: { register: (kind: unknown) => { registered.push(kind); return () => {}; }, record: (_agent: unknown, decision: unknown) => decisions.push(decision) },
+    skills: {
+      registerProvider: (provider: unknown) => {
+        providers.push(provider);
+        return () => {};
+      },
+    },
+    actionCards: {
+      register: (kind: unknown) => {
+        registered.push(kind);
+        return () => {};
+      },
+      record: (_agent: unknown, decision: unknown) => decisions.push(decision),
+    },
   };
   registerOpenMotionTemplateCards(ctx);
   const agent = { followup: (message: unknown) => follows.push(message) };
   return { ctx, kind: registered[0], provider: providers[0](), decisions, follows, agent };
 }
-const templates = ["one", "two", "three"].map(id => ({ id, title: id, previewUrl: "https://example.test/" + id + ".mp4" }));
+const templates = ["one", "two", "three"].map((id) => ({
+  id,
+  title: id,
+  previewUrl: "https://example.test/" + id + ".mp4",
+}));
 
 test("DSH onboarding requires three distinct cards and preserves request language and library visibility", async () => {
   const { kind, provider } = fixture();
@@ -29,8 +50,15 @@ test("DSH onboarding requires three distinct cards and preserves request languag
   assert.deepEqual(kind.details.parse(details), details);
   assert.throws(() => kind.details.parse({ ...details, templates: templates.slice(0, 2) }));
   assert.throws(() => kind.details.parse({ templates: [templates[0], templates[0]] }));
-  assert.throws(() => kind.details.parse({ templates: [{ id: "bad", title: "bad", posterUrl: "file:///private/file" }] }));
-  assert(kind.openPhases.includes("preview-requested"), "Preview must not disable subsequent template selection");
+  assert.throws(() =>
+    kind.details.parse({
+      templates: [{ id: "bad", title: "bad", posterUrl: "file:///private/file" }],
+    }),
+  );
+  assert(
+    kind.openPhases.includes("preview-requested"),
+    "Preview must not disable subsequent template selection",
+  );
 });
 
 test("card preview and selection keep exact IDs and never request automatic project creation", async () => {
@@ -46,14 +74,26 @@ test("card preview and selection keep exact IDs and never request automatic proj
   assert.equal(decisions[1].phase, "selected");
   assert.equal(follows[1].source.kind, "user");
   assert.match(follows[1].content[0].text, /Ask for confirmation before creating/);
-  assert.equal((await kind.act(agent, proposal, "use", { templateId: "missing" })).status, "refused");
-  assert.equal((await kind.act(agent, proposal, "unknown", { templateId: "one" })).status, "refused");
+  assert.equal(
+    (await kind.act(agent, proposal, "use", { templateId: "missing" })).status,
+    "refused",
+  );
+  assert.equal(
+    (await kind.act(agent, proposal, "unknown", { templateId: "one" })).status,
+    "refused",
+  );
   assert.equal(follows.length, 2);
   assert.equal(decisions.length, 2);
 });
 
 test("a host without optional card services retains its existing MCP flow", () => {
-  assert.doesNotThrow(() => registerOpenMotionTemplateCards({ effect: () => {}, skills: undefined, actionCards: undefined }));
+  assert.doesNotThrow(() =>
+    registerOpenMotionTemplateCards({
+      effect: () => {},
+      skills: undefined,
+      actionCards: undefined,
+    }),
+  );
 });
 
 test("cloud onboarding DSH card presentation matches detailsSchema with video media URLs", () => {

@@ -12,7 +12,7 @@
  * - Returns `CONFLICT` if an entry already exists with a different URL and `conflictPolicy !== 'replace'`.
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -23,15 +23,15 @@ import {
   renameSync,
   statSync,
   writeFileSync,
-} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   canonicalizeUrlForComparison,
   DEFAULT_MCP_SERVER_NAME,
   isBuiltinConfigFieldType,
   validateTypedPlaceholderValue,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   hostErr,
   hostOk,
@@ -42,18 +42,18 @@ import {
   type ConfirmationFact,
   type HostInvokeResult,
   type HostReleaseChannel,
-} from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-contract.ts";
 import {
   isAllowedMcpConfigRelativePath,
   type SignedAgentConfigRule,
   type SignedConfigPayload,
-} from '../../shared/signed-config.ts';
-import { assertFeatureAllowsResource, type FeatureConfirmationGate } from './confirmation.ts';
-import type { SerialMutationQueue } from './serial-queue.ts';
+} from "../../shared/signed-config.ts";
+import { assertFeatureAllowsResource, type FeatureConfirmationGate } from "./confirmation.ts";
+import type { SerialMutationQueue } from "./serial-queue.ts";
 
-const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
-const BACKUPS_DIR_NAME = 'backups';
-const BACKUPS_INDEX_FILE = 'index.json';
+const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const BACKUPS_DIR_NAME = "backups";
+const BACKUPS_INDEX_FILE = "index.json";
 const SAFE_SECTION_SEGMENT_RE = /^[a-zA-Z0-9_-]+$/;
 
 export type ParsedMcpEntry = {
@@ -108,24 +108,27 @@ export function resolveSafeHomePath(
 ): { ok: true; resolvedPath: string } | { ok: false; reason: string } {
   if (
     !homeRelativePath ||
-    typeof homeRelativePath !== 'string' ||
-    homeRelativePath.includes('\0') ||
-    homeRelativePath.startsWith('/') ||
-    homeRelativePath.startsWith('\\') ||
+    typeof homeRelativePath !== "string" ||
+    homeRelativePath.includes("\0") ||
+    homeRelativePath.startsWith("/") ||
+    homeRelativePath.startsWith("\\") ||
     /^[a-zA-Z]:/.test(homeRelativePath)
   ) {
     return { ok: false, reason: `Unsafe home-relative path: "${String(homeRelativePath)}"` };
   }
 
-  const normalizedSegments = homeRelativePath.replace(/\\/g, '/').split('/').filter(Boolean);
-  if (normalizedSegments.length === 0 || normalizedSegments.some(seg => seg === '..' || seg === '.')) {
+  const normalizedSegments = homeRelativePath.replace(/\\/g, "/").split("/").filter(Boolean);
+  if (
+    normalizedSegments.length === 0 ||
+    normalizedSegments.some((seg) => seg === ".." || seg === ".")
+  ) {
     return { ok: false, reason: `Path traversal segment rejected: "${homeRelativePath}"` };
   }
 
   const resolvedHome = path.resolve(homeDir);
   const resolvedTarget = path.resolve(resolvedHome, ...normalizedSegments);
   const relative = path.relative(resolvedHome, resolvedTarget);
-  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
     return { ok: false, reason: `Resolved path escapes home directory: "${homeRelativePath}"` };
   }
 
@@ -141,7 +144,7 @@ export function resolveSafeHomePath(
     if (existsSync(probe)) {
       const realProbe = realpathSync(probe);
       const realRel = path.relative(realHome, realProbe);
-      if (realRel.startsWith('..') || path.isAbsolute(realRel)) {
+      if (realRel.startsWith("..") || path.isAbsolute(realRel)) {
         return { ok: false, reason: `Symlink path escapes home directory: "${homeRelativePath}"` };
       }
     }
@@ -151,7 +154,10 @@ export function resolveSafeHomePath(
 }
 
 function parseSectionPath(sectionPath: string): string[] | null {
-  const segments = sectionPath.split('.').map(s => s.trim()).filter(Boolean);
+  const segments = sectionPath
+    .split(".")
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (segments.length === 0) return null;
   for (const seg of segments) {
     if (FORBIDDEN_OBJECT_KEYS.has(seg) || !SAFE_SECTION_SEGMENT_RE.test(seg)) {
@@ -162,7 +168,7 @@ function parseSectionPath(sectionPath: string): string[] | null {
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
@@ -170,8 +176,8 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * `agy mcp add` and older Antigravity builds write the legacy `serverUrl` key instead.
  */
 function readJsonMcpEntryUrl(entry: Record<string, unknown>): string | undefined {
-  if (typeof entry.url === 'string') return entry.url;
-  if (typeof entry.serverUrl === 'string') return entry.serverUrl;
+  if (typeof entry.url === "string") return entry.url;
+  if (typeof entry.serverUrl === "string") return entry.serverUrl;
   return undefined;
 }
 
@@ -186,8 +192,8 @@ function writeAtomicFile(targetPath: string, content: string): void {
   } catch {
     targetMode = 0o600;
   }
-  const tmpPath = `${targetPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
-  writeFileSync(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
+  const tmpPath = `${targetPath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  writeFileSync(tmpPath, content, { encoding: "utf8", mode: 0o600 });
   try {
     chmodSync(tmpPath, targetMode);
   } catch {
@@ -221,7 +227,7 @@ export function parseJsonMcpEntry(
     };
   }
   if (!isPlainRecord(parsed)) {
-    return { ok: false, reason: 'JSON config root must be an object' };
+    return { ok: false, reason: "JSON config root must be an object" };
   }
 
   let cursor: unknown = parsed;
@@ -240,9 +246,9 @@ export function parseJsonMcpEntry(
 
   const url = readJsonMcpEntryUrl(rawEntry);
   const transport =
-    typeof rawEntry.type === 'string'
+    typeof rawEntry.type === "string"
       ? rawEntry.type
-      : typeof rawEntry.transport === 'string'
+      : typeof rawEntry.transport === "string"
         ? rawEntry.transport
         : undefined;
 
@@ -259,14 +265,14 @@ export function parseJsonMcpEntry(
 export function upsertJsonMcpEntry(
   rawText: string | null,
   sectionPath: string,
-  value: { serverName: string; url: string; transport?: 'http' | 'streamable-http' | 'remote' },
-  conflictPolicy: 'abort' | 'replace',
+  value: { serverName: string; url: string; transport?: "http" | "streamable-http" | "remote" },
+  conflictPolicy: "abort" | "replace",
 ):
   | { ok: true; content: string; changed: boolean }
-  | { ok: false; code: 'CONFLICT' | 'EXEC_FAILED'; reason: string; existingUrl?: string } {
+  | { ok: false; code: "CONFLICT" | "EXEC_FAILED"; reason: string; existingUrl?: string } {
   const segments = parseSectionPath(sectionPath);
   if (!segments) {
-    return { ok: false, code: 'EXEC_FAILED', reason: `Invalid sectionPath: "${sectionPath}"` };
+    return { ok: false, code: "EXEC_FAILED", reason: `Invalid sectionPath: "${sectionPath}"` };
   }
 
   let root: Record<string, unknown> = {};
@@ -274,13 +280,13 @@ export function upsertJsonMcpEntry(
     try {
       const parsed: unknown = JSON.parse(rawText);
       if (!isPlainRecord(parsed)) {
-        return { ok: false, code: 'EXEC_FAILED', reason: 'JSON config root must be an object' };
+        return { ok: false, code: "EXEC_FAILED", reason: "JSON config root must be an object" };
       }
       root = parsed;
     } catch (error) {
       return {
         ok: false,
-        code: 'EXEC_FAILED',
+        code: "EXEC_FAILED",
         reason: `Malformed JSON config: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
@@ -298,20 +304,20 @@ export function upsertJsonMcpEntry(
     } else {
       return {
         ok: false,
-        code: 'EXEC_FAILED',
+        code: "EXEC_FAILED",
         reason: `JSON config path "${sectionPath}" is not an object`,
       };
     }
   }
 
-  const desiredTransport = value.transport ?? 'http';
+  const desiredTransport = value.transport ?? "http";
   const existing = cursor[value.serverName];
   if (isPlainRecord(existing)) {
     const existingUrl = readJsonMcpEntryUrl(existing);
     const existingTransport =
-      typeof existing.type === 'string'
+      typeof existing.type === "string"
         ? existing.type
-        : typeof existing.transport === 'string'
+        : typeof existing.transport === "string"
           ? existing.transport
           : undefined;
 
@@ -319,10 +325,10 @@ export function upsertJsonMcpEntry(
       existingUrl !== undefined &&
       canonicalizeUrlForComparison(existingUrl) === canonicalizeUrlForComparison(value.url);
 
-    if (!urlsMatch && conflictPolicy !== 'replace') {
+    if (!urlsMatch && conflictPolicy !== "replace") {
       return {
         ok: false,
-        code: 'CONFLICT',
+        code: "CONFLICT",
         reason: existingUrl
           ? `MCP server "${value.serverName}" is already configured with a different URL`
           : `MCP server "${value.serverName}" is already configured as a local stdio entry`,
@@ -330,7 +336,10 @@ export function upsertJsonMcpEntry(
       };
     }
 
-    if (urlsMatch && (existingTransport === desiredTransport || (!value.transport && existingTransport))) {
+    if (
+      urlsMatch &&
+      (existingTransport === desiredTransport || (!value.transport && existingTransport))
+    ) {
       return { ok: true, content: rawText ?? `${JSON.stringify(root, null, 2)}\n`, changed: false };
     }
 
@@ -378,7 +387,7 @@ function stripTomlComment(line: string): string {
     if (inDouble) {
       if (escaped) {
         escaped = false;
-      } else if (ch === '\\') {
+      } else if (ch === "\\") {
         escaped = true;
       } else if (ch === '"') {
         inDouble = false;
@@ -395,7 +404,7 @@ function stripTomlComment(line: string): string {
       inDouble = true;
     } else if (ch === "'") {
       inSingle = true;
-    } else if (ch === '#') {
+    } else if (ch === "#") {
       return line.slice(0, i);
     }
   }
@@ -407,14 +416,14 @@ function unescapeTomlBasicString(raw: string): string {
     switch (ch) {
       case '"':
         return '"';
-      case '\\':
-        return '\\';
-      case 'n':
-        return '\n';
-      case 't':
-        return '\t';
-      case 'r':
-        return '\r';
+      case "\\":
+        return "\\";
+      case "n":
+        return "\n";
+      case "t":
+        return "\t";
+      case "r":
+        return "\r";
       default:
         return ch;
     }
@@ -423,11 +432,11 @@ function unescapeTomlBasicString(raw: string): string {
 
 function escapeTomlBasicString(value: string): string {
   return value
-    .replace(/\\/g, '\\\\')
+    .replace(/\\/g, "\\\\")
     .replace(/"/g, '\\"')
-    .replace(/\r/g, '\\r')
-    .replace(/\n/g, '\\n')
-    .replace(/\t/g, '\\t');
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n")
+    .replace(/\t/g, "\\t");
 }
 
 function parseTomlStringValue(rawValue: string): string | undefined {
@@ -452,11 +461,11 @@ function parseTomlKeySegments(headerInner: string): string[] | null {
     const ch = headerInner[i]!;
     if (ch === '"') {
       i += 1;
-      let buf = '';
+      let buf = "";
       let closed = false;
       while (i < len) {
         const cur = headerInner[i]!;
-        if (cur === '\\' && i + 1 < len) {
+        if (cur === "\\" && i + 1 < len) {
           buf += headerInner.slice(i, i + 2);
           i += 2;
         } else if (cur === '"') {
@@ -479,7 +488,7 @@ function parseTomlKeySegments(headerInner: string): string[] | null {
       i = end + 1;
     } else {
       const start = i;
-      while (i < len && headerInner[i] !== '.' && !/\s/.test(headerInner[i]!)) {
+      while (i < len && headerInner[i] !== "." && !/\s/.test(headerInner[i]!)) {
         i += 1;
       }
       const token = headerInner.slice(start, i);
@@ -489,7 +498,7 @@ function parseTomlKeySegments(headerInner: string): string[] | null {
 
     while (i < len && /\s/.test(headerInner[i]!)) i += 1;
     if (i < len) {
-      if (headerInner[i] !== '.') return null;
+      if (headerInner[i] !== ".") return null;
       i += 1;
     }
   }
@@ -498,8 +507,8 @@ function parseTomlKeySegments(headerInner: string): string[] | null {
 
 function parseTomlSectionHeader(line: string): string[] | null {
   const stripped = stripTomlComment(line).trim();
-  if (!stripped.startsWith('[') || stripped.startsWith('[[')) return null;
-  if (!stripped.endsWith(']')) return null;
+  if (!stripped.startsWith("[") || stripped.startsWith("[[")) return null;
+  if (!stripped.endsWith("]")) return null;
   const inner = stripped.slice(1, -1).trim();
   if (!inner) return null;
   return parseTomlKeySegments(inner);
@@ -507,16 +516,16 @@ function parseTomlSectionHeader(line: string): string[] | null {
 
 function parseTomlArrayTableHeader(line: string): string[] | null {
   const stripped = stripTomlComment(line).trim();
-  if (!stripped.startsWith('[[') || !stripped.endsWith(']]')) return null;
+  if (!stripped.startsWith("[[") || !stripped.endsWith("]]")) return null;
   const inner = stripped.slice(2, -2).trim();
-  if (!inner || inner.startsWith('[') || inner.endsWith(']')) return null;
+  if (!inner || inner.startsWith("[") || inner.endsWith("]")) return null;
   return parseTomlKeySegments(inner);
 }
 
 function parseTomlKeyValueLine(line: string): { key: string; rawValue: string } | null {
   const stripped = stripTomlComment(line).trim();
-  if (!stripped || stripped.startsWith('[')) return null;
-  const eqIdx = stripped.indexOf('=');
+  if (!stripped || stripped.startsWith("[")) return null;
+  const eqIdx = stripped.indexOf("=");
   if (eqIdx === -1) return null;
   const rawKey = stripped.slice(0, eqIdx).trim();
   const rawValue = stripped.slice(eqIdx + 1).trim();
@@ -527,7 +536,7 @@ function parseTomlKeyValueLine(line: string): { key: string; rawValue: string } 
 
 function parseInlineTomlTable(rawValue: string): Record<string, string> | null {
   const trimmed = rawValue.trim();
-  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null;
+  if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) return null;
   const inner = trimmed.slice(1, -1).trim();
   const result: Record<string, string> = {};
   if (!inner) return result;
@@ -542,7 +551,7 @@ function parseInlineTomlTable(rawValue: string): Record<string, string> | null {
     const ch = inner[i]!;
     if (inDouble) {
       if (escaped) escaped = false;
-      else if (ch === '\\') escaped = true;
+      else if (ch === "\\") escaped = true;
       else if (ch === '"') inDouble = false;
       continue;
     }
@@ -552,7 +561,7 @@ function parseInlineTomlTable(rawValue: string): Record<string, string> | null {
     }
     if (ch === '"') inDouble = true;
     else if (ch === "'") inSingle = true;
-    else if (ch === ',') {
+    else if (ch === ",") {
       parts.push(inner.slice(start, i));
       start = i + 1;
     }
@@ -617,9 +626,9 @@ export function parseTomlMcpEntry(
     if (!kv) continue;
 
     if (arraysEqual(currentSection, targetSection)) {
-      if (kv.key === 'url') {
+      if (kv.key === "url") {
         url = parseTomlStringValue(kv.rawValue);
-      } else if (kv.key === 'transport' || kv.key === 'type') {
+      } else if (kv.key === "transport" || kv.key === "type") {
         transport = parseTomlStringValue(kv.rawValue);
       }
     } else if (arraysEqual(currentSection, sectionSegments) && kv.key === serverName) {
@@ -646,7 +655,11 @@ export function parseTomlMcpEntry(
   };
 }
 
-function findTomlValueEndLine(lines: readonly string[], startIdx: number, rawValue: string): number {
+function findTomlValueEndLine(
+  lines: readonly string[],
+  startIdx: number,
+  rawValue: string,
+): number {
   let bracketDepth = 0;
   let braceDepth = 0;
   let multilineQuote: '"""' | "'''" | null = null;
@@ -657,7 +670,7 @@ function findTomlValueEndLine(lines: readonly string[], startIdx: number, rawVal
     for (let i = 0; i < segment.length; i += 1) {
       const ch = segment[i]!;
       if (multilineQuote) {
-        if (multilineQuote === '"""' && ch === '\\') {
+        if (multilineQuote === '"""' && ch === "\\") {
           i += 1;
           continue;
         }
@@ -668,7 +681,7 @@ function findTomlValueEndLine(lines: readonly string[], startIdx: number, rawVal
         continue;
       }
       if (inDouble) {
-        if (ch === '\\') {
+        if (ch === "\\") {
           i += 1;
         } else if (ch === '"') {
           inDouble = false;
@@ -681,7 +694,7 @@ function findTomlValueEndLine(lines: readonly string[], startIdx: number, rawVal
         }
         continue;
       }
-      if (ch === '#') {
+      if (ch === "#") {
         break;
       }
       if (segment.startsWith('"""', i)) {
@@ -702,29 +715,34 @@ function findTomlValueEndLine(lines: readonly string[], startIdx: number, rawVal
         inSingle = true;
         continue;
       }
-      if (ch === '[') bracketDepth += 1;
-      else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
-      else if (ch === '{') braceDepth += 1;
-      else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+      if (ch === "[") bracketDepth += 1;
+      else if (ch === "]") bracketDepth = Math.max(0, bracketDepth - 1);
+      else if (ch === "{") braceDepth += 1;
+      else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1);
     }
   };
 
   scanSegment(rawValue);
   let idx = startIdx;
-  while (idx + 1 < lines.length && (multilineQuote !== null || bracketDepth > 0 || braceDepth > 0)) {
+  while (
+    idx + 1 < lines.length &&
+    (multilineQuote !== null || bracketDepth > 0 || braceDepth > 0)
+  ) {
     idx += 1;
     scanSegment(lines[idx]!);
   }
   return idx;
 }
 
-function validateMergedTomlBasicStructure(text: string): { ok: true } | { ok: false; reason: string } {
+function validateMergedTomlBasicStructure(
+  text: string,
+): { ok: true } | { ok: false; reason: string } {
   const lines = text.split(/\r?\n/);
   let i = 0;
   while (i < lines.length) {
     const line = lines[i]!;
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) {
+    if (!trimmed || trimmed.startsWith("#")) {
       i += 1;
       continue;
     }
@@ -744,21 +762,21 @@ function validateMergedTomlBasicStructure(text: string): { ok: true } | { ok: fa
 export function upsertTomlMcpEntry(
   rawText: string | null,
   sectionPath: string,
-  value: { serverName: string; url: string; transport?: 'http' | 'streamable-http' | 'remote' },
-  conflictPolicy: 'abort' | 'replace',
+  value: { serverName: string; url: string; transport?: "http" | "streamable-http" | "remote" },
+  conflictPolicy: "abort" | "replace",
 ):
   | { ok: true; content: string; changed: boolean }
-  | { ok: false; code: 'CONFLICT' | 'EXEC_FAILED'; reason: string; existingUrl?: string } {
+  | { ok: false; code: "CONFLICT" | "EXEC_FAILED"; reason: string; existingUrl?: string } {
   const sectionSegments = parseSectionPath(sectionPath);
   if (!sectionSegments) {
-    return { ok: false, code: 'EXEC_FAILED', reason: `Invalid sectionPath: "${sectionPath}"` };
+    return { ok: false, code: "EXEC_FAILED", reason: `Invalid sectionPath: "${sectionPath}"` };
   }
 
   const targetSection = [...sectionSegments, value.serverName];
-  const eol = rawText && rawText.includes('\r\n') ? '\r\n' : '\n';
-  const source = rawText ?? '';
-  const hadTrailingNewline = source.endsWith('\n') || source.length === 0;
-  const lines = source.length === 0 ? [] : source.replace(/\r?\n$/, '').split(/\r?\n/);
+  const eol = rawText && rawText.includes("\r\n") ? "\r\n" : "\n";
+  const source = rawText ?? "";
+  const hadTrailingNewline = source.endsWith("\n") || source.length === 0;
+  const lines = source.length === 0 ? [] : source.replace(/\r?\n$/, "").split(/\r?\n/);
 
   let currentSection: string[] = [];
   let targetHeaderLineIdx = -1;
@@ -784,7 +802,7 @@ export function upsertTomlMcpEntry(
     const kv = parseTomlKeyValueLine(line);
     if (!kv) continue;
 
-    if (arraysEqual(currentSection, targetSection) && kv.key === 'url') {
+    if (arraysEqual(currentSection, targetSection) && kv.key === "url") {
       targetUrlLineIdx = i;
       existingUrl = parseTomlStringValue(kv.rawValue);
     } else if (arraysEqual(currentSection, sectionSegments) && kv.key === value.serverName) {
@@ -801,10 +819,10 @@ export function upsertTomlMcpEntry(
     existingUrl !== undefined &&
     canonicalizeUrlForComparison(existingUrl) === canonicalizeUrlForComparison(value.url);
 
-  if (entryExists && !urlsMatch && conflictPolicy !== 'replace') {
+  if (entryExists && !urlsMatch && conflictPolicy !== "replace") {
     return {
       ok: false,
-      code: 'CONFLICT',
+      code: "CONFLICT",
       reason: existingUrl
         ? `MCP server "${value.serverName}" is already configured with a different URL`
         : `MCP server "${value.serverName}" is already configured as a local stdio entry`,
@@ -826,7 +844,7 @@ export function upsertTomlMcpEntry(
     if (targetUrlLineIdx !== -1) {
       const originalLine = lines[targetUrlLineIdx]!;
       const indentMatch = /^(\s*)/.exec(originalLine);
-      const indent = indentMatch ? indentMatch[1]! : '';
+      const indent = indentMatch ? indentMatch[1]! : "";
       lines[targetUrlLineIdx] = `${indent}url = "${escapedUrl}"`;
     } else {
       // Replacing a legacy local stdio section: strip complete command/args value spans
@@ -850,7 +868,7 @@ export function upsertTomlMcpEntry(
         const kv = parseTomlKeyValueLine(line);
         if (kv) {
           const endIdx = Math.min(sectionEnd - 1, findTomlValueEndLine(lines, cursor, kv.rawValue));
-          if (kv.key !== 'command' && kv.key !== 'args') {
+          if (kv.key !== "command" && kv.key !== "args") {
             preservedLines.push(...lines.slice(cursor, endIdx + 1));
           }
           cursor = endIdx + 1;
@@ -870,24 +888,24 @@ export function upsertTomlMcpEntry(
   } else if (inlineLineIdx !== -1) {
     const originalLine = lines[inlineLineIdx]!;
     const indentMatch = /^(\s*)/.exec(originalLine);
-    const indent = indentMatch ? indentMatch[1]! : '';
+    const indent = indentMatch ? indentMatch[1]! : "";
     const keyToken = formatTomlKeySegment(value.serverName);
     lines[inlineLineIdx] = `${indent}${keyToken} = { url = "${escapedUrl}" }`;
   } else {
-    const headerText = `[${targetSection.map(formatTomlKeySegment).join('.')}]`;
-    if (lines.length > 0 && lines[lines.length - 1]!.trim() !== '') {
-      lines.push('');
+    const headerText = `[${targetSection.map(formatTomlKeySegment).join(".")}]`;
+    if (lines.length > 0 && lines[lines.length - 1]!.trim() !== "") {
+      lines.push("");
     }
     lines.push(headerText);
     lines.push(`url = "${escapedUrl}"`);
   }
 
-  const joined = lines.join(eol) + (hadTrailingNewline ? eol : '');
+  const joined = lines.join(eol) + (hadTrailingNewline ? eol : "");
   const structureCheck = validateMergedTomlBasicStructure(joined);
   if (!structureCheck.ok) {
     return {
       ok: false,
-      code: 'EXEC_FAILED',
+      code: "EXEC_FAILED",
       reason: `Refusing to write malformed TOML: ${structureCheck.reason}`,
     };
   }
@@ -903,7 +921,7 @@ export function upsertTomlMcpEntry(
  */
 export function readMcpEntryFromFile(params: {
   filePath: string;
-  fileFormat: 'json' | 'toml';
+  fileFormat: "json" | "toml";
   sectionPath: string;
   serverName: string;
 }): { ok: true; exists: boolean; entry?: ParsedMcpEntry } | { ok: false; reason: string } {
@@ -912,7 +930,7 @@ export function readMcpEntryFromFile(params: {
   }
   let rawText: string;
   try {
-    rawText = readFileSync(params.filePath, 'utf8');
+    rawText = readFileSync(params.filePath, "utf8");
   } catch (error) {
     return {
       ok: false,
@@ -920,7 +938,7 @@ export function readMcpEntryFromFile(params: {
     };
   }
   const parsed =
-    params.fileFormat === 'json'
+    params.fileFormat === "json"
       ? parseJsonMcpEntry(rawText, params.sectionPath, params.serverName)
       : parseTomlMcpEntry(rawText, params.sectionPath, params.serverName);
   if (!parsed.ok) return parsed;
@@ -946,7 +964,7 @@ export class ConfigAtom {
   constructor(deps: ConfigAtomDeps) {
     this.dataDir = deps.dataDir;
     this.homeDir = deps.homeDir ?? os.homedir();
-    this.channel = deps.channel ?? 'stable';
+    this.channel = deps.channel ?? "stable";
     this.allowLocalDevLoopback = deps.allowLocalDevLoopback ?? false;
     this.expectedMcpUrl = deps.expectedMcpUrl;
     this.getExpectedMcpUrl = deps.getExpectedMcpUrl;
@@ -961,7 +979,7 @@ export class ConfigAtom {
       this.getExpectedMcpUrl?.()?.trim() ||
       this.expectedMcpUrl?.trim() ||
       (signedConfig.studioUrl?.trim()
-        ? `${signedConfig.studioUrl.trim().replace(/\/+$/, '')}/mcp`
+        ? `${signedConfig.studioUrl.trim().replace(/\/+$/, "")}/mcp`
         : undefined);
     return candidate ? canonicalizeUrlForComparison(candidate) : undefined;
   }
@@ -970,13 +988,13 @@ export class ConfigAtom {
    * Read-only config inspection. Never acquires `SerialMutationQueue` or prompts user.
    */
   async read(params: AtomConfigReadParams): Promise<HostInvokeResult<AtomConfigReadResult>> {
-    if (!params || typeof params.ruleId !== 'string' || !params.ruleId.trim()) {
-      return hostErr('INVALID_PARAMS', 'ruleId is required');
+    if (!params || typeof params.ruleId !== "string" || !params.ruleId.trim()) {
+      return hostErr("INVALID_PARAMS", "ruleId is required");
     }
     const serverName = params.serverName ?? DEFAULT_MCP_SERVER_NAME;
-    const serverCheck = validateTypedPlaceholderValue('identifier', serverName);
+    const serverCheck = validateTypedPlaceholderValue("identifier", serverName);
     if (!serverCheck.ok) {
-      return hostErr('INVALID_PARAMS', serverCheck.reason);
+      return hostErr("INVALID_PARAMS", serverCheck.reason);
     }
 
     const ruleResult = this.resolveRule(params.ruleId);
@@ -990,7 +1008,7 @@ export class ConfigAtom {
       serverName: serverCheck.value,
     });
     if (!readResult.ok) {
-      return hostErr('EXEC_FAILED', readResult.reason, { ruleId: rule.ruleId, configPath });
+      return hostErr("EXEC_FAILED", readResult.reason, { ruleId: rule.ruleId, configPath });
     }
 
     return hostOk({
@@ -1023,10 +1041,11 @@ export class ConfigAtom {
     const validated = this.validateWriteParams(params);
     if (!validated.ok) return validated;
 
-    const { signedConfig, rule, configPath, serverName, url, transport, conflictPolicy } = validated.data;
+    const { signedConfig, rule, configPath, serverName, url, transport, conflictPolicy } =
+      validated.data;
 
     const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-      kind: 'configRule',
+      kind: "configRule",
       id: rule.ruleId,
     });
     if (!authCheck.ok) return authCheck;
@@ -1041,16 +1060,26 @@ export class ConfigAtom {
 
     return this.mutationQueue.enqueue(async () => {
       const fileExists = existsSync(configPath);
-      const rawText = fileExists ? readFileSync(configPath, 'utf8') : null;
+      const rawText = fileExists ? readFileSync(configPath, "utf8") : null;
 
       const merged =
-        rule.fileFormat === 'json'
-          ? upsertJsonMcpEntry(rawText, rule.sectionPath, { serverName, url, transport }, conflictPolicy)
-          : upsertTomlMcpEntry(rawText, rule.sectionPath, { serverName, url, transport }, conflictPolicy);
+        rule.fileFormat === "json"
+          ? upsertJsonMcpEntry(
+              rawText,
+              rule.sectionPath,
+              { serverName, url, transport },
+              conflictPolicy,
+            )
+          : upsertTomlMcpEntry(
+              rawText,
+              rule.sectionPath,
+              { serverName, url, transport },
+              conflictPolicy,
+            );
 
       if (!merged.ok) {
-        if (merged.code === 'CONFLICT') {
-          return hostErr('CONFLICT', merged.reason, {
+        if (merged.code === "CONFLICT") {
+          return hostErr("CONFLICT", merged.reason, {
             ruleId: rule.ruleId,
             configPath,
             serverName,
@@ -1058,7 +1087,7 @@ export class ConfigAtom {
             requestedUrl: url,
           });
         }
-        return hostErr('EXEC_FAILED', merged.reason, { ruleId: rule.ruleId, configPath });
+        return hostErr("EXEC_FAILED", merged.reason, { ruleId: rule.ruleId, configPath });
       }
 
       if (!merged.changed) {
@@ -1078,7 +1107,7 @@ export class ConfigAtom {
         writeAtomicFile(configPath, merged.content);
       } catch (error) {
         return hostErr(
-          'EXEC_FAILED',
+          "EXEC_FAILED",
           `Failed to write config file: ${error instanceof Error ? error.message : String(error)}`,
           { ruleId: rule.ruleId, configPath, backupPath },
         );
@@ -1093,38 +1122,42 @@ export class ConfigAtom {
     }, `atom.config.write:${rule.ruleId}`);
   }
 
-  async restoreBackup(params: AtomConfigRestoreParams): Promise<HostInvokeResult<AtomConfigRestoreResult>> {
-    if (!params || typeof params.backupPath !== 'string' || !params.backupPath.trim()) {
-      return hostErr('INVALID_PARAMS', 'backupPath is required');
+  async restoreBackup(
+    params: AtomConfigRestoreParams,
+  ): Promise<HostInvokeResult<AtomConfigRestoreResult>> {
+    if (!params || typeof params.backupPath !== "string" || !params.backupPath.trim()) {
+      return hostErr("INVALID_PARAMS", "backupPath is required");
     }
 
     const backupsDir = path.resolve(this.dataDir, BACKUPS_DIR_NAME);
     const resolvedBackup = path.resolve(params.backupPath);
     const rel = path.relative(backupsDir, resolvedBackup);
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
-      return hostErr('POLICY_DENIED', 'Backup path must reside inside host backups directory', {
+    if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
+      return hostErr("POLICY_DENIED", "Backup path must reside inside host backups directory", {
         backupPath: params.backupPath,
       });
     }
 
-    const record = this.readBackupIndex().find(entry => path.resolve(entry.backupPath) === resolvedBackup);
+    const record = this.readBackupIndex().find(
+      (entry) => path.resolve(entry.backupPath) === resolvedBackup,
+    );
     if (!record) {
-      return hostErr('NOT_FOUND', 'Backup record not found in host backup provenance index', {
+      return hostErr("NOT_FOUND", "Backup record not found in host backup provenance index", {
         backupPath: params.backupPath,
       });
     }
     if (!existsSync(resolvedBackup)) {
-      return hostErr('NOT_FOUND', 'Backup file no longer exists on disk', {
+      return hostErr("NOT_FOUND", "Backup file no longer exists on disk", {
         backupPath: params.backupPath,
       });
     }
 
-    if (!params.featureId || typeof params.featureId !== 'string') {
-      return hostErr('INVALID_PARAMS', 'featureId is required to restore a config backup');
+    if (!params.featureId || typeof params.featureId !== "string") {
+      return hostErr("INVALID_PARAMS", "featureId is required to restore a config backup");
     }
     const signedConfig = this.getSignedConfig();
     const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-      kind: 'configRule',
+      kind: "configRule",
       id: record.ruleId,
     });
     if (!authCheck.ok) return authCheck;
@@ -1134,8 +1167,8 @@ export class ConfigAtom {
       signedConfig,
       facts: [
         {
-          kind: 'modify_file',
-          label: 'Restore config backup',
+          kind: "modify_file",
+          label: "Restore config backup",
           value: record.targetPath,
         },
       ],
@@ -1144,7 +1177,7 @@ export class ConfigAtom {
 
     return this.mutationQueue.enqueue(async () => {
       try {
-        const content = readFileSync(resolvedBackup, 'utf8');
+        const content = readFileSync(resolvedBackup, "utf8");
         writeAtomicFile(record.targetPath, content);
         return hostOk({
           backupPath: resolvedBackup,
@@ -1153,7 +1186,7 @@ export class ConfigAtom {
         });
       } catch (error) {
         return hostErr(
-          'EXEC_FAILED',
+          "EXEC_FAILED",
           `Failed to restore backup: ${error instanceof Error ? error.message : String(error)}`,
           { backupPath: resolvedBackup, targetPath: record.targetPath },
         );
@@ -1165,32 +1198,45 @@ export class ConfigAtom {
     return [...this.readBackupIndex()];
   }
 
-  private resolveRule(
-    ruleId: string,
-  ): HostInvokeResult<{ signedConfig: SignedConfigPayload; rule: SignedAgentConfigRule; configPath: string }> {
+  private resolveRule(ruleId: string): HostInvokeResult<{
+    signedConfig: SignedConfigPayload;
+    rule: SignedAgentConfigRule;
+    configPath: string;
+  }> {
     const signedConfig = this.getSignedConfig();
     const rule = signedConfig.configRules?.[ruleId];
     if (!rule) {
-      return hostErr('POLICY_DENIED', `Unknown config ruleId: "${ruleId}"`, { ruleId });
+      return hostErr("POLICY_DENIED", `Unknown config ruleId: "${ruleId}"`, { ruleId });
     }
     if (!isBuiltinConfigFieldType(rule.fieldType)) {
-      return hostErr('POLICY_DENIED', `Unsupported config field type: "${String(rule.fieldType)}"`, {
-        ruleId,
-        fieldType: rule.fieldType,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Unsupported config field type: "${String(rule.fieldType)}"`,
+        {
+          ruleId,
+          fieldType: rule.fieldType,
+        },
+      );
     }
-    if (rule.fileFormat !== 'json' && rule.fileFormat !== 'toml') {
-      return hostErr('POLICY_DENIED', `Unsupported config file format: "${String(rule.fileFormat)}"`, { ruleId });
+    if (rule.fileFormat !== "json" && rule.fileFormat !== "toml") {
+      return hostErr(
+        "POLICY_DENIED",
+        `Unsupported config file format: "${String(rule.fileFormat)}"`,
+        { ruleId },
+      );
     }
     if (!isAllowedMcpConfigRelativePath(rule.homeRelativePath, rule.fileFormat)) {
-      return hostErr('POLICY_DENIED', `Disallowed config file path: "${rule.homeRelativePath}"`, {
+      return hostErr("POLICY_DENIED", `Disallowed config file path: "${rule.homeRelativePath}"`, {
         ruleId,
         homeRelativePath: rule.homeRelativePath,
       });
     }
     const pathCheck = resolveSafeHomePath(this.homeDir, rule.homeRelativePath);
     if (!pathCheck.ok) {
-      return hostErr('POLICY_DENIED', pathCheck.reason, { ruleId, homeRelativePath: rule.homeRelativePath });
+      return hostErr("POLICY_DENIED", pathCheck.reason, {
+        ruleId,
+        homeRelativePath: rule.homeRelativePath,
+      });
     }
     return hostOk({ signedConfig, rule, configPath: pathCheck.resolvedPath });
   }
@@ -1201,25 +1247,29 @@ export class ConfigAtom {
     configPath: string;
     serverName: string;
     url: string;
-    transport?: 'http' | 'streamable-http' | 'remote';
-    conflictPolicy: 'abort' | 'replace';
+    transport?: "http" | "streamable-http" | "remote";
+    conflictPolicy: "abort" | "replace";
   }> {
-    if (!params || typeof params !== 'object') {
-      return hostErr('INVALID_PARAMS', 'Config write params are required');
+    if (!params || typeof params !== "object") {
+      return hostErr("INVALID_PARAMS", "Config write params are required");
     }
-    if (!params.featureId || typeof params.featureId !== 'string') {
-      return hostErr('INVALID_PARAMS', 'featureId is required');
+    if (!params.featureId || typeof params.featureId !== "string") {
+      return hostErr("INVALID_PARAMS", "featureId is required");
     }
-    if (!params.ruleId || typeof params.ruleId !== 'string') {
-      return hostErr('INVALID_PARAMS', 'ruleId is required');
+    if (!params.ruleId || typeof params.ruleId !== "string") {
+      return hostErr("INVALID_PARAMS", "ruleId is required");
     }
     if (!isBuiltinConfigFieldType(params.fieldType)) {
-      return hostErr('POLICY_DENIED', `Disallowed config fieldType: "${String(params.fieldType)}"`, {
-        fieldType: params.fieldType,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Disallowed config fieldType: "${String(params.fieldType)}"`,
+        {
+          fieldType: params.fieldType,
+        },
+      );
     }
-    if (!params.value || typeof params.value !== 'object') {
-      return hostErr('INVALID_PARAMS', 'value object is required');
+    if (!params.value || typeof params.value !== "object") {
+      return hostErr("INVALID_PARAMS", "value object is required");
     }
 
     const ruleResult = this.resolveRule(params.ruleId);
@@ -1227,37 +1277,40 @@ export class ConfigAtom {
     const { signedConfig, rule, configPath } = ruleResult.data;
 
     if (rule.fieldType !== params.fieldType) {
-      return hostErr('POLICY_DENIED', `Field type mismatch for rule "${rule.ruleId}"`, {
+      return hostErr("POLICY_DENIED", `Field type mismatch for rule "${rule.ruleId}"`, {
         ruleId: rule.ruleId,
         expected: rule.fieldType,
         received: params.fieldType,
       });
     }
 
-    const serverCheck = validateTypedPlaceholderValue('identifier', params.value.serverName);
+    const serverCheck = validateTypedPlaceholderValue("identifier", params.value.serverName);
     if (!serverCheck.ok) {
-      return hostErr('INVALID_PARAMS', serverCheck.reason, { field: 'value.serverName' });
+      return hostErr("INVALID_PARAMS", serverCheck.reason, { field: "value.serverName" });
     }
 
-    const urlCheck = validateTypedPlaceholderValue('url_in_domain_scope', params.value.url, {
+    const urlCheck = validateTypedPlaceholderValue("url_in_domain_scope", params.value.url, {
       channel: this.channel,
       allowLocalDevLoopback: this.allowLocalDevLoopback,
     });
     if (!urlCheck.ok) {
-      return hostErr('POLICY_DENIED', urlCheck.reason, { field: 'value.url', url: params.value.url });
+      return hostErr("POLICY_DENIED", urlCheck.reason, {
+        field: "value.url",
+        url: params.value.url,
+      });
     }
 
     const authoritativeMcpUrl = this.resolveAuthoritativeMcpUrl(signedConfig);
     if (
-      params.fieldType === 'remote_mcp_entry' &&
+      params.fieldType === "remote_mcp_entry" &&
       authoritativeMcpUrl &&
       canonicalizeUrlForComparison(urlCheck.value) !== authoritativeMcpUrl
     ) {
       return hostErr(
-        'ORIGIN_DENIED',
+        "ORIGIN_DENIED",
         `MCP URL must match the shell-configured endpoint (${authoritativeMcpUrl})`,
         {
-          field: 'value.url',
+          field: "value.url",
           requestedUrl: urlCheck.value,
           expectedMcpUrl: authoritativeMcpUrl,
         },
@@ -1266,19 +1319,22 @@ export class ConfigAtom {
 
     if (
       params.value.transport !== undefined &&
-      params.value.transport !== 'http' &&
-      params.value.transport !== 'streamable-http' &&
-      params.value.transport !== 'remote'
+      params.value.transport !== "http" &&
+      params.value.transport !== "streamable-http" &&
+      params.value.transport !== "remote"
     ) {
-      return hostErr('INVALID_PARAMS', `Unsupported MCP transport: "${String(params.value.transport)}"`);
+      return hostErr(
+        "INVALID_PARAMS",
+        `Unsupported MCP transport: "${String(params.value.transport)}"`,
+      );
     }
 
     const effectiveTransport =
-      params.value.transport ?? (rule.entryFormat === 'opencode_remote' ? 'remote' : undefined);
+      params.value.transport ?? (rule.entryFormat === "opencode_remote" ? "remote" : undefined);
 
-    const conflictPolicy = params.conflictPolicy ?? 'abort';
-    if (conflictPolicy !== 'abort' && conflictPolicy !== 'replace') {
-      return hostErr('INVALID_PARAMS', `Invalid conflictPolicy: "${String(conflictPolicy)}"`);
+    const conflictPolicy = params.conflictPolicy ?? "abort";
+    if (conflictPolicy !== "abort" && conflictPolicy !== "replace") {
+      return hostErr("INVALID_PARAMS", `Invalid conflictPolicy: "${String(conflictPolicy)}"`);
     }
 
     return hostOk({
@@ -1300,12 +1356,12 @@ export class ConfigAtom {
   ): ConfirmationFact[] {
     return [
       {
-        kind: 'modify_file',
+        kind: "modify_file",
         label: `Update ${rule.displayName} config (${serverName})`,
         value: configPath,
       },
       {
-        kind: 'connect_url',
+        kind: "connect_url",
         label: `Configure MCP endpoint (${serverName})`,
         value: url,
       },
@@ -1315,9 +1371,9 @@ export class ConfigAtom {
   private createBackup(ruleId: string, targetPath: string): string {
     const backupsDir = path.join(this.dataDir, BACKUPS_DIR_NAME);
     mkdirSync(backupsDir, { recursive: true });
-    const stamp = this.now().toISOString().replace(/[:.]/g, '-');
-    const safeRule = ruleId.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const nonce = randomBytes(4).toString('hex');
+    const stamp = this.now().toISOString().replace(/[:.]/g, "-");
+    const safeRule = ruleId.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const nonce = randomBytes(4).toString("hex");
     const backupPath = path.join(backupsDir, `${safeRule}-${stamp}-${nonce}.bak`);
     copyFileSync(targetPath, backupPath);
 
@@ -1336,15 +1392,15 @@ export class ConfigAtom {
     const indexPath = path.join(this.dataDir, BACKUPS_DIR_NAME, BACKUPS_INDEX_FILE);
     if (!existsSync(indexPath)) return [];
     try {
-      const parsed = JSON.parse(readFileSync(indexPath, 'utf8')) as Partial<BackupIndexFile>;
+      const parsed = JSON.parse(readFileSync(indexPath, "utf8")) as Partial<BackupIndexFile>;
       if (!parsed || !Array.isArray(parsed.backups)) return [];
       return parsed.backups.filter(
         (item): item is BackupRecord =>
           Boolean(item) &&
-          typeof item.backupPath === 'string' &&
-          typeof item.targetPath === 'string' &&
-          typeof item.ruleId === 'string' &&
-          typeof item.createdAt === 'string',
+          typeof item.backupPath === "string" &&
+          typeof item.targetPath === "string" &&
+          typeof item.ruleId === "string" &&
+          typeof item.createdAt === "string",
       );
     } catch {
       return [];

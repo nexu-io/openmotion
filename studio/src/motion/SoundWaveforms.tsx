@@ -1,6 +1,6 @@
-import { Button } from 'open-design-ui/button';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
-import { deterministicWaveform, resampleWaveform } from './soundPresets';
+import { Button } from "open-design-ui/button";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
+import { deterministicWaveform, resampleWaveform } from "./soundPresets";
 
 const WAVE_HEIGHT = 38;
 const WAVE_BAR_WIDTH = 2;
@@ -18,12 +18,12 @@ function useElementWidth<T extends HTMLElement>(fallback = WAVE_DEFAULT_WIDTH) {
     const sync = (next: number) => {
       const rounded = Math.round(next);
       if (rounded >= 64) {
-        setWidth(prev => (Math.abs(prev - rounded) >= 2 ? rounded : prev));
+        setWidth((prev) => (Math.abs(prev - rounded) >= 2 ? rounded : prev));
       }
     };
     sync(node.clientWidth);
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(entries => {
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (entry) sync(entry.contentRect.width);
     });
@@ -63,7 +63,7 @@ export function InteractiveWaveform({
   onScrub?: (ratio: number) => void;
 }) {
   const rawId = useId();
-  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
   const barsId = `om-wf-bars-${safeId}`;
   const playedClipId = `om-wf-played-${safeId}`;
   const playedGradId = `om-wf-pgrad-${safeId}`;
@@ -94,36 +94,42 @@ export function InteractiveWaveform({
 
   const sampled = useMemo(() => resampleWaveform(bars, barCount), [bars, barCount]);
   const baseMetrics = useMemo(
-    () => sampled.map(value => ({
-      amp: Math.max(0, Math.min(1, (value - 6) / 90)),
-      height: waveformBarHeight(value),
-    })),
+    () =>
+      sampled.map((value) => ({
+        amp: Math.max(0, Math.min(1, (value - 6) / 90)),
+        height: waveformBarHeight(value),
+      })),
     [sampled],
   );
 
   // Read live audio time on render while playing so hover re-renders never snap the playhead backward.
   const liveEl = active && playing && dragRatio === null ? audioRef?.current : null;
-  const liveDur = liveEl && Number.isFinite(liveEl.duration) && liveEl.duration > 0 ? liveEl.duration : duration;
+  const liveDur =
+    liveEl && Number.isFinite(liveEl.duration) && liveEl.duration > 0 ? liveEl.duration : duration;
   const liveRatio = liveEl && liveDur > 0 ? liveEl.currentTime / liveDur : progress;
   const clamped = dragRatio !== null ? dragRatio : Math.max(0, Math.min(1, liveRatio));
 
   const showPlayhead = active || dragRatio !== null;
   const playheadX = offsetX + clamped * contentWidth;
   const playheadRectX = Math.max(0, Math.min(hostWidth - 2, playheadX - 1));
-  const hoverX = dragRatio === null && hoverRatio !== null ? offsetX + hoverRatio * contentWidth : null;
+  const hoverX =
+    dragRatio === null && hoverRatio !== null ? offsetX + hoverRatio * contentWidth : null;
   const aheadWidth = 32;
 
-  const applyStaticBars = useCallback((group: SVGGElement | null) => {
-    if (!group) return;
-    const nodes = group.children;
-    const count = Math.min(nodes.length, baseMetrics.length);
-    for (let i = 0; i < count; i++) {
-      const h = baseMetrics[i].height;
-      const rect = nodes[i] as SVGRectElement;
-      rect.setAttribute('height', String(h));
-      rect.setAttribute('y', String((WAVE_HEIGHT - h) / 2));
-    }
-  }, [baseMetrics]);
+  const applyStaticBars = useCallback(
+    (group: SVGGElement | null) => {
+      if (!group) return;
+      const nodes = group.children;
+      const count = Math.min(nodes.length, baseMetrics.length);
+      for (let i = 0; i < count; i++) {
+        const h = baseMetrics[i].height;
+        const rect = nodes[i] as SVGRectElement;
+        rect.setAttribute("height", String(h));
+        rect.setAttribute("y", String((WAVE_HEIGHT - h) / 2));
+      }
+    },
+    [baseMetrics],
+  );
 
   // Subtle tactile lift under the dragged playhead so manual scrubbing feels responsive.
   useEffect(() => {
@@ -143,8 +149,8 @@ export function InteractiveWaveform({
       const lift = amp > 0.02 ? focus * 0.28 : focus * 0.14;
       const h = Math.min(WAVE_HEIGHT - 2, baseH * (1 + lift));
       const rect = nodes[i] as SVGRectElement;
-      rect.setAttribute('height', h.toFixed(2));
-      rect.setAttribute('y', ((WAVE_HEIGHT - h) / 2).toFixed(2));
+      rect.setAttribute("height", h.toFixed(2));
+      rect.setAttribute("y", ((WAVE_HEIGHT - h) / 2).toFixed(2));
     }
   }, [dragRatio, active, playing, baseMetrics, applyStaticBars]);
 
@@ -153,9 +159,10 @@ export function InteractiveWaveform({
     const isLive = active && playing && dragRatio === null;
     if (!isLive && motionBlendRef.current <= 0.004) return;
 
-    const reducedMotion = typeof window !== 'undefined'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let rafId = 0;
     const tick = (nowMs: number) => {
@@ -166,18 +173,19 @@ export function InteractiveWaveform({
 
       const el = audioRef?.current;
       const dur = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : duration;
-      const ratio = isLive && el && dur > 0
-        ? Math.max(0, Math.min(1, el.currentTime / dur))
-        : Math.max(0, Math.min(1, progress));
+      const ratio =
+        isLive && el && dur > 0
+          ? Math.max(0, Math.min(1, el.currentTime / dur))
+          : Math.max(0, Math.min(1, progress));
 
       const px = offsetX + ratio * contentWidth;
       const headX = Math.max(0, Math.min(hostWidth - 2, px - 1));
 
       if (isLive) {
-        playedClipRectRef.current?.setAttribute('width', px.toFixed(2));
-        playheadRectRef.current?.setAttribute('x', headX.toFixed(2));
-        playedGradRef.current?.setAttribute('x1', Math.max(0, px - 72).toFixed(1));
-        playedGradRef.current?.setAttribute('x2', px.toFixed(1));
+        playedClipRectRef.current?.setAttribute("width", px.toFixed(2));
+        playheadRectRef.current?.setAttribute("x", headX.toFixed(2));
+        playedGradRef.current?.setAttribute("x1", Math.max(0, px - 72).toFixed(1));
+        playedGradRef.current?.setAttribute("x2", px.toFixed(1));
       }
 
       const group = barsGroupRef.current;
@@ -192,9 +200,10 @@ export function InteractiveWaveform({
         const frac = playPos - lo;
         const localLo = baseMetrics[lo].amp;
         const localHi = baseMetrics[hi].amp;
-        rawEnergy = baseMetrics[Math.max(0, lo - 1)].amp * 0.2
-          + (localLo * (1 - frac) + localHi * frac) * 0.6
-          + baseMetrics[Math.min(count - 1, hi + 1)].amp * 0.2;
+        rawEnergy =
+          baseMetrics[Math.max(0, lo - 1)].amp * 0.2 +
+          (localLo * (1 - frac) + localHi * frac) * 0.6 +
+          baseMetrics[Math.min(count - 1, hi + 1)].amp * 0.2;
       }
       const energyRate = rawEnergy > smoothEnergyRef.current ? 0.32 : 0.12;
       smoothEnergyRef.current += (rawEnergy - smoothEnergyRef.current) * energyRate;
@@ -203,11 +212,14 @@ export function InteractiveWaveform({
       // Fiber-optic approaching light shimmer clipped strictly inside the upcoming bars ahead of the needle.
       if (aheadClipRectRef.current && aheadGradRef.current && aheadUseRef.current) {
         const aw = Math.min(aheadWidth, Math.max(0, offsetX + contentWidth - px));
-        aheadClipRectRef.current.setAttribute('x', px.toFixed(2));
-        aheadClipRectRef.current.setAttribute('width', aw.toFixed(2));
-        aheadGradRef.current.setAttribute('x1', px.toFixed(1));
-        aheadGradRef.current.setAttribute('x2', (px + Math.max(1, aw)).toFixed(1));
-        aheadUseRef.current.setAttribute('opacity', (blend * (0.45 + 0.55 * liveEnergy)).toFixed(3));
+        aheadClipRectRef.current.setAttribute("x", px.toFixed(2));
+        aheadClipRectRef.current.setAttribute("width", aw.toFixed(2));
+        aheadGradRef.current.setAttribute("x1", px.toFixed(1));
+        aheadGradRef.current.setAttribute("x2", (px + Math.max(1, aw)).toFixed(1));
+        aheadUseRef.current.setAttribute(
+          "opacity",
+          (blend * (0.45 + 0.55 * liveEnergy)).toFixed(3),
+        );
       }
 
       // Animate individual bar heights with rolling playhead wave crest + fluid forward current.
@@ -222,21 +234,26 @@ export function InteractiveWaveform({
 
           // Rolling acoustic crest right around the needle synced to instantaneous speech/music energy.
           const ripple = 0.5 + 0.5 * Math.sin(t * 11.8 - i * 0.52);
-          const localBoost = amp > 0.02
-            ? focus * (0.24 + liveEnergy * (0.42 + 0.36 * ripple))
-            : focus * liveEnergy * 0.45;
+          const localBoost =
+            amp > 0.02
+              ? focus * (0.24 + liveEnergy * (0.42 + 0.36 * ripple))
+              : focus * liveEnergy * 0.45;
 
           // Continuous forward-flowing wave current across voiced bars so playback feels fluid and alive.
-          const flowWave = Math.sin(t * 5.6 - i * 0.24) * 0.68 + Math.sin(t * 9.0 - i * 0.40 + 1.2) * 0.32;
+          const flowWave =
+            Math.sin(t * 5.6 - i * 0.24) * 0.68 + Math.sin(t * 9.0 - i * 0.4 + 1.2) * 0.32;
           const flowStrength = dist <= 0 ? 0.22 : 0.09;
-          const flow = amp > 0.03 ? flowWave * flowStrength * (0.45 + 0.55 * liveEnergy) * (0.45 + 0.55 * amp) : 0;
+          const flow =
+            amp > 0.03
+              ? flowWave * flowStrength * (0.45 + 0.55 * liveEnergy) * (0.45 + 0.55 * amp)
+              : 0;
 
           const scaled = baseH * (1 + blend * (localBoost + flow));
           const minH = baseH <= 3 ? 3 : 3.2;
           const h = Math.max(minH, Math.min(WAVE_HEIGHT - 2, scaled));
           const rect = nodes[i] as SVGRectElement;
-          rect.setAttribute('height', h.toFixed(2));
-          rect.setAttribute('y', ((WAVE_HEIGHT - h) / 2).toFixed(2));
+          rect.setAttribute("height", h.toFixed(2));
+          rect.setAttribute("y", ((WAVE_HEIGHT - h) / 2).toFixed(2));
         }
       }
 
@@ -245,14 +262,26 @@ export function InteractiveWaveform({
       } else {
         motionBlendRef.current = 0;
         smoothEnergyRef.current = 0;
-        if (aheadUseRef.current) aheadUseRef.current.setAttribute('opacity', '0');
+        if (aheadUseRef.current) aheadUseRef.current.setAttribute("opacity", "0");
         applyStaticBars(barsGroupRef.current);
       }
     };
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [active, playing, dragRatio, audioRef, duration, progress, offsetX, contentWidth, hostWidth, baseMetrics, applyStaticBars]);
+  }, [
+    active,
+    playing,
+    dragRatio,
+    audioRef,
+    duration,
+    progress,
+    offsetX,
+    contentWidth,
+    hostWidth,
+    baseMetrics,
+    applyStaticBars,
+  ]);
 
   const pointerRatio = (clientX: number, el: HTMLElement): number | undefined => {
     const rect = el.getBoundingClientRect();
@@ -271,13 +300,15 @@ export function InteractiveWaveform({
         data-dragging={dragRatio !== null || undefined}
         data-hovering={hoverRatio !== null || undefined}
         aria-label={label}
-        onPointerDown={event => {
+        onPointerDown={(event) => {
           if (event.button !== 0) return;
           dragStartXRef.current = event.clientX;
           draggingRef.current = false;
-          try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch {}
+          try {
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          } catch {}
         }}
-        onPointerMove={event => {
+        onPointerMove={(event) => {
           const ratio = pointerRatio(event.clientX, event.currentTarget);
           if (ratio === undefined) return;
           if (dragStartXRef.current !== null) {
@@ -293,7 +324,7 @@ export function InteractiveWaveform({
           }
           setHoverRatio(ratio);
         }}
-        onPointerUp={event => {
+        onPointerUp={(event) => {
           try {
             if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
               event.currentTarget.releasePointerCapture(event.pointerId);
@@ -315,7 +346,7 @@ export function InteractiveWaveform({
         onPointerLeave={() => {
           if (!draggingRef.current) setHoverRatio(null);
         }}
-        onClick={event => {
+        onClick={(event) => {
           if (suppressClickRef.current) {
             suppressClickRef.current = false;
             return;
@@ -349,7 +380,13 @@ export function InteractiveWaveform({
             {showPlayhead && (
               <>
                 <clipPath id={playedClipId}>
-                  <rect ref={playedClipRectRef} x={0} y={0} width={playheadX} height={WAVE_HEIGHT} />
+                  <rect
+                    ref={playedClipRectRef}
+                    x={0}
+                    y={0}
+                    width={playheadX}
+                    height={WAVE_HEIGHT}
+                  />
                 </clipPath>
                 <linearGradient
                   id={playedGradId}
@@ -365,7 +402,13 @@ export function InteractiveWaveform({
                   <stop offset="100%" className="om-sound-wave-stop-tip" />
                 </linearGradient>
                 <clipPath id={aheadClipId}>
-                  <rect ref={aheadClipRectRef} x={playheadX} y={0} width={aheadWidth} height={WAVE_HEIGHT} />
+                  <rect
+                    ref={aheadClipRectRef}
+                    x={playheadX}
+                    y={0}
+                    width={aheadWidth}
+                    height={WAVE_HEIGHT}
+                  />
                 </clipPath>
                 <linearGradient
                   id={aheadGradId}
@@ -386,7 +429,11 @@ export function InteractiveWaveform({
           <use href={`#${barsId}`} className="om-sound-wave-base" />
 
           {hoverX !== null && (
-            <use href={`#${barsId}`} className="om-sound-wave-hover" clipPath={`url(#${hoverClipId})`} />
+            <use
+              href={`#${barsId}`}
+              className="om-sound-wave-hover"
+              clipPath={`url(#${hoverClipId})`}
+            />
           )}
 
           {showPlayhead && (

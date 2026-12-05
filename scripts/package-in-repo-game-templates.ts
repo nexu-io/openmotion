@@ -1,10 +1,10 @@
-import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { access, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { promisify } from 'node:util';
-import { isMain } from '../shared/entry.ts';
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { access, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { isMain } from "../shared/entry.ts";
 import {
   auditStaticGameFiles,
   buildGameBundleObjectKey,
@@ -21,9 +21,9 @@ import {
   WITHDRAWN_GAME_TEMPLATE_IDS,
   type GameBundleLock,
   type GameDownloadManifest,
-} from '../shared/game-static-play.ts';
-import { readProjectZip } from '../shared/project-zip.ts';
-import { boundedMediaBody } from '../shared/repository-media.ts';
+} from "../shared/game-static-play.ts";
+import { readProjectZip } from "../shared/project-zip.ts";
+import { boundedMediaBody } from "../shared/repository-media.ts";
 
 const runExecFile = promisify(execFile);
 
@@ -36,7 +36,7 @@ export type PackagedInRepoTemplate = {
   hydratedLfsFiles: number;
   bundleKey: string;
   bundleUrl: string;
-  action: 'dry-run' | 'staged' | 'uploaded' | 'already-on-cdn';
+  action: "dry-run" | "staged" | "uploaded" | "already-on-cdn";
 };
 
 export type PackageInRepoOptions = {
@@ -72,30 +72,41 @@ export type PackageInRepoResult = {
 };
 
 async function pathExists(target: string): Promise<boolean> {
-  return access(target).then(() => true, error => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
-    throw error;
-  });
+  return access(target).then(
+    () => true,
+    (error) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    },
+  );
 }
 
-export async function readGameDownloadsManifest(indexPath: string): Promise<Record<string, GameBundleLock>> {
+export async function readGameDownloadsManifest(
+  indexPath: string,
+): Promise<Record<string, GameBundleLock>> {
   let text: string;
   try {
-    text = await readFile(indexPath, 'utf8');
+    text = await readFile(indexPath, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return Object.create(null);
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return Object.create(null);
     throw error;
   }
   const parsed = JSON.parse(text) as GameDownloadManifest;
   assert(
-    parsed.schemaVersion === 1 && parsed.games && typeof parsed.games === 'object' && !Array.isArray(parsed.games),
+    parsed.schemaVersion === 1 &&
+      parsed.games &&
+      typeof parsed.games === "object" &&
+      !Array.isArray(parsed.games),
     `Invalid game-downloads manifest: ${indexPath}`,
   );
   const games: Record<string, GameBundleLock> = Object.create(null);
   for (const [id, lock] of Object.entries(parsed.games)) {
     assert(isValidGameTemplateId(id), `Invalid template id in downloads index: ${id}`);
     assert(
-      lock && typeof lock === 'object' && typeof lock.sha256 === 'string' && /^[a-f0-9]{64}$/.test(lock.sha256),
+      lock &&
+        typeof lock === "object" &&
+        typeof lock.sha256 === "string" &&
+        /^[a-f0-9]{64}$/.test(lock.sha256),
       `Invalid sha256 for hosted template: ${id}`,
     );
     assert(
@@ -111,7 +122,11 @@ export async function collectInRepoTemplateFiles(
   templateDir: string,
   id: string,
   fallbackTemplateDir?: string,
-): Promise<{ entries: { name: string; data: Buffer }[]; unpackedBytes: number; hydratedLfsFiles: number }> {
+): Promise<{
+  entries: { name: string; data: Buffer }[];
+  unpackedBytes: number;
+  hydratedLfsFiles: number;
+}> {
   const entries: { name: string; data: Buffer }[] = [];
   let unpackedBytes = 0;
   let hydratedLfsFiles = 0;
@@ -158,17 +173,22 @@ export async function collectInRepoTemplateFiles(
     }
   }
 
-  await walk('');
+  await walk("");
   return { entries, unpackedBytes, hydratedLfsFiles };
 }
 
-function assertValidR2Config(endpointRaw: string | undefined, bucketRaw: string | undefined): { endpoint: string; bucket: string } {
-  const endpoint = new URL(endpointRaw ?? '');
+function assertValidR2Config(
+  endpointRaw: string | undefined,
+  bucketRaw: string | undefined,
+): { endpoint: string; bucket: string } {
+  const endpoint = new URL(endpointRaw ?? "");
   assert(
-    endpoint.protocol === 'https:' && endpoint.hostname.endsWith('.r2.cloudflarestorage.com') && endpoint.href === `${endpoint.origin}/`,
-    'MOTION_R2_ENDPOINT must be a valid https://*.r2.cloudflarestorage.com origin',
+    endpoint.protocol === "https:" &&
+      endpoint.hostname.endsWith(".r2.cloudflarestorage.com") &&
+      endpoint.href === `${endpoint.origin}/`,
+    "MOTION_R2_ENDPOINT must be a valid https://*.r2.cloudflarestorage.com origin",
   );
-  const bucket = bucketRaw ?? '';
+  const bucket = bucketRaw ?? "";
   assert(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket), `Invalid R2 bucket name: ${bucket}`);
   return { endpoint: endpoint.origin, bucket };
 }
@@ -179,29 +199,40 @@ async function defaultUploadToR2(params: {
   endpoint: string;
   bucket: string;
 }): Promise<void> {
-  const workDir = await mkdtemp(path.join(tmpdir(), 'opengame-r2-pack-'));
+  const workDir = await mkdtemp(path.join(tmpdir(), "opengame-r2-pack-"));
   try {
-    const file = path.join(workDir, 'template.zip');
+    const file = path.join(workDir, "template.zip");
     await writeFile(file, params.bytes);
-    await runExecFile('aws', [
-      '--endpoint-url', params.endpoint,
-      '--region', 'auto',
-      's3api', 'put-object',
-      '--bucket', params.bucket,
-      '--key', params.key,
-      '--body', file,
-      '--if-none-match', '*',
-      '--content-type', 'application/zip',
-      '--cache-control', 'public, max-age=31536000, immutable',
+    await runExecFile("aws", [
+      "--endpoint-url",
+      params.endpoint,
+      "--region",
+      "auto",
+      "s3api",
+      "put-object",
+      "--bucket",
+      params.bucket,
+      "--key",
+      params.key,
+      "--body",
+      file,
+      "--if-none-match",
+      "*",
+      "--content-type",
+      "application/zip",
+      "--cache-control",
+      "public, max-age=31536000, immutable",
     ]).catch((error: { stderr?: string }) => {
-      if (!/PreconditionFailed|\(412\)/.test(error.stderr ?? '')) throw error;
+      if (!/PreconditionFailed|\(412\)/.test(error.stderr ?? "")) throw error;
     });
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
 }
 
-export async function packageInRepoGameTemplates(options: PackageInRepoOptions): Promise<PackageInRepoResult> {
+export async function packageInRepoGameTemplates(
+  options: PackageInRepoOptions,
+): Promise<PackageInRepoResult> {
   const publish = Boolean(options.publish);
   const includeOfflineStarter = options.includeOfflineStarter ?? true;
   const includeWithdrawn = options.includeWithdrawnInUnifiedManifest ?? false;
@@ -210,7 +241,7 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
   const hosted = await readGameDownloadsManifest(options.downloadsIndexPath);
 
   const dirNames = (await readdir(options.templatesDir))
-    .filter(name => !name.startsWith('.'))
+    .filter((name) => !name.startsWith("."))
     .sort();
 
   const hostedIds = new Set(Object.keys(hosted));
@@ -228,14 +259,16 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
       continue;
     }
     listedDirs.push(id);
-    const hasLocalIndex = await pathExists(path.join(fullDir, 'index.html'));
+    const hasLocalIndex = await pathExists(path.join(fullDir, "index.html"));
     if (hasLocalIndex && !hostedIds.has(id)) {
       if (id === OFFLINE_STARTER_GAME_ID && !includeOfflineStarter) continue;
       inRepoIds.push(id);
     } else if (hostedIds.has(id)) {
       hostedListedIds.push(id);
     } else {
-      throw new Error(`Template ${id} has neither local index.html nor an entry in ${options.downloadsIndexPath}`);
+      throw new Error(
+        `Template ${id} has neither local index.html nor an entry in ${options.downloadsIndexPath}`,
+      );
     }
   }
 
@@ -247,7 +280,7 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
     );
   }
 
-  const objectsDir = options.outputDir ? path.join(options.outputDir, 'objects') : null;
+  const objectsDir = options.outputDir ? path.join(options.outputDir, "objects") : null;
   if (objectsDir) {
     await mkdir(objectsDir, { recursive: true });
   }
@@ -263,34 +296,54 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
 
   for (const id of inRepoIds) {
     const templateDir = path.join(options.templatesDir, id);
-    const fallbackDir = options.fallbackSourceDir ? path.join(options.fallbackSourceDir, id) : undefined;
-    const { entries, unpackedBytes, hydratedLfsFiles } = await collectInRepoTemplateFiles(templateDir, id, fallbackDir);
+    const fallbackDir = options.fallbackSourceDir
+      ? path.join(options.fallbackSourceDir, id)
+      : undefined;
+    const { entries, unpackedBytes, hydratedLfsFiles } = await collectInRepoTemplateFiles(
+      templateDir,
+      id,
+      fallbackDir,
+    );
 
-    const fileMap = new Map(entries.map(entry => [entry.name, entry.data]));
+    const fileMap = new Map(entries.map((entry) => [entry.name, entry.data]));
     const audit = auditStaticGameFiles(id, fileMap, { checkCover: true, requireViewport: true });
-    assert(audit.ok, `In-repo template ${id} failed static audit: ${audit.errors.join('; ')}`);
+    assert(audit.ok, `In-repo template ${id} failed static audit: ${audit.errors.join("; ")}`);
 
     const archive = deflateZip(entries, { deflate: true });
-    assert(archive.length <= MAX_GAME_BUNDLE_BYTES, `Packaged zip exceeds max bundle size for ${id}`);
+    assert(
+      archive.length <= MAX_GAME_BUNDLE_BYTES,
+      `Packaged zip exceeds max bundle size for ${id}`,
+    );
 
     // Round-trip integrity verification using shared/project-zip.ts
     const roundTripped = readProjectZip(archive);
-    assert.equal(roundTripped.size, entries.length, `ZIP entry count mismatch on round-trip for ${id}`);
-    assert(roundTripped.has('index.html') && roundTripped.has('game.json'), `ZIP missing entrypoint/card for ${id}`);
+    assert.equal(
+      roundTripped.size,
+      entries.length,
+      `ZIP entry count mismatch on round-trip for ${id}`,
+    );
+    assert(
+      roundTripped.has("index.html") && roundTripped.has("game.json"),
+      `ZIP missing entrypoint/card for ${id}`,
+    );
 
     const sha256 = sha256Hex(archive);
     const bytes = archive.length;
     const bundleKey = buildGameBundleObjectKey(sha256);
     const bundleUrl = buildGameBundleUrl(sha256, bundleOrigin);
 
-    let action: PackagedInRepoTemplate['action'] = 'dry-run';
+    let action: PackagedInRepoTemplate["action"] = "dry-run";
     if (objectsDir) {
       await writeFile(path.join(objectsDir, `${sha256}.zip`), archive);
-      action = 'staged';
+      action = "staged";
     }
 
     if (publish && r2Config) {
-      const head = await fetcher(bundleUrl, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(30_000) });
+      const head = await fetcher(bundleUrl, {
+        method: "HEAD",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+      });
       if (head.status === 404) {
         await uploadObject({
           key: bundleKey,
@@ -298,17 +351,32 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
           endpoint: r2Config.endpoint,
           bucket: r2Config.bucket,
         });
-        const verifyRes = await fetcher(bundleUrl, { redirect: 'error', signal: AbortSignal.timeout(120_000) });
+        const verifyRes = await fetcher(bundleUrl, {
+          redirect: "error",
+          signal: AbortSignal.timeout(120_000),
+        });
         const stored = await boundedMediaBody(verifyRes, bytes);
-        assert.equal(sha256Hex(stored), sha256, `Published bundle verification failed for ${id}: ${bundleUrl}`);
-        action = 'uploaded';
+        assert.equal(
+          sha256Hex(stored),
+          sha256,
+          `Published bundle verification failed for ${id}: ${bundleUrl}`,
+        );
+        action = "uploaded";
       } else {
-        assert.equal(head.status, 200, `Unexpected CDN HEAD status (${head.status}) for ${id}: ${bundleUrl}`);
-        const contentLength = head.headers.get('content-length');
+        assert.equal(
+          head.status,
+          200,
+          `Unexpected CDN HEAD status (${head.status}) for ${id}: ${bundleUrl}`,
+        );
+        const contentLength = head.headers.get("content-length");
         if (contentLength !== null) {
-          assert.equal(Number(contentLength), bytes, `Existing CDN bundle byte length mismatch for ${id}: ${bundleUrl}`);
+          assert.equal(
+            Number(contentLength),
+            bytes,
+            `Existing CDN bundle byte length mismatch for ${id}: ${bundleUrl}`,
+          );
         }
-        action = 'already-on-cdn';
+        action = "already-on-cdn";
       }
     }
 
@@ -343,7 +411,8 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
     withdrawnCount: withdrawnDirs.length,
     inRepoCount: packaged.length,
     hostedListedCount: hostedListedIds.length,
-    unifiedListedCount: Object.keys(sortedGames).filter(id => isListedStaticGameTemplate(id)).length,
+    unifiedListedCount: Object.keys(sortedGames).filter((id) => isListedStaticGameTemplate(id))
+      .length,
     packaged,
     unifiedManifest,
   };
@@ -351,14 +420,14 @@ export async function packageInRepoGameTemplates(options: PackageInRepoOptions):
   if (options.outputDir) {
     await mkdir(options.outputDir, { recursive: true });
     await writeFile(
-      path.join(options.outputDir, 'game-downloads.unified.json'),
+      path.join(options.outputDir, "game-downloads.unified.json"),
       `${JSON.stringify(unifiedManifest, null, 2)}\n`,
-      'utf8',
+      "utf8",
     );
     await writeFile(
-      path.join(options.outputDir, 'in-repo-package-report.json'),
+      path.join(options.outputDir, "in-repo-package-report.json"),
       `${JSON.stringify({ ...result, unifiedManifest: undefined }, null, 2)}\n`,
-      'utf8',
+      "utf8",
     );
   }
 
@@ -376,8 +445,8 @@ function parseCliArgs(argv: string[]): {
   includeWithdrawnInUnifiedManifest: boolean;
   json: boolean;
 } {
-  let templatesDir = path.resolve('templates/games');
-  let downloadsIndexPath = path.resolve('templates/game-downloads.json');
+  let templatesDir = path.resolve("templates/games");
+  let downloadsIndexPath = path.resolve("templates/game-downloads.json");
   let fallbackSourceDir: string | undefined;
   let outputDir: string | undefined;
   let bundleOrigin: string | undefined;
@@ -388,16 +457,16 @@ function parseCliArgs(argv: string[]): {
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === '--templates-dir') templatesDir = path.resolve(argv[++i]);
-    else if (arg === '--downloads-index') downloadsIndexPath = path.resolve(argv[++i]);
-    else if (arg === '--fallback-source-dir') fallbackSourceDir = path.resolve(argv[++i]);
-    else if (arg === '--output') outputDir = path.resolve(argv[++i]);
-    else if (arg === '--bundle-origin') bundleOrigin = argv[++i];
-    else if (arg === '--publish') publish = true;
-    else if (arg === '--dry-run') publish = false;
-    else if (arg === '--preserve-offline-exclusion') includeOfflineStarter = false;
-    else if (arg === '--keep-withdrawn') includeWithdrawnInUnifiedManifest = true;
-    else if (arg === '--json') json = true;
+    if (arg === "--templates-dir") templatesDir = path.resolve(argv[++i]);
+    else if (arg === "--downloads-index") downloadsIndexPath = path.resolve(argv[++i]);
+    else if (arg === "--fallback-source-dir") fallbackSourceDir = path.resolve(argv[++i]);
+    else if (arg === "--output") outputDir = path.resolve(argv[++i]);
+    else if (arg === "--bundle-origin") bundleOrigin = argv[++i];
+    else if (arg === "--publish") publish = true;
+    else if (arg === "--dry-run") publish = false;
+    else if (arg === "--preserve-offline-exclusion") includeOfflineStarter = false;
+    else if (arg === "--keep-withdrawn") includeWithdrawnInUnifiedManifest = true;
+    else if (arg === "--json") json = true;
     else throw new Error(`Unknown option: ${arg}`);
   }
 
@@ -420,11 +489,13 @@ if (isMain(import.meta.url)) {
   if (cli.json) {
     console.log(JSON.stringify({ ...result, unifiedManifest: undefined }, null, 2));
   } else {
-    const mode = result.dryRun ? 'DRY-RUN' : 'PUBLISH';
+    const mode = result.dryRun ? "DRY-RUN" : "PUBLISH";
     console.log(
       `[${mode}] Packaged ${result.inRepoCount} in-repo templates + ${result.hostedListedCount} R2-hosted = ${result.unifiedListedCount}/${result.listedCount} listed templates (${result.withdrawnCount} withdrawn excluded)`,
     );
-    const totalZipKB = Math.round(result.packaged.reduce((sum, item) => sum + item.bytes, 0) / 1024);
+    const totalZipKB = Math.round(
+      result.packaged.reduce((sum, item) => sum + item.bytes, 0) / 1024,
+    );
     console.log(`In-repo zip payload total: ${totalZipKB} KB`);
     if (cli.outputDir) {
       console.log(`Staged output: ${cli.outputDir}`);

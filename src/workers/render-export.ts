@@ -1,12 +1,12 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream, readFileSync } from 'node:fs';
-import { access, mkdir, open, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
-import { Transform } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
-import { and, eq } from 'drizzle-orm';
-import sharp from 'sharp';
+import { createHash, randomUUID } from "node:crypto";
+import { createReadStream, createWriteStream, readFileSync } from "node:fs";
+import { access, mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { and, eq } from "drizzle-orm";
+import sharp from "sharp";
 import {
   CANVAS_DIMENSIONS,
   checkOutputResolutionCompatibility,
@@ -15,9 +15,9 @@ import {
   normalizeResolutionFlag,
   parseFps,
   suggestMatchingPreset,
-} from '@hyperframes/core';
-import { extractStandaloneEntryFromIndex } from '@hyperframes/core/compiler';
-import { validateExportExpectation } from '../../shared/export-spec.ts';
+} from "@hyperframes/core";
+import { extractStandaloneEntryFromIndex } from "@hyperframes/core/compiler";
+import { validateExportExpectation } from "../../shared/export-spec.ts";
 import {
   pluginRoot,
   resolveTemplateDefaultFps,
@@ -25,43 +25,40 @@ import {
   snapshotExportExpectationIsolated,
   type CommandResult,
   type IsolatedExecuteOptions,
-} from '../../hyperframes.ts';
+} from "../../hyperframes.ts";
 import {
   verificationBinaries,
   verifyExport,
   type ExportExpectation,
   type VerificationReport,
-} from '../../scripts/verify-export.ts';
-import { projectPath } from '../../shared/project-validation.ts';
-import type { CloudTrackingHandle } from '../cloud-tracking.ts';
-import { classifyRenderFailure } from '../../shared/render-failure.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { JobProgressEvent, ProjectEvent, RenderWorkerHealth } from '../contracts/events.ts';
-import type { RenderExportJobName, RenderExportPayloadMap } from '../contracts/jobs.ts';
-import type { StoragePort } from '../contracts/storage.ts';
-import type { Database } from '../db/client.ts';
-import { asUpdate } from '../db/helpers.ts';
-import { jobs } from '../db/schema/jobs.ts';
-import { projectFiles, projectVersionFiles } from '../db/schema/project-files.ts';
-import { workRounds } from '../db/schema/projects.ts';
-import type { Logger } from '../infra/logger.ts';
-import { cancelChannel, jobChannel, projectChannel, type RedisEventBus } from '../infra/redis.ts';
-import {
-  compThumbnailKey,
-  exportKey,
-} from '../infra/storage.ts';
-import { resolveBlobStorageKey } from '../services/project-files-service.ts';
-import type { BlobScope } from '../contracts/storage.ts';
-import { mimeTypeForExportFormat } from '../services/export-service.ts';
+} from "../../scripts/verify-export.ts";
+import { projectPath } from "../../shared/project-validation.ts";
+import type { CloudTrackingHandle } from "../cloud-tracking.ts";
+import { classifyRenderFailure } from "../../shared/render-failure.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { JobProgressEvent, ProjectEvent, RenderWorkerHealth } from "../contracts/events.ts";
+import type { RenderExportJobName, RenderExportPayloadMap } from "../contracts/jobs.ts";
+import type { StoragePort } from "../contracts/storage.ts";
+import type { Database } from "../db/client.ts";
+import { asUpdate } from "../db/helpers.ts";
+import { jobs } from "../db/schema/jobs.ts";
+import { projectFiles, projectVersionFiles } from "../db/schema/project-files.ts";
+import { workRounds } from "../db/schema/projects.ts";
+import type { Logger } from "../infra/logger.ts";
+import { cancelChannel, jobChannel, projectChannel, type RedisEventBus } from "../infra/redis.ts";
+import { compThumbnailKey, exportKey } from "../infra/storage.ts";
+import { resolveBlobStorageKey } from "../services/project-files-service.ts";
+import type { BlobScope } from "../contracts/storage.ts";
+import { mimeTypeForExportFormat } from "../services/export-service.ts";
 import {
   assertRenderSubprocessEnvClean,
   buildRenderSubprocessEnv,
   injectStudioRenderParityIntoHydratedDir,
-} from './render-env.ts';
+} from "./render-env.ts";
 import {
   processBakeCatalogFilmstripsJob,
   type BakeCatalogFilmstripsDeps,
-} from './catalog-filmstrip-bake.ts';
+} from "./catalog-filmstrip-bake.ts";
 
 const HYDRATION_CONCURRENCY = 8;
 const HYDRATION_LARGE_FILE_BYTES = 10 * 1024 * 1024;
@@ -75,11 +72,11 @@ const MAX_CAPTURE_WORKERS = 8;
 const AUTO_CAPTURE_WORKERS_CAP = 6;
 const CAPTURE_WORKER_BASE_OVERHEAD_MB = 1024;
 const CAPTURE_WORKER_PER_BROWSER_MB = 1280;
-const CGROUP_V2_CPU_MAX_PATH = '/sys/fs/cgroup/cpu.max';
-const CGROUP_V1_CPU_QUOTA_PATH = '/sys/fs/cgroup/cpu/cpu.cfs_quota_us';
-const CGROUP_V1_CPU_PERIOD_PATH = '/sys/fs/cgroup/cpu/cpu.cfs_period_us';
-const CGROUP_V2_MEMORY_MAX_PATH = '/sys/fs/cgroup/memory.max';
-const CGROUP_V1_MEMORY_LIMIT_PATH = '/sys/fs/cgroup/memory/memory.limit_in_bytes';
+const CGROUP_V2_CPU_MAX_PATH = "/sys/fs/cgroup/cpu.max";
+const CGROUP_V1_CPU_QUOTA_PATH = "/sys/fs/cgroup/cpu/cpu.cfs_quota_us";
+const CGROUP_V1_CPU_PERIOD_PATH = "/sys/fs/cgroup/cpu/cpu.cfs_period_us";
+const CGROUP_V2_MEMORY_MAX_PATH = "/sys/fs/cgroup/memory.max";
+const CGROUP_V1_MEMORY_LIMIT_PATH = "/sys/fs/cgroup/memory/memory.limit_in_bytes";
 const UNLIMITED_CGROUP_MEMORY_BYTES = 1_000_000_000_000_000; // ~1 PB sentinel used by cgroup v1
 
 export interface HydratedSnapshotFile {
@@ -99,42 +96,42 @@ export interface HydratedWorkspaceResult {
 }
 
 const ALWAYS_HYDRATE_EXTENSIONS: ReadonlySet<string> = new Set([
-  '.html',
-  '.htm',
-  '.css',
-  '.js',
-  '.mjs',
-  '.cjs',
-  '.ts',
-  '.json',
-  '.svg',
-  '.xml',
-  '.txt',
-  '.md',
-  '.vtt',
-  '.srt',
-  '.csv',
-  '.woff',
-  '.woff2',
-  '.ttf',
-  '.otf',
-  '.eot',
-  '.glsl',
-  '.vert',
-  '.frag',
+  ".html",
+  ".htm",
+  ".css",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".ts",
+  ".json",
+  ".svg",
+  ".xml",
+  ".txt",
+  ".md",
+  ".vtt",
+  ".srt",
+  ".csv",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".eot",
+  ".glsl",
+  ".vert",
+  ".frag",
 ]);
 
 const REFERENCE_SCAN_EXTENSIONS: ReadonlySet<string> = new Set([
-  '.html',
-  '.htm',
-  '.css',
-  '.js',
-  '.mjs',
-  '.cjs',
-  '.json',
-  '.svg',
-  '.vtt',
-  '.srt',
+  ".html",
+  ".htm",
+  ".css",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".json",
+  ".svg",
+  ".vtt",
+  ".srt",
 ]);
 
 const LAZY_MEDIA_MIN_BYTES = 256 * 1024;
@@ -144,7 +141,7 @@ const DYNAMIC_MEDIA_INTERPOLATION_REGEX =
 
 function isAlwaysHydratedSnapshotFile(file: HydratedSnapshotFile): boolean {
   const safePath = projectPath(file.path, true);
-  if (safePath.startsWith('.hyperframes/')) return true;
+  if (safePath.startsWith(".hyperframes/")) return true;
   if (file.sizeBytes <= LAZY_MEDIA_MIN_BYTES) return true;
   const ext = path.posix.extname(safePath).toLowerCase();
   return ALWAYS_HYDRATE_EXTENSIONS.has(ext);
@@ -171,7 +168,7 @@ export function selectReferencedMediaCandidates(
   textSources: readonly string[],
 ): HydratedSnapshotFile[] {
   if (candidates.length === 0) return [];
-  const rawCorpus = textSources.join('\n');
+  const rawCorpus = textSources.join("\n");
   if (!rawCorpus) return [];
   const decodedCorpus = decodePercentSequencesSafe(rawCorpus);
 
@@ -183,9 +180,9 @@ export function selectReferencedMediaCandidates(
     const safePath = projectPath(file.path, true);
     const base = path.posix.basename(safePath);
     const encodedPath = safePath
-      .split('/')
+      .split("/")
       .map((seg) => encodeURIComponent(seg))
-      .join('/');
+      .join("/");
     const encodedBase = encodeURIComponent(base);
     return (
       rawCorpus.includes(safePath) ||
@@ -201,19 +198,19 @@ export function selectReferencedMediaCandidates(
 export interface RenderExportDeps {
   readonly db: Database;
   readonly storage: StoragePort;
-  readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe' | 'publishRenderWorkerHealth'>;
+  readonly eventBus: Pick<RedisEventBus, "publish" | "subscribe" | "publishRenderWorkerHealth">;
   readonly logger: Logger;
   readonly workerId: string;
   readonly cloudTracking?: CloudTrackingHandle;
   readonly runtimeRoot?: string;
   readonly tmpBaseDir?: string;
   readonly concurrency?: number;
-  readonly captureWorkers?: 'auto' | number;
+  readonly captureWorkers?: "auto" | number;
   readonly sourceEnv?: NodeJS.ProcessEnv;
-  readonly bakeState?: BakeCatalogFilmstripsDeps['bakeState'];
-  readonly shouldYieldCatalogBake?: BakeCatalogFilmstripsDeps['shouldYield'];
+  readonly bakeState?: BakeCatalogFilmstripsDeps["bakeState"];
+  readonly shouldYieldCatalogBake?: BakeCatalogFilmstripsDeps["shouldYield"];
   readonly fetchImpl?: typeof fetch;
-  readonly renderCatalogCompositionsFn?: BakeCatalogFilmstripsDeps['renderCompositionsFn'];
+  readonly renderCatalogCompositionsFn?: BakeCatalogFilmstripsDeps["renderCompositionsFn"];
   readonly runRenderCommand?: (
     runtimeRoot: string,
     projectDir: string,
@@ -267,7 +264,7 @@ async function checkBinaryExecutable(binaryPath: string | undefined): Promise<bo
  * so Studio's `GET /api/environment/ffmpeg` accurately reflects live render worker capacity.
  */
 export function startRenderHealthHeartbeat(options: {
-  eventBus: Pick<RedisEventBus, 'publishRenderWorkerHealth'>;
+  eventBus: Pick<RedisEventBus, "publishRenderWorkerHealth">;
   logger: Logger;
   workerId: string;
   concurrency: number;
@@ -286,7 +283,9 @@ export function startRenderHealthHeartbeat(options: {
     const [ffmpeg, ffprobe, chromium] = await Promise.all([
       checkBinaryExecutable(sourceEnv.HYPERFRAMES_FFMPEG_PATH ?? bins.ffmpeg),
       checkBinaryExecutable(sourceEnv.HYPERFRAMES_FFPROBE_PATH ?? bins.ffprobe),
-      checkBinaryExecutable(sourceEnv.HYPERFRAMES_BROWSER_PATH ?? sourceEnv.PRODUCER_HEADLESS_SHELL_PATH),
+      checkBinaryExecutable(
+        sourceEnv.HYPERFRAMES_BROWSER_PATH ?? sourceEnv.PRODUCER_HEADLESS_SHELL_PATH,
+      ),
     ]);
     if (stopped) return;
     const health: RenderWorkerHealth = {
@@ -303,7 +302,7 @@ export function startRenderHealthHeartbeat(options: {
   };
 
   void pulse().catch((error) => {
-    options.logger.warn('Initial render worker health heartbeat failed', {
+    options.logger.warn("Initial render worker health heartbeat failed", {
       workerId: options.workerId,
       error,
     });
@@ -311,7 +310,7 @@ export function startRenderHealthHeartbeat(options: {
 
   const timer = setInterval(() => {
     void pulse().catch((error) => {
-      options.logger.warn('Periodic render worker health heartbeat failed', {
+      options.logger.warn("Periodic render worker health heartbeat failed", {
         workerId: options.workerId,
         error,
       });
@@ -335,16 +334,19 @@ export function startRenderHealthHeartbeat(options: {
 }
 
 /** Remove stale ephemeral `/tmp/om-render-*`, `/tmp/om-thumb-*`, and `/tmp/om-filmstrip-*` folders left by hard OOM kills. */
-export async function sweepStaleRenderTempDirs(tmpBaseDir = os.tmpdir(), logger?: Logger): Promise<number> {
+export async function sweepStaleRenderTempDirs(
+  tmpBaseDir = os.tmpdir(),
+  logger?: Logger,
+): Promise<number> {
   let removed = 0;
   try {
     const entries = await readdir(tmpBaseDir, { withFileTypes: true });
     for (const entry of entries) {
       if (!entry.isDirectory()) continue;
       if (
-        !entry.name.startsWith('om-render-') &&
-        !entry.name.startsWith('om-thumb-') &&
-        !entry.name.startsWith('om-filmstrip-')
+        !entry.name.startsWith("om-render-") &&
+        !entry.name.startsWith("om-thumb-") &&
+        !entry.name.startsWith("om-filmstrip-")
       ) {
         continue;
       }
@@ -352,7 +354,7 @@ export async function sweepStaleRenderTempDirs(tmpBaseDir = os.tmpdir(), logger?
       removed += 1;
     }
   } catch (error) {
-    logger?.warn('Failed to sweep stale render temp dirs', { tmpBaseDir, error });
+    logger?.warn("Failed to sweep stale render temp dirs", { tmpBaseDir, error });
   }
   return removed;
 }
@@ -403,9 +405,13 @@ export async function hydrateSnapshotFilesToDir(params: {
         const safeRelPath = projectPath(file.path, true);
         const destPath = path.resolve(resolvedRoot, safeRelPath);
         if (destPath !== resolvedRoot && !destPath.startsWith(`${resolvedRoot}${path.sep}`)) {
-          throw new CloudError('INVALID_PATH', `Snapshot path escapes hydration directory: ${file.path}`, {
-            status: 400,
-          });
+          throw new CloudError(
+            "INVALID_PATH",
+            `Snapshot path escapes hydration directory: ${file.path}`,
+            {
+              status: 400,
+            },
+          );
         }
 
         const s3Key = resolveBlobStorageKey(params.workspaceId, file.blobScope, file.sha256);
@@ -420,7 +426,7 @@ export async function hydrateSnapshotFilesToDir(params: {
           const { stream } = await params.storage.getObjectStream(s3Key);
           // Patch IDs are logical revisions. The storage reader validates their base digest
           // and each splice. Physical CAS objects also verify their content hash here.
-          const hash = file.blobScope === 'patch' ? null : createHash('sha256');
+          const hash = file.blobScope === "patch" ? null : createHash("sha256");
           let transferred = 0;
           const hasher = new Transform({
             transform(chunk: Buffer, _encoding, callback) {
@@ -431,16 +437,15 @@ export async function hydrateSnapshotFilesToDir(params: {
             },
           });
           await pipeline(stream, hasher, createWriteStream(destPath, { mode: 0o600 }));
-          const actualSha = hash?.digest('hex');
+          const actualSha = hash?.digest("hex");
           if (transferred !== file.sizeBytes || (actualSha && actualSha !== file.sha256)) {
-            const detail = transferred !== file.sizeBytes
-              ? `size mismatch: expected ${file.sizeBytes} bytes, got ${transferred}`
-              : `digest mismatch: expected ${file.sha256}, got ${actualSha}`;
-            throw new CloudError(
-              'STORAGE_ERROR',
-              `Hydrated CAS blob ${detail} (${safeRelPath})`,
-              { status: 500 },
-            );
+            const detail =
+              transferred !== file.sizeBytes
+                ? `size mismatch: expected ${file.sizeBytes} bytes, got ${transferred}`
+                : `digest mismatch: expected ${file.sha256}, got ${actualSha}`;
+            throw new CloudError("STORAGE_ERROR", `Hydrated CAS blob ${detail} (${safeRelPath})`, {
+              status: 500,
+            });
           }
         } catch (error) {
           await rm(destPath, { force: true }).catch(() => {});
@@ -479,7 +484,9 @@ export async function hydrateSnapshotFilesToDir(params: {
         const safeRelPath = projectPath(file.path, true);
         const ext = path.posix.extname(safeRelPath).toLowerCase();
         if (!REFERENCE_SCAN_EXTENSIONS.has(ext) || file.sizeBytes > MAX_SCAN_FILE_BYTES) continue;
-        const text = await readFile(path.resolve(resolvedRoot, safeRelPath), 'utf8').catch(() => '');
+        const text = await readFile(path.resolve(resolvedRoot, safeRelPath), "utf8").catch(
+          () => "",
+        );
         if (text) textSources.push(text);
       }
       const referencedMedia = selectReferencedMediaCandidates(lazyCandidates, textSources);
@@ -493,7 +500,10 @@ export async function hydrateSnapshotFilesToDir(params: {
   }
 
   // Inject studio manual edits & studio motion render parity scripts into the ephemeral HTML copy (#9 §6.3).
-  const parity = await injectStudioRenderParityIntoHydratedDir(resolvedRoot, params.compositionPath);
+  const parity = await injectStudioRenderParityIntoHydratedDir(
+    resolvedRoot,
+    params.compositionPath,
+  );
 
   return {
     projectDir: resolvedRoot,
@@ -505,7 +515,7 @@ export async function hydrateSnapshotFilesToDir(params: {
 }
 
 const ANSI_CSI_REGEX = /\x1b\[[0-9;]*[A-Za-z]/g;
-const HF_PROGRESS_PREFIX = '@hf-progress ';
+const HF_PROGRESS_PREFIX = "@hf-progress ";
 const PROGRESS_BAR_LINE_REGEX = /^[█░]+\s+(\d{1,3})%\s+(.+)$/;
 
 function clampRenderPercent(value: number): number {
@@ -513,13 +523,13 @@ function clampRenderPercent(value: number): number {
 }
 
 function parseProgressValue(record: Record<string, unknown>): number | undefined {
-  if (typeof record.pct === 'number' && Number.isFinite(record.pct)) {
+  if (typeof record.pct === "number" && Number.isFinite(record.pct)) {
     return clampRenderPercent(record.pct);
   }
-  if (typeof record.percent === 'number' && Number.isFinite(record.percent)) {
+  if (typeof record.percent === "number" && Number.isFinite(record.percent)) {
     return clampRenderPercent(record.percent);
   }
-  if (typeof record.progress === 'number' && Number.isFinite(record.progress)) {
+  if (typeof record.progress === "number" && Number.isFinite(record.progress)) {
     const raw = record.progress;
     return clampRenderPercent(raw > 0 && raw <= 1 ? raw * 100 : raw);
   }
@@ -527,24 +537,34 @@ function parseProgressValue(record: Record<string, unknown>): number | undefined
 }
 
 function formatStageProgressCode(record: Record<string, unknown>): string | undefined {
-  const code = typeof record.code === 'string' ? record.code.trim() : '';
-  const done = typeof record.done === 'number' && Number.isFinite(record.done) ? Math.max(0, Math.round(record.done)) : undefined;
-  const total = typeof record.total === 'number' && Number.isFinite(record.total) ? Math.round(record.total) : undefined;
+  const code = typeof record.code === "string" ? record.code.trim() : "";
+  const done =
+    typeof record.done === "number" && Number.isFinite(record.done)
+      ? Math.max(0, Math.round(record.done))
+      : undefined;
+  const total =
+    typeof record.total === "number" && Number.isFinite(record.total)
+      ? Math.round(record.total)
+      : undefined;
   const hasCounts = done !== undefined && total !== undefined && total > 0;
 
   switch (code) {
-    case 'start_browsers':
-      return hasCounts ? `Starting browsers (${Math.min(done, total)}/${total} ready)` : 'Starting browsers';
-    case 'extract_video':
-      return 'Extracting video frames';
-    case 'capture':
-      return hasCounts ? `Capturing frame ${Math.min(done, total)}/${total}` : 'Capturing frame';
-    case 'encode':
-      return hasCounts ? `Encoding frame ${Math.min(done, total)}/${total}` : 'Encoding video';
-    case 'assemble':
-      return 'Assembling final video';
+    case "start_browsers":
+      return hasCounts
+        ? `Starting browsers (${Math.min(done, total)}/${total} ready)`
+        : "Starting browsers";
+    case "extract_video":
+      return "Extracting video frames";
+    case "capture":
+      return hasCounts ? `Capturing frame ${Math.min(done, total)}/${total}` : "Capturing frame";
+    case "encode":
+      return hasCounts ? `Encoding frame ${Math.min(done, total)}/${total}` : "Encoding video";
+    case "assemble":
+      return "Assembling final video";
     default:
-      return typeof record.stage === 'string' && record.stage.trim() ? record.stage.trim() : undefined;
+      return typeof record.stage === "string" && record.stage.trim()
+        ? record.stage.trim()
+        : undefined;
   }
 }
 
@@ -554,13 +574,15 @@ function formatStageProgressCode(record: Record<string, unknown>): string | unde
  * - Legacy bare JSON progress objects (`{"progress":0.5,"stage":"capturing"}`)
  * - Human progress bar lines (`███░░...  42%  Compiling composition`), with ANSI codes stripped
  */
-export function parseRenderProgressLine(line: string): { progress?: number; stage?: string } | null {
-  const cleaned = line.replace(ANSI_CSI_REGEX, '').trim();
+export function parseRenderProgressLine(
+  line: string,
+): { progress?: number; stage?: string } | null {
+  const cleaned = line.replace(ANSI_CSI_REGEX, "").trim();
   if (!cleaned) return null;
 
   if (cleaned.startsWith(HF_PROGRESS_PREFIX)) {
     const jsonText = cleaned.slice(HF_PROGRESS_PREFIX.length).trim();
-    if (!jsonText.startsWith('{') || !jsonText.endsWith('}')) return null;
+    if (!jsonText.startsWith("{") || !jsonText.endsWith("}")) return null;
     try {
       const parsed = JSON.parse(jsonText) as Record<string, unknown>;
       const progress = parseProgressValue(parsed);
@@ -572,7 +594,7 @@ export function parseRenderProgressLine(line: string): { progress?: number; stag
     }
   }
 
-  if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
+  if (cleaned.startsWith("{") && cleaned.endsWith("}")) {
     try {
       const parsed = JSON.parse(cleaned) as Record<string, unknown>;
       const progress = parseProgressValue(parsed);
@@ -600,11 +622,11 @@ export function parseRenderProgressLine(line: string): { progress?: number; stag
 
 function renderStagePhaseKey(stage: string): string {
   const trimmed = stage.trim();
-  if (/^Capturing frame\b/i.test(trimmed)) return 'capture';
-  if (/^Encoding frame\b/i.test(trimmed)) return 'encode';
-  if (/^Starting browsers\b/i.test(trimmed)) return 'start_browsers';
-  if (/^Extracting video frames\b/i.test(trimmed)) return 'extract_video';
-  if (/^Assembling final video\b/i.test(trimmed)) return 'assemble';
+  if (/^Capturing frame\b/i.test(trimmed)) return "capture";
+  if (/^Encoding frame\b/i.test(trimmed)) return "encode";
+  if (/^Starting browsers\b/i.test(trimmed)) return "start_browsers";
+  if (/^Extracting video frames\b/i.test(trimmed)) return "extract_video";
+  if (/^Assembling final video\b/i.test(trimmed)) return "assemble";
   return trimmed.toLowerCase();
 }
 
@@ -614,12 +636,12 @@ export interface RenderCaptureTuning {
   disableBrowserGpu: boolean;
   cpuLimit: number;
   memoryLimitMb: number;
-  source: 'env' | 'auto';
+  source: "env" | "auto";
 }
 
 function readOptionalProcFile(filePath: string): string | null {
   try {
-    return readFileSync(filePath, 'utf8');
+    return readFileSync(filePath, "utf8");
   } catch {
     return null;
   }
@@ -632,7 +654,7 @@ export function parseCgroupCpuLimit(
 ): number | null {
   if (v2CpuMax) {
     const parts = v2CpuMax.trim().split(/\s+/);
-    if (parts.length >= 2 && parts[0] !== 'max') {
+    if (parts.length >= 2 && parts[0] !== "max") {
       const quota = Number.parseFloat(parts[0]);
       const period = Number.parseFloat(parts[1]);
       if (Number.isFinite(quota) && Number.isFinite(period) && quota > 0 && period > 0) {
@@ -650,13 +672,17 @@ export function parseCgroupCpuLimit(
   return null;
 }
 
-export function parseCgroupMemoryLimitMb(v2MemoryMax: string | null, v1MemoryLimit: string | null): number | null {
+export function parseCgroupMemoryLimitMb(
+  v2MemoryMax: string | null,
+  v1MemoryLimit: string | null,
+): number | null {
   const parseRawBytes = (raw: string | null): number | null => {
     if (!raw) return null;
     const trimmed = raw.trim();
-    if (!trimmed || trimmed === 'max') return null;
+    if (!trimmed || trimmed === "max") return null;
     const bytes = Number.parseInt(trimmed, 10);
-    if (!Number.isFinite(bytes) || bytes <= 0 || bytes >= UNLIMITED_CGROUP_MEMORY_BYTES) return null;
+    if (!Number.isFinite(bytes) || bytes <= 0 || bytes >= UNLIMITED_CGROUP_MEMORY_BYTES)
+      return null;
     return Math.floor(bytes / (1024 * 1024));
   };
   return parseRawBytes(v2MemoryMax) ?? parseRawBytes(v1MemoryLimit);
@@ -664,7 +690,7 @@ export function parseCgroupMemoryLimitMb(v2MemoryMax: string | null, v1MemoryLim
 
 function detectContainerCpuLimit(): number {
   const hostCpus = Math.max(1, os.cpus().length || 1);
-  if (process.platform !== 'linux') return hostCpus;
+  if (process.platform !== "linux") return hostCpus;
   const v2 = readOptionalProcFile(CGROUP_V2_CPU_MAX_PATH);
   const cgroupCpus =
     v2 !== null
@@ -679,7 +705,7 @@ function detectContainerCpuLimit(): number {
 
 function detectContainerMemoryLimitMb(): number {
   const hostMemMb = Math.max(512, Math.floor(os.totalmem() / (1024 * 1024)));
-  if (process.platform !== 'linux') return hostMemMb;
+  if (process.platform !== "linux") return hostMemMb;
   const v2 = readOptionalProcFile(CGROUP_V2_MEMORY_MAX_PATH);
   const cgroupMemMb = parseCgroupMemoryLimitMb(
     v2,
@@ -688,13 +714,18 @@ function detectContainerMemoryLimitMb(): number {
   return cgroupMemMb !== null ? Math.max(256, Math.min(hostMemMb, cgroupMemMb)) : hostMemMb;
 }
 
-function parseExplicitCaptureWorkers(value: 'auto' | number | string | undefined): number | null {
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_CAPTURE_WORKERS) {
+function parseExplicitCaptureWorkers(value: "auto" | number | string | undefined): number | null {
+  if (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_CAPTURE_WORKERS
+  ) {
     return value;
   }
-  if (typeof value === 'string') {
+  if (typeof value === "string") {
     const trimmed = value.trim().toLowerCase();
-    if (!trimmed || trimmed === 'auto') return null;
+    if (!trimmed || trimmed === "auto") return null;
     if (/^\d+$/.test(trimmed)) {
       const parsed = Number.parseInt(trimmed, 10);
       if (parsed >= 1 && parsed <= MAX_CAPTURE_WORKERS) return parsed;
@@ -709,30 +740,36 @@ function parseExplicitCaptureWorkers(value: 'auto' | number | string | undefined
  * explicitly passed, leaving multi-core pods mostly idle. Sizing from both cgroup CPU and memory
  * budgets keeps `<= 2 GiB` containers at 1 worker while unlocking 2–3 workers on 4–8 GiB pods.
  */
-export function resolveRenderCaptureTuning(options: {
-  captureWorkers?: 'auto' | number | string;
-  concurrency?: number;
-  sourceEnv?: NodeJS.ProcessEnv;
-  cpuLimit?: number;
-  memoryLimitMb?: number;
-} = {}): RenderCaptureTuning {
+export function resolveRenderCaptureTuning(
+  options: {
+    captureWorkers?: "auto" | number | string;
+    concurrency?: number;
+    sourceEnv?: NodeJS.ProcessEnv;
+    cpuLimit?: number;
+    memoryLimitMb?: number;
+  } = {},
+): RenderCaptureTuning {
   const sourceEnv = options.sourceEnv ?? process.env;
   const cpuLimit = Math.max(0.1, options.cpuLimit ?? detectContainerCpuLimit());
   const memoryLimitMb = Math.max(256, options.memoryLimitMb ?? detectContainerMemoryLimitMb());
   const jobConcurrency = Math.max(1, Math.floor(options.concurrency ?? 1));
 
-  const explicit = parseExplicitCaptureWorkers(options.captureWorkers ?? sourceEnv.RENDER_CAPTURE_WORKERS);
+  const explicit = parseExplicitCaptureWorkers(
+    options.captureWorkers ?? sourceEnv.RENDER_CAPTURE_WORKERS,
+  );
   let workers: number;
-  let source: 'env' | 'auto';
+  let source: "env" | "auto";
   if (explicit !== null) {
     workers = explicit;
-    source = 'env';
+    source = "env";
   } else {
     const effectiveCpu = cpuLimit / jobConcurrency;
     const effectiveMemMb = memoryLimitMb / jobConcurrency;
     const memWorkers = Math.max(
       1,
-      Math.floor((effectiveMemMb - CAPTURE_WORKER_BASE_OVERHEAD_MB) / CAPTURE_WORKER_PER_BROWSER_MB),
+      Math.floor(
+        (effectiveMemMb - CAPTURE_WORKER_BASE_OVERHEAD_MB) / CAPTURE_WORKER_PER_BROWSER_MB,
+      ),
     );
     const cpuWorkers = Math.max(
       1,
@@ -742,11 +779,12 @@ export function resolveRenderCaptureTuning(options: {
       ),
     );
     workers = Math.max(1, Math.min(MAX_CAPTURE_WORKERS, Math.min(cpuWorkers, memWorkers)));
-    source = 'auto';
+    source = "auto";
   }
 
   // Only operator-controlled container env may opt into hardware Chrome GPU probing.
-  const hardwareBrowserGpu = sourceEnv.PRODUCER_BROWSER_GPU_MODE?.trim().toLowerCase() === 'hardware';
+  const hardwareBrowserGpu =
+    sourceEnv.PRODUCER_BROWSER_GPU_MODE?.trim().toLowerCase() === "hardware";
 
   return {
     workers,
@@ -759,24 +797,35 @@ export function resolveRenderCaptureTuning(options: {
 }
 
 async function computeFileSha256(filePath: string): Promise<string> {
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   for await (const chunk of createReadStream(filePath)) {
     hash.update(chunk);
   }
-  return hash.digest('hex');
+  return hash.digest("hex");
 }
 
-const ALLOWED_RENDER_QUALITIES: ReadonlySet<string> = new Set(['draft', 'looks', 'delivery', 'standard', 'high']);
+const ALLOWED_RENDER_QUALITIES: ReadonlySet<string> = new Set([
+  "draft",
+  "looks",
+  "delivery",
+  "standard",
+  "high",
+]);
 const SAFE_FPS_STRING = /^\d{1,6}(?:\/\d{1,6})?$/;
 const SAFE_RESOLUTION_PRESET = /^[a-z0-9-]{2,32}$/i;
 const SAFE_BITRATE_STRING = /^\d+(?:\.\d+)?[kKmM]?$/;
 
 function extractValidFpsSetting(settings?: Record<string, unknown>): string | undefined {
-  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return undefined;
-  if (typeof settings.fps === 'number' && Number.isFinite(settings.fps) && settings.fps >= 1 && settings.fps <= 240) {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) return undefined;
+  if (
+    typeof settings.fps === "number" &&
+    Number.isFinite(settings.fps) &&
+    settings.fps >= 1 &&
+    settings.fps <= 240
+  ) {
     return String(settings.fps);
   }
-  if (typeof settings.fps === 'string' && SAFE_FPS_STRING.test(settings.fps.trim())) {
+  if (typeof settings.fps === "string" && SAFE_FPS_STRING.test(settings.fps.trim())) {
     return settings.fps.trim();
   }
   return undefined;
@@ -793,87 +842,94 @@ function extractValidFpsSetting(settings?: Record<string, unknown>): string | un
 export function buildRenderExportArgs(params: {
   compositionPath: string;
   outputFilePath: string;
-  format: 'mp4' | 'mov' | 'webm' | 'gif';
+  format: "mp4" | "mov" | "webm" | "gif";
   settings?: Record<string, unknown>;
   workers?: number;
   disableLowMemoryMode?: boolean;
   disableBrowserGpu?: boolean;
 }): string[] {
   const args: string[] = [
-    'render',
-    '.',
-    ...(params.compositionPath !== 'index.html' ? ['--composition', params.compositionPath] : []),
-    '--output',
+    "render",
+    ".",
+    ...(params.compositionPath !== "index.html" ? ["--composition", params.compositionPath] : []),
+    "--output",
     params.outputFilePath,
-    '--format',
+    "--format",
     params.format,
   ];
 
   const settings = params.settings;
-  if (settings && typeof settings === 'object' && !Array.isArray(settings)) {
+  if (settings && typeof settings === "object" && !Array.isArray(settings)) {
     const explicitFps = extractValidFpsSetting(settings);
     if (explicitFps) {
-      args.push('--fps', explicitFps);
-    }
-
-    if (typeof settings.quality === 'string' && ALLOWED_RENDER_QUALITIES.has(settings.quality.trim())) {
-      args.push('--quality', settings.quality.trim());
+      args.push("--fps", explicitFps);
     }
 
     if (
-      typeof settings.resolution === 'string' &&
-      settings.resolution.trim().toLowerCase() !== 'auto' &&
+      typeof settings.quality === "string" &&
+      ALLOWED_RENDER_QUALITIES.has(settings.quality.trim())
+    ) {
+      args.push("--quality", settings.quality.trim());
+    }
+
+    if (
+      typeof settings.resolution === "string" &&
+      settings.resolution.trim().toLowerCase() !== "auto" &&
       SAFE_RESOLUTION_PRESET.test(settings.resolution.trim())
     ) {
-      args.push('--resolution', settings.resolution.trim());
+      args.push("--resolution", settings.resolution.trim());
     }
 
     const hasCrf =
-      params.format !== 'mov' &&
-      typeof settings.crf === 'number' &&
+      params.format !== "mov" &&
+      typeof settings.crf === "number" &&
       Number.isInteger(settings.crf) &&
       settings.crf >= 0 &&
       settings.crf <= 51;
     const hasBitrate =
-      params.format !== 'mov' &&
-      typeof settings.videoBitrate === 'string' &&
+      params.format !== "mov" &&
+      typeof settings.videoBitrate === "string" &&
       SAFE_BITRATE_STRING.test(settings.videoBitrate.trim());
 
     // --crf and --video-bitrate are mutually exclusive in hyperframes@0.9.7.
     if (hasCrf && !hasBitrate) {
-      args.push('--crf', String(settings.crf));
+      args.push("--crf", String(settings.crf));
     } else if (hasBitrate && !hasCrf) {
-      args.push('--video-bitrate', (settings.videoBitrate as string).trim());
+      args.push("--video-bitrate", (settings.videoBitrate as string).trim());
     }
 
     if (
-      params.format === 'gif' &&
-      typeof settings.gifLoop === 'number' &&
+      params.format === "gif" &&
+      typeof settings.gifLoop === "number" &&
       Number.isInteger(settings.gifLoop) &&
       settings.gifLoop >= 0 &&
       settings.gifLoop <= 65_535
     ) {
-      args.push('--gif-loop', String(settings.gifLoop));
+      args.push("--gif-loop", String(settings.gifLoop));
     }
 
-    if (settings.variables && typeof settings.variables === 'object' && !Array.isArray(settings.variables)) {
-      args.push('--variables', JSON.stringify(settings.variables));
+    if (
+      settings.variables &&
+      typeof settings.variables === "object" &&
+      !Array.isArray(settings.variables)
+    ) {
+      args.push("--variables", JSON.stringify(settings.variables));
     }
   }
 
   if (
-    typeof params.workers === 'number' &&
+    typeof params.workers === "number" &&
     Number.isInteger(params.workers) &&
     params.workers >= 1 &&
     params.workers <= MAX_CAPTURE_WORKERS
   ) {
-    args.push('--workers', String(params.workers));
+    args.push("--workers", String(params.workers));
   }
   if (params.disableLowMemoryMode === true) {
-    args.push('--no-low-memory-mode');
+    args.push("--no-low-memory-mode");
   }
   if (params.disableBrowserGpu === true) {
-    args.push('--no-browser-gpu');
+    args.push("--no-browser-gpu");
   }
 
   return args;
@@ -887,7 +943,7 @@ export function applyRenderSettingsToExpectation(
   base: ExportExpectation,
   settings?: Record<string, unknown>,
 ): ExportExpectation {
-  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
     return base;
   }
 
@@ -902,8 +958,8 @@ export function applyRenderSettingsToExpectation(
   }
 
   const rawResolution =
-    typeof settings.resolution === 'string' &&
-    settings.resolution.trim().toLowerCase() !== 'auto' &&
+    typeof settings.resolution === "string" &&
+    settings.resolution.trim().toLowerCase() !== "auto" &&
     SAFE_RESOLUTION_PRESET.test(settings.resolution.trim())
       ? settings.resolution.trim()
       : undefined;
@@ -947,18 +1003,22 @@ export function buildThumbnailSnapshotArgs(params: {
 }): string[] {
   const safeTime = Number.isFinite(params.timeSec) && params.timeSec >= 0 ? params.timeSec : 0;
   const sample = params.compositionId
-    ? ['--composition', params.compositionId, '--frames', '1']
-    : ['--at', String(safeTime)];
-  return ['snapshot', '.', '--output', params.framesDir, ...sample, '--no-end', '--json'];
+    ? ["--composition", params.compositionId, "--frames", "1"]
+    : ["--at", String(safeTime)];
+  return ["snapshot", ".", "--output", params.framesDir, ...sample, "--no-end", "--json"];
 }
 
 /** Render a subscene on its own clock inside the disposable snapshot directory. */
-async function prepareThumbnailEntry(projectDir: string, compositionPath: string): Promise<string | null> {
+async function prepareThumbnailEntry(
+  projectDir: string,
+  compositionPath: string,
+): Promise<string | null> {
   const normalized = projectPath(compositionPath);
-  if (normalized === 'index.html') return null;
-  const indexPath = path.join(projectDir, 'index.html');
+  if (normalized === "index.html") return null;
+  const indexPath = path.join(projectDir, "index.html");
   const [index, scene] = await Promise.all([
-    readFile(indexPath, 'utf8'), readFile(path.join(projectDir, normalized), 'utf8'),
+    readFile(indexPath, "utf8"),
+    readFile(path.join(projectDir, normalized), "utf8"),
   ]);
   const shell = extractStandaloneEntryFromIndex(index, normalized, scene);
   if (shell) {
@@ -974,17 +1034,23 @@ async function prepareThumbnailEntry(projectDir: string, compositionPath: string
 async function verifyContainerHeader(filePath: string, format: string): Promise<void> {
   const info = await stat(filePath);
   if (!info.isFile() || info.size <= 16) {
-    throw new CloudError('STORAGE_ERROR', 'Render output file is missing or empty', { status: 500 });
+    throw new CloudError("STORAGE_ERROR", "Render output file is missing or empty", {
+      status: 500,
+    });
   }
-  if (format === 'mp4' || format === 'mov') {
-    const fh = await open(filePath, 'r');
+  if (format === "mp4" || format === "mov") {
+    const fh = await open(filePath, "r");
     try {
       const header = Buffer.alloc(12);
       await fh.read(header, 0, 12, 0);
-      if (header.subarray(4, 8).toString('ascii') !== 'ftyp') {
-        throw new CloudError('STORAGE_ERROR', 'Render subprocess did not produce a valid MP4/MOV container', {
-          status: 500,
-        });
+      if (header.subarray(4, 8).toString("ascii") !== "ftyp") {
+        throw new CloudError(
+          "STORAGE_ERROR",
+          "Render subprocess did not produce a valid MP4/MOV container",
+          {
+            status: 500,
+          },
+        );
       }
     } finally {
       await fh.close();
@@ -1005,22 +1071,22 @@ async function verifyContainerHeader(filePath: string, format: string): Promise<
  */
 export async function processExportRenderJob(
   deps: RenderExportDeps,
-  payload: RenderExportPayloadMap['export_render'],
+  payload: RenderExportPayloadMap["export_render"],
 ): Promise<Record<string, unknown>> {
   const { jobId, workspaceId, projectId, versionId, format } = payload;
-  const compositionPath = payload.compositionPath ?? 'index.html';
+  const compositionPath = payload.compositionPath ?? "index.html";
   const runtimeRoot = deps.runtimeRoot ?? pluginRoot;
   const renderRootDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-render-${jobId}`);
-  const projectDir = path.join(renderRootDir, 'project');
-  const ephemeralHomeDir = path.join(renderRootDir, 'home');
-  const ephemeralTmpDir = path.join(renderRootDir, 'tmp');
-  const outputDir = path.join(renderRootDir, 'out');
+  const projectDir = path.join(renderRootDir, "project");
+  const ephemeralHomeDir = path.join(renderRootDir, "home");
+  const ephemeralTmpDir = path.join(renderRootDir, "tmp");
+  const outputDir = path.join(renderRootDir, "out");
   const safeOutputName =
     path
       .basename(payload.outputName)
-      .replace(/[^a-zA-Z0-9._-]/g, '_')
-      .replace(/\.{2,}/g, '.')
-      .replace(/^\.+|\.+$/g, '') || `export.${format}`;
+      .replace(/[^a-zA-Z0-9._-]/g, "_")
+      .replace(/\.{2,}/g, ".")
+      .replace(/^\.+|\.+$/g, "") || `export.${format}`;
   const outputFilePath = path.join(outputDir, safeOutputName);
 
   const claimToken = randomUUID();
@@ -1028,22 +1094,22 @@ export async function processExportRenderJob(
   const startedMs = Date.now();
   let unsubscribeCancel: (() => Promise<void>) | null = null;
   let claimed = false;
-  let verificationFailure: VerificationReport['checks'][number] | undefined;
+  let verificationFailure: VerificationReport["checks"][number] | undefined;
   let renderReason: ReturnType<typeof classifyRenderFailure> | undefined;
-  let failureStage = 'hydrating';
-  let failureCode = 'EXPORT_HYDRATION_FAILED';
+  let failureStage = "hydrating";
+  let failureCode = "EXPORT_HYDRATION_FAILED";
   let uploadedOutputKey: string | null = null;
   let telemetryOptOut = payload.telemetryOptOut === true;
   let actorUserId: string | undefined = telemetryOptOut ? undefined : payload.userId;
   let effectiveWorkId: string | undefined = telemetryOptOut ? undefined : payload.workId;
-  let exportRoute: 'mcp' | 'studio' = payload.exportRoute ?? 'studio';
+  let exportRoute: "mcp" | "studio" = payload.exportRoute ?? "studio";
   let telemetryEmitted = false;
 
   const emitExportTerminalTelemetry = async (params: {
-    jobState: 'completed' | 'failed' | 'cancelled';
+    jobState: "completed" | "failed" | "cancelled";
     terminalAt: Date;
     durationMs: number;
-    technicalCheck: 'passed' | 'failed' | 'unknown';
+    technicalCheck: "passed" | "failed" | "unknown";
     failureStage?: string;
     errorCode?: string;
   }): Promise<void> => {
@@ -1054,30 +1120,35 @@ export async function processExportRenderJob(
       jobState: params.jobState,
       durationMs: params.durationMs,
       technicalCheck: params.technicalCheck,
-      ...(params.jobState === 'failed'
-        ? { renderReason, failureStage: params.failureStage, errorCode: params.errorCode,
-            verificationCheck: verificationFailure?.name, verificationReason: verificationFailure?.reason }
+      ...(params.jobState === "failed"
+        ? {
+            renderReason,
+            failureStage: params.failureStage,
+            errorCode: params.errorCode,
+            verificationCheck: verificationFailure?.name,
+            verificationReason: verificationFailure?.reason,
+          }
         : {}),
       userId: actorUserId,
     });
     deps.cloudTracking.trackTaskTerminal({
       taskId: jobId,
-      taskType: 'export',
+      taskType: "export",
       projectId,
       outcome:
-        params.jobState === 'completed'
-          ? 'success'
-          : params.jobState === 'cancelled'
-            ? 'cancelled'
-            : 'failure',
-      applied: params.jobState === 'completed' ? 'true' : 'false',
+        params.jobState === "completed"
+          ? "success"
+          : params.jobState === "cancelled"
+            ? "cancelled"
+            : "failure",
+      applied: params.jobState === "completed" ? "true" : "false",
       terminalAt: params.terminalAt,
-      ...(params.jobState === 'failed' && params.errorCode ? { errorCode: params.errorCode } : {}),
+      ...(params.jobState === "failed" && params.errorCode ? { errorCode: params.errorCode } : {}),
       userId: actorUserId,
-      entrypoint: 'worker',
+      entrypoint: "worker",
     });
-    if (params.jobState === 'completed' && effectiveWorkId) {
-      let taskType: 'create' | 'modify' = 'create';
+    if (params.jobState === "completed" && effectiveWorkId) {
+      let taskType: "create" | "modify" = "create";
       try {
         const roundRows = await deps.db
           .select({ mode: workRounds.mode })
@@ -1090,8 +1161,8 @@ export async function processExportRenderJob(
             ),
           )
           .limit(1);
-        if (roundRows[0]?.mode === 'modify') {
-          taskType = 'modify';
+        if (roundRows[0]?.mode === "modify") {
+          taskType = "modify";
         }
       } catch {
         // Best-effort lookup; export completion must never fail on telemetry metadata.
@@ -1099,19 +1170,19 @@ export async function processExportRenderJob(
       deps.cloudTracking.trackWorkGenerationStage({
         workId: effectiveWorkId,
         projectId,
-        stage: 'exported',
+        stage: "exported",
         taskType,
         versionId,
         revision: payload.revision,
         exportRoute,
         userId: actorUserId,
-        entrypoint: 'worker',
+        entrypoint: "worker",
       });
     }
   };
 
   const publishProgress = async (
-    state: JobProgressEvent['state'],
+    state: JobProgressEvent["state"],
     stage: string,
     progress: number,
     extra: Partial<JobProgressEvent> = {},
@@ -1121,7 +1192,7 @@ export async function processExportRenderJob(
       jobId,
       workspaceId,
       projectId,
-      kind: 'export_render',
+      kind: "export_render",
       state,
       stage,
       progress,
@@ -1129,7 +1200,7 @@ export async function processExportRenderJob(
       ...extra,
     };
     const projEvent: ProjectEvent = {
-      type: 'render-updated',
+      type: "render-updated",
       workspaceId,
       projectId,
       jobId,
@@ -1153,14 +1224,14 @@ export async function processExportRenderJob(
           eq(jobs.id, jobId),
           eq(jobs.workspaceId, workspaceId),
           eq(jobs.claimToken, claimToken),
-          eq(jobs.state, 'running'),
+          eq(jobs.state, "running"),
         ),
       )
       .returning({ id: jobs.id });
     if (updated.length === 0) {
-      throw new Error('COMMAND_CANCELLED');
+      throw new Error("COMMAND_CANCELLED");
     }
-    await publishProgress('running', stage, progress);
+    await publishProgress("running", stage, progress);
   };
 
   try {
@@ -1170,8 +1241,8 @@ export async function processExportRenderJob(
       .update(jobs)
       .set(
         asUpdate(jobs, {
-          state: 'running',
-          stage: 'hydrating',
+          state: "running",
+          stage: "hydrating",
           progress: 5,
           workerId: deps.workerId,
           claimToken,
@@ -1179,11 +1250,11 @@ export async function processExportRenderJob(
           updatedAt: now,
         }),
       )
-      .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.state, 'queued')))
+      .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.state, "queued")))
       .returning();
 
     if (claimedRows.length === 0) {
-      deps.logger.info('Skipping export_render job (not queued)', { jobId, workspaceId });
+      deps.logger.info("Skipping export_render job (not queued)", { jobId, workspaceId });
       return { skipped: true, jobId };
     }
     claimed = true;
@@ -1194,23 +1265,23 @@ export async function processExportRenderJob(
       actorUserId = undefined;
       effectiveWorkId = undefined;
     } else if (!telemetryOptOut) {
-      if (!actorUserId && typeof claimedInput.userId === 'string') {
+      if (!actorUserId && typeof claimedInput.userId === "string") {
         actorUserId = claimedInput.userId;
       }
       if (!effectiveWorkId && claimedRow.workId) {
         effectiveWorkId = claimedRow.workId;
       }
     }
-    if (!payload.exportRoute && claimedInput.exportRoute === 'mcp') {
-      exportRoute = 'mcp';
+    if (!payload.exportRoute && claimedInput.exportRoute === "mcp") {
+      exportRoute = "mcp";
     }
 
     // 2. Listen for Redis cancellation signals immediately after claiming.
     unsubscribeCancel = await deps.eventBus.subscribe(cancelChannel(jobId), () => {
-      abortController.abort(new Error('COMMAND_CANCELLED'));
+      abortController.abort(new Error("COMMAND_CANCELLED"));
     });
 
-    await publishProgress('running', 'hydrating', 5);
+    await publishProgress("running", "hydrating", 5);
 
     // 3. Hydrate frozen project_version_files into ephemeral /tmp/om-render-<jobId>.
     await Promise.all([
@@ -1238,7 +1309,9 @@ export async function processExportRenderJob(
       );
 
     if (snapshotRows.length === 0) {
-      throw new CloudError('NOT_FOUND', `Frozen version snapshot ${versionId} has no files`, { status: 404 });
+      throw new CloudError("NOT_FOUND", `Frozen version snapshot ${versionId} has no files`, {
+        status: 404,
+      });
     }
 
     await hydrateSnapshotFilesToDir({
@@ -1259,9 +1332,9 @@ export async function processExportRenderJob(
     abortController.signal.throwIfAborted();
 
     // 4. Build strict stripped env (NO secrets!) and spawn hyperframes render.
-    failureStage = 'render';
-    failureCode = 'EXPORT_RENDER_FAILED';
-    await checkpointStage('rendering', 15);
+    failureStage = "render";
+    failureCode = "EXPORT_RENDER_FAILED";
+    await checkpointStage("rendering", 15);
 
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
@@ -1275,7 +1348,7 @@ export async function processExportRenderJob(
       concurrency: deps.concurrency,
       sourceEnv: deps.sourceEnv,
     });
-    deps.logger.info('Resolved export render capture tuning', {
+    deps.logger.info("Resolved export render capture tuning", {
       jobId,
       workers: captureTuning.workers,
       disableLowMemoryMode: captureTuning.disableLowMemoryMode,
@@ -1290,10 +1363,12 @@ export async function processExportRenderJob(
     // its index.html host shell declares another data-fps. Forward the authored default so CLI
     // rendering and post-render expectation verification always agree.
     let renderSettings = payload.settings;
-    if (compositionPath !== 'index.html' && !extractValidFpsSetting(payload.settings)) {
-      const templateDefaultFps = await resolveTemplateDefaultFps(runtimeRoot, projectDir, compositionPath).catch(
-        () => undefined,
-      );
+    if (compositionPath !== "index.html" && !extractValidFpsSetting(payload.settings)) {
+      const templateDefaultFps = await resolveTemplateDefaultFps(
+        runtimeRoot,
+        projectDir,
+        compositionPath,
+      ).catch(() => undefined);
       if (templateDefaultFps) {
         renderSettings = { ...(payload.settings ?? {}), fps: templateDefaultFps };
       }
@@ -1312,10 +1387,10 @@ export async function processExportRenderJob(
     let lastPublishAt = 0;
     let lastDbPersistAt = 0;
     let lastScaledProgress = 15;
-    let lastStage = 'rendering';
+    let lastStage = "rendering";
     let lastStagePhase = renderStagePhaseKey(lastStage);
     let lastPersistedProgress = 15;
-    let lastPersistedStage = 'rendering';
+    let lastPersistedStage = "rendering";
     let renderActive = true;
     let pendingDbPersist: Promise<void> | null = null;
     let redisPublishChain: Promise<void> = Promise.resolve();
@@ -1324,7 +1399,7 @@ export async function processExportRenderJob(
       redisPublishChain = redisPublishChain
         .then(() => {
           if (abortController.signal.aborted) return;
-          return publishProgress('running', stage, progress);
+          return publishProgress("running", stage, progress);
         })
         .catch(() => undefined);
     };
@@ -1344,7 +1419,7 @@ export async function processExportRenderJob(
                 eq(jobs.id, jobId),
                 eq(jobs.workspaceId, workspaceId),
                 eq(jobs.claimToken, claimToken),
-                eq(jobs.state, 'running'),
+                eq(jobs.state, "running"),
               ),
             ),
         )
@@ -1377,7 +1452,11 @@ export async function processExportRenderJob(
           const nextPhase = renderStagePhaseKey(nextStage);
           const phaseChanged = nextPhase !== lastStagePhase;
           const nowMs = Date.now();
-          if (!phaseChanged && lastPublishAt !== 0 && nowMs - lastPublishAt < PROGRESS_PUBLISH_MIN_INTERVAL_MS) {
+          if (
+            !phaseChanged &&
+            lastPublishAt !== 0 &&
+            nowMs - lastPublishAt < PROGRESS_PUBLISH_MIN_INTERVAL_MS
+          ) {
             return;
           }
           lastPublishAt = nowMs;
@@ -1387,7 +1466,9 @@ export async function processExportRenderJob(
           enqueueRedisProgressPublish(nextStage, scaledProgress);
 
           if (
-            (phaseChanged || lastDbPersistAt === 0 || nowMs - lastDbPersistAt >= PROGRESS_DB_PERSIST_MIN_INTERVAL_MS) &&
+            (phaseChanged ||
+              lastDbPersistAt === 0 ||
+              nowMs - lastDbPersistAt >= PROGRESS_DB_PERSIST_MIN_INTERVAL_MS) &&
             (scaledProgress > lastPersistedProgress || nextStage !== lastPersistedStage)
           ) {
             persistRenderProgress(nextStage, scaledProgress);
@@ -1399,10 +1480,12 @@ export async function processExportRenderJob(
       await Promise.allSettled([redisPublishChain, pendingDbPersist]);
     }
 
-    const renderLogContent = `${renderResult.stdout}\n${renderResult.stderr}`.trim() + '\n';
-    const logKey = exportKey(workspaceId, jobId, 'render.log');
-    const logBytes = Buffer.from(renderLogContent, 'utf8');
-    await deps.storage.putObject(logKey, logBytes, 'text/plain; charset=utf-8', logBytes.byteLength).catch(() => {});
+    const renderLogContent = `${renderResult.stdout}\n${renderResult.stderr}`.trim() + "\n";
+    const logKey = exportKey(workspaceId, jobId, "render.log");
+    const logBytes = Buffer.from(renderLogContent, "utf8");
+    await deps.storage
+      .putObject(logKey, logBytes, "text/plain; charset=utf-8", logBytes.byteLength)
+      .catch(() => {});
 
     if (renderResult.code !== 0) {
       renderReason = classifyRenderFailure(renderLogContent);
@@ -1412,15 +1495,15 @@ export async function processExportRenderJob(
     }
 
     // 5. Output sanity + technical verification via scripts/verify-export.ts.
-    failureStage = 'output';
-    failureCode = 'EXPORT_OUTPUT_INVALID';
+    failureStage = "output";
+    failureCode = "EXPORT_OUTPUT_INVALID";
     await verifyContainerHeader(outputFilePath, format);
 
     let verificationReport: VerificationReport | undefined;
-    if (format === 'mp4') {
-      failureStage = 'verification';
-      failureCode = 'EXPORT_VERIFICATION_FAILED';
-      await checkpointStage('verifying', 88);
+    if (format === "mp4") {
+      failureStage = "verification";
+      failureCode = "EXPORT_VERIFICATION_FAILED";
+      await checkpointStage("verifying", 88);
 
       const expectation = payload.expected
         ? payload.expected
@@ -1441,27 +1524,34 @@ export async function processExportRenderJob(
           verifyExport(file, exp, verificationBinaries(), signal));
 
       verificationReport = await verifyFn(outputFilePath, expectation, abortController.signal);
-      if (verificationReport.status !== 'passed') {
-        const checkStatus = verificationReport.status === 'blocked' ? 'not_run' : 'failed';
-        verificationFailure = verificationReport.checks.find(check => check.status === checkStatus);
-        if (verificationReport.status === 'blocked') {
-          failureCode = 'EXPORT_VERIFICATION_BLOCKED';
+      if (verificationReport.status !== "passed") {
+        const checkStatus = verificationReport.status === "blocked" ? "not_run" : "failed";
+        verificationFailure = verificationReport.checks.find(
+          (check) => check.status === checkStatus,
+        );
+        if (verificationReport.status === "blocked") {
+          failureCode = "EXPORT_VERIFICATION_BLOCKED";
         }
         throw new Error(`EXPORT_VERIFICATION_FAILED: ${JSON.stringify(verificationReport.checks)}`);
       }
     }
 
     // 6. Upload verified MP4 to tenant S3 export keyspace and finalize with fencing check.
-    failureStage = 'uploading';
-    failureCode = 'EXPORT_UPLOAD_FAILED';
-    await checkpointStage('uploading', 94);
+    failureStage = "uploading";
+    failureCode = "EXPORT_UPLOAD_FAILED";
+    await checkpointStage("uploading", 94);
 
     const outputStat = await stat(outputFilePath);
     const outputSha256 = verificationReport?.sha256 ?? (await computeFileSha256(outputFilePath));
     const outputKey = exportKey(workspaceId, jobId, safeOutputName);
     const mimeType = mimeTypeForExportFormat(format);
 
-    await deps.storage.putObject(outputKey, createReadStream(outputFilePath), mimeType, outputStat.size);
+    await deps.storage.putObject(
+      outputKey,
+      createReadStream(outputFilePath),
+      mimeType,
+      outputStat.size,
+    );
     uploadedOutputKey = outputKey;
 
     const durationMs = Date.now() - startedMs;
@@ -1482,8 +1572,8 @@ export async function processExportRenderJob(
       .update(jobs)
       .set(
         asUpdate(jobs, {
-          state: 'completed',
-          stage: 'completed',
+          state: "completed",
+          stage: "completed",
           progress: 100,
           resultJson,
           terminalAt: finishNow,
@@ -1495,7 +1585,7 @@ export async function processExportRenderJob(
           eq(jobs.id, jobId),
           eq(jobs.workspaceId, workspaceId),
           eq(jobs.claimToken, claimToken),
-          eq(jobs.state, 'running'),
+          eq(jobs.state, "running"),
         ),
       )
       .returning({ id: jobs.id });
@@ -1508,8 +1598,8 @@ export async function processExportRenderJob(
         .update(jobs)
         .set(
           asUpdate(jobs, {
-            state: 'cancelled',
-            stage: 'cancelled',
+            state: "cancelled",
+            stage: "cancelled",
             terminalAt: finishNow,
             updatedAt: finishNow,
           }),
@@ -1519,36 +1609,38 @@ export async function processExportRenderJob(
             eq(jobs.id, jobId),
             eq(jobs.workspaceId, workspaceId),
             eq(jobs.claimToken, claimToken),
-            eq(jobs.state, 'cancelling'),
+            eq(jobs.state, "cancelling"),
           ),
         );
-      await publishProgress('cancelled', 'cancelled', 0);
+      await publishProgress("cancelled", "cancelled", 0);
       await emitExportTerminalTelemetry({
-        jobState: 'cancelled',
+        jobState: "cancelled",
         terminalAt: finishNow,
         durationMs: Math.max(0, Date.now() - startedMs),
-        technicalCheck: 'unknown',
+        technicalCheck: "unknown",
       });
-      return { jobId, state: 'cancelled' };
+      return { jobId, state: "cancelled" };
     }
 
-    await publishProgress('completed', 'completed', 100, { resultJson });
+    await publishProgress("completed", "completed", 100, { resultJson });
     await emitExportTerminalTelemetry({
-      jobState: 'completed',
+      jobState: "completed",
       terminalAt: finishNow,
       durationMs,
-      technicalCheck: format === 'mp4' && verificationReport?.status === 'passed' ? 'passed' : 'unknown',
+      technicalCheck:
+        format === "mp4" && verificationReport?.status === "passed" ? "passed" : "unknown",
     });
-    return { jobId, state: 'completed', ...resultJson };
+    return { jobId, state: "completed", ...resultJson };
   } catch (error) {
     if (claimed) {
       const isCancelled =
-        abortController.signal.aborted || (error instanceof Error && error.message === 'COMMAND_CANCELLED');
+        abortController.signal.aborted ||
+        (error instanceof Error && error.message === "COMMAND_CANCELLED");
       const errCode = (error as NodeJS.ErrnoException | undefined)?.code;
-      if (failureStage === 'render' && errCode === 'COMMAND_TIMEOUT') {
-        failureCode = 'EXPORT_RENDER_TIMEOUT';
-      } else if (failureStage === 'output' && errCode === 'ENOENT') {
-        failureCode = 'EXPORT_OUTPUT_MISSING';
+      if (failureStage === "render" && errCode === "COMMAND_TIMEOUT") {
+        failureCode = "EXPORT_RENDER_TIMEOUT";
+      } else if (failureStage === "output" && errCode === "ENOENT") {
+        failureCode = "EXPORT_OUTPUT_MISSING";
       }
 
       if (uploadedOutputKey) {
@@ -1562,32 +1654,38 @@ export async function processExportRenderJob(
             .update(jobs)
             .set(
               asUpdate(jobs, {
-                state: 'cancelled',
-                stage: 'cancelled',
+                state: "cancelled",
+                stage: "cancelled",
                 terminalAt: failNow,
                 updatedAt: failNow,
               }),
             )
-            .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+            .where(
+              and(
+                eq(jobs.id, jobId),
+                eq(jobs.workspaceId, workspaceId),
+                eq(jobs.claimToken, claimToken),
+              ),
+            );
         } catch {
           // Best-effort terminal persistence during error handling.
         }
-        await publishProgress('cancelled', 'cancelled', 0);
+        await publishProgress("cancelled", "cancelled", 0);
         await emitExportTerminalTelemetry({
-          jobState: 'cancelled',
+          jobState: "cancelled",
           terminalAt: failNow,
           durationMs: Math.max(0, Date.now() - startedMs),
-          technicalCheck: 'unknown',
+          technicalCheck: "unknown",
         });
       } else {
-        const errorMessage = error instanceof Error ? error.message : 'Export render failed';
+        const errorMessage = error instanceof Error ? error.message : "Export render failed";
         try {
           await deps.db
             .update(jobs)
             .set(
               asUpdate(jobs, {
-                state: 'failed',
-                stage: 'failed',
+                state: "failed",
+                stage: "failed",
                 failureStage,
                 errorCode: failureCode,
                 errorMessage,
@@ -1595,19 +1693,25 @@ export async function processExportRenderJob(
                 updatedAt: failNow,
               }),
             )
-            .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+            .where(
+              and(
+                eq(jobs.id, jobId),
+                eq(jobs.workspaceId, workspaceId),
+                eq(jobs.claimToken, claimToken),
+              ),
+            );
         } catch {
           // Best-effort terminal persistence during error handling.
         }
-        await publishProgress('failed', 'failed', 0, {
+        await publishProgress("failed", "failed", 0, {
           errorCode: failureCode,
           errorMessage,
         });
         await emitExportTerminalTelemetry({
-          jobState: 'failed',
+          jobState: "failed",
           terminalAt: failNow,
           durationMs: Math.max(0, Date.now() - startedMs),
-          technicalCheck: failureStage === 'verification' ? 'failed' : 'unknown',
+          technicalCheck: failureStage === "verification" ? "failed" : "unknown",
           failureStage,
           errorCode: failureCode,
         });
@@ -1636,7 +1740,7 @@ async function defaultRenderCompositionThumbnail(params: {
 }): Promise<void> {
   // Use hyperframes@0.9.7 built-in `snapshot` subcommand in stripped env so Chromium executes
   // strictly inside the allowlisted env without leaking worker secrets.
-  const framesDir = path.join(path.dirname(params.outputPngPath), 'frames');
+  const framesDir = path.join(path.dirname(params.outputPngPath), "frames");
   await mkdir(framesDir, { recursive: true, mode: 0o700 });
   const compositionId = await prepareThumbnailEntry(params.projectDir, params.compositionPath);
   const args = buildThumbnailSnapshotArgs({
@@ -1651,15 +1755,17 @@ async function defaultRenderCompositionThumbnail(params: {
     signal: params.signal,
   });
   if (result.code !== 0) {
-    throw new Error(`Composition thumbnail snapshot failed: ${(result.stderr || result.stdout).slice(-1000)}`);
+    throw new Error(
+      `Composition thumbnail snapshot failed: ${(result.stderr || result.stdout).slice(-1000)}`,
+    );
   }
 
   const allPngs = (await readdir(framesDir))
-    .filter((name) => name.toLowerCase().endsWith('.png') && !name.includes('contact'))
+    .filter((name) => name.toLowerCase().endsWith(".png") && !name.includes("contact"))
     .sort();
-  const targetPng = allPngs.find((name) => name.startsWith('at-')) ?? allPngs[0];
+  const targetPng = allPngs.find((name) => name.startsWith("at-")) ?? allPngs[0];
   if (!targetPng) {
-    throw new Error('Composition thumbnail snapshot produced no PNG frames');
+    throw new Error("Composition thumbnail snapshot produced no PNG frames");
   }
 
   const rawFrame = await readFile(path.join(framesDir, targetPng));
@@ -1667,7 +1773,7 @@ async function defaultRenderCompositionThumbnail(params: {
     .resize({
       width: params.width,
       height: params.height,
-      fit: 'inside',
+      fit: "inside",
       withoutEnlargement: true,
     })
     .png()
@@ -1683,13 +1789,13 @@ async function defaultRenderCompositionThumbnail(params: {
  */
 export async function processRenderThumbnailJob(
   deps: RenderExportDeps,
-  payload: RenderExportPayloadMap['render_thumbnail'],
+  payload: RenderExportPayloadMap["render_thumbnail"],
 ): Promise<{ key: string; bytes: number }> {
   const thumbRootDir = path.join(deps.tmpBaseDir ?? os.tmpdir(), `om-thumb-${randomUUID()}`);
-  const projectDir = path.join(thumbRootDir, 'project');
-  const ephemeralHomeDir = path.join(thumbRootDir, 'home');
-  const ephemeralTmpDir = path.join(thumbRootDir, 'tmp');
-  const outputPngPath = path.join(thumbRootDir, 'thumb.png');
+  const projectDir = path.join(thumbRootDir, "project");
+  const ephemeralHomeDir = path.join(thumbRootDir, "home");
+  const ephemeralTmpDir = path.join(thumbRootDir, "tmp");
+  const outputPngPath = path.join(thumbRootDir, "thumb.png");
   const runtimeRoot = deps.runtimeRoot ?? pluginRoot;
 
   try {
@@ -1737,7 +1843,9 @@ export async function processRenderThumbnailJob(
         ).map((row) => ({ ...row, sizeBytes: Number(row.sizeBytes) }));
 
     if (snapshotFiles.length === 0) {
-      throw new CloudError('NOT_FOUND', 'No project files found to render composition thumbnail', { status: 404 });
+      throw new CloudError("NOT_FOUND", "No project files found to render composition thumbnail", {
+        status: 404,
+      });
     }
 
     await hydrateSnapshotFilesToDir({
@@ -1781,7 +1889,7 @@ export async function processRenderThumbnailJob(
 
     const pngBytes = await readFile(outputPngPath);
     const destKey = compThumbnailKey(payload.workspaceId, payload.projectId, payload.cacheKey);
-    await deps.storage.putObject(destKey, pngBytes, 'image/png', pngBytes.byteLength);
+    await deps.storage.putObject(destKey, pngBytes, "image/png", pngBytes.byteLength);
     return { key: destKey, bytes: pngBytes.byteLength };
   } finally {
     // CRITICAL INVARIANT: ALWAYS wipe ephemeral /tmp/om-thumb-* directory!
@@ -1794,13 +1902,13 @@ export async function processRenderExportQueueJob<K extends RenderExportJobName>
   name: K,
   payload: RenderExportPayloadMap[K],
 ): Promise<unknown> {
-  if (name === 'export_render') {
-    return processExportRenderJob(deps, payload as RenderExportPayloadMap['export_render']);
+  if (name === "export_render") {
+    return processExportRenderJob(deps, payload as RenderExportPayloadMap["export_render"]);
   }
-  if (name === 'render_thumbnail') {
-    return processRenderThumbnailJob(deps, payload as RenderExportPayloadMap['render_thumbnail']);
+  if (name === "render_thumbnail") {
+    return processRenderThumbnailJob(deps, payload as RenderExportPayloadMap["render_thumbnail"]);
   }
-  if (name === 'bake_catalog_filmstrips') {
+  if (name === "bake_catalog_filmstrips") {
     return processBakeCatalogFilmstripsJob(
       {
         storage: deps.storage,
@@ -1813,7 +1921,7 @@ export async function processRenderExportQueueJob<K extends RenderExportJobName>
         shouldYield: deps.shouldYieldCatalogBake,
         renderCompositionsFn: deps.renderCatalogCompositionsFn,
       },
-      payload as RenderExportPayloadMap['bake_catalog_filmstrips'],
+      payload as RenderExportPayloadMap["bake_catalog_filmstrips"],
     );
   }
   throw new Error(`Unknown render-export job: ${String(name)}`);

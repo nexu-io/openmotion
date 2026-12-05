@@ -3,11 +3,7 @@ import { brandCatalogFile, brandCoverRevision } from "../../../shared/brand-cata
 import { brandKitShowcase, brandKitWebsite } from "../../../shared/brand-kit";
 import type { BrandKit } from "../../../shared/brand-kit";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
-export {
-  brandKitInstruction,
-  brandKitShowcase,
-  isBrandKitBusy,
-} from "../../../shared/brand-kit";
+export { brandKitInstruction, brandKitShowcase, isBrandKitBusy } from "../../../shared/brand-kit";
 export type { BrandKit, BrandStyle } from "../../../shared/brand-kit";
 export const brandFile = (kit: BrandKit, name: string) =>
   `/motion-api/brand-kits/${kit.id}/files/${name}?v=${encodeURIComponent(kit.updatedAt)}`;
@@ -16,12 +12,25 @@ export const brandRequest = <T>(suffix = "", method = "GET", body?: unknown) =>
 /** Status reads must never strand the polling loop behind a stalled request. */
 export async function loadBrandKits(signal: AbortSignal): Promise<BrandKit[]> {
   const response = await fetch("/motion-api/brand-kits", { signal, cache: "no-store" });
-  const data = await response.json().catch(() => ({})) as { kits?: BrandKit[]; error?: string | { message?: string; code?: string }; code?: string; message?: string };
+  const data = (await response.json().catch(() => ({}))) as {
+    kits?: BrandKit[];
+    error?: string | { message?: string; code?: string };
+    code?: string;
+    message?: string;
+  };
   if (!response.ok) {
-    const message = typeof data.error === "string" ? data.error : data.error?.message || data.message || "Could not load Brand Kits";
+    const message =
+      typeof data.error === "string"
+        ? data.error
+        : data.error?.message || data.message || "Could not load Brand Kits";
     const err = new Error(message) as CloudApiError;
     err.status = response.status;
-    err.code = typeof data.code === "string" ? data.code : (typeof data.error === "object" ? data.error?.code : undefined);
+    err.code =
+      typeof data.code === "string"
+        ? data.code
+        : typeof data.error === "object"
+          ? data.error?.code
+          : undefined;
     throw err;
   }
   return data.kits ?? [];
@@ -55,7 +64,14 @@ export function brandCard(kit: BrandKit, subtitle: string): GalleryTemplate {
     width,
     height,
     previewUrl: kit.preview ? brandFile(kit, "preview.mp4") : undefined,
-    posterUrl: kit.poster ? brandFile(kit, "poster.png") : kit.catalogId ? brandCatalogFile(kit.catalogId, "style-cover.svg") : undefined,
-    brandLogoUrl: website || kit.url ? `/motion-api/brand-kits/${kit.id}/favicon?v=${brandCoverRevision}` : undefined,
+    posterUrl: kit.poster
+      ? brandFile(kit, "poster.png")
+      : kit.catalogId
+        ? brandCatalogFile(kit.catalogId, "style-cover.svg")
+        : undefined,
+    brandLogoUrl:
+      website || kit.url
+        ? `/motion-api/brand-kits/${kit.id}/favicon?v=${brandCoverRevision}`
+        : undefined,
   };
 }

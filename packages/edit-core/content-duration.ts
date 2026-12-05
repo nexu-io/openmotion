@@ -12,7 +12,7 @@ export function readDurationAttribute(el: Element | null | undefined): number {
 export function isTimelineIgnoredElement(el: Element): boolean {
   // Canvas framing is structural, even if the native runtime infers a timing window for it.
   // Its authored children remain ordinary clips, so do not use an ancestor/closest check here.
-  if (el.hasAttribute('data-canvas-frame') || el.hasAttribute('data-canvas-content')) return true;
+  if (el.hasAttribute("data-canvas-frame") || el.hasAttribute("data-canvas-content")) return true;
   // An `<hf-audio-group>` is a mixer bus with no timing of its own, drawn as a group row, never a clip.
   if (el.tagName.toLowerCase() === HF_AUDIO_GROUP_TAG) return true;
   return Boolean(
@@ -52,11 +52,11 @@ export function furthestClipEndFromDocument(doc: Document | null | undefined): n
 /** Match the editor's content duration after deleting or resizing an authored clip. */
 export function syncContentEnd(source: string) {
   const { document, wrappedFragment } = parseSourceDocument(source);
-  const root = document.querySelector('[data-composition-id]');
-  if (!root?.hasAttribute('data-duration')) return source;
+  const root = document.querySelector("[data-composition-id]");
+  if (!root?.hasAttribute("data-duration")) return source;
   const end = furthestClipEndFromDocument(document);
   const value = Math.round(end * 100) / 100;
-  if (value <= 0 || value === Number(root.getAttribute('data-duration'))) return source;
-  root.setAttribute('data-duration', String(value));
+  if (value <= 0 || value === Number(root.getAttribute("data-duration"))) return source;
+  root.setAttribute("data-duration", String(value));
   return wrappedFragment ? document.body.innerHTML : document.toString();
 }

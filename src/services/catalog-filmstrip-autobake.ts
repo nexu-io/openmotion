@@ -1,22 +1,25 @@
-import { createHash } from 'node:crypto';
-import type { Redis } from 'ioredis';
-import { isSha256Hex, projectPath } from '../../shared/project-validation.ts';
-import { cmsUrl } from '../../shared/repository-media.ts';
-import type { RenderExportPayloadMap } from '../contracts/jobs.ts';
-import type { Logger } from '../infra/logger.ts';
-import { buildCatalogFilmstripJobId, type QueueService } from '../infra/queues.ts';
-import { COMPOSITION_FILMSTRIP_VERSION } from '../studio/engine/composition-filmstrip-sprite.ts';
-import type { PreparedCatalogTemplate } from './prism-motion-catalog.ts';
+import { createHash } from "node:crypto";
+import type { Redis } from "ioredis";
+import { isSha256Hex, projectPath } from "../../shared/project-validation.ts";
+import { cmsUrl } from "../../shared/repository-media.ts";
+import type { RenderExportPayloadMap } from "../contracts/jobs.ts";
+import type { Logger } from "../infra/logger.ts";
+import { buildCatalogFilmstripJobId, type QueueService } from "../infra/queues.ts";
+import { COMPOSITION_FILMSTRIP_VERSION } from "../studio/engine/composition-filmstrip-sprite.ts";
+import type { PreparedCatalogTemplate } from "./prism-motion-catalog.ts";
 
 export const DEFAULT_CATALOG_FILMSTRIP_BAKED_TTL_SEC = 7 * 86_400;
 export const DEFAULT_CATALOG_FILMSTRIP_QUEUED_TTL_SEC = 1_800;
 export const DEFAULT_CATALOG_FILMSTRIP_FAILED_COOLDOWN_SEC = 6 * 3_600;
 const MAX_LOCAL_BAKED_HASHES = 2_048;
 
-export type CatalogFilmstripBakeStateStatus = 'baked' | 'failed' | null;
+export type CatalogFilmstripBakeStateStatus = "baked" | "failed" | null;
 
 export interface CatalogFilmstripBakeStatePort {
-  getState(formatVersion: number, templateBakeHash: string): Promise<CatalogFilmstripBakeStateStatus>;
+  getState(
+    formatVersion: number,
+    templateBakeHash: string,
+  ): Promise<CatalogFilmstripBakeStateStatus>;
   claimQueued(formatVersion: number, templateBakeHash: string, ttlSec?: number): Promise<boolean>;
   releaseQueued(formatVersion: number, templateBakeHash: string): Promise<void>;
   markBaked(formatVersion: number, templateBakeHash: string, ttlSec?: number): Promise<void>;
@@ -33,7 +36,7 @@ function assertValidVersionAndHash(formatVersion: number, templateBakeHash: stri
     throw new Error(`Invalid filmstrip format version: ${String(formatVersion)}`);
   }
   if (!isSha256Hex(templateBakeHash)) {
-    throw new Error('templateBakeHash must be a 64-character lowercase hex sha256');
+    throw new Error("templateBakeHash must be a 64-character lowercase hex sha256");
   }
 }
 
@@ -64,16 +67,16 @@ export function computeTemplateBakeHash(
   if (!Number.isInteger(formatVersion) || formatVersion < 1) {
     throw new Error(`Invalid filmstrip format version: ${String(formatVersion)}`);
   }
-  const hash = createHash('sha256');
+  const hash = createHash("sha256");
   hash.update(`omfs-template-bake-v${formatVersion}\n`);
   const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   for (const file of sorted) {
     hash.update(file.path);
-    hash.update(':');
+    hash.update(":");
     hash.update(file.sha256);
-    hash.update('\n');
+    hash.update("\n");
   }
-  return hash.digest('hex');
+  return hash.digest("hex");
 }
 
 export class RedisCatalogFilmstripBakeState implements CatalogFilmstripBakeStatePort {
@@ -93,16 +96,20 @@ export class RedisCatalogFilmstripBakeState implements CatalogFilmstripBakeState
     this.redis = redis;
     this.bakedTtlSec = options?.bakedTtlSec ?? DEFAULT_CATALOG_FILMSTRIP_BAKED_TTL_SEC;
     this.queuedTtlSec = options?.queuedTtlSec ?? DEFAULT_CATALOG_FILMSTRIP_QUEUED_TTL_SEC;
-    this.failedCooldownSec = options?.failedCooldownSec ?? DEFAULT_CATALOG_FILMSTRIP_FAILED_COOLDOWN_SEC;
+    this.failedCooldownSec =
+      options?.failedCooldownSec ?? DEFAULT_CATALOG_FILMSTRIP_FAILED_COOLDOWN_SEC;
   }
 
-  async getState(formatVersion: number, templateBakeHash: string): Promise<CatalogFilmstripBakeStateStatus> {
+  async getState(
+    formatVersion: number,
+    templateBakeHash: string,
+  ): Promise<CatalogFilmstripBakeStateStatus> {
     const [baked, failed] = await this.redis.mget(
       catalogFilmstripBakedKey(formatVersion, templateBakeHash),
       catalogFilmstripFailedKey(formatVersion, templateBakeHash),
     );
-    if (baked) return 'baked';
-    if (failed) return 'failed';
+    if (baked) return "baked";
+    if (failed) return "failed";
     return null;
   }
 
@@ -113,12 +120,12 @@ export class RedisCatalogFilmstripBakeState implements CatalogFilmstripBakeState
   ): Promise<boolean> {
     const res = await this.redis.set(
       catalogFilmstripQueuedKey(formatVersion, templateBakeHash),
-      '1',
-      'EX',
+      "1",
+      "EX",
       Math.max(1, Math.floor(ttlSec)),
-      'NX',
+      "NX",
     );
-    return res === 'OK';
+    return res === "OK";
   }
 
   async releaseQueued(formatVersion: number, templateBakeHash: string): Promise<void> {
@@ -135,7 +142,7 @@ export class RedisCatalogFilmstripBakeState implements CatalogFilmstripBakeState
     const failedKey = catalogFilmstripFailedKey(formatVersion, templateBakeHash);
     await this.redis
       .multi()
-      .set(bakedKey, '1', 'EX', Math.max(1, Math.floor(ttlSec)))
+      .set(bakedKey, "1", "EX", Math.max(1, Math.floor(ttlSec)))
       .del(queuedKey, failedKey)
       .exec();
   }
@@ -154,7 +161,7 @@ export class RedisCatalogFilmstripBakeState implements CatalogFilmstripBakeState
     });
     await this.redis
       .multi()
-      .set(failedKey, value, 'EX', Math.max(1, Math.floor(ttlSec)))
+      .set(failedKey, value, "EX", Math.max(1, Math.floor(ttlSec)))
       .del(queuedKey)
       .exec();
   }
@@ -175,17 +182,20 @@ export class InMemoryCatalogFilmstripBakeState implements CatalogFilmstripBakeSt
     return `v${formatVersion}:${templateBakeHash}`;
   }
 
-  async getState(formatVersion: number, templateBakeHash: string): Promise<CatalogFilmstripBakeStateStatus> {
+  async getState(
+    formatVersion: number,
+    templateBakeHash: string,
+  ): Promise<CatalogFilmstripBakeStateStatus> {
     const k = this.key(formatVersion, templateBakeHash);
     const now = this.now();
     const bakedExp = this.baked.get(k);
     if (bakedExp !== undefined) {
-      if (bakedExp > now) return 'baked';
+      if (bakedExp > now) return "baked";
       this.baked.delete(k);
     }
     const failedEntry = this.failed.get(k);
     if (failedEntry !== undefined) {
-      if (failedEntry.expiresAt > now) return 'failed';
+      if (failedEntry.expiresAt > now) return "failed";
       this.failed.delete(k);
     }
     return null;
@@ -242,7 +252,7 @@ export interface CatalogFilmstripScheduleSummary {
 }
 
 export interface CatalogFilmstripAutoBakeDispatcherDeps {
-  readonly queues: Pick<QueueService, 'enqueueRenderExport'>;
+  readonly queues: Pick<QueueService, "enqueueRenderExport">;
   readonly state: CatalogFilmstripBakeStatePort;
   readonly logger?: Logger;
   readonly formatVersion?: number;
@@ -255,7 +265,7 @@ export interface CatalogFilmstripAutoBakeDispatcherDeps {
  * nor already queued by another API replica.
  */
 export class CatalogFilmstripAutoBakeDispatcher {
-  private readonly queues: Pick<QueueService, 'enqueueRenderExport'>;
+  private readonly queues: Pick<QueueService, "enqueueRenderExport">;
   private readonly state: CatalogFilmstripBakeStatePort;
   private readonly logger?: Logger;
   private readonly formatVersion: number;
@@ -290,7 +300,7 @@ export class CatalogFilmstripAutoBakeDispatcher {
     let enqueueErrors = 0;
 
     for (const template of templates) {
-      if (template.kind !== 'prism' || !template.hasHtmlProject) continue;
+      if (template.kind !== "prism" || !template.hasHtmlProject) continue;
       const projectFiles = template.files
         .filter((f) => f.isProjectFile && Boolean(f.remoteUrl))
         .map((f) => {
@@ -303,7 +313,7 @@ export class CatalogFilmstripAutoBakeDispatcher {
             remoteUrl: cmsUrl(f.remoteUrl!),
           };
         });
-      if (!projectFiles.some((f) => f.path === 'index.html')) continue;
+      if (!projectFiles.some((f) => f.path === "index.html")) continue;
       editableTemplates += 1;
 
       const templateBakeHash = computeTemplateBakeHash(projectFiles, this.formatVersion);
@@ -316,7 +326,7 @@ export class CatalogFilmstripAutoBakeDispatcher {
       try {
         existingState = await this.state.getState(this.formatVersion, templateBakeHash);
       } catch (error) {
-        this.logger?.warn('Catalog filmstrip bake state check failed; skipping enqueue', {
+        this.logger?.warn("Catalog filmstrip bake state check failed; skipping enqueue", {
           templateId: template.id,
           templateBakeHash,
           error,
@@ -325,12 +335,12 @@ export class CatalogFilmstripAutoBakeDispatcher {
         continue;
       }
 
-      if (existingState === 'baked') {
+      if (existingState === "baked") {
         this.rememberLocalBaked(templateBakeHash);
         skippedBaked += 1;
         continue;
       }
-      if (existingState === 'failed') {
+      if (existingState === "failed") {
         skippedCooldown += 1;
         continue;
       }
@@ -339,7 +349,7 @@ export class CatalogFilmstripAutoBakeDispatcher {
       try {
         claimed = await this.state.claimQueued(this.formatVersion, templateBakeHash);
       } catch (error) {
-        this.logger?.warn('Catalog filmstrip queued claim failed; skipping enqueue', {
+        this.logger?.warn("Catalog filmstrip queued claim failed; skipping enqueue", {
           templateId: template.id,
           templateBakeHash,
           error,
@@ -352,7 +362,7 @@ export class CatalogFilmstripAutoBakeDispatcher {
         continue;
       }
 
-      const payload: RenderExportPayloadMap['bake_catalog_filmstrips'] = {
+      const payload: RenderExportPayloadMap["bake_catalog_filmstrips"] = {
         templateId: template.id,
         catalogVersion: catalogVersion ?? template.catalogVersion,
         templateBakeHash,
@@ -361,14 +371,14 @@ export class CatalogFilmstripAutoBakeDispatcher {
       };
       const jobId = buildCatalogFilmstripJobId(this.formatVersion, templateBakeHash);
       try {
-        await this.queues.enqueueRenderExport('bake_catalog_filmstrips', payload, {
+        await this.queues.enqueueRenderExport("bake_catalog_filmstrips", payload, {
           jobId,
           priority: 10,
         });
         enqueued += 1;
       } catch (error) {
         await this.state.releaseQueued(this.formatVersion, templateBakeHash).catch(() => {});
-        this.logger?.warn('Failed to enqueue catalog filmstrip bake job', {
+        this.logger?.warn("Failed to enqueue catalog filmstrip bake job", {
           templateId: template.id,
           templateBakeHash,
           jobId,
@@ -388,7 +398,7 @@ export class CatalogFilmstripAutoBakeDispatcher {
       enqueueErrors,
     };
     if (enqueued > 0 || enqueueErrors > 0) {
-      this.logger?.info('Scheduled Prism catalog filmstrip auto-bake', {
+      this.logger?.info("Scheduled Prism catalog filmstrip auto-bake", {
         catalogVersion: catalogVersion ?? templates[0]?.catalogVersion ?? null,
         ...summary,
       });

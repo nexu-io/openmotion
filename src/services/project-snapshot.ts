@@ -1,19 +1,19 @@
-import { randomUUID } from 'node:crypto';
-import { and, eq, gt, sql } from 'drizzle-orm';
-import type { DbTransaction } from '../db/client.ts';
-import { applyWorkspaceBlobRefDeltas } from '../db/cas.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
+import { randomUUID } from "node:crypto";
+import { and, eq, gt, sql } from "drizzle-orm";
+import type { DbTransaction } from "../db/client.ts";
+import { applyWorkspaceBlobRefDeltas } from "../db/cas.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
 import {
   projectFiles,
   projectHistoryEntries,
   projectVersionFiles,
   projectVersions,
-} from '../db/schema/project-files.ts';
-import { projects } from '../db/schema/projects.ts';
+} from "../db/schema/project-files.ts";
+import { projects } from "../db/schema/projects.ts";
 
 export interface ProjectHistoryActor {
-  source: 'studio' | 'agent';
-  actorKind: 'user' | 'agent';
+  source: "studio" | "agent";
+  actorKind: "user" | "agent";
   actorName: string;
 }
 
@@ -22,11 +22,11 @@ export function resolveProjectHistoryActor(actor: {
   displayName?: string | null;
   email?: string | null;
 }): ProjectHistoryActor {
-  const isStudioUser = actor.authMethod === 'session_cookie' || actor.authMethod === 'dev_bypass';
-  const actorKind: 'user' | 'agent' = isStudioUser ? 'user' : 'agent';
+  const isStudioUser = actor.authMethod === "session_cookie" || actor.authMethod === "dev_bypass";
+  const actorKind: "user" | "agent" = isStudioUser ? "user" : "agent";
   const actorName = (actor.displayName?.trim() || actor.email?.trim() || actorKind).slice(0, 128);
   return {
-    source: isStudioUser ? 'studio' : 'agent',
+    source: isStudioUser ? "studio" : "agent",
     actorKind,
     actorName,
   };
@@ -38,10 +38,10 @@ export interface CommitProjectVersionAndHistoryInput {
   currentVersionNumber: number;
   currentHistorySeq: number;
   revision: string;
-  source: 'studio' | 'agent';
+  source: "studio" | "agent";
   summary: string;
   requestId: string | null;
-  actorKind: 'user' | 'agent';
+  actorKind: "user" | "agent";
   actorName?: string | null;
   now?: Date;
   /** Caller-local snapshot manifest and CAS refcount work executed after `project_versions` insert. */
@@ -182,28 +182,62 @@ export async function commitProjectVersionAndHistory(
 
 /** Capture the current live manifest under the caller's project row lock. No undo entry or blob read. */
 export async function freezeProjectSnapshot(
-  tx: DbTransaction, project: typeof projects.$inferSelect,
-  files: readonly (typeof projectFiles.$inferSelect)[], summary: string,
+  tx: DbTransaction,
+  project: typeof projects.$inferSelect,
+  files: readonly (typeof projectFiles.$inferSelect)[],
+  summary: string,
 ): Promise<string> {
   const id = randomUUID();
-  const projectId = project.id, workspaceId = project.workspaceId;
+  const projectId = project.id,
+    workspaceId = project.workspaceId;
   const versionNumber = project.currentVersionNumber + 1;
   const now = new Date();
-  await tx.insert(projectVersions).values(asInsert(projectVersions, {
-    id, workspaceId, projectId, versionNumber, revision: project.revision, source: 'studio', summary, createdAt: now,
-  }));
+  await tx.insert(projectVersions).values(
+    asInsert(projectVersions, {
+      id,
+      workspaceId,
+      projectId,
+      versionNumber,
+      revision: project.revision,
+      source: "studio",
+      summary,
+      createdAt: now,
+    }),
+  );
   if (files.length) {
-    await tx.insert(projectVersionFiles).values(files.map(file => asInsert(projectVersionFiles, {
-      versionId: id, workspaceId, projectId, path: file.path, blobScope: file.blobScope,
-      sha256: file.sha256, sizeBytes: Number(file.sizeBytes), mimeType: file.mimeType,
-    })));
-    const deltas = files.filter(file => file.blobScope === 'workspace').map(file => ({
-      sha256: file.sha256, delta: 1, sizeBytes: Number(file.sizeBytes), mimeType: file.mimeType,
-    }));
+    await tx.insert(projectVersionFiles).values(
+      files.map((file) =>
+        asInsert(projectVersionFiles, {
+          versionId: id,
+          workspaceId,
+          projectId,
+          path: file.path,
+          blobScope: file.blobScope,
+          sha256: file.sha256,
+          sizeBytes: Number(file.sizeBytes),
+          mimeType: file.mimeType,
+        }),
+      ),
+    );
+    const deltas = files
+      .filter((file) => file.blobScope === "workspace")
+      .map((file) => ({
+        sha256: file.sha256,
+        delta: 1,
+        sizeBytes: Number(file.sizeBytes),
+        mimeType: file.mimeType,
+      }));
     await applyWorkspaceBlobRefDeltas(tx, workspaceId, deltas);
   }
-  await tx.update(projects).set(asUpdate(projects, {
-    currentVersionId: id, currentVersionNumber: versionNumber, updatedAt: now,
-  })).where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
+  await tx
+    .update(projects)
+    .set(
+      asUpdate(projects, {
+        currentVersionId: id,
+        currentVersionNumber: versionNumber,
+        updatedAt: now,
+      }),
+    )
+    .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
   return id;
 }

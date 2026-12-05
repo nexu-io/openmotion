@@ -9,9 +9,7 @@ export const publicBrandAddress = isPublicAddress;
 export function brandWebsite(raw: unknown): string {
   if (typeof raw !== "string" || !raw.trim() || raw.length > 2048)
     throw new Error("Enter a public HTTPS website");
-  const url = new URL(
-    raw.includes("://") ? raw.trim() : "https://" + raw.trim(),
-  );
+  const url = new URL(raw.includes("://") ? raw.trim() : "https://" + raw.trim());
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
   if (
     url.protocol !== "https:" ||
@@ -36,44 +34,60 @@ const syntheticAddress = (address: string) => /^198\.(?:18|19)\./.test(address);
 
 /** A public resolver handles proxy Fake-IP answers without admitting synthetic/private peers. */
 async function publicDns(hostname: string, signal: AbortSignal): Promise<BrandAddress[]> {
-  const url = new URL('https://cloudflare-dns.com/dns-query');
-  url.searchParams.set('name', hostname);
-  url.searchParams.set('type', 'A');
+  const url = new URL("https://cloudflare-dns.com/dns-query");
+  url.searchParams.set("name", hostname);
+  url.searchParams.set("type", "A");
   return new Promise((resolve, reject) => {
-    const request = https.get(url, {
-      signal,
-      headers: { Accept: 'application/dns-json' },
-      // Bootstrap the resolver independently of the synthetic OS DNS. TLS still verifies its hostname.
-      lookup: (_host, options, done) => {
-        if ((options as { all?: boolean }).all) (done as Function)(null, [{ address: '1.1.1.1', family: 4 }]);
-        else done(null, '1.1.1.1', 4);
+    const request = https.get(
+      url,
+      {
+        signal,
+        headers: { Accept: "application/dns-json" },
+        // Bootstrap the resolver independently of the synthetic OS DNS. TLS still verifies its hostname.
+        lookup: (_host, options, done) => {
+          if ((options as { all?: boolean }).all)
+            (done as Function)(null, [{ address: "1.1.1.1", family: 4 }]);
+          else done(null, "1.1.1.1", 4);
+        },
       },
-    }, response => {
-      const chunks: Buffer[] = []; let length = 0;
-      response.on('data', (chunk: Buffer) => {
-        length += chunk.length;
-        if (length > 65_536) response.destroy(new Error('Public DNS response is too large'));
-        else chunks.push(chunk);
-      });
-      response.on('error', reject);
-      response.on('end', () => {
-        try {
-          if (response.statusCode !== 200) throw new Error('Public DNS lookup failed');
-          const answer = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-          if (answer.Status !== 0 || !Array.isArray(answer.Answer)) throw new Error('Public DNS lookup failed');
-          resolve(answer.Answer.filter((record: { type: number; data: string }) => record.type === 1)
-            .map((record: { data: string }) => ({ address: record.data, family: 4 })));
-        } catch (error) { reject(error); }
-      });
-    });
-    request.setTimeout(5000, () => request.destroy(new Error('Public DNS lookup timed out')));
-    request.on('error', reject);
+      (response) => {
+        const chunks: Buffer[] = [];
+        let length = 0;
+        response.on("data", (chunk: Buffer) => {
+          length += chunk.length;
+          if (length > 65_536) response.destroy(new Error("Public DNS response is too large"));
+          else chunks.push(chunk);
+        });
+        response.on("error", reject);
+        response.on("end", () => {
+          try {
+            if (response.statusCode !== 200) throw new Error("Public DNS lookup failed");
+            const answer = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (answer.Status !== 0 || !Array.isArray(answer.Answer))
+              throw new Error("Public DNS lookup failed");
+            resolve(
+              answer.Answer.filter(
+                (record: { type: number; data: string }) => record.type === 1,
+              ).map((record: { data: string }) => ({ address: record.data, family: 4 })),
+            );
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+    request.setTimeout(5000, () => request.destroy(new Error("Public DNS lookup timed out")));
+    request.on("error", reject);
   });
 }
-export async function resolveBrandAddresses(hostname: string, signal: AbortSignal, dependencies = {
-  lookup: (name: string) => lookup(name, { all: true }),
-  publicDns,
-}): Promise<BrandAddress[]> {
+export async function resolveBrandAddresses(
+  hostname: string,
+  signal: AbortSignal,
+  dependencies = {
+    lookup: (name: string) => lookup(name, { all: true }),
+    publicDns,
+  },
+): Promise<BrandAddress[]> {
   let addresses = await dependencies.lookup(hostname);
   signal.throwIfAborted();
   // Only the well-defined benchmarking/Fake-IP range gets a second resolution path.
@@ -82,11 +96,12 @@ export async function resolveBrandAddresses(hostname: string, signal: AbortSigna
     addresses = await dependencies.publicDns(hostname, signal);
   signal.throwIfAborted();
   if (!addresses.length || addresses.some(({ address }) => !publicBrandAddress(address)))
-    throw new Error('Website points to a private network');
+    throw new Error("Website points to a private network");
   return addresses;
 }
 const defaultUserAgent = "Mozilla/5.0 OpenMotion-BrandKit/1.0";
-const browserUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const browserUserAgent =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 function fetchWithAgent(
   url: URL,
@@ -104,11 +119,11 @@ function fetchWithAgent(
           "User-Agent": userAgent,
           "Accept-Encoding": "gzip, deflate, br",
           "Accept-Language": "en-US,en;q=0.9",
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+          Accept:
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
         },
         lookup: (_host, options, done) => {
-          if ((options as { all?: boolean }).all)
-            (done as Function)(null, addresses);
+          if ((options as { all?: boolean }).all) (done as Function)(null, addresses);
           else done(null, addresses[0].address, addresses[0].family);
         },
       },
@@ -117,8 +132,7 @@ function fetchWithAgent(
         let size = 0;
         res.on("data", (chunk: Buffer) => {
           size += chunk.length;
-          if (size > limit)
-            res.destroy(new Error("Website resource is too large"));
+          if (size > limit) res.destroy(new Error("Website resource is too large"));
           else chunks.push(chunk);
         });
         res.on("error", reject);
@@ -126,25 +140,18 @@ function fetchWithAgent(
           try {
             let body = Buffer.concat(chunks);
             const options = { maxOutputLength: limit };
-            const encoding = typeof res.headers["content-encoding"] === "string"
-              ? res.headers["content-encoding"].trim().toLowerCase()
-              : "";
+            const encoding =
+              typeof res.headers["content-encoding"] === "string"
+                ? res.headers["content-encoding"].trim().toLowerCase()
+                : "";
             if (body.length) {
-              if (encoding === "gzip")
-                body = gunzipSync(body, options);
-              else if (encoding === "br")
-                body = brotliDecompressSync(body, options);
-              else if (encoding === "deflate")
-                body = inflateSync(body, options);
+              if (encoding === "gzip") body = gunzipSync(body, options);
+              else if (encoding === "br") body = brotliDecompressSync(body, options);
+              else if (encoding === "deflate") body = inflateSync(body, options);
             }
             const headers: Record<string, string> = {};
-            for (const key of [
-              "content-type",
-              "location",
-              "access-control-allow-origin",
-            ])
-              if (typeof res.headers[key] === "string")
-                headers[key] = res.headers[key];
+            for (const key of ["content-type", "location", "access-control-allow-origin"])
+              if (typeof res.headers[key] === "string") headers[key] = res.headers[key];
             resolve({ status: res.statusCode || 502, headers, body });
           } catch (error) {
             reject(error);
@@ -152,9 +159,7 @@ function fetchWithAgent(
         });
       },
     );
-    req.setTimeout(12_000, () =>
-      req.destroy(new Error("Website request timed out")),
-    );
+    req.setTimeout(12_000, () => req.destroy(new Error("Website request timed out")));
     req.on("error", reject);
   });
 }
@@ -176,7 +181,9 @@ export async function fetchBrandResource(
     try {
       const retry = await fetchWithAgent(url, addresses, signal, browserUserAgent, limit);
       if (retry.status < 400) return retry;
-    } catch { /* Preserve the original status when retry fails or times out. */ }
+    } catch {
+      /* Preserve the original status when retry fails or times out. */
+    }
   }
   return response;
 }

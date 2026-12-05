@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
-import path from 'node:path';
+import { createHash } from "node:crypto";
+import path from "node:path";
 import {
   CSS_URL_RE,
   checkSubCompositionUsability,
   isNonRelativeUrl,
   parseHTMLContent,
-} from '@hyperframes/core/compiler';
+} from "@hyperframes/core/compiler";
 import {
   lintHyperframeHtml,
   shouldBlockRender,
@@ -13,32 +13,45 @@ import {
   type HyperframeLintResult,
   type HyperframeLinterOptions,
   type ProjectLintResult,
-} from '@hyperframes/lint';
+} from "@hyperframes/lint";
 import {
   decodedUrlPath,
   encodeUrlPath,
   rewriteAssetPath,
   splitUrlSuffix,
-} from '@hyperframes/parsers/asset-paths';
-import { readMediaOffsetSeconds } from '@hyperframes/parsers/media-duration';
+} from "@hyperframes/parsers/asset-paths";
+import { readMediaOffsetSeconds } from "@hyperframes/parsers/media-duration";
 import {
   MEDIA_START_BASIS_ATTR,
   compositionOriginSeconds,
   cutToHostSlots,
   resolveMediaStartSeconds,
   type HostSlot,
-} from '@hyperframes/parsers/media-timing';
-import { resolveReferencedDuration, resolveReferencedStart } from '@hyperframes/parsers/reference-resolver';
+} from "@hyperframes/parsers/media-timing";
+import {
+  resolveReferencedDuration,
+  resolveReferencedStart,
+} from "@hyperframes/parsers/reference-resolver";
 import {
   normalizeVirtualPath,
   resolveCompositionReference,
   resolveVirtualPath,
   virtualDirname,
   type VirtualProjectReader,
-} from '../virtual-project-store.ts';
+} from "../virtual-project-store.ts";
 
-const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.opus', '.aif', '.aiff']);
-const PAGES_OPENED_BESIDE_INDEX = new Set(['caption-skin.html', 'podcast-lanes.html']);
+const AUDIO_EXTENSIONS = new Set([
+  ".mp3",
+  ".wav",
+  ".m4a",
+  ".aac",
+  ".ogg",
+  ".flac",
+  ".opus",
+  ".aif",
+  ".aiff",
+]);
+const PAGES_OPENED_BESIDE_INDEX = new Set(["caption-skin.html", "podcast-lanes.html"]);
 const HEVC_CODEC_RE = /^(?:hevc|h265|hev1|hvc1)$/i;
 
 interface HtmlSourceEntry {
@@ -47,7 +60,7 @@ interface HtmlSourceEntry {
 }
 
 function contentDigest(text: string): string {
-  return createHash('sha256').update(text).digest('hex');
+  return createHash("sha256").update(text).digest("hex");
 }
 
 function isRemoteOrInlineUrl(url: string): boolean {
@@ -67,7 +80,8 @@ function cleanAssetUrl(raw: string): string {
 function isSnippetFragment(html: string): boolean {
   const trimmed = html.trim();
   if (!trimmed) return true;
-  if (/<!doctype|<html\b|<head\b|<body\b|<template\b|data-composition-id/i.test(trimmed)) return false;
+  if (/<!doctype|<html\b|<head\b|<body\b|<template\b|data-composition-id/i.test(trimmed))
+    return false;
   return true;
 }
 
@@ -75,16 +89,17 @@ function collectExternalStylesVirtual(
   project: VirtualProjectReader,
   html: string,
   compSrcPath?: string,
-): NonNullable<HyperframeLinterOptions['externalStyles']> {
+): NonNullable<HyperframeLinterOptions["externalStyles"]> {
   const doc = parseHTMLContent(html);
-  const baseDir = compSrcPath ? virtualDirname(compSrcPath) : '';
-  const out: NonNullable<HyperframeLinterOptions['externalStyles']> = [];
+  const baseDir = compSrcPath ? virtualDirname(compSrcPath) : "";
+  const out: NonNullable<HyperframeLinterOptions["externalStyles"]> = [];
 
   for (const link of [...doc.querySelectorAll('link[rel="stylesheet"]')]) {
-    const href = (link.getAttribute('href') || '').trim();
-    if (!href || isNonRelativeUrl(href) || href.startsWith('/')) continue;
+    const href = (link.getAttribute("href") || "").trim();
+    if (!href || isNonRelativeUrl(href) || href.startsWith("/")) continue;
     const resolved =
-      resolveVirtualPath(baseDir, cleanAssetUrl(href)) ?? resolveVirtualPath('', cleanAssetUrl(href));
+      resolveVirtualPath(baseDir, cleanAssetUrl(href)) ??
+      resolveVirtualPath("", cleanAssetUrl(href));
     if (!resolved) continue;
     const content = project.readText(resolved);
     if (content === null) continue;
@@ -97,33 +112,36 @@ function collectExternalScriptsVirtual(
   project: VirtualProjectReader,
   html: string,
   compSrcPath?: string,
-): NonNullable<HyperframeLinterOptions['externalScripts']> {
+): NonNullable<HyperframeLinterOptions["externalScripts"]> {
   const doc = parseHTMLContent(html);
-  const baseDir = compSrcPath ? virtualDirname(compSrcPath) : '';
-  const out: NonNullable<HyperframeLinterOptions['externalScripts']> = [];
+  const baseDir = compSrcPath ? virtualDirname(compSrcPath) : "";
+  const out: NonNullable<HyperframeLinterOptions["externalScripts"]> = [];
 
-  for (const script of [...doc.querySelectorAll('script[src]')]) {
-    const src = (script.getAttribute('src') || '').trim();
-    if (!src || isNonRelativeUrl(src) || src.startsWith('/')) continue;
+  for (const script of [...doc.querySelectorAll("script[src]")]) {
+    const src = (script.getAttribute("src") || "").trim();
+    if (!src || isNonRelativeUrl(src) || src.startsWith("/")) continue;
     const resolved =
-      resolveVirtualPath(baseDir, cleanAssetUrl(src)) ?? resolveVirtualPath('', cleanAssetUrl(src));
+      resolveVirtualPath(baseDir, cleanAssetUrl(src)) ?? resolveVirtualPath("", cleanAssetUrl(src));
     if (!resolved) continue;
     const content = project.readText(resolved);
     if (content === null) continue;
     const attrs = Array.from(script.attributes)
       .map((a) => `${a.name}="${a.value}"`)
-      .join(' ');
+      .join(" ");
     out.push({ src, attrs, content, file: resolved, rootRelativePath: resolved });
   }
   return out;
 }
 
-function extractDeclaredFontFamilies(project: VirtualProjectReader, htmlSources: readonly HtmlSourceEntry[]): string[] {
+function extractDeclaredFontFamilies(
+  project: VirtualProjectReader,
+  htmlSources: readonly HtmlSourceEntry[],
+): string[] {
   const families = new Set<string>();
   const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*(?:"([^"]+)"|'([^']+)'|([^;}\n]+))/gi;
   const scan = (text: string) => {
     for (const match of text.matchAll(fontFaceRe)) {
-      const fam = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+      const fam = (match[1] ?? match[2] ?? match[3] ?? "").trim();
       if (fam) families.add(fam);
     }
   };
@@ -161,7 +179,7 @@ function lintProjectAudioFilesVirtual(
   const rootAudio = project
     .listFiles()
     .map((f) => f.path)
-    .filter((p) => !p.includes('/') && AUDIO_EXTENSIONS.has(path.posix.extname(p).toLowerCase()));
+    .filter((p) => !p.includes("/") && AUDIO_EXTENSIONS.has(path.posix.extname(p).toLowerCase()));
   if (rootAudio.length === 0) return [];
   const hasAudio = htmlSources.some(({ html }) => /<audio\b/i.test(html));
   const hasAudibleVideo = htmlSources.some(({ html }) =>
@@ -170,9 +188,9 @@ function lintProjectAudioFilesVirtual(
   if (hasAudio || hasAudibleVideo) return [];
   return [
     {
-      code: 'audio_file_without_element',
-      severity: 'warning',
-      message: `Found audio file(s) in project (${rootAudio.join(', ')}) but no <audio> element in any composition. The rendered video will be silent.`,
+      code: "audio_file_without_element",
+      severity: "warning",
+      message: `Found audio file(s) in project (${rootAudio.join(", ")}) but no <audio> element in any composition. The rendered video will be silent.`,
       fixHint: `Add an <audio id="my-audio" src="${rootAudio[0]}" data-start="0" data-duration="__DURATION__" data-track-index="0" data-volume="1"></audio> element inside the composition root.`,
     },
   ];
@@ -184,18 +202,21 @@ function lintMissingMediaAssetsVirtual(
 ): HyperframeLintFinding[] {
   const findings: HyperframeLintFinding[] = [];
   const missingAudioByFile = new Map<string, Set<string>>();
-  const missingVisualByFileTag = new Map<string, { file: string; tag: string; srcs: Set<string> }>();
+  const missingVisualByFileTag = new Map<
+    string,
+    { file: string; tag: string; srcs: Set<string> }
+  >();
 
   for (const { html, compSrcPath } of htmlSources) {
-    const file = compSrcPath ?? 'index.html';
+    const file = compSrcPath ?? "index.html";
     const doc = parseHTMLContent(html);
-    for (const el of [...doc.querySelectorAll('audio, video, img, source')]) {
+    for (const el of [...doc.querySelectorAll("audio, video, img, source")]) {
       const tag = el.tagName.toLowerCase();
-      const rawSrc = (el.getAttribute('src') || '').trim();
+      const rawSrc = (el.getAttribute("src") || "").trim();
       if (!rawSrc || isPlaceholder(rawSrc) || isRemoteOrInlineUrl(rawSrc)) continue;
       const { resolved, clean } = resolveProjectRelativeAsset(project, rawSrc, compSrcPath);
       if (resolved) continue;
-      if (tag === 'audio') {
+      if (tag === "audio") {
         const set = missingAudioByFile.get(file) ?? new Set<string>();
         set.add(clean || rawSrc);
         missingAudioByFile.set(file, set);
@@ -211,25 +232,27 @@ function lintMissingMediaAssetsVirtual(
   for (const [file, srcs] of missingAudioByFile) {
     const unique = [...srcs];
     findings.push({
-      code: 'audio_src_not_found',
-      severity: 'error',
+      code: "audio_src_not_found",
+      severity: "error",
       file,
-      message: `<audio> element references file(s) not found in the project: ${unique.join(', ')}. The rendered video will be silent.`,
-      fixHint: `Add ${unique.map((s) => `"${s}"`).join(', ')} to the project or update the src attribute.`,
+      message: `<audio> element references file(s) not found in the project: ${unique.join(", ")}. The rendered video will be silent.`,
+      fixHint: `Add ${unique.map((s) => `"${s}"`).join(", ")} to the project or update the src attribute.`,
     });
   }
 
   for (const { file, tag, srcs } of missingVisualByFileTag.values()) {
     const unique = [...srcs];
     const urlEncodedHint =
-      unique.length === 1 && /[?#]/.test(unique[0]) && project.exists(normalizeVirtualPath(unique[0]))
+      unique.length === 1 &&
+      /[?#]/.test(unique[0]) &&
+      project.exists(normalizeVirtualPath(unique[0]))
         ? `Write the src as "${encodeUrlPath(unique[0])}".`
-        : `Add ${unique.map((s) => `"${s}"`).join(', ')} to the project or update the src attribute.`;
+        : `Add ${unique.map((s) => `"${s}"`).join(", ")} to the project or update the src attribute.`;
     findings.push({
-      code: 'missing_local_asset',
-      severity: 'error',
+      code: "missing_local_asset",
+      severity: "error",
       file,
-      message: `<${tag}> element references local file(s) not found in the project: ${unique.join(', ')}. The renderer will silently skip these and produce a video with missing visuals.`,
+      message: `<${tag}> element references local file(s) not found in the project: ${unique.join(", ")}. The renderer will silently skip these and produce a video with missing visuals.`,
       fixHint: urlEncodedHint,
     });
   }
@@ -245,14 +268,16 @@ function lintStylesheetAndMaskAssetsVirtual(
   const seenStylesheetMissing = new Set<string>();
 
   for (const { html, compSrcPath } of htmlSources) {
-    const file = compSrcPath ?? 'index.html';
+    const file = compSrcPath ?? "index.html";
     const doc = parseHTMLContent(html);
 
     // Check inline <style> mask-image urls
-    for (const styleEl of [...doc.querySelectorAll('style')]) {
-      const css = styleEl.textContent || '';
-      for (const match of css.matchAll(/(?:-webkit-)?mask-image\s*:\s*[^;{}]*url\(\s*(["']?)([^)"']+)\1\s*\)/gi)) {
-        const rawUrl = (match[2] ?? '').trim();
+    for (const styleEl of [...doc.querySelectorAll("style")]) {
+      const css = styleEl.textContent || "";
+      for (const match of css.matchAll(
+        /(?:-webkit-)?mask-image\s*:\s*[^;{}]*url\(\s*(["']?)([^)"']+)\1\s*\)/gi,
+      )) {
+        const rawUrl = (match[2] ?? "").trim();
         if (!rawUrl || isPlaceholder(rawUrl) || isRemoteOrInlineUrl(rawUrl)) continue;
         const { resolved, clean } = resolveProjectRelativeAsset(project, rawUrl, compSrcPath);
         if (!resolved) {
@@ -265,10 +290,16 @@ function lintStylesheetAndMaskAssetsVirtual(
 
     // Check linked stylesheets
     for (const ext of collectExternalStylesVirtual(project, html, compSrcPath)) {
-      const cssDir = virtualDirname(ext.rootRelativePath ?? '');
+      const cssDir = virtualDirname(ext.rootRelativePath ?? "");
       for (const match of ext.content.matchAll(CSS_URL_RE)) {
-        const rawUrl = (match[2] ?? '').trim();
-        if (!rawUrl || isPlaceholder(rawUrl) || isRemoteOrInlineUrl(rawUrl) || rawUrl.startsWith('/')) continue;
+        const rawUrl = (match[2] ?? "").trim();
+        if (
+          !rawUrl ||
+          isPlaceholder(rawUrl) ||
+          isRemoteOrInlineUrl(rawUrl) ||
+          rawUrl.startsWith("/")
+        )
+          continue;
         const clean = cleanAssetUrl(rawUrl);
         const beside = resolveVirtualPath(cssDir, clean);
         if (beside && project.exists(beside)) continue;
@@ -276,8 +307,8 @@ function lintStylesheetAndMaskAssetsVirtual(
         if (seenStylesheetMissing.has(key)) continue;
         seenStylesheetMissing.add(key);
         findings.push({
-          code: 'missing_stylesheet_asset',
-          severity: 'warning',
+          code: "missing_stylesheet_asset",
+          severity: "warning",
           file: ext.rootRelativePath,
           message: `${ext.rootRelativePath} references url(${clean}), which is not found beside the stylesheet.`,
           fixHint: `Add "${clean}" beside ${ext.rootRelativePath} or update the url().`,
@@ -288,21 +319,24 @@ function lintStylesheetAndMaskAssetsVirtual(
 
   for (const [file, urls] of maskMissingByFile) {
     findings.push({
-      code: 'texture_mask_asset_not_found',
-      severity: 'error',
+      code: "texture_mask_asset_not_found",
+      severity: "error",
       file,
-      message: `CSS mask-image references file(s) not found in the project: ${[...urls].join(', ')}.`,
-      fixHint: 'Add the missing texture mask files or update mask-image URLs.',
+      message: `CSS mask-image references file(s) not found in the project: ${[...urls].join(", ")}.`,
+      fixHint: "Add the missing texture mask files or update mask-image URLs.",
     });
   }
 
   return findings;
 }
 
-function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader): HyperframeLintFinding[] {
+function lintMultipleRootCompositionsVirtual(
+  project: VirtualProjectReader,
+): HyperframeLintFinding[] {
   const rootComps: string[] = [];
   for (const file of project.listFiles()) {
-    if (file.path.includes('/') || !file.path.endsWith('.html') || file.path.startsWith('._')) continue;
+    if (file.path.includes("/") || !file.path.endsWith(".html") || file.path.startsWith("._"))
+      continue;
     if (PAGES_OPENED_BESIDE_INDEX.has(file.path)) continue;
     const html = project.readText(file.path);
     if (html && /data-composition-id/i.test(html)) {
@@ -312,10 +346,10 @@ function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader): Hyp
   if (rootComps.length <= 1) return [];
   return [
     {
-      code: 'multiple_root_compositions',
-      severity: 'error',
-      message: `Multiple root-level HTML files with data-composition-id: ${rootComps.join(', ')}.`,
-      fixHint: 'A project should have exactly one root index.html with data-composition-id.',
+      code: "multiple_root_compositions",
+      severity: "error",
+      message: `Multiple root-level HTML files with data-composition-id: ${rootComps.join(", ")}.`,
+      fixHint: "A project should have exactly one root index.html with data-composition-id.",
     },
   ];
 }
@@ -325,27 +359,27 @@ function lintBlankRootWithStandaloneVirtual(
   htmlSources: readonly HtmlSourceEntry[],
 ): HyperframeLintFinding[] {
   const rootDoc = parseHTMLContent(rootHtml);
-  const root = rootDoc.querySelector('body [data-composition-id]');
-  if (!root || root.querySelector('*:not(script):not(style):not(link):not(meta):not(template)')) {
+  const root = rootDoc.querySelector("body [data-composition-id]");
+  if (!root || root.querySelector("*:not(script):not(style):not(link):not(meta):not(template)")) {
     return [];
   }
   const standalone: string[] = [];
   for (const src of htmlSources) {
     if (!src.compSrcPath) continue;
     const doc = parseHTMLContent(src.html);
-    const comp = doc.querySelector('body [data-composition-id]');
+    const comp = doc.querySelector("body [data-composition-id]");
     if (!comp) continue;
     const hasContent = Array.from(
-      comp.querySelectorAll('.clip, [data-start], [data-end], video, audio, img, svg, canvas'),
-    ).some((el) => !el.hasAttribute('data-composition-src'));
+      comp.querySelectorAll(".clip, [data-start], [data-end], video, audio, img, svg, canvas"),
+    ).some((el) => !el.hasAttribute("data-composition-src"));
     if (hasContent) standalone.push(src.compSrcPath);
   }
   if (standalone.length === 0) return [];
   return [
     {
-      code: 'blank_root_with_standalone_composition',
-      severity: 'error',
-      message: `The default index.html composition has no renderable content, but ${standalone.join(', ')} contains a standalone timed composition.`,
+      code: "blank_root_with_standalone_composition",
+      severity: "error",
+      message: `The default index.html composition has no renderable content, but ${standalone.join(", ")} contains a standalone timed composition.`,
       fixHint: `Move the authored composition into index.html or mount it with data-composition-src.`,
       suggestedComposition: standalone[0],
     },
@@ -363,16 +397,20 @@ function lintMissingOrEmptySubCompositionsVirtual(
 
   const walk = (html: string, containingPath: string) => {
     for (const match of html.matchAll(subSrcRe)) {
-      const srcPath = (match[1] ?? match[2] ?? '').trim();
+      const srcPath = (match[1] ?? match[2] ?? "").trim();
       if (!srcPath || isPlaceholder(srcPath) || isRemoteOrInlineUrl(srcPath)) continue;
-      const normalized = resolveCompositionReference(project, containingPath, decodedUrlPath(srcPath));
+      const normalized = resolveCompositionReference(
+        project,
+        containingPath,
+        decodedUrlPath(srcPath),
+      );
       if (normalized && visited.has(normalized)) continue;
       if (normalized) visited.add(normalized);
       const subHtml = normalized ? project.readText(normalized) : null;
       if (subHtml === null || !normalized) {
         findings.push({
-          code: 'missing_or_empty_sub_composition',
-          severity: 'error',
+          code: "missing_or_empty_sub_composition",
+          severity: "error",
           message: `data-composition-src references "${srcPath}", but the file does not exist.`,
           fixHint: `Write valid HTML into "${srcPath}" with a data-composition-id root.`,
         });
@@ -381,9 +419,9 @@ function lintMissingOrEmptySubCompositionsVirtual(
       const validity = checkSubCompositionUsability(subHtml, parseHTMLContent);
       if (!validity.ok) {
         findings.push({
-          code: 'missing_or_empty_sub_composition',
-          severity: 'error',
-          message: `data-composition-src references "${srcPath}", but ${validity.detail ?? 'the file is empty or invalid'}.`,
+          code: "missing_or_empty_sub_composition",
+          severity: "error",
+          message: `data-composition-src references "${srcPath}", but ${validity.detail ?? "the file is empty or invalid"}.`,
           fixHint: `Write valid HTML into "${srcPath}" containing an element with data-composition-id, data-width, and data-height.`,
         });
         continue;
@@ -408,7 +446,7 @@ function lintDuplicateAudioTracksVirtual(
   }
   const spans: AudioSpan[] = [];
   const parseNumeric = (raw: string | null): number | null => {
-    if (raw === null || raw.trim() === '') return null;
+    if (raw === null || raw.trim() === "") return null;
     const n = Number(raw);
     return Number.isFinite(n) ? n : null;
   };
@@ -422,24 +460,27 @@ function lintDuplicateAudioTracksVirtual(
     mounting: string[],
   ) => {
     for (const el of Array.from(parent.children)) {
-      if (el.tagName === 'TEMPLATE') {
+      if (el.tagName === "TEMPLATE") {
         const tmpl = el as HTMLTemplateElement;
         if (tmpl.content) visit(tmpl.content, doc, starts, origin, slots, mounting);
         continue;
       }
       const tag = el.tagName.toLowerCase();
-      if (tag === 'audio' || (tag === 'video' && !el.hasAttribute('muted') && el.getAttribute('data-muted') !== 'true')) {
-        const trackStr = el.getAttribute('data-track-index');
-        if (trackStr && el.hasAttribute('data-start')) {
+      if (
+        tag === "audio" ||
+        (tag === "video" && !el.hasAttribute("muted") && el.getAttribute("data-muted") !== "true")
+      ) {
+        const trackStr = el.getAttribute("data-track-index");
+        if (trackStr && el.hasAttribute("data-start")) {
           const start = resolveMediaStartSeconds({
-            authoredStart: parseNumeric(el.getAttribute('data-start')),
+            authoredStart: parseNumeric(el.getAttribute("data-start")),
             hostStart: origin,
-            hasAutoStart: el.hasAttribute('data-hf-auto-start'),
+            hasAutoStart: el.hasAttribute("data-hf-auto-start"),
             basis: el.getAttribute(MEDIA_START_BASIS_ATTR),
             ordinaryStart: () => origin + resolveReferencedStart(doc, el, starts, new Set()),
           });
           const dur =
-            parseNumeric(el.getAttribute('data-duration')) ??
+            parseNumeric(el.getAttribute("data-duration")) ??
             resolveReferencedDuration(doc, el, starts, new Set());
           const kept = cutToHostSlots({ start, end: start + (dur ?? Infinity) }, slots);
           if (kept.end > kept.start) {
@@ -447,25 +488,29 @@ function lintDuplicateAudioTracksVirtual(
               trackIndex: Number.parseInt(trackStr, 10),
               start: kept.start,
               end: kept.end,
-              src: el.getAttribute('src') || 'unknown',
+              src: el.getAttribute("src") || "unknown",
             });
           }
         }
       }
-      if (el.hasAttribute('data-composition-id') || el.hasAttribute('data-composition-src')) {
+      if (el.hasAttribute("data-composition-id") || el.hasAttribute("data-composition-src")) {
         const localStart = origin + resolveReferencedStart(doc, el, starts, new Set());
         const localDur = resolveReferencedDuration(doc, el, starts, new Set());
         const nextSlots: HostSlot[] =
           localDur === null ? slots : [...slots, { start: localStart, end: localStart + localDur }];
         const nextOrigin = compositionOriginSeconds(localStart, el);
-        const subSrc = el.getAttribute('data-composition-src')?.trim();
+        const subSrc = el.getAttribute("data-composition-src")?.trim();
         if (subSrc && !isPlaceholder(subSrc) && !isRemoteOrInlineUrl(subSrc)) {
-          const normalized = resolveCompositionReference(project, mounting.at(-1)!, decodedUrlPath(subSrc));
+          const normalized = resolveCompositionReference(
+            project,
+            mounting.at(-1)!,
+            decodedUrlPath(subSrc),
+          );
           if (normalized && !mounting.includes(normalized)) {
             const subHtml = project.readText(normalized);
             if (subHtml) {
               const subDoc = parseHTMLContent(subHtml);
-              const subRoot = subDoc.querySelector('[data-composition-id]') ?? subDoc.body;
+              const subRoot = subDoc.querySelector("[data-composition-id]") ?? subDoc.body;
               if (subRoot) {
                 visit(subRoot, subDoc, new Map(), nextOrigin, nextSlots, [...mounting, normalized]);
               }
@@ -490,10 +535,10 @@ function lintDuplicateAudioTracksVirtual(
       if (a.trackIndex !== b.trackIndex) continue;
       if (a.start < b.end - 0.001 && b.start < a.end - 0.001) {
         findings.push({
-          code: 'duplicate_audio_track',
-          severity: 'warning',
+          code: "duplicate_audio_track",
+          severity: "warning",
           message: `Multiple audible <audio>/<video> elements on track ${a.trackIndex} overlap (${a.src} and ${b.src}).`,
-          fixHint: 'Use non-overlapping time windows or different track indices.',
+          fixHint: "Use non-overlapping time windows or different track indices.",
         });
       }
     }
@@ -513,10 +558,10 @@ function lintVideoMetadataVirtual(
   const seenHevc = new Set<string>();
 
   for (const { html, compSrcPath } of htmlSources) {
-    const file = compSrcPath ?? 'index.html';
+    const file = compSrcPath ?? "index.html";
     const doc = parseHTMLContent(html);
-    for (const el of [...doc.querySelectorAll('video')]) {
-      const rawSrc = (el.getAttribute('src') || '').trim();
+    for (const el of [...doc.querySelectorAll("video")]) {
+      const rawSrc = (el.getAttribute("src") || "").trim();
       if (!rawSrc || isPlaceholder(rawSrc) || isRemoteOrInlineUrl(rawSrc)) continue;
       const { resolved } = resolveProjectRelativeAsset(project, rawSrc, compSrcPath);
       if (!resolved) continue;
@@ -525,14 +570,14 @@ function lintVideoMetadataVirtual(
 
       const mediaStart = readMediaOffsetSeconds((name) => el.getAttribute(name));
       if (
-        typeof meta.durationSec === 'number' &&
+        typeof meta.durationSec === "number" &&
         Number.isFinite(meta.durationSec) &&
         meta.durationSec > 0 &&
         mediaStart >= meta.durationSec
       ) {
         findings.push({
-          code: 'video_media_start_past_eof',
-          severity: 'error',
+          code: "video_media_start_past_eof",
+          severity: "error",
           file,
           elementId: el.id || undefined,
           message: `<video src="${rawSrc}"> sets media start (${mediaStart}s) at or past video duration (${meta.durationSec.toFixed(2)}s).`,
@@ -543,12 +588,13 @@ function lintVideoMetadataVirtual(
       if (meta.codec && HEVC_CODEC_RE.test(meta.codec) && !seenHevc.has(resolved)) {
         seenHevc.add(resolved);
         findings.push({
-          code: 'hevc_preview_codec',
-          severity: 'warning',
+          code: "hevc_preview_codec",
+          severity: "warning",
           file,
           elementId: el.id || undefined,
           message: `<video src="${rawSrc}"> uses HEVC (${meta.codec}) which may not decode in all browsers.`,
-          fixHint: 'Transcode to H.264 (avc1) for universal Studio preview and export compatibility.',
+          fixHint:
+            "Transcode to H.264 (avc1) for universal Studio preview and export compatibility.",
         });
       }
     }
@@ -571,14 +617,14 @@ export interface DisklessLintSummary extends ProjectLintResult {
  */
 export async function lintProjectInMemory(
   project: VirtualProjectReader,
-  options: { entryFile?: string; host?: 'studio' | 'cli'; distributed?: boolean } = {},
+  options: { entryFile?: string; host?: "studio" | "cli"; distributed?: boolean } = {},
 ): Promise<DisklessLintSummary> {
-  const entryFile = normalizeVirtualPath(options.entryFile ?? 'index.html');
+  const entryFile = normalizeVirtualPath(options.entryFile ?? "index.html");
   const rootHtml = project.readText(entryFile);
   if (rootHtml === null) {
     const missing: HyperframeLintFinding = {
-      code: 'missing_entry_html',
-      severity: 'error',
+      code: "missing_entry_html",
+      severity: "error",
       file: entryFile,
       message: `${entryFile} not found in project.`,
     };
@@ -590,7 +636,7 @@ export async function lintProjectInMemory(
       findings: [missing],
     };
     return {
-      results: [{ file: entryFile, result: emptyRes, contentHash: contentDigest('') }],
+      results: [{ file: entryFile, result: emptyRes, contentHash: contentDigest("") }],
       totalErrors: 1,
       totalWarnings: 0,
       totalInfos: 0,
@@ -603,9 +649,9 @@ export async function lintProjectInMemory(
     };
   }
 
-  const host = options.host ?? 'studio';
+  const host = options.host ?? "studio";
   const distributed = options.distributed ?? true;
-  const rootCompSrcPath = entryFile === 'index.html' ? undefined : entryFile;
+  const rootCompSrcPath = entryFile === "index.html" ? undefined : entryFile;
 
   const allHtmlSources: HtmlSourceEntry[] = [{ html: rootHtml, compSrcPath: rootCompSrcPath }];
   const subCompEntries: Array<{ path: string; html: string }> = [];
@@ -613,10 +659,10 @@ export async function lintProjectInMemory(
   if (!options.entryFile) {
     for (const file of project.listFiles()) {
       if (
-        file.path.startsWith('compositions/') &&
-        !file.path.startsWith('compositions/components/') &&
-        file.path.endsWith('.html') &&
-        !path.posix.basename(file.path).startsWith('._')
+        file.path.startsWith("compositions/") &&
+        !file.path.startsWith("compositions/components/") &&
+        file.path.endsWith(".html") &&
+        !path.posix.basename(file.path).startsWith("._")
       ) {
         const html = project.readText(file.path);
         if (html !== null) {
@@ -628,7 +674,7 @@ export async function lintProjectInMemory(
   }
 
   const projectFontFamilies = extractDeclaredFontFamilies(project, allHtmlSources);
-  const results: ProjectLintResult['results'] = [];
+  const results: ProjectLintResult["results"] = [];
 
   const rootResult = await lintHyperframeHtml(rootHtml, {
     filePath: entryFile,
@@ -669,12 +715,13 @@ export async function lintProjectInMemory(
 
   for (const finding of projectFindings) {
     const owner =
-      (finding.file ? results.find((entry) => entry.file === finding.file)?.result : undefined) ?? rootResult;
+      (finding.file ? results.find((entry) => entry.file === finding.file)?.result : undefined) ??
+      rootResult;
     owner.findings.push(finding);
-    if (finding.severity === 'error') {
+    if (finding.severity === "error") {
       owner.errorCount += 1;
       owner.ok = false;
-    } else if (finding.severity === 'warning') {
+    } else if (finding.severity === "warning") {
       owner.warningCount += 1;
     } else {
       owner.infoCount += 1;

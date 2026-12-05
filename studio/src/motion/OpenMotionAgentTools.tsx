@@ -1,14 +1,14 @@
-import { useEffect } from 'react';
-import { studioApiFetch } from '../utils/studioApiFetch';
-import { resolvePendingCloudDisklessMode } from '../utils/cloudRuntime';
-import { readStudioUiPreferences } from '../utils/studioUiPreferences';
-import { makeStudioDebugLogger } from '../utils/studioDebug';
-import { getModelContext, getNativeModelContext } from '../webmcp/types';
-import { loadModelContextPolyfill } from '../webmcp/polyfill';
-import { registerStudioTools } from '../webmcp/registrar';
-import { useCloudWebMode } from './entitlementModalBus';
+import { useEffect } from "react";
+import { studioApiFetch } from "../utils/studioApiFetch";
+import { resolvePendingCloudDisklessMode } from "../utils/cloudRuntime";
+import { readStudioUiPreferences } from "../utils/studioUiPreferences";
+import { makeStudioDebugLogger } from "../utils/studioDebug";
+import { getModelContext, getNativeModelContext } from "../webmcp/types";
+import { loadModelContextPolyfill } from "../webmcp/polyfill";
+import { registerStudioTools } from "../webmcp/registrar";
+import { useCloudWebMode } from "./entitlementModalBus";
 
-const log = makeStudioDebugLogger('webmcp');
+const log = makeStudioDebugLogger("webmcp");
 
 export function OpenMotionAgentTools({ polyfillOnly = false }: { polyfillOnly?: boolean } = {}) {
   const cloudMode = useCloudWebMode();
@@ -23,11 +23,11 @@ export function OpenMotionAgentTools({ polyfillOnly = false }: { polyfillOnly?: 
       if (controller.signal.aborted) return;
       if (polyfillOnly && getNativeModelContext()) return;
       void (async () => {
-        const context = getModelContext() ?? await loadModelContextPolyfill();
+        const context = getModelContext() ?? (await loadModelContextPolyfill());
         if (!context || controller.signal.aborted) return;
         if (polyfillOnly && getNativeModelContext()) return;
         const [{ buildOpenMotionWebMcpTools }, resolvedCloudMode] = await Promise.all([
-          import('../../../shared/webmcp-tools'),
+          import("../../../shared/webmcp-tools"),
           cloudMode ? Promise.resolve(true) : resolvePendingCloudDisklessMode(),
         ]);
         if (controller.signal.aborted) return;
@@ -35,22 +35,25 @@ export function OpenMotionAgentTools({ polyfillOnly = false }: { polyfillOnly?: 
           context,
           buildOpenMotionWebMcpTools(studioApiFetch, {
             cloud: resolvedCloudMode,
-            publicOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
+            publicOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
           }),
           controller.signal,
         );
-        log('openmotion_registered', { ...report });
-      })().catch(error => log('openmotion_registration_failed', {
-        message: error instanceof Error ? error.message : String(error),
-      }));
+        log("openmotion_registered", { ...report });
+      })().catch((error) =>
+        log("openmotion_registration_failed", {
+          message: error instanceof Error ? error.message : String(error),
+        }),
+      );
     };
 
-    const isTestOrAutomation = import.meta.env.MODE === 'test'
-      || (typeof navigator !== 'undefined' && navigator.webdriver === true);
+    const isTestOrAutomation =
+      import.meta.env.MODE === "test" ||
+      (typeof navigator !== "undefined" && navigator.webdriver === true);
 
     if (getModelContext() || isTestOrAutomation) {
       registerTools();
-    } else if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+    } else if (typeof window !== "undefined" && "requestIdleCallback" in window) {
       idleHandle = window.requestIdleCallback(registerTools, { timeout: 2000 });
     } else {
       timeoutHandle = globalThis.setTimeout(registerTools, 800);
@@ -58,7 +61,11 @@ export function OpenMotionAgentTools({ polyfillOnly = false }: { polyfillOnly?: 
 
     return () => {
       controller.abort();
-      if (idleHandle !== undefined && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+      if (
+        idleHandle !== undefined &&
+        typeof window !== "undefined" &&
+        "cancelIdleCallback" in window
+      ) {
         window.cancelIdleCallback(idleHandle);
       }
       if (timeoutHandle !== undefined) {

@@ -210,7 +210,8 @@
   gap: var(--motion-space-6);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
-  transition: border-color var(--motion-duration-fast) var(--motion-ease-out),
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
     background-color var(--motion-duration-fast) var(--motion-ease-out),
     color var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -243,7 +244,10 @@
   display: block;
 }
 
-[data-motion-studio]:not([data-theme="paper"]) .om-superagent-agent-ico :is([data-provider="cursor-agent"], [data-provider="openai"]) img {
+[data-motion-studio]:not([data-theme="paper"])
+  .om-superagent-agent-ico
+  :is([data-provider="cursor-agent"], [data-provider="openai"])
+  img {
   filter: brightness(0) invert(1);
 }
 

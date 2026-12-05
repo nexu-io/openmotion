@@ -1,5 +1,5 @@
-import { parseHTMLContent } from '@hyperframes/core/compiler';
-import { CANVAS_DIMENSIONS } from '@hyperframes/parsers';
+import { parseHTMLContent } from "@hyperframes/core/compiler";
+import { CANVAS_DIMENSIONS } from "@hyperframes/parsers";
 import {
   readDataDurationSeconds,
   readMediaOffsetSeconds,
@@ -7,7 +7,7 @@ import {
   resolveMediaDuration,
   type MediaDurationSource,
   type MediaTag,
-} from '@hyperframes/parsers/media-duration';
+} from "@hyperframes/parsers/media-duration";
 import {
   MEDIA_START_BASIS_ATTR,
   compositionOriginSeconds,
@@ -15,25 +15,28 @@ import {
   hostInPointSeconds,
   resolveMediaStartSeconds,
   type HostSlot,
-} from '@hyperframes/parsers/media-timing';
-import { resolveReferencedDuration, resolveReferencedStart } from '@hyperframes/parsers/reference-resolver';
+} from "@hyperframes/parsers/media-timing";
+import {
+  resolveReferencedDuration,
+  resolveReferencedStart,
+} from "@hyperframes/parsers/reference-resolver";
 import {
   isSubCompositionHost,
   topLevelElements,
   trackKindOf,
   type StructureNode,
   type TrackKind,
-} from '@hyperframes/parsers/top-level-elements';
+} from "@hyperframes/parsers/top-level-elements";
 import {
   normalizeVirtualPath,
   resolveVirtualPath,
   virtualDirname,
   type VirtualProjectReader,
-} from '../virtual-project-store.ts';
+} from "../virtual-project-store.ts";
 
 export interface ProjectInfoResult {
   readonly name: string;
-  readonly resolution: 'landscape' | 'portrait' | 'square';
+  readonly resolution: "landscape" | "portrait" | "square";
   readonly width: number;
   readonly height: number;
   readonly fps: number;
@@ -45,10 +48,10 @@ export interface ProjectInfoResult {
   readonly fileCount: number;
 }
 
-function orientation(width: number, height: number): 'landscape' | 'portrait' | 'square' {
-  if (width > height) return 'landscape';
-  if (height > width) return 'portrait';
-  return 'square';
+function orientation(width: number, height: number): "landscape" | "portrait" | "square" {
+  if (width > height) return "landscape";
+  if (height > width) return "portrait";
+  return "square";
 }
 
 function parsePositiveInt(value: string | null): number | null {
@@ -58,7 +61,7 @@ function parsePositiveInt(value: string | null): number | null {
 }
 
 function parseNumeric(value: string | null): number | null {
-  if (value === null || value.trim() === '') return null;
+  if (value === null || value.trim() === "") return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -83,13 +86,16 @@ function parseFpsNumber(raw: string | null): number {
  * Parses `index.html` via `@hyperframes/core/compiler` + `@hyperframes/parsers` and sums
  * `sizeBytes` from `VirtualProjectReader` (zero disk access).
  */
-export function infoInMemory(project: VirtualProjectReader, entryFile = 'index.html'): ProjectInfoResult {
+export function infoInMemory(
+  project: VirtualProjectReader,
+  entryFile = "index.html",
+): ProjectInfoResult {
   const normalizedEntry = normalizeVirtualPath(entryFile);
-  const html = project.readText(normalizedEntry) ?? '';
+  const html = project.readText(normalizedEntry) ?? "";
   const doc = parseHTMLContent(html);
   const root =
     doc.querySelector('[data-composition-id][data-root="true"]') ??
-    doc.querySelector('[data-composition-id]') ??
+    doc.querySelector("[data-composition-id]") ??
     doc.body;
 
   const timeline = timelineInMemory(project, normalizedEntry);
@@ -102,13 +108,16 @@ export function infoInMemory(project: VirtualProjectReader, entryFile = 'index.h
     typeCounts[row.kind] = (typeCounts[row.kind] ?? 0) + 1;
   }
 
-  const declaredRes = root?.getAttribute('data-resolution')?.trim() ?? 'landscape';
-  const dimensionsMap = CANVAS_DIMENSIONS as Record<string, { readonly width: number; readonly height: number }>;
+  const declaredRes = root?.getAttribute("data-resolution")?.trim() ?? "landscape";
+  const dimensionsMap = CANVAS_DIMENSIONS as Record<
+    string,
+    { readonly width: number; readonly height: number }
+  >;
   const fallback = dimensionsMap[declaredRes] ?? { width: 1920, height: 1080 };
-  const width = parsePositiveInt(root?.getAttribute('data-width') ?? null) ?? fallback.width;
-  const height = parsePositiveInt(root?.getAttribute('data-height') ?? null) ?? fallback.height;
+  const width = parsePositiveInt(root?.getAttribute("data-width") ?? null) ?? fallback.width;
+  const height = parsePositiveInt(root?.getAttribute("data-height") ?? null) ?? fallback.height;
   const duration = readDataDurationSeconds((name) => root?.getAttribute(name)) ?? maxEnd;
-  const fps = parseFpsNumber(root?.getAttribute('data-fps') ?? null);
+  const fps = parseFpsNumber(root?.getAttribute("data-fps") ?? null);
 
   let totalSize = 0;
   const files = project.listFiles();
@@ -172,7 +181,7 @@ export interface TimelineRow {
   readonly volume: number | null;
   readonly playbackRate: number | null;
   readonly durationAuthored: boolean;
-  readonly durationSource: MediaDurationSource | 'inner' | null;
+  readonly durationSource: MediaDurationSource | "inner" | null;
   readonly pendingReason: string | null;
   readonly elementId: string | null;
   readonly hfId: string | null;
@@ -211,7 +220,7 @@ interface RawRow {
   volume: number | null;
   playbackRate: number | null;
   durationAuthored: boolean;
-  durationSource: MediaDurationSource | 'inner' | null;
+  durationSource: MediaDurationSource | "inner" | null;
   pendingReason: string | null;
   elementId: string | null;
   hfId: string | null;
@@ -220,7 +229,7 @@ interface RawRow {
   inside: RawRow[];
 }
 
-const TRACK_ORDER: readonly TrackKind[] = ['video', 'graphics', 'captions', 'audio'];
+const TRACK_ORDER: readonly TrackKind[] = ["video", "graphics", "captions", "audio"];
 const MEDIA_TAG_RE = /^(?:video|audio|img)$/;
 const roundMs = (value: number) => Math.round(value * 1000) / 1000;
 
@@ -231,7 +240,7 @@ const roundMs = (value: number) => Math.round(value * 1000) / 1000;
  */
 export function timelineInMemory(
   project: VirtualProjectReader,
-  entryFile = 'index.html',
+  entryFile = "index.html",
 ): ProjectTimelineResult {
   const normalizedEntry = normalizeVirtualPath(entryFile);
   const source = project.readText(normalizedEntry);
@@ -242,9 +251,9 @@ export function timelineInMemory(
   const rootDoc = parseHTMLContent(source);
   const rootEl =
     rootDoc.querySelector('[data-composition-id][data-root="true"]') ??
-    rootDoc.querySelector('[data-composition-id]') ??
+    rootDoc.querySelector("[data-composition-id]") ??
     rootDoc.body;
-  const fps = parseFpsNumber(rootEl?.getAttribute('data-fps') ?? null);
+  const fps = parseFpsNumber(rootEl?.getAttribute("data-fps") ?? null);
 
   interface Scope {
     doc: Document;
@@ -254,18 +263,26 @@ export function timelineInMemory(
     startCache: Map<Element, number>;
   }
 
-  const measureMediaDuration = (scope: Scope, el: Element): { seconds: number | null; reason?: string } => {
-    const src = el.getAttribute('src')?.trim();
-    if (!src) return { seconds: null, reason: 'no src attribute' };
-    if (/^https?:\/\//i.test(src)) return { seconds: null, reason: 'remote source not probed' };
+  const measureMediaDuration = (
+    scope: Scope,
+    el: Element,
+  ): { seconds: number | null; reason?: string } => {
+    const src = el.getAttribute("src")?.trim();
+    if (!src) return { seconds: null, reason: "no src attribute" };
+    if (/^https?:\/\//i.test(src)) return { seconds: null, reason: "remote source not probed" };
     const resolved = resolveVirtualPath(scope.dir, src) ?? normalizeVirtualPath(src);
     const meta = project.getBlobMetadata(resolved);
-    if (meta && typeof meta.durationSec === 'number' && Number.isFinite(meta.durationSec) && meta.durationSec > 0) {
+    if (
+      meta &&
+      typeof meta.durationSec === "number" &&
+      Number.isFinite(meta.durationSec) &&
+      meta.durationSec > 0
+    ) {
       return { seconds: meta.durationSec };
     }
     return {
       seconds: null,
-      reason: project.exists(resolved) ? 'media metadata pending probe' : 'source file not found',
+      reason: project.exists(resolved) ? "media metadata pending probe" : "source file not found",
     };
   };
 
@@ -273,9 +290,9 @@ export function timelineInMemory(
     const ordinaryStart = () => scope.origin + start;
     if (!/^(?:video|audio)$/i.test(el.tagName)) return ordinaryStart();
     return resolveMediaStartSeconds({
-      authoredStart: parseNumeric(el.getAttribute('data-start')),
+      authoredStart: parseNumeric(el.getAttribute("data-start")),
       hostStart: scope.origin,
-      hasAutoStart: el.hasAttribute('data-hf-auto-start'),
+      hasAutoStart: el.hasAttribute("data-hf-auto-start"),
       basis: el.getAttribute(MEDIA_START_BASIS_ATTR),
       ordinaryStart,
     });
@@ -287,7 +304,9 @@ export function timelineInMemory(
     const skipped = (kept.start - row.absStart) * (row.playbackRate ?? 1);
     const mediaStart = row.mediaStart === null ? null : roundMs(row.mediaStart + skipped);
     const inside = row.inside.flatMap((inner) => cutRow(inner, slots));
-    return [{ ...row, absStart: roundMs(kept.start), absEnd: roundMs(kept.end), mediaStart, inside }];
+    return [
+      { ...row, absStart: roundMs(kept.start), absEnd: roundMs(kept.end), mediaStart, inside },
+    ];
   };
 
   const readSubComposition = (
@@ -300,8 +319,8 @@ export function timelineInMemory(
     const subHtml = project.readText(resolved);
     if (subHtml === null) return [];
     const subDoc = parseHTMLContent(subHtml);
-    const template = subDoc.querySelector('template') as HTMLTemplateElement | null;
-    const subRoot = (template?.content ?? subDoc).querySelector('[data-composition-id]');
+    const template = subDoc.querySelector("template") as HTMLTemplateElement | null;
+    const subRoot = (template?.content ?? subDoc).querySelector("[data-composition-id]");
     if (!subRoot) return [];
     const subScope: Scope = {
       doc: subDoc,
@@ -310,20 +329,22 @@ export function timelineInMemory(
       origin,
       startCache: new Map(),
     };
-    const subRows = topLevelElements(toDomStructureNode(subRoot)).map((node) => describeRow(subScope, node, 1));
-    return subRows
-      .flatMap((row) => cutRow(row, slots))
-      .sort((a, b) => a.absStart - b.absStart);
+    const subRows = topLevelElements(toDomStructureNode(subRoot)).map((node) =>
+      describeRow(subScope, node, 1),
+    );
+    return subRows.flatMap((row) => cutRow(row, slots)).sort((a, b) => a.absStart - b.absStart);
   };
 
   const describeRow = (scope: Scope, node: DomStructureNode, depth: number): RawRow => {
     const { el } = node;
     const start = resolveReferencedStart(scope.doc, el, scope.startCache, new Set());
     const authored = resolveReferencedDuration(scope.doc, el, scope.startCache, new Set());
-    const hostSrc = el.getAttribute('data-composition-src');
+    const hostSrc = el.getAttribute("data-composition-src");
     const absStart = mainTimelineStart(scope, el, start);
     const slots: HostSlot[] =
-      hostInPointSeconds(el) > 0 ? [{ start: absStart, end: absStart + (authored ?? Infinity) }] : [];
+      hostInPointSeconds(el) > 0
+        ? [{ start: absStart, end: absStart + (authored ?? Infinity) }]
+        : [];
     const children =
       hostSrc && depth === 0
         ? readSubComposition(hostSrc, scope, compositionOriginSeconds(absStart, el), slots)
@@ -334,7 +355,7 @@ export function timelineInMemory(
 
     const kind = el.tagName.toLowerCase();
     let duration = 0;
-    let durationSource: MediaDurationSource | 'inner' | null = null;
+    let durationSource: MediaDurationSource | "inner" | null = null;
     let pendingReason: string | null = null;
 
     if (MEDIA_TAG_RE.test(kind)) {
@@ -348,7 +369,7 @@ export function timelineInMemory(
         playbackRate,
         sourceDurationSeconds: null,
       });
-      if (unprobed.source !== 'pending') {
+      if (unprobed.source !== "pending") {
         duration = unprobed.seconds ?? 0;
         durationSource = unprobed.source;
       } else {
@@ -362,19 +383,20 @@ export function timelineInMemory(
         });
         duration = resolved.seconds ?? 0;
         durationSource = resolved.source;
-        pendingReason = resolved.source === 'pending' ? (probe.reason ?? resolved.reason ?? null) : null;
+        pendingReason =
+          resolved.source === "pending" ? (probe.reason ?? resolved.reason ?? null) : null;
       }
     } else if (authored !== null) {
       duration = authored;
-      durationSource = 'authored';
+      durationSource = "authored";
     } else if (children.length > 0) {
       duration = children.reduce((max, c) => Math.max(max, c.end), 0);
-      durationSource = 'inner';
+      durationSource = "inner";
     }
 
-    const rate = parseNumeric(el.getAttribute('data-playback-rate'));
+    const rate = parseNumeric(el.getAttribute("data-playback-rate"));
     return {
-      id: el.id || el.getAttribute('data-composition-id') || kind,
+      id: el.id || el.getAttribute("data-composition-id") || kind,
       kind,
       trackKind: trackKindOf(node).kind,
       start,
@@ -383,17 +405,19 @@ export function timelineInMemory(
       absStart: roundMs(absStart),
       absEnd: roundMs(absStart + duration),
       file: scope.file,
-      trackIndex: parseNumeric(el.getAttribute('data-track-index')) ?? 0,
-      src: el.getAttribute('src') ?? hostSrc,
+      trackIndex: parseNumeric(el.getAttribute("data-track-index")) ?? 0,
+      src: el.getAttribute("src") ?? hostSrc,
       sourceFile: hostSrc,
-      volume: parseNumeric(el.getAttribute('data-volume')),
+      volume: parseNumeric(el.getAttribute("data-volume")),
       playbackRate: rate === 1 ? null : rate,
       durationAuthored: authored !== null,
       durationSource,
       pendingReason,
       elementId: el.id || null,
-      hfId: el.getAttribute('data-hf-id'),
-      mediaStart: /^(?:video|audio)$/.test(kind) ? readMediaOffsetSeconds((name) => el.getAttribute(name)) : null,
+      hfId: el.getAttribute("data-hf-id"),
+      mediaStart: /^(?:video|audio)$/.test(kind)
+        ? readMediaOffsetSeconds((name) => el.getAttribute(name))
+        : null,
       children,
       inside,
     };
@@ -438,15 +462,21 @@ export function timelineInMemory(
     if (kindEntries.length === 0) continue;
 
     const rows: TimelineRow[] = kindEntries.map(({ clip, host, parent }, index) => {
-      const uniqueId = Boolean(clip.elementId && fileIdCounts.get(clip.file)?.get(clip.elementId) === 1);
-      const ref = uniqueId ? `#${clip.elementId}` : clip.hfId ? `hf:${clip.hfId}` : `${kind}/${index}`;
+      const uniqueId = Boolean(
+        clip.elementId && fileIdCounts.get(clip.file)?.get(clip.elementId) === 1,
+      );
+      const ref = uniqueId
+        ? `#${clip.elementId}`
+        : clip.hfId
+          ? `hf:${clip.hfId}`
+          : `${kind}/${index}`;
       const warnings: string[] = [];
       if (!uniqueId && !clip.hfId) {
         warnings.push('row has no stable name; add id="<name>" to the element in this file');
       }
       if (
         parent &&
-        clip.kind !== 'audio' &&
+        clip.kind !== "audio" &&
         clip.absEnd > clip.absStart &&
         parent.absEnd > parent.absStart &&
         !(clip.absEnd > parent.absStart && clip.absStart < parent.absEnd)
@@ -486,7 +516,7 @@ export function timelineInMemory(
     tracks.push({ kind, rows });
   }
 
-  const declared = parseNumeric(rootEl?.getAttribute('data-duration') ?? null);
+  const declared = parseNumeric(rootEl?.getAttribute("data-duration") ?? null);
   const duration = declared ?? topRows.reduce((max, row) => Math.max(max, row.end), 0);
   return { duration, fps, tracks };
 }

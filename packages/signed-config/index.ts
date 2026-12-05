@@ -2,14 +2,14 @@
  * Two-Tier Signed Configuration Package (Design Doc unit K8).
  */
 
-export { canonicalJson, canonicalJsonBytes } from './canonical.ts';
+export { canonicalJson, canonicalJsonBytes } from "./canonical.ts";
 export {
   BUILTIN_REVOKED_KEY_IDS,
   createBundledDefaultConfigPayload,
   EMBEDDED_ROOT_PUBLIC_KEY_SPKI_BASE64,
   isEmbeddedRootPublicKeyPlaceholder,
   resolveEmbeddedRootPublicKeySpki,
-} from './default-config.ts';
+} from "./default-config.ts";
 export {
   exportPublicKeySpkiBase64,
   generateEd25519KeyPair,
@@ -25,7 +25,7 @@ export {
   type VerifySignedConfigOptions,
   type VerifySignedConfigResult,
   type VerifySignedConfigSuccess,
-} from './verifier.ts';
+} from "./verifier.ts";
 export {
   SignedConfigManager,
   type ActiveConfigSource,
@@ -38,4 +38,4 @@ export {
   type SignedConfigManagerErrorCode,
   type SignedConfigManagerOptions,
   type SignedConfigStatus,
-} from './store.ts';
+} from "./store.ts";

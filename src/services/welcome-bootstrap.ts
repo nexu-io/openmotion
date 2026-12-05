@@ -1,18 +1,18 @@
-import { and, eq, isNull } from 'drizzle-orm';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { Database } from '../db/client.ts';
-import { asUpdate } from '../db/helpers.ts';
-import { workspaces } from '../db/schema/auth.ts';
-import type { Logger } from '../infra/logger.ts';
-import { isUuid } from '../../shared/project-validation.ts';
+import { and, eq, isNull } from "drizzle-orm";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { Database } from "../db/client.ts";
+import { asUpdate } from "../db/helpers.ts";
+import { workspaces } from "../db/schema/auth.ts";
+import type { Logger } from "../infra/logger.ts";
+import { isUuid } from "../../shared/project-validation.ts";
 import {
   WELCOME_PROJECT_TITLE,
   WELCOME_PROJECT_TITLE_KEY,
   WELCOME_TEMPLATE_ID,
   type CatalogPort,
   type CloneTemplateResult,
-} from './catalog-service.ts';
+} from "./catalog-service.ts";
 
 export interface WelcomeBootstrapDeps {
   db: Database;
@@ -23,7 +23,7 @@ export interface WelcomeBootstrapDeps {
 export interface EnsureWelcomeProjectOptions {
   templateId?: string;
   title?: string;
-  titleKey?: 'OpenMotion Sample Video' | null;
+  titleKey?: "OpenMotion Sample Video" | null;
 }
 
 export interface EnsureWelcomeProjectResult {
@@ -63,7 +63,7 @@ export class WelcomeBootstrapService {
     options: EnsureWelcomeProjectOptions = {},
   ): Promise<EnsureWelcomeProjectResult> {
     if (!isUuid(ctx.workspaceId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'AuthContext.workspaceId must be a valid UUID', {
+      throw new CloudError("INVALID_ARGUMENT", "AuthContext.workspaceId must be a valid UUID", {
         status: 400,
         applied: false,
       });
@@ -83,11 +83,11 @@ export class WelcomeBootstrapService {
         })
         .from(workspaces)
         .where(eq(workspaces.id, ctx.workspaceId))
-        .for('update');
+        .for("update");
 
       const workspace = locked[0];
       if (!workspace) {
-        throw new CloudError('NOT_FOUND', `Workspace '${ctx.workspaceId}' not found`, {
+        throw new CloudError("NOT_FOUND", `Workspace '${ctx.workspaceId}' not found`, {
           status: 404,
           applied: false,
         });
@@ -137,8 +137,8 @@ export class WelcomeBootstrapService {
       const updated = updatedRows[0];
       if (!updated) {
         throw new CloudError(
-          'REVISION_CONFLICT',
-          'Workspace welcome bootstrap raced with another transaction; retry to read current workspace state.',
+          "REVISION_CONFLICT",
+          "Workspace welcome bootstrap raced with another transaction; retry to read current workspace state.",
           { status: 409, applied: false },
         );
       }
@@ -155,7 +155,7 @@ export class WelcomeBootstrapService {
     });
 
     if (result.bootstrapped) {
-      this.logger?.info('Bootstrapped workspace welcome project zero-copy', {
+      this.logger?.info("Bootstrapped workspace welcome project zero-copy", {
         workspaceId: result.workspaceId,
         projectId: result.projectId,
         sessionId: result.sessionId,

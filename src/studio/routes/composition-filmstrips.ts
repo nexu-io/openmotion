@@ -1,14 +1,14 @@
-import { Hono, type Context } from 'hono';
-import type { BlobScope } from '../../contracts/storage.ts';
+import { Hono, type Context } from "hono";
+import type { BlobScope } from "../../contracts/storage.ts";
 import {
   assertTenantScopedKey,
   catalogCompFilmstripKey,
   projectCompFilmstripKey,
-} from '../../infra/storage.ts';
-import { isSha256Hex } from '../../../shared/project-validation.ts';
-import { getBuiltinCompositionFilmstrip } from '../../services/builtin-filmstrip-store.ts';
-import { normalizeSafeProjectPath } from '../../services/project-files-service.ts';
-import type { VirtualFileRecord } from '../virtual-project-store.ts';
+} from "../../infra/storage.ts";
+import { isSha256Hex } from "../../../shared/project-validation.ts";
+import { getBuiltinCompositionFilmstrip } from "../../services/builtin-filmstrip-store.ts";
+import { normalizeSafeProjectPath } from "../../services/project-files-service.ts";
+import type { VirtualFileRecord } from "../virtual-project-store.ts";
 import {
   COMPOSITION_FILMSTRIP_VERSION,
   computeCompositionFilmstripDepsDigest,
@@ -31,15 +31,15 @@ import {
   preloadTransitiveReferencedCodeAssets,
   validateFilmstripMeta,
   type CompositionFilmstripMeta,
-} from '../engine/composition-filmstrip-sprite.ts';
+} from "../engine/composition-filmstrip-sprite.ts";
 import {
   extractWildcardPath,
   getAuthContext,
   type DisklessStudioDeps,
   type StudioVariables,
-} from '../context.ts';
+} from "../context.ts";
 
-type FilmstripCacheSource = 'builtin' | 'catalog' | 'workspace';
+type FilmstripCacheSource = "builtin" | "catalog" | "workspace";
 
 function isHtmlCompositionFile(file: { isText: boolean; path: string }): boolean {
   return file.isText && isHtmlCompositionPath(file.path);
@@ -56,7 +56,10 @@ interface ResolvedCompositionIdentity {
 }
 
 function projectFilmstripS3Key(workspaceId: string, projectId: string, renderKey: string): string {
-  return assertTenantScopedKey(workspaceId, projectCompFilmstripKey(workspaceId, projectId, renderKey));
+  return assertTenantScopedKey(
+    workspaceId,
+    projectCompFilmstripKey(workspaceId, projectId, renderKey),
+  );
 }
 
 async function readValidatedS3Filmstrip(
@@ -92,7 +95,7 @@ async function readBoundedRequestBody(
   request: Request,
   maxBytes: number,
 ): Promise<{ ok: true; buffer: Buffer } | { ok: false; status: 400 | 413 }> {
-  const declaredLen = request.headers.get('content-length');
+  const declaredLen = request.headers.get("content-length");
   if (declaredLen !== null) {
     const parsed = Number(declaredLen);
     if (Number.isFinite(parsed) && parsed > maxBytes) {
@@ -129,7 +132,7 @@ export function createStudioCompositionFilmstripsRoutes(
   const app = new Hono<{ Variables: StudioVariables }>();
 
   async function resolveCompositionIdentity(
-    auth: Parameters<DisklessStudioDeps['files']['listFiles']>[0],
+    auth: Parameters<DisklessStudioDeps["files"]["listFiles"]>[0],
     projectId: string,
     safePath: string,
   ): Promise<ResolvedCompositionIdentity | null> {
@@ -142,12 +145,12 @@ export function createStudioCompositionFilmstripsRoutes(
 
     let indexHead: string | null = null;
     const htmlCache = new Map<string, string | null>();
-    if (files.some((f) => f.path === 'index.html')) {
+    if (files.some((f) => f.path === "index.html")) {
       try {
-        const indexRes = await deps.files.readTextFile(auth, projectId, 'index.html');
+        const indexRes = await deps.files.readTextFile(auth, projectId, "index.html");
         if (indexRes) {
           indexHead = extractIndexHeadMarkup(indexRes.content);
-          htmlCache.set('index.html', indexRes.content);
+          htmlCache.set("index.html", indexRes.content);
         }
       } catch {
         indexHead = null;
@@ -157,9 +160,9 @@ export function createStudioCompositionFilmstripsRoutes(
     // Load HTML text only for `safePath` and its reachable transitive `data-composition-src`
     // subgraph so unrelated sibling scenes are never read on every filmstrip lookup.
     const byPath = new Map(files.map((f) => [f.path, f]));
-    if (safePath === 'index.html') {
+    if (safePath === "index.html") {
       for (const f of files) {
-        if (f.path === 'index.html' || !isHtmlCompositionFile(f)) continue;
+        if (f.path === "index.html" || !isHtmlCompositionFile(f)) continue;
         try {
           const read = await deps.files.readTextFile(auth, projectId, f.path);
           htmlCache.set(f.path, read?.content ?? null);
@@ -219,10 +222,10 @@ export function createStudioCompositionFilmstripsRoutes(
       readText: readCachedText,
     });
     const legacyCatalogDepsSha256 =
-      file.blobScope === 'catalog' && allDepsCatalog
+      file.blobScope === "catalog" && allDepsCatalog
         ? computeLegacyV1CompositionFilmstripDepsDigest({
             compPath: safePath,
-            files: files.filter((f) => f.blobScope === 'catalog'),
+            files: files.filter((f) => f.blobScope === "catalog"),
             indexHead,
             readText: readCachedText,
           }).depsSha256
@@ -251,7 +254,8 @@ export function createStudioCompositionFilmstripsRoutes(
       fileSha,
       depsSha256,
       legacyCatalogDepsSha256,
-      legacyWorkspaceRenderKey: legacyWorkspaceRenderKey !== renderKey ? legacyWorkspaceRenderKey : null,
+      legacyWorkspaceRenderKey:
+        legacyWorkspaceRenderKey !== renderKey ? legacyWorkspaceRenderKey : null,
       renderKey,
       allDepsCatalog,
     };
@@ -261,23 +265,34 @@ export function createStudioCompositionFilmstripsRoutes(
     workspaceId: string,
     projectId: string,
     identity: ResolvedCompositionIdentity,
-  ): Promise<{ bytes: Buffer; meta: CompositionFilmstripMeta; source: FilmstripCacheSource } | null> {
-    if (identity.file.blobScope === 'catalog') {
+  ): Promise<{
+    bytes: Buffer;
+    meta: CompositionFilmstripMeta;
+    source: FilmstripCacheSource;
+  } | null> {
+    if (identity.file.blobScope === "catalog") {
       const builtin = await getBuiltinCompositionFilmstrip(identity.fileSha, deps.runtimeRoot);
       if (builtin && builtin.depsSha256 === identity.depsSha256) {
-        return { bytes: builtin.bytes, meta: builtin.meta, source: 'builtin' };
+        return { bytes: builtin.bytes, meta: builtin.meta, source: "builtin" };
       }
       if (identity.allDepsCatalog) {
         const catalogKey = assertTenantScopedKey(
           workspaceId,
-          catalogCompFilmstripKey(identity.fileSha, identity.depsSha256, COMPOSITION_FILMSTRIP_VERSION),
+          catalogCompFilmstripKey(
+            identity.fileSha,
+            identity.depsSha256,
+            COMPOSITION_FILMSTRIP_VERSION,
+          ),
           { allowCatalog: true },
         );
         const catalogHit = await readValidatedS3Filmstrip(deps, catalogKey);
         if (catalogHit) {
-          return { ...catalogHit, source: 'catalog' };
+          return { ...catalogHit, source: "catalog" };
         }
-        if (identity.legacyCatalogDepsSha256 && identity.legacyCatalogDepsSha256 !== identity.depsSha256) {
+        if (
+          identity.legacyCatalogDepsSha256 &&
+          identity.legacyCatalogDepsSha256 !== identity.depsSha256
+        ) {
           const legacyCatalogKey = assertTenantScopedKey(
             workspaceId,
             catalogCompFilmstripKey(
@@ -289,7 +304,7 @@ export function createStudioCompositionFilmstripsRoutes(
           );
           const legacyHit = await readValidatedS3Filmstrip(deps, legacyCatalogKey);
           if (legacyHit) {
-            return { ...legacyHit, source: 'catalog' };
+            return { ...legacyHit, source: "catalog" };
           }
         }
       }
@@ -298,38 +313,42 @@ export function createStudioCompositionFilmstripsRoutes(
     const projectKey = projectFilmstripS3Key(workspaceId, projectId, identity.renderKey);
     const workspaceHit = await readValidatedS3Filmstrip(deps, projectKey);
     if (workspaceHit) {
-      return { ...workspaceHit, source: 'workspace' };
+      return { ...workspaceHit, source: "workspace" };
     }
     if (identity.legacyWorkspaceRenderKey) {
-      const legacyProjectKey = projectFilmstripS3Key(workspaceId, projectId, identity.legacyWorkspaceRenderKey);
+      const legacyProjectKey = projectFilmstripS3Key(
+        workspaceId,
+        projectId,
+        identity.legacyWorkspaceRenderKey,
+      );
       const legacyWorkspaceHit = await readValidatedS3Filmstrip(deps, legacyProjectKey);
       if (legacyWorkspaceHit) {
-        return { ...legacyWorkspaceHit, source: 'workspace' };
+        return { ...legacyWorkspaceHit, source: "workspace" };
       }
     }
     return null;
   }
 
   const handleGetFilmstrip = async (c: Context<{ Variables: StudioVariables }>) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
-    const projectId = c.req.param('id') ?? '';
-    const rawPath = extractWildcardPath(c.req.url, '/composition-filmstrip/');
-    const safePath = normalizeSafeProjectPath(rawPath || 'index.html');
+    const auth = await getAuthContext(c, deps, { scope: "projects:read" });
+    const projectId = c.req.param("id") ?? "";
+    const rawPath = extractWildcardPath(c.req.url, "/composition-filmstrip/");
+    const safePath = normalizeSafeProjectPath(rawPath || "index.html");
     const identity = await resolveCompositionIdentity(auth, projectId, safePath);
     if (!identity) {
-      return c.req.method === 'HEAD'
+      return c.req.method === "HEAD"
         ? c.body(null, 404)
-        : c.json({ error: 'Composition file not found', path: safePath }, 404);
+        : c.json({ error: "Composition file not found", path: safePath }, 404);
     }
     const { file, fileSha, renderKey } = identity;
     if (!isSha256Hex(fileSha)) {
-      c.header('Cache-Control', 'no-store');
+      c.header("Cache-Control", "no-store");
       return c.body(null, 204);
     }
 
     const hit = await resolveFilmstripHit(auth.workspaceId, projectId, identity);
     if (!hit) {
-      c.header('Cache-Control', 'no-store');
+      c.header("Cache-Control", "no-store");
       c.header(FILMSTRIP_HEADER_SHA256, fileSha);
       c.header(FILMSTRIP_HEADER_RENDER_KEY, renderKey);
       c.header(FILMSTRIP_HEADER_SCOPE, file.blobScope);
@@ -337,12 +356,12 @@ export function createStudioCompositionFilmstripsRoutes(
     }
 
     const etag = `"omfs-v${COMPOSITION_FILMSTRIP_VERSION}:${projectId}:${file.blobScope}:${renderKey}:${hit.meta.frameCount}"`;
-    c.header('Content-Type', 'image/jpeg');
-    c.header('Content-Length', String(hit.bytes.byteLength));
-    c.header('ETag', etag);
-    c.header('Cache-Control', 'private, no-cache');
-    c.header('Vary', 'Cookie, Authorization');
-    c.header('X-Content-Type-Options', 'nosniff');
+    c.header("Content-Type", "image/jpeg");
+    c.header("Content-Length", String(hit.bytes.byteLength));
+    c.header("ETag", etag);
+    c.header("Cache-Control", "private, no-cache");
+    c.header("Vary", "Cookie, Authorization");
+    c.header("X-Content-Type-Options", "nosniff");
     c.header(FILMSTRIP_HEADER_FRAMES, String(hit.meta.frameCount));
     c.header(FILMSTRIP_HEADER_WIDTH, String(hit.meta.frameWidth));
     c.header(FILMSTRIP_HEADER_HEIGHT, String(hit.meta.frameHeight));
@@ -352,33 +371,33 @@ export function createStudioCompositionFilmstripsRoutes(
     c.header(FILMSTRIP_HEADER_SCOPE, file.blobScope);
     c.header(FILMSTRIP_HEADER_SOURCE, hit.source);
 
-    if (c.req.header('if-none-match')?.trim() === etag) {
+    if (c.req.header("if-none-match")?.trim() === etag) {
       return c.body(null, 304);
     }
-    if (c.req.method === 'HEAD') {
+    if (c.req.method === "HEAD") {
       return c.body(null, 200);
     }
     return c.body(new Uint8Array(hit.bytes), 200);
   };
 
   const handlePutFilmstrip = async (c: Context<{ Variables: StudioVariables }>) => {
-    const auth = await getAuthContext(c, deps, { scope: 'projects:write', minRole: 'editor' });
-    const projectId = c.req.param('id') ?? '';
-    const rawPath = extractWildcardPath(c.req.url, '/composition-filmstrip/');
-    const safePath = normalizeSafeProjectPath(rawPath || 'index.html');
+    const auth = await getAuthContext(c, deps, { scope: "projects:write", minRole: "editor" });
+    const projectId = c.req.param("id") ?? "";
+    const rawPath = extractWildcardPath(c.req.url, "/composition-filmstrip/");
+    const safePath = normalizeSafeProjectPath(rawPath || "index.html");
     const identity = await resolveCompositionIdentity(auth, projectId, safePath);
     if (!identity) {
-      return c.json({ error: 'Composition file not found', path: safePath }, 404);
+      return c.json({ error: "Composition file not found", path: safePath }, 404);
     }
     const { file, fileSha, depsSha256, renderKey, allDepsCatalog } = identity;
 
-    const expectedSha = c.req.header(FILMSTRIP_HEADER_SHA256)?.trim() ?? '';
+    const expectedSha = c.req.header(FILMSTRIP_HEADER_SHA256)?.trim() ?? "";
     if (!isSha256Hex(expectedSha)) {
-      return c.json({ error: 'Valid x-openmotion-filmstrip-sha256 header is required' }, 400);
+      return c.json({ error: "Valid x-openmotion-filmstrip-sha256 header is required" }, 400);
     }
-    const expectedRenderKey = c.req.header(FILMSTRIP_HEADER_RENDER_KEY)?.trim() ?? '';
+    const expectedRenderKey = c.req.header(FILMSTRIP_HEADER_RENDER_KEY)?.trim() ?? "";
     if (!isSha256Hex(expectedRenderKey)) {
-      return c.json({ error: 'Valid x-openmotion-filmstrip-render-key header is required' }, 400);
+      return c.json({ error: "Valid x-openmotion-filmstrip-render-key header is required" }, 400);
     }
     const expectedScope = c.req.header(FILMSTRIP_HEADER_SCOPE)?.trim();
     if (
@@ -389,7 +408,7 @@ export function createStudioCompositionFilmstripsRoutes(
       return c.json(
         {
           stored: false,
-          reason: 'version_mismatch',
+          reason: "version_mismatch",
           currentSha256: fileSha,
           currentRenderKey: renderKey,
           currentScope: file.blobScope,
@@ -398,14 +417,14 @@ export function createStudioCompositionFilmstripsRoutes(
       );
     }
 
-    const contentType = (c.req.header('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
-    if (contentType !== 'image/jpeg') {
-      return c.json({ error: 'Content-Type must be image/jpeg' }, 415);
+    const contentType = (c.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+    if (contentType !== "image/jpeg") {
+      return c.json({ error: "Content-Type must be image/jpeg" }, 415);
     }
 
     const rawAspect = parseOptionalPositiveFloat(c.req.header(FILMSTRIP_HEADER_ASPECT));
     if (rawAspect !== undefined && Number.isNaN(rawAspect)) {
-      return c.json({ error: 'Invalid x-openmotion-filmstrip-aspect header' }, 400);
+      return c.json({ error: "Invalid x-openmotion-filmstrip-aspect header" }, 400);
     }
     const meta = validateFilmstripMeta({
       frameCount: parseStrictPositiveInt(c.req.header(FILMSTRIP_HEADER_FRAMES)),
@@ -414,17 +433,17 @@ export function createStudioCompositionFilmstripsRoutes(
       aspect: rawAspect,
     });
     if (!meta) {
-      return c.json({ error: 'Invalid filmstrip dimension or frame count headers' }, 400);
+      return c.json({ error: "Invalid filmstrip dimension or frame count headers" }, 400);
     }
 
     const bodyResult = await readBoundedRequestBody(c.req.raw, MAX_FILMSTRIP_JPEG_BYTES);
-    if ('status' in bodyResult) {
+    if ("status" in bodyResult) {
       return c.json(
         {
           error:
             bodyResult.status === 413
               ? `Filmstrip sprite exceeds maximum size of ${MAX_FILMSTRIP_JPEG_BYTES} bytes`
-              : 'Filmstrip body is required',
+              : "Filmstrip body is required",
         },
         bodyResult.status,
       );
@@ -433,21 +452,25 @@ export function createStudioCompositionFilmstripsRoutes(
     const canonicalBytes = embedFilmstripComment(bodyResult.buffer, meta);
     if (!canonicalBytes) {
       return c.json(
-        { error: 'Filmstrip body must be a valid JPEG matching declared frame dimensions' },
+        { error: "Filmstrip body must be a valid JPEG matching declared frame dimensions" },
         400,
       );
     }
 
     // Do not duplicate an equal-or-higher resolution pre-baked catalog filmstrip into project S3
     // when the project's rendered dependencies still match that pre-baked catalog sprite.
-    if (file.blobScope === 'catalog') {
+    if (file.blobScope === "catalog") {
       const builtin = await getBuiltinCompositionFilmstrip(fileSha, deps.runtimeRoot);
-      if (builtin && builtin.depsSha256 === depsSha256 && builtin.meta.frameCount >= meta.frameCount) {
+      if (
+        builtin &&
+        builtin.depsSha256 === depsSha256 &&
+        builtin.meta.frameCount >= meta.frameCount
+      ) {
         return c.json(
           {
             stored: false,
-            reason: 'already_cached',
-            source: 'builtin',
+            reason: "already_cached",
+            source: "builtin",
             frameCount: builtin.meta.frameCount,
             sha256: fileSha,
             renderKey,
@@ -466,8 +489,8 @@ export function createStudioCompositionFilmstripsRoutes(
           return c.json(
             {
               stored: false,
-              reason: 'already_cached',
-              source: 'catalog',
+              reason: "already_cached",
+              source: "catalog",
               frameCount: catalogHit.meta.frameCount,
               sha256: fileSha,
               renderKey,
@@ -485,8 +508,8 @@ export function createStudioCompositionFilmstripsRoutes(
       return c.json(
         {
           stored: false,
-          reason: 'already_cached',
-          source: 'workspace',
+          reason: "already_cached",
+          source: "workspace",
           frameCount: existing.meta.frameCount,
           sha256: fileSha,
           renderKey,
@@ -495,11 +518,16 @@ export function createStudioCompositionFilmstripsRoutes(
       );
     }
 
-    await deps.storage.putObject(projectKey, canonicalBytes, 'image/jpeg', canonicalBytes.byteLength);
+    await deps.storage.putObject(
+      projectKey,
+      canonicalBytes,
+      "image/jpeg",
+      canonicalBytes.byteLength,
+    );
     return c.json(
       {
         stored: true,
-        source: 'workspace',
+        source: "workspace",
         frameCount: meta.frameCount,
         bytes: canonicalBytes.byteLength,
         sha256: fileSha,
@@ -509,10 +537,10 @@ export function createStudioCompositionFilmstripsRoutes(
     );
   };
 
-  app.get('/api/projects/:id/composition-filmstrip', handleGetFilmstrip);
-  app.get('/api/projects/:id/composition-filmstrip/*', handleGetFilmstrip);
-  app.put('/api/projects/:id/composition-filmstrip', handlePutFilmstrip);
-  app.put('/api/projects/:id/composition-filmstrip/*', handlePutFilmstrip);
+  app.get("/api/projects/:id/composition-filmstrip", handleGetFilmstrip);
+  app.get("/api/projects/:id/composition-filmstrip/*", handleGetFilmstrip);
+  app.put("/api/projects/:id/composition-filmstrip", handlePutFilmstrip);
+  app.put("/api/projects/:id/composition-filmstrip/*", handlePutFilmstrip);
 
   return app;
 }

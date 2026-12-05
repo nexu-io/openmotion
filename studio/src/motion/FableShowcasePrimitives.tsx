@@ -1,16 +1,21 @@
-import './fableSpotlight.css';
-import { Button } from 'open-design-ui/button';
-import { memo, useEffect, useMemo } from 'react';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { StoryCard } from './ModelStoryGallery';
-import { genreLabels, localizedGameDescription, localizedGameTitle, styleLabels } from './game/gameCatalog';
+import "./fableSpotlight.css";
+import { Button } from "open-design-ui/button";
+import { memo, useEffect, useMemo } from "react";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { StoryCard } from "./ModelStoryGallery";
+import {
+  genreLabels,
+  localizedGameDescription,
+  localizedGameTitle,
+  styleLabels,
+} from "./game/gameCatalog";
 import {
   FABLE_5_2_HUB_ID,
   fableDisplayModel,
   getFableCollectionGames,
   getFableSpotlightCovers,
-} from './model-hubs/fableCollection';
+} from "./model-hubs/fableCollection";
 
 // One impression per page load per placement: ExploreCollection remounts on locale/community changes,
 // which is not a new arrival.
@@ -21,7 +26,7 @@ export function resetFableBannerImpressions() {
 }
 
 export interface FableCollectionSpotlightProps {
-  variant?: 'banner' | 'explore';
+  variant?: "banner" | "explore";
   active?: boolean;
   onImpression?: () => void;
   onOpen: () => void;
@@ -33,7 +38,7 @@ export interface FableCollectionSpotlightProps {
  * banner layout (concise campaign intro + 2 large 16:9 game showcase cards).
  */
 export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
-  variant = 'banner',
+  variant = "banner",
   active = true,
   onImpression,
   onOpen,
@@ -45,14 +50,15 @@ export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
   const impressionKey = `${variant}:${FABLE_5_2_HUB_ID}`;
 
   useEffect(() => {
-    if (!active || !games.length || !onImpression || reportedBannerImpressions.has(impressionKey)) return;
+    if (!active || !games.length || !onImpression || reportedBannerImpressions.has(impressionKey))
+      return;
     reportedBannerImpressions.add(impressionKey);
     onImpression();
   }, [active, games.length, impressionKey, onImpression]);
 
   if (!games.length) return null;
 
-  if (variant === 'explore') {
+  if (variant === "explore") {
     const featured = spotlightCovers.slice(0, 2);
     return (
       <section
@@ -64,12 +70,16 @@ export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
         <div className="om-claude-intro">
           <span className="om-feed-card-label">
             <RemixIcon name="sparkling-line" size={16} />
-            {t('New model showcase')} · Claude Fable 5.2
+            {t("New model showcase")} · Claude Fable 5.2
           </span>
           <div className="om-discovery-heading">
-            <h2 id="fable-spotlight-heading-explore" tabIndex={-1}>{t('Fable 5.2 Game Showcase')}</h2>
+            <h2 id="fable-spotlight-heading-explore" tabIndex={-1}>
+              {t("Fable 5.2 Game Showcase")}
+            </h2>
           </div>
-          <p className="om-muted">{t('Turn one prompt into a playable 3D or web game — play live or remix in one click.')}</p>
+          <p className="om-muted">
+            {t("Turn one prompt into a playable 3D or web game — play live or remix in one click.")}
+          </p>
           <div className="om-story-intro-actions">
             <Button
               type="button"
@@ -78,7 +88,7 @@ export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
               data-primary
               onClick={onOpen}
             >
-              {t('Explore collection')}
+              {t("Explore collection")}
               <RemixIcon name="arrow-right-line" size={16} />
             </Button>
           </div>
@@ -87,9 +97,15 @@ export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
           <StoryCard
             key={game.id}
             title={localizedGameTitle(game, locale)}
-            label={game.style ? `${t(genreLabels[game.genre])} · ${t(styleLabels[game.style])}` : t(genreLabels[game.genre])}
+            label={
+              game.style
+                ? `${t(genreLabels[game.genre])} · ${t(styleLabels[game.style])}`
+                : t(genreLabels[game.genre])
+            }
             poster={cover}
-            credit={game.external ? `${game.external.author} · ${fableDisplayModel(game)}` : undefined}
+            credit={
+              game.external ? `${game.external.author} · ${fableDisplayModel(game)}` : undefined
+            }
             creditUrl={game.external?.postUrl}
             description={localizedGameDescription(game, locale)}
             onClick={onOpen}
@@ -131,15 +147,15 @@ export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
           <div className="om-fable-spotlight-eyebrow">
             <span className="om-fable-model-pill">
               <RemixIcon name="sparkling-line" size={13} />
-              <span>{t('New model showcase')} · Claude Fable 5.2</span>
+              <span>{t("New model showcase")} · Claude Fable 5.2</span>
             </span>
           </div>
 
           <h3 id={`fable-spotlight-heading-${variant}`} className="om-fable-spotlight-title">
-            {t('Fable 5.2 Game Showcase')}
+            {t("Fable 5.2 Game Showcase")}
           </h3>
           <p className="om-fable-spotlight-desc">
-            {t('Turn one prompt into a playable 3D or web game — play live or remix in one click.')}
+            {t("Turn one prompt into a playable 3D or web game — play live or remix in one click.")}
           </p>
         </div>
 
@@ -149,12 +165,12 @@ export const FableCollectionSpotlight = memo(function FableCollectionSpotlight({
             variant="primary"
             className="om-button om-fable-spotlight-cta"
             data-primary
-            onClick={event => {
+            onClick={(event) => {
               event.stopPropagation();
               onOpen();
             }}
           >
-            <span>{t('Explore collection')}</span>
+            <span>{t("Explore collection")}</span>
             <RemixIcon name="arrow-right-line" size={15} />
           </Button>
         </div>

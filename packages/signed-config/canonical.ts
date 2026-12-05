@@ -16,33 +16,33 @@ function compareCodeUnits(a: string, b: string): number {
 }
 
 function serializeValue(value: unknown, ancestors: Set<object>): string {
-  if (value === null) return 'null';
+  if (value === null) return "null";
 
   const valueType = typeof value;
-  if (valueType === 'boolean') return value ? 'true' : 'false';
-  if (valueType === 'string') return JSON.stringify(value);
-  if (valueType === 'number') {
+  if (valueType === "boolean") return value ? "true" : "false";
+  if (valueType === "string") return JSON.stringify(value);
+  if (valueType === "number") {
     if (!Number.isFinite(value)) {
       throw new TypeError(`Cannot canonically serialize non-finite number: ${String(value)}`);
     }
-    return Object.is(value, -0) ? '0' : JSON.stringify(value);
+    return Object.is(value, -0) ? "0" : JSON.stringify(value);
   }
-  if (valueType !== 'object') {
+  if (valueType !== "object") {
     throw new TypeError(`Cannot canonically serialize value of type "${valueType}"`);
   }
 
   const obj = value as Record<string, unknown>;
 
-  if (typeof (obj as { toJSON?: unknown }).toJSON === 'function') {
+  if (typeof (obj as { toJSON?: unknown }).toJSON === "function") {
     const converted = (obj as { toJSON: () => unknown }).toJSON();
     if (converted === undefined) {
-      throw new TypeError('toJSON() returned undefined during canonical serialization');
+      throw new TypeError("toJSON() returned undefined during canonical serialization");
     }
     return serializeValue(converted, ancestors);
   }
 
   if (ancestors.has(obj)) {
-    throw new TypeError('Cannot canonically serialize circular structure');
+    throw new TypeError("Cannot canonically serialize circular structure");
   }
 
   ancestors.add(obj);
@@ -51,9 +51,9 @@ function serializeValue(value: unknown, ancestors: Set<object>): string {
       const elements: string[] = [];
       for (let i = 0; i < obj.length; i += 1) {
         const item = obj[i];
-        elements.push(item === undefined ? 'null' : serializeValue(item, ancestors));
+        elements.push(item === undefined ? "null" : serializeValue(item, ancestors));
       }
-      return `[${elements.join(',')}]`;
+      return `[${elements.join(",")}]`;
     }
 
     const keys = Object.keys(obj).sort(compareCodeUnits);
@@ -63,7 +63,7 @@ function serializeValue(value: unknown, ancestors: Set<object>): string {
       if (propValue === undefined) continue;
       entries.push(`${JSON.stringify(key)}:${serializeValue(propValue, ancestors)}`);
     }
-    return `{${entries.join(',')}}`;
+    return `{${entries.join(",")}}`;
   } finally {
     ancestors.delete(obj);
   }
@@ -74,7 +74,7 @@ function serializeValue(value: unknown, ancestors: Set<object>): string {
  */
 export function canonicalJson(value: unknown): string {
   if (value === undefined) {
-    throw new TypeError('Cannot canonically serialize undefined');
+    throw new TypeError("Cannot canonically serialize undefined");
   }
   return serializeValue(value, new Set<object>());
 }
@@ -83,5 +83,5 @@ export function canonicalJson(value: unknown): string {
  * Serializes a JSON-compatible value into UTF-8 bytes of its canonical JSON representation.
  */
 export function canonicalJsonBytes(value: unknown): Buffer {
-  return Buffer.from(canonicalJson(value), 'utf8');
+  return Buffer.from(canonicalJson(value), "utf8");
 }

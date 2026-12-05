@@ -1,20 +1,30 @@
-import { OrderedEditEvents } from './ordered-edit-events.ts';
-import { prepareFullBaseline } from './text-patch-boundaries.ts';
-import { appendTextRevisions, commitTextEdits, type PendingTextRevision, type TextEditIdentity } from './project-text-edits.ts';
-import { createHash, randomUUID } from 'node:crypto';
-import { isUtf8 } from 'node:buffer';
-import { and, asc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
-import { stampHfIdsInPlace } from '@hyperframes/parsers/hf-ids';
-import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { ProjectEvent } from '../contracts/events.ts';
-import { htmlFileVersions } from './event-file-versions.ts';
-import type { BlobMetadata, BlobScope, PresignGetOptions, StoragePort } from '../contracts/storage.ts';
-import { applyWorkspaceBlobRefDeltas, withBlobGcRetry, type BlobRefDelta } from '../db/cas.ts';
-import type { Database, DbExecutor } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
-import { catalogTemplateFiles, workspaceBlobs } from '../db/schema/blobs-assets.ts';
-import { idempotencyReceipts, jobs } from '../db/schema/jobs.ts';
+import { OrderedEditEvents } from "./ordered-edit-events.ts";
+import { prepareFullBaseline } from "./text-patch-boundaries.ts";
+import {
+  appendTextRevisions,
+  commitTextEdits,
+  type PendingTextRevision,
+  type TextEditIdentity,
+} from "./project-text-edits.ts";
+import { createHash, randomUUID } from "node:crypto";
+import { isUtf8 } from "node:buffer";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { stampHfIdsInPlace } from "@hyperframes/parsers/hf-ids";
+import type { AuthContext } from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { ProjectEvent } from "../contracts/events.ts";
+import { htmlFileVersions } from "./event-file-versions.ts";
+import type {
+  BlobMetadata,
+  BlobScope,
+  PresignGetOptions,
+  StoragePort,
+} from "../contracts/storage.ts";
+import { applyWorkspaceBlobRefDeltas, withBlobGcRetry, type BlobRefDelta } from "../db/cas.ts";
+import type { Database, DbExecutor } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
+import { catalogTemplateFiles, workspaceBlobs } from "../db/schema/blobs-assets.ts";
+import { idempotencyReceipts, jobs } from "../db/schema/jobs.ts";
 import {
   projectFiles,
   projectTextRevisions,
@@ -23,17 +33,22 @@ import {
   projectVersions,
   type HistoryActorKind,
   type ProjectVersionSource,
-} from '../db/schema/project-files.ts';
-import { projects } from '../db/schema/projects.ts';
-import { projectChannel, workspaceCatalogChannel } from '../infra/redis.ts';
-import { assertTenantScopedKey, catalogBlobKey, textRevisionKey, workspaceBlobKey } from '../infra/storage.ts';
+} from "../db/schema/project-files.ts";
+import { projects } from "../db/schema/projects.ts";
+import { projectChannel, workspaceCatalogChannel } from "../infra/redis.ts";
+import {
+  assertTenantScopedKey,
+  catalogBlobKey,
+  textRevisionKey,
+  workspaceBlobKey,
+} from "../infra/storage.ts";
 import {
   assertWritableProjectPath,
   computeProjectRevision,
   isTextProjectPath,
   isUuid,
   projectPath,
-} from '../../shared/project-validation.ts';
+} from "../../shared/project-validation.ts";
 import {
   computePreviewImpact,
   createWriteToken,
@@ -42,12 +57,12 @@ import {
   getMimeType,
   hashIndexHeadMarkup,
   sha256Hex,
-} from '../studio/etag.ts';
+} from "../studio/etag.ts";
 import {
   InMemoryVirtualProject,
   normalizeVirtualPath,
   type VirtualFileRecord,
-} from '../studio/virtual-project-store.ts';
+} from "../studio/virtual-project-store.ts";
 
 export const MAX_TEXT_FILE_BYTES = 16 * 1024 * 1024;
 export const MAX_BATCH_FILE_OPS = 256;
@@ -78,21 +93,21 @@ export interface ProjectFilesServiceDeps {
 
 export type ProjectFileOp =
   | {
-      readonly op: 'upsert_text';
+      readonly op: "upsert_text";
       readonly path: string;
       readonly content: string;
       readonly mimeType?: string;
       readonly stampHfIds?: boolean;
     }
   | {
-      readonly op: 'upsert_binary';
+      readonly op: "upsert_binary";
       readonly path: string;
       readonly data: Buffer;
       readonly mimeType?: string;
       readonly metadata?: BlobMetadata | null;
     }
   | {
-      readonly op: 'upsert_ref';
+      readonly op: "upsert_ref";
       readonly path: string;
       readonly blobScope: BlobScope;
       readonly sha256: string;
@@ -102,7 +117,7 @@ export type ProjectFileOp =
       readonly metadata?: BlobMetadata | null;
     }
   | {
-      readonly op: 'delete';
+      readonly op: "delete";
       readonly path: string;
     };
 
@@ -124,7 +139,7 @@ export interface CommitProjectFilesInput {
   readonly idempotencyScope?: string;
   /** For derived edits the logical request is stable even when its generated HTML is not. */
   readonly commandReceipt?: { inputHash: string; result: Record<string, unknown> };
-  readonly origin?: 'studio' | 'mcp' | 'agent' | 'import' | 'system';
+  readonly origin?: "studio" | "mcp" | "agent" | "import" | "system";
   readonly source?: ProjectVersionSource;
   readonly summary?: string;
   readonly actorKind?: HistoryActorKind;
@@ -185,7 +200,7 @@ interface PreparedBlobUpload {
 
 type PreparedFileOp =
   | {
-      readonly op: 'upsert';
+      readonly op: "upsert";
       readonly path: string;
       readonly blobScope: BlobScope;
       readonly sha256: string;
@@ -195,7 +210,7 @@ type PreparedFileOp =
       readonly metadata?: BlobMetadata | null;
     }
   | {
-      readonly op: 'delete';
+      readonly op: "delete";
       readonly path: string;
     };
 
@@ -203,7 +218,7 @@ export type ProjectRecord = typeof projects.$inferSelect;
 
 export function assertValidUuid(value: string, label: string): string {
   if (!isUuid(value)) {
-    throw new CloudError('INVALID_ARGUMENT', `${label} must be a valid UUID`, {
+    throw new CloudError("INVALID_ARGUMENT", `${label} must be a valid UUID`, {
       status: 400,
       applied: false,
     });
@@ -219,7 +234,7 @@ export function normalizeSafeProjectPath(rawPath: string, writable = false): str
     return validated;
   } catch (error) {
     throw new CloudError(
-      'INVALID_PATH',
+      "INVALID_PATH",
       error instanceof Error ? error.message : `Invalid project path: ${rawPath}`,
       { status: 400, applied: false },
     );
@@ -234,18 +249,28 @@ export function isBinaryBuffer(buffer: Buffer): boolean {
   return false;
 }
 
-export function resolveBlobStorageKey(workspaceId: string, blobScope: BlobScope, sha256: string): string {
-  if (blobScope === 'patch') return textRevisionKey(workspaceId, sha256);
-  const key = blobScope === 'catalog' ? catalogBlobKey(sha256) : workspaceBlobKey(workspaceId, sha256);
-  return assertTenantScopedKey(workspaceId, key, { allowCatalog: blobScope === 'catalog' });
+export function resolveBlobStorageKey(
+  workspaceId: string,
+  blobScope: BlobScope,
+  sha256: string,
+): string {
+  if (blobScope === "patch") return textRevisionKey(workspaceId, sha256);
+  const key =
+    blobScope === "catalog" ? catalogBlobKey(sha256) : workspaceBlobKey(workspaceId, sha256);
+  return assertTenantScopedKey(workspaceId, key, { allowCatalog: blobScope === "catalog" });
 }
 
 export function canonicalInputHash(payload: unknown): string {
-  return createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
 }
 
 export async function readCommitReceipt(
-  db: DbExecutor, workspaceId: string, scope: string, requestId: string, inputHash: string, lock = false,
+  db: DbExecutor,
+  workspaceId: string,
+  scope: string,
+  requestId: string,
+  inputHash: string,
+  lock = false,
 ): Promise<CommitProjectFilesResult | null> {
   const query = db
     .select()
@@ -258,16 +283,16 @@ export async function readCommitReceipt(
       ),
     )
     .limit(1);
-  const [receipt] = lock ? await query.for('update') : await query;
+  const [receipt] = lock ? await query.for("update") : await query;
   if (receipt) {
     if (receipt.inputHash.trim() !== inputHash) {
       throw new CloudError(
-        'REQUEST_ID_CONFLICT',
+        "REQUEST_ID_CONFLICT",
         `requestId "${requestId}" was already used with a different payload.`,
         { status: 409, applied: false, details: { requestId, scope } },
       );
     }
-    if (receipt.state === 'completed' && receipt.responsePayload) {
+    if (receipt.state === "completed" && receipt.responsePayload) {
       return {
         ...(receipt.responsePayload as unknown as CommitProjectFilesResult),
         replayed: true,
@@ -284,8 +309,11 @@ export type AgentProjectFilter = (project: { id: string; ownerUserId: string | n
  * (and legacy workspace projects without an ownerUserId), matching `assertAgentProjectAccess`.
  * Returns null for callers that are not restricted by user ownership filtering.
  */
-export async function agentProjectFilter(_db: DbExecutor, auth: AuthContext): Promise<AgentProjectFilter | null> {
-  if (auth.authMethod !== 'oauth_bearer') return null;
+export async function agentProjectFilter(
+  _db: DbExecutor,
+  auth: AuthContext,
+): Promise<AgentProjectFilter | null> {
+  if (auth.authMethod !== "oauth_bearer") return null;
   return (project) => !project.ownerUserId || project.ownerUserId === auth.userId;
 }
 
@@ -294,7 +322,11 @@ export async function agentProjectFilter(_db: DbExecutor, auth: AuthContext): Pr
  * holds no project yet or at least one project accessible to the authenticated user. Other users'
  * private sessions look missing.
  */
-export async function assertAgentSessionAccess(db: DbExecutor, auth: AuthContext, sessionId: string): Promise<void> {
+export async function assertAgentSessionAccess(
+  db: DbExecutor,
+  auth: AuthContext,
+  sessionId: string,
+): Promise<void> {
   const visible = await agentProjectFilter(db, auth);
   if (!visible) return;
   const rows = await db
@@ -302,7 +334,10 @@ export async function assertAgentSessionAccess(db: DbExecutor, auth: AuthContext
     .from(projects)
     .where(and(eq(projects.workspaceId, auth.workspaceId), eq(projects.sessionId, sessionId)));
   if (rows.length > 0 && !rows.some(visible)) {
-    throw new CloudError('SESSION_NOT_FOUND', `Session ${sessionId} was not found.`, { status: 404, applied: false });
+    throw new CloudError("SESSION_NOT_FOUND", `Session ${sessionId} was not found.`, {
+      status: 404,
+      applied: false,
+    });
   }
 }
 
@@ -311,24 +346,32 @@ export async function assertAgentProjectAccess(
   auth: AuthContext,
   project: ProjectRecord,
 ): Promise<void> {
-  if (auth.authMethod === 'preview_token') {
+  if (auth.authMethod === "preview_token") {
     if (auth.tokenId !== `om_preview:${project.id}`) {
-      throw new CloudError('PROJECT_NOT_FOUND', `Project ${project.id} was not found in this workspace.`, {
-        status: 404,
-        applied: false,
-      });
+      throw new CloudError(
+        "PROJECT_NOT_FOUND",
+        `Project ${project.id} was not found in this workspace.`,
+        {
+          status: 404,
+          applied: false,
+        },
+      );
     }
     return;
   }
-  if (auth.authMethod !== 'oauth_bearer') return;
+  if (auth.authMethod !== "oauth_bearer") return;
 
   // Owner check: if the project records an ownerUserId, a different user gets the same 404
   // (`project_not_found`) so unauthorized callers cannot probe project existence.
   if (project.ownerUserId && project.ownerUserId !== auth.userId) {
-    throw new CloudError('PROJECT_NOT_FOUND', `Project ${project.id} was not found in this workspace.`, {
-      status: 404,
-      applied: false,
-    });
+    throw new CloudError(
+      "PROJECT_NOT_FOUND",
+      `Project ${project.id} was not found in this workspace.`,
+      {
+        status: 404,
+        applied: false,
+      },
+    );
   }
 }
 
@@ -338,41 +381,57 @@ export async function loadProjectOrThrow(
   projectId: string,
   options: { allowTrashed?: boolean; forUpdate?: boolean; auth?: AuthContext } = {},
 ): Promise<ProjectRecord> {
-  assertValidUuid(workspaceId, 'workspaceId');
-  assertValidUuid(projectId, 'projectId');
+  assertValidUuid(workspaceId, "workspaceId");
+  assertValidUuid(projectId, "projectId");
 
   const query = db
     .select()
     .from(projects)
     .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
 
-  const rows = options.forUpdate ? await query.for('update') : await query;
+  const rows = options.forUpdate ? await query.for("update") : await query;
   const project = rows[0];
   if (!project) {
-    throw new CloudError('PROJECT_NOT_FOUND', `Project ${projectId} was not found in this workspace.`, {
-      status: 404,
-      applied: false,
-    });
+    throw new CloudError(
+      "PROJECT_NOT_FOUND",
+      `Project ${projectId} was not found in this workspace.`,
+      {
+        status: 404,
+        applied: false,
+      },
+    );
   }
   if (options.auth) {
     await assertAgentProjectAccess(db, options.auth, project);
   }
   if (project.trashed && !options.allowTrashed) {
-    throw new CloudError('PROJECT_TRASHED', `Project ${projectId} is in the trash and cannot be modified.`, {
-      status: 400,
-      applied: false,
-    });
+    throw new CloudError(
+      "PROJECT_TRASHED",
+      `Project ${projectId} is in the trash and cannot be modified.`,
+      {
+        status: 400,
+        applied: false,
+      },
+    );
   }
   return project;
 }
 
-function actorDefaults(ctx: AuthContext, actorKind?: HistoryActorKind, actorName?: string): {
+function actorDefaults(
+  ctx: AuthContext,
+  actorKind?: HistoryActorKind,
+  actorName?: string,
+): {
   actorKind: HistoryActorKind;
   actorName: string;
 } {
   const kind: HistoryActorKind =
-    actorKind ?? (ctx.authMethod === 'session_cookie' || ctx.authMethod === 'dev_bypass' ? 'user' : 'agent');
-  const name = (actorName?.trim() || ctx.displayName?.trim() || ctx.email?.trim() || kind).slice(0, 128);
+    actorKind ??
+    (ctx.authMethod === "session_cookie" || ctx.authMethod === "dev_bypass" ? "user" : "agent");
+  const name = (actorName?.trim() || ctx.displayName?.trim() || ctx.email?.trim() || kind).slice(
+    0,
+    128,
+  );
   return { actorKind: kind, actorName: name };
 }
 
@@ -402,7 +461,11 @@ export class ProjectFilesService {
    * List all files in a project along with cached media metadata from `workspace_blobs`
    * and `catalog_template_files`. Never hits local disk.
    */
-  async listFiles(ctx: AuthContext, projectId: string, options: { allowTrashed?: boolean } = {}): Promise<VirtualFileRecord[]> {
+  async listFiles(
+    ctx: AuthContext,
+    projectId: string,
+    options: { allowTrashed?: boolean } = {},
+  ): Promise<VirtualFileRecord[]> {
     const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
       allowTrashed: options.allowTrashed ?? true,
       auth: ctx,
@@ -410,17 +473,26 @@ export class ProjectFilesService {
     return this.listFilesForProject(ctx, project.id);
   }
 
-  private async listFilesForProject(ctx: AuthContext, projectId: string): Promise<VirtualFileRecord[]> {
+  private async listFilesForProject(
+    ctx: AuthContext,
+    projectId: string,
+  ): Promise<VirtualFileRecord[]> {
     const rows = await this.db
       .select()
       .from(projectFiles)
-      .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, projectId)))
+      .where(
+        and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, projectId)),
+      )
       .orderBy(asc(projectFiles.path));
 
     if (rows.length === 0) return [];
 
-    const workspaceShas = [...new Set(rows.filter((r) => r.blobScope === 'workspace').map((r) => r.sha256.trim()))];
-    const catalogShas = [...new Set(rows.filter((r) => r.blobScope === 'catalog').map((r) => r.sha256.trim()))];
+    const workspaceShas = [
+      ...new Set(rows.filter((r) => r.blobScope === "workspace").map((r) => r.sha256.trim())),
+    ];
+    const catalogShas = [
+      ...new Set(rows.filter((r) => r.blobScope === "catalog").map((r) => r.sha256.trim())),
+    ];
 
     const workspaceMetaMap = new Map<string, BlobMetadata | null>();
     const catalogMetaMap = new Map<string, BlobMetadata | null>();
@@ -430,7 +502,12 @@ export class ProjectFilesService {
         ? this.db
             .select({ sha256: workspaceBlobs.sha256, metadata: workspaceBlobs.metadata })
             .from(workspaceBlobs)
-            .where(and(eq(workspaceBlobs.workspaceId, ctx.workspaceId), inArray(workspaceBlobs.sha256, workspaceShas)))
+            .where(
+              and(
+                eq(workspaceBlobs.workspaceId, ctx.workspaceId),
+                inArray(workspaceBlobs.sha256, workspaceShas),
+              ),
+            )
             .then((blobRows) => {
               for (const blob of blobRows) {
                 workspaceMetaMap.set(blob.sha256.trim(), blob.metadata ?? null);
@@ -439,7 +516,10 @@ export class ProjectFilesService {
         : Promise.resolve(),
       catalogShas.length > 0
         ? this.db
-            .select({ sha256: catalogTemplateFiles.sha256, metadata: catalogTemplateFiles.metadata })
+            .select({
+              sha256: catalogTemplateFiles.sha256,
+              metadata: catalogTemplateFiles.metadata,
+            })
             .from(catalogTemplateFiles)
             .where(inArray(catalogTemplateFiles.sha256, catalogShas))
             .then((catRows) => {
@@ -456,7 +536,7 @@ export class ProjectFilesService {
     return rows.map((row) => {
       const sha256 = row.sha256.trim();
       const metadata =
-        row.blobScope === 'catalog'
+        row.blobScope === "catalog"
           ? (catalogMetaMap.get(sha256) ?? null)
           : (workspaceMetaMap.get(sha256) ?? null);
       return {
@@ -474,8 +554,8 @@ export class ProjectFilesService {
 
   /** Lightweight existence check for a file in an already-authorized project. */
   async hasFile(ctx: AuthContext, projectId: string, filePath: string): Promise<boolean> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(projectId, 'projectId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(projectId, "projectId");
     const safePath = normalizeSafeProjectPath(filePath);
     const rows = await this.db
       .select({ path: projectFiles.path })
@@ -498,8 +578,8 @@ export class ProjectFilesService {
     filePath: string,
     options: { allowTrashed?: boolean } = {},
   ): Promise<VirtualFileRecord | null> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(projectId, 'projectId');
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(projectId, "projectId");
     const safePath = normalizeSafeProjectPath(filePath);
 
     const rows = await this.db
@@ -522,7 +602,7 @@ export class ProjectFilesService {
         and(
           eq(workspaceBlobs.workspaceId, projectFiles.workspaceId),
           eq(workspaceBlobs.sha256, projectFiles.sha256),
-          eq(projectFiles.blobScope, 'workspace'),
+          eq(projectFiles.blobScope, "workspace"),
         ),
       )
       .where(and(eq(projects.id, projectId), eq(projects.workspaceId, ctx.workspaceId)))
@@ -530,17 +610,25 @@ export class ProjectFilesService {
 
     const joined = rows[0];
     if (!joined) {
-      throw new CloudError('PROJECT_NOT_FOUND', `Project ${projectId} was not found in this workspace.`, {
-        status: 404,
-        applied: false,
-      });
+      throw new CloudError(
+        "PROJECT_NOT_FOUND",
+        `Project ${projectId} was not found in this workspace.`,
+        {
+          status: 404,
+          applied: false,
+        },
+      );
     }
     await assertAgentProjectAccess(this.db, ctx, joined.project);
     if (joined.project.trashed && !(options.allowTrashed ?? true)) {
-      throw new CloudError('PROJECT_TRASHED', `Project ${projectId} is in the trash and cannot be modified.`, {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "PROJECT_TRASHED",
+        `Project ${projectId} is in the trash and cannot be modified.`,
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
     const row = joined.file;
@@ -548,8 +636,8 @@ export class ProjectFilesService {
 
     const sha256 = row.sha256.trim();
     let metadata: BlobMetadata | null =
-      row.blobScope === 'workspace' ? (joined.workspaceBlobMetadata ?? null) : null;
-    if (row.blobScope === 'catalog') {
+      row.blobScope === "workspace" ? (joined.workspaceBlobMetadata ?? null) : null;
+    if (row.blobScope === "catalog") {
       const catRows = await this.db
         .select({ metadata: catalogTemplateFiles.metadata })
         .from(catalogTemplateFiles)
@@ -572,7 +660,7 @@ export class ProjectFilesService {
 
   /** Read a text blob via SHA-256 HotTextCache -> S3 CAS fallback + async cache warm. */
   async readTextBlob(workspaceId: string, blobScope: BlobScope, sha256: string): Promise<string> {
-    if (this.hotTextCache && blobScope !== 'patch') {
+    if (this.hotTextCache && blobScope !== "patch") {
       try {
         const cached = await this.hotTextCache.getText(sha256);
         if (cached !== null) return cached;
@@ -583,78 +671,173 @@ export class ProjectFilesService {
 
     const key = resolveBlobStorageKey(workspaceId, blobScope, sha256);
     const buffer = await this.storage.getObjectBuffer(key, MAX_TEXT_FILE_BYTES);
-    const content = buffer.toString('utf8');
+    const content = buffer.toString("utf8");
 
-    if (this.hotTextCache && blobScope !== 'patch') {
+    if (this.hotTextCache && blobScope !== "patch") {
       void this.hotTextCache.setText(sha256, content).catch(() => {});
     }
     return content;
   }
 
   /** A command only needs the referenced files, even in a project with thousands of assets. */
-  async readEditInputs(ctx: AuthContext, projectId: string, requested: ReadonlyMap<string, 'text' | 'asset' | 'optional-text'>,
-    scope: string, requestId: string, inputHash: string, base?: { expectedRevision: string; expectedVersionId: string }) {
-    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, { auth: ctx, allowTrashed: false });
-    const rows = await this.db.select().from(projectFiles).where(and(
-      eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, projectId),
-      inArray(projectFiles.path, [...requested.keys()]),
-    ));
+  async readEditInputs(
+    ctx: AuthContext,
+    projectId: string,
+    requested: ReadonlyMap<string, "text" | "asset" | "optional-text">,
+    scope: string,
+    requestId: string,
+    inputHash: string,
+    base?: { expectedRevision: string; expectedVersionId: string },
+  ) {
+    const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
+      auth: ctx,
+      allowTrashed: false,
+    });
+    const rows = await this.db
+      .select()
+      .from(projectFiles)
+      .where(
+        and(
+          eq(projectFiles.workspaceId, ctx.workspaceId),
+          eq(projectFiles.projectId, projectId),
+          inArray(projectFiles.path, [...requested.keys()]),
+        ),
+      );
     // Look up the receipt after observing the source rows so concurrent identical requests
     // either see the original input or replay the first commit.
     const replay = await readCommitReceipt(this.db, ctx.workspaceId, scope, requestId, inputHash);
-    if (replay) return { kind: 'replay' as const, commit: replay };
-    if (base && (project.revision.trim() !== base.expectedRevision || project.currentVersionId !== base.expectedVersionId)) {
-      throw new CloudError('VERSION_CONFLICT', 'Project version changed before the edit', {
-        status: 409, applied: false, details: { currentRevision: project.revision.trim(), currentVersionId: project.currentVersionId },
+    if (replay) return { kind: "replay" as const, commit: replay };
+    if (
+      base &&
+      (project.revision.trim() !== base.expectedRevision ||
+        project.currentVersionId !== base.expectedVersionId)
+    ) {
+      throw new CloudError("VERSION_CONFLICT", "Project version changed before the edit", {
+        status: 409,
+        applied: false,
+        details: {
+          currentRevision: project.revision.trim(),
+          currentVersionId: project.currentVersionId,
+        },
       });
     }
     const versions = new Map<string, string | null>();
     const sources = new Map<string, string>();
     for (const file of rows) {
-      if (requested.get(file.path) !== 'asset' && !file.isText) {
-        throw new CloudError('INVALID_ARGUMENT', 'A composition must be a text file', { status: 415 });
+      if (requested.get(file.path) !== "asset" && !file.isText) {
+        throw new CloudError("INVALID_ARGUMENT", "A composition must be a text file", {
+          status: 415,
+        });
       }
       versions.set(file.path, formatFileVersion(file.blobScope, file.sha256.trim()));
     }
     for (const path of requested.keys()) {
-      if (!versions.has(path) && requested.get(path) === 'optional-text') {
+      if (!versions.has(path) && requested.get(path) === "optional-text") {
         versions.set(path, null);
-        sources.set(path, '');
+        sources.set(path, "");
       }
-      if (!versions.has(path)) throw new CloudError('NOT_FOUND', `Project file not found: ${path}`, { status: 404 });
+      if (!versions.has(path))
+        throw new CloudError("NOT_FOUND", `Project file not found: ${path}`, { status: 404 });
     }
-    await Promise.all(rows.filter(file => requested.get(file.path) !== 'asset').map(async file => {
-      sources.set(file.path, await this.readTextBlob(ctx.workspaceId, file.blobScope, file.sha256.trim()));
-    }));
-    return { kind: 'inputs' as const, revision: project.revision.trim(), versionId: project.currentVersionId, versions, sources, filesByPath: new Map(rows.map(file => [file.path, file] as const)) };
+    await Promise.all(
+      rows
+        .filter((file) => requested.get(file.path) !== "asset")
+        .map(async (file) => {
+          sources.set(
+            file.path,
+            await this.readTextBlob(ctx.workspaceId, file.blobScope, file.sha256.trim()),
+          );
+        }),
+    );
+    return {
+      kind: "inputs" as const,
+      revision: project.revision.trim(),
+      versionId: project.currentVersionId,
+      versions,
+      sources,
+      filesByPath: new Map(rows.map((file) => [file.path, file] as const)),
+    };
   }
 
   /** MCP supplies a project snapshot. Only files actually used by an edit need to match. */
-  async checkObservedFiles(ctx: AuthContext, projectId: string, expected: {expectedVersionId: string; expectedRevision: string},
-    versions: ReadonlyMap<string, string | null>): Promise<void> {
+  async checkObservedFiles(
+    ctx: AuthContext,
+    projectId: string,
+    expected: { expectedVersionId: string; expectedRevision: string },
+    versions: ReadonlyMap<string, string | null>,
+  ): Promise<void> {
     if (!isUuid(expected.expectedVersionId)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Invalid project version ID', {status: 400, applied: false});
+      throw new CloudError("INVALID_ARGUMENT", "Invalid project version ID", {
+        status: 400,
+        applied: false,
+      });
     }
-    const [snapshot] = await this.db.select({revision: projectVersions.revision}).from(projectVersions).where(and(
-      eq(projectVersions.workspaceId, ctx.workspaceId), eq(projectVersions.projectId, projectId), eq(projectVersions.id, expected.expectedVersionId)));
-    if (!snapshot || snapshot.revision !== expected.expectedRevision) throw new CloudError('VERSION_CONFLICT',
-      'The original project snapshot is unavailable', {status: 409, applied: false});
-    const entries = await this.db.select().from(projectVersionFiles).where(and(eq(projectVersionFiles.versionId, expected.expectedVersionId),
-      eq(projectVersionFiles.projectId, projectId), inArray(projectVersionFiles.path, [...versions.keys()])));
-    const observed = new Map(entries.map(entry => [entry.path, formatFileVersion(entry.blobScope, entry.sha256)]));
+    const [snapshot] = await this.db
+      .select({ revision: projectVersions.revision })
+      .from(projectVersions)
+      .where(
+        and(
+          eq(projectVersions.workspaceId, ctx.workspaceId),
+          eq(projectVersions.projectId, projectId),
+          eq(projectVersions.id, expected.expectedVersionId),
+        ),
+      );
+    if (!snapshot || snapshot.revision !== expected.expectedRevision)
+      throw new CloudError("VERSION_CONFLICT", "The original project snapshot is unavailable", {
+        status: 409,
+        applied: false,
+      });
+    const entries = await this.db
+      .select()
+      .from(projectVersionFiles)
+      .where(
+        and(
+          eq(projectVersionFiles.versionId, expected.expectedVersionId),
+          eq(projectVersionFiles.projectId, projectId),
+          inArray(projectVersionFiles.path, [...versions.keys()]),
+        ),
+      );
+    const observed = new Map(
+      entries.map((entry) => [entry.path, formatFileVersion(entry.blobScope, entry.sha256)]),
+    );
     for (const [path, currentVersion] of versions) {
-      if ((observed.get(path) ?? null) !== currentVersion) throw new CloudError('VERSION_CONFLICT', 'An input file was changed',
-        {status: 409, applied: false, details: {path, currentVersion}});
+      if ((observed.get(path) ?? null) !== currentVersion)
+        throw new CloudError("VERSION_CONFLICT", "An input file was changed", {
+          status: 409,
+          applied: false,
+          details: { path, currentVersion },
+        });
     }
   }
 
-  async readTextForCommand(ctx: AuthContext, projectId: string, path: string, scope: string, requestId: string, inputHash: string) {
-    const snapshot = await this.readEditInputs(ctx, projectId, new Map([[path, 'text']]), scope, requestId, inputHash);
-    return snapshot.kind === 'replay' ? snapshot : { kind: 'source' as const, content: snapshot.sources.get(path)! };
+  async readTextForCommand(
+    ctx: AuthContext,
+    projectId: string,
+    path: string,
+    scope: string,
+    requestId: string,
+    inputHash: string,
+  ) {
+    const snapshot = await this.readEditInputs(
+      ctx,
+      projectId,
+      new Map([[path, "text"]]),
+      scope,
+      requestId,
+      inputHash,
+    );
+    return snapshot.kind === "replay"
+      ? snapshot
+      : { kind: "source" as const, content: snapshot.sources.get(path)! };
   }
 
   /** Read a binary blob directly from S3 CAS. */
-  async readBinaryBlob(workspaceId: string, blobScope: BlobScope, sha256: string, maxBytes?: number): Promise<Buffer> {
+  async readBinaryBlob(
+    workspaceId: string,
+    blobScope: BlobScope,
+    sha256: string,
+    maxBytes?: number,
+  ): Promise<Buffer> {
     const key = resolveBlobStorageKey(workspaceId, blobScope, sha256);
     return this.storage.getObjectBuffer(key, maxBytes);
   }
@@ -668,11 +851,19 @@ export class ProjectFilesService {
     const file = await this.getFile(ctx, projectId, filePath);
     if (!file) return null;
     if (!file.isText) {
-      throw new CloudError('INVALID_ARGUMENT', `File "${file.path}" is binary and cannot be read as text.`, {
-        status: 415,
-        applied: false,
-        details: { why: 'binary', path: file.path, version: formatFileVersion(file.blobScope, file.sha256) },
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `File "${file.path}" is binary and cannot be read as text.`,
+        {
+          status: 415,
+          applied: false,
+          details: {
+            why: "binary",
+            path: file.path,
+            version: formatFileVersion(file.blobScope, file.sha256),
+          },
+        },
+      );
     }
     const content = await this.readTextBlob(ctx.workspaceId, file.blobScope, file.sha256);
     return {
@@ -683,12 +874,29 @@ export class ProjectFilesService {
   }
 
   /** The caller resolves revisionId from the authorized project's file manifest. */
-  async readParentPatch(workspaceId: string, projectId: string, revisionId: string, baseVersion: string) {
-    const [row] = await this.db.select({
-      parentScope: projectTextRevisions.parentScope, parentId: projectTextRevisions.parentId, patch: projectTextRevisions.patch,
-    }).from(projectTextRevisions).where(and(eq(projectTextRevisions.workspaceId, workspaceId),
-      eq(projectTextRevisions.projectId, projectId), eq(projectTextRevisions.id, revisionId)));
-    return row && formatFileVersion(row.parentScope, row.parentId) === baseVersion ? row.patch : undefined;
+  async readParentPatch(
+    workspaceId: string,
+    projectId: string,
+    revisionId: string,
+    baseVersion: string,
+  ) {
+    const [row] = await this.db
+      .select({
+        parentScope: projectTextRevisions.parentScope,
+        parentId: projectTextRevisions.parentId,
+        patch: projectTextRevisions.patch,
+      })
+      .from(projectTextRevisions)
+      .where(
+        and(
+          eq(projectTextRevisions.workspaceId, workspaceId),
+          eq(projectTextRevisions.projectId, projectId),
+          eq(projectTextRevisions.id, revisionId),
+        ),
+      );
+    return row && formatFileVersion(row.parentScope, row.parentId) === baseVersion
+      ? row.patch
+      : undefined;
   }
 
   /** Read a single file as raw Buffer from S3 CAS. */
@@ -700,7 +908,12 @@ export class ProjectFilesService {
   ): Promise<ReadBinaryFileResult | null> {
     const file = await this.getFile(ctx, projectId, filePath);
     if (!file) return null;
-    const buffer = await this.readBinaryBlob(ctx.workspaceId, file.blobScope, file.sha256, maxBytes);
+    const buffer = await this.readBinaryBlob(
+      ctx.workspaceId,
+      file.blobScope,
+      file.sha256,
+      maxBytes,
+    );
     return {
       file,
       buffer,
@@ -776,7 +989,9 @@ export class ProjectFilesService {
       projectName: project.title,
       templateId: project.templateId,
       // A commit may land between loading the project and listing its files.
-      revision: computeProjectRevision(files.map(f => ({ path: f.path, size: f.sizeBytes, hash: f.sha256 }))),
+      revision: computeProjectRevision(
+        files.map((f) => ({ path: f.path, size: f.sizeBytes, hash: f.sha256 })),
+      ),
       files,
       textContents,
     });
@@ -792,46 +1007,65 @@ export class ProjectFilesService {
    * 6. Canonical SHA-256 `revision` recomputation + unified PG version & history append
    * 7. Post-commit `HotTextCache` warm + `RedisEventBus` notification (`om:project:{wid}:{pid}`).
    */
-  async withOrderedEditEvents<T>(ctx: AuthContext, projectId: string, run: (events: OrderedEditEvents) => Promise<T>): Promise<T> {
+  async withOrderedEditEvents<T>(
+    ctx: AuthContext,
+    projectId: string,
+    run: (events: OrderedEditEvents) => Promise<T>,
+  ): Promise<T> {
     const events = new OrderedEditEvents(ctx.workspaceId, projectId);
     try {
       return await run(events);
     } finally {
       const bus = this.eventBus;
       if (bus) {
-        await events.publish(event => bus.publish(projectChannel(ctx.workspaceId, projectId), event)).catch(() => {});
+        await events
+          .publish((event) => bus.publish(projectChannel(ctx.workspaceId, projectId), event))
+          .catch(() => {});
       }
     }
   }
 
-  async commitTextEdits(ctx: AuthContext, projectId: string, body: unknown, identity: TextEditIdentity) {
+  async commitTextEdits(
+    ctx: AuthContext,
+    projectId: string,
+    body: unknown,
+    identity: TextEditIdentity,
+  ) {
     return commitTextEdits(this, this.db, this.storage, ctx, projectId, body, identity);
   }
 
-  async commitChanges(ctx: AuthContext, input: CommitProjectFilesInput): Promise<CommitProjectFilesResult> {
-    assertValidUuid(ctx.workspaceId, 'workspaceId');
-    assertValidUuid(input.projectId, 'projectId');
+  async commitChanges(
+    ctx: AuthContext,
+    input: CommitProjectFilesInput,
+  ): Promise<CommitProjectFilesResult> {
+    assertValidUuid(ctx.workspaceId, "workspaceId");
+    assertValidUuid(input.projectId, "projectId");
 
     if (input.ops.length + (input.textRevisions?.length ?? 0) > MAX_BATCH_FILE_OPS) {
-      throw new CloudError('INVALID_ARGUMENT', `Too many file operations in one commit (max ${MAX_BATCH_FILE_OPS}).`, {
-        status: 400,
-        applied: false,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        `Too many file operations in one commit (max ${MAX_BATCH_FILE_OPS}).`,
+        {
+          status: 400,
+          applied: false,
+        },
+      );
     }
 
     const writeToken = createWriteToken(input.writeToken);
     const { preparedOps, uploads } = this.prepareOperations(ctx.workspaceId, input.ops);
 
     // Build deterministic idempotency hash before hitting PG.
-    const scope = input.idempotencyScope ?? 'project:files:commit';
+    const scope = input.idempotencyScope ?? "project:files:commit";
     const inputHash = input.requestId
-      ? input.commandReceipt?.inputHash ?? canonicalInputHash({
+      ? (input.commandReceipt?.inputHash ??
+        canonicalInputHash({
           projectId: input.projectId,
           ops: preparedOps.map((op) =>
-            op.op === 'delete'
-              ? { op: 'delete', path: op.path }
+            op.op === "delete"
+              ? { op: "delete", path: op.path }
               : {
-                  op: 'upsert',
+                  op: "upsert",
                   path: op.path,
                   blobScope: op.blobScope,
                   sha256: op.sha256,
@@ -840,7 +1074,7 @@ export class ProjectFilesService {
                 },
           ),
           projectUpdates: input.projectUpdates ?? null,
-        })
+        }))
       : null;
 
     const result = await withBlobGcRetry(async () => {
@@ -848,7 +1082,15 @@ export class ProjectFilesService {
       for (const upload of uploads.values()) {
         await this.storage.putBlobIfAbsent(upload.s3Key, upload.buffer, upload.mimeType);
       }
-      return this.executeCommitTransaction(ctx, input, preparedOps, uploads, writeToken, scope, inputHash);
+      return this.executeCommitTransaction(
+        ctx,
+        input,
+        preparedOps,
+        uploads,
+        writeToken,
+        scope,
+        inputHash,
+      );
     });
 
     // Post-commit ONLY: warm HotTextCache and publish to RedisEventBus.
@@ -862,17 +1104,21 @@ export class ProjectFilesService {
       }
 
       if (this.eventBus && input.projectUpdates?.title !== undefined) {
-        void this.eventBus.publish(workspaceCatalogChannel(ctx.workspaceId), { type: 'catalog-changed' }).catch(() => {});
+        void this.eventBus
+          .publish(workspaceCatalogChannel(ctx.workspaceId), { type: "catalog-changed" })
+          .catch(() => {});
       }
       const eventPaths = [...new Set([...result.changedPaths, ...result.deletedPaths])];
       // Patch commits have no source bytes here. Computing thumbnail metadata must never
       // materialize a file or make saving depend on object storage.
       let indexHeadHash: string | undefined;
-      if (this.eventBus && eventPaths.includes('index.html')) {
-        const indexOp = preparedOps.find(op => op.path === 'index.html');
-        const text = indexOp?.op === 'upsert' ? uploads.get(indexOp.sha256)?.textContent : undefined;
+      if (this.eventBus && eventPaths.includes("index.html")) {
+        const indexOp = preparedOps.find((op) => op.path === "index.html");
+        const text =
+          indexOp?.op === "upsert" ? uploads.get(indexOp.sha256)?.textContent : undefined;
         if (text !== undefined) indexHeadHash = hashIndexHeadMarkup(text);
-        else if (result.deletedPaths.includes('index.html')) indexHeadHash = hashIndexHeadMarkup('');
+        else if (result.deletedPaths.includes("index.html"))
+          indexHeadHash = hashIndexHeadMarkup("");
       }
       if (input.orderedEvents) {
         input.orderedEvents.record(result, input.textRevisions ?? [], indexHeadHash);
@@ -880,13 +1126,13 @@ export class ProjectFilesService {
       }
       if (this.eventBus && eventPaths.length > 0) {
         const event: ProjectEvent = {
-          type: 'file-change',
+          type: "file-change",
           workspaceId: ctx.workspaceId,
           projectId: input.projectId,
           revision: result.revision,
           versionId: result.versionId ?? undefined,
           paths: eventPaths,
-          fileVersions: htmlFileVersions(eventPaths, path => result.versionsByPath[path] ?? null),
+          fileVersions: htmlFileVersions(eventPaths, (path) => result.versionsByPath[path] ?? null),
           ...(indexHeadHash ? { indexHeadHash } : {}),
           ...(result.changedPaths.length === 0 && { version: DELETED_VERSION }),
           writeToken: result.writeToken,
@@ -895,11 +1141,13 @@ export class ProjectFilesService {
           affectedCompositions: result.affectedCompositions,
           ts: Date.now(),
         };
-        void this.eventBus.publish(projectChannel(ctx.workspaceId, input.projectId), event).catch(() => {});
+        void this.eventBus
+          .publish(projectChannel(ctx.workspaceId, input.projectId), event)
+          .catch(() => {});
       }
       if (this.eventBus && !input.skipVersion && (eventPaths.length || input.forceVersion)) {
         const historyEvent: ProjectEvent = {
-          type: 'history-changed',
+          type: "history-changed",
           workspaceId: ctx.workspaceId,
           projectId: input.projectId,
           revision: result.revision,
@@ -907,7 +1155,9 @@ export class ProjectFilesService {
           historySeq: result.historySeq,
           ts: Date.now(),
         };
-        void this.eventBus.publish(projectChannel(ctx.workspaceId, input.projectId), historyEvent).catch(() => {});
+        void this.eventBus
+          .publish(projectChannel(ctx.workspaceId, input.projectId), historyEvent)
+          .catch(() => {});
       }
     }
 
@@ -925,21 +1175,21 @@ export class ProjectFilesService {
     const preparedOps: PreparedFileOp[] = [];
 
     for (const op of ops) {
-      if (op.op === 'delete') {
+      if (op.op === "delete") {
         const safePath = normalizeSafeProjectPath(op.path);
-        preparedOps.push({ op: 'delete', path: safePath });
+        preparedOps.push({ op: "delete", path: safePath });
         continue;
       }
 
       const safePath = normalizeSafeProjectPath(op.path, true);
-      if (op.op === 'upsert_text') {
+      if (op.op === "upsert_text") {
         let text = op.content;
-        if (op.stampHfIds && (safePath.endsWith('.html') || safePath.endsWith('.htm'))) {
+        if (op.stampHfIds && (safePath.endsWith(".html") || safePath.endsWith(".htm"))) {
           text = stampHfIdsInPlace(text);
         }
-        const buffer = Buffer.from(text, 'utf8');
+        const buffer = Buffer.from(text, "utf8");
         if (buffer.byteLength > MAX_TEXT_FILE_BYTES) {
-          throw new CloudError('INVALID_ARGUMENT', `Text file "${safePath}" exceeds 16 MB limit.`, {
+          throw new CloudError("INVALID_ARGUMENT", `Text file "${safePath}" exceeds 16 MB limit.`, {
             status: 413,
             applied: false,
           });
@@ -957,15 +1207,15 @@ export class ProjectFilesService {
           });
         }
         preparedOps.push({
-          op: 'upsert',
+          op: "upsert",
           path: safePath,
-          blobScope: 'workspace',
+          blobScope: "workspace",
           sha256,
           sizeBytes: buffer.byteLength,
           mimeType,
           isText: true,
         });
-      } else if (op.op === 'upsert_binary') {
+      } else if (op.op === "upsert_binary") {
         const buffer = op.data;
         const sha256 = sha256Hex(buffer);
         const mimeType = op.mimeType ?? getMimeType(safePath);
@@ -977,14 +1227,14 @@ export class ProjectFilesService {
             s3Key,
             buffer,
             mimeType,
-            textContent: isText ? buffer.toString('utf8') : undefined,
+            textContent: isText ? buffer.toString("utf8") : undefined,
             metadata: op.metadata,
           });
         }
         preparedOps.push({
-          op: 'upsert',
+          op: "upsert",
           path: safePath,
-          blobScope: 'workspace',
+          blobScope: "workspace",
           sha256,
           sizeBytes: buffer.byteLength,
           mimeType,
@@ -993,7 +1243,7 @@ export class ProjectFilesService {
         });
       } else {
         preparedOps.push({
-          op: 'upsert',
+          op: "upsert",
           path: safePath,
           blobScope: op.blobScope,
           sha256: op.sha256,
@@ -1025,7 +1275,14 @@ export class ProjectFilesService {
       });
 
       if (input.requestId && inputHash) {
-        const replay = await readCommitReceipt(tx, ctx.workspaceId, scope, input.requestId, inputHash, true);
+        const replay = await readCommitReceipt(
+          tx,
+          ctx.workspaceId,
+          scope,
+          input.requestId,
+          inputHash,
+          true,
+        );
         if (replay) return replay;
       }
 
@@ -1033,10 +1290,13 @@ export class ProjectFilesService {
       const currentVersionId = project.currentVersionId ?? null;
 
       // 2. Enforce project-level optimistic concurrency locks.
-      if (input.expectedRevision !== undefined && currentRevision !== input.expectedRevision.trim()) {
+      if (
+        input.expectedRevision !== undefined &&
+        currentRevision !== input.expectedRevision.trim()
+      ) {
         throw new CloudError(
-          'VERSION_CONFLICT',
-          'Project revision mismatch; reload the latest revision before retrying.',
+          "VERSION_CONFLICT",
+          "Project revision mismatch; reload the latest revision before retrying.",
           {
             status: 409,
             applied: false,
@@ -1052,8 +1312,8 @@ export class ProjectFilesService {
 
       if (input.expectedVersionId !== undefined && currentVersionId !== input.expectedVersionId) {
         throw new CloudError(
-          'VERSION_CONFLICT',
-          'Project versionId mismatch; reload the latest version before retrying.',
+          "VERSION_CONFLICT",
+          "Project versionId mismatch; reload the latest version before retrying.",
           {
             status: 409,
             applied: false,
@@ -1071,7 +1331,12 @@ export class ProjectFilesService {
       const existingRows = await tx
         .select()
         .from(projectFiles)
-        .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, project.id)));
+        .where(
+          and(
+            eq(projectFiles.workspaceId, ctx.workspaceId),
+            eq(projectFiles.projectId, project.id),
+          ),
+        );
 
       const currentByPath = new Map<
         string,
@@ -1100,15 +1365,17 @@ export class ProjectFilesService {
         for (const pre of input.filePreconditions) {
           const safePath = normalizeSafeProjectPath(pre.path);
           const existing = currentByPath.get(safePath);
-          const currentVersion = existing ? formatFileVersion(existing.blobScope, existing.sha256) : null;
+          const currentVersion = existing
+            ? formatFileVersion(existing.blobScope, existing.sha256)
+            : null;
 
-          if (pre.ifNoneMatch === '*') {
+          if (pre.ifNoneMatch === "*") {
             if (existing) {
-              throw new CloudError('VERSION_CONFLICT', `File "${safePath}" already exists.`, {
+              throw new CloudError("VERSION_CONFLICT", `File "${safePath}" already exists.`, {
                 status: 409,
                 applied: false,
                 details: {
-                  code: 'VERSION_MISMATCH',
+                  code: "VERSION_MISMATCH",
                   path: safePath,
                   currentVersion,
                   currentSha256: existing.sha256,
@@ -1119,20 +1386,24 @@ export class ProjectFilesService {
             }
           } else if (pre.ifMatch !== undefined) {
             const expectedTag = pre.ifMatch.trim();
-            if (expectedTag !== '*' && currentVersion !== expectedTag) {
-              throw new CloudError('VERSION_CONFLICT', `File "${safePath}" has changed since last read.`, {
-                status: 409,
-                applied: false,
-                details: {
-                  code: 'VERSION_MISMATCH',
-                  path: safePath,
-                  expectedVersion: expectedTag,
-                  currentVersion,
-                  currentSha256: existing?.sha256 ?? null,
-                  currentBlobScope: existing?.blobScope ?? null,
-                  currentIsText: existing?.isText ?? false,
+            if (expectedTag !== "*" && currentVersion !== expectedTag) {
+              throw new CloudError(
+                "VERSION_CONFLICT",
+                `File "${safePath}" has changed since last read.`,
+                {
+                  status: 409,
+                  applied: false,
+                  details: {
+                    code: "VERSION_MISMATCH",
+                    path: safePath,
+                    expectedVersion: expectedTag,
+                    currentVersion,
+                    currentSha256: existing?.sha256 ?? null,
+                    currentBlobScope: existing?.blobScope ?? null,
+                    currentIsText: existing?.isText ?? false,
+                  },
                 },
-              });
+              );
             }
           }
         }
@@ -1140,15 +1411,27 @@ export class ProjectFilesService {
 
       if (this.textPatchWrites) {
         for (const upload of uploads.values()) {
-          if (upload.textContent !== undefined && upload.buffer.length <= MAX_TEXT_FILE_BYTES &&
-              isUtf8(upload.buffer)) {
-            await prepareFullBaseline(tx, {workspaceId: ctx.workspaceId, projectId: project.id,
-              scope: 'workspace', id: upload.sha256, bytes: upload.buffer});
+          if (
+            upload.textContent !== undefined &&
+            upload.buffer.length <= MAX_TEXT_FILE_BYTES &&
+            isUtf8(upload.buffer)
+          ) {
+            await prepareFullBaseline(tx, {
+              workspaceId: ctx.workspaceId,
+              projectId: project.id,
+              scope: "workspace",
+              id: upload.sha256,
+              bytes: upload.buffer,
+            });
           }
         }
       }
       const preparedOps: readonly PreparedFileOp[] = input.textRevisions?.length
-        ? [...stagedOps, ...await appendTextRevisions(tx, ctx.workspaceId, project.id, input.textRevisions)] : stagedOps;
+        ? [
+            ...stagedOps,
+            ...(await appendTextRevisions(tx, ctx.workspaceId, project.id, input.textRevisions)),
+          ]
+        : stagedOps;
 
       // 5. Compute next live file map and diff.
       const nextByPath = new Map(currentByPath);
@@ -1161,7 +1444,7 @@ export class ProjectFilesService {
       }
 
       for (const op of preparedOps) {
-        if (op.op === 'delete') {
+        if (op.op === "delete") {
           if (nextByPath.has(op.path)) {
             nextByPath.delete(op.path);
             deletedPaths.add(op.path);
@@ -1193,16 +1476,19 @@ export class ProjectFilesService {
       }
 
       const hasFileChanges = changedPaths.size > 0 || deletedPaths.size > 0;
-      const hasProjectUpdates = Boolean(input.projectUpdates && Object.keys(input.projectUpdates).length > 0);
-      const shouldCreateVersion = !input.skipVersion && (hasFileChanges || Boolean(input.forceVersion));
+      const hasProjectUpdates = Boolean(
+        input.projectUpdates && Object.keys(input.projectUpdates).length > 0,
+      );
+      const shouldCreateVersion =
+        !input.skipVersion && (hasFileChanges || Boolean(input.forceVersion));
       const now = this.nowFn();
       const actor = actorDefaults(ctx, input.actorKind, input.actorName);
       // A completed semantic command is a distinct undo step, including against a subsequent raw save.
-      const safeWindowId = !input.commandReceipt && input.windowId && isUuid(input.windowId) ? input.windowId : null;
-      const effectiveSource: ProjectVersionSource = input.source ?? 'studio';
+      const safeWindowId =
+        !input.commandReceipt && input.windowId && isUuid(input.windowId) ? input.windowId : null;
+      const effectiveSource: ProjectVersionSource = input.source ?? "studio";
       const summary = (
-        input.summary?.trim() ||
-        buildAutoSummary([...changedPaths], [...deletedPaths])
+        input.summary?.trim() || buildAutoSummary([...changedPaths], [...deletedPaths])
       ).slice(0, 256);
 
       // 5b. High-frequency Studio edit-window coalescing check (c2):
@@ -1214,12 +1500,14 @@ export class ProjectFilesService {
         touchedVersionFiles: Map<string, { blobScope: BlobScope; sha256: string }>;
       } | null = null;
 
-      const isInteractiveStudioEdit = !this.textPatchWrites &&
-        effectiveSource === 'studio' &&
-        (input.origin === undefined || input.origin === 'studio') &&
-        input.actorKind !== 'agent' &&
-        input.actorKind !== 'system' &&
-        !input.forceVersion && !input.commandReceipt;
+      const isInteractiveStudioEdit =
+        !this.textPatchWrites &&
+        effectiveSource === "studio" &&
+        (input.origin === undefined || input.origin === "studio") &&
+        input.actorKind !== "agent" &&
+        input.actorKind !== "system" &&
+        !input.forceVersion &&
+        !input.commandReceipt;
 
       if (
         shouldCreateVersion &&
@@ -1273,14 +1561,17 @@ export class ProjectFilesService {
           !headVersion.pinned &&
           !headEntry.pinned &&
           !headEntry.undone &&
-          headVersion.source === 'studio' &&
+          headVersion.source === "studio" &&
           headVersion.revision.trim() === currentRevision &&
           project.currentHistorySeq === maxHistorySeq &&
           headEntry.actorKind === actor.actorKind &&
           headEntry.actorName === actor.actorName &&
           headEntry.windowId === safeWindowId
         ) {
-          const headReferenceMs = Math.min(headEntry.startedAt.getTime(), headEntry.endedAt.getTime());
+          const headReferenceMs = Math.min(
+            headEntry.startedAt.getTime(),
+            headEntry.endedAt.getTime(),
+          );
           const elapsedMs = now.getTime() - headReferenceMs;
           if (elapsedMs >= 0 && elapsedMs <= this.historyCoalesceWindowMs) {
             // Guarantee frozen export / worker snapshots are strictly immutable:
@@ -1297,7 +1588,9 @@ export class ProjectFilesService {
             const referencedByJob = projectJobs.some((job) => {
               if (job.versionId === currentVersionId) return true;
               const payload = job.inputPayload as Record<string, unknown> | null | undefined;
-              return typeof payload?.versionId === 'string' && payload.versionId === currentVersionId;
+              return (
+                typeof payload?.versionId === "string" && payload.versionId === currentVersionId
+              );
             });
 
             if (!referencedByJob) {
@@ -1320,7 +1613,10 @@ export class ProjectFilesService {
                       )
                   : [];
 
-              const touchedVersionFiles = new Map<string, { blobScope: BlobScope; sha256: string }>();
+              const touchedVersionFiles = new Map<
+                string,
+                { blobScope: BlobScope; sha256: string }
+              >();
               for (const row of existingVerFiles) {
                 touchedVersionFiles.set(row.path, {
                   blobScope: row.blobScope,
@@ -1344,17 +1640,17 @@ export class ProjectFilesService {
       if (hasFileChanges) {
         for (const filePath of deletedPaths) {
           const oldFile = currentByPath.get(filePath);
-          if (oldFile && oldFile.blobScope === 'workspace') {
+          if (oldFile && oldFile.blobScope === "workspace") {
             deltas.push({ sha256: oldFile.sha256, delta: -1 });
           }
         }
         for (const filePath of changedPaths) {
           const oldFile = currentByPath.get(filePath);
-          if (oldFile && oldFile.blobScope === 'workspace') {
+          if (oldFile && oldFile.blobScope === "workspace") {
             deltas.push({ sha256: oldFile.sha256, delta: -1 });
           }
           const newFile = nextByPath.get(filePath);
-          if (newFile && newFile.blobScope === 'workspace') {
+          if (newFile && newFile.blobScope === "workspace") {
             deltas.push({
               sha256: newFile.sha256,
               delta: 1,
@@ -1371,17 +1667,17 @@ export class ProjectFilesService {
         if (coalesceTarget) {
           for (const filePath of deletedPaths) {
             const oldVer = coalesceTarget.touchedVersionFiles.get(filePath);
-            if (oldVer && oldVer.blobScope === 'workspace') {
+            if (oldVer && oldVer.blobScope === "workspace") {
               deltas.push({ sha256: oldVer.sha256, delta: -1 });
             }
           }
           for (const filePath of changedPaths) {
             const oldVer = coalesceTarget.touchedVersionFiles.get(filePath);
-            if (oldVer && oldVer.blobScope === 'workspace') {
+            if (oldVer && oldVer.blobScope === "workspace") {
               deltas.push({ sha256: oldVer.sha256, delta: -1 });
             }
             const newFile = nextByPath.get(filePath);
-            if (newFile && newFile.blobScope === 'workspace') {
+            if (newFile && newFile.blobScope === "workspace") {
               deltas.push({
                 sha256: newFile.sha256,
                 delta: 1,
@@ -1394,7 +1690,7 @@ export class ProjectFilesService {
           }
         } else {
           for (const newFile of nextByPath.values()) {
-            if (newFile.blobScope === 'workspace') {
+            if (newFile.blobScope === "workspace") {
               deltas.push({
                 sha256: newFile.sha256,
                 delta: 1,
@@ -1558,7 +1854,8 @@ export class ProjectFilesService {
               eq(projectVersions.projectId, project.id),
             ),
           );
-        nextVersionNumber = Math.max(project.currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
+        nextVersionNumber =
+          Math.max(project.currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
 
         const maxSeqRow = await tx
           .select({ maxSeq: sql<number>`COALESCE(MAX(${projectHistoryEntries.seq}), 0)` })
@@ -1573,8 +1870,13 @@ export class ProjectFilesService {
         const parentRows =
           project.currentHistorySeq > 0
             ? await tx
-                .select({ id: projectHistoryEntries.id, versionId: projectHistoryEntries.versionId, undoGroup: projectHistoryEntries.undoGroup,
-                  pinned: projectHistoryEntries.pinned, undone: projectHistoryEntries.undone })
+                .select({
+                  id: projectHistoryEntries.id,
+                  versionId: projectHistoryEntries.versionId,
+                  undoGroup: projectHistoryEntries.undoGroup,
+                  pinned: projectHistoryEntries.pinned,
+                  undone: projectHistoryEntries.undone,
+                })
                 .from(projectHistoryEntries)
                 .where(
                   and(
@@ -1585,9 +1887,17 @@ export class ProjectFilesService {
                 )
             : [];
         const parent = parentRows[0];
-        const continueGesture = Boolean(input.undoGroup && parent?.undoGroup === input.undoGroup &&
-          !parent.pinned && !parent.undone && parent.versionId === currentVersionId && maxSeq === project.currentHistorySeq);
-        nextHistorySeq = continueGesture ? project.currentHistorySeq : Math.max(project.currentHistorySeq, maxSeq) + 1;
+        const continueGesture = Boolean(
+          input.undoGroup &&
+          parent?.undoGroup === input.undoGroup &&
+          !parent.pinned &&
+          !parent.undone &&
+          parent.versionId === currentVersionId &&
+          maxSeq === project.currentHistorySeq,
+        );
+        nextHistorySeq = continueGesture
+          ? project.currentHistorySeq
+          : Math.max(project.currentHistorySeq, maxSeq) + 1;
 
         const insertedVersions = await tx
           .insert(projectVersions)
@@ -1607,7 +1917,9 @@ export class ProjectFilesService {
           .returning({ id: projectVersions.id });
         const createdVersion = insertedVersions[0];
         if (!createdVersion) {
-          throw new CloudError('STORAGE_ERROR', 'Failed to insert project version row.', { status: 500 });
+          throw new CloudError("STORAGE_ERROR", "Failed to insert project version row.", {
+            status: 500,
+          });
         }
         nextVersionId = createdVersion.id;
 
@@ -1628,36 +1940,48 @@ export class ProjectFilesService {
         }
 
         if (continueGesture) {
-          await tx.update(projectHistoryEntries).set(asUpdate(projectHistoryEntries, {
-            versionId: createdVersion.id, endedAt: now,
-          })).where(eq(projectHistoryEntries.id, parent.id));
+          await tx
+            .update(projectHistoryEntries)
+            .set(
+              asUpdate(projectHistoryEntries, {
+                versionId: createdVersion.id,
+                endedAt: now,
+              }),
+            )
+            .where(eq(projectHistoryEntries.id, parent.id));
           coalesced = true;
         } else {
           // Only the project undo stack changes here. Immutable version snapshots remain readable.
           if (maxSeq > project.currentHistorySeq) {
-            await tx.delete(projectHistoryEntries).where(and(
-              eq(projectHistoryEntries.workspaceId, ctx.workspaceId),
-              eq(projectHistoryEntries.projectId, project.id),
-              eq(projectHistoryEntries.undone, true),
-              gt(projectHistoryEntries.seq, project.currentHistorySeq),
-            ));
+            await tx
+              .delete(projectHistoryEntries)
+              .where(
+                and(
+                  eq(projectHistoryEntries.workspaceId, ctx.workspaceId),
+                  eq(projectHistoryEntries.projectId, project.id),
+                  eq(projectHistoryEntries.undone, true),
+                  gt(projectHistoryEntries.seq, project.currentHistorySeq),
+                ),
+              );
           }
-          await tx.insert(projectHistoryEntries).values(asInsert(projectHistoryEntries, {
-            workspaceId: ctx.workspaceId,
-            projectId: project.id,
-            seq: nextHistorySeq,
-            versionId: createdVersion.id,
-            parentEntryId: parent?.id ?? null,
-            actorKind: actor.actorKind,
-            actorName: actor.actorName,
-            label: summary,
-            windowId: safeWindowId,
-            undoGroup: input.undoGroup ?? null,
-            pinned: false,
-            undone: false,
-            startedAt: now,
-            endedAt: now,
-          }));
+          await tx.insert(projectHistoryEntries).values(
+            asInsert(projectHistoryEntries, {
+              workspaceId: ctx.workspaceId,
+              projectId: project.id,
+              seq: nextHistorySeq,
+              versionId: createdVersion.id,
+              parentEntryId: parent?.id ?? null,
+              actorKind: actor.actorKind,
+              actorName: actor.actorName,
+              label: summary,
+              windowId: safeWindowId,
+              undoGroup: input.undoGroup ?? null,
+              pinned: false,
+              undone: false,
+              startedAt: now,
+              endedAt: now,
+            }),
+          );
         }
       }
 
@@ -1677,7 +2001,9 @@ export class ProjectFilesService {
               ...(input.projectUpdates?.requirements !== undefined
                 ? { requirements: input.projectUpdates.requirements }
                 : {}),
-              ...(input.projectUpdates?.title !== undefined ? { title: input.projectUpdates.title } : {}),
+              ...(input.projectUpdates?.title !== undefined
+                ? { title: input.projectUpdates.title }
+                : {}),
               updatedAt: now,
             }),
           )
@@ -1692,7 +2018,7 @@ export class ProjectFilesService {
       // Return the verified versions of unchanged command inputs too. A rebased
       // no-op must acknowledge the current file, including on receipt replay.
       const versionPaths = input.commandReceipt
-        ? new Set([...sortedChanged, ...(input.filePreconditions ?? []).map(pre => pre.path)])
+        ? new Set([...sortedChanged, ...(input.filePreconditions ?? []).map((pre) => pre.path)])
         : sortedChanged;
       for (const filePath of versionPaths) {
         const entry = nextByPath.get(filePath);
@@ -1702,7 +2028,10 @@ export class ProjectFilesService {
       }
 
       const commitResult: CommitProjectFilesResult = {
-        ...(input.orderedEvents && { previousRevision: project.revision.trim(), parentVersionId: currentVersionId }),
+        ...(input.orderedEvents && {
+          previousRevision: project.revision.trim(),
+          parentVersionId: currentVersionId,
+        }),
         projectId: project.id,
         revision: nextRevision,
         versionId: nextVersionId,
@@ -1714,8 +2043,9 @@ export class ProjectFilesService {
         writeToken,
         affectsPreview: impact.affectsPreview,
         // The Studio file tree lists compositions by path. Editing existing HTML only changes its content.
-        fileTreeChanged: sortedDeleted.length > 0 ||
-          sortedChanged.some(path => !currentByPath.has(path) || !/\.html?$/i.test(path)),
+        fileTreeChanged:
+          sortedDeleted.length > 0 ||
+          sortedChanged.some((path) => !currentByPath.has(path) || !/\.html?$/i.test(path)),
         affectedCompositions: impact.affectedCompositions,
         replayed: false,
         ...(input.commandReceipt && { commandResult: input.commandReceipt.result }),
@@ -1732,16 +2062,20 @@ export class ProjectFilesService {
               scope,
               requestId: input.requestId,
               inputHash,
-              state: 'completed',
+              state: "completed",
               resourceId: nextVersionId,
               responsePayload: commitResult as unknown as Record<string, unknown>,
               updatedAt: now,
             }),
           )
           .onConflictDoUpdate({
-            target: [idempotencyReceipts.workspaceId, idempotencyReceipts.scope, idempotencyReceipts.requestId],
+            target: [
+              idempotencyReceipts.workspaceId,
+              idempotencyReceipts.scope,
+              idempotencyReceipts.requestId,
+            ],
             set: asUpdate(idempotencyReceipts, {
-              state: 'completed',
+              state: "completed",
               resourceId: nextVersionId,
               responsePayload: commitResult as unknown as Record<string, unknown>,
               updatedAt: now,
@@ -1754,14 +2088,17 @@ export class ProjectFilesService {
   }
 }
 
-function buildAutoSummary(changedPaths: readonly string[], deletedPaths: readonly string[]): string {
+function buildAutoSummary(
+  changedPaths: readonly string[],
+  deletedPaths: readonly string[],
+): string {
   const total = changedPaths.length + deletedPaths.length;
-  if (total === 0) return 'Checkpoint';
+  if (total === 0) return "Checkpoint";
   if (changedPaths.length === 1 && deletedPaths.length === 0) {
     return `Edited ${changedPaths[0]}`;
   }
   if (deletedPaths.length === 1 && changedPaths.length === 0) {
     return `Deleted ${deletedPaths[0]}`;
   }
-  return `Updated ${total} file${total === 1 ? '' : 's'}`;
+  return `Updated ${total} file${total === 1 ? "" : "s"}`;
 }

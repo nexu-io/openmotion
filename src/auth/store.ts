@@ -1,14 +1,14 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { and, desc, eq, gt, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { and, desc, eq, gt, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import {
   DEFAULT_PAT_SCOPES,
   PAT_SCOPES,
   type PatScope,
   type WorkspaceRole,
-} from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { Database } from '../db/client.ts';
-import { asInsert, asUpdate } from '../db/helpers.ts';
+} from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { Database } from "../db/client.ts";
+import { asInsert, asUpdate } from "../db/helpers.ts";
 import {
   authSessions,
   oauthAuthorizationCodes,
@@ -19,37 +19,37 @@ import {
   workspaceMembers,
   workspaces,
   type WorkspaceDefaultModels,
-} from '../db/schema/auth.ts';
-import { projectGrants } from '../db/schema/projects.ts';
+} from "../db/schema/auth.ts";
+import { projectGrants } from "../db/schema/projects.ts";
 
 // ---------------------------------------------------------------------------
 // Crypto & Scope Primitives
 // ---------------------------------------------------------------------------
 
 export function sha256Hex(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex');
+  return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
 export function sha256Base64Url(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('base64url');
+  return createHash("sha256").update(value, "utf8").digest("base64url");
 }
 
 export function randomBase64Url(byteLength = 32): string {
-  return randomBytes(byteLength).toString('base64url');
+  return randomBytes(byteLength).toString("base64url");
 }
 
 export function randomHex(byteLength = 4): string {
-  return randomBytes(byteLength).toString('hex');
+  return randomBytes(byteLength).toString("hex");
 }
 
 export function timingSafeStringEqual(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
   if (bufA.byteLength !== bufB.byteLength) return false;
   return timingSafeEqual(bufA, bufB);
 }
 
-const VIEWER_SCOPES: readonly PatScope[] = ['projects:read', 'assets:read', 'mcp:tools'] as const;
+const VIEWER_SCOPES: readonly PatScope[] = ["projects:read", "assets:read", "mcp:tools"] as const;
 
 /**
  * Maximum scopes permitted for a workspace role.
@@ -58,12 +58,12 @@ const VIEWER_SCOPES: readonly PatScope[] = ['projects:read', 'assets:read', 'mcp
  */
 export function roleAllowedScopes(role: WorkspaceRole): readonly PatScope[] {
   switch (role) {
-    case 'owner':
-    case 'admin':
+    case "owner":
+    case "admin":
       return PAT_SCOPES;
-    case 'editor':
+    case "editor":
       return DEFAULT_PAT_SCOPES;
-    case 'viewer':
+    case "viewer":
       return VIEWER_SCOPES;
   }
 }
@@ -93,15 +93,15 @@ export function intersectScopesWithRole(
 }
 
 export function assertSafeReturnTo(raw: string | undefined | null): string {
-  if (!raw) return '/';
+  if (!raw) return "/";
   const trimmed = raw.trim();
   if (
-    !trimmed.startsWith('/') ||
-    trimmed.startsWith('//') ||
-    trimmed.includes('\\') ||
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
     /[\x00-\x1f]/.test(trimmed)
   ) {
-    return '/';
+    return "/";
   }
   return trimmed;
 }
@@ -169,7 +169,7 @@ export interface PatRecord {
   createdAt: Date;
 }
 
-export type OAuthAuthMethod = 'none' | 'client_secret_post' | 'client_secret_basic';
+export type OAuthAuthMethod = "none" | "client_secret_post" | "client_secret_basic";
 
 export interface OAuthClientRecord {
   clientId: string;
@@ -189,7 +189,7 @@ export interface OAuthAuthCodeRecord {
   redirectUri: string;
   scope: string;
   codeChallenge: string;
-  codeChallengeMethod: 'S256';
+  codeChallengeMethod: "S256";
   resource: string | null;
   expiresAt: Date;
   consumedAt: Date | null;
@@ -445,20 +445,20 @@ export class InMemoryAuthStore implements AuthStore {
     const user: UserRecord = {
       id: userId,
       oidcSub: input.oidcSub ?? `oidc:${userId}`,
-      email: input.email ?? 'user@example.com',
-      displayName: input.displayName ?? 'Test User',
+      email: input.email ?? "user@example.com",
+      displayName: input.displayName ?? "Test User",
       avatarUrl: null,
-      planTier: 'pro',
+      planTier: "pro",
     };
     const workspace: WorkspaceRecord = {
       id: workspaceId,
       slug: input.slug ?? `ws-${workspaceId.slice(0, 8)}`,
       externalWorkspaceId: null,
-      name: input.name ?? 'Test Workspace',
+      name: input.name ?? "Test Workspace",
       ownerUserId: userId,
       defaultModels: {},
     };
-    const role = input.role ?? 'owner';
+    const role = input.role ?? "owner";
     this.users.set(userId, user);
     this.workspaces.set(workspaceId, workspace);
     this.memberships.set(`${workspaceId}:${userId}`, role);
@@ -505,7 +505,7 @@ export class InMemoryAuthStore implements AuthStore {
     }
 
     for (const [key, role] of this.memberships.entries()) {
-      const [wsId, uId] = key.split(':');
+      const [wsId, uId] = key.split(":");
       if (uId === user.id) {
         const ws = this.workspaces.get(wsId);
         if (ws) return { user, workspace: ws, role };
@@ -522,8 +522,8 @@ export class InMemoryAuthStore implements AuthStore {
       defaultModels: {},
     };
     this.workspaces.set(wsId, workspace);
-    this.memberships.set(`${wsId}:${user.id}`, 'owner');
-    return { user, workspace, role: 'owner' };
+    this.memberships.set(`${wsId}:${user.id}`, "owner");
+    return { user, workspace, role: "owner" };
   }
 
   async findWorkspaceByExternalId(externalWorkspaceId: string): Promise<WorkspaceRecord | null> {
@@ -598,19 +598,19 @@ export class InMemoryAuthStore implements AuthStore {
     return this.seedWorkspace({
       workspaceId: input.workspaceId,
       userId: input.userId,
-      oidcSub: 'dev:local',
-      email: input.email ?? 'dev@localhost',
-      displayName: input.displayName ?? 'Local Developer',
-      role: 'owner',
-      slug: 'dev-local',
-      name: 'Local Workspace',
+      oidcSub: "dev:local",
+      email: input.email ?? "dev@localhost",
+      displayName: input.displayName ?? "Local Developer",
+      role: "owner",
+      slug: "dev-local",
+      name: "Local Workspace",
     });
   }
 
   async listUserWorkspaces(userId: string): Promise<UserWorkspaceSummary[]> {
     const out: UserWorkspaceSummary[] = [];
     for (const [key, role] of this.memberships.entries()) {
-      const [wsId, uId] = key.split(':');
+      const [wsId, uId] = key.split(":");
       if (uId !== userId) continue;
       const ws = this.workspaces.get(wsId);
       if (ws) {
@@ -645,7 +645,7 @@ export class InMemoryAuthStore implements AuthStore {
   ): Promise<WorkspaceDefaultModels> {
     const ws = this.workspaces.get(workspaceId);
     if (!ws) {
-      throw new CloudError('NOT_FOUND', 'Workspace not found', { status: 404 });
+      throw new CloudError("NOT_FOUND", "Workspace not found", { status: 404 });
     }
     ws.defaultModels = { ...defaultModels };
     return ws.defaultModels;
@@ -803,7 +803,7 @@ export class InMemoryAuthStore implements AuthStore {
   }): Promise<OAuthAuthCodeRecord> {
     const record: OAuthAuthCodeRecord = {
       ...input,
-      codeChallengeMethod: 'S256',
+      codeChallengeMethod: "S256",
       consumedAt: null,
       createdAt: new Date(),
     };
@@ -839,7 +839,9 @@ export class InMemoryAuthStore implements AuthStore {
     return record;
   }
 
-  async findActiveOAuthTokenByAccessHash(accessTokenHash: string): Promise<OAuthTokenRecord | null> {
+  async findActiveOAuthTokenByAccessHash(
+    accessTokenHash: string,
+  ): Promise<OAuthTokenRecord | null> {
     const now = Date.now();
     for (const t of this.oauthTokens.values()) {
       if (
@@ -853,7 +855,9 @@ export class InMemoryAuthStore implements AuthStore {
     return null;
   }
 
-  async findActiveOAuthTokenByRefreshHash(refreshTokenHash: string): Promise<OAuthTokenRecord | null> {
+  async findActiveOAuthTokenByRefreshHash(
+    refreshTokenHash: string,
+  ): Promise<OAuthTokenRecord | null> {
     const now = Date.now();
     for (const t of this.oauthTokens.values()) {
       if (
@@ -1033,7 +1037,7 @@ export class InMemoryAuthStore implements AuthStore {
 
 export function createRedisAuthCache(redis: {
   get(key: string): Promise<string | null>;
-  set(key: string, value: string, mode: 'EX', duration: number): Promise<unknown>;
+  set(key: string, value: string, mode: "EX", duration: number): Promise<unknown>;
   del(key: string): Promise<unknown>;
   getdel?(key: string): Promise<string | null>;
   eval?(script: string, numkeys: number, ...args: string[]): Promise<unknown>;
@@ -1043,22 +1047,22 @@ export function createRedisAuthCache(redis: {
       return redis.get(key);
     },
     async set(key: string, value: string, ttlSec: number) {
-      await redis.set(key, value, 'EX', Math.max(1, Math.floor(ttlSec)));
+      await redis.set(key, value, "EX", Math.max(1, Math.floor(ttlSec)));
     },
     async del(key: string) {
       await redis.del(key);
     },
     async getdel(key: string) {
-      if (typeof redis.getdel === 'function') {
+      if (typeof redis.getdel === "function") {
         return redis.getdel(key);
       }
-      if (typeof redis.eval === 'function') {
+      if (typeof redis.eval === "function") {
         const res = await redis.eval(
           "local v = redis.call('GET', KEYS[1]); if v then redis.call('DEL', KEYS[1]); end; return v",
           1,
           key,
         );
-        return typeof res === 'string' ? res : null;
+        return typeof res === "string" ? res : null;
       }
       const value = await redis.get(key);
       if (value === null) return null;
@@ -1075,10 +1079,10 @@ export function createRedisAuthCache(redis: {
 function slugFromIdentifier(seed: string): string {
   const cleaned = seed
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
     .slice(0, 48);
-  return `${cleaned || 'workspace'}-${randomHex(4)}`;
+  return `${cleaned || "workspace"}-${randomHex(4)}`;
 }
 
 export function createPgAuthStore(db: Database): AuthStore {
@@ -1129,7 +1133,10 @@ export function createPgAuthStore(db: Database): AuthStore {
               .select()
               .from(workspaceMembers)
               .where(
-                and(eq(workspaceMembers.workspaceId, extWs.id), eq(workspaceMembers.userId, user.id)),
+                and(
+                  eq(workspaceMembers.workspaceId, extWs.id),
+                  eq(workspaceMembers.userId, user.id),
+                ),
               )
               .limit(1);
             if (member) {
@@ -1150,7 +1157,7 @@ export function createPgAuthStore(db: Database): AuthStore {
           .limit(10);
 
         const preferred =
-          existingMemberships.find((m) => m.role === 'owner') ?? existingMemberships[0];
+          existingMemberships.find((m) => m.role === "owner") ?? existingMemberships[0];
         if (preferred) {
           return { user, workspace: preferred.workspace, role: preferred.role };
         }
@@ -1173,11 +1180,11 @@ export function createPgAuthStore(db: Database): AuthStore {
           asInsert(workspaceMembers, {
             workspaceId: workspace.id,
             userId: user.id,
-            role: 'owner',
+            role: "owner",
           }),
         );
 
-        return { user, workspace, role: 'owner' as WorkspaceRole };
+        return { user, workspace, role: "owner" as WorkspaceRole };
       });
     },
 
@@ -1215,7 +1222,7 @@ export function createPgAuthStore(db: Database): AuthStore {
           })
           .returning();
 
-        const wsName = input.workspaceName.slice(0, 120) || 'Workspace';
+        const wsName = input.workspaceName.slice(0, 120) || "Workspace";
         const [insertedWs] = await tx
           .insert(workspaces)
           .values(
@@ -1258,18 +1265,18 @@ export function createPgAuthStore(db: Database): AuthStore {
 
     async ensureDevTenant(input) {
       return db.transaction(async (tx) => {
-        const displayName = input.displayName ?? 'Local Developer';
-        const email = input.email ?? 'dev@localhost';
+        const displayName = input.displayName ?? "Local Developer";
+        const email = input.email ?? "dev@localhost";
 
         const [user] = await tx
           .insert(users)
           .values(
             asInsert(users, {
               id: input.userId,
-              oidcSub: 'dev:local',
+              oidcSub: "dev:local",
               email,
               displayName,
-              planTier: 'dev',
+              planTier: "dev",
             }),
           )
           .onConflictDoUpdate({
@@ -1287,8 +1294,8 @@ export function createPgAuthStore(db: Database): AuthStore {
           .values(
             asInsert(workspaces, {
               id: input.workspaceId,
-              slug: 'dev-local',
-              name: 'Local Workspace',
+              slug: "dev-local",
+              name: "Local Workspace",
               ownerUserId: user.id,
               defaultModels: {},
             }),
@@ -1306,7 +1313,7 @@ export function createPgAuthStore(db: Database): AuthStore {
             .then((rows) => rows[0]));
 
         if (!resolvedWorkspace) {
-          throw new CloudError('SERVICE_UNAVAILABLE', 'Failed to provision dev workspace', {
+          throw new CloudError("SERVICE_UNAVAILABLE", "Failed to provision dev workspace", {
             status: 500,
           });
         }
@@ -1317,12 +1324,12 @@ export function createPgAuthStore(db: Database): AuthStore {
             asInsert(workspaceMembers, {
               workspaceId: resolvedWorkspace.id,
               userId: user.id,
-              role: 'owner',
+              role: "owner",
             }),
           )
           .onConflictDoNothing();
 
-        return { user, workspace: resolvedWorkspace, role: 'owner' as WorkspaceRole };
+        return { user, workspace: resolvedWorkspace, role: "owner" as WorkspaceRole };
       });
     },
 
@@ -1374,7 +1381,7 @@ export function createPgAuthStore(db: Database): AuthStore {
         .where(eq(workspaces.id, workspaceId))
         .returning({ defaultModels: workspaces.defaultModels });
       if (!updated) {
-        throw new CloudError('NOT_FOUND', 'Workspace not found', { status: 404 });
+        throw new CloudError("NOT_FOUND", "Workspace not found", { status: 404 });
       }
       return updated.defaultModels;
     },
@@ -1472,10 +1479,7 @@ export function createPgAuthStore(db: Database): AuthStore {
           and(
             eq(personalAccessTokens.tokenHash, tokenHash),
             isNull(personalAccessTokens.revokedAt),
-            or(
-              isNull(personalAccessTokens.expiresAt),
-              gt(personalAccessTokens.expiresAt, now),
-            ),
+            or(isNull(personalAccessTokens.expiresAt), gt(personalAccessTokens.expiresAt, now)),
           ),
         )
         .limit(1);
@@ -1569,7 +1573,7 @@ export function createPgAuthStore(db: Database): AuthStore {
             redirectUri: input.redirectUri,
             scope: input.scope,
             codeChallenge: input.codeChallenge,
-            codeChallengeMethod: 'S256',
+            codeChallengeMethod: "S256",
             resource: input.resource,
             expiresAt: input.expiresAt,
           }),
@@ -1577,7 +1581,7 @@ export function createPgAuthStore(db: Database): AuthStore {
         .returning();
       return {
         ...row,
-        codeChallengeMethod: 'S256',
+        codeChallengeMethod: "S256",
       };
     },
 
@@ -1597,7 +1601,7 @@ export function createPgAuthStore(db: Database): AuthStore {
       if (!row) return null;
       return {
         ...row,
-        codeChallengeMethod: 'S256',
+        codeChallengeMethod: "S256",
       };
     },
 

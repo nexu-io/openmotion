@@ -1,18 +1,18 @@
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { Slider } from 'open-design-ui/slider';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AssetVersion, LibraryAsset } from '../../../shared/asset-library';
-import { Menu, MenuRadioGroup, MenuRadioItem } from '../components/ui/Menu';
-import { Tooltip } from '../components/ui/Tooltip';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { formatDuration } from '../components/sidebar/assetHelpers';
-import { formatTime } from '../player/lib/time';
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { Slider } from "open-design-ui/slider";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AssetVersion, LibraryAsset } from "../../../shared/asset-library";
+import { Menu, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
+import { Tooltip } from "../components/ui/Tooltip";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { formatDuration } from "../components/sidebar/assetHelpers";
+import { formatTime } from "../player/lib/time";
 
 export interface SoundPlayableTrack {
   id: string;
-  kind: 'asset' | 'demo' | 'voice';
+  kind: "asset" | "demo" | "voice";
   title: string;
   subtitle: string;
   src: string;
@@ -30,10 +30,10 @@ const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
 function inferredAudioMime(src: string): string | undefined {
   const clean = src.split(/[?#]/, 1)[0].toLowerCase();
-  if (clean.endsWith('.mp3')) return 'audio/mpeg';
-  if (clean.endsWith('.m4a') || clean.endsWith('.mp4')) return 'audio/mp4';
-  if (clean.endsWith('.wav')) return 'audio/wav';
-  if (clean.endsWith('.ogg')) return 'audio/ogg';
+  if (clean.endsWith(".mp3")) return "audio/mpeg";
+  if (clean.endsWith(".m4a") || clean.endsWith(".mp4")) return "audio/mp4";
+  if (clean.endsWith(".wav")) return "audio/wav";
+  if (clean.endsWith(".ogg")) return "audio/ogg";
   return undefined;
 }
 
@@ -56,7 +56,7 @@ export function useSoundPlayer({
   onVoiceErrorRef.current = onVoiceError;
   onPlayStartRef.current = onPlayStart;
   const [track, setTrack] = useState<SoundPlayableTrack | null>(null);
-  const [resolvedSrc, setResolvedSrc] = useState('');
+  const [resolvedSrc, setResolvedSrc] = useState("");
   const [loadNonce, setLoadNonce] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
@@ -72,7 +72,7 @@ export function useSoundPlayer({
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
-    const isVoiceSample = track?.kind === 'voice';
+    const isVoiceSample = track?.kind === "voice";
     el.volume = volume;
     el.muted = muted;
     el.playbackRate = isVoiceSample ? 1 : rate;
@@ -81,7 +81,7 @@ export function useSoundPlayer({
   // Resolve blob URL for bundled demo tracks; stream library assets directly.
   useEffect(() => {
     if (!track) {
-      setResolvedSrc('');
+      setResolvedSrc("");
       setLoading(false);
       setError(false);
       return;
@@ -96,19 +96,21 @@ export function useSoundPlayer({
     }
     const controller = new AbortController();
     let objectUrl: string | undefined;
-    setResolvedSrc('');
+    setResolvedSrc("");
     setLoading(true);
     fetch(track.src, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) })
-      .then(response => {
-        if (!response.ok) throw new Error('Audio preview unavailable');
+      .then((response) => {
+        if (!response.ok) throw new Error("Audio preview unavailable");
         return response.blob();
       })
-      .then(blob => {
+      .then((blob) => {
         if (controller.signal.aborted) return;
         const audioMime = inferredAudioMime(track.src);
-        const normalized = (!blob.type || blob.type === 'text/plain' || blob.type === 'application/octet-stream') && audioMime
-          ? new Blob([blob], { type: audioMime })
-          : blob;
+        const normalized =
+          (!blob.type || blob.type === "text/plain" || blob.type === "application/octet-stream") &&
+          audioMime
+            ? new Blob([blob], { type: audioMime })
+            : blob;
         objectUrl = URL.createObjectURL(normalized);
         setResolvedSrc(objectUrl);
         setLoading(false);
@@ -117,7 +119,7 @@ export function useSoundPlayer({
         if (!controller.signal.aborted) {
           setLoading(false);
           setPlaying(false);
-          if (track.kind === 'voice') {
+          if (track.kind === "voice") {
             setTrack(null);
             onVoiceErrorRef.current?.();
           } else {
@@ -145,11 +147,16 @@ export function useSoundPlayer({
       if (!active || document.hidden) audioRef.current?.pause();
     };
     pause();
-    document.addEventListener('visibilitychange', pause);
-    return () => document.removeEventListener('visibilitychange', pause);
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
   }, [active]);
 
-  useEffect(() => () => { audioRef.current?.pause(); }, []);
+  useEffect(
+    () => () => {
+      audioRef.current?.pause();
+    },
+    [],
+  );
 
   const pause = useCallback(() => {
     autoplayRef.current = false;
@@ -171,63 +178,75 @@ export function useSoundPlayer({
     }
   }, [resolvedSrc, error]);
 
-  const seekTo = useCallback((seconds: number) => {
-    const el = audioRef.current;
-    const clamped = Math.max(0, Math.min(duration || seconds, seconds));
-    setCurrentTime(clamped);
-    if (el && Number.isFinite(el.duration) && el.duration > 0) {
-      el.currentTime = Math.max(0, Math.min(el.duration, clamped));
-    }
-  }, [duration]);
-
-  const playTrack = useCallback((next: SoundPlayableTrack, seekRatio?: number) => {
-    if (track?.id === next.id) {
+  const seekTo = useCallback(
+    (seconds: number) => {
       const el = audioRef.current;
-      if (seekRatio !== undefined && el) {
-        const targetDuration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (duration || next.durationHint || 0);
-        if (targetDuration > 0) {
-          const target = Math.max(0, Math.min(targetDuration, seekRatio * targetDuration));
-          setCurrentTime(target);
-          if (Number.isFinite(el.duration) && el.duration > 0) el.currentTime = target;
-          else pendingSeekRatioRef.current = seekRatio;
-        }
-        if (el.paused && resolvedSrc) {
-          onPlayStartRef.current?.();
-          void el.play().catch(() => setPlaying(false));
-        }
-        return;
+      const clamped = Math.max(0, Math.min(duration || seconds, seconds));
+      setCurrentTime(clamped);
+      if (el && Number.isFinite(el.duration) && el.duration > 0) {
+        el.currentTime = Math.max(0, Math.min(el.duration, clamped));
       }
-      if (error) {
-        autoplayRef.current = true;
-        setLoadNonce(n => n + 1);
-        return;
-      }
-      togglePlay();
-      return;
-    }
-    audioRef.current?.pause();
-    onPlayStartRef.current?.();
-    pendingSeekRatioRef.current = seekRatio ?? null;
-    autoplayRef.current = true;
-    setPlaying(false);
-    setTrack(next);
-  }, [track?.id, duration, error, resolvedSrc, togglePlay]);
+    },
+    [duration],
+  );
 
-  const currentIndex = track ? playlist.findIndex(item => item.id === track.id) : -1;
+  const playTrack = useCallback(
+    (next: SoundPlayableTrack, seekRatio?: number) => {
+      if (track?.id === next.id) {
+        const el = audioRef.current;
+        if (seekRatio !== undefined && el) {
+          const targetDuration =
+            Number.isFinite(el.duration) && el.duration > 0
+              ? el.duration
+              : duration || next.durationHint || 0;
+          if (targetDuration > 0) {
+            const target = Math.max(0, Math.min(targetDuration, seekRatio * targetDuration));
+            setCurrentTime(target);
+            if (Number.isFinite(el.duration) && el.duration > 0) el.currentTime = target;
+            else pendingSeekRatioRef.current = seekRatio;
+          }
+          if (el.paused && resolvedSrc) {
+            onPlayStartRef.current?.();
+            void el.play().catch(() => setPlaying(false));
+          }
+          return;
+        }
+        if (error) {
+          autoplayRef.current = true;
+          setLoadNonce((n) => n + 1);
+          return;
+        }
+        togglePlay();
+        return;
+      }
+      audioRef.current?.pause();
+      onPlayStartRef.current?.();
+      pendingSeekRatioRef.current = seekRatio ?? null;
+      autoplayRef.current = true;
+      setPlaying(false);
+      setTrack(next);
+    },
+    [track?.id, duration, error, resolvedSrc, togglePlay],
+  );
+
+  const currentIndex = track ? playlist.findIndex((item) => item.id === track.id) : -1;
   const canStepPrev = currentIndex > 0;
   const canStepNext = currentIndex >= 0 && currentIndex < playlist.length - 1;
 
-  const stepTrack = useCallback((delta: -1 | 1) => {
-    if (currentIndex < 0) return;
-    const next = playlist[currentIndex + delta];
-    if (next) playTrack(next);
-  }, [currentIndex, playlist, playTrack]);
+  const stepTrack = useCallback(
+    (delta: -1 | 1) => {
+      if (currentIndex < 0) return;
+      const next = playlist[currentIndex + delta];
+      if (next) playTrack(next);
+    },
+    [currentIndex, playlist, playTrack],
+  );
 
   const retryLoad = useCallback(() => {
     if (!track) return;
     autoplayRef.current = true;
     setError(false);
-    setLoadNonce(n => n + 1);
+    setLoadNonce((n) => n + 1);
   }, [track]);
 
   const close = useCallback(() => {
@@ -241,10 +260,14 @@ export function useSoundPlayer({
   const handleLoadedMetadata = () => {
     const el = audioRef.current;
     if (!el) return;
-    const loadedDuration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (track?.durationHint ?? 0);
+    const loadedDuration =
+      Number.isFinite(el.duration) && el.duration > 0 ? el.duration : (track?.durationHint ?? 0);
     setDuration(loadedDuration);
     if (pendingSeekRatioRef.current !== null && loadedDuration > 0) {
-      const target = Math.max(0, Math.min(loadedDuration, pendingSeekRatioRef.current * loadedDuration));
+      const target = Math.max(
+        0,
+        Math.min(loadedDuration, pendingSeekRatioRef.current * loadedDuration),
+      );
       pendingSeekRatioRef.current = null;
       el.currentTime = target;
       setCurrentTime(target);
@@ -289,12 +312,12 @@ export function useSoundPlayer({
           setCurrentTime(el.duration);
         }
         setPlaying(false);
-        if (track?.kind === 'voice') setTrack(null);
+        if (track?.kind === "voice") setTrack(null);
       },
       onError: () => {
         setPlaying(false);
         setLoading(false);
-        if (track?.kind === 'voice') {
+        if (track?.kind === "voice") {
           setTrack(null);
           onVoiceErrorRef.current?.();
         } else {
@@ -316,7 +339,18 @@ export function SoundPlayerDock({
 }) {
   const { t } = useI18n();
   const [speedOpen, setSpeedOpen] = useState(false);
-  const { track, resolvedSrc, loading, error, playing, currentTime, duration, volume, muted, rate } = player;
+  const {
+    track,
+    resolvedSrc,
+    loading,
+    error,
+    playing,
+    currentTime,
+    duration,
+    volume,
+    muted,
+    rate,
+  } = player;
   const [smoothTime, setSmoothTime] = useState(currentTime);
 
   useEffect(() => {
@@ -325,7 +359,7 @@ export function SoundPlayerDock({
 
   // Smooth 60fps scrubber & timecode progression isolated inside the dock without re-rendering the track list.
   useEffect(() => {
-    if (!playing || !track || track.kind === 'voice') return;
+    if (!playing || !track || track.kind === "voice") return;
     let rafId = 0;
     const tick = () => {
       const el = player.audioRef.current;
@@ -349,28 +383,38 @@ export function SoundPlayerDock({
   ) : null;
 
   // Short voice auditions play inline on the voice card without summoning the full bottom dock.
-  if (track.kind === 'voice') {
-    return audioElement ? <span className="om-sound-voice-audio-host" hidden>{audioElement}</span> : null;
+  if (track.kind === "voice") {
+    return audioElement ? (
+      <span className="om-sound-voice-audio-host" hidden>
+        {audioElement}
+      </span>
+    ) : null;
   }
 
   const effectiveDuration = duration > 0 ? duration : (track.durationHint ?? 0);
   const silent = muted || volume === 0;
   const volumePercent = silent ? 0 : Math.round(volume * 100);
-  const canLocate = track.kind === 'asset' && Boolean(onLocateTrack);
+  const canLocate = track.kind === "asset" && Boolean(onLocateTrack);
 
   const metaInner = (
     <>
       <span className="om-sound-dock-emblem" data-playing={playing || undefined} aria-hidden="true">
         {playing ? (
-          <span className="om-creation-wave"><i /><i /><i /><i /><i /></span>
+          <span className="om-creation-wave">
+            <i />
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
         ) : (
-          <RemixIcon name={track.kind === 'demo' ? 'music-2-line' : 'voiceprint-line'} size={15} />
+          <RemixIcon name={track.kind === "demo" ? "music-2-line" : "voiceprint-line"} size={15} />
         )}
       </span>
       <span className="om-sound-dock-copy">
         <span className="om-sound-dock-title-row">
           <strong>{track.title}</strong>
-          {track.kind === 'demo' && <span className="om-badge">{t('Sample')}</span>}
+          {track.kind === "demo" && <span className="om-badge">{t("Sample")}</span>}
         </span>
         {track.subtitle && <small className="om-sound-dock-subtitle">{track.subtitle}</small>}
       </span>
@@ -378,17 +422,17 @@ export function SoundPlayerDock({
   );
 
   return (
-    <section className="om-sound-player-dock" aria-label={t('Audio player')}>
+    <section className="om-sound-player-dock" aria-label={t("Audio player")}>
       {audioElement}
 
       <div className="om-sound-dock-meta">
         {canLocate ? (
-          <Tooltip label={t('Locate in list')}>
+          <Tooltip label={t("Locate in list")}>
             <Button
               type="button"
               variant="plain"
               className="om-sound-dock-locate"
-              aria-label={t('Locate {name}', { name: track.title })}
+              aria-label={t("Locate {name}", { name: track.title })}
               onClick={() => onLocateTrack?.(track)}
             >
               {metaInner}
@@ -405,44 +449,61 @@ export function SoundPlayerDock({
         {error ? (
           <div className="om-sound-dock-error" role="status">
             <RemixIcon name="error-warning-line" size={15} />
-            <span>{t('Preview failed to load')}</span>
-            <Button type="button" variant="plain" className="om-nav-item" onClick={player.retryLoad}>
+            <span>{t("Preview failed to load")}</span>
+            <Button
+              type="button"
+              variant="plain"
+              className="om-nav-item"
+              onClick={player.retryLoad}
+            >
               <RemixIcon name="refresh-line" size={14} />
-              {t('Retry')}
+              {t("Retry")}
             </Button>
           </div>
         ) : (
           <>
             <div className="om-sound-dock-transport">
-              <Tooltip label={t('Previous track')}>
+              <Tooltip label={t("Previous track")}>
                 <IconButton
                   type="button"
                   variant="plain"
                   className="om-nav-item om-sound-dock-icon"
                   disabled={!player.canStepPrev}
-                  aria-label={t('Previous track')}
+                  aria-label={t("Previous track")}
                   onClick={() => player.stepTrack(-1)}
                   icon={<RemixIcon name="skip-left-fill" size={15} />}
                 />
               </Tooltip>
-              <Tooltip label={t(playing ? 'Pause' : 'Play')}>
+              <Tooltip label={t(playing ? "Pause" : "Play")}>
                 <IconButton
                   type="button"
                   variant="plain"
                   className="om-sound-dock-play hf-od-primary"
                   disabled={loading || !resolvedSrc}
-                  aria-label={t(playing ? 'Pause' : 'Play')}
+                  aria-label={t(playing ? "Pause" : "Play")}
                   onClick={player.togglePlay}
-                  icon={<RemixIcon name={loading ? 'loader-4-line' : playing ? 'pause-fill' : 'play-fill'} size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : !playing ? 'om-sound-play-glyph' : undefined} />}
+                  icon={
+                    <RemixIcon
+                      name={loading ? "loader-4-line" : playing ? "pause-fill" : "play-fill"}
+                      size={16}
+                      className={
+                        loading
+                          ? "animate-spin motion-reduce:animate-none"
+                          : !playing
+                            ? "om-sound-play-glyph"
+                            : undefined
+                      }
+                    />
+                  }
                 />
               </Tooltip>
-              <Tooltip label={t('Next track')}>
+              <Tooltip label={t("Next track")}>
                 <IconButton
                   type="button"
                   variant="plain"
                   className="om-nav-item om-sound-dock-icon"
                   disabled={!player.canStepNext}
-                  aria-label={t('Next track')}
+                  aria-label={t("Next track")}
                   onClick={() => player.stepTrack(1)}
                   icon={<RemixIcon name="skip-right-fill" size={15} />}
                 />
@@ -450,19 +511,34 @@ export function SoundPlayerDock({
             </div>
 
             <div className="om-sound-dock-scrub">
-              <span className="om-sound-timecode om-sound-timecode-current" data-playing={playing || undefined}>{formatTime(smoothTime)}</span>
+              <span
+                className="om-sound-timecode om-sound-timecode-current"
+                data-playing={playing || undefined}
+              >
+                {formatTime(smoothTime)}
+              </span>
               <Slider
-                label={t('Seek preview')}
+                label={t("Seek preview")}
                 min={0}
                 max={effectiveDuration > 0 ? effectiveDuration : 1}
                 step={0.05}
                 value={effectiveDuration > 0 ? Math.min(smoothTime, effectiveDuration) : 0}
                 disabled={loading || !resolvedSrc || effectiveDuration <= 0}
-                onPreview={v => { setSmoothTime(v); player.seekTo(v); }}
-                onCommit={v => { setSmoothTime(v); player.seekTo(v); }}
+                onPreview={(v) => {
+                  setSmoothTime(v);
+                  player.seekTo(v);
+                }}
+                onCommit={(v) => {
+                  setSmoothTime(v);
+                  player.seekTo(v);
+                }}
                 className="om-sound-dock-slider"
               />
-              <span className="om-sound-timecode">{effectiveDuration > 0 ? (formatDuration(effectiveDuration) || formatTime(effectiveDuration)) : '--:--'}</span>
+              <span className="om-sound-timecode">
+                {effectiveDuration > 0
+                  ? formatDuration(effectiveDuration) || formatTime(effectiveDuration)
+                  : "--:--"}
+              </span>
             </div>
           </>
         )}
@@ -474,14 +550,14 @@ export function SoundPlayerDock({
           onOpenChange={setSpeedOpen}
           side="top"
           align="end"
-          aria-label={t('Playback speed options')}
+          aria-label={t("Playback speed options")}
           className="om-menu-panel om-sound-speed-menu"
           trigger={
             <Button
               type="button"
               variant="plain"
               className="om-nav-item om-sound-speed-trigger"
-              aria-label={t('Playback speed')}
+              aria-label={t("Playback speed")}
             >
               {rate}x
             </Button>
@@ -489,12 +565,12 @@ export function SoundPlayerDock({
         >
           <MenuRadioGroup
             value={rate}
-            onValueChange={value => {
+            onValueChange={(value) => {
               player.setRate(Number(value));
               setSpeedOpen(false);
             }}
           >
-            {PLAYBACK_RATES.map(option => (
+            {PLAYBACK_RATES.map((option) => (
               <MenuRadioItem key={option} value={option} className="om-sound-speed-option">
                 {option}x
               </MenuRadioItem>
@@ -503,38 +579,49 @@ export function SoundPlayerDock({
         </Menu>
 
         <div className="om-sound-dock-volume">
-          <Tooltip label={t(silent ? 'Unmute audio' : 'Mute audio')}>
+          <Tooltip label={t(silent ? "Unmute audio" : "Mute audio")}>
             <IconButton
               type="button"
               variant="plain"
               className="om-nav-item om-sound-dock-icon"
-              aria-label={t(silent ? 'Unmute audio' : 'Mute audio')}
+              aria-label={t(silent ? "Unmute audio" : "Mute audio")}
               aria-pressed={silent}
               onClick={() => {
                 if (silent && volume === 0) player.setVolume(1);
                 player.setMuted(!silent);
               }}
-              icon={<RemixIcon name={silent ? 'volume-mute-line' : volume >= 0.5 ? 'volume-up-line' : 'volume-down-line'} size={15} />}
+              icon={
+                <RemixIcon
+                  name={
+                    silent
+                      ? "volume-mute-line"
+                      : volume >= 0.5
+                        ? "volume-up-line"
+                        : "volume-down-line"
+                  }
+                  size={15}
+                />
+              }
             />
           </Tooltip>
           <Slider
-            label={t('Preview volume')}
+            label={t("Preview volume")}
             min={0}
             max={100}
             step={1}
             value={volumePercent}
-            onPreview={v => player.setVolume(v / 100)}
-            onCommit={v => player.setVolume(v / 100)}
+            onPreview={(v) => player.setVolume(v / 100)}
+            onCommit={(v) => player.setVolume(v / 100)}
             className="om-sound-volume-slider"
           />
         </div>
 
-        <Tooltip label={t('Close player')}>
+        <Tooltip label={t("Close player")}>
           <IconButton
             type="button"
             variant="plain"
             className="om-nav-item om-sound-dock-icon"
-            aria-label={t('Close player')}
+            aria-label={t("Close player")}
             onClick={player.close}
             icon={<RemixIcon name="close-line" size={15} />}
           />

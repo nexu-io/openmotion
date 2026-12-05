@@ -1,10 +1,10 @@
-import { Children, Fragment, isValidElement, type ReactNode } from 'react';
-import { Button } from 'open-design-ui/button';
-import type { ScenarioDefinition, ScenarioStepDefinition } from '../../../shared/scenarios';
-import type { ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
-import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import { Button } from "open-design-ui/button";
+import type { ScenarioDefinition, ScenarioStepDefinition } from "../../../shared/scenarios";
+import type { ScenarioRun, ScenarioStepState } from "../../../shared/scenario-runs";
+import { Menu, MenuItem, MenuSeparator } from "../components/ui/Menu";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
 
 export type StepExportMenuProps = {
   scenario: ScenarioDefinition;
@@ -20,20 +20,20 @@ export type StepExportMenuProps = {
 
 export function resolveStepPrompt(state: ScenarioStepState): string {
   const active = state.activeIterationId
-    ? state.iterations.find(item => item.id === state.activeIterationId)
+    ? state.iterations.find((item) => item.id === state.activeIterationId)
     : state.iterations.at(-1);
   if (active?.prompt && active.prompt.trim()) return active.prompt.trim();
   const draftPrompt = state.draft?.prompt;
-  if (typeof draftPrompt === 'string' && draftPrompt.trim()) return draftPrompt.trim();
-  return '';
+  if (typeof draftPrompt === "string" && draftPrompt.trim()) return draftPrompt.trim();
+  return "";
 }
 
 function hasRenderableNode(node: ReactNode): boolean {
-  return Children.toArray(node).some(child => {
+  return Children.toArray(node).some((child) => {
     if (isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment) {
       return hasRenderableNode(child.props.children);
     }
-    return child !== null && child !== undefined && typeof child !== 'boolean';
+    return child !== null && child !== undefined && typeof child !== "boolean";
   });
 }
 
@@ -54,7 +54,7 @@ export function StepExportMenu({
   return (
     <Menu
       align="end"
-      aria-label={t('Export {step}', { step: t(step.title) })}
+      aria-label={t("Export {step}", { step: t(step.title) })}
       trigger={
         <Button
           variant="ghost"
@@ -64,7 +64,7 @@ export function StepExportMenu({
           data-step-export-menu={step.id}
           icon={<RemixIcon name="download-2-line" size={14} />}
         >
-          <span>{t('Export step')}</span>
+          <span>{t("Export step")}</span>
           <RemixIcon name="arrow-down-s-line" size={14} />
         </Button>
       }
@@ -74,7 +74,7 @@ export function StepExportMenu({
         disabled={!run || busy}
         onClick={() => void onExportStepPackage()}
       >
-        {t('Download step (.zip)')}
+        {t("Download step (.zip)")}
       </MenuItem>
 
       {hasExtras && (
@@ -90,7 +90,7 @@ export function StepExportMenu({
         disabled={!hasPrompt}
         onClick={() => void onCopyPrompt()}
       >
-        {t('Copy prompt')}
+        {t("Copy prompt")}
       </MenuItem>
       <MenuItem
         icon={<RemixIcon name="plug-line" size={14} />}

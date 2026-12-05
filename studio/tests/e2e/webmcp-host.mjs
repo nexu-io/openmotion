@@ -2,10 +2,16 @@
 export function installWebMcpHost(name) {
   if (window.top !== window) return;
   const tools = new Map();
-  const calls = [], registrations = [];
+  const calls = [],
+    registrations = [];
   Object.defineProperty(document, "modelContext", {
     configurable: true,
-    value: { registerTool: async (tool) => { registrations.push(tool.name); tools.set(tool.name, tool); } },
+    value: {
+      registerTool: async (tool) => {
+        registrations.push(tool.name);
+        tools.set(tool.name, tool);
+      },
+    },
   });
   window[name] = {
     names: () => [...tools.keys()],

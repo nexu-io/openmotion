@@ -69,10 +69,18 @@ export function synthesizeFlatTweenKeyframes(anim: GsapAnimation): GsapKeyframes
 
 /** Translate every point together, keeping each authored segment's easing and timing. */
 export function planWholePathOffset(anim: GsapAnimation, deltaX: number, deltaY: number) {
-  if (![deltaX, deltaY].every(Number.isFinite)) throw new Error("Expected a finite animation path delta.");
+  if (![deltaX, deltaY].every(Number.isFinite))
+    throw new Error("Expected a finite animation path delta.");
   const refusal = stepListBlock(anim);
-  if (refusal || anim.hasUnresolvedKeyframes || anim.durationUnresolved || resolveTweenStart(anim) == null)
-    throw new Error("Cannot translate an unresolved animation path" + (refusal ? ": " + refusal : "."));
+  if (
+    refusal ||
+    anim.hasUnresolvedKeyframes ||
+    anim.durationUnresolved ||
+    resolveTweenStart(anim) == null
+  )
+    throw new Error(
+      "Cannot translate an unresolved animation path" + (refusal ? ": " + refusal : "."),
+    );
   const ts = resolveTweenStart(anim)!;
   const td = resolveTweenDuration(anim);
   // A hold has no path to rebuild. Keep its method, timing and immediateRender semantics.
@@ -80,7 +88,8 @@ export function planWholePathOffset(anim: GsapAnimation, deltaX: number, deltaY:
     const translate = (props: GsapAnimation["properties"]) => {
       const x = props.x ?? 0;
       const y = props.y ?? 0;
-      if (typeof x !== "number" || typeof y !== "number") throw new Error("Cannot offset a non-numeric hold.");
+      if (typeof x !== "number" || typeof y !== "number")
+        throw new Error("Cannot offset a non-numeric hold.");
       return { ...props, x: roundTo3(x + deltaX), y: roundTo3(y + deltaY) };
     };
     return {
@@ -103,8 +112,14 @@ export function planWholePathOffset(anim: GsapAnimation, deltaX: number, deltaY:
     const endY = typeof toProps.y === "number" ? toProps.y : anim.method === "from" ? 0 : startY;
     const endpoints = synthesizeFlatTweenKeyframes(anim)?.keyframes;
     kfs = [
-      { percentage: 0, properties: { ...endpoints?.[0]?.properties, ...fromProps, x: startX, y: startY } },
-      { percentage: 100, properties: { ...endpoints?.[1]?.properties, ...toProps, x: endX, y: endY } },
+      {
+        percentage: 0,
+        properties: { ...endpoints?.[0]?.properties, ...fromProps, x: startX, y: startY },
+      },
+      {
+        percentage: 100,
+        properties: { ...endpoints?.[1]?.properties, ...toProps, x: endX, y: endY },
+      },
     ];
   }
 

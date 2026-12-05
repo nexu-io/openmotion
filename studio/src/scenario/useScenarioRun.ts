@@ -1,35 +1,35 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   findScenario,
   scenarioDefinitions,
   type ScenarioDefinition,
   type ScenarioId,
   type ScenarioStepDefinition,
-} from '../../../shared/scenarios';
+} from "../../../shared/scenarios";
 import type {
   ScenarioCommand,
   ScenarioRun,
   ScenarioStepState,
-} from '../../../shared/scenario-runs';
-import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
-import { isDeferredP2Error } from '../motion/p2Deferred';
-import type { BriefSaveRef, ScenarioRunApi } from './stepContract';
-import type { useToast } from '../hooks/useToast';
+} from "../../../shared/scenario-runs";
+import { ScenarioApiError, scenarioClient, scenarioRequest } from "./scenarioClient";
+import { isDeferredP2Error } from "../motion/p2Deferred";
+import type { BriefSaveRef, ScenarioRunApi } from "./stepContract";
+import type { useToast } from "../hooks/useToast";
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 const POLL_INTERVAL_MS = 2500;
 
 const COMMANDS_WITHOUT_REVISION = new Set<ScenarioCommand>([
-  'catalog',
-  'list',
-  'get',
-  'create',
-  'sync',
-  'export',
+  "catalog",
+  "list",
+  "get",
+  "create",
+  "sync",
+  "export",
 ]);
 
-export function makeScenarioRequestId(prefix = 'sc'): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+export function makeScenarioRequestId(prefix = "sc"): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID()}`.slice(0, 96);
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`.slice(0, 96);
@@ -40,7 +40,10 @@ export function countPendingJobs(run: ScenarioRun | null): number {
   let total = 0;
   for (const step of Object.values(run.steps)) {
     for (const iteration of step.iterations) {
-      if (iteration.job && (iteration.job.state === 'queued' || iteration.job.state === 'running')) {
+      if (
+        iteration.job &&
+        (iteration.job.state === "queued" || iteration.job.state === "running")
+      ) {
         total += 1;
       }
     }
@@ -52,7 +55,7 @@ export function countStepPendingJobs(state: ScenarioStepState | undefined): numb
   if (!state) return 0;
   let total = 0;
   for (const iteration of state.iterations) {
-    if (iteration.job && (iteration.job.state === 'queued' || iteration.job.state === 'running')) {
+    if (iteration.job && (iteration.job.state === "queued" || iteration.job.state === "running")) {
       total += 1;
     }
   }
@@ -62,7 +65,7 @@ export function countStepPendingJobs(state: ScenarioStepState | undefined): numb
 export function emptyStepState(step: ScenarioStepDefinition): ScenarioStepState {
   return {
     stepId: step.id,
-    status: step.type === 'brief' ? 'in-progress' : 'todo',
+    status: step.type === "brief" ? "in-progress" : "todo",
     iterations: [],
     activeIterationId: null,
     bindings: {},
@@ -78,7 +81,7 @@ export type UseScenarioRunOptions = {
   locale: string;
   t: (message: string, values?: Record<string, string | number>) => string;
   onRunCreated: (runId: string, replace?: boolean) => void;
-  onToast: Pick<ReturnType<typeof useToast>, 'showToast'>['showToast'];
+  onToast: Pick<ReturnType<typeof useToast>, "showToast">["showToast"];
   onNewPoolItems?: (ids: string[]) => void;
   briefSaveRef?: BriefSaveRef;
 };
@@ -97,7 +100,7 @@ export type UseScenarioRunResult = ScenarioRunApi & {
 function stableArgsSignature(command: ScenarioCommand, args: Record<string, unknown>): string {
   const filtered: Record<string, unknown> = {};
   for (const key of Object.keys(args).sort()) {
-    if (key === 'runId' || key === 'expectedRevision' || key === 'requestId') continue;
+    if (key === "runId" || key === "expectedRevision" || key === "requestId") continue;
     filtered[key] = args[key];
   }
   return `${command}:${JSON.stringify(filtered)}`;
@@ -114,10 +117,7 @@ export function useScenarioRun({
   onNewPoolItems,
   briefSaveRef,
 }: UseScenarioRunOptions): UseScenarioRunResult {
-  const scenario = useMemo(
-    () => findScenario(scenarioId) ?? scenarioDefinitions[0],
-    [scenarioId],
-  );
+  const scenario = useMemo(() => findScenario(scenarioId) ?? scenarioDefinitions[0], [scenarioId]);
 
   const [run, setRunState] = useState<ScenarioRun | null>(null);
   const [loading, setLoading] = useState(true);
@@ -130,8 +130,10 @@ export function useScenarioRun({
   const mountedRef = useRef(true);
   const ensurePromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const newRunPromiseRef = useRef<Promise<ScenarioRun> | null>(null);
-  const createRequestIdRef = useRef<string>(makeScenarioRequestId('create'));
-  const intentRequestsRef = useRef<Map<string, { requestId: string; signature: string }>>(new Map());
+  const createRequestIdRef = useRef<string>(makeScenarioRequestId("create"));
+  const intentRequestsRef = useRef<Map<string, { requestId: string; signature: string }>>(
+    new Map(),
+  );
   const busyCountsRef = useRef<Map<string, number>>(new Map());
   const syncInFlightRef = useRef(false);
   const refreshPromiseRef = useRef<Promise<void> | null>(null);
@@ -155,8 +157,8 @@ export function useScenarioRun({
   const applyRun = useCallback((next: ScenarioRun | null, detectNewPool = false) => {
     const prev = runRef.current;
     if (detectNewPool && prev && next && prev.id === next.id) {
-      const prevIds = new Set(prev.pool.map(item => item.id));
-      const added = next.pool.filter(item => !prevIds.has(item.id)).map(item => item.id);
+      const prevIds = new Set(prev.pool.map((item) => item.id));
+      const added = next.pool.filter((item) => !prevIds.has(item.id)).map((item) => item.id);
       if (added.length > 0) {
         onNewPoolItemsRef.current?.(added);
       }
@@ -189,23 +191,23 @@ export function useScenarioRun({
 
   // Reset per-scenario draft request state when switching scenarios.
   useEffect(() => {
-    createRequestIdRef.current = makeScenarioRequestId('create');
+    createRequestIdRef.current = makeScenarioRequestId("create");
     intentRequestsRef.current.clear();
     ensurePromiseRef.current = null;
   }, [scenarioId]);
 
   const startNewRun = useCallback((): Promise<ScenarioRun> => {
     if (newRunPromiseRef.current) return newRunPromiseRef.current;
-    const intent = 'create-new-run';
+    const intent = "create-new-run";
     beginBusy(intent);
     const create = async () => {
       await briefSaveRef?.current?.();
       const res = await scenarioClient.create({
-        requestId: makeScenarioRequestId('new'),
+        requestId: makeScenarioRequestId("new"),
         scenarioId,
         locale,
       });
-      createRequestIdRef.current = makeScenarioRequestId('create');
+      createRequestIdRef.current = makeScenarioRequestId("create");
       intentRequestsRef.current.clear();
       ensurePromiseRef.current = null;
       applyRun(res.run, false);
@@ -228,7 +230,13 @@ export function useScenarioRun({
     let cancelled = false;
 
     // Skip redundant fetch if the requested runId is already loaded for this scenario.
-    if (runId && runRef.current && runRef.current.id === runId && runRef.current.scenarioId === scenarioId && reloadToken === 0) {
+    if (
+      runId &&
+      runRef.current &&
+      runRef.current.id === runId &&
+      runRef.current.scenarioId === scenarioId &&
+      reloadToken === 0
+    ) {
       setLoading(false);
       setError(null);
       return;
@@ -250,30 +258,33 @@ export function useScenarioRun({
         const listed = await scenarioClient.list({ scenarioId, limit: 1 });
         if (cancelled) return;
         const latest = listed.runs[0];
-        if (latest && latest.archivedAt === null && Date.now() - latest.updatedAt <= FOURTEEN_DAYS_MS) {
+        if (
+          latest &&
+          latest.archivedAt === null &&
+          Date.now() - latest.updatedAt <= FOURTEEN_DAYS_MS
+        ) {
           const res = await scenarioClient.get(latest.id);
           if (cancelled) return;
           applyRun(res.run, false);
           setLoading(false);
           onRunCreatedRef.current(res.run.id, true);
-          onToastRef.current(
-            tRef.current('Resumed your latest draft'),
-            'info',
-            'feedback',
-            {
-              key: `scenario-resumed-${res.run.id}`,
-              label: tRef.current('New draft'),
-              onClick: async () => {
-                try {
-                  await startNewRunRef.current();
-                } catch (error) {
-                  if (!(error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT')) {
-                    onToastRef.current(tRef.current('Could not start a new draft'), 'error', 'feedback');
-                  }
+          onToastRef.current(tRef.current("Resumed your latest draft"), "info", "feedback", {
+            key: `scenario-resumed-${res.run.id}`,
+            label: tRef.current("New draft"),
+            onClick: async () => {
+              try {
+                await startNewRunRef.current();
+              } catch (error) {
+                if (!(error instanceof ScenarioApiError && error.code === "SCENARIO_CONFLICT")) {
+                  onToastRef.current(
+                    tRef.current("Could not start a new draft"),
+                    "error",
+                    "feedback",
+                  );
                 }
-              },
+              }
             },
-          );
+          });
           return;
         }
 
@@ -288,7 +299,8 @@ export function useScenarioRun({
           setLoading(false);
           return;
         }
-        const message = err instanceof Error ? err.message : tRef.current('Could not load workflow');
+        const message =
+          err instanceof Error ? err.message : tRef.current("Could not load workflow");
         setDeferred(false);
         setError(message);
         setLoading(false);
@@ -309,7 +321,7 @@ export function useScenarioRun({
       return ensurePromiseRef.current;
     }
     const promise = (async () => {
-      beginBusy('ensure-run');
+      beginBusy("ensure-run");
       try {
         const res = await scenarioClient.create({
           requestId: createRequestIdRef.current,
@@ -321,7 +333,7 @@ export function useScenarioRun({
         return res.run;
       } finally {
         ensurePromiseRef.current = null;
-        endBusy('ensure-run');
+        endBusy("ensure-run");
       }
     })();
     ensurePromiseRef.current = promise;
@@ -337,7 +349,9 @@ export function useScenarioRun({
     const promise = (async () => {
       try {
         const hasPending = countPendingJobs(current) > 0;
-        const res = hasPending ? await scenarioClient.sync(current.id) : await scenarioClient.get(current.id);
+        const res = hasPending
+          ? await scenarioClient.sync(current.id)
+          : await scenarioClient.get(current.id);
         if (!mountedRef.current) return;
         if (runRef.current?.id === res.run.id) {
           applyRun(res.run, true);
@@ -362,13 +376,13 @@ export function useScenarioRun({
       try {
         const current = await ensureRun();
         const signature = stableArgsSignature(command, args);
-        let requestId = typeof args.requestId === 'string' && args.requestId ? args.requestId : '';
+        let requestId = typeof args.requestId === "string" && args.requestId ? args.requestId : "";
         if (!requestId) {
           const existing = intentRequestsRef.current.get(intent);
           if (existing && existing.signature === signature) {
             requestId = existing.requestId;
           } else {
-            requestId = makeScenarioRequestId('mut');
+            requestId = makeScenarioRequestId("mut");
             intentRequestsRef.current.set(intent, { requestId, signature });
           }
         }
@@ -384,15 +398,20 @@ export function useScenarioRun({
 
         const result = await scenarioRequest<T>(command, payload);
         intentRequestsRef.current.delete(intent);
-        if (result && typeof result === 'object' && 'run' in result) {
+        if (result && typeof result === "object" && "run" in result) {
           const nextRun = (result as { run?: ScenarioRun }).run;
-          if (nextRun && nextRun.id === current.id && nextRun.id === runRef.current?.id && nextRun.revision >= runRef.current.revision) {
+          if (
+            nextRun &&
+            nextRun.id === current.id &&
+            nextRun.id === runRef.current?.id &&
+            nextRun.revision >= runRef.current.revision
+          ) {
             applyRun(nextRun, true);
           }
         }
         return result;
       } catch (err) {
-        if (err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
+        if (err instanceof ScenarioApiError && err.code === "SCENARIO_CONFLICT") {
           const current = runRef.current;
           if (current) {
             try {
@@ -405,11 +424,11 @@ export function useScenarioRun({
             }
           }
           onToastRef.current(
-            tRef.current('This workflow changed elsewhere. Showing the latest version.'),
-            'error',
-            'feedback',
+            tRef.current("This workflow changed elsewhere. Showing the latest version."),
+            "error",
+            "feedback",
           );
-        } else if (err instanceof ScenarioApiError && err.code === 'INVALID_ARGUMENT') {
+        } else if (err instanceof ScenarioApiError && err.code === "INVALID_ARGUMENT") {
           intentRequestsRef.current.delete(intent);
         }
         throw err;
@@ -431,7 +450,7 @@ export function useScenarioRun({
     let cancelled = false;
 
     const tick = async () => {
-      if (cancelled || syncInFlightRef.current || document.visibilityState !== 'visible') return;
+      if (cancelled || syncInFlightRef.current || document.visibilityState !== "visible") return;
       syncInFlightRef.current = true;
       try {
         const res = await scenarioClient.sync(activeRunId);
@@ -452,7 +471,7 @@ export function useScenarioRun({
     };
 
     const startPolling = () => {
-      if (timer !== null || document.visibilityState !== 'visible') return;
+      if (timer !== null || document.visibilityState !== "visible") return;
       timer = setInterval(() => {
         void tick();
       }, POLL_INTERVAL_MS);
@@ -466,7 +485,7 @@ export function useScenarioRun({
     };
 
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === "visible") {
         void tick();
         startPolling();
       } else {
@@ -475,11 +494,11 @@ export function useScenarioRun({
     };
 
     startPolling();
-    document.addEventListener('visibilitychange', handleVisibility);
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       cancelled = true;
       stopPolling();
-      document.removeEventListener('visibilitychange', handleVisibility);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [active, activeRunId, applyRun, pendingJobs]);
 
@@ -487,25 +506,25 @@ export function useScenarioRun({
   useEffect(() => {
     if (!active || !activeRunId) return;
     const onFocus = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === "visible") {
         void refresh();
       }
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && countPendingJobs(runRef.current) === 0) {
+      if (document.visibilityState === "visible" && countPendingJobs(runRef.current) === 0) {
         void refresh();
       }
     };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [active, activeRunId, refresh]);
 
   const reload = useCallback(() => {
-    setReloadToken(value => value + 1);
+    setReloadToken((value) => value + 1);
   }, []);
 
   return {

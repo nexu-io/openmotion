@@ -1,11 +1,11 @@
-import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import path from 'node:path';
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import {
   DEFAULT_STUDIO_URLS,
   isUrlInAllowedDomainScope,
-} from '../../shared/desktop-builtin-rules.ts';
-import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-builtin-rules.ts";
+import type { HostReleaseChannel } from "../../shared/desktop-contract.ts";
 
 export const MAX_RECENT_ENVIRONMENTS = 6;
 export const DEFAULT_LOCAL_DEV_STUDIO_URL = DEFAULT_STUDIO_URLS.dev;
@@ -50,16 +50,16 @@ export type TestEnvironmentValidationOptions = {
 };
 
 export function isEnvironmentSwitcherEnabled(channel: HostReleaseChannel): boolean {
-  return channel === 'test' || channel === 'dev';
+  return channel === "test" || channel === "dev";
 }
 
 export function isLoopbackHostname(hostname: string): boolean {
-  const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
-  return normalized === '127.0.0.1' || normalized === 'localhost';
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, "");
+  return normalized === "127.0.0.1" || normalized === "localhost";
 }
 
 export function parseExplicitLoopbackOrigin(rawUrl: string): string | null {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
   if (/[\x00-\x1f\x7f]/.test(rawUrl)) return null;
   let parsed: URL;
   try {
@@ -67,7 +67,7 @@ export function parseExplicitLoopbackOrigin(rawUrl: string): string | null {
   } catch {
     return null;
   }
-  if (parsed.protocol !== 'http:') return null;
+  if (parsed.protocol !== "http:") return null;
   if (parsed.username || parsed.password) return null;
   if (!isLoopbackHostname(parsed.hostname)) return null;
   if (parsed.port) {
@@ -81,10 +81,13 @@ function matchesExtraHttpsAllowlist(
   hostname: string,
   options: TestEnvironmentValidationOptions,
 ): boolean {
-  const normalized = hostname.trim().toLowerCase().replace(/\.$/, '');
+  const normalized = hostname.trim().toLowerCase().replace(/\.$/, "");
   if (!normalized) return false;
   for (const domain of options.extraAllowedDomains ?? []) {
-    const clean = domain.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
+    const clean = domain
+      .trim()
+      .toLowerCase()
+      .replace(/^\.+|\.+$/g, "");
     if (clean && (normalized === clean || normalized.endsWith(`.${clean}`))) {
       return true;
     }
@@ -112,33 +115,38 @@ export function validateTestEnvironmentUrl(
   options: TestEnvironmentValidationOptions,
 ): ValidatedEnvironmentUrl {
   if (!isEnvironmentSwitcherEnabled(options.channel)) {
-    return { ok: false, reason: 'Environment switching is disabled in stable releases.' };
+    return { ok: false, reason: "Environment switching is disabled in stable releases." };
   }
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
-    return { ok: false, reason: 'Environment URL must be a non-empty URL.' };
+  if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+    return { ok: false, reason: "Environment URL must be a non-empty URL." };
   }
   const trimmed = rawUrl.trim();
   if (/[\x00-\x1f\x7f]/.test(trimmed)) {
-    return { ok: false, reason: 'Environment URL contains invalid control characters.' };
+    return { ok: false, reason: "Environment URL contains invalid control characters." };
   }
 
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return { ok: false, reason: 'Enter a valid URL (for example https://app.open-design.ai or http://127.0.0.1:4173).' };
+    return {
+      ok: false,
+      reason:
+        "Enter a valid URL (for example https://app.open-design.ai or http://127.0.0.1:4173).",
+    };
   }
 
   if (parsed.username || parsed.password) {
-    return { ok: false, reason: 'Environment URL must not contain embedded credentials.' };
+    return { ok: false, reason: "Environment URL must not contain embedded credentials." };
   }
 
-  if (parsed.protocol === 'http:') {
+  if (parsed.protocol === "http:") {
     const loopbackOrigin = parseExplicitLoopbackOrigin(trimmed);
     if (!loopbackOrigin) {
       return {
         ok: false,
-        reason: 'HTTP is only allowed for local loopback (http://127.0.0.1:<port> or http://localhost:<port>).',
+        reason:
+          "HTTP is only allowed for local loopback (http://127.0.0.1:<port> or http://localhost:<port>).",
       };
     }
     return {
@@ -149,7 +157,7 @@ export function validateTestEnvironmentUrl(
     };
   }
 
-  if (parsed.protocol === 'https:') {
+  if (parsed.protocol === "https:") {
     const inBuiltinScope = isUrlInAllowedDomainScope(parsed.origin, {
       channel: options.channel,
       allowLocalDevLoopback: false,
@@ -169,7 +177,10 @@ export function validateTestEnvironmentUrl(
     };
   }
 
-  return { ok: false, reason: 'Only https:// test origins and local http://127.0.0.1 URLs are allowed.' };
+  return {
+    ok: false,
+    reason: "Only https:// test origins and local http://127.0.0.1 URLs are allowed.",
+  };
 }
 
 /**
@@ -190,7 +201,7 @@ export function resolveEnvironmentSessionPartition(
     if (activeOrigin === defaultOrigin) {
       return undefined;
     }
-    const digest = createHash('sha256').update(activeOrigin).digest('hex').slice(0, 12);
+    const digest = createHash("sha256").update(activeOrigin).digest("hex").slice(0, 12);
     return `persist:om-env-${digest}`;
   } catch {
     return undefined;
@@ -217,37 +228,37 @@ export function describeDesktopEnvironment(
   const origin = parsedActive?.origin ?? activeUrl;
   const defaultOrigin = parsedDefault?.origin ?? options.defaultUrl;
   const isCustomOverride = origin !== defaultOrigin;
-  const hostname = parsedActive?.hostname.toLowerCase() ?? '';
+  const hostname = parsedActive?.hostname.toLowerCase() ?? "";
   const isLoopback = isLoopbackHostname(hostname);
 
   if (isLoopback) {
-    const portSuffix = parsedActive?.port ? `:${parsedActive.port}` : '';
+    const portSuffix = parsedActive?.port ? `:${parsedActive.port}` : "";
     return {
       url: origin,
       origin,
-      badge: `LOCAL ${portSuffix || ':80'}`.trim(),
+      badge: `LOCAL ${portSuffix || ":80"}`.trim(),
       label: `Local (${hostname}${portSuffix})`,
       isCustomOverride,
       isLoopback: true,
     };
   }
 
-  if (!isCustomOverride && options.channel === 'test') {
+  if (!isCustomOverride && options.channel === "test") {
     return {
       url: origin,
       origin,
-      badge: 'TEST',
+      badge: "TEST",
       label: `Test (${hostname})`,
       isCustomOverride: false,
       isLoopback: false,
     };
   }
 
-  if (!isCustomOverride && options.channel === 'stable') {
+  if (!isCustomOverride && options.channel === "stable") {
     return {
       url: origin,
       origin,
-      badge: '',
+      badge: "",
       label: hostname || origin,
       isCustomOverride: false,
       isLoopback: false,
@@ -255,9 +266,9 @@ export function describeDesktopEnvironment(
   }
 
   // Extract concise lane/subdomain label (e.g. `pr-482.openmotion.powerformer.net` -> `PR-482`).
-  const firstSegment = hostname.split('.')[0] || hostname;
+  const firstSegment = hostname.split(".")[0] || hostname;
   const badge =
-    hostname.endsWith('.openmotion.powerformer.net') || hostname.endsWith('.open-design.ai')
+    hostname.endsWith(".openmotion.powerformer.net") || hostname.endsWith(".open-design.ai")
       ? firstSegment.toUpperCase()
       : hostname.toUpperCase();
 
@@ -284,9 +295,9 @@ export function extractStudioUrlFromArgv(
     const token = argv[i];
     if (!token) continue;
     let candidate: string | undefined;
-    if (token.startsWith('--studio-url=')) {
-      candidate = token.slice('--studio-url='.length);
-    } else if (token === '--studio-url' && typeof argv[i + 1] === 'string') {
+    if (token.startsWith("--studio-url=")) {
+      candidate = token.slice("--studio-url=".length);
+    } else if (token === "--studio-url" && typeof argv[i + 1] === "string") {
       candidate = argv[i + 1];
     }
     if (candidate) {
@@ -304,11 +315,14 @@ export function extractStudioUrlFromArgv(
  * so new Orbit lane root domains can be tested before being baked into rules.
  */
 export function parseExtraAllowedEnvDomains(raw: string | undefined): string[] {
-  if (typeof raw !== 'string' || !raw.trim()) return [];
+  if (typeof raw !== "string" || !raw.trim()) return [];
   const result: string[] = [];
-  for (const part of raw.split(',')) {
-    const clean = part.trim().toLowerCase().replace(/^\.+|\.+$/g, '');
-    if (clean && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(clean) && !clean.includes('..')) {
+  for (const part of raw.split(",")) {
+    const clean = part
+      .trim()
+      .toLowerCase()
+      .replace(/^\.+|\.+$/g, "");
+    if (clean && /^[a-z0-9.-]+\.[a-z]{2,}$/.test(clean) && !clean.includes("..")) {
       result.push(clean);
     }
   }
@@ -319,12 +333,17 @@ function sanitizeEnvironmentState(
   raw: unknown,
   options: TestEnvironmentValidationOptions,
 ): DesktopEnvironmentState {
-  if (!isEnvironmentSwitcherEnabled(options.channel) || !raw || typeof raw !== 'object' || Array.isArray(raw)) {
+  if (
+    !isEnvironmentSwitcherEnabled(options.channel) ||
+    !raw ||
+    typeof raw !== "object" ||
+    Array.isArray(raw)
+  ) {
     return { overrideUrl: null, recent: [] };
   }
   const record = raw as Record<string, unknown>;
   let overrideUrl: string | null = null;
-  if (typeof record.overrideUrl === 'string' && record.overrideUrl.trim()) {
+  if (typeof record.overrideUrl === "string" && record.overrideUrl.trim()) {
     const checked = validateTestEnvironmentUrl(record.overrideUrl, options);
     if (checked.ok) {
       overrideUrl = checked.normalizedUrl;
@@ -335,16 +354,16 @@ function sanitizeEnvironmentState(
   const seenOrigins = new Set<string>();
   if (Array.isArray(record.recent)) {
     for (const item of record.recent) {
-      if (!item || typeof item !== 'object') continue;
+      if (!item || typeof item !== "object") continue;
       const entry = item as Record<string, unknown>;
-      if (typeof entry.url !== 'string') continue;
+      if (typeof entry.url !== "string") continue;
       const checked = validateTestEnvironmentUrl(entry.url, options);
       if (!checked.ok || seenOrigins.has(checked.origin)) continue;
       seenOrigins.add(checked.origin);
       recent.push({
         url: checked.normalizedUrl,
         lastUsedAt:
-          typeof entry.lastUsedAt === 'string' && entry.lastUsedAt.trim()
+          typeof entry.lastUsedAt === "string" && entry.lastUsedAt.trim()
             ? entry.lastUsedAt.trim()
             : new Date(0).toISOString(),
       });
@@ -365,7 +384,7 @@ export function readDesktopEnvironmentState(
   try {
     if (!existsSync(filePath)) return { overrideUrl: null, recent: [] };
     if (lstatSync(filePath).isSymbolicLink()) return { overrideUrl: null, recent: [] };
-    const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+    const parsed = JSON.parse(readFileSync(filePath, "utf8"));
     return sanitizeEnvironmentState(parsed, options);
   } catch {
     return { overrideUrl: null, recent: [] };
@@ -410,13 +429,16 @@ export class DesktopEnvironmentStore {
   get(): DesktopEnvironmentState {
     return {
       overrideUrl: this.cached.overrideUrl,
-      recent: this.cached.recent.map(item => ({ ...item })),
+      recent: this.cached.recent.map((item) => ({ ...item })),
     };
   }
 
-  setOverride(rawUrl: string | null, nowIso = new Date().toISOString()): ValidatedEnvironmentUrl | { ok: true; normalizedUrl: null; origin: null; isLoopback: false } {
+  setOverride(
+    rawUrl: string | null,
+    nowIso = new Date().toISOString(),
+  ): ValidatedEnvironmentUrl | { ok: true; normalizedUrl: null; origin: null; isLoopback: false } {
     if (!isEnvironmentSwitcherEnabled(this.validationOptions.channel)) {
-      return { ok: false, reason: 'Environment switching is disabled in stable releases.' };
+      return { ok: false, reason: "Environment switching is disabled in stable releases." };
     }
     if (rawUrl === null) {
       this.cached = {
@@ -434,7 +456,7 @@ export class DesktopEnvironmentStore {
 
     const nextRecent: DesktopEnvironmentRecord[] = [
       { url: checked.normalizedUrl, lastUsedAt: nowIso },
-      ...this.cached.recent.filter(item => item.url !== checked.normalizedUrl),
+      ...this.cached.recent.filter((item) => item.url !== checked.normalizedUrl),
     ].slice(0, MAX_RECENT_ENVIRONMENTS);
 
     this.cached = {

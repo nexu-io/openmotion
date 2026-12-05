@@ -1,6 +1,6 @@
 .card,
 .subscriptionCard {
-  --offer-art: url('./bf-upgrade-background.webp');
+  --offer-art: url("./bf-upgrade-background.webp");
   border-radius: var(--motion-radius-lg);
   background: var(--motion-neutral-n11) var(--offer-art) center / cover no-repeat;
   color: var(--motion-neutral-n0);
@@ -65,9 +65,16 @@
   text-align: start;
   text-decoration: none;
 }
-.card > .signInButton { padding-inline: var(--motion-space-12); }
-:is(.card, .upgradeAction) > :is(button, a):hover { background: var(--motion-neutral-n10); }
-:is(.card, .upgradeAction) > :is(button, a):focus-visible { outline: 2px solid var(--motion-neutral-n0); outline-offset: 2px; }
+.card > .signInButton {
+  padding-inline: var(--motion-space-12);
+}
+:is(.card, .upgradeAction) > :is(button, a):hover {
+  background: var(--motion-neutral-n10);
+}
+:is(.card, .upgradeAction) > :is(button, a):focus-visible {
+  outline: 2px solid var(--motion-neutral-n0);
+  outline-offset: 2px;
+}
 
 @container multimodal-offer (max-width: 18rem) {
   .card > :is(button, a) {
@@ -77,8 +84,12 @@
 }
 
 @container multimodal-offer (max-width: 14.5rem) {
-  .card p { grid-column: 1 / -1; }
-  .card > :is(button, a) { grid-row: 1; }
+  .card p {
+    grid-column: 1 / -1;
+  }
+  .card > :is(button, a) {
+    grid-row: 1;
+  }
 }
 
 .subscriptionCard {
@@ -88,10 +99,11 @@
   align-content: center;
   gap: var(--motion-space-12) var(--motion-space-16);
   padding: var(--motion-space-32) clamp(var(--motion-space-20), 5%, var(--motion-space-32));
-  background-image: linear-gradient(90deg, var(--motion-black-friday-night) 4%, transparent 90%), var(--offer-art);
+  background-image:
+    linear-gradient(90deg, var(--motion-black-friday-night) 4%, transparent 90%), var(--offer-art);
 }
 
-.subscriptionCard[data-guide='sign-in'] {
+.subscriptionCard[data-guide="sign-in"] {
   row-gap: var(--motion-space-20);
 }
 
@@ -208,16 +220,24 @@
 }
 
 @container subscription-offer (width > 32rem) {
-  .subscriptionCard[data-guide='sign-in'] .unlimitedText:lang(en) {
+  .subscriptionCard[data-guide="sign-in"] .unlimitedText:lang(en) {
     display: inline-block;
   }
 }
 
 @container subscription-offer (max-width: 32rem) {
-  .benefits { grid-column: 1 / -1; }
-  .modelSummary { column-gap: var(--motion-space-12); }
-  .modelSeparator { display: none; }
-  .upgradeAction { grid-row: 1; }
+  .benefits {
+    grid-column: 1 / -1;
+  }
+  .modelSummary {
+    column-gap: var(--motion-space-12);
+  }
+  .modelSeparator {
+    display: none;
+  }
+  .upgradeAction {
+    grid-row: 1;
+  }
   .subscriptionCard .upgradeAction > :is(button, a) {
     padding-inline: var(--motion-space-10);
   }

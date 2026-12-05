@@ -1,4 +1,9 @@
-interface TimelineElement { id: string; key?: string; start: number; duration: number }
+interface TimelineElement {
+  id: string;
+  key?: string;
+  start: number;
+  duration: number;
+}
 import { TIMELINE_TIME_EPSILON_S } from "./time-bounds.ts";
 
 /**

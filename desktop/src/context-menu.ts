@@ -1,10 +1,15 @@
-import type { ContextMenuParams, MenuItemConstructorOptions, WebContents } from 'electron';
-import type { DesktopPlatform } from '../../shared/platform-host.ts';
-import { isAllowedExternalUrl } from './window-policy.ts';
+import type { ContextMenuParams, MenuItemConstructorOptions, WebContents } from "electron";
+import type { DesktopPlatform } from "../../shared/platform-host.ts";
+import { isAllowedExternalUrl } from "./window-policy.ts";
 
 export type ContextMenuInput = Pick<
   ContextMenuParams,
-  'isEditable' | 'selectionText' | 'linkURL' | 'misspelledWord' | 'dictionarySuggestions' | 'editFlags'
+  | "isEditable"
+  | "selectionText"
+  | "linkURL"
+  | "misspelledWord"
+  | "dictionarySuggestions"
+  | "editFlags"
 >;
 
 export type ContextMenuActions = {
@@ -17,11 +22,11 @@ export type ContextMenuActions = {
 };
 
 function isZhLocale(locale?: string): boolean {
-  return Boolean(locale && locale.toLowerCase().startsWith('zh'));
+  return Boolean(locale && locale.toLowerCase().startsWith("zh"));
 }
 
 function truncateLabelText(text: string, maxChars = 24): string {
-  const singleLine = text.replace(/\s+/g, ' ').trim();
+  const singleLine = text.replace(/\s+/g, " ").trim();
   if (singleLine.length <= maxChars) return singleLine;
   return `${singleLine.slice(0, maxChars - 1)}…`;
 }
@@ -36,13 +41,13 @@ export function buildContextMenuTemplate(
   params: ContextMenuInput,
   options: ContextMenuActions,
 ): MenuItemConstructorOptions[] {
-  const isMac = options.platform === 'darwin';
+  const isMac = options.platform === "darwin";
   const zh = isZhLocale(options.locale);
   const items: MenuItemConstructorOptions[] = [];
 
-  const selection = (params.selectionText ?? '').trim();
-  const linkUrl = (params.linkURL ?? '').trim();
-  const safeLink = linkUrl && isAllowedExternalUrl(linkUrl) ? linkUrl : '';
+  const selection = (params.selectionText ?? "").trim();
+  const linkUrl = (params.linkURL ?? "").trim();
+  const safeLink = linkUrl && isAllowedExternalUrl(linkUrl) ? linkUrl : "";
 
   if (params.isEditable) {
     const suggestions = Array.isArray(params.dictionarySuggestions)
@@ -55,7 +60,7 @@ export function buildContextMenuTemplate(
           click: () => options.onReplaceMisspelling?.(suggestion),
         });
       }
-      items.push({ type: 'separator' });
+      items.push({ type: "separator" });
     }
 
     if (isMac && selection && options.onLookUpSelection) {
@@ -65,18 +70,20 @@ export function buildContextMenuTemplate(
           : `Look Up “${truncateLabelText(selection)}”`,
         click: () => options.onLookUpSelection?.(),
       });
-      items.push({ type: 'separator' });
+      items.push({ type: "separator" });
     }
 
     items.push(
-      { role: 'cut', enabled: params.editFlags?.canCut ?? Boolean(selection) },
-      { role: 'copy', enabled: params.editFlags?.canCopy ?? Boolean(selection) },
-      { role: 'paste', enabled: params.editFlags?.canPaste ?? true },
+      { role: "cut", enabled: params.editFlags?.canCut ?? Boolean(selection) },
+      { role: "copy", enabled: params.editFlags?.canCopy ?? Boolean(selection) },
+      { role: "paste", enabled: params.editFlags?.canPaste ?? true },
       ...(isMac
-        ? ([{ role: 'pasteAndMatchStyle', enabled: params.editFlags?.canPaste ?? true }] as MenuItemConstructorOptions[])
+        ? ([
+            { role: "pasteAndMatchStyle", enabled: params.editFlags?.canPaste ?? true },
+          ] as MenuItemConstructorOptions[])
         : []),
-      { type: 'separator' },
-      { role: 'selectAll', enabled: params.editFlags?.canSelectAll ?? true },
+      { type: "separator" },
+      { role: "selectAll", enabled: params.editFlags?.canSelectAll ?? true },
     );
   } else if (selection) {
     if (isMac && options.onLookUpSelection) {
@@ -86,22 +93,22 @@ export function buildContextMenuTemplate(
           : `Look Up “${truncateLabelText(selection)}”`,
         click: () => options.onLookUpSelection?.(),
       });
-      items.push({ type: 'separator' });
+      items.push({ type: "separator" });
     }
-    items.push({ role: 'copy' });
+    items.push({ role: "copy" });
   }
 
   if (safeLink) {
     if (items.length > 0) {
-      items.push({ type: 'separator' });
+      items.push({ type: "separator" });
     }
     items.push(
       {
-        label: zh ? '在浏览器中打开链接' : 'Open Link in Browser',
+        label: zh ? "在浏览器中打开链接" : "Open Link in Browser",
         click: () => options.onOpenLinkExternal?.(safeLink),
       },
       {
-        label: zh ? '拷贝链接地址' : 'Copy Link Address',
+        label: zh ? "拷贝链接地址" : "Copy Link Address",
         click: () => options.onCopyText?.(safeLink),
       },
     );
@@ -120,27 +127,27 @@ export function attachNativeContextMenu(
     popupTemplate: (template: MenuItemConstructorOptions[]) => void;
   },
 ): void {
-  webContents.on('context-menu', (_event, params) => {
+  webContents.on("context-menu", (_event, params) => {
     const template = buildContextMenuTemplate(params, {
       platform: options.platform,
       locale: options.getLocale(),
-      onReplaceMisspelling: suggestion => {
+      onReplaceMisspelling: (suggestion) => {
         if (!webContents.isDestroyed()) {
           webContents.replaceMisspelling(suggestion);
         }
       },
       onLookUpSelection:
-        options.platform === 'darwin'
+        options.platform === "darwin"
           ? () => {
               if (!webContents.isDestroyed()) {
                 webContents.showDefinitionForSelection();
               }
             }
           : undefined,
-      onOpenLinkExternal: url => {
+      onOpenLinkExternal: (url) => {
         void options.openExternal(url);
       },
-      onCopyText: text => {
+      onCopyText: (text) => {
         options.writeClipboardText(text);
       },
     });

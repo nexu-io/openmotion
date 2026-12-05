@@ -1,12 +1,18 @@
-import { useId, useState, type MouseEvent } from 'react';
-import { useI18n } from '../i18n/I18n';
-import { isDesktopApp, openBillingAndRefreshOnFocus } from '../utils/platformHost';
-import { useAccountSummary } from './AccountSettings';
-import { BLACK_FRIDAY_CAMPAIGN, campaignPricingHref, newCampaignEntryId, pricingLinkTargetProps, useBlackFridayActive } from './campaignAttribution';
-import { markExternalCheckoutPending } from './entitlementModalBus';
-import type { CreativePage } from './exploreTracking';
-import { trackMotion } from './tracking';
-import styles from './PricingEntry.module.css';
+import { useId, useState, type MouseEvent } from "react";
+import { useI18n } from "../i18n/I18n";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
+import { useAccountSummary } from "./AccountSettings";
+import {
+  BLACK_FRIDAY_CAMPAIGN,
+  campaignPricingHref,
+  newCampaignEntryId,
+  pricingLinkTargetProps,
+  useBlackFridayActive,
+} from "./campaignAttribution";
+import { markExternalCheckoutPending } from "./entitlementModalBus";
+import type { CreativePage } from "./exploreTracking";
+import { trackMotion } from "./tracking";
+import styles from "./PricingEntry.module.css";
 
 function resolvePricingHref(
   locale: string,
@@ -14,7 +20,13 @@ function resolvePricingHref(
   useUpgradeHandoff: boolean,
   signedInBinding?: { requireAuth: boolean; expectedAppUserId?: string | null },
 ): string {
-  return campaignPricingHref(locale, 'openmotion_header_pricing', entryId, useUpgradeHandoff, signedInBinding);
+  return campaignPricingHref(
+    locale,
+    "openmotion_header_pricing",
+    entryId,
+    useUpgradeHandoff,
+    signedInBinding,
+  );
 }
 
 export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
@@ -28,22 +40,27 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
   // the live om_session cookie at click time (avoiding stale guest-probe bypasses if another tab
   // signed in) and safely redirects true guests to public Pricing.
   const useUpgradeHandoff =
-    !isDesktopApp() &&
-    account?.authMode !== 'dev' &&
-    account?.upgradeHandoffEnabled !== false;
+    !isDesktopApp() && account?.authMode !== "dev" && account?.upgradeHandoffEnabled !== false;
   const signedInBinding =
-    account?.state === 'signed-in'
+    account?.state === "signed-in"
       ? { requireAuth: true, expectedAppUserId: account.appUserId ?? null }
       : undefined;
   const href = resolvePricingHref(locale, entryId, useUpgradeHandoff, signedInBinding);
   // Outside the campaign window the entry stays as plain Pricing: no badge, campaign label or campaign fields.
   const campaign = useBlackFridayActive();
-  const aria = campaign ? t('Pricing · Black Friday up to 50% off') : 'Pricing';
+  const aria = campaign ? t("Pricing · Black Friday up to 50% off") : "Pricing";
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
-    markExternalCheckoutPending('header_pricing', entryId);
-    void trackMotion('ui_click', { page_name: trackingPage, area: 'header', element: 'open_pricing', ...(campaign ? { campaign_id: BLACK_FRIDAY_CAMPAIGN } : {}), entry_id: entryId, hook_id: 'header_pricing',
-      interaction_method: event.detail === 0 ? 'keyboard' : 'pointer' });
+    markExternalCheckoutPending("header_pricing", entryId);
+    void trackMotion("ui_click", {
+      page_name: trackingPage,
+      area: "header",
+      element: "open_pricing",
+      ...(campaign ? { campaign_id: BLACK_FRIDAY_CAMPAIGN } : {}),
+      entry_id: entryId,
+      hook_id: "header_pricing",
+      interaction_method: event.detail === 0 ? "keyboard" : "pointer",
+    });
     // Stamp the click time on the address the browser is about to open, then replace the id for the next click.
     const targetUrl = resolvePricingHref(locale, entryId, useUpgradeHandoff, signedInBinding);
     event.currentTarget.href = targetUrl;
@@ -61,13 +78,15 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
       {...pricingLinkTargetProps()}
       aria-label={aria}
       onClick={open}
-      onAuxClick={event => { if (event.button === 1) open(event); }}
+      onAuxClick={(event) => {
+        if (event.button === 1) open(event);
+      }}
     >
       <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
         <defs>
           <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style={{ stopColor: 'var(--motion-black-friday-flame)' }} />
-            <stop offset="100%" style={{ stopColor: 'var(--motion-black-friday-amber)' }} />
+            <stop offset="0%" style={{ stopColor: "var(--motion-black-friday-flame)" }} />
+            <stop offset="100%" style={{ stopColor: "var(--motion-black-friday-amber)" }} />
           </linearGradient>
         </defs>
         <path
@@ -84,7 +103,7 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
         </span>
       ) : (
         <span className={styles.cornerBadge} aria-hidden="true">
-          <span className={styles.cornerBadgeText}>{t('Free credits')}</span>
+          <span className={styles.cornerBadgeText}>{t("Free credits")}</span>
         </span>
       )}
     </a>

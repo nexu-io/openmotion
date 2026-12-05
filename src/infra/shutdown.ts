@@ -1,4 +1,4 @@
-import type { Logger } from './logger.ts';
+import type { Logger } from "./logger.ts";
 
 export interface ShutdownHook {
   name: string;
@@ -26,7 +26,7 @@ export class ShutdownCoordinator {
     if (this.shuttingDown) return this.shuttingDown;
 
     this.shuttingDown = (async () => {
-      this.logger?.info('Graceful shutdown initiated', { reason, hooks: this.hooks.length });
+      this.logger?.info("Graceful shutdown initiated", { reason, hooks: this.hooks.length });
       let failed = false;
 
       const drain = async () => {
@@ -34,10 +34,10 @@ export class ShutdownCoordinator {
           const hook = this.hooks[index];
           try {
             await hook.close();
-            this.logger?.info('Shutdown hook completed', { hook: hook.name });
+            this.logger?.info("Shutdown hook completed", { hook: hook.name });
           } catch (error) {
             failed = true;
-            this.logger?.error('Shutdown hook failed', { hook: hook.name, error });
+            this.logger?.error("Shutdown hook failed", { hook: hook.name, error });
           }
         }
       };
@@ -53,7 +53,7 @@ export class ShutdownCoordinator {
       if (timer) clearTimeout(timer);
 
       if (timedOut) {
-        this.logger?.error('Graceful shutdown timed out', { reason, timeoutMs: this.timeoutMs });
+        this.logger?.error("Graceful shutdown timed out", { reason, timeoutMs: this.timeoutMs });
         return false;
       }
       return !failed;
@@ -74,7 +74,7 @@ export class ShutdownCoordinator {
         }
       });
     };
-    process.once('SIGTERM', handle);
-    process.once('SIGINT', handle);
+    process.once("SIGTERM", handle);
+    process.once("SIGINT", handle);
   }
 }

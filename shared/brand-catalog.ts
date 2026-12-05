@@ -1,11 +1,11 @@
-import { brandKitShowcase, type BrandSample } from './brand-kit.ts';
+import { brandKitShowcase, type BrandSample } from "./brand-kit.ts";
 
 export type BrandCatalogEntry = {
   id: string;
   name: string;
   category: string;
   description: string;
-  appearance: 'Light' | 'Dark';
+  appearance: "Light" | "Dark";
   colors: string[];
   tags: string[];
   sourceUrl: string;
@@ -23,7 +23,11 @@ export type BrandCatalog = {
 };
 export const brandCoverRevision = 5;
 const brandCatalogShowcaseRevision = 3;
-export const brandCatalogArtworkUrl = (entry: Pick<BrandCatalogEntry, 'websiteUrl' | 'sourceUrl'>) =>
-  entry.websiteUrl || entry.sourceUrl;
-export const brandCatalogFile = (id: string, file: 'poster.svg' | 'style-cover.svg' | 'showcase' | 'cover' | 'favicon') =>
-  `/motion-api/brand-kits/catalog/${encodeURIComponent(id)}/${file}?v=${file === 'showcase' ? brandCatalogShowcaseRevision : file === 'poster.svg' ? brandKitShowcase.revision : brandCoverRevision}`;
+export const brandCatalogArtworkUrl = (
+  entry: Pick<BrandCatalogEntry, "websiteUrl" | "sourceUrl">,
+) => entry.websiteUrl || entry.sourceUrl;
+export const brandCatalogFile = (
+  id: string,
+  file: "poster.svg" | "style-cover.svg" | "showcase" | "cover" | "favicon",
+) =>
+  `/motion-api/brand-kits/catalog/${encodeURIComponent(id)}/${file}?v=${file === "showcase" ? brandCatalogShowcaseRevision : file === "poster.svg" ? brandKitShowcase.revision : brandCoverRevision}`;

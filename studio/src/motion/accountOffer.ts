@@ -3,14 +3,14 @@ import {
   DEFAULT_OPENDESIGN_ORIGIN,
   deriveOpenDesignConsoleUrlFromOrigin,
   deriveOpenDesignPricingOrigin,
-} from '../../../shared/opendesign-urls';
+} from "../../../shared/opendesign-urls";
 
 /** What the account page promises about multimodal generation, and the optional campaign shown beside it. */
 export const MULTIMODAL_CAPABILITIES = [
-  { icon: 'image-line', label: 'Images' },
-  { icon: 'film-line', label: 'Video' },
-  { icon: 'voiceprint-line', label: 'Voiceover' },
-  { icon: 'music-2-line', label: 'Music' },
+  { icon: "image-line", label: "Images" },
+  { icon: "film-line", label: "Video" },
+  { icon: "voiceprint-line", label: "Voiceover" },
+  { icon: "music-2-line", label: "Music" },
 ] as const;
 
 export type AccountOffer = { title: string; detail?: string; startsAt: string; endsAt?: string };
@@ -23,19 +23,23 @@ export type AccountOffer = { title: string; detail?: string; startsAt: string; e
  * time-limited campaign sets `endsAt`.
  */
 export const ACCOUNT_OFFER: AccountOffer | null = {
-  title: 'Multimodal from $14/mo',
-  startsAt: '2026-11-19T00:00:00Z',
+  title: "Multimodal from $14/mo",
+  startsAt: "2026-11-19T00:00:00Z",
 };
 
 export const DEFAULT_CONSOLE_URL = DEFAULT_OPENDESIGN_ORIGIN;
 
 function readRuntimeMetaUrl(name: string): string | null {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === "undefined") return null;
   const content = document.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)?.content?.trim();
   if (!content || /[\x00-\x1f\x7f]/.test(content)) return null;
   try {
     const parsed = new URL(content);
-    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) {
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.username ||
+      parsed.password
+    ) {
       return null;
     }
     return content;
@@ -51,9 +55,9 @@ function readRuntimeMetaUrl(name: string): string | null {
  * 3. Production fallback `https://open-design.ai/cloud`.
  */
 export function resolveDefaultConsoleUrl(): string {
-  const fromMeta = readRuntimeMetaUrl('openmotion-console-url');
+  const fromMeta = readRuntimeMetaUrl("openmotion-console-url");
   if (fromMeta) return fromMeta;
-  if (typeof window !== 'undefined' && window.location?.origin) {
+  if (typeof window !== "undefined" && window.location?.origin) {
     return deriveOpenDesignConsoleUrlFromOrigin(window.location.origin);
   }
   return DEFAULT_OPENDESIGN_CONSOLE_URL;
@@ -68,15 +72,15 @@ export function resolveDefaultConsoleUrl(): string {
  */
 export function resolveDefaultPricingOrigin(): string {
   return deriveOpenDesignPricingOrigin({
-    pricingUrl: readRuntimeMetaUrl('openmotion-pricing-url'),
-    consoleUrl: readRuntimeMetaUrl('openmotion-console-url'),
-    currentOrigin: typeof window !== 'undefined' ? window.location?.origin : undefined,
+    pricingUrl: readRuntimeMetaUrl("openmotion-pricing-url"),
+    consoleUrl: readRuntimeMetaUrl("openmotion-console-url"),
+    currentOrigin: typeof window !== "undefined" ? window.location?.origin : undefined,
   });
 }
 
 export function buildSubscriptionUrl(
   consoleUrl?: string | null,
-  entrySource = 'openmotion_manage_subscription',
+  entrySource = "openmotion_manage_subscription",
   options?: {
     useUpgradeHandoff?: boolean;
     targetPath?: string;
@@ -85,25 +89,25 @@ export function buildSubscriptionUrl(
   },
 ): string {
   const params = new URLSearchParams({
-    billing: 'plan',
-    od_origin: 'openmotion',
+    billing: "plan",
+    od_origin: "openmotion",
     od_entry_source: entrySource,
     od_entry_id: crypto.randomUUID(),
     od_entry_at: new Date().toISOString(),
   });
   if (options?.useUpgradeHandoff) {
     const baseOrigin =
-      typeof window !== 'undefined' && window.location?.origin
+      typeof window !== "undefined" && window.location?.origin
         ? window.location.origin
         : DEFAULT_CONSOLE_URL;
-    const handoff = new URL('/auth/upgrade-handoff', baseOrigin);
+    const handoff = new URL("/auth/upgrade-handoff", baseOrigin);
     if (options.targetPath) {
-      handoff.searchParams.set('targetPath', options.targetPath);
+      handoff.searchParams.set("targetPath", options.targetPath);
     }
     if (options.requireAuth) {
-      handoff.searchParams.set('requireAuth', '1');
+      handoff.searchParams.set("requireAuth", "1");
       if (options.expectedAppUserId) {
-        handoff.searchParams.set('expectedAppUserId', options.expectedAppUserId);
+        handoff.searchParams.set("expectedAppUserId", options.expectedAppUserId);
       }
     }
     for (const [key, value] of params.entries()) {
@@ -111,8 +115,10 @@ export function buildSubscriptionUrl(
     }
     return handoff.href;
   }
-  const resolvedBase = (consoleUrl || resolveDefaultConsoleUrl()).replace(/\/+$/, '');
-  const dashboardUrl = resolvedBase.endsWith('/dashboard') ? resolvedBase : `${resolvedBase}/dashboard`;
+  const resolvedBase = (consoleUrl || resolveDefaultConsoleUrl()).replace(/\/+$/, "");
+  const dashboardUrl = resolvedBase.endsWith("/dashboard")
+    ? resolvedBase
+    : `${resolvedBase}/dashboard`;
   const url = new URL(dashboardUrl);
   url.search = params.toString();
   return url.href;
@@ -126,7 +132,7 @@ export function buildSubscriptionUrl(
 export function subscriptionEntryId(href: string | null | undefined): string | undefined {
   if (!href) return undefined;
   try {
-    return new URL(href, DEFAULT_CONSOLE_URL).searchParams.get('od_entry_id') || undefined;
+    return new URL(href, DEFAULT_CONSOLE_URL).searchParams.get("od_entry_id") || undefined;
   } catch {
     return undefined;
   }

@@ -1,4 +1,4 @@
-import { PREVIEW_CANVAS_RESIZE } from './preview-canvas-resize.ts';
+import { PREVIEW_CANVAS_RESIZE } from "./preview-canvas-resize.ts";
 
 /** Runs inside the scoped project frame alongside describe() and sourceVersions.
  * Studio owns pointer capture and authorizes the final source write. */

@@ -1,5 +1,5 @@
-import { Queue, QueueEvents, type JobsOptions } from 'bullmq';
-import type { Redis } from 'ioredis';
+import { Queue, QueueEvents, type JobsOptions } from "bullmq";
+import type { Redis } from "ioredis";
 import {
   DEFAULT_BLOB_GC_GRACE_SECONDS,
   QUEUE_NAMES,
@@ -16,13 +16,13 @@ import {
   type QueueName,
   type RenderExportJobName,
   type RenderExportPayloadMap,
-} from '../contracts/jobs.ts';
-import { createRedisClient } from './redis.ts';
+} from "../contracts/jobs.ts";
+import { createRedisClient } from "./redis.ts";
 
 export const QUEUE_DEFAULT_JOB_OPTIONS: Readonly<Record<QueueName, JobsOptions>> = {
   [QUEUE_NAMES.mediaIngest]: {
     attempts: 3,
-    backoff: { type: 'exponential', delay: 2_000 },
+    backoff: { type: "exponential", delay: 2_000 },
     removeOnComplete: { age: 3_600, count: 1_000 },
     removeOnFail: { age: 86_400, count: 2_000 },
   },
@@ -40,7 +40,7 @@ export const QUEUE_DEFAULT_JOB_OPTIONS: Readonly<Record<QueueName, JobsOptions>>
   },
   [QUEUE_NAMES.blobGc]: {
     attempts: 3,
-    backoff: { type: 'fixed', delay: 30_000 },
+    backoff: { type: "fixed", delay: 30_000 },
     removeOnComplete: { age: 86_400, count: 200 },
     removeOnFail: { age: 86_400 * 7, count: 500 },
   },
@@ -98,17 +98,17 @@ export function buildCatalogFilmstripJobId(
  * single render slot between compositions.
  */
 export async function hasWaitingUserRenderWork(
-  queue: Pick<Queue, 'getWaiting' | 'getPrioritized'>,
+  queue: Pick<Queue, "getWaiting" | "getPrioritized">,
 ): Promise<boolean> {
   try {
     const [waiting, prioritized] = await Promise.all([
       queue.getWaiting(0, 4),
       queue.getPrioritized(0, 0),
     ]);
-    if (waiting.some((job) => Boolean(job) && job.name !== 'bake_catalog_filmstrips')) {
+    if (waiting.some((job) => Boolean(job) && job.name !== "bake_catalog_filmstrips")) {
       return true;
     }
-    if (prioritized.some((job) => Boolean(job) && job.name !== 'bake_catalog_filmstrips')) {
+    if (prioritized.some((job) => Boolean(job) && job.name !== "bake_catalog_filmstrips")) {
       return true;
     }
     return false;
@@ -126,7 +126,11 @@ export function buildMediaProbeJobId(workspaceId: string, sha256: string): strin
   return `probe__${workspaceId}__${sha256}`;
 }
 
-export function buildImageThumbnailJobId(workspaceId: string, sha256: string, spec: string): string {
+export function buildImageThumbnailJobId(
+  workspaceId: string,
+  sha256: string,
+  spec: string,
+): string {
   return `imgthumb__${workspaceId}__${sha256}__${spec}`;
 }
 
@@ -138,7 +142,13 @@ export function buildWaveformPeaksJobId(workspaceId: string, sha256: string): st
   return `waveform__${workspaceId}__${sha256}`;
 }
 
-const DERIVED_DEDUPE_JOB_PREFIXES = ['probe__', 'imgthumb__', 'sprite__', 'waveform__', 'proxy__'] as const;
+const DERIVED_DEDUPE_JOB_PREFIXES = [
+  "probe__",
+  "imgthumb__",
+  "sprite__",
+  "waveform__",
+  "proxy__",
+] as const;
 
 function isDerivedDedupeJobId(jobId: string | undefined): boolean {
   return Boolean(jobId && DERIVED_DEDUPE_JOB_PREFIXES.some((prefix) => jobId.startsWith(prefix)));
@@ -146,22 +156,22 @@ function isDerivedDedupeJobId(jobId: string | undefined): boolean {
 
 function defaultMediaIngestPriority(name: MediaIngestJobName): number {
   switch (name) {
-    case 'upload_commit':
-    case 'url_fetch':
+    case "upload_commit":
+    case "url_fetch":
       return 1;
-    case 'media_probe':
+    case "media_probe":
       return 2;
-    case 'image_thumbnail':
+    case "image_thumbnail":
       return 3;
-    case 'generate_video_sprite':
-    case 'extract_waveform_peaks':
+    case "generate_video_sprite":
+    case "extract_waveform_peaks":
       return 4;
-    case 'freeze_frame':
-    case 'extract_asset_read':
-    case 'inline_video_preview':
-    case 'loudness_normalize':
+    case "freeze_frame":
+    case "extract_asset_read":
+    case "inline_video_preview":
+    case "loudness_normalize":
       return 5;
-    case 'generate_preview_proxy':
+    case "generate_preview_proxy":
       return 10;
   }
 }
@@ -176,7 +186,7 @@ export class QueueService {
 
   constructor(redisUrl: string) {
     this.redisUrl = redisUrl;
-    this.connection = createRedisClient(redisUrl, 'bullmq');
+    this.connection = createRedisClient(redisUrl, "bullmq");
 
     this.mediaIngest = new Queue(QUEUE_NAMES.mediaIngest, {
       connection: this.connection,
@@ -203,33 +213,33 @@ export class QueueService {
   ) {
     const validated = validateMediaIngestPayload(name, payload);
     const defaultJobId =
-      name === 'generate_preview_proxy'
+      name === "generate_preview_proxy"
         ? buildPreviewProxyJobId(
             validated.workspaceId,
-            (validated as MediaIngestPayloadMap['generate_preview_proxy']).sha256,
+            (validated as MediaIngestPayloadMap["generate_preview_proxy"]).sha256,
           )
-        : name === 'media_probe'
+        : name === "media_probe"
           ? buildMediaProbeJobId(
               validated.workspaceId,
-              (validated as MediaIngestPayloadMap['media_probe']).sha256,
+              (validated as MediaIngestPayloadMap["media_probe"]).sha256,
             )
-          : name === 'image_thumbnail'
+          : name === "image_thumbnail"
             ? buildImageThumbnailJobId(
                 validated.workspaceId,
-                (validated as MediaIngestPayloadMap['image_thumbnail']).sha256,
-                (validated as MediaIngestPayloadMap['image_thumbnail']).spec,
+                (validated as MediaIngestPayloadMap["image_thumbnail"]).sha256,
+                (validated as MediaIngestPayloadMap["image_thumbnail"]).spec,
               )
-            : name === 'generate_video_sprite'
+            : name === "generate_video_sprite"
               ? buildVideoSpriteJobId(
                   validated.workspaceId,
-                  (validated as MediaIngestPayloadMap['generate_video_sprite']).sha256,
+                  (validated as MediaIngestPayloadMap["generate_video_sprite"]).sha256,
                 )
-              : name === 'extract_waveform_peaks'
+              : name === "extract_waveform_peaks"
                 ? buildWaveformPeaksJobId(
                     validated.workspaceId,
-                    (validated as MediaIngestPayloadMap['extract_waveform_peaks']).sha256,
+                    (validated as MediaIngestPayloadMap["extract_waveform_peaks"]).sha256,
                   )
-                : 'jobId' in validated && typeof validated.jobId === 'string'
+                : "jobId" in validated && typeof validated.jobId === "string"
                   ? validated.jobId
                   : undefined;
     const jobId = options?.jobId ?? defaultJobId;
@@ -239,7 +249,7 @@ export class QueueService {
       const existing = await this.mediaIngest.getJob(jobId).catch(() => undefined);
       if (existing) {
         const state = await existing.getState().catch(() => null);
-        if (state === 'completed' || state === 'failed') {
+        if (state === "completed" || state === "failed") {
           await existing.remove().catch(() => {});
         }
       }
@@ -260,13 +270,13 @@ export class QueueService {
     const validated = validateMediaGeneratePayload(name, payload);
     const jobId = options?.jobId ?? validated.jobId;
     if (
-      (name === 'retry_save_generation' || name === 'resume_generation') &&
-      typeof this.mediaGenerate.getJob === 'function'
+      (name === "retry_save_generation" || name === "resume_generation") &&
+      typeof this.mediaGenerate.getJob === "function"
     ) {
       const existing = await this.mediaGenerate.getJob(jobId).catch(() => undefined);
       if (existing) {
         const state = await existing.getState().catch(() => null);
-        if (state === 'completed' || state === 'failed') {
+        if (state === "completed" || state === "failed") {
           await existing.remove().catch(() => {});
         }
       }
@@ -285,31 +295,30 @@ export class QueueService {
   ) {
     const validated = validateRenderExportPayload(name, payload);
     const defaultJobId =
-      name === 'export_render'
-        ? (validated as RenderExportPayloadMap['export_render']).jobId
-        : name === 'render_thumbnail'
+      name === "export_render"
+        ? (validated as RenderExportPayloadMap["export_render"]).jobId
+        : name === "render_thumbnail"
           ? buildRenderThumbnailJobId(
-              (validated as RenderExportPayloadMap['render_thumbnail']).workspaceId,
-              (validated as RenderExportPayloadMap['render_thumbnail']).projectId,
-              (validated as RenderExportPayloadMap['render_thumbnail']).cacheKey,
+              (validated as RenderExportPayloadMap["render_thumbnail"]).workspaceId,
+              (validated as RenderExportPayloadMap["render_thumbnail"]).projectId,
+              (validated as RenderExportPayloadMap["render_thumbnail"]).cacheKey,
             )
           : buildCatalogFilmstripJobId(
-              (validated as RenderExportPayloadMap['bake_catalog_filmstrips']).formatVersion,
-              (validated as RenderExportPayloadMap['bake_catalog_filmstrips']).templateBakeHash,
+              (validated as RenderExportPayloadMap["bake_catalog_filmstrips"]).formatVersion,
+              (validated as RenderExportPayloadMap["bake_catalog_filmstrips"]).templateBakeHash,
             );
     // Give export renders highest priority (1), user thumbnails (5), and background catalog
     // filmstrip pre-baking lowest priority (10) so queued user work is always dequeued ahead
     // of waiting bakes (active multi-scene bakes also cooperatively yield between compositions).
-    const defaultPriority =
-      name === 'export_render' ? 1 : name === 'render_thumbnail' ? 5 : 10;
+    const defaultPriority = name === "export_render" ? 1 : name === "render_thumbnail" ? 5 : 10;
     const jobId = options?.jobId ?? defaultJobId;
     // Allow explicit re-enqueue after a completed/failed catalog filmstrip job expires cooldown,
     // while preserving active/waiting deduplication.
-    if (name === 'bake_catalog_filmstrips') {
+    if (name === "bake_catalog_filmstrips") {
       const existing = await this.renderExport.getJob(jobId).catch(() => undefined);
       if (existing) {
         const state = await existing.getState().catch(() => null);
-        if (state === 'completed' || state === 'failed') {
+        if (state === "completed" || state === "failed") {
           await existing.remove().catch(() => {});
         }
       }
@@ -331,39 +340,45 @@ export class QueueService {
     return this.blobGc.add(name, validated, options);
   }
 
-  async scheduleBlobGcRepeatable(graceSeconds: number = DEFAULT_BLOB_GC_GRACE_SECONDS): Promise<void> {
+  async scheduleBlobGcRepeatable(
+    graceSeconds: number = DEFAULT_BLOB_GC_GRACE_SECONDS,
+  ): Promise<void> {
     await this.blobGc.upsertJobScheduler(
-      'text-revision-checkpoints', { every: 5_000 },
-      { name: 'create_text_checkpoints', data: validateBlobGcPayload('create_text_checkpoints', {}) },
-    );
-    await this.blobGc.upsertJobScheduler(
-      'blob-gc-sweep-unreferenced',
-      { every: 15 * 60_000 },
+      "text-revision-checkpoints",
+      { every: 5_000 },
       {
-        name: 'sweep_unreferenced_blobs',
-        data: validateBlobGcPayload('sweep_unreferenced_blobs', { batchSize: 500, graceSeconds }),
+        name: "create_text_checkpoints",
+        data: validateBlobGcPayload("create_text_checkpoints", {}),
       },
     );
     await this.blobGc.upsertJobScheduler(
-      'blob-gc-sweep-uploads',
+      "blob-gc-sweep-unreferenced",
       { every: 15 * 60_000 },
       {
-        name: 'sweep_expired_uploads',
-        data: validateBlobGcPayload('sweep_expired_uploads', { batchSize: 500 }),
+        name: "sweep_unreferenced_blobs",
+        data: validateBlobGcPayload("sweep_unreferenced_blobs", { batchSize: 500, graceSeconds }),
       },
     );
     await this.blobGc.upsertJobScheduler(
-      'blob-gc-sweep-receipts',
+      "blob-gc-sweep-uploads",
+      { every: 15 * 60_000 },
+      {
+        name: "sweep_expired_uploads",
+        data: validateBlobGcPayload("sweep_expired_uploads", { batchSize: 500 }),
+      },
+    );
+    await this.blobGc.upsertJobScheduler(
+      "blob-gc-sweep-receipts",
       { every: 60 * 60_000 },
       {
-        name: 'sweep_expired_receipts',
-        data: validateBlobGcPayload('sweep_expired_receipts', { batchSize: 1000 }),
+        name: "sweep_expired_receipts",
+        data: validateBlobGcPayload("sweep_expired_receipts", { batchSize: 1000 }),
       },
     );
   }
 
   createQueueEvents(queueName: QueueName): { events: QueueEvents; close: () => Promise<void> } {
-    const eventsConnection = createRedisClient(this.redisUrl, 'bullmq');
+    const eventsConnection = createRedisClient(this.redisUrl, "bullmq");
     const events = new QueueEvents(queueName, { connection: eventsConnection });
     return {
       events,

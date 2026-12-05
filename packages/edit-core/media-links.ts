@@ -1,11 +1,6 @@
 import { mediaAssetIdentity } from "./media-asset-identity.ts";
 import { HF_AUDIO_AUTOMATION_ATTR } from "@hyperframes/core/audio-automation";
-import {
-  MEDIA_LINK_ATTR,
-  SYNC_ORIGIN_ATTR,
-  mintLinkId,
-} from "@hyperframes/core/media-link";
-
+import { MEDIA_LINK_ATTR, SYNC_ORIGIN_ATTR, mintLinkId } from "@hyperframes/core/media-link";
 
 import {
   applyPatchByTarget,
@@ -14,7 +9,6 @@ import {
   type PatchOperation,
   type PatchTarget,
 } from "./source-patcher.ts";
-
 
 import {
   COPIED_TIMING_ATTRS,
@@ -26,11 +20,11 @@ import {
   splitAutomation,
 } from "./audio-source.ts";
 
-const collectHtmlIds = (source: string) => Array.from(source.matchAll(/\bid=(["'])(.*?)\1/g), m => m[2]!);
+const collectHtmlIds = (source: string) =>
+  Array.from(source.matchAll(/\bid=(["'])(.*?)\1/g), (m) => m[2]!);
 const LINK_PROPERTY = MEDIA_LINK_ATTR.slice("data-".length);
 const HIDDEN_ATTR = "data-hidden";
 const SYNC_ORIGIN_PROPERTY = SYNC_ORIGIN_ATTR.slice("data-".length);
-
 
 const dataOp = (property: string, value: string | null): PatchOperation => ({
   type: "attribute",
@@ -150,7 +144,13 @@ export function detachAudioInSource(
   }
   const attrs: Array<[string, string]> = [
     ["id", audioId],
-    ["data-hf-id", firstFreeName("hf-" + audioId, new Set(Array.from(source.matchAll(/\bdata-hf-id=["']([^"']+)/g), match => match[1]!)))],
+    [
+      "data-hf-id",
+      firstFreeName(
+        "hf-" + audioId,
+        new Set(Array.from(source.matchAll(/\bdata-hf-id=["']([^"']+)/g), (match) => match[1]!)),
+      ),
+    ],
     ["class", "clip"],
     ["src", readAuthoredSrc(source, target)],
     ...timing,
@@ -197,7 +197,11 @@ export function mergeAudioInSource(
   return applyOps(removeElementInSource(source, audioTarget), videoTarget, videoOps);
 }
 
-type TrackedElement = { tag: string; track: number; start: number; duration: number;
+type TrackedElement = {
+  tag: string;
+  track: number;
+  start: number;
+  duration: number;
   authoredTrack?: number;
 };
 
@@ -218,7 +222,9 @@ export function pickDetachedAudioTrack(
   for (let track = lowestAudio; track < bottom; track += 1) {
     const occupants = elements.filter((el) => trackOf(el) === track);
     const free = occupants.every(
-      (el) => el.tag.toLowerCase() === "audio" && (el.start >= end || el.start + el.duration <= window.start),
+      (el) =>
+        el.tag.toLowerCase() === "audio" &&
+        (el.start >= end || el.start + el.duration <= window.start),
     );
     if (free) return track;
   }

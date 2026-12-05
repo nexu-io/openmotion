@@ -16,10 +16,10 @@
  *   secrets are piped strictly via `stdin` through `atom.credential.inject`.
  */
 
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import {
   BUILTIN_PUBLISHERS,
   BUILTIN_TEMPLATE_MAP,
@@ -31,7 +31,7 @@ import {
   validateTypedPlaceholderValue,
   type BuiltinPublisherEntry,
   type TemplatePlaceholderType,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   hostErr,
   hostOk,
@@ -41,19 +41,19 @@ import {
   type HostInvokeResult,
   type HostPlatform,
   type HostReleaseChannel,
-} from '../../shared/desktop-contract.ts';
-import { MURMUR_COMPONENT_ID } from '../../shared/engine-command-contract.ts';
-import type { SignedConfigPayload } from '../../shared/signed-config.ts';
-import { readMcpEntryFromFile, resolveSafeHomePath } from './config.ts';
-import { assertFeatureAllowsResource, type FeatureConfirmationGate } from './confirmation.ts';
+} from "../../shared/desktop-contract.ts";
+import { MURMUR_COMPONENT_ID } from "../../shared/engine-command-contract.ts";
+import type { SignedConfigPayload } from "../../shared/signed-config.ts";
+import { readMcpEntryFromFile, resolveSafeHomePath } from "./config.ts";
+import { assertFeatureAllowsResource, type FeatureConfirmationGate } from "./confirmation.ts";
 import {
   defaultCodeSignatureVerifier,
   getUnifiedMurmurBinaryPath,
   type CodeSignatureVerifier,
   type ComponentInstallRegistry,
-} from './install-component.ts';
-import type { PathResolver } from './path-resolver.ts';
-import type { SerialMutationQueue } from './serial-queue.ts';
+} from "./install-component.ts";
+import type { PathResolver } from "./path-resolver.ts";
+import type { SerialMutationQueue } from "./serial-queue.ts";
 
 const DEFAULT_EXEC_TIMEOUT_MS = 20_000;
 const MAX_CAPTURE_CHARS = 64 * 1024;
@@ -78,7 +78,7 @@ export type CommandRunner = (input: CommandRunnerInput) => Promise<CommandRunner
 
 export type ExecPreviewResult = {
   templateId: string;
-  source: 'builtin-third-party' | 'signed-first-party';
+  source: "builtin-third-party" | "signed-first-party";
   program: string;
   argv: string[];
   mutating: boolean;
@@ -107,7 +107,7 @@ export type ExecAtomDeps = {
 };
 
 type ResolvedTemplate = {
-  source: 'builtin-third-party' | 'signed-first-party';
+  source: "builtin-third-party" | "signed-first-party";
   templateId: string;
   program: string;
   componentId?: string;
@@ -115,7 +115,10 @@ type ResolvedTemplate = {
   mutating: boolean;
   stdinSecret: boolean;
   argvTemplate: readonly string[];
-  paramSchemas: Record<string, { type: TemplatePlaceholderType; required?: boolean; defaultValue?: string }>;
+  paramSchemas: Record<
+    string,
+    { type: TemplatePlaceholderType; required?: boolean; defaultValue?: string }
+  >;
 };
 
 function truncateOutput(text: string): string {
@@ -145,9 +148,11 @@ export async function resolveWindowsCmdShimInvocation(
     return { ok: true, binaryPath: shimPath, argv: [...argv] };
   }
 
-  const read = options?.readFile ?? ((p: string) => readFileSync(p, 'utf8'));
+  const read = options?.readFile ?? ((p: string) => readFileSync(p, "utf8"));
   const exists = options?.exists ?? existsSync;
-  const pathOps = options?.pathOps ?? (shimPath.includes('\\') || /^[a-zA-Z]:/.test(shimPath) ? path.win32 : path.posix);
+  const pathOps =
+    options?.pathOps ??
+    (shimPath.includes("\\") || /^[a-zA-Z]:/.test(shimPath) ? path.win32 : path.posix);
 
   let shimSource: string;
   try {
@@ -163,8 +168,10 @@ export async function resolveWindowsCmdShimInvocation(
   }
 
   const quotedMatch = /"%(?:~)?dp0%[\\/]*([^"\r\n]+?\.(?:c|m)?js)"/i.exec(shimSource);
-  const bareMatch = !quotedMatch ? /%(?:~)?dp0%[\\/]*([^\s"'\r\n]+?\.(?:c|m)?js)/i.exec(shimSource) : null;
-  const rawRelScript = (quotedMatch?.[1] ?? bareMatch?.[1] ?? '').trim();
+  const bareMatch = !quotedMatch
+    ? /%(?:~)?dp0%[\\/]*([^\s"'\r\n]+?\.(?:c|m)?js)/i.exec(shimSource)
+    : null;
+  const rawRelScript = (quotedMatch?.[1] ?? bareMatch?.[1] ?? "").trim();
   if (!rawRelScript || /[\x00-\x1f\x7f%]/.test(rawRelScript)) {
     return {
       ok: false,
@@ -173,7 +180,8 @@ export async function resolveWindowsCmdShimInvocation(
   }
 
   const shimDir = pathOps.dirname(shimPath);
-  const normalizedRelScript = pathOps === path.posix ? rawRelScript.replace(/\\/g, '/') : rawRelScript;
+  const normalizedRelScript =
+    pathOps === path.posix ? rawRelScript.replace(/\\/g, "/") : rawRelScript;
   const scriptPath = pathOps.resolve(shimDir, normalizedRelScript);
   if (!exists(scriptPath)) {
     return {
@@ -182,7 +190,7 @@ export async function resolveWindowsCmdShimInvocation(
     };
   }
 
-  const siblingNode = pathOps.join(shimDir, 'node.exe');
+  const siblingNode = pathOps.join(shimDir, "node.exe");
   let nodeExe: string | null = exists(siblingNode) ? siblingNode : null;
   if (!nodeExe && options?.resolveNode) {
     nodeExe = await options.resolveNode();
@@ -204,8 +212,8 @@ export async function resolveWindowsCmdShimInvocation(
   };
 }
 
-export const defaultCommandRunner: CommandRunner = input => {
-  return new Promise(resolve => {
+export const defaultCommandRunner: CommandRunner = (input) => {
+  return new Promise((resolve) => {
     let settled = false;
     const finish = (output: CommandRunnerOutput) => {
       if (settled) return;
@@ -222,7 +230,7 @@ export const defaultCommandRunner: CommandRunner = input => {
       input.binaryPath,
       [...input.argv],
       {
-        encoding: 'utf8',
+        encoding: "utf8",
         shell: false,
         timeout: input.timeoutMs,
         maxBuffer: 1024 * 1024,
@@ -230,15 +238,21 @@ export const defaultCommandRunner: CommandRunner = input => {
         windowsHide: true,
       },
       (error, stdout, stderr) => {
-        const out = typeof stdout === 'string' ? stdout : '';
-        const err = typeof stderr === 'string' ? stderr : '';
+        const out = typeof stdout === "string" ? stdout : "";
+        const err = typeof stderr === "string" ? stderr : "";
         if (!error) {
           finish({ exitCode: 0, stdout: out, stderr: err, timedOut: false });
           return;
         }
-        const execError = error as NodeJS.ErrnoException & { killed?: boolean; signal?: string | null; code?: unknown };
-        const timedOut = Boolean(execError.killed && (execError.signal === 'SIGTERM' || execError.signal === 'SIGKILL'));
-        const exitCode = typeof execError.code === 'number' ? execError.code : 1;
+        const execError = error as NodeJS.ErrnoException & {
+          killed?: boolean;
+          signal?: string | null;
+          code?: unknown;
+        };
+        const timedOut = Boolean(
+          execError.killed && (execError.signal === "SIGTERM" || execError.signal === "SIGKILL"),
+        );
+        const exitCode = typeof execError.code === "number" ? execError.code : 1;
         finish({
           exitCode,
           stdout: out,
@@ -249,17 +263,17 @@ export const defaultCommandRunner: CommandRunner = input => {
     );
 
     if (input.stdin !== undefined && child.stdin) {
-      child.stdin.on('error', () => {
+      child.stdin.on("error", () => {
         // Ignore EPIPE if process exits early before reading stdin.
       });
-      child.stdin.end(input.stdin, 'utf8');
+      child.stdin.end(input.stdin, "utf8");
     }
   });
 };
 
 type McpConfigTarget = {
   filePath: string;
-  fileFormat: 'json' | 'toml';
+  fileFormat: "json" | "toml";
   sectionPath: string;
 };
 
@@ -268,13 +282,15 @@ function resolveBuiltinMcpConfigTarget(
   signedConfig: SignedConfigPayload,
   homeDir: string,
 ): McpConfigTarget | null {
-  const isCodex = templateId.startsWith('codex.mcp.');
-  const isClaude = templateId.startsWith('claude.mcp.');
+  const isCodex = templateId.startsWith("codex.mcp.");
+  const isClaude = templateId.startsWith("claude.mcp.");
   if (!isCodex && !isClaude) return null;
 
-  const agentId = isCodex ? 'codex' : 'claude';
+  const agentId = isCodex ? "codex" : "claude";
   const agentRule = signedConfig.agents?.[agentId];
-  const configRule = agentRule?.configRuleId ? signedConfig.configRules?.[agentRule.configRuleId] : undefined;
+  const configRule = agentRule?.configRuleId
+    ? signedConfig.configRules?.[agentRule.configRuleId]
+    : undefined;
 
   if (configRule) {
     const safePath = resolveSafeHomePath(homeDir, configRule.homeRelativePath);
@@ -287,19 +303,19 @@ function resolveBuiltinMcpConfigTarget(
     }
   }
 
-  const fallbackRel = isCodex ? '.codex/config.toml' : '.claude.json';
+  const fallbackRel = isCodex ? ".codex/config.toml" : ".claude.json";
   const safeFallback = resolveSafeHomePath(homeDir, fallbackRel);
   if (!safeFallback.ok) return null;
   return {
     filePath: safeFallback.resolvedPath,
-    fileFormat: isCodex ? 'toml' : 'json',
-    sectionPath: isCodex ? 'mcp_servers' : 'mcpServers',
+    fileFormat: isCodex ? "toml" : "json",
+    sectionPath: isCodex ? "mcp_servers" : "mcpServers",
   };
 }
 
 function normalizePlatform(raw: NodeJS.Platform | HostPlatform): HostPlatform {
-  if (raw === 'darwin' || raw === 'win32' || raw === 'linux') return raw;
-  return 'linux';
+  if (raw === "darwin" || raw === "win32" || raw === "linux") return raw;
+  return "linux";
 }
 
 function normalizeUrlForComparison(url: string): string {
@@ -329,7 +345,7 @@ export class ExecAtom {
     this.homeDir = deps.homeDir ?? os.homedir();
     this.platform = normalizePlatform(deps.platform ?? process.platform);
     this.arch = deps.arch ?? process.arch;
-    this.channel = deps.channel ?? 'stable';
+    this.channel = deps.channel ?? "stable";
     this.allowLocalDevLoopback = deps.allowLocalDevLoopback ?? false;
     this.expectedMcpUrl = deps.expectedMcpUrl;
     this.getExpectedMcpUrl = deps.getExpectedMcpUrl;
@@ -349,7 +365,9 @@ export class ExecAtom {
     const candidate =
       this.getExpectedMcpUrl?.()?.trim() ||
       this.expectedMcpUrl?.trim() ||
-      (signedConfig.studioUrl?.trim() ? `${signedConfig.studioUrl.trim().replace(/\/+$/, '')}/mcp` : undefined) ||
+      (signedConfig.studioUrl?.trim()
+        ? `${signedConfig.studioUrl.trim().replace(/\/+$/, "")}/mcp`
+        : undefined) ||
       `${DEFAULT_STUDIO_URLS[this.channel]}/mcp`;
     return normalizeUrlForComparison(candidate);
   }
@@ -387,19 +405,19 @@ export class ExecAtom {
 
     if (template.mutating) {
       const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-        kind: 'commandTemplate',
+        kind: "commandTemplate",
         id: template.templateId,
       });
       if (!authCheck.ok) return authCheck;
 
       if (
-        template.templateId === 'claude.mcp.add_remote' &&
-        conflictPolicy === 'replace' &&
+        template.templateId === "claude.mcp.add_remote" &&
+        conflictPolicy === "replace" &&
         this.hasExistingMcpEntry(template.templateId, validatedArgs, signedConfig)
       ) {
         const removeAuth = assertFeatureAllowsResource(params.featureId, signedConfig, {
-          kind: 'commandTemplate',
-          id: 'claude.mcp.remove',
+          kind: "commandTemplate",
+          id: "claude.mcp.remove",
         });
         if (!removeAuth.ok) return removeAuth;
       }
@@ -407,7 +425,7 @@ export class ExecAtom {
       const feature = params.featureId ? signedConfig.features?.[params.featureId] : undefined;
       if (params.featureId) {
         const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-          kind: 'commandTemplate',
+          kind: "commandTemplate",
           id: template.templateId,
         });
         if (!authCheck.ok) return authCheck;
@@ -417,7 +435,12 @@ export class ExecAtom {
     }
 
     // Pre-check MCP conflicts before prompting the user.
-    const preConflict = this.checkMcpConflict(template.templateId, validatedArgs, conflictPolicy, signedConfig);
+    const preConflict = this.checkMcpConflict(
+      template.templateId,
+      validatedArgs,
+      conflictPolicy,
+      signedConfig,
+    );
     if (!preConflict.ok) return preConflict;
 
     if (template.mutating) {
@@ -431,39 +454,44 @@ export class ExecAtom {
 
     const execute = async (): Promise<HostInvokeResult<AtomExecResult>> => {
       // Re-check inside serial queue to prevent TOCTOU races.
-      const queueConflict = this.checkMcpConflict(template.templateId, validatedArgs, conflictPolicy, signedConfig);
+      const queueConflict = this.checkMcpConflict(
+        template.templateId,
+        validatedArgs,
+        conflictPolicy,
+        signedConfig,
+      );
       if (!queueConflict.ok) return queueConflict;
 
       // Claude Code >= 2.1.330 rejects `claude mcp add` when the server name already exists.
       // When conflictPolicy === 'abort' and the entry already matches the requested URL,
       // treat the reapplication as idempotent success instead of failing on duplicate name.
       if (
-        template.templateId === 'claude.mcp.add_remote' &&
-        conflictPolicy === 'abort' &&
+        template.templateId === "claude.mcp.add_remote" &&
+        conflictPolicy === "abort" &&
         this.hasMatchingMcpEntry(template.templateId, validatedArgs, signedConfig)
       ) {
         return hostOk({
           templateId: template.templateId,
           program: template.program,
           exitCode: 0,
-          stdout: 'MCP server is already configured with the requested URL.',
-          stderr: '',
+          stdout: "MCP server is already configured with the requested URL.",
+          stderr: "",
           durationMs: 0,
         });
       }
 
       // When conflictPolicy === 'replace' and an existing entry is present, remove it first.
       if (
-        template.templateId === 'claude.mcp.add_remote' &&
-        conflictPolicy === 'replace' &&
+        template.templateId === "claude.mcp.add_remote" &&
+        conflictPolicy === "replace" &&
         this.hasExistingMcpEntry(template.templateId, validatedArgs, signedConfig)
       ) {
         const serverName = validatedArgs.serverName ?? DEFAULT_MCP_SERVER_NAME;
-        const removeTemplate = BUILTIN_TEMPLATE_MAP.get('claude.mcp.remove');
+        const removeTemplate = BUILTIN_TEMPLATE_MAP.get("claude.mcp.remove");
         if (removeTemplate) {
           const removeResult = await this.executePrepared(
             {
-              source: 'builtin-third-party',
+              source: "builtin-third-party",
               templateId: removeTemplate.templateId,
               program: removeTemplate.program,
               mutating: true,
@@ -471,7 +499,7 @@ export class ExecAtom {
               argvTemplate: removeTemplate.argv,
               paramSchemas: removeTemplate.params,
             },
-            ['mcp', 'remove', '--scope', 'user', serverName],
+            ["mcp", "remove", "--scope", "user", serverName],
             undefined,
           );
           if (!removeResult.ok) {
@@ -513,14 +541,18 @@ export class ExecAtom {
     if (!prepared.ok) return prepared;
 
     const { signedConfig, template, argv, facts } = prepared.data;
-    if (template.source !== 'signed-first-party' || !template.stdinSecret) {
-      return hostErr('POLICY_DENIED', `Template "${template.templateId}" is not an allowlisted stdin-secret template`, {
-        templateId: template.templateId,
-      });
+    if (template.source !== "signed-first-party" || !template.stdinSecret) {
+      return hostErr(
+        "POLICY_DENIED",
+        `Template "${template.templateId}" is not an allowlisted stdin-secret template`,
+        {
+          templateId: template.templateId,
+        },
+      );
     }
     if (template.componentId !== params.expectedComponentId) {
       return hostErr(
-        'POLICY_DENIED',
+        "POLICY_DENIED",
         `Template "${template.templateId}" targets component "${template.componentId}", expected "${params.expectedComponentId}"`,
         {
           templateId: template.templateId,
@@ -531,7 +563,7 @@ export class ExecAtom {
     }
 
     const authCheck = assertFeatureAllowsResource(params.featureId, signedConfig, {
-      kind: 'commandTemplate',
+      kind: "commandTemplate",
       id: template.templateId,
     });
     if (!authCheck.ok) return authCheck;
@@ -559,18 +591,18 @@ export class ExecAtom {
     argv: string[];
     validatedArgs: Record<string, string>;
     facts: ConfirmationFact[];
-    conflictPolicy: 'abort' | 'replace';
+    conflictPolicy: "abort" | "replace";
   }> {
-    if (!params || typeof params !== 'object') {
-      return hostErr('INVALID_PARAMS', 'exec params are required');
+    if (!params || typeof params !== "object") {
+      return hostErr("INVALID_PARAMS", "exec params are required");
     }
-    if (!params.templateId || typeof params.templateId !== 'string') {
-      return hostErr('INVALID_PARAMS', 'templateId is required');
+    if (!params.templateId || typeof params.templateId !== "string") {
+      return hostErr("INVALID_PARAMS", "templateId is required");
     }
 
-    const conflictPolicy = params.conflictPolicy ?? 'abort';
-    if (conflictPolicy !== 'abort' && conflictPolicy !== 'replace') {
-      return hostErr('INVALID_PARAMS', `Invalid conflictPolicy: "${String(conflictPolicy)}"`);
+    const conflictPolicy = params.conflictPolicy ?? "abort";
+    if (conflictPolicy !== "abort" && conflictPolicy !== "replace") {
+      return hostErr("INVALID_PARAMS", `Invalid conflictPolicy: "${String(conflictPolicy)}"`);
     }
 
     const signedConfig = this.getSignedConfig();
@@ -580,24 +612,28 @@ export class ExecAtom {
 
     if (template.stdinSecret && !options.allowStdinSecret) {
       return hostErr(
-        'POLICY_DENIED',
+        "POLICY_DENIED",
         `Template "${template.templateId}" requires stdin secret delivery via atom.credential`,
         { templateId: template.templateId },
       );
     }
 
     const rawArgs = params.args ?? {};
-    if (typeof rawArgs !== 'object' || Array.isArray(rawArgs)) {
-      return hostErr('INVALID_PARAMS', 'args must be a key-value object');
+    if (typeof rawArgs !== "object" || Array.isArray(rawArgs)) {
+      return hostErr("INVALID_PARAMS", "args must be a key-value object");
     }
 
     // Reject unknown argument keys not declared in template schema.
     for (const key of Object.keys(rawArgs)) {
       if (!(key in template.paramSchemas)) {
-        return hostErr('INVALID_PARAMS', `Unexpected argument "${key}" for template "${template.templateId}"`, {
-          templateId: template.templateId,
-          arg: key,
-        });
+        return hostErr(
+          "INVALID_PARAMS",
+          `Unexpected argument "${key}" for template "${template.templateId}"`,
+          {
+            templateId: template.templateId,
+            arg: key,
+          },
+        );
       }
     }
 
@@ -608,14 +644,19 @@ export class ExecAtom {
     };
 
     const isRemoteMcpAddTemplate =
-      template.templateId === 'codex.mcp.add_remote' || template.templateId === 'claude.mcp.add_remote';
+      template.templateId === "codex.mcp.add_remote" ||
+      template.templateId === "claude.mcp.add_remote";
 
     for (const [paramName, schema] of Object.entries(template.paramSchemas)) {
-      if (isRemoteMcpAddTemplate && paramName === 'mcpUrl') {
+      if (isRemoteMcpAddTemplate && paramName === "mcpUrl") {
         const authoritativeUrl = this.resolveAuthoritativeMcpUrl(signedConfig);
-        const authoritativeCheck = validateTypedPlaceholderValue('url_in_domain_scope', authoritativeUrl, domainOpts);
+        const authoritativeCheck = validateTypedPlaceholderValue(
+          "url_in_domain_scope",
+          authoritativeUrl,
+          domainOpts,
+        );
         if (!authoritativeCheck.ok) {
-          return hostErr('POLICY_DENIED', authoritativeCheck.reason, {
+          return hostErr("POLICY_DENIED", authoritativeCheck.reason, {
             templateId: template.templateId,
             arg: paramName,
             type: schema.type,
@@ -625,15 +666,18 @@ export class ExecAtom {
         if (provided !== undefined) {
           const providedCheck = validateTypedPlaceholderValue(schema.type, provided, domainOpts);
           if (!providedCheck.ok) {
-            return hostErr('POLICY_DENIED', providedCheck.reason, {
+            return hostErr("POLICY_DENIED", providedCheck.reason, {
               templateId: template.templateId,
               arg: paramName,
               type: schema.type,
             });
           }
-          if (normalizeUrlForComparison(providedCheck.value) !== normalizeUrlForComparison(authoritativeCheck.value)) {
+          if (
+            normalizeUrlForComparison(providedCheck.value) !==
+            normalizeUrlForComparison(authoritativeCheck.value)
+          ) {
             return hostErr(
-              'ORIGIN_DENIED',
+              "ORIGIN_DENIED",
               `MCP URL must match the shell-configured endpoint (${authoritativeCheck.value})`,
               {
                 templateId: template.templateId,
@@ -652,17 +696,21 @@ export class ExecAtom {
       const rawValue = provided !== undefined ? provided : schema.defaultValue;
       if (rawValue === undefined) {
         if (schema.required) {
-          return hostErr('INVALID_PARAMS', `Missing required argument "${paramName}" for template "${template.templateId}"`, {
-            templateId: template.templateId,
-            arg: paramName,
-          });
+          return hostErr(
+            "INVALID_PARAMS",
+            `Missing required argument "${paramName}" for template "${template.templateId}"`,
+            {
+              templateId: template.templateId,
+              arg: paramName,
+            },
+          );
         }
         continue;
       }
 
       const check = validateTypedPlaceholderValue(schema.type, rawValue, domainOpts);
       if (!check.ok) {
-        const code = schema.type === 'url_in_domain_scope' ? 'POLICY_DENIED' : 'INVALID_PARAMS';
+        const code = schema.type === "url_in_domain_scope" ? "POLICY_DENIED" : "INVALID_PARAMS";
         return hostErr(code, check.reason, {
           templateId: template.templateId,
           arg: paramName,
@@ -679,32 +727,49 @@ export class ExecAtom {
         const placeholderName = match[1]!;
         if (!(placeholderName in validatedArgs)) {
           return hostErr(
-            'INVALID_PARAMS',
+            "INVALID_PARAMS",
             `Unresolved placeholder "{${placeholderName}}" in template "${template.templateId}"`,
             { templateId: template.templateId, placeholder: placeholderName },
           );
         }
       }
-      const rendered = token.replace(PLACEHOLDER_TOKEN_RE, (_full, name: string) => validatedArgs[name]!);
+      const rendered = token.replace(
+        PLACEHOLDER_TOKEN_RE,
+        (_full, name: string) => validatedArgs[name]!,
+      );
       if (/\{[^}]*\}/.test(rendered)) {
-        return hostErr('POLICY_DENIED', `Malformed placeholder token in template "${template.templateId}"`, {
-          templateId: template.templateId,
-        });
+        return hostErr(
+          "POLICY_DENIED",
+          `Malformed placeholder token in template "${template.templateId}"`,
+          {
+            templateId: template.templateId,
+          },
+        );
       }
       renderedArgv.push(rendered);
     }
 
-    if (template.source === 'signed-first-party' && template.componentId) {
-      const renderedBounds = validateFirstPartyCommandArgvBounds(template.componentId, renderedArgv, domainOpts);
+    if (template.source === "signed-first-party" && template.componentId) {
+      const renderedBounds = validateFirstPartyCommandArgvBounds(
+        template.componentId,
+        renderedArgv,
+        domainOpts,
+      );
       if (!renderedBounds.ok) {
-        return hostErr('POLICY_DENIED', renderedBounds.reason, {
+        return hostErr("POLICY_DENIED", renderedBounds.reason, {
           templateId: template.templateId,
           componentId: template.componentId,
         });
       }
     }
 
-    const facts = this.buildFacts(template, renderedArgv, validatedArgs, signedConfig, conflictPolicy);
+    const facts = this.buildFacts(
+      template,
+      renderedArgv,
+      validatedArgs,
+      signedConfig,
+      conflictPolicy,
+    );
     return hostOk({
       signedConfig,
       template,
@@ -715,11 +780,14 @@ export class ExecAtom {
     });
   }
 
-  private resolveTemplate(templateId: string, signedConfig: SignedConfigPayload): HostInvokeResult<ResolvedTemplate> {
+  private resolveTemplate(
+    templateId: string,
+    signedConfig: SignedConfigPayload,
+  ): HostInvokeResult<ResolvedTemplate> {
     const builtin = BUILTIN_TEMPLATE_MAP.get(templateId);
     if (builtin) {
       return hostOk({
-        source: 'builtin-third-party',
+        source: "builtin-third-party",
         templateId: builtin.templateId,
         program: builtin.program,
         mutating: builtin.mutating,
@@ -731,15 +799,19 @@ export class ExecAtom {
 
     const firstParty = signedConfig.firstPartyCommands?.[templateId];
     if (!firstParty) {
-      return hostErr('POLICY_DENIED', `Template "${templateId}" is not in built-in or signed first-party allowlist`, {
-        templateId,
-      });
+      return hostErr(
+        "POLICY_DENIED",
+        `Template "${templateId}" is not in built-in or signed first-party allowlist`,
+        {
+          templateId,
+        },
+      );
     }
 
     const componentManifest = signedConfig.components?.[firstParty.componentId];
     if (!componentManifest) {
       return hostErr(
-        'POLICY_DENIED',
+        "POLICY_DENIED",
         `First-party template "${templateId}" references unknown component "${firstParty.componentId}"`,
         { templateId, componentId: firstParty.componentId },
       );
@@ -753,13 +825,15 @@ export class ExecAtom {
 
     if (!installed && !standaloneMurmur) {
       return hostErr(
-        'NOT_FOUND',
+        "NOT_FOUND",
         `First-party component "${firstParty.componentId}" must be installed via atom.installComponent before running "${templateId}"`,
         { templateId, componentId: firstParty.componentId },
       );
     }
 
-    const platformKey = `${this.platform}-${this.arch}` as keyof NonNullable<typeof componentManifest.platforms>;
+    const platformKey = `${this.platform}-${this.arch}` as keyof NonNullable<
+      typeof componentManifest.platforms
+    >;
     const manifestPublisherId =
       installed?.publisherId ??
       componentManifest.platforms?.[platformKey]?.publisherId ??
@@ -767,25 +841,29 @@ export class ExecAtom {
 
     if (!manifestPublisherId || !this.isAllowedPublisherId(manifestPublisherId)) {
       return hostErr(
-        'POLICY_DENIED',
+        "POLICY_DENIED",
         `Component "${firstParty.componentId}" publisher "${String(manifestPublisherId)}" is not allowlisted`,
         { templateId, componentId: firstParty.componentId, publisherId: manifestPublisherId },
       );
     }
 
-    const argvBounds = validateFirstPartyCommandArgvBounds(firstParty.componentId, firstParty.argv, {
-      channel: this.channel,
-      allowLocalDevLoopback: this.allowLocalDevLoopback,
-    });
+    const argvBounds = validateFirstPartyCommandArgvBounds(
+      firstParty.componentId,
+      firstParty.argv,
+      {
+        channel: this.channel,
+        allowLocalDevLoopback: this.allowLocalDevLoopback,
+      },
+    );
     if (!argvBounds.ok) {
-      return hostErr('POLICY_DENIED', argvBounds.reason, {
+      return hostErr("POLICY_DENIED", argvBounds.reason, {
         templateId,
         componentId: firstParty.componentId,
       });
     }
 
     return hostOk({
-      source: 'signed-first-party',
+      source: "signed-first-party",
       templateId: firstParty.templateId,
       program: firstParty.componentId,
       componentId: firstParty.componentId,
@@ -840,13 +918,13 @@ export class ExecAtom {
   private checkMcpConflict(
     templateId: string,
     validatedArgs: Record<string, string>,
-    conflictPolicy: 'abort' | 'replace',
+    conflictPolicy: "abort" | "replace",
     signedConfig: SignedConfigPayload,
   ): HostInvokeResult<true> {
-    if (templateId !== 'codex.mcp.add_remote' && templateId !== 'claude.mcp.add_remote') {
+    if (templateId !== "codex.mcp.add_remote" && templateId !== "claude.mcp.add_remote") {
       return hostOk(true);
     }
-    if (conflictPolicy === 'replace') {
+    if (conflictPolicy === "replace") {
       return hostOk(true);
     }
 
@@ -868,9 +946,12 @@ export class ExecAtom {
     }
 
     const existingUrl = readResult.entry.url;
-    if (!existingUrl || normalizeUrlForComparison(existingUrl) !== normalizeUrlForComparison(requestedUrl)) {
+    if (
+      !existingUrl ||
+      normalizeUrlForComparison(existingUrl) !== normalizeUrlForComparison(requestedUrl)
+    ) {
       return hostErr(
-        'CONFLICT',
+        "CONFLICT",
         existingUrl
           ? `MCP server "${serverName}" is already configured with a different URL (${existingUrl})`
           : `MCP server "${serverName}" is already configured as a local stdio entry`,
@@ -892,43 +973,47 @@ export class ExecAtom {
     renderedArgv: readonly string[],
     validatedArgs: Record<string, string>,
     signedConfig: SignedConfigPayload,
-    conflictPolicy: 'abort' | 'replace' = 'abort',
+    conflictPolicy: "abort" | "replace" = "abort",
   ): ConfirmationFact[] {
     const facts: ConfirmationFact[] = [];
 
     if (
-      template.templateId === 'claude.mcp.add_remote' &&
-      conflictPolicy === 'replace' &&
+      template.templateId === "claude.mcp.add_remote" &&
+      conflictPolicy === "replace" &&
       this.hasExistingMcpEntry(template.templateId, validatedArgs, signedConfig)
     ) {
       const serverName = validatedArgs.serverName ?? DEFAULT_MCP_SERVER_NAME;
       facts.push({
-        kind: 'exec_program',
-        label: 'Remove existing claude MCP entry (claude.mcp.remove)',
+        kind: "exec_program",
+        label: "Remove existing claude MCP entry (claude.mcp.remove)",
         value: `claude mcp remove --scope user ${serverName}`,
       });
     }
 
     facts.push({
-      kind: 'exec_program',
+      kind: "exec_program",
       label: `Run ${template.program} (${template.templateId})`,
-      value: `${template.program} ${renderedArgv.join(' ')}`.trim(),
+      value: `${template.program} ${renderedArgv.join(" ")}`.trim(),
     });
 
     for (const [paramName, schema] of Object.entries(template.paramSchemas)) {
-      if (schema.type === 'url_in_domain_scope' && validatedArgs[paramName]) {
+      if (schema.type === "url_in_domain_scope" && validatedArgs[paramName]) {
         facts.push({
-          kind: 'connect_url',
+          kind: "connect_url",
           label: `Connect endpoint (${paramName})`,
           value: validatedArgs[paramName]!,
         });
       }
     }
 
-    const mcpTarget = resolveBuiltinMcpConfigTarget(template.templateId, signedConfig, this.homeDir);
+    const mcpTarget = resolveBuiltinMcpConfigTarget(
+      template.templateId,
+      signedConfig,
+      this.homeDir,
+    );
     if (mcpTarget) {
       facts.push({
-        kind: 'modify_file',
+        kind: "modify_file",
         label: `Modify ${template.program} MCP config`,
         value: mcpTarget.filePath,
       });
@@ -944,7 +1029,7 @@ export class ExecAtom {
   ): Promise<HostInvokeResult<AtomExecResult>> {
     let binaryPath: string | null = null;
 
-    if (template.source === 'signed-first-party' && template.componentId) {
+    if (template.source === "signed-first-party" && template.componentId) {
       const installed = this.componentRegistry.getInstalled(template.componentId);
       const isStandalone = !installed && template.componentId === MURMUR_COMPONENT_ID;
       if (installed) {
@@ -953,28 +1038,41 @@ export class ExecAtom {
         binaryPath = this.resolveStandaloneMurmurBinary();
       }
       if (!binaryPath) {
-        return hostErr('NOT_FOUND', `Installed component "${template.componentId}" is no longer available`, {
-          templateId: template.templateId,
-          componentId: template.componentId,
-        });
+        return hostErr(
+          "NOT_FOUND",
+          `Installed component "${template.componentId}" is no longer available`,
+          {
+            templateId: template.templateId,
+            componentId: template.componentId,
+          },
+        );
       }
 
       // Security invariant: Always verify publisher code signature before executing
       // standalone Murmur or piping runtime secrets via stdin (Murmur may be updated
       // out-of-band in `~/.murmurant/bin/murmur`).
-      if (isStandalone || stdinSecret !== undefined || template.componentId === MURMUR_COMPONENT_ID) {
-        const publisher = this.publishers.find(entry => entry.id === template.publisherId);
+      if (
+        isStandalone ||
+        stdinSecret !== undefined ||
+        template.componentId === MURMUR_COMPONENT_ID
+      ) {
+        const publisher = this.publishers.find((entry) => entry.id === template.publisherId);
         if (!publisher || !this.isAllowedPublisherId(publisher.id)) {
           return hostErr(
-            'POLICY_DENIED',
+            "POLICY_DENIED",
             `Component "${template.componentId}" publisher "${String(template.publisherId)}" is not allowlisted`,
             { templateId: template.templateId, componentId: template.componentId },
           );
         }
-        const sigResult = await this.codeSignatureVerifier(binaryPath, publisher.appleTeamId, this.platform, publisher);
+        const sigResult = await this.codeSignatureVerifier(
+          binaryPath,
+          publisher.appleTeamId,
+          this.platform,
+          publisher,
+        );
         if (!sigResult.ok) {
           return hostErr(
-            'VERIFICATION_FAILED',
+            "VERIFICATION_FAILED",
             `First-party component "${template.componentId}" failed signature verification: ${sigResult.reason}`,
             {
               templateId: template.templateId,
@@ -989,7 +1087,7 @@ export class ExecAtom {
     } else {
       binaryPath = await this.pathResolver.resolveBinary(template.program);
       if (!binaryPath) {
-        return hostErr('NOT_FOUND', `Executable "${template.program}" not found in PATH`, {
+        return hostErr("NOT_FOUND", `Executable "${template.program}" not found in PATH`, {
           templateId: template.templateId,
           program: template.program,
         });
@@ -1001,18 +1099,18 @@ export class ExecAtom {
       ...process.env,
       PATH: mergedPath,
       ...(template.componentId === MURMUR_COMPONENT_ID && !process.env.MURMUR_MENUBAR
-        ? { MURMUR_MENUBAR: 'off' }
+        ? { MURMUR_MENUBAR: "off" }
         : {}),
     };
 
     let execBinaryPath = binaryPath;
     let execArgv: readonly string[] = argv;
-    if (this.platform === 'win32' && /\.(?:cmd|bat)$/i.test(binaryPath)) {
+    if (this.platform === "win32" && /\.(?:cmd|bat)$/i.test(binaryPath)) {
       const resolvedShim = await resolveWindowsCmdShimInvocation(binaryPath, argv, {
-        resolveNode: () => this.pathResolver.resolveBinary('node'),
+        resolveNode: () => this.pathResolver.resolveBinary("node"),
       });
       if (!resolvedShim.ok) {
-        return hostErr('EXEC_FAILED', resolvedShim.reason, {
+        return hostErr("EXEC_FAILED", resolvedShim.reason, {
           templateId: template.templateId,
           program: template.program,
           binaryPath,
@@ -1035,29 +1133,37 @@ export class ExecAtom {
     // Never allow an injected secret to echo back in stdout or stderr.
     const scrub = (text: string): string => {
       if (!stdinSecret || !text) return text;
-      return text.split(stdinSecret).join('[REDACTED]');
+      return text.split(stdinSecret).join("[REDACTED]");
     };
 
     const stdout = scrub(output.stdout);
     const stderr = scrub(output.stderr);
 
     if (output.timedOut) {
-      return hostErr('TIMEOUT', `Command "${template.templateId}" timed out after ${this.timeoutMs}ms`, {
-        templateId: template.templateId,
-        program: template.program,
-        durationMs,
-      });
+      return hostErr(
+        "TIMEOUT",
+        `Command "${template.templateId}" timed out after ${this.timeoutMs}ms`,
+        {
+          templateId: template.templateId,
+          program: template.program,
+          durationMs,
+        },
+      );
     }
 
     if (output.exitCode !== 0) {
-      return hostErr('EXEC_FAILED', `Command "${template.templateId}" exited with code ${output.exitCode}`, {
-        templateId: template.templateId,
-        program: template.program,
-        exitCode: output.exitCode,
-        stdout,
-        stderr,
-        durationMs,
-      });
+      return hostErr(
+        "EXEC_FAILED",
+        `Command "${template.templateId}" exited with code ${output.exitCode}`,
+        {
+          templateId: template.templateId,
+          program: template.program,
+          exitCode: output.exitCode,
+          stdout,
+          stderr,
+          durationMs,
+        },
+      );
     }
 
     return hostOk({

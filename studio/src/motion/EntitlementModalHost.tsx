@@ -1,16 +1,16 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
-import { cancelAuthPendingIntent } from './authRecoveryStore';
+import { Suspense, lazy, useEffect, useState } from "react";
+import { cancelAuthPendingIntent } from "./authRecoveryStore";
 import {
   consumeExternalCheckoutPending,
   entitlementAttributionFields,
   subscribeEntitlementModal,
   type EntitlementModalRequest,
-} from './entitlementModalBus';
-import { refreshAccountSummary } from './AccountSettings';
-import { notifyProvidersChanged } from './useProviderDirectory';
+} from "./entitlementModalBus";
+import { refreshAccountSummary } from "./AccountSettings";
+import { notifyProvidersChanged } from "./useProviderDirectory";
 
 const LazyEntitlementPromoModal = lazy(() =>
-  import('./EntitlementPromoModal').then(mod => ({ default: mod.EntitlementPromoModal })),
+  import("./EntitlementPromoModal").then((mod) => ({ default: mod.EntitlementPromoModal })),
 );
 
 /**
@@ -23,50 +23,53 @@ export function EntitlementModalHost() {
   const [request, setRequest] = useState<EntitlementModalRequest | null>(null);
 
   useEffect(() => {
-    return subscribeEntitlementModal(next => setRequest(next));
+    return subscribeEntitlementModal((next) => setRequest(next));
   }, []);
 
   useEffect(() => {
     const onReturn = () => {
-      if (document.visibilityState !== 'visible') return;
+      if (document.visibilityState !== "visible") return;
       const pending = consumeExternalCheckoutPending();
       if (!pending) return;
       void (async () => {
-        const reportRefresh = (outcome: 'success' | 'failure', planAfter?: string) => {
-          if (typeof window === 'undefined') return;
+        const reportRefresh = (outcome: "success" | "failure", planAfter?: string) => {
+          if (typeof window === "undefined") return;
           const attr = entitlementAttributionFields(pending.attribution);
-          void import('./tracking').then(({ trackMotion }) => trackMotion('entitlement_refresh_result', {
-            outcome,
-            ...(pending.hookId ? { hook_id: pending.hookId } : {}),
-            ...(pending.entryId ? { entry_id: pending.entryId } : {}),
-            ...(attr.user_plan ? { plan_before: attr.user_plan } : {}),
-            ...(planAfter ? { plan_after: planAfter } : {}),
-            ...attr,
-          }));
+          void import("./tracking").then(({ trackMotion }) =>
+            trackMotion("entitlement_refresh_result", {
+              outcome,
+              ...(pending.hookId ? { hook_id: pending.hookId } : {}),
+              ...(pending.entryId ? { entry_id: pending.entryId } : {}),
+              ...(attr.user_plan ? { plan_before: attr.user_plan } : {}),
+              ...(planAfter ? { plan_after: planAfter } : {}),
+              ...attr,
+            }),
+          );
         };
         try {
           const summary = await refreshAccountSummary(true, { notifyAccountChanged: true });
           notifyProvidersChanged();
           const rawPlan = summary?.plan;
-          const normalized = typeof rawPlan === 'string' && rawPlan.trim()
-            ? rawPlan.trim().toLowerCase().replace(/\s+/g, '_')
-            : undefined;
-          const isPlaceholder = !normalized || normalized === 'cloud' || normalized === 'unknown';
+          const normalized =
+            typeof rawPlan === "string" && rawPlan.trim()
+              ? rawPlan.trim().toLowerCase().replace(/\s+/g, "_")
+              : undefined;
+          const isPlaceholder = !normalized || normalized === "cloud" || normalized === "unknown";
           if (summary?.billingUnavailable || isPlaceholder) {
-            reportRefresh('failure');
+            reportRefresh("failure");
           } else {
-            reportRefresh('success', normalized);
+            reportRefresh("success", normalized);
           }
         } catch {
-          reportRefresh('failure');
+          reportRefresh("failure");
         }
       })();
     };
-    window.addEventListener('focus', onReturn);
-    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
     return () => {
-      window.removeEventListener('focus', onReturn);
-      document.removeEventListener('visibilitychange', onReturn);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
     };
   }, []);
 
@@ -83,7 +86,7 @@ export function EntitlementModalHost() {
         returnTo={request.returnTo}
         onClose={() => {
           // Dismissing the guest sign-in prompt cancels the login intent saved by the click.
-          if (request.mode === 'guest') cancelAuthPendingIntent();
+          if (request.mode === "guest") cancelAuthPendingIntent();
           setRequest(null);
         }}
       />

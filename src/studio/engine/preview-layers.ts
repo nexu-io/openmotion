@@ -1,4 +1,4 @@
-import { MAX_LAYER_ROWS } from '../../../shared/preview-layer.ts';
+import { MAX_LAYER_ROWS } from "../../../shared/preview-layer.ts";
 
 /** Document-scoped handles distinguish repeated composition instances and never leave the frame as DOM nodes. */
 export const PREVIEW_LAYERS = `

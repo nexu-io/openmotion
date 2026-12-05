@@ -1,15 +1,15 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { isSha256Hex } from '../../shared/project-validation.ts';
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { isSha256Hex } from "../../shared/project-validation.ts";
 import {
   extractFilmstripMeta,
   MAX_FILMSTRIP_JPEG_BYTES,
   validateFilmstripMeta,
   type CompositionFilmstripMeta,
-} from '../studio/engine/composition-filmstrip-sprite.ts';
+} from "../studio/engine/composition-filmstrip-sprite.ts";
 
-const DEFAULT_REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const DEFAULT_REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SAFE_RELATIVE_JPG_RE = /^[a-z0-9._-]+(?:\/[a-z0-9._-]+)*\.jpg$/i;
 
 export interface BuiltinFilmstripManifestEntry {
@@ -45,21 +45,21 @@ const cacheByRoot = new Map<string, Promise<RootCacheEntry>>();
 
 function isSafeRelativeJpg(relPath: string): boolean {
   if (!relPath || !SAFE_RELATIVE_JPG_RE.test(relPath)) return false;
-  return !relPath.split('/').some((seg) => seg === '.' || seg === '..' || !seg);
+  return !relPath.split("/").some((seg) => seg === "." || seg === ".." || !seg);
 }
 
 async function loadRootIndex(repoRoot: string): Promise<RootCacheEntry> {
-  const filmstripsDir = path.join(repoRoot, 'template-library', 'filmstrips');
-  const manifestPath = path.join(filmstripsDir, 'manifest.json');
+  const filmstripsDir = path.join(repoRoot, "template-library", "filmstrips");
+  const manifestPath = path.join(filmstripsDir, "manifest.json");
   const map = new Map<string, BuiltinFilmstripManifestEntry>();
   try {
-    const raw = await readFile(manifestPath, 'utf8');
+    const raw = await readFile(manifestPath, "utf8");
     const parsed = JSON.parse(raw) as Partial<BuiltinFilmstripManifest>;
-    if (parsed && parsed.version === 1 && parsed.entries && typeof parsed.entries === 'object') {
+    if (parsed && parsed.version === 1 && parsed.entries && typeof parsed.entries === "object") {
       for (const [sha256, entry] of Object.entries(parsed.entries)) {
-        if (!isSha256Hex(sha256) || !entry || typeof entry !== 'object') continue;
-        if (typeof entry.file !== 'string' || !isSafeRelativeJpg(entry.file)) continue;
-        if (typeof entry.depsSha256 !== 'string' || !isSha256Hex(entry.depsSha256)) continue;
+        if (!isSha256Hex(sha256) || !entry || typeof entry !== "object") continue;
+        if (typeof entry.file !== "string" || !isSafeRelativeJpg(entry.file)) continue;
+        if (typeof entry.depsSha256 !== "string" || !isSha256Hex(entry.depsSha256)) continue;
         const validMeta = validateFilmstripMeta({
           frameCount: entry.frameCount,
           frameWidth: entry.frameWidth,
@@ -68,8 +68,8 @@ async function loadRootIndex(repoRoot: string): Promise<RootCacheEntry> {
         });
         if (!validMeta) continue;
         map.set(sha256, {
-          templateId: typeof entry.templateId === 'string' ? entry.templateId : '',
-          path: typeof entry.path === 'string' ? entry.path : '',
+          templateId: typeof entry.templateId === "string" ? entry.templateId : "",
+          path: typeof entry.path === "string" ? entry.path : "",
           file: entry.file,
           depsSha256: entry.depsSha256,
           frameCount: validMeta.frameCount,
@@ -80,7 +80,7 @@ async function loadRootIndex(repoRoot: string): Promise<RootCacheEntry> {
       }
     }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException)?.code !== 'ENOENT') {
+    if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") {
       // Degrade cleanly if manifest is unreadable; callers fall back to S3 / SnapDOM.
     }
   }
@@ -114,7 +114,7 @@ export async function getBuiltinCompositionFilmstrip(
 
   let pending = index.loaded.get(sha256);
   if (!pending) {
-    const filmstripsDir = path.join(resolvedRoot, 'template-library', 'filmstrips');
+    const filmstripsDir = path.join(resolvedRoot, "template-library", "filmstrips");
     const targetPath = path.resolve(filmstripsDir, manifestEntry.file);
     if (!targetPath.startsWith(filmstripsDir + path.sep)) {
       return null;

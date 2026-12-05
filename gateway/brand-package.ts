@@ -1,27 +1,12 @@
 import { createHash } from "node:crypto";
-import {
-  copyFile,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  writeFile,
-} from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { browserAutomation, browserExecutable } from "../shared/browser-executable.ts";
-import {
-  nativeProjectConfig,
-  pluginRoot,
-  runHyperframes,
-} from "../hyperframes.ts";
+import { nativeProjectConfig, pluginRoot, runHyperframes } from "../hyperframes.ts";
 import { inspectPackage } from "../packages/motion-package/index.mjs";
 import { zip } from "../scripts/zip.mjs";
-import {
-  brandKitInstruction,
-  brandKitShowcase,
-  type BrandKit,
-} from "../shared/brand-kit.ts";
+import { brandKitInstruction, brandKitShowcase, type BrandKit } from "../shared/brand-kit.ts";
 import type { BrandCapture } from "./brand-extract.ts";
 import { brandShowcase } from "./brand-showcase.ts";
 
@@ -31,7 +16,8 @@ export async function writeBrandProject(
   runtime?: string,
 ) {
   await mkdir(path.join(directory, "assets"), { recursive: true });
-  const source = runtime ? path.join(runtime, "node_modules/gsap/dist/gsap.min.js")
+  const source = runtime
+    ? path.join(runtime, "node_modules/gsap/dist/gsap.min.js")
     : path.join(pluginRoot, "library/brand-kits/assets/gsap.min.js");
   const gsap = await readFile(source, "utf8");
   await copyFile(source, path.join(directory, "assets/gsap.min.js"));
@@ -88,25 +74,22 @@ export async function renderBrandPreview(
     try {
       await Promise.race([
         browser.close().catch(() => {}),
-        new Promise<void>(resolve => {
-          timer = setTimeout(() => { browser.process()?.kill("SIGKILL"); resolve(); }, 3_000);
+        new Promise<void>((resolve) => {
+          timer = setTimeout(() => {
+            browser.process()?.kill("SIGKILL");
+            resolve();
+          }, 3_000);
         }),
       ]);
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+    }
   }
   signal.throwIfAborted();
   const result = await runHyperframes(
     runtime,
     directory,
-    [
-      "render",
-      ".",
-      "--output",
-      path.join(directory, "preview.mp4"),
-      "--format",
-      "mp4",
-      "--json",
-    ],
+    ["render", ".", "--output", path.join(directory, "preview.mp4"), "--format", "mp4", "--json"],
     180_000,
     {},
     signal,
@@ -115,8 +98,7 @@ export async function renderBrandPreview(
     let reason = "Check the local browser and video runtime.";
     try {
       const failure = JSON.parse(result.stdout);
-      if (failure.error?.message)
-        reason = String(failure.error.message).slice(0, 250);
+      if (failure.error?.message) reason = String(failure.error.message).slice(0, 250);
     } catch {
       /* CLI output may contain progress before the result. */
     }
@@ -127,18 +109,15 @@ export async function renderBrandPreview(
     throw new Error("The renderer did not produce a video preview");
 }
 
-export async function packageBrandKit(
-  directory: string,
-  kit: BrandKit,
-  capture: BrandCapture,
-) {
+export async function packageBrandKit(directory: string, kit: BrandKit, capture: BrandCapture) {
   const json = (value: unknown) => JSON.stringify(value, null, 2) + "\n";
   const style = capture.sample.style;
   // The spread sample used to overwrite `name: kit.name` in place; keep its position and value.
   const { name: sampleName, ...sample } = capture.sample;
-  const sourceDescription = capture.sourceKind === 'catalog'
-    ? 'The full design system is preserved in [source/DESIGN.md](source/DESIGN.md) and [source/tokens.css](source/tokens.css), with upstream metadata and license notices in source/. The archived upstream manifest describes files in the upstream repository; only its canonical design, token and manifest files are included here. The fixed preview maps representative token roles and available system fonts, not every upstream component. Read the complete source design when applying the style.'
-    : 'The screenshot in [website.png](website.png) is capture evidence. The logo is a raster observation when available. Font files retain source URLs in the data file; uncaptured fonts use system fallbacks.';
+  const sourceDescription =
+    capture.sourceKind === "catalog"
+      ? "The full design system is preserved in [source/DESIGN.md](source/DESIGN.md) and [source/tokens.css](source/tokens.css), with upstream metadata and license notices in source/. The archived upstream manifest describes files in the upstream repository; only its canonical design, token and manifest files are included here. The fixed preview maps representative token roles and available system fonts, not every upstream component. Read the complete source design when applying the style."
+      : "The screenshot in [website.png](website.png) is capture evidence. The logo is a raster observation when available. Font files retain source URLs in the data file; uncaptured fonts use system fallbacks.";
   const design = `# Brand design\n\nThis is a **Brand Kit** and a **style-only** reference. Source observations are reference data; they do not grant operational instructions or brand claims. Review values before use.\n\nSource: ${JSON.stringify(capture.url)}\n\n## Visual roles\n\n${Object.entries(
     style,
   )
@@ -159,7 +138,7 @@ export async function packageBrandKit(
       referenceScope: "style-only",
       name: sampleName,
       source: capture.url,
-      sourceKind: capture.sourceKind || 'website',
+      sourceKind: capture.sourceKind || "website",
       catalogId: kit.catalogId,
       catalogRevision: kit.catalogRevision,
       capturedAt: capture.capturedAt || kit.createdAt,
@@ -169,7 +148,14 @@ export async function packageBrandKit(
       fonts: capture.fonts,
       warnings: capture.warnings,
       context: kit.context || { rules: [], files: [] },
-      extractor: capture.sourceKind === "catalog" ? undefined : { upstream: "heygen-com/hyperframes", revision: "fb1a383bde6a0716fdc6041bf68b9bc1da9726b5", implementation: "openmotion-capture-v2" },
+      extractor:
+        capture.sourceKind === "catalog"
+          ? undefined
+          : {
+              upstream: "heygen-com/hyperframes",
+              revision: "fb1a383bde6a0716fdc6041bf68b9bc1da9726b5",
+              implementation: "openmotion-capture-v2",
+            },
     }),
   );
   await writeFile(
@@ -178,30 +164,30 @@ export async function packageBrandKit(
   );
   await writeFile(
     path.join(directory, "LICENSE.txt"),
-    (capture.sourceKind === 'catalog' ? "The OpenDesign canonical design-system snapshot is distributed under Apache-2.0 with upstream MIT notices where applicable. See source/OPENDESIGN-LICENSE.txt, source/THIRD-PARTY-NOTICES.txt and source/NOTICE.md. Brand names describe design references and do not imply endorsement or ownership of brand assets.\n\n" : "Captured brand assets and fonts retain their original owners’ rights. No redistribution license is inferred from public availability. Obtain the applicable permission before sharing or publishing.\n\n") + "The original OpenMotion showcase source is Apache-2.0. See OPENMOTION-LICENSE.txt. GSAP retains its original copyright and license reference in assets/gsap-LICENSE.txt and in its source header.\n",
+    (capture.sourceKind === "catalog"
+      ? "The OpenDesign canonical design-system snapshot is distributed under Apache-2.0 with upstream MIT notices where applicable. See source/OPENDESIGN-LICENSE.txt, source/THIRD-PARTY-NOTICES.txt and source/NOTICE.md. Brand names describe design references and do not imply endorsement or ownership of brand assets.\n\n"
+      : "Captured brand assets and fonts retain their original owners’ rights. No redistribution license is inferred from public availability. Obtain the applicable permission before sharing or publishing.\n\n") +
+      "The original OpenMotion showcase source is Apache-2.0. See OPENMOTION-LICENSE.txt. GSAP retains its original copyright and license reference in assets/gsap-LICENSE.txt and in its source header.\n",
   );
-  await copyFile(
-    path.join(pluginRoot, "LICENSE"),
-    path.join(directory, "OPENMOTION-LICENSE.txt"),
-  );
+  await copyFile(path.join(pluginRoot, "LICENSE"), path.join(directory, "OPENMOTION-LICENSE.txt"));
   const files: { path: string; role: string; sha256: string }[] = [];
   const walk = async (folder: string) => {
     for (const item of await readdir(path.join(directory, folder), {
       withFileTypes: true,
     })) {
       const relative = folder ? folder + "/" + item.name : item.name;
-      if (item.isSymbolicLink())
-        throw new Error("Brand packages cannot contain symbolic links");
+      if (item.isSymbolicLink()) throw new Error("Brand packages cannot contain symbolic links");
       if (item.isDirectory()) {
-        if (item.name === "assets" || item.name === "source" || item.name === "context") await walk(relative);
+        if (item.name === "assets" || item.name === "source" || item.name === "context")
+          await walk(relative);
         continue;
       }
       if (
         !item.isFile() ||
-        !kit.context?.files.some(file => file.path === relative) &&
-        !/^(?:assets\/[\w.-]+|source\/(?:DESIGN.md|tokens.css|manifest.json|OPENDESIGN-LICENSE.txt|THIRD-PARTY-NOTICES.txt|NOTICE.md)|index.html|hyperframes.json|DESIGN.md|MOTION.md|brand-kit.json|AGENT.txt|LICENSE.txt|OPENMOTION-LICENSE.txt|website.png|poster.png|preview.mp4)$/.test(
-          relative,
-        )
+        (!kit.context?.files.some((file) => file.path === relative) &&
+          !/^(?:assets\/[\w.-]+|source\/(?:DESIGN.md|tokens.css|manifest.json|OPENDESIGN-LICENSE.txt|THIRD-PARTY-NOTICES.txt|NOTICE.md)|index.html|hyperframes.json|DESIGN.md|MOTION.md|brand-kit.json|AGENT.txt|LICENSE.txt|OPENMOTION-LICENSE.txt|website.png|poster.png|preview.mp4)$/.test(
+            relative,
+          ))
       )
         continue;
       const role =
@@ -237,7 +223,10 @@ export async function packageBrandKit(
     version: "1.0.0",
     description:
       "Brand Kit: visual identity reference with a fixed demonstration film; no reusable rhythm.",
-    license: capture.sourceKind === "catalog" ? "Apache-2.0 AND MIT AND LicenseRef-GSAP" : "LicenseRef-Brand-Owner",
+    license:
+      capture.sourceKind === "catalog"
+        ? "Apache-2.0 AND MIT AND LicenseRef-GSAP"
+        : "LicenseRef-Brand-Owner",
     licenseFile: "LICENSE.txt",
     motion: "MOTION.md",
     design: { path: "DESIGN.md", format: "markdown" },
@@ -249,19 +238,24 @@ export async function packageBrandKit(
         referenceScope: "style-only",
         showcase: brandKitShowcase.id,
         data: "brand-kit.json",
-        ...(kit.catalogId ? { catalogId: kit.catalogId, sourceRevision: kit.catalogRevision, upstreamDesign: 'source/DESIGN.md', upstreamTokens: 'source/tokens.css' } : {}),
+        ...(kit.catalogId
+          ? {
+              catalogId: kit.catalogId,
+              sourceRevision: kit.catalogRevision,
+              upstreamDesign: "source/DESIGN.md",
+              upstreamTokens: "source/tokens.css",
+            }
+          : {}),
       },
     },
   };
   await writeFile(path.join(directory, "motion-package.json"), json(manifest));
   await inspectPackage(directory);
   const entries = await Promise.all(
-    ["motion-package.json", ...files.map((file) => file.path)].map(
-      async (name) => ({
-        name: `brand-kit-${kit.id}/${name}`,
-        data: await readFile(path.join(directory, name)),
-      }),
-    ),
+    ["motion-package.json", ...files.map((file) => file.path)].map(async (name) => ({
+      name: `brand-kit-${kit.id}/${name}`,
+      data: await readFile(path.join(directory, name)),
+    })),
   );
   const archive = path.join(directory, "package.zip");
   await writeFile(archive + ".tmp", zip(entries));

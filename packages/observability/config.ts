@@ -1,5 +1,5 @@
-export const RUNTIME_CONFIG_GLOBAL_KEY = '__OPENMOTION_OBSERVABILITY__' as const;
-export const RUNTIME_CONFIG_PLACEHOLDER = '<!-- openmotion:observability-config -->' as const;
+export const RUNTIME_CONFIG_GLOBAL_KEY = "__OPENMOTION_OBSERVABILITY__" as const;
+export const RUNTIME_CONFIG_PLACEHOLDER = "<!-- openmotion:observability-config -->" as const;
 export const DEFAULT_TRACES_SAMPLE_RATE = 0.1;
 
 export interface BrowserObservabilityConfig {
@@ -24,11 +24,11 @@ export interface BrowserObservabilityInput {
   readonly deploymentMode?: string | null;
 }
 
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const NUMERIC_PROJECT_ID = /^\d+$/;
 
 function trimOptional(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
+  if (typeof value !== "string") return undefined;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : undefined;
 }
@@ -48,12 +48,13 @@ export function parseSentryDsn(raw: unknown): string | null {
     return null;
   }
 
-  const isHttps = parsed.protocol === 'https:';
-  const isLoopbackHttp = parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+  const isHttps = parsed.protocol === "https:";
+  const isLoopbackHttp =
+    parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
   if (!isHttps && !isLoopbackHttp) return null;
   if (!parsed.username || parsed.search || parsed.hash) return null;
 
-  const segments = parsed.pathname.split('/').filter(Boolean);
+  const segments = parsed.pathname.split("/").filter(Boolean);
   const projectId = segments.at(-1);
   if (!projectId || !NUMERIC_PROJECT_ID.test(projectId)) return null;
 
@@ -61,8 +62,8 @@ export function parseSentryDsn(raw: unknown): string | null {
 }
 
 export function normalizeSampleRate(raw: unknown, fallback = DEFAULT_TRACES_SAMPLE_RATE): number {
-  if (raw === undefined || raw === null || raw === '') return fallback;
-  const numeric = typeof raw === 'number' ? raw : Number(raw);
+  if (raw === undefined || raw === null || raw === "") return fallback;
+  const numeric = typeof raw === "number" ? raw : Number(raw);
   if (!Number.isFinite(numeric)) return fallback;
   if (numeric < 0) return 0;
   if (numeric > 1) return 1;
@@ -74,14 +75,16 @@ function normalizeOrigin(raw: unknown): string | null {
   if (!value) return null;
   try {
     const parsed = new URL(value);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
     return parsed.origin;
   } catch {
     return null;
   }
 }
 
-function normalizePropagationTargets(targets: readonly string[] | undefined): readonly string[] | undefined {
+function normalizePropagationTargets(
+  targets: readonly string[] | undefined,
+): readonly string[] | undefined {
   if (!Array.isArray(targets)) return undefined;
   const cleaned = targets
     .map((entry) => trimOptional(entry))
@@ -99,7 +102,7 @@ export function buildBrowserObservabilityConfig(
   const dsn = parseSentryDsn(input.dsn);
   if (!dsn) return null;
 
-  const environment = trimOptional(input.environment) ?? 'production';
+  const environment = trimOptional(input.environment) ?? "production";
   const release = trimOptional(input.release);
   const tracesSampleRate = normalizeSampleRate(input.tracesSampleRate, DEFAULT_TRACES_SAMPLE_RATE);
   const tracePropagationTargets = normalizePropagationTargets(input.tracePropagationTargets);
@@ -121,15 +124,15 @@ export function buildBrowserObservabilityConfig(
 
 function escapeJsonForInlineScript(value: unknown): string {
   return JSON.stringify(value)
-    .replaceAll('<', '\\u003c')
-    .replaceAll('>', '\\u003e')
-    .replaceAll('&', '\\u0026')
-    .replaceAll('\u2028', '\\u2028')
-    .replaceAll('\u2029', '\\u2029');
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("&", "\\u0026")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
 }
 
 export function serializeRuntimeConfigScript(config: BrowserObservabilityConfig | null): string {
-  if (!config) return '';
+  if (!config) return "";
   const payload = escapeJsonForInlineScript(config);
   return `<script>window.${RUNTIME_CONFIG_GLOBAL_KEY}=Object.freeze(${payload});</script>`;
 }
@@ -149,25 +152,25 @@ export function injectRuntimeConfigIntoHtml(
 }
 
 export function readBrowserObservabilityConfig(
-  win: unknown = typeof window !== 'undefined' ? window : undefined,
+  win: unknown = typeof window !== "undefined" ? window : undefined,
 ): BrowserObservabilityConfig | null {
-  if (!win || typeof win !== 'object') return null;
+  if (!win || typeof win !== "object") return null;
   const raw = (win as Record<string, unknown>)[RUNTIME_CONFIG_GLOBAL_KEY];
-  if (!raw || typeof raw !== 'object') return null;
+  if (!raw || typeof raw !== "object") return null;
   const record = raw as Record<string, unknown>;
   return buildBrowserObservabilityConfig({
-    dsn: typeof record.dsn === 'string' ? record.dsn : null,
-    environment: typeof record.environment === 'string' ? record.environment : null,
-    release: typeof record.release === 'string' ? record.release : null,
+    dsn: typeof record.dsn === "string" ? record.dsn : null,
+    environment: typeof record.environment === "string" ? record.environment : null,
+    release: typeof record.release === "string" ? record.release : null,
     tracesSampleRate:
-      typeof record.tracesSampleRate === 'number' || typeof record.tracesSampleRate === 'string'
+      typeof record.tracesSampleRate === "number" || typeof record.tracesSampleRate === "string"
         ? record.tracesSampleRate
         : null,
     tracePropagationTargets: Array.isArray(record.tracePropagationTargets)
-      ? record.tracePropagationTargets.filter((item): item is string => typeof item === 'string')
+      ? record.tracePropagationTargets.filter((item): item is string => typeof item === "string")
       : undefined,
-    previewOrigin: typeof record.previewOrigin === 'string' ? record.previewOrigin : null,
-    appVersion: typeof record.appVersion === 'string' ? record.appVersion : null,
-    deploymentMode: typeof record.deploymentMode === 'string' ? record.deploymentMode : null,
+    previewOrigin: typeof record.previewOrigin === "string" ? record.previewOrigin : null,
+    appVersion: typeof record.appVersion === "string" ? record.appVersion : null,
+    deploymentMode: typeof record.deploymentMode === "string" ? record.deploymentMode : null,
   });
 }

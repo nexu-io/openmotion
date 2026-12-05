@@ -1,17 +1,20 @@
-import { Button } from 'open-design-ui/button';
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import { useI18n } from '../i18n/I18n';
-import { motionStudio, type StudioDestination } from './creativeStudios';
-import { gemini4Spotlight as geminiHub } from './gemini4Spotlight';
-import { motionStudioCover } from './skillCatalog';
-import { destinationTarget, reportCreativeClick } from './exploreTracking';
-import seedanceHeroPoster from './model-hubs/seedance-2-5/hero.webp?no-inline';
-import gptImageHeroPoster from './model-hubs/gpt-image-2-6/hero.webp?no-inline';
-import blackFridayHeroPoster from './scene-art/black-friday-spotlight.webp?no-inline';
+import { Button } from "open-design-ui/button";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useI18n } from "../i18n/I18n";
+import { motionStudio, type StudioDestination } from "./creativeStudios";
+import { gemini4Spotlight as geminiHub } from "./gemini4Spotlight";
+import { motionStudioCover } from "./skillCatalog";
+import { destinationTarget, reportCreativeClick } from "./exploreTracking";
+import seedanceHeroPoster from "./model-hubs/seedance-2-5/hero.webp?no-inline";
+import gptImageHeroPoster from "./model-hubs/gpt-image-2-6/hero.webp?no-inline";
+import blackFridayHeroPoster from "./scene-art/black-friday-spotlight.webp?no-inline";
 
-const track = (element: Parameters<typeof reportCreativeClick>[2], target: Parameters<typeof reportCreativeClick>[3]) => reportCreativeClick('explore', 'explore_spotlight', element, target);
+const track = (
+  element: Parameters<typeof reportCreativeClick>[2],
+  target: Parameters<typeof reportCreativeClick>[3],
+) => reportCreativeClick("explore", "explore_spotlight", element, target);
 
-const motionPoster = motionStudioCover?.poster ?? '';
+const motionPoster = motionStudioCover?.poster ?? "";
 const motionClip = motionStudioCover?.video;
 
 interface FeaturedSlide {
@@ -20,7 +23,7 @@ interface FeaturedSlide {
 
   badge?: string;
 
-  badgeTone?: 'top' | 'promo' | 'neutral';
+  badgeTone?: "top" | "promo" | "neutral";
   tagline: string;
 
   icon: string;
@@ -32,55 +35,61 @@ interface FeaturedSlide {
   hub?: string;
 }
 
-const SEEDANCE_HUB_ID = 'seedance-2-5';
-const GPT_IMAGE_HUB_ID = 'gpt-image-2-6';
+const SEEDANCE_HUB_ID = "seedance-2-5";
+const GPT_IMAGE_HUB_ID = "gpt-image-2-6";
 
-const slides: FeaturedSlide[] = [{
-  id: GPT_IMAGE_HUB_ID,
-  title: 'GPT Image 2.0',
-  badge: '7 Days Unlimited',
+const slides: FeaturedSlide[] = [
+  {
+    id: GPT_IMAGE_HUB_ID,
+    title: "GPT Image 2.0",
+    badge: "7 Days Unlimited",
 
-  badgeTone: 'promo',
-  tagline: 'Annual Pro & Max · Includes Seedream 5.5 / 5.0 & Nano Banana 2',
+    badgeTone: "promo",
+    tagline: "Annual Pro & Max · Includes Seedream 5.5 / 5.0 & Nano Banana 2",
 
-  icon: 'image-line',
-  poster: gptImageHeroPoster,
-  hub: GPT_IMAGE_HUB_ID,
-}, {
-  id: SEEDANCE_HUB_ID,
-  title: 'Seedance 2.5',
-  badge: '50% Off Annual',
+    icon: "image-line",
+    poster: gptImageHeroPoster,
+    hub: GPT_IMAGE_HUB_ID,
+  },
+  {
+    id: SEEDANCE_HUB_ID,
+    title: "Seedance 2.5",
+    badge: "50% Off Annual",
 
-  badgeTone: 'top',
-  tagline: 'Cinema multi-shot video with Plus+ · 70 1-click templates',
+    badgeTone: "top",
+    tagline: "Cinema multi-shot video with Plus+ · 70 1-click templates",
 
-  icon: 'film-line',
-  poster: seedanceHeroPoster,
-  hub: SEEDANCE_HUB_ID,
-}, {
-  id: 'black-friday',
-  title: 'Black Friday collection',
-  tagline: 'Black Friday promo templates · Ready to use',
+    icon: "film-line",
+    poster: seedanceHeroPoster,
+    hub: SEEDANCE_HUB_ID,
+  },
+  {
+    id: "black-friday",
+    title: "Black Friday collection",
+    tagline: "Black Friday promo templates · Ready to use",
 
-  icon: 'sparkling-line',
-  poster: blackFridayHeroPoster,
-}, {
-  id: 'hub-' + geminiHub.id,
-  title: geminiHub.latestModel,
-  tagline: 'Generate code animations from one prompt',
+    icon: "sparkling-line",
+    poster: blackFridayHeroPoster,
+  },
+  {
+    id: "hub-" + geminiHub.id,
+    title: geminiHub.latestModel,
+    tagline: "Generate code animations from one prompt",
 
-  icon: 'sparkling-line',
-  poster: geminiHub.poster,
-  hub: geminiHub.id,
-}, {
-  id: motionStudio.id,
-  title: motionStudio.title,
-  tagline: 'Animate type & graphics on a timeline',
+    icon: "sparkling-line",
+    poster: geminiHub.poster,
+    hub: geminiHub.id,
+  },
+  {
+    id: motionStudio.id,
+    title: motionStudio.title,
+    tagline: "Animate type & graphics on a timeline",
 
-  icon: motionStudio.icon,
-  poster: motionPoster,
-  clip: motionClip,
-}];
+    icon: motionStudio.icon,
+    poster: motionPoster,
+    clip: motionClip,
+  },
+];
 
 function FeaturedClip({ src, poster, playing }: { src: string; poster: string; playing: boolean }) {
   const player = useRef<HTMLVideoElement>(null);
@@ -89,9 +98,9 @@ function FeaturedClip({ src, poster, playing }: { src: string; poster: string; p
   useEffect(() => {
     const video = player.current;
     return () => {
-      if (video?.hasAttribute('src')) {
+      if (video?.hasAttribute("src")) {
         video.pause();
-        video.removeAttribute('src');
+        video.removeAttribute("src");
         video.load();
       }
     };
@@ -100,8 +109,10 @@ function FeaturedClip({ src, poster, playing }: { src: string; poster: string; p
     const video = player.current;
     if (!video || failed) return;
     if (playing) {
-      if (!video.hasAttribute('src') || video.error) video.src = src;
-      void video.play().catch(() => { /* The poster remains available if autoplay is blocked. */ });
+      if (!video.hasAttribute("src") || video.error) video.src = src;
+      void video.play().catch(() => {
+        /* The poster remains available if autoplay is blocked. */
+      });
     } else {
       video.pause();
     }
@@ -117,7 +128,10 @@ function FeaturedClip({ src, poster, playing }: { src: string; poster: string; p
       aria-hidden="true"
       style={{ opacity: ready ? 1 : 0 }}
       onPlaying={() => setReady(true)}
-      onError={() => { setReady(false); setFailed(true); }}
+      onError={() => {
+        setReady(false);
+        setFailed(true);
+      }}
     />
   ) : null;
 }
@@ -127,7 +141,14 @@ const smoothstep = (e0: number, e1: number, x: number) => {
   return u * u * (3 - 2 * u);
 };
 
-export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEditor, motionEditorDisabled, onOpenBlackFriday, onModelHub }: {
+export function ExploreBlackFridaySpotlight({
+  active,
+  onNavigate,
+  onOpenMotionEditor,
+  motionEditorDisabled,
+  onOpenBlackFriday,
+  onModelHub,
+}: {
   active: boolean;
   onNavigate: (target: StudioDestination, prompt: string) => void;
   onOpenMotionEditor: () => void;
@@ -140,11 +161,21 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
   const viewportRef = useRef<HTMLDivElement>(null);
   const viewportRectRef = useRef<{ left: number; width: number } | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [paused, setPaused] = useState(
+    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
   const [visible, setVisible] = useState(false);
   const [hoveredSlide, setHoveredSlide] = useState<string | null>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
-  const dragState = useRef({ active: false, moved: false, startX: 0, startOffset: 0, lastX: 0, lastTime: 0, releaseVel: 0 });
+  const dragState = useRef({
+    active: false,
+    moved: false,
+    startX: 0,
+    startOffset: 0,
+    lastX: 0,
+    lastTime: 0,
+    releaseVel: 0,
+  });
   const panRef = useRef({
     offset: 0,
     maxOffset: 0,
@@ -158,10 +189,10 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
   animEnabledRef.current = active && visible && !paused;
 
   useEffect(() => {
-    const preference = matchMedia('(prefers-reduced-motion: reduce)');
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
     const change = () => setPaused(preference.matches);
-    preference.addEventListener('change', change);
-    return () => preference.removeEventListener('change', change);
+    preference.addEventListener("change", change);
+    return () => preference.removeEventListener("change", change);
   }, []);
 
   useEffect(() => {
@@ -169,19 +200,22 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
     if (!element) return;
     let inView = false;
     const update = () => setVisible(inView && !document.hidden);
-    const observer = new IntersectionObserver(entries => {
+    const observer = new IntersectionObserver((entries) => {
       inView = entries[entries.length - 1].isIntersecting;
       update();
     });
     observer.observe(element);
-    document.addEventListener('visibilitychange', update);
-    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', update); };
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", update);
+    };
   }, []);
 
   const syncEdges = useCallback((offset: number, maxOffset: number) => {
     const left = offset > 2;
     const right = maxOffset - offset > 2;
-    setEdges(old => (old.left === left && old.right === right ? old : { left, right }));
+    setEdges((old) => (old.left === left && old.right === right ? old : { left, right }));
   }, []);
 
   const stopAnimation = useCallback(() => {
@@ -249,9 +283,7 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
       }
 
       const needsMoreFrames =
-        Math.abs(desiredVel) >= 0.4 ||
-        state.currentVel !== 0 ||
-        state.wheelVel !== 0;
+        Math.abs(desiredVel) >= 0.4 || state.currentVel !== 0 || state.wheelVel !== 0;
       if (needsMoreFrames) {
         rafIdRef.current = window.requestAnimationFrame(tick);
       }
@@ -278,13 +310,17 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
       if (rect.width > 0) {
         viewportRectRef.current = { left: rect.left, width: rect.width };
       }
-      const maxOffset = Math.max(0, viewport.scrollWidth - viewport.clientWidth, trackEl.scrollWidth - viewport.clientWidth);
+      const maxOffset = Math.max(
+        0,
+        viewport.scrollWidth - viewport.clientWidth,
+        trackEl.scrollWidth - viewport.clientWidth,
+      );
       panRef.current.maxOffset = maxOffset;
       panRef.current.offset = Math.max(0, Math.min(maxOffset, panRef.current.offset));
       trackEl.style.transform = `translate3d(${-panRef.current.offset.toFixed(2)}px, 0, 0)`;
       syncEdges(panRef.current.offset, maxOffset);
     };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     ro?.observe(viewport);
     ro?.observe(trackEl);
     measure();
@@ -298,11 +334,14 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
     const onWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || Math.abs(event.deltaX) < 1) return;
       event.preventDefault();
-      panRef.current.wheelVel = Math.max(-1400, Math.min(1400, panRef.current.wheelVel + event.deltaX * 9));
+      panRef.current.wheelVel = Math.max(
+        -1400,
+        Math.min(1400, panRef.current.wheelVel + event.deltaX * 9),
+      );
       startAnimation();
     };
-    viewport.addEventListener('wheel', onWheel, { passive: false });
-    return () => viewport.removeEventListener('wheel', onWheel);
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", onWheel);
   }, [paused, startAnimation]);
 
   const updateEdgePan = (clientX: number) => {
@@ -361,7 +400,7 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
   };
 
   const onTrackPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.pointerType !== 'touch') {
+    if (event.pointerType !== "touch") {
       updateEdgePan(event.clientX);
     }
     if (!dragState.current.active || !trackRef.current) return;
@@ -375,7 +414,10 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
     dragState.current.lastX = event.clientX;
     dragState.current.lastTime = now;
 
-    const next = Math.max(0, Math.min(panRef.current.maxOffset, dragState.current.startOffset - dx));
+    const next = Math.max(
+      0,
+      Math.min(panRef.current.maxOffset, dragState.current.startOffset - dx),
+    );
     panRef.current.offset = next;
     trackRef.current.style.transform = `translate3d(${-next.toFixed(2)}px, 0, 0)`;
     syncEdges(next, panRef.current.maxOffset);
@@ -390,7 +432,9 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
     if (hadDrag || panRef.current.targetVel !== 0 || panRef.current.currentVel !== 0) {
       startAnimation();
     }
-    window.setTimeout(() => { dragState.current.moved = false; }, 40);
+    window.setTimeout(() => {
+      dragState.current.moved = false;
+    }, 40);
   };
 
   const handleTrackLeave = () => {
@@ -403,7 +447,7 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
     const trackEl = trackRef.current;
     if (!viewport || !trackEl || panRef.current.maxOffset <= 0) return;
     if (paused) {
-      card.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+      card.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       return;
     }
     const bounds = viewport.getBoundingClientRect();
@@ -420,87 +464,107 @@ export function ExploreBlackFridaySpotlight({ active, onNavigate, onOpenMotionEd
     }
   };
 
-  return <section
-    ref={root}
-    className="om-feature-carousel om-spotlight-carousel"
-    data-bf-spotlight="true"
-    aria-label={t('Featured')}
-    onPointerLeave={handleTrackLeave}
-  >
-    <div
-      ref={viewportRef}
-      className="om-rail-viewport om-overflow-fade om-spotlight-edge-viewport"
-      data-fade-start={edges.left || undefined}
-      data-fade-end={edges.right || undefined}
-      onPointerEnter={onTrackPointerEnter}
-      onPointerDown={onTrackPointerDown}
-      onPointerMove={onTrackPointerMove}
-      onPointerUp={endTrackDrag}
-      onPointerCancel={endTrackDrag}
-      role="group"
-      aria-label={t('Featured')}
+  return (
+    <section
+      ref={root}
+      className="om-feature-carousel om-spotlight-carousel"
+      data-bf-spotlight="true"
+      aria-label={t("Featured")}
+      onPointerLeave={handleTrackLeave}
     >
-      <div ref={trackRef} className="om-spotlight-edge-track">
-        {slides.map((slide, i) => {
-          const scene = slide.scene;
-          const blackFriday = slide.id === 'black-friday';
-          const clipPlaying = active && visible && hoveredSlide === slide.id && !paused;
-          const title = t(slide.title);
-          const badge = slide.badge ? t(slide.badge) : null;
-          const tagline = t(slide.tagline);
+      <div
+        ref={viewportRef}
+        className="om-rail-viewport om-overflow-fade om-spotlight-edge-viewport"
+        data-fade-start={edges.left || undefined}
+        data-fade-end={edges.right || undefined}
+        onPointerEnter={onTrackPointerEnter}
+        onPointerDown={onTrackPointerDown}
+        onPointerMove={onTrackPointerMove}
+        onPointerUp={endTrackDrag}
+        onPointerCancel={endTrackDrag}
+        role="group"
+        aria-label={t("Featured")}
+      >
+        <div ref={trackRef} className="om-spotlight-edge-track">
+          {slides.map((slide, i) => {
+            const scene = slide.scene;
+            const blackFriday = slide.id === "black-friday";
+            const clipPlaying = active && visible && hoveredSlide === slide.id && !paused;
+            const title = t(slide.title);
+            const badge = slide.badge ? t(slide.badge) : null;
+            const tagline = t(slide.tagline);
 
-          const openSlide = (trigger: HTMLButtonElement) => {
-            if (dragState.current.moved) return;
-            if (slide.hub) {
-              track('slide_action', { slide: slide.id, position: i });
-              onModelHub(slide.hub);
-              return;
-            }
-            if (blackFriday) {
-              track('slide_action', { slide: slide.id, position: i });
-              onOpenBlackFriday(trigger);
-              return;
-            }
-            track('slide_action', { slide: slide.id, position: i, ...(scene ? destinationTarget(scene.target) : { studio: motionStudio.id }) });
-            if (scene) onNavigate(scene.target, t(scene.prompt));
-            else onOpenMotionEditor();
-          };
+            const openSlide = (trigger: HTMLButtonElement) => {
+              if (dragState.current.moved) return;
+              if (slide.hub) {
+                track("slide_action", { slide: slide.id, position: i });
+                onModelHub(slide.hub);
+                return;
+              }
+              if (blackFriday) {
+                track("slide_action", { slide: slide.id, position: i });
+                onOpenBlackFriday(trigger);
+                return;
+              }
+              track("slide_action", {
+                slide: slide.id,
+                position: i,
+                ...(scene ? destinationTarget(scene.target) : { studio: motionStudio.id }),
+              });
+              if (scene) onNavigate(scene.target, t(scene.prompt));
+              else onOpenMotionEditor();
+            };
 
-          return (
-            <Button
-              key={slide.id}
-              type="button"
-              variant="plain"
-              className="om-discovery-hero om-feature-slide om-spotlight-card"
-              disabled={Boolean(motionEditorDisabled && !slide.hub && !scene && !blackFriday)}
-              data-scene={slide.id}
-              data-clickable="true"
-              onMouseEnter={() => setHoveredSlide(slide.id)}
-              onMouseLeave={() => setHoveredSlide(prev => (prev === slide.id ? null : prev))}
-              onFocus={event => revealCardInView(event.currentTarget)}
-              onClick={event => openSlide(event.currentTarget)}
-            >
-              <div className="om-feature-art" aria-hidden="true"><div className="om-feature-camera">
-                <img src={slide.poster} alt="" draggable={false} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" />
-                {active && visible && slide.clip && hoveredSlide === slide.id && <FeaturedClip src={slide.clip} poster={slide.poster} playing={clipPlaying} />}
-              </div></div>
-              <div className="om-spotlight-overlay">
-                {badge && (
-                  <span className="om-spotlight-badge" data-tone={slide.badgeTone ?? 'neutral'} title={badge}>
-                    {badge}
-                  </span>
-                )}
-                <div className="om-spotlight-footer">
-                  <div className="om-spotlight-copy">
-                    <h2 title={title}>{title}</h2>
-                    <p title={tagline}>{tagline}</p>
+            return (
+              <Button
+                key={slide.id}
+                type="button"
+                variant="plain"
+                className="om-discovery-hero om-feature-slide om-spotlight-card"
+                disabled={Boolean(motionEditorDisabled && !slide.hub && !scene && !blackFriday)}
+                data-scene={slide.id}
+                data-clickable="true"
+                onMouseEnter={() => setHoveredSlide(slide.id)}
+                onMouseLeave={() => setHoveredSlide((prev) => (prev === slide.id ? null : prev))}
+                onFocus={(event) => revealCardInView(event.currentTarget)}
+                onClick={(event) => openSlide(event.currentTarget)}
+              >
+                <div className="om-feature-art" aria-hidden="true">
+                  <div className="om-feature-camera">
+                    <img
+                      src={slide.poster}
+                      alt=""
+                      draggable={false}
+                      loading={i < 3 ? "eager" : "lazy"}
+                      decoding="async"
+                    />
+                    {active && visible && slide.clip && hoveredSlide === slide.id && (
+                      <FeaturedClip src={slide.clip} poster={slide.poster} playing={clipPlaying} />
+                    )}
                   </div>
                 </div>
-              </div>
-            </Button>
-          );
-        })}
+                <div className="om-spotlight-overlay">
+                  {badge && (
+                    <span
+                      className="om-spotlight-badge"
+                      data-tone={slide.badgeTone ?? "neutral"}
+                      title={badge}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                  <div className="om-spotlight-footer">
+                    <div className="om-spotlight-copy">
+                      <h2 title={title}>{title}</h2>
+                      <p title={tagline}>{tagline}</p>
+                    </div>
+                  </div>
+                </div>
+              </Button>
+            );
+          })}
+        </div>
       </div>
-    </div>
-  </section>;
+    </section>
+  );
 }

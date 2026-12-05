@@ -9,16 +9,16 @@
  * `shell: false`; this module never invokes a shell to execute user commands.
  */
 
-import { execFile } from 'node:child_process';
-import { accessSync, constants as fsConstants, existsSync, readdirSync, statSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import type { HostPlatform } from '../../shared/desktop-contract.ts';
+import { execFile } from "node:child_process";
+import { accessSync, constants as fsConstants, existsSync, readdirSync, statSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type { HostPlatform } from "../../shared/desktop-contract.ts";
 
 export const DEFAULT_LOGIN_SHELL_TIMEOUT_MS = 2_500;
 
-const PATH_START_MARKER = '__OPENMOTION_PATH_START__';
-const PATH_END_MARKER = '__OPENMOTION_PATH_END__';
+const PATH_START_MARKER = "__OPENMOTION_PATH_START__";
+const PATH_END_MARKER = "__OPENMOTION_PATH_END__";
 const SAFE_BINARY_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
 
 export type LoginShellRunner = (
@@ -50,17 +50,17 @@ export type ResolveBinaryOptions = {
 };
 
 function normalizePlatform(raw: NodeJS.Platform | HostPlatform): HostPlatform {
-  if (raw === 'darwin' || raw === 'win32' || raw === 'linux') {
+  if (raw === "darwin" || raw === "win32" || raw === "linux") {
     return raw;
   }
-  return 'linux';
+  return "linux";
 }
 
 function defaultIsExecutableFile(filePath: string, platform: HostPlatform): boolean {
   try {
     const stats = statSync(filePath);
     if (!stats.isFile()) return false;
-    if (platform === 'win32') {
+    if (platform === "win32") {
       return /\.(?:exe|cmd|bat|com)$/i.test(filePath);
     }
     accessSync(filePath, fsConstants.X_OK);
@@ -79,12 +79,12 @@ function createDefaultFs(overrides?: Partial<PathResolverFs>): PathResolverFs {
 }
 
 export const defaultLoginShellRunner: LoginShellRunner = (shell, args, options) => {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     execFile(
       shell,
       [...args],
       {
-        encoding: 'utf8',
+        encoding: "utf8",
         timeout: options.timeoutMs,
         env: options.env,
         maxBuffer: 256 * 1024,
@@ -93,13 +93,14 @@ export const defaultLoginShellRunner: LoginShellRunner = (shell, args, options) 
       },
       (error, stdout) => {
         if (error) {
-          const code = typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === 'number'
-            ? Number((error as unknown as { code: number }).code)
-            : 1;
-          resolve({ stdout: typeof stdout === 'string' ? stdout : '', exitCode: code });
+          const code =
+            typeof (error as NodeJS.ErrnoException & { code?: unknown }).code === "number"
+              ? Number((error as unknown as { code: number }).code)
+              : 1;
+          resolve({ stdout: typeof stdout === "string" ? stdout : "", exitCode: code });
           return;
         }
-        resolve({ stdout: typeof stdout === 'string' ? stdout : '', exitCode: 0 });
+        resolve({ stdout: typeof stdout === "string" ? stdout : "", exitCode: 0 });
       },
     );
   });
@@ -108,9 +109,9 @@ export const defaultLoginShellRunner: LoginShellRunner = (shell, args, options) 
 function compareVersionDesc(a: string, b: string): number {
   const parse = (value: string): number[] =>
     value
-      .replace(/^v/i, '')
-      .split('.')
-      .map(part => {
+      .replace(/^v/i, "")
+      .split(".")
+      .map((part) => {
         const match = /^(\d+)/.exec(part);
         return match ? Number(match[1]) : 0;
       });
@@ -144,17 +145,17 @@ function extractMarkedPath(rawStdout: string): string {
   }
   const lines = rawStdout
     .split(/\r?\n/)
-    .map(line => line.trim())
+    .map((line) => line.trim())
     .filter(Boolean);
-  return lines.length > 0 ? lines[lines.length - 1]! : '';
+  return lines.length > 0 ? lines[lines.length - 1]! : "";
 }
 
 function getPathOps(platform: HostPlatform) {
-  return platform === 'win32' ? path.win32 : path.posix;
+  return platform === "win32" ? path.win32 : path.posix;
 }
 
 function getDelimiter(platform: HostPlatform): string {
-  return platform === 'win32' ? ';' : ':';
+  return platform === "win32" ? ";" : ":";
 }
 
 function collectStandardDirs(
@@ -166,71 +167,77 @@ function collectStandardDirs(
   const pathOps = getPathOps(platform);
   const dirs: string[] = [];
 
-  if (platform === 'win32') {
-    const appData = env.APPDATA || pathOps.join(homeDir, 'AppData', 'Roaming');
-    const localAppData = env.LOCALAPPDATA || pathOps.join(homeDir, 'AppData', 'Local');
+  if (platform === "win32") {
+    const appData = env.APPDATA || pathOps.join(homeDir, "AppData", "Roaming");
+    const localAppData = env.LOCALAPPDATA || pathOps.join(homeDir, "AppData", "Local");
     const userProfile = env.USERPROFILE || homeDir;
-    const programFiles = env.ProgramFiles || 'C:\\Program Files';
+    const programFiles = env.ProgramFiles || "C:\\Program Files";
 
     dirs.push(
-      pathOps.join(appData, 'npm'),
-      pathOps.join(localAppData, 'pnpm'),
-      pathOps.join(localAppData, 'Volta', 'bin'),
-      pathOps.join(localAppData, 'Microsoft', 'WinGet', 'Links'),
-      pathOps.join(localAppData, 'Programs'),
-      pathOps.join(userProfile, '.local', 'bin'),
-      pathOps.join(userProfile, '.volta', 'bin'),
-      pathOps.join(userProfile, '.bun', 'bin'),
-      pathOps.join(userProfile, '.cargo', 'bin'),
-      pathOps.join(programFiles, 'nodejs'),
+      pathOps.join(appData, "npm"),
+      pathOps.join(localAppData, "pnpm"),
+      pathOps.join(localAppData, "Volta", "bin"),
+      pathOps.join(localAppData, "Microsoft", "WinGet", "Links"),
+      pathOps.join(localAppData, "Programs"),
+      pathOps.join(userProfile, ".local", "bin"),
+      pathOps.join(userProfile, ".volta", "bin"),
+      pathOps.join(userProfile, ".bun", "bin"),
+      pathOps.join(userProfile, ".cargo", "bin"),
+      pathOps.join(programFiles, "nodejs"),
     );
 
-    const fnmVersionsDir = pathOps.join(localAppData, 'fnm', 'node-versions');
+    const fnmVersionsDir = pathOps.join(localAppData, "fnm", "node-versions");
     for (const version of listSubdirsDesc(fnmVersionsDir, fsImpl).slice(0, 3)) {
-      dirs.push(pathOps.join(fnmVersionsDir, version, 'installation'));
+      dirs.push(pathOps.join(fnmVersionsDir, version, "installation"));
     }
     return dirs;
   }
 
   // POSIX (macOS & Linux)
-  if (platform === 'darwin') {
-    dirs.push('/opt/homebrew/bin', '/opt/homebrew/sbin');
+  if (platform === "darwin") {
+    dirs.push("/opt/homebrew/bin", "/opt/homebrew/sbin");
   }
   dirs.push(
-    '/usr/local/bin',
-    '/usr/local/sbin',
-    pathOps.join(homeDir, '.local', 'bin'),
-    pathOps.join(homeDir, '.npm-global', 'bin'),
-    pathOps.join(homeDir, '.npm', 'bin'),
-    pathOps.join(homeDir, '.volta', 'bin'),
-    pathOps.join(homeDir, '.bun', 'bin'),
-    pathOps.join(homeDir, '.cargo', 'bin'),
-    pathOps.join(homeDir, '.asdf', 'shims'),
-    pathOps.join(homeDir, '.mise', 'shims'),
-    pathOps.join(homeDir, '.yarn', 'bin'),
-    pathOps.join(homeDir, '.pnpm'),
+    "/usr/local/bin",
+    "/usr/local/sbin",
+    pathOps.join(homeDir, ".local", "bin"),
+    pathOps.join(homeDir, ".npm-global", "bin"),
+    pathOps.join(homeDir, ".npm", "bin"),
+    pathOps.join(homeDir, ".volta", "bin"),
+    pathOps.join(homeDir, ".bun", "bin"),
+    pathOps.join(homeDir, ".cargo", "bin"),
+    pathOps.join(homeDir, ".asdf", "shims"),
+    pathOps.join(homeDir, ".mise", "shims"),
+    pathOps.join(homeDir, ".yarn", "bin"),
+    pathOps.join(homeDir, ".pnpm"),
   );
 
-  if (platform === 'darwin') {
+  if (platform === "darwin") {
     dirs.push(
-      pathOps.join(homeDir, 'Library', 'pnpm'),
-      pathOps.join(homeDir, 'Library', 'Application Support', 'fnm', 'aliases', 'default', 'bin'),
+      pathOps.join(homeDir, "Library", "pnpm"),
+      pathOps.join(homeDir, "Library", "Application Support", "fnm", "aliases", "default", "bin"),
     );
-    const macFnmDir = pathOps.join(homeDir, 'Library', 'Application Support', 'fnm', 'node-versions');
+    const macFnmDir = pathOps.join(
+      homeDir,
+      "Library",
+      "Application Support",
+      "fnm",
+      "node-versions",
+    );
     for (const version of listSubdirsDesc(macFnmDir, fsImpl).slice(0, 3)) {
-      dirs.push(pathOps.join(macFnmDir, version, 'installation', 'bin'));
+      dirs.push(pathOps.join(macFnmDir, version, "installation", "bin"));
     }
   }
 
-  dirs.push(pathOps.join(homeDir, '.fnm', 'aliases', 'default', 'bin'));
-  const fnmDir = pathOps.join(homeDir, '.fnm', 'node-versions');
+  dirs.push(pathOps.join(homeDir, ".fnm", "aliases", "default", "bin"));
+  const fnmDir = pathOps.join(homeDir, ".fnm", "node-versions");
   for (const version of listSubdirsDesc(fnmDir, fsImpl).slice(0, 3)) {
-    dirs.push(pathOps.join(fnmDir, version, 'installation', 'bin'));
+    dirs.push(pathOps.join(fnmDir, version, "installation", "bin"));
   }
 
-  const nvmDir = pathOps.join(homeDir, '.nvm', 'versions', 'node');
+  const nvmDir = pathOps.join(homeDir, ".nvm", "versions", "node");
   for (const version of listSubdirsDesc(nvmDir, fsImpl).slice(0, 3)) {
-    dirs.push(pathOps.join(nvmDir, version, 'bin'));
+    dirs.push(pathOps.join(nvmDir, version, "bin"));
   }
 
   return dirs;
@@ -242,7 +249,7 @@ function dedupeDirs(entries: readonly string[], platform: HostPlatform): string[
   for (const raw of entries) {
     const trimmed = raw.trim();
     if (!trimmed) continue;
-    const key = platform === 'win32' ? trimmed.toLowerCase() : trimmed;
+    const key = platform === "win32" ? trimmed.toLowerCase() : trimmed;
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(trimmed);
@@ -250,13 +257,25 @@ function dedupeDirs(entries: readonly string[], platform: HostPlatform): string[
   return result;
 }
 
-function pickLoginShell(platform: HostPlatform, env: NodeJS.ProcessEnv, fsImpl: PathResolverFs): string | null {
-  if (platform === 'win32') return null;
+function pickLoginShell(
+  platform: HostPlatform,
+  env: NodeJS.ProcessEnv,
+  fsImpl: PathResolverFs,
+): string | null {
+  if (platform === "win32") return null;
   const candidate = env.SHELL?.trim();
-  if (candidate && candidate.startsWith('/') && !candidate.includes('\0') && fsImpl.existsSync(candidate)) {
+  if (
+    candidate &&
+    candidate.startsWith("/") &&
+    !candidate.includes("\0") &&
+    fsImpl.existsSync(candidate)
+  ) {
     return candidate;
   }
-  const fallbacks = platform === 'darwin' ? ['/bin/zsh', '/bin/bash', '/bin/sh'] : ['/bin/bash', '/bin/zsh', '/bin/sh'];
+  const fallbacks =
+    platform === "darwin"
+      ? ["/bin/zsh", "/bin/bash", "/bin/sh"]
+      : ["/bin/bash", "/bin/zsh", "/bin/sh"];
   for (const shell of fallbacks) {
     if (fsImpl.existsSync(shell)) {
       return shell;
@@ -336,7 +355,10 @@ export class PathResolver {
 
     const pathOps = getPathOps(this.platform);
     const searchDirs = dedupeDirs(
-      [...(options?.extraDirs ?? []), ...(await this.resolveSearchDirs({ forceRefresh: options?.forceRefreshPath }))],
+      [
+        ...(options?.extraDirs ?? []),
+        ...(await this.resolveSearchDirs({ forceRefresh: options?.forceRefreshPath })),
+      ],
       this.platform,
     );
 
@@ -353,36 +375,42 @@ export class PathResolver {
   }
 
   private buildFilenameCandidates(binaryName: string): string[] {
-    if (this.platform !== 'win32') {
+    if (this.platform !== "win32") {
       return [binaryName];
     }
     const hasExtension = /\.[a-zA-Z0-9]+$/.test(binaryName);
     if (hasExtension) {
       return [binaryName];
     }
-    const rawPathExt = this.env.PATHEXT || '.EXE;.CMD;.BAT;.COM';
+    const rawPathExt = this.env.PATHEXT || ".EXE;.CMD;.BAT;.COM";
     const exts = rawPathExt
-      .split(';')
-      .map(ext => ext.trim().toLowerCase())
-      .filter(ext => /^\.(?:exe|cmd|bat|com)$/.test(ext));
-    const ordered = exts.length > 0 ? exts : ['.exe', '.cmd', '.bat', '.com'];
+      .split(";")
+      .map((ext) => ext.trim().toLowerCase())
+      .filter((ext) => /^\.(?:exe|cmd|bat|com)$/.test(ext));
+    const ordered = exts.length > 0 ? exts : [".exe", ".cmd", ".bat", ".com"];
     // Prefer native .exe over .cmd/.bat shims whenever both exist in the same directory.
-    const prioritized = ordered.includes('.exe')
-      ? ['.exe', ...ordered.filter(ext => ext !== '.exe')]
+    const prioritized = ordered.includes(".exe")
+      ? [".exe", ...ordered.filter((ext) => ext !== ".exe")]
       : ordered;
-    return prioritized.map(ext => `${binaryName}${ext}`);
+    return prioritized.map((ext) => `${binaryName}${ext}`);
   }
 
   private async computeSearchDirs(): Promise<string[]> {
     const delimiter = getDelimiter(this.platform);
-    const basePath = this.env.PATH ?? this.env.Path ?? '';
+    const basePath = this.env.PATH ?? this.env.Path ?? "";
     const existingDirs = basePath.split(delimiter).filter(Boolean);
     const loginShellDirs = await this.queryLoginShellDirs(delimiter);
-    const standardDirs = collectStandardDirs(this.platform, this.homeDir, this.env, this.fsImpl).filter(dir =>
-      this.fsImpl.existsSync(dir),
-    );
+    const standardDirs = collectStandardDirs(
+      this.platform,
+      this.homeDir,
+      this.env,
+      this.fsImpl,
+    ).filter((dir) => this.fsImpl.existsSync(dir));
 
-    return dedupeDirs([...this.extraDirs, ...loginShellDirs, ...existingDirs, ...standardDirs], this.platform);
+    return dedupeDirs(
+      [...this.extraDirs, ...loginShellDirs, ...existingDirs, ...standardDirs],
+      this.platform,
+    );
   }
 
   private async queryLoginShellDirs(delimiter: string): Promise<string[]> {
@@ -390,7 +418,7 @@ export class PathResolver {
     if (!shell) return [];
     try {
       const command = `printf '${PATH_START_MARKER}%s${PATH_END_MARKER}' "$PATH"`;
-      const result = await this.loginShellRunner(shell, ['-lc', command], {
+      const result = await this.loginShellRunner(shell, ["-lc", command], {
         timeoutMs: this.loginShellTimeoutMs,
         env: this.env,
       });

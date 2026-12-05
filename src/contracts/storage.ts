@@ -1,9 +1,9 @@
-import type { Readable } from 'node:stream';
+import type { Readable } from "node:stream";
 
-export const BLOB_SCOPES = ['workspace', 'catalog', 'patch'] as const;
+export const BLOB_SCOPES = ["workspace", "catalog", "patch"] as const;
 export type BlobScope = (typeof BLOB_SCOPES)[number];
 
-export const BLOB_GC_STATES = ['active', 'deleting'] as const;
+export const BLOB_GC_STATES = ["active", "deleting"] as const;
 export type BlobGcState = (typeof BLOB_GC_STATES)[number];
 
 export interface VideoSpriteSheetEntry {
@@ -31,7 +31,7 @@ export interface VideoSpriteManifest {
 }
 
 export interface VideoSpriteMetadata {
-  readonly status: 'ready' | 'failed';
+  readonly status: "ready" | "failed";
   readonly manifestKey: string;
   readonly frameCount: number;
   readonly frameWidth: number;
@@ -48,7 +48,7 @@ export interface VideoSpriteMetadata {
  * HEAD /api/projects/:id/preview/*, /media/metadata).
  */
 export interface BlobMetadata {
-  modality?: 'image' | 'video' | 'audio';
+  modality?: "image" | "video" | "audio";
   mimeType?: string;
   width?: number;
   height?: number;
@@ -111,7 +111,7 @@ export interface PresignUploadPartOptions {
 
 export interface BucketCorsRule {
   readonly AllowedOrigins: readonly string[];
-  readonly AllowedMethods: readonly ('GET' | 'HEAD' | 'PUT')[];
+  readonly AllowedMethods: readonly ("GET" | "HEAD" | "PUT")[];
   readonly AllowedHeaders: readonly string[];
   readonly ExposeHeaders: readonly string[];
   readonly MaxAgeSeconds: number;
@@ -119,9 +119,15 @@ export interface BucketCorsRule {
 
 /** Required CORS headers for mediabunny, thumbnailDiskCache, and VideoFrameThumbnail across 302 presigned GET/PUT. */
 export const S3_CANONICAL_CORS_SPEC = {
-  AllowedMethods: ['GET', 'HEAD', 'PUT'] as const,
-  AllowedHeaders: ['Range', 'If-None-Match', 'If-Match', 'Content-Type', 'Content-Length'] as const,
-  ExposeHeaders: ['Content-Range', 'Content-Length', 'Accept-Ranges', 'ETag', 'Content-Type'] as const,
+  AllowedMethods: ["GET", "HEAD", "PUT"] as const,
+  AllowedHeaders: ["Range", "If-None-Match", "If-Match", "Content-Type", "Content-Length"] as const,
+  ExposeHeaders: [
+    "Content-Range",
+    "Content-Length",
+    "Accept-Ranges",
+    "ETag",
+    "Content-Type",
+  ] as const,
   MaxAgeSeconds: 3600,
 } as const;
 

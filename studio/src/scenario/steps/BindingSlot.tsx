@@ -1,19 +1,19 @@
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { useId, useState, type DragEvent, type Ref } from 'react';
-import { assetMediaUrl } from '../../../../shared/asset-library';
-import type { PoolItem } from '../../../../shared/scenario-runs';
-import type { PoolKind } from '../../../../shared/scenarios';
-import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
-import type { StepProps } from '../stepContract';
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { useId, useState, type DragEvent, type Ref } from "react";
+import { assetMediaUrl } from "../../../../shared/asset-library";
+import type { PoolItem } from "../../../../shared/scenario-runs";
+import type { PoolKind } from "../../../../shared/scenarios";
+import { useI18n } from "../../i18n/I18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import type { StepProps } from "../stepContract";
 import {
   extractErrorMessage,
   isScenarioConflictError,
   POOL_DRAG_MIME,
   poolKindIcon,
   poolKindLabel,
-} from './stepUtils';
+} from "./stepUtils";
 
 export type BindingSlotProps = {
   slot: string;
@@ -26,9 +26,9 @@ export type BindingSlotProps = {
   pickButtonRef?: Ref<HTMLButtonElement>;
   stepId: string;
   boundIds: string[];
-  pool: StepProps['pool'];
-  api: StepProps['api'];
-  toast: StepProps['toast'];
+  pool: StepProps["pool"];
+  api: StepProps["api"];
+  toast: StepProps["toast"];
   disabled?: boolean;
   onChanged?: (nextIds: string[]) => void;
 };
@@ -36,7 +36,7 @@ export type BindingSlotProps = {
 function SlotThumb({ item }: { item: PoolItem }) {
   const [failed, setFailed] = useState(false);
 
-  if (item.ref.type === 'asset' && item.kind === 'image' && !failed) {
+  if (item.ref.type === "asset" && item.kind === "image" && !failed) {
     return (
       <img
         className="om-step-slot-thumb"
@@ -47,7 +47,7 @@ function SlotThumb({ item }: { item: PoolItem }) {
       />
     );
   }
-  if (item.ref.type === 'asset' && item.kind === 'video' && !failed) {
+  if (item.ref.type === "asset" && item.kind === "video" && !failed) {
     return (
       <video
         className="om-step-slot-thumb"
@@ -70,11 +70,11 @@ function SlotThumb({ item }: { item: PoolItem }) {
 function parseDraggedPoolId(data: string): string | null {
   const trimmed = data.trim();
   if (!trimmed) return null;
-  if (trimmed.startsWith('{')) {
+  if (trimmed.startsWith("{")) {
     try {
       const parsed = JSON.parse(trimmed) as { poolItemId?: unknown; id?: unknown };
-      if (typeof parsed.poolItemId === 'string' && parsed.poolItemId) return parsed.poolItemId;
-      if (typeof parsed.id === 'string' && parsed.id) return parsed.id;
+      if (typeof parsed.poolItemId === "string" && parsed.poolItemId) return parsed.poolItemId;
+      if (typeof parsed.id === "string" && parsed.id) return parsed.id;
     } catch {
       return null;
     }
@@ -109,14 +109,18 @@ export function BindingSlot({
   const commit = async (nextIds: string[]) => {
     const capped = max !== undefined ? nextIds.slice(0, max) : nextIds;
     try {
-      await api.mutate(`bind:${slot}`, 'update_step', {
+      await api.mutate(`bind:${slot}`, "update_step", {
         stepId,
         bindings: { [slot]: capped },
       });
       onChanged?.(capped);
     } catch (error) {
       if (!isScenarioConflictError(error)) {
-        toast.showToast(extractErrorMessage(error, t('Could not update step inputs.')), 'error', 'feedback');
+        toast.showToast(
+          extractErrorMessage(error, t("Could not update step inputs.")),
+          "error",
+          "feedback",
+        );
       }
     }
   };
@@ -141,7 +145,7 @@ export function BindingSlot({
 
   const handleRemove = (id: string) => {
     if (busy) return;
-    void commit(boundIds.filter(existing => existing !== id));
+    void commit(boundIds.filter((existing) => existing !== id));
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -149,7 +153,7 @@ export function BindingSlot({
     const types = Array.from(event.dataTransfer?.types ?? []);
     if (!types.includes(POOL_DRAG_MIME)) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = 'copy';
+    event.dataTransfer.dropEffect = "copy";
     setDragOver(true);
   };
 
@@ -168,14 +172,16 @@ export function BindingSlot({
     if (!id) return;
     const item = pool.byId.get(id);
     if (!item) {
-      toast.showToast(t('That asset is no longer in Assets.'), 'error', 'feedback');
+      toast.showToast(t("That asset is no longer in Assets."), "error", "feedback");
       return;
     }
     if (!kinds.includes(item.kind)) {
       toast.showToast(
-        t('This slot accepts {kinds} only.', { kinds: kinds.map(kind => t(poolKindLabel(kind))).join(', ') }),
-        'error',
-        'feedback',
+        t("This slot accepts {kinds} only.", {
+          kinds: kinds.map((kind) => t(poolKindLabel(kind))).join(", "),
+        }),
+        "error",
+        "feedback",
       );
       return;
     }
@@ -185,26 +191,26 @@ export function BindingSlot({
       return;
     }
     if (max !== undefined && boundIds.length >= max) {
-      toast.showToast(t('This slot accepts at most {max} items.', { max }), 'error', 'feedback');
+      toast.showToast(t("This slot accepts at most {max} items.", { max }), "error", "feedback");
       return;
     }
     void commit([...boundIds, item.id]);
   };
 
   const resolvedItems = boundIds
-    .map(id => ({ id, item: pool.byId.get(id) ?? null }))
-    .filter(entry => entry.item !== null);
+    .map((id) => ({ id, item: pool.byId.get(id) ?? null }))
+    .filter((entry) => entry.item !== null);
 
-  const primaryKind = kinds[0] ?? 'image';
+  const primaryKind = kinds[0] ?? "image";
 
   return (
     <div
       className="om-step-field om-step-binding-slot"
       data-slot={slot}
       data-pool-kind={primaryKind}
-      data-has-items={resolvedItems.length > 0 ? 'true' : undefined}
-      data-drag-over={dragOver ? 'true' : undefined}
-      data-picking={picking ? 'true' : undefined}
+      data-has-items={resolvedItems.length > 0 ? "true" : undefined}
+      data-drag-over={dragOver ? "true" : undefined}
+      data-picking={picking ? "true" : undefined}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -216,7 +222,11 @@ export function BindingSlot({
           </span>
           <span id={labelId} className="om-step-field-label om-step-binding-label">
             {label}
-            {required && <span className="om-step-required" aria-hidden="true">*</span>}
+            {required && (
+              <span className="om-step-required" aria-hidden="true">
+                *
+              </span>
+            )}
           </span>
           {max !== undefined && (
             <span className="om-step-count-badge">
@@ -224,11 +234,7 @@ export function BindingSlot({
             </span>
           )}
         </div>
-        {(hint || !required) && (
-          <span className="om-step-field-hint">
-            {hint ?? t('Optional')}
-          </span>
-        )}
+        {(hint || !required) && <span className="om-step-field-hint">{hint ?? t("Optional")}</span>}
       </div>
 
       <div
@@ -242,11 +248,11 @@ export function BindingSlot({
             <div className="om-step-chip-list">
               {resolvedItems.map(({ id, item }) => {
                 const isVisual =
-                  item!.ref.type === 'asset' && (item!.kind === 'image' || item!.kind === 'video');
+                  item!.ref.type === "asset" && (item!.kind === "image" || item!.kind === "video");
                 return (
                   <span
                     key={id}
-                    className={isVisual ? 'om-step-bound-thumb-card' : 'om-step-bound-chip'}
+                    className={isVisual ? "om-step-bound-thumb-card" : "om-step-bound-chip"}
                     data-pool-item-id={id}
                     title={item!.label}
                   >
@@ -255,9 +261,9 @@ export function BindingSlot({
                     <IconButton
                       size="sm"
                       variant="ghost"
-                      className={isVisual ? 'om-step-bound-thumb-remove' : undefined}
+                      className={isVisual ? "om-step-bound-thumb-remove" : undefined}
                       disabled={busy}
-                      aria-label={t('Remove {label}', { label: item!.label })}
+                      aria-label={t("Remove {label}", { label: item!.label })}
                       icon={<RemixIcon name="close-line" size={12} />}
                       onClick={() => handleRemove(id)}
                     />
@@ -266,9 +272,7 @@ export function BindingSlot({
               })}
             </div>
           ) : (
-            <p className="om-step-slot-empty">
-              {t('Drag assets here or choose from Assets.')}
-            </p>
+            <p className="om-step-slot-empty">{t("Drag assets here or choose from Assets.")}</p>
           )}
         </div>
 
@@ -283,10 +287,14 @@ export function BindingSlot({
           aria-describedby={error ? errorId : undefined}
           onClick={() => void handlePick()}
         >
-          {t('Choose assets')}
+          {t("Choose assets")}
         </Button>
       </div>
-      {error && <p id={errorId} className="om-step-binding-error" role="alert">{error}</p>}
+      {error && (
+        <p id={errorId} className="om-step-binding-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

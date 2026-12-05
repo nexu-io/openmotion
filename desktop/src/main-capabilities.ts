@@ -1,7 +1,7 @@
-import { app, type BrowserWindow, dialog, nativeTheme } from 'electron';
-import { existsSync, statSync } from 'node:fs';
-import type { LocalAtomsRuntime } from '../../packages/local-atoms/index.ts';
-import type { SignedConfigManager } from '../../packages/signed-config/index.ts';
+import { app, type BrowserWindow, dialog, nativeTheme } from "electron";
+import { existsSync, statSync } from "node:fs";
+import type { LocalAtomsRuntime } from "../../packages/local-atoms/index.ts";
+import type { SignedConfigManager } from "../../packages/signed-config/index.ts";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_VERSIONS,
@@ -9,14 +9,14 @@ import {
   hostOk,
   type DesktopPreferencesSnapshot,
   type HostRuntimeInfo,
-} from '../../shared/desktop-contract.ts';
-import { validateHostMethodParams } from '../../shared/desktop-schemas.ts';
-import type { DesktopTelemetryRecordInput } from '../../shared/desktop-telemetry.ts';
+} from "../../shared/desktop-contract.ts";
+import { validateHostMethodParams } from "../../shared/desktop-schemas.ts";
+import type { DesktopTelemetryRecordInput } from "../../shared/desktop-telemetry.ts";
 import type {
   DesktopChromeInsets,
   DesktopDiagnosticExportResult,
-} from '../../shared/platform-host.ts';
-import type { DesktopAuthHandoffManager } from './auth-handoff.ts';
+} from "../../shared/platform-host.ts";
+import type { DesktopAuthHandoffManager } from "./auth-handoff.ts";
 import {
   type CapabilityModule,
   type CapabilityRegistry,
@@ -25,16 +25,16 @@ import {
   createPreferencesCapabilityModule,
   createUpdaterCapabilityModule,
   createWindowCapabilityModule,
-} from './capability-registry.ts';
-import type { DesktopPreferencesStore } from './prefs.ts';
-import type { DesktopSentryReporter } from './sentry.ts';
-import type { DesktopTelemetryCollector } from './telemetry.ts';
-import type { DesktopUpdaterController } from './updater.ts';
+} from "./capability-registry.ts";
+import type { DesktopPreferencesStore } from "./prefs.ts";
+import type { DesktopSentryReporter } from "./sentry.ts";
+import type { DesktopTelemetryCollector } from "./telemetry.ts";
+import type { DesktopUpdaterController } from "./updater.ts";
 import {
   resolveDownloadDirectory,
   type TaskProgressCoordinator,
   type WakeLockManager,
-} from './ux-controllers.ts';
+} from "./ux-controllers.ts";
 
 export type RegisterDesktopCapabilitiesDeps = {
   registry: CapabilityRegistry;
@@ -49,8 +49,8 @@ export type RegisterDesktopCapabilitiesDeps = {
   wakeLockManager: WakeLockManager;
   getMainWindow: () => BrowserWindow | null;
   currentChromeState: () => DesktopChromeInsets;
-  setThemePreference: (theme: 'light' | 'dark' | 'system') => void;
-  applyResolvedTheme: (resolved: 'light' | 'dark') => void;
+  setThemePreference: (theme: "light" | "dark" | "system") => void;
+  applyResolvedTheme: (resolved: "light" | "dark") => void;
   openExternalSafe: (url: string) => Promise<{ ok: boolean; error?: string }>;
   onRendererReady: () => void;
   loadStudioIntoMainWindow: (targetPath?: string) => Promise<void>;
@@ -96,11 +96,11 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
   registry.register(
     createWindowCapabilityModule({
       getChromeState: () => deps.currentChromeState(),
-      setTheme: theme => {
+      setTheme: (theme) => {
         deps.setThemePreference(theme);
         nativeTheme.themeSource = theme;
-        const resolved: 'light' | 'dark' =
-          theme === 'system' ? (nativeTheme.shouldUseDarkColors ? 'dark' : 'light') : theme;
+        const resolved: "light" | "dark" =
+          theme === "system" ? (nativeTheme.shouldUseDarkColors ? "dark" : "light") : theme;
         deps.applyResolvedTheme(resolved);
       },
       minimize: () => {
@@ -115,7 +115,7 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
       close: () => {
         deps.getMainWindow()?.close();
       },
-      openExternal: url => deps.openExternalSafe(url),
+      openExternal: (url) => deps.openExternalSafe(url),
       notifyRendererReady: () => {
         deps.onRendererReady();
       },
@@ -127,7 +127,7 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         return { progress: deps.progressCoordinator.getValue() };
       },
       acquireWakeLock: ({ taskId, reason, ttlMs }) =>
-        deps.wakeLockManager.acquire(`task:${taskId}`, reason ?? 'studio-task', ttlMs),
+        deps.wakeLockManager.acquire(`task:${taskId}`, reason ?? "studio-task", ttlMs),
       releaseWakeLock: ({ taskId }) => deps.wakeLockManager.release(`task:${taskId}`),
       notify: ({ title, body, bounce, silent, whenUnfocusedOnly }) =>
         deps.showDesktopNotification({
@@ -147,25 +147,25 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         const startedAt = Date.now();
         const state = await deps.updater.checkForUpdates();
         const endedAt = Date.now();
-        const outcome = state.status === 'error' ? 'error' : 'ok';
+        const outcome = state.status === "error" ? "error" : "ok";
         deps.telemetry.record({
-          category: 'updater.check',
+          category: "updater.check",
           outcome,
           durationMs: endedAt - startedAt,
           ...(state.availableVersion ? { targetVersion: state.availableVersion } : {}),
         });
         deps.desktopSentry.addBreadcrumb({
-          category: 'updater',
+          category: "updater",
           message: `Update check: ${state.status}`,
-          level: outcome === 'error' ? 'warning' : 'info',
+          level: outcome === "error" ? "warning" : "info",
           ...(state.availableVersion ? { data: { availableVersion: state.availableVersion } } : {}),
         });
         void deps.desktopSentry.captureTransaction({
-          name: 'desktop.updater.check',
-          op: 'updater.check',
+          name: "desktop.updater.check",
+          op: "updater.check",
           startMs: startedAt,
           endMs: endedAt,
-          status: outcome === 'ok' ? 'ok' : 'internal_error',
+          status: outcome === "ok" ? "ok" : "internal_error",
           tags: { outcome, status: state.status },
         });
         return state;
@@ -174,25 +174,25 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         const startedAt = Date.now();
         const state = await deps.updater.downloadUpdate();
         const endedAt = Date.now();
-        const outcome = state.status === 'error' ? 'error' : 'ok';
+        const outcome = state.status === "error" ? "error" : "ok";
         deps.telemetry.record({
-          category: 'updater.download',
+          category: "updater.download",
           outcome,
           durationMs: endedAt - startedAt,
           ...(state.availableVersion ? { targetVersion: state.availableVersion } : {}),
         });
         deps.desktopSentry.addBreadcrumb({
-          category: 'updater',
+          category: "updater",
           message: `Update download: ${state.status}`,
-          level: outcome === 'error' ? 'warning' : 'info',
+          level: outcome === "error" ? "warning" : "info",
           ...(state.availableVersion ? { data: { availableVersion: state.availableVersion } } : {}),
         });
         void deps.desktopSentry.captureTransaction({
-          name: 'desktop.updater.download',
-          op: 'updater.download',
+          name: "desktop.updater.download",
+          op: "updater.download",
           startMs: startedAt,
           endMs: endedAt,
-          status: outcome === 'ok' ? 'ok' : 'internal_error',
+          status: outcome === "ok" ? "ok" : "internal_error",
           tags: { outcome, status: state.status },
         });
         return state;
@@ -211,20 +211,20 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
 
   registry.register(
     createAccountCapabilityModule({
-      startSignIn: async params => deps.startDesktopSignIn(params),
+      startSignIn: async (params) => deps.startDesktopSignIn(params),
       cancelSignIn: () => deps.authHandoff.cancelLogin() as unknown as Record<string, unknown>,
       refreshAccount: () => deps.authHandoff.getState() as unknown as Record<string, unknown>,
       getLoginState: () => deps.authHandoff.getState() as unknown as Record<string, unknown>,
       openBillingPortal: async ({ url }) => deps.openExternalSafe(url),
-      openInWindowLogin: async params => deps.openInWindowLoginFlow(params),
+      openInWindowLogin: async (params) => deps.openInWindowLoginFlow(params),
     }),
   );
 
   const signedConfigModule: CapabilityModule = {
     name: HOST_CAPABILITIES.SIGNED_CONFIG,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.SIGNED_CONFIG],
-    status: 'available',
-    events: ['updated'],
+    status: "available",
+    events: ["updated"],
     methods: {
       getStatus: {
         handler: async () => hostOk(deps.signedConfig.getStatus()),
@@ -234,32 +234,40 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
           const startedAt = Date.now();
           const result = await deps.signedConfig.fetchAndApply();
           const endedAt = Date.now();
-          const outcome = result.applied ? (result.unchanged ? 'unchanged' : 'applied') : 'rejected';
+          const outcome = result.applied
+            ? result.unchanged
+              ? "unchanged"
+              : "applied"
+            : "rejected";
           deps.telemetry.record({
-            category: 'signed_config.refresh',
+            category: "signed_config.refresh",
             outcome,
             durationMs: endedAt - startedAt,
-            ...(result.applied && typeof result.sequence === 'number'
+            ...(result.applied && typeof result.sequence === "number"
               ? { sequence: result.sequence }
               : {}),
             ...(!result.applied && result.code ? { errorCode: result.code } : {}),
           });
           deps.desktopSentry.addBreadcrumb({
-            category: 'config',
+            category: "config",
             message: `Signed config refresh: ${outcome}`,
-            level: outcome === 'rejected' ? 'warning' : 'info',
+            level: outcome === "rejected" ? "warning" : "info",
           });
           void deps.desktopSentry.captureTransaction({
-            name: 'desktop.signed_config.refresh',
-            op: 'signed_config.refresh',
+            name: "desktop.signed_config.refresh",
+            op: "signed_config.refresh",
             startMs: startedAt,
             endMs: endedAt,
-            status: outcome === 'rejected' ? 'internal_error' : 'ok',
+            status: outcome === "rejected" ? "internal_error" : "ok",
             tags: { outcome },
           });
           if (result.applied && !result.unchanged) {
             deps.onSignedConfigApplied?.();
-            registry.emit(HOST_CAPABILITIES.SIGNED_CONFIG, 'updated', deps.signedConfig.getStatus());
+            registry.emit(
+              HOST_CAPABILITIES.SIGNED_CONFIG,
+              "updated",
+              deps.signedConfig.getStatus(),
+            );
             deps.maybeReloadMainWindowForSignedConfigChange();
           }
           return hostOk(result);
@@ -272,20 +280,24 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
   const telemetryModule: CapabilityModule = {
     name: HOST_CAPABILITIES.TELEMETRY,
     version: HOST_CAPABILITY_VERSIONS[HOST_CAPABILITIES.TELEMETRY],
-    status: 'available',
+    status: "available",
     methods: {
       getSummary: {
-        handler: async params => {
-          const checked = validateHostMethodParams(HOST_CAPABILITIES.TELEMETRY, 'getSummary', params);
+        handler: async (params) => {
+          const checked = validateHostMethodParams(
+            HOST_CAPABILITIES.TELEMETRY,
+            "getSummary",
+            params,
+          );
           if (!checked.ok) return checked;
           return hostOk(deps.telemetry.getSummary());
         },
       },
       recordEvent: {
-        handler: async params => {
+        handler: async (params) => {
           const checked = validateHostMethodParams<DesktopTelemetryRecordInput>(
             HOST_CAPABILITIES.TELEMETRY,
-            'recordEvent',
+            "recordEvent",
             params,
           );
           if (!checked.ok) return checked;
@@ -294,10 +306,10 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         },
       },
       setEnabled: {
-        handler: async params => {
+        handler: async (params) => {
           const checked = validateHostMethodParams<{ enabled: boolean }>(
             HOST_CAPABILITIES.TELEMETRY,
-            'setEnabled',
+            "setEnabled",
             params,
           );
           if (!checked.ok) return checked;
@@ -306,8 +318,8 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         },
       },
       reset: {
-        handler: async params => {
-          const checked = validateHostMethodParams(HOST_CAPABILITIES.TELEMETRY, 'reset', params);
+        handler: async (params) => {
+          const checked = validateHostMethodParams(HOST_CAPABILITIES.TELEMETRY, "reset", params);
           if (!checked.ok) return checked;
           return hostOk(deps.telemetry.reset());
         },
@@ -319,21 +331,21 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
   registry.register(
     createPreferencesCapabilityModule({
       getAll: () => deps.buildDesktopPreferencesSnapshot(),
-      set: async params => {
+      set: async (params) => {
         switch (params.key) {
-          case 'confirmBeforeQuit': {
+          case "confirmBeforeQuit": {
             deps.desktopPrefs.update({ confirmBeforeQuit: params.value });
             deps.refreshDesktopMenus(true);
             const snapshot = deps.buildDesktopPreferencesSnapshot();
             deps.emitPreferencesChanged();
             return hostOk({
-              key: 'confirmBeforeQuit',
+              key: "confirmBeforeQuit",
               value: snapshot.values.confirmBeforeQuit,
-              applied: 'immediate' as const,
+              applied: "immediate" as const,
               snapshot,
             });
           }
-          case 'autoCheckUpdates': {
+          case "autoCheckUpdates": {
             deps.desktopPrefs.update({ autoCheckUpdates: params.value });
             if (!params.value) {
               deps.clearStartupUpdateCheckTimer();
@@ -341,61 +353,61 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
             const snapshot = deps.buildDesktopPreferencesSnapshot();
             deps.emitPreferencesChanged();
             return hostOk({
-              key: 'autoCheckUpdates',
+              key: "autoCheckUpdates",
               value: snapshot.values.autoCheckUpdates,
-              applied: 'immediate' as const,
+              applied: "immediate" as const,
               snapshot,
             });
           }
-          case 'openAtLogin': {
+          case "openAtLogin": {
             const loginSupport = deps.getOpenAtLoginSupport();
             if (!loginSupport.supported) {
               return hostErr(
-                'UNSUPPORTED',
-                loginSupport.reason || 'Launch at login is not supported in this host',
+                "UNSUPPORTED",
+                loginSupport.reason || "Launch at login is not supported in this host",
               );
             }
             try {
               app.setLoginItemSettings({ openAtLogin: params.value });
             } catch (error) {
               const message = error instanceof Error ? error.message : String(error);
-              return hostErr('EXEC_FAILED', `Could not update login item setting: ${message}`);
+              return hostErr("EXEC_FAILED", `Could not update login item setting: ${message}`);
             }
             const snapshot = deps.buildDesktopPreferencesSnapshot();
             deps.emitPreferencesChanged();
             return hostOk({
-              key: 'openAtLogin',
+              key: "openAtLogin",
               value: snapshot.values.openAtLogin,
-              applied: 'immediate' as const,
+              applied: "immediate" as const,
               snapshot,
             });
           }
-          case 'hardwareAcceleration': {
+          case "hardwareAcceleration": {
             deps.desktopPrefs.update({ hardwareAcceleration: params.value });
             const snapshot = deps.buildDesktopPreferencesSnapshot();
             deps.emitPreferencesChanged();
             return hostOk({
-              key: 'hardwareAcceleration',
+              key: "hardwareAcceleration",
               value: snapshot.values.hardwareAcceleration,
-              applied: 'restart-required' as const,
+              applied: "restart-required" as const,
               snapshot,
             });
           }
-          case 'locale': {
+          case "locale": {
             deps.desktopPrefs.update({ locale: params.value });
             deps.refreshDesktopMenus(true);
             const snapshot = deps.buildDesktopPreferencesSnapshot();
             deps.emitPreferencesChanged();
             return hostOk({
-              key: 'locale',
+              key: "locale",
               value: snapshot.values.locale,
-              applied: 'immediate' as const,
+              applied: "immediate" as const,
               snapshot,
             });
           }
         }
       },
-      reset: async params => {
+      reset: async (params) => {
         if (!params.key) {
           deps.desktopPrefs.reset();
           if (deps.getOpenAtLoginSupport().supported) {
@@ -405,19 +417,19 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
               // Ignore login item reset failure when OS blocks changes.
             }
           }
-        } else if (params.key === 'openAtLogin') {
+        } else if (params.key === "openAtLogin") {
           const loginSupport = deps.getOpenAtLoginSupport();
           if (!loginSupport.supported) {
             return hostErr(
-              'UNSUPPORTED',
-              loginSupport.reason || 'Launch at login is not supported in this host',
+              "UNSUPPORTED",
+              loginSupport.reason || "Launch at login is not supported in this host",
             );
           }
           try {
             app.setLoginItemSettings({ openAtLogin: false });
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            return hostErr('EXEC_FAILED', `Could not reset login item setting: ${message}`);
+            return hostErr("EXEC_FAILED", `Could not reset login item setting: ${message}`);
           }
         } else {
           deps.desktopPrefs.reset(params.key);
@@ -431,15 +443,15 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         const zh = deps.isZhAppLocale();
         const defaultPath = resolveDownloadDirectory(
           deps.desktopPrefs.get().lastDownloadDir,
-          app.getPath('downloads'),
+          app.getPath("downloads"),
         );
         const mainWindow = deps.getMainWindow();
         const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
         const dialogOptions = {
-          title: zh ? '选择默认下载文件夹' : 'Choose Default Download Folder',
+          title: zh ? "选择默认下载文件夹" : "Choose Default Download Folder",
           defaultPath,
-          properties: ['openDirectory', 'createDirectory'] as Array<
-            'openDirectory' | 'createDirectory'
+          properties: ["openDirectory", "createDirectory"] as Array<
+            "openDirectory" | "createDirectory"
           >,
         };
         const result = parent
@@ -455,10 +467,10 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
         const selectedPath = result.filePaths[0].trim();
         try {
           if (!selectedPath || !existsSync(selectedPath) || !statSync(selectedPath).isDirectory()) {
-            return hostErr('INVALID_PARAMS', 'Selected path is not a valid directory');
+            return hostErr("INVALID_PARAMS", "Selected path is not a valid directory");
           }
         } catch {
-          return hostErr('INVALID_PARAMS', 'Selected path could not be accessed');
+          return hostErr("INVALID_PARAMS", "Selected path could not be accessed");
         }
         deps.desktopPrefs.update({ lastDownloadDir: selectedPath });
         const snapshot = deps.buildDesktopPreferencesSnapshot();
@@ -481,14 +493,14 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
   );
 
   for (const [capName, atomHandler] of Object.entries(deps.atomsRuntime.capabilities)) {
-    const methods: CapabilityModule['methods'] = {};
+    const methods: CapabilityModule["methods"] = {};
     for (const methodName of atomHandler.descriptor.methods ?? []) {
       methods[methodName] = {
-        handler: async params => atomHandler.invoke(methodName, params),
+        handler: async (params) => atomHandler.invoke(methodName, params),
       };
     }
     if (capName === HOST_CAPABILITIES.ATOM_DETECT) {
-      methods.detect = { handler: async params => atomHandler.invoke('scan', params) };
+      methods.detect = { handler: async (params) => atomHandler.invoke("scan", params) };
     }
     registry.register({
       name: atomHandler.descriptor.name,

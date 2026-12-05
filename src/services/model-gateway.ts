@@ -1,9 +1,9 @@
-import type { GatewayStatus, Modality, Model } from '../../shared/gateway.ts';
-import type { AuthContext } from '../contracts/auth.ts';
-import type { WorkspaceDefaultModels } from '../db/schema/auth.ts';
-import type { AppConfig } from '../infra/config.ts';
-import { MockModelGateway, type MockModelGatewayOptions } from './mock-model-adapter.ts';
-import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from './opendesign-adapter.ts';
+import type { GatewayStatus, Modality, Model } from "../../shared/gateway.ts";
+import type { AuthContext } from "../contracts/auth.ts";
+import type { WorkspaceDefaultModels } from "../db/schema/auth.ts";
+import type { AppConfig } from "../infra/config.ts";
+import { MockModelGateway, type MockModelGatewayOptions } from "./mock-model-adapter.ts";
+import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from "./opendesign-adapter.ts";
 
 export interface GatewayCallContext {
   readonly workspaceId: string;
@@ -11,7 +11,7 @@ export interface GatewayCallContext {
   readonly externalUserId?: string | null;
   readonly appUserId?: string | null;
   readonly amrWorkspaceMemberId?: string | null;
-  readonly amrWorkspaceRole?: 'owner' | 'admin' | 'member' | null;
+  readonly amrWorkspaceRole?: "owner" | "admin" | "member" | null;
   readonly amrWorkspaceLifecycleState?: string | null;
   readonly signal?: AbortSignal;
   readonly idempotencyKey?: string;
@@ -20,15 +20,15 @@ export interface GatewayCallContext {
 export function gatewayCallContextFromAuth(
   auth: Pick<
     AuthContext,
-    | 'workspaceId'
-    | 'externalWorkspaceId'
-    | 'authUserId'
-    | 'appUserId'
-    | 'amrWorkspaceMemberId'
-    | 'amrWorkspaceRole'
-    | 'amrWorkspaceLifecycleState'
+    | "workspaceId"
+    | "externalWorkspaceId"
+    | "authUserId"
+    | "appUserId"
+    | "amrWorkspaceMemberId"
+    | "amrWorkspaceRole"
+    | "amrWorkspaceLifecycleState"
   >,
-  extra: Pick<GatewayCallContext, 'signal' | 'idempotencyKey'> = {},
+  extra: Pick<GatewayCallContext, "signal" | "idempotencyKey"> = {},
 ): GatewayCallContext {
   return {
     workspaceId: auth.workspaceId,
@@ -44,13 +44,13 @@ export function gatewayCallContextFromAuth(
 
 export interface GatewayUploadedInput {
   readonly remoteAssetId: string;
-  readonly role?: 'first_frame' | 'last_frame' | 'reference';
+  readonly role?: "first_frame" | "last_frame" | "reference";
 }
 
 export interface GatewaySubmitInput {
   readonly jobId: string;
   readonly modality: Modality;
-  readonly mode: 'text-to-image' | 'text-to-video' | 'text-to-audio' | 'text-to-speech';
+  readonly mode: "text-to-image" | "text-to-video" | "text-to-audio" | "text-to-speech";
   readonly modelId: string; // Unprefixed OpenDesign model ID, e.g. 'wan-2.7'
   readonly prompt: string;
   readonly parameters: Record<string, unknown>;
@@ -78,7 +78,7 @@ export interface GatewayTaskError {
 
 export interface GatewayTaskPollResult {
   readonly remoteTaskId: string;
-  readonly status: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+  readonly status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
   readonly outputs?: readonly GatewayTaskOutput[];
   readonly metadata?: Record<string, unknown>;
   readonly error?: GatewayTaskError;
@@ -86,11 +86,11 @@ export interface GatewayTaskPollResult {
 
 export interface GatewayBillingSummary {
   readonly plan: string;
-  readonly mediaEntitlement: 'included' | 'not-included' | 'unknown';
+  readonly mediaEntitlement: "included" | "not-included" | "unknown";
   readonly hasBalance?: boolean;
   readonly balanceUsd?: string | null;
   readonly quota?: {
-    readonly kind: '5h' | '7d';
+    readonly kind: "5h" | "7d";
     readonly remainingPercent: number;
     readonly resetsAt: string | null;
   };
@@ -111,8 +111,8 @@ export interface TranscriptSegment {
 }
 
 export interface PlatformModelGateway {
-  readonly providerId: 'opendesign';
-  readonly mode: 'opendesign' | 'mock';
+  readonly providerId: "opendesign";
+  readonly mode: "opendesign" | "mock";
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   uploadReference(
@@ -149,43 +149,41 @@ export interface PlatformModelGateway {
 
 export const GATEWAY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   unauthorized:
-    'OpenDesign platform credentials were rejected. Contact your workspace administrator.',
+    "OpenDesign platform credentials were rejected. Contact your workspace administrator.",
   forbidden_api_key:
-    'The OpenDesign platform API key is suspended or forbidden. Contact support@open-design.ai.',
+    "The OpenDesign platform API key is suspended or forbidden. Contact support@open-design.ai.",
   tier_model_not_entitled:
-    'Your OpenDesign plan does not include this model. Choose another model or upgrade your plan.',
+    "Your OpenDesign plan does not include this model. Choose another model or upgrade your plan.",
   tier_request_kind_not_entitled:
-    'Your OpenDesign plan does not include this model. Choose another model or upgrade your plan.',
+    "Your OpenDesign plan does not include this model. Choose another model or upgrade your plan.",
   model_access_denied:
-    'Your OpenDesign plan does not include this model. Choose another model or upgrade your plan.',
+    "Your OpenDesign plan does not include this model. Choose another model or upgrade your plan.",
   insufficient_balance:
-    'Your OpenDesign balance is too low for this request. Top up in OpenDesign Console, then try again.',
+    "Your OpenDesign balance is too low for this request. Top up in OpenDesign Console, then try again.",
   tier_limit_exceeded:
-    'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.',
+    "OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.",
   rate_limited:
-    'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.',
+    "OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.",
   invalid_request:
-    'OpenDesign rejected this request for the selected model. Choose another model or adjust parameters.',
-  asset_too_large:
-    'The reference image exceeds the OpenDesign upload size limit.',
-  unsupported_media_type:
-    'OpenDesign does not accept this reference media format.',
+    "OpenDesign rejected this request for the selected model. Choose another model or adjust parameters.",
+  asset_too_large: "The reference image exceeds the OpenDesign upload size limit.",
+  unsupported_media_type: "OpenDesign does not accept this reference media format.",
   request_state_unknown:
-    'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.',
+    "OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.",
   media_execution_unknown:
-    'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.',
+    "OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.",
   audio_outcome_unknown:
-    'OpenDesign could not confirm whether this audio was generated. The original task has ended and cannot be checked again. Generate again to create a new request.',
+    "OpenDesign could not confirm whether this audio was generated. The original task has ended and cannot be checked again. Generate again to create a new request.",
   provider_error:
-    'The model provider could not complete this request. Try again later or choose another model.',
+    "The model provider could not complete this request. Try again later or choose another model.",
   asr_provider_unconfigured:
-    'Cloud ASR transcription is not configured (OPENDESIGN_ASR_URL is unset). Manual captions and SRT/VTT import remain available.',
+    "Cloud ASR transcription is not configured (OPENDESIGN_ASR_URL is unset). Manual captions and SRT/VTT import remain available.",
 };
 
 export const OUTCOME_UNKNOWN_CODES: ReadonlySet<string> = new Set([
-  'request_state_unknown',
-  'media_execution_unknown',
-  'audio_outcome_unknown',
+  "request_state_unknown",
+  "media_execution_unknown",
+  "audio_outcome_unknown",
 ]);
 
 export class GatewayError extends Error {
@@ -199,8 +197,8 @@ export class GatewayError extends Error {
     message?: string,
     options: { status?: number; retryable?: boolean; outcomeUnknown?: boolean } = {},
   ) {
-    super(message ?? GATEWAY_ERROR_MESSAGES[code] ?? 'OpenDesign model gateway request failed');
-    this.name = 'GatewayError';
+    super(message ?? GATEWAY_ERROR_MESSAGES[code] ?? "OpenDesign model gateway request failed");
+    this.name = "GatewayError";
     this.code = code;
     this.status = options.status;
     this.retryable = options.retryable ?? false;
@@ -233,7 +231,7 @@ export function buildGatewayPollError(input: {
     message: input.message ?? normalizeGatewayErrorMessage(input.code),
     retryable: input.retryable ?? false,
     outcomeUnknown: OUTCOME_UNKNOWN_CODES.has(input.code),
-    ...(input.modality === 'audio' ? { remoteTerminal: true } : {}),
+    ...(input.modality === "audio" ? { remoteTerminal: true } : {}),
   };
 }
 
@@ -249,24 +247,24 @@ export interface CreateGatewayOptions {
 export function createPlatformModelGateway(
   config: Pick<
     AppConfig,
-    | 'MODEL_GATEWAY_MODE'
-    | 'OPENDESIGN_API_URL'
-    | 'OPENDESIGN_LINK_URL'
-    | 'OPENDESIGN_S2S_API_KEY'
-    | 'OPENDESIGN_ASR_URL'
-    | 'OPENDESIGN_BILLING_SYNC_ENABLED'
+    | "MODEL_GATEWAY_MODE"
+    | "OPENDESIGN_API_URL"
+    | "OPENDESIGN_LINK_URL"
+    | "OPENDESIGN_S2S_API_KEY"
+    | "OPENDESIGN_ASR_URL"
+    | "OPENDESIGN_BILLING_SYNC_ENABLED"
   > &
-    Partial<Pick<AppConfig, 'OPENDESIGN_INTERNAL_API_TOKEN'>>,
+    Partial<Pick<AppConfig, "OPENDESIGN_INTERNAL_API_TOKEN">>,
   options: CreateGatewayOptions = {},
 ): PlatformModelGateway {
-  if (config.MODEL_GATEWAY_MODE === 'mock') {
+  if (config.MODEL_GATEWAY_MODE === "mock") {
     return new MockModelGateway(options.mock);
   }
   const internalToken = config.OPENDESIGN_INTERNAL_API_TOKEN ?? config.OPENDESIGN_S2S_API_KEY;
   if (!internalToken) {
     throw new GatewayError(
-      'unauthorized',
-      'MODEL_GATEWAY_MODE=opendesign requires OPENDESIGN_INTERNAL_API_TOKEN (or OPENDESIGN_S2S_API_KEY)',
+      "unauthorized",
+      "MODEL_GATEWAY_MODE=opendesign requires OPENDESIGN_INTERNAL_API_TOKEN (or OPENDESIGN_S2S_API_KEY)",
       { status: 500 },
     );
   }
@@ -286,7 +284,7 @@ export function buildGatewayStatus(
   defaultModels: WorkspaceDefaultModels,
   billing?: GatewayBillingSummary | null,
 ): GatewayStatus {
-  const modalities: readonly Modality[] = ['image', 'video', 'audio'];
+  const modalities: readonly Modality[] = ["image", "video", "audio"];
   const capabilities = modalities.map((modality) => {
     const matching = models.filter((model) => model.modality === modality);
     const preferred = defaultModels[modality];
@@ -309,32 +307,32 @@ export function buildGatewayStatus(
 
   const reason =
     models.length > 0
-      ? 'Unified OpenDesign platform gateway'
-      : billing?.mediaEntitlement === 'not-included'
-        ? 'Your current OpenDesign plan does not include multimodal media models. Upgrade to Plus or higher.'
-        : 'No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.';
+      ? "Unified OpenDesign platform gateway"
+      : billing?.mediaEntitlement === "not-included"
+        ? "Your current OpenDesign plan does not include multimodal media models. Upgrade to Plus or higher."
+        : "No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.";
 
   return {
     providers: [
       {
-        id: 'opendesign',
-        label: 'OpenDesign',
+        id: "opendesign",
+        label: "OpenDesign",
         enabled: true,
         configured: true,
         available: models.length > 0,
-        credentialSource: 'environment',
-        verification: 'verified',
+        credentialSource: "environment",
+        verification: "verified",
         reason,
         ...(billing
           ? {
               mediaEntitlement: billing.mediaEntitlement,
               ...(!billing.unavailable && billing.plan ? { plan: billing.plan } : {}),
               ...(billing.hasBalance !== undefined ? { hasBalance: billing.hasBalance } : {}),
-              ...(billing.mediaEntitlement === 'not-included'
+              ...(billing.mediaEntitlement === "not-included"
                 ? { entitledModelIds: models.map((m) => m.id) }
                 : {}),
             }
-          : { mediaEntitlement: 'unknown' as const }),
+          : { mediaEntitlement: "unknown" as const }),
       },
     ],
     agents: [],

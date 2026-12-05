@@ -1,9 +1,16 @@
-import { findTargetElement, nextUniqueId, parseSourceDocument, relinkSplitHalvesInHtml, splitElementInHtml, type SourceMutationTarget } from '@hyperframes/studio-server/source-mutation';
-import { isTimelineIgnoredElement } from './content-duration.ts';
-import { applyGsapMutationsInMemory } from './gsap-mutations.ts';
+import {
+  findTargetElement,
+  nextUniqueId,
+  parseSourceDocument,
+  relinkSplitHalvesInHtml,
+  splitElementInHtml,
+  type SourceMutationTarget,
+} from "@hyperframes/studio-server/source-mutation";
+import { isTimelineIgnoredElement } from "./content-duration.ts";
+import { applyGsapMutationsInMemory } from "./gsap-mutations.ts";
 
 export const CANVAS_SPLIT_UNSUPPORTED_MESSAGE =
-  'Canvas layers cannot be split directly. Trim the clip or ask your Agent to edit the scene.';
+  "Canvas layers cannot be split directly. Trim the clip or ask your Agent to edit the scene.";
 
 /**
  * Procedural `<canvas>` elements (and non-sub-composition wrappers around them)
@@ -11,18 +18,18 @@ export const CANVAS_SPLIT_UNSUPPORTED_MESSAGE =
  * single canvas, leaving the cloned right half empty/black.
  */
 export function isUnsplittableCanvasElement(el: Element): boolean {
-  if (el.hasAttribute('data-composition-src') || el.hasAttribute('data-composition-file')) {
+  if (el.hasAttribute("data-composition-src") || el.hasAttribute("data-composition-file")) {
     return false;
   }
-  if (el.localName === 'canvas') return !isTimelineIgnoredElement(el);
-  for (const canvas of Array.from(el.querySelectorAll('canvas'))) {
+  if (el.localName === "canvas") return !isTimelineIgnoredElement(el);
+  for (const canvas of Array.from(el.querySelectorAll("canvas"))) {
     if (isTimelineIgnoredElement(canvas)) continue;
     let isolated = false;
     for (let p = canvas.parentElement; p && p !== el; p = p.parentElement) {
       if (
-        p.localName === 'template' ||
-        p.hasAttribute('data-composition-src') ||
-        p.hasAttribute('data-composition-file')
+        p.localName === "template" ||
+        p.hasAttribute("data-composition-src") ||
+        p.hasAttribute("data-composition-file")
       ) {
         isolated = true;
         break;
@@ -74,8 +81,8 @@ export function applyAtomicCutsToHtml(
       throw new Error(CANVAS_SPLIT_UNSUPPORTED_MESSAGE);
     }
 
-    const originalId = cut.originalId || el.getAttribute('id') || undefined;
-    const baseNewId = originalId ? `${originalId}-split` : 'clip-split';
+    const originalId = cut.originalId || el.getAttribute("id") || undefined;
+    const baseNewId = originalId ? `${originalId}-split` : "clip-split";
     const newId = nextUniqueId(document, baseNewId, usedIds);
     usedIds.add(newId);
 
@@ -95,7 +102,7 @@ export function applyAtomicCutsToHtml(
     if (originalId) {
       const gsapRes = applyGsapMutationsInMemory(html, [
         {
-          type: 'split-animations',
+          type: "split-animations",
           originalId,
           newId: splitRes.newId,
           splitTime: cut.splitTime,

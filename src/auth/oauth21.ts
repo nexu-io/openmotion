@@ -3,10 +3,10 @@ import {
   type AuthContext,
   type AuthMode,
   type PatScope,
-} from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
-import type { AppConfig } from '../infra/config.ts';
-import { verifyPkceS256 } from './oidc.ts';
+} from "../contracts/auth.ts";
+import { CloudError } from "../contracts/errors.ts";
+import type { AppConfig } from "../infra/config.ts";
+import { verifyPkceS256 } from "./oidc.ts";
 import {
   intersectScopesWithRole,
   isValidPatScope,
@@ -18,55 +18,55 @@ import {
   type AuthStore,
   type OAuthAuthMethod,
   type OAuthClientRecord,
-} from './store.ts';
+} from "./store.ts";
 
-export const OAUTH_ACCESS_TOKEN_PREFIX = 'om_oat_';
-export const OAUTH_REFRESH_TOKEN_PREFIX = 'om_ort_';
+export const OAUTH_ACCESS_TOKEN_PREFIX = "om_oat_";
+export const OAUTH_REFRESH_TOKEN_PREFIX = "om_ort_";
 const AUTH_CODE_TTL_SEC = 300; // 5 minutes
 const ACCESS_TOKEN_TTL_SEC = 3600; // 1 hour
 const REFRESH_TOKEN_TTL_SEC = 30 * 24 * 60 * 60; // 30 days
 const OAUTH_TOUCH_THROTTLE_SEC = 60;
 // Concurrent refreshes from one client lose the rotation race within this window; that is not theft.
 const REFRESH_REUSE_GRACE_SEC = 30;
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const IPV4_LITERAL_RE = /^\d{1,3}(?:\.\d{1,3}){3}$/;
 // Known MCP client platforms. DCR accepts any public HTTPS redirect host; this list only marks
 // a redirect as verified on the consent page and admits browser `Origin` headers on `/mcp`.
 export const DEFAULT_VERIFIED_HTTPS_HOSTS: readonly string[] = [
-  'chatgpt.com',
-  '*.chatgpt.com',
-  'chat.openai.com',
-  '*.openai.com',
-  'claude.ai',
-  '*.claude.ai',
-  'claude.com',
-  '*.claude.com',
-  '*.anthropic.com',
-  'cursor.com',
-  '*.cursor.com',
-  '*.cursor.sh',
-  'vscode.dev',
-  '*.vscode.dev',
-  'github.dev',
-  '*.open-design.ai',
+  "chatgpt.com",
+  "*.chatgpt.com",
+  "chat.openai.com",
+  "*.openai.com",
+  "claude.ai",
+  "*.claude.ai",
+  "claude.com",
+  "*.claude.com",
+  "*.anthropic.com",
+  "cursor.com",
+  "*.cursor.com",
+  "*.cursor.sh",
+  "vscode.dev",
+  "*.vscode.dev",
+  "github.dev",
+  "*.open-design.ai",
 ];
 
 const ALLOWED_NATIVE_APP_SCHEMES = new Set([
-  'openmotion:',
-  'cursor:',
-  'vscode:',
-  'vscode-insiders:',
-  'vscode-webview:',
-  'windsurf:',
-  'trae:',
-  'kiro:',
-  'zed:',
-  'raycast:',
-  'claude:',
-  'workbuddy:',
-  'workbuddy-ai:',
-  'tauri:',
-  'capacitor:',
+  "openmotion:",
+  "cursor:",
+  "vscode:",
+  "vscode-insiders:",
+  "vscode-webview:",
+  "windsurf:",
+  "trae:",
+  "kiro:",
+  "zed:",
+  "raycast:",
+  "claude:",
+  "workbuddy:",
+  "workbuddy-ai:",
+  "tauri:",
+  "capacitor:",
 ]);
 // RFC 8252 §7.1 private-use reverse-DNS URI scheme (e.g. `com.example.app:`, `io.nexu.openmotion:`).
 // Requires at least two DNS-style labels separated by dots so single-word OS protocol handlers
@@ -75,16 +75,13 @@ const REVERSE_DNS_SCHEME_RE = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+:$/;
 
 export function isAllowedNativeAppScheme(protocol: string): boolean {
   const normalized = protocol.toLowerCase();
-  return (
-    ALLOWED_NATIVE_APP_SCHEMES.has(normalized) ||
-    REVERSE_DNS_SCHEME_RE.test(normalized)
-  );
+  return ALLOWED_NATIVE_APP_SCHEMES.has(normalized) || REVERSE_DNS_SCHEME_RE.test(normalized);
 }
 
 // `cb.example.` and `cb.example` are the same DNS name; `URL.hostname` keeps the terminal dot.
 function canonicalDnsHost(host: string): string {
   const normalized = host.trim().toLowerCase();
-  return normalized.endsWith('.') ? normalized.slice(0, -1) : normalized;
+  return normalized.endsWith(".") ? normalized.slice(0, -1) : normalized;
 }
 
 export function isAllowedHttpsHost(
@@ -96,7 +93,7 @@ export function isAllowedHttpsHost(
   return allowedHttpsHosts.some((allowed) => {
     const target = canonicalDnsHost(allowed);
     if (!target) return false;
-    if (target.startsWith('*.')) {
+    if (target.startsWith("*.")) {
       const suffix = target.slice(1);
       return normalized.endsWith(suffix) && normalized.length > suffix.length;
     }
@@ -104,7 +101,7 @@ export function isAllowedHttpsHost(
   });
 }
 
-export type McpOAuthMode = 'proxy' | 'delegated';
+export type McpOAuthMode = "proxy" | "delegated";
 
 export interface OAuth21Config {
   mode: McpOAuthMode;
@@ -120,7 +117,7 @@ export interface OAuth21Config {
 
 function parseHttpsHostList(raw: string | undefined): string[] {
   const hosts: string[] = [];
-  for (const part of (raw ?? '').split(',')) {
+  for (const part of (raw ?? "").split(",")) {
     const cleaned = part.trim().toLowerCase();
     if (cleaned && !hosts.includes(cleaned)) hosts.push(cleaned);
   }
@@ -135,26 +132,26 @@ export function parseAllowedHttpsHosts(raw: string | undefined): string[] {
 export function buildOAuth21Config(
   config: Pick<
     AppConfig,
-    'APP_PUBLIC_ORIGIN' | 'MCP_OAUTH_MODE' | 'MCP_OAUTH_ISSUER' | 'OIDC_ISSUER'
+    "APP_PUBLIC_ORIGIN" | "MCP_OAUTH_MODE" | "MCP_OAUTH_ISSUER" | "OIDC_ISSUER"
   > &
     Partial<
       Pick<
         AppConfig,
-        | 'OAUTH_DCR_ALLOWED_HTTPS_HOSTS'
-        | 'OAUTH_DCR_BLOCKED_HTTPS_HOSTS'
-        | 'OAUTH_DCR_RATE_LIMIT_PER_MIN'
+        | "OAUTH_DCR_ALLOWED_HTTPS_HOSTS"
+        | "OAUTH_DCR_BLOCKED_HTTPS_HOSTS"
+        | "OAUTH_DCR_RATE_LIMIT_PER_MIN"
       >
     >,
 ): OAuth21Config {
-  const publicOrigin = config.APP_PUBLIC_ORIGIN.replace(/\/$/, '');
+  const publicOrigin = config.APP_PUBLIC_ORIGIN.replace(/\/$/, "");
   const resourceUrl = `${publicOrigin}/mcp`;
   const resourceMetadataUrl = `${publicOrigin}/.well-known/oauth-protected-resource/mcp`;
   const issuer = (
     config.MCP_OAUTH_ISSUER ??
-    (config.MCP_OAUTH_MODE === 'delegated' && config.OIDC_ISSUER
+    (config.MCP_OAUTH_MODE === "delegated" && config.OIDC_ISSUER
       ? config.OIDC_ISSUER
       : publicOrigin)
-  ).replace(/\/$/, '');
+  ).replace(/\/$/, "");
 
   return {
     mode: config.MCP_OAUTH_MODE,
@@ -176,9 +173,9 @@ export function buildProtectedResourceMetadata(cfg: OAuth21Config): Record<strin
   return {
     resource: cfg.resourceUrl,
     authorization_servers: [cfg.issuer],
-    bearer_methods_supported: ['header'],
+    bearer_methods_supported: ["header"],
     scopes_supported: [...cfg.supportedScopes],
-    resource_name: 'OpenDesign Workbench MCP',
+    resource_name: "OpenDesign Workbench MCP",
   };
 }
 
@@ -193,10 +190,10 @@ export function buildAuthorizationServerMetadata(cfg: OAuth21Config): Record<str
     token_endpoint: `${base}/oauth/token`,
     registration_endpoint: `${base}/oauth/register`,
     revocation_endpoint: `${base}/oauth/revoke`,
-    response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code', 'refresh_token'],
-    code_challenge_methods_supported: ['S256'],
-    token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none", "client_secret_post", "client_secret_basic"],
     authorization_response_iss_parameter_supported: true,
     scopes_supported: [...cfg.supportedScopes],
   };
@@ -205,9 +202,9 @@ export function buildAuthorizationServerMetadata(cfg: OAuth21Config): Record<str
 export function normalizeResourceUrl(value: string): string | null {
   try {
     const parsed = new URL(value);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    parsed.hash = '';
-    return parsed.toString().replace(/\/$/, '');
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    parsed.hash = "";
+    return parsed.toString().replace(/\/$/, "");
   } catch {
     return null;
   }
@@ -216,7 +213,7 @@ export function normalizeResourceUrl(value: string): string | null {
 export function isLoopbackRedirectUri(raw: string): boolean {
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+    return parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
   } catch {
     return false;
   }
@@ -225,7 +222,7 @@ export function isLoopbackRedirectUri(raw: string): boolean {
 export function formatRedirectHostLabel(raw: string): string {
   try {
     const parsed = new URL(raw);
-    if (parsed.protocol === 'http:' && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
+    if (parsed.protocol === "http:" && LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase())) {
       return `Local application (${parsed.hostname})`;
     }
     if (isAllowedNativeAppScheme(parsed.protocol)) {
@@ -241,16 +238,16 @@ export function formatRedirectHostLabel(raw: string): string {
 // Consent shows the redirect host, so it must be a public DNS name a user can recognize.
 function isPublicDnsHostname(hostname: string): boolean {
   const host = canonicalDnsHost(hostname);
-  if (!host.includes('.') || host.startsWith('[') || IPV4_LITERAL_RE.test(host)) return false;
-  if (host.split('.').some((label) => label === '')) return false;
-  return !host.endsWith('.localhost');
+  if (!host.includes(".") || host.startsWith("[") || IPV4_LITERAL_RE.test(host)) return false;
+  if (host.split(".").some((label) => label === "")) return false;
+  return !host.endsWith(".localhost");
 }
 
 /** Canonical host of an HTTPS redirect URI, or null for any other scheme. */
 export function httpsRedirectHostname(raw: string): string | null {
   try {
     const parsed = new URL(raw);
-    return parsed.protocol === 'https:' ? canonicalDnsHost(parsed.hostname) : null;
+    return parsed.protocol === "https:" ? canonicalDnsHost(parsed.hostname) : null;
   } catch {
     return null;
   }
@@ -264,21 +261,26 @@ export function isVerifiedOAuthRedirectUri(
   return host !== null && isAllowedHttpsHost(host, verifiedHttpsHosts);
 }
 
-export function isBlockedOAuthRedirectUri(raw: string, blockedHttpsHosts: readonly string[]): boolean {
+export function isBlockedOAuthRedirectUri(
+  raw: string,
+  blockedHttpsHosts: readonly string[],
+): boolean {
   const host = httpsRedirectHostname(raw);
-  return host !== null && blockedHttpsHosts.length > 0 && isAllowedHttpsHost(host, blockedHttpsHosts);
+  return (
+    host !== null && blockedHttpsHosts.length > 0 && isAllowedHttpsHost(host, blockedHttpsHosts)
+  );
 }
 
 /** A client registered with any blocked redirect host loses authorize, code exchange and refresh. */
 export function isOAuthClientBlocked(
-  client: Pick<OAuthClientRecord, 'redirectUris'>,
+  client: Pick<OAuthClientRecord, "redirectUris">,
   blockedHttpsHosts: readonly string[],
 ): boolean {
   return client.redirectUris.some((uri) => isBlockedOAuthRedirectUri(uri, blockedHttpsHosts));
 }
 
 export function isAllowedOAuthRedirectUri(raw: string): boolean {
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 2048) return false;
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 2048) return false;
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -286,15 +288,15 @@ export function isAllowedOAuthRedirectUri(raw: string): boolean {
     return false;
   }
   if (parsed.hash || parsed.username || parsed.password) return false;
-  if (parsed.protocol === 'https:') {
+  if (parsed.protocol === "https:") {
     return isPublicDnsHostname(parsed.hostname);
   }
-  if (parsed.protocol === 'http:') {
+  if (parsed.protocol === "http:") {
     return LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
   }
   if (isAllowedNativeAppScheme(parsed.protocol)) {
     const hasAuthorityOrPath =
-      parsed.hostname.length > 0 || (parsed.pathname.length > 0 && parsed.pathname !== '/');
+      parsed.hostname.length > 0 || (parsed.pathname.length > 0 && parsed.pathname !== "/");
     return hasAuthorityOrPath;
   }
   return false;
@@ -304,7 +306,10 @@ export function isOAuthAccessToken(token: string): boolean {
   return token.startsWith(OAUTH_ACCESS_TOKEN_PREFIX) && token.length >= 40;
 }
 
-export function parseScopeString(raw: string | null | undefined, fallback: readonly PatScope[]): PatScope[] {
+export function parseScopeString(
+  raw: string | null | undefined,
+  fallback: readonly PatScope[],
+): PatScope[] {
   if (!raw || !raw.trim()) return [...fallback];
   const scopes: PatScope[] = [];
   for (const part of raw.trim().split(/\s+/)) {
@@ -342,51 +347,59 @@ export async function registerOAuthClient(
   options: { blockedHttpsHosts?: readonly string[] } = {},
 ): Promise<RegisterClientResult> {
   const clientName =
-    typeof input.client_name === 'string' && input.client_name.trim().length > 0
+    typeof input.client_name === "string" && input.client_name.trim().length > 0
       ? input.client_name.trim().slice(0, 160)
-      : 'MCP Client';
+      : "MCP Client";
 
-  if (!Array.isArray(input.redirect_uris) || input.redirect_uris.length === 0 || input.redirect_uris.length > 10) {
-    throw new CloudError('INVALID_ARGUMENT', 'redirect_uris must be a non-empty array (max 10)', {
+  if (
+    !Array.isArray(input.redirect_uris) ||
+    input.redirect_uris.length === 0 ||
+    input.redirect_uris.length > 10
+  ) {
+    throw new CloudError("INVALID_ARGUMENT", "redirect_uris must be a non-empty array (max 10)", {
       status: 400,
     });
   }
   const blockedHttpsHosts = options.blockedHttpsHosts ?? [];
   const redirectUris: string[] = [];
   for (const uri of input.redirect_uris) {
-    if (typeof uri !== 'string' || !isAllowedOAuthRedirectUri(uri)) {
+    if (typeof uri !== "string" || !isAllowedOAuthRedirectUri(uri)) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
-        'redirect_uris must contain only loopback HTTP URIs, native app custom URI schemes, or public HTTPS hosts without fragments',
+        "INVALID_ARGUMENT",
+        "redirect_uris must contain only loopback HTTP URIs, native app custom URI schemes, or public HTTPS hosts without fragments",
         { status: 400 },
       );
     }
     if (isBlockedOAuthRedirectUri(uri, blockedHttpsHosts)) {
-      throw new CloudError('INVALID_ARGUMENT', 'redirect_uris contain a blocked HTTPS host', { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", "redirect_uris contain a blocked HTTPS host", {
+        status: 400,
+      });
     }
     if (!redirectUris.includes(uri)) redirectUris.push(uri);
   }
 
   const allowedAuthMethods: readonly OAuthAuthMethod[] = [
-    'none',
-    'client_secret_post',
-    'client_secret_basic',
+    "none",
+    "client_secret_post",
+    "client_secret_basic",
   ];
   const authMethod: OAuthAuthMethod =
-    typeof input.token_endpoint_auth_method === 'string' &&
+    typeof input.token_endpoint_auth_method === "string" &&
     allowedAuthMethods.includes(input.token_endpoint_auth_method as OAuthAuthMethod)
       ? (input.token_endpoint_auth_method as OAuthAuthMethod)
-      : 'none';
+      : "none";
 
-  const supportedGrants = new Set(['authorization_code', 'refresh_token']);
+  const supportedGrants = new Set(["authorization_code", "refresh_token"]);
   const requestedGrants = Array.isArray(input.grant_types)
-    ? input.grant_types.filter((g): g is string => typeof g === 'string' && supportedGrants.has(g))
-    : ['authorization_code', 'refresh_token'];
+    ? input.grant_types.filter((g): g is string => typeof g === "string" && supportedGrants.has(g))
+    : ["authorization_code", "refresh_token"];
   const grantTypes =
-    requestedGrants.length > 0 ? [...new Set(requestedGrants)] : ['authorization_code', 'refresh_token'];
+    requestedGrants.length > 0
+      ? [...new Set(requestedGrants)]
+      : ["authorization_code", "refresh_token"];
 
   const clientId = `om_client_${randomHex(12)}`;
-  const rawSecret = authMethod === 'none' ? null : `om_csec_${randomBase64Url(32)}`;
+  const rawSecret = authMethod === "none" ? null : `om_csec_${randomBase64Url(32)}`;
   const clientSecretHash = rawSecret ? sha256Hex(rawSecret) : null;
 
   const created = await store.createOAuthClient({
@@ -438,28 +451,32 @@ export async function validateAuthorizeRequest(
   },
 ): Promise<ValidatedAuthorizeParams> {
   if (!params.clientId) {
-    throw new CloudError('INVALID_ARGUMENT', 'client_id is required', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "client_id is required", { status: 400 });
   }
   const client = await store.findOAuthClient(params.clientId);
   if (!client) {
-    throw new CloudError('INVALID_ARGUMENT', 'Unknown OAuth client_id', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "Unknown OAuth client_id", { status: 400 });
   }
   if (!params.redirectUri || !client.redirectUris.includes(params.redirectUri)) {
-    throw new CloudError('INVALID_ARGUMENT', 'redirect_uri does not match registered client', {
+    throw new CloudError("INVALID_ARGUMENT", "redirect_uri does not match registered client", {
       status: 400,
     });
   }
   if (isOAuthClientBlocked(client, cfg.blockedHttpsHosts)) {
-    throw new CloudError('INVALID_ARGUMENT', 'OAuth client is blocked', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "OAuth client is blocked", { status: 400 });
   }
-  if (params.responseType !== 'code') {
-    throw new CloudError('INVALID_ARGUMENT', 'response_type must be code', { status: 400 });
+  if (params.responseType !== "code") {
+    throw new CloudError("INVALID_ARGUMENT", "response_type must be code", { status: 400 });
   }
-  if (!params.codeChallenge || params.codeChallenge.length < 43 || params.codeChallenge.length > 128) {
-    throw new CloudError('INVALID_ARGUMENT', 'PKCE code_challenge is required', { status: 400 });
+  if (
+    !params.codeChallenge ||
+    params.codeChallenge.length < 43 ||
+    params.codeChallenge.length > 128
+  ) {
+    throw new CloudError("INVALID_ARGUMENT", "PKCE code_challenge is required", { status: 400 });
   }
-  if (params.codeChallengeMethod !== 'S256') {
-    throw new CloudError('INVALID_ARGUMENT', 'OAuth 2.1 requires code_challenge_method=S256', {
+  if (params.codeChallengeMethod !== "S256") {
+    throw new CloudError("INVALID_ARGUMENT", "OAuth 2.1 requires code_challenge_method=S256", {
       status: 400,
     });
   }
@@ -469,7 +486,7 @@ export async function validateAuthorizeRequest(
     normalizedResource = normalizeResourceUrl(params.resource);
     const expectedResource = normalizeResourceUrl(cfg.resourceUrl);
     if (!normalizedResource || normalizedResource !== expectedResource) {
-      throw new CloudError('INVALID_ARGUMENT', 'Invalid RFC 8707 resource parameter', {
+      throw new CloudError("INVALID_ARGUMENT", "Invalid RFC 8707 resource parameter", {
         status: 400,
       });
     }
@@ -477,14 +494,14 @@ export async function validateAuthorizeRequest(
 
   // Self-registered MCP clients must never be granted workspace:admin.
   const scopes = parseScopeString(params.scope, cfg.supportedScopes).filter(
-    (s) => s !== 'workspace:admin',
+    (s) => s !== "workspace:admin",
   );
   const safeScopes = scopes.length > 0 ? scopes : [...cfg.supportedScopes];
   return {
     client,
     redirectUri: params.redirectUri,
     state: params.state ?? null,
-    scope: safeScopes.join(' '),
+    scope: safeScopes.join(" "),
     scopes: safeScopes,
     codeChallenge: params.codeChallenge,
     resource: normalizedResource ?? normalizeResourceUrl(cfg.resourceUrl),
@@ -498,10 +515,10 @@ export async function issueAuthorizationCode(
   options: { issuer?: string } = {},
 ): Promise<{ code: string; redirectUrl: string }> {
   const effectiveScopes = intersectScopesWithRole(validated.scopes, auth.role).filter(
-    (s) => s !== 'workspace:admin',
+    (s) => s !== "workspace:admin",
   );
   if (effectiveScopes.length === 0) {
-    throw new CloudError('FORBIDDEN', 'No requested scopes are permitted for your workspace role', {
+    throw new CloudError("FORBIDDEN", "No requested scopes are permitted for your workspace role", {
       status: 403,
     });
   }
@@ -516,19 +533,19 @@ export async function issueAuthorizationCode(
     userId: auth.userId,
     workspaceId: auth.workspaceId,
     redirectUri: validated.redirectUri,
-    scope: effectiveScopes.join(' '),
+    scope: effectiveScopes.join(" "),
     codeChallenge: validated.codeChallenge,
     resource: validated.resource,
     expiresAt,
   });
 
   const redirect = new URL(validated.redirectUri);
-  redirect.searchParams.set('code', code);
+  redirect.searchParams.set("code", code);
   if (validated.state) {
-    redirect.searchParams.set('state', validated.state);
+    redirect.searchParams.set("state", validated.state);
   }
   if (options.issuer) {
-    redirect.searchParams.set('iss', options.issuer);
+    redirect.searchParams.set("iss", options.issuer);
   }
   return { code, redirectUrl: redirect.toString() };
 }
@@ -550,22 +567,19 @@ export interface OAuthTokenRequest {
 
 export interface OAuthTokenResponse {
   access_token: string;
-  token_type: 'Bearer';
+  token_type: "Bearer";
   expires_in: number;
   refresh_token: string;
   scope: string;
 }
 
-function authenticateOAuthClient(
-  client: OAuthClientRecord,
-  suppliedSecret?: string,
-): void {
-  if (client.tokenEndpointAuthMethod === 'none') return;
+function authenticateOAuthClient(client: OAuthClientRecord, suppliedSecret?: string): void {
+  if (client.tokenEndpointAuthMethod === "none") return;
   if (!suppliedSecret || !client.clientSecretHash) {
-    throw new CloudError('UNAUTHORIZED', 'invalid_client', { status: 401 });
+    throw new CloudError("UNAUTHORIZED", "invalid_client", { status: 401 });
   }
   if (!timingSafeStringEqual(sha256Hex(suppliedSecret), client.clientSecretHash)) {
-    throw new CloudError('UNAUTHORIZED', 'invalid_client', { status: 401 });
+    throw new CloudError("UNAUTHORIZED", "invalid_client", { status: 401 });
   }
 }
 
@@ -575,39 +589,47 @@ export async function exchangeOAuthToken(
   req: OAuthTokenRequest,
 ): Promise<OAuthTokenResponse> {
   if (!req.clientId) {
-    throw new CloudError('INVALID_ARGUMENT', 'client_id is required', { status: 400 });
+    throw new CloudError("INVALID_ARGUMENT", "client_id is required", { status: 400 });
   }
   const client = await store.findOAuthClient(req.clientId);
   if (!client || isOAuthClientBlocked(client, cfg.blockedHttpsHosts)) {
-    throw new CloudError('UNAUTHORIZED', 'invalid_client', { status: 401 });
+    throw new CloudError("UNAUTHORIZED", "invalid_client", { status: 401 });
   }
   authenticateOAuthClient(client, req.clientSecret);
 
-  if (req.grantType === 'authorization_code') {
+  if (req.grantType === "authorization_code") {
     if (!req.code || !req.redirectUri || !req.codeVerifier) {
-      throw new CloudError('INVALID_ARGUMENT', 'code, redirect_uri, and code_verifier are required', {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "code, redirect_uri, and code_verifier are required",
+        {
+          status: 400,
+        },
+      );
     }
     const consumed = await store.consumeOAuthAuthCode(sha256Hex(req.code));
     if (!consumed) {
-      throw new CloudError('INVALID_ARGUMENT', 'invalid_grant: authorization code expired or already used', {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "invalid_grant: authorization code expired or already used",
+        {
+          status: 400,
+        },
+      );
     }
     if (consumed.clientId !== client.clientId || consumed.redirectUri !== req.redirectUri) {
-      throw new CloudError('INVALID_ARGUMENT', 'invalid_grant: client or redirect_uri mismatch', {
+      throw new CloudError("INVALID_ARGUMENT", "invalid_grant: client or redirect_uri mismatch", {
         status: 400,
       });
     }
     if (!verifyPkceS256(req.codeVerifier, consumed.codeChallenge)) {
-      throw new CloudError('INVALID_ARGUMENT', 'invalid_grant: PKCE verification failed', {
+      throw new CloudError("INVALID_ARGUMENT", "invalid_grant: PKCE verification failed", {
         status: 400,
       });
     }
     if (req.resource && consumed.resource) {
       if (normalizeResourceUrl(req.resource) !== normalizeResourceUrl(consumed.resource)) {
-        throw new CloudError('INVALID_ARGUMENT', 'invalid_target: resource mismatch', {
+        throw new CloudError("INVALID_ARGUMENT", "invalid_target: resource mismatch", {
           status: 400,
         });
       }
@@ -622,24 +644,28 @@ export async function exchangeOAuthToken(
     });
   }
 
-  if (req.grantType === 'refresh_token') {
+  if (req.grantType === "refresh_token") {
     if (!req.refreshToken) {
-      throw new CloudError('INVALID_ARGUMENT', 'refresh_token is required', { status: 400 });
+      throw new CloudError("INVALID_ARGUMENT", "refresh_token is required", { status: 400 });
     }
     const refreshHash = sha256Hex(req.refreshToken);
     const existing = await store.findActiveOAuthTokenByRefreshHash(refreshHash);
     if (!existing || existing.clientId !== client.clientId) {
       await revokeConnectionOnRefreshReuse(store, refreshHash, client.clientId);
-      throw new CloudError('INVALID_ARGUMENT', 'invalid_grant: refresh token is invalid or expired', {
-        status: 400,
-      });
+      throw new CloudError(
+        "INVALID_ARGUMENT",
+        "invalid_grant: refresh token is invalid or expired",
+        {
+          status: 400,
+        },
+      );
     }
     // Rotate refresh token atomically: revoke previous row before issuing a fresh pair.
     const revoked = await store.revokeOAuthTokenById(existing.id);
     if (!revoked) {
       throw new CloudError(
-        'INVALID_ARGUMENT',
-        'invalid_grant: refresh token already used or revoked',
+        "INVALID_ARGUMENT",
+        "invalid_grant: refresh token already used or revoked",
         { status: 400 },
       );
     }
@@ -653,7 +679,7 @@ export async function exchangeOAuthToken(
     });
   }
 
-  throw new CloudError('INVALID_ARGUMENT', 'unsupported_grant_type', { status: 400 });
+  throw new CloudError("INVALID_ARGUMENT", "unsupported_grant_type", { status: 400 });
 }
 
 /**
@@ -704,7 +730,7 @@ async function mintOAuthTokenPair(
 
   return {
     access_token: accessToken,
-    token_type: 'Bearer',
+    token_type: "Bearer",
     expires_in: ACCESS_TOKEN_TTL_SEC,
     refresh_token: refreshToken,
     scope: input.scope,
@@ -740,14 +766,14 @@ export async function verifyOAuthAccessToken(
   const membership = await store.findMembership(row.workspaceId, row.userId);
   if (!membership) return null;
 
-  const tokenScopes = parseScopeString(row.scope, []).filter((s) => s !== 'workspace:admin');
+  const tokenScopes = parseScopeString(row.scope, []).filter((s) => s !== "workspace:admin");
   const effectiveScopes = intersectScopesWithRole(tokenScopes, membership.role);
 
   const touchKey = `om:oauth:touch:${row.id}`;
   if (options.cache) {
     const recentlyTouched = await options.cache.get(touchKey);
     if (!recentlyTouched) {
-      await options.cache.set(touchKey, '1', OAUTH_TOUCH_THROTTLE_SEC);
+      await options.cache.set(touchKey, "1", OAUTH_TOUCH_THROTTLE_SEC);
       void store.touchOAuthToken(row.id).catch(() => {});
     }
   } else {
@@ -760,8 +786,8 @@ export async function verifyOAuthAccessToken(
     role: membership.role,
     scopes: effectiveScopes,
     authMode: options.authMode,
-    authMethod: 'oauth_bearer',
-    entry: 'mcp',
+    authMethod: "oauth_bearer",
+    entry: "mcp",
     clientId: row.clientId,
     externalWorkspaceId: membership.workspace.externalWorkspaceId,
     authUserId: membership.user.oidcSub,
@@ -779,21 +805,33 @@ export async function verifyOAuthAccessToken(
 
 function escapeHtml(text: string): string {
   return text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 const SCOPE_DESCRIPTIONS: Readonly<Record<string, { title: string; detail: string }>> = {
-  'projects:read': { title: '查看工作区中的创作项目与目录', detail: '读取游戏/视频模板目录、项目文件与版本历史' },
-  'projects:write': { title: '编辑工作区中的创作项目', detail: '创建和修改项目内容、场景与版本' },
-  'assets:read': { title: '读取工作区素材与免费素材库', detail: '检索免费 2D/3D 素材并访问素材库中的媒体文件' },
-  'assets:write': { title: '上传与导入工作区素材', detail: '导入新的图片、音频和视频素材' },
-  'exports:write': { title: '发起项目渲染与导出', detail: '提交导出任务并下载成片或产物' },
-  'media:generate': { title: '调用 AI 模型生成多模态素材', detail: '生成图片、视频、音效、配音和音乐' },
-  'mcp:tools': { title: '通过 MCP 连接 OpenDesign 云端能力', detail: '在当前 Agent 中调用 OpenGame 与 OpenMotion 云端创作工具' },
+  "projects:read": {
+    title: "查看工作区中的创作项目与目录",
+    detail: "读取游戏/视频模板目录、项目文件与版本历史",
+  },
+  "projects:write": { title: "编辑工作区中的创作项目", detail: "创建和修改项目内容、场景与版本" },
+  "assets:read": {
+    title: "读取工作区素材与免费素材库",
+    detail: "检索免费 2D/3D 素材并访问素材库中的媒体文件",
+  },
+  "assets:write": { title: "上传与导入工作区素材", detail: "导入新的图片、音频和视频素材" },
+  "exports:write": { title: "发起项目渲染与导出", detail: "提交导出任务并下载成片或产物" },
+  "media:generate": {
+    title: "调用 AI 模型生成多模态素材",
+    detail: "生成图片、视频、音效、配音和音乐",
+  },
+  "mcp:tools": {
+    title: "通过 MCP 连接 OpenDesign 云端能力",
+    detail: "在当前 Agent 中调用 OpenGame 与 OpenMotion 云端创作工具",
+  },
 };
 
 interface ConsentPermissionGroup {
@@ -805,30 +843,30 @@ function summarizeConsentScopes(scopes: readonly string[]): ConsentPermissionGro
   const remaining = new Set(scopes);
   const groups: ConsentPermissionGroup[] = [];
 
-  if (remaining.has('projects:read') && remaining.has('projects:write')) {
-    remaining.delete('projects:read');
-    remaining.delete('projects:write');
+  if (remaining.has("projects:read") && remaining.has("projects:write")) {
+    remaining.delete("projects:read");
+    remaining.delete("projects:write");
     groups.push({
-      title: '查看并编辑当前工作区的创作项目',
-      detail: '读取游戏/视频模板与脚手架目录，并在所选工作区中创建和修改项目与版本历史',
+      title: "查看并编辑当前工作区的创作项目",
+      detail: "读取游戏/视频模板与脚手架目录，并在所选工作区中创建和修改项目与版本历史",
     });
   }
 
-  if (remaining.has('assets:read') && remaining.has('assets:write')) {
-    remaining.delete('assets:read');
-    remaining.delete('assets:write');
+  if (remaining.has("assets:read") && remaining.has("assets:write")) {
+    remaining.delete("assets:read");
+    remaining.delete("assets:write");
     groups.push({
-      title: '读取、检索与导入工作区素材',
-      detail: '检索 2D/3D 免费素材库，并访问或上传图片、视频和音频文件',
+      title: "读取、检索与导入工作区素材",
+      detail: "检索 2D/3D 免费素材库，并访问或上传图片、视频和音频文件",
     });
   }
 
-  if (remaining.has('media:generate') && remaining.has('exports:write')) {
-    remaining.delete('media:generate');
-    remaining.delete('exports:write');
+  if (remaining.has("media:generate") && remaining.has("exports:write")) {
+    remaining.delete("media:generate");
+    remaining.delete("exports:write");
     groups.push({
-      title: 'AI 多模态素材生成与渲染导出',
-      detail: '调用平台模型生成图片、音效、配音和视频素材，并按需发起导出',
+      title: "AI 多模态素材生成与渲染导出",
+      detail: "调用平台模型生成图片、音效、配音和视频素材，并按需发起导出",
     });
   }
 
@@ -836,7 +874,7 @@ function summarizeConsentScopes(scopes: readonly string[]): ConsentPermissionGro
     if (!remaining.has(scope)) continue;
     remaining.delete(scope);
     const desc = SCOPE_DESCRIPTIONS[scope];
-    groups.push(desc ?? { title: scope, detail: '请求此工作区权限' });
+    groups.push(desc ?? { title: scope, detail: "请求此工作区权限" });
   }
 
   return groups;
@@ -869,7 +907,7 @@ export function renderOAuthConsentHtml(input: {
       ([name, value]) =>
         `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`,
     )
-    .join('\n');
+    .join("\n");
 
   const permissionItems = summarizeConsentScopes(input.scopes)
     .map(
@@ -881,17 +919,19 @@ export function renderOAuthConsentHtml(input: {
           </div>
         </li>`,
     )
-    .join('\n');
+    .join("\n");
 
   const rawScopePills = input.scopes
     .map((scope) => `<code class="ui-badge scope-pill">${escapeHtml(scope)}</code>`)
-    .join('');
+    .join("");
 
   const redirectHostLabel = input.redirectUri
     ? formatRedirectHostLabel(input.redirectUri)
-    : 'Local application';
+    : "Local application";
   const unverifiedHttpsHost =
-    input.redirectUri && !input.redirectHostVerified ? httpsRedirectHostname(input.redirectUri) : null;
+    input.redirectUri && !input.redirectHostVerified
+      ? httpsRedirectHostname(input.redirectUri)
+      : null;
   const clientSubHtml = unverifiedHttpsHost
     ? `<span class="ui-badge ui-badge--warning">域名未验证</span>
         <span>·</span>
@@ -899,7 +939,7 @@ export function renderOAuthConsentHtml(input: {
     : `<span class="ui-badge unverified-pill">应用名未经验证</span>
         <span>·</span>
         <span>回调至 ${escapeHtml(redirectHostLabel)}</span>`;
-  const primaryAccountName = input.userDisplayName || input.userEmail || '当前登录账号';
+  const primaryAccountName = input.userDisplayName || input.userEmail || "当前登录账号";
   const secondaryAccountEmail =
     input.userEmail && input.userEmail !== primaryAccountName ? input.userEmail : null;
   const avatarInitial = primaryAccountName.slice(0, 1).toUpperCase();
@@ -915,16 +955,16 @@ export function renderOAuthConsentHtml(input: {
             ${input.workspaces
               .map(
                 (ws) =>
-                  `<option value="${escapeHtml(ws.id)}"${ws.id === input.workspaceId ? ' selected' : ''}>${escapeHtml(ws.name)} (${escapeHtml(ws.role)})</option>`,
+                  `<option value="${escapeHtml(ws.id)}"${ws.id === input.workspaceId ? " selected" : ""}>${escapeHtml(ws.name)} (${escapeHtml(ws.role)})</option>`,
               )
-              .join('\n')}
+              .join("\n")}
           </select>
         </div>`
-      : '';
+      : "";
 
   const switchAccountHtml = input.switchAccountUrl
     ? `<a class="ui-text-link switch-link" href="${escapeHtml(input.switchAccountUrl)}">换一个账号</a>`
-    : '';
+    : "";
 
   return `<!doctype html>
 <html lang="zh-CN" data-motion-ui>
@@ -1277,7 +1317,7 @@ export function renderOAuthConsentHtml(input: {
               ${avatarHtml}
               <div class="account-meta">
                 <div class="account-name">${escapeHtml(primaryAccountName)}</div>
-                ${secondaryAccountEmail ? `<div class="account-email">${escapeHtml(secondaryAccountEmail)}</div>` : ''}
+                ${secondaryAccountEmail ? `<div class="account-email">${escapeHtml(secondaryAccountEmail)}</div>` : ""}
               </div>
             </div>
             ${switchAccountHtml}
@@ -1286,7 +1326,7 @@ export function renderOAuthConsentHtml(input: {
         </div>
         <div class="section-title">此应用将获得以下权限</div>
         <ul class="perm-list">${permissionItems}</ul>
-        ${input.scopes.length > 0 ? `<details class="scope-details"><summary>查看详细权限标识 (${input.scopes.length})</summary><div class="scope-pills">${rawScopePills}</div></details>` : ''}
+        ${input.scopes.length > 0 ? `<details class="scope-details"><summary>查看详细权限标识 (${input.scopes.length})</summary><div class="scope-pills">${rawScopePills}</div></details>` : ""}
         <div class="note">同意后即可返回 Agent 继续游戏或视频创作；新建项目自动可用，已有项目需单独授权，可随时在「设置 → 已连接的应用」撤销。</div>
         <div class="actions">
           <button class="ui-button consent-action" type="submit" name="decision" value="deny">拒绝</button>

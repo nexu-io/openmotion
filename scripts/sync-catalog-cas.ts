@@ -1,42 +1,50 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { eq } from 'drizzle-orm';
-import { isMain } from '../shared/entry.ts';
-import { boundedMediaBody, downloadMedia, validateMediaLock } from '../shared/repository-media.ts';
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { eq } from "drizzle-orm";
+import { isMain } from "../shared/entry.ts";
+import { boundedMediaBody, downloadMedia, validateMediaLock } from "../shared/repository-media.ts";
 import {
   lfsPointer,
   loadRepositoryCatalog,
   maxLfsAssetBytes,
   maxTemplateAssetBytes,
   readRepositoryFile,
-} from '../shared/repository-template-catalog.ts';
-import type { BlobMetadata, StoragePort } from '../src/contracts/storage.ts';
-import { createDbHandle, type Database } from '../src/db/client.ts';
-import { asInsert, asUpdate } from '../src/db/helpers.ts';
+} from "../shared/repository-template-catalog.ts";
+import type { BlobMetadata, StoragePort } from "../src/contracts/storage.ts";
+import { createDbHandle, type Database } from "../src/db/client.ts";
+import { asInsert, asUpdate } from "../src/db/helpers.ts";
+import { catalogTemplateFiles, catalogTemplates } from "../src/db/schema/blobs-assets.ts";
+import { createLogger, type Logger } from "../src/infra/logger.ts";
+import { StorageService, catalogBlobKey } from "../src/infra/storage.ts";
 import {
-  catalogTemplateFiles,
-  catalogTemplates,
-} from '../src/db/schema/blobs-assets.ts';
-import { createLogger, type Logger } from '../src/infra/logger.ts';
-import { StorageService, catalogBlobKey } from '../src/infra/storage.ts';
-import { assembleBuiltinTemplate, BUILTIN_TEMPLATES } from '../src/services/builtin-template-source.ts';
+  assembleBuiltinTemplate,
+  BUILTIN_TEMPLATES,
+} from "../src/services/builtin-template-source.ts";
 import {
-  extractCatalogFileMetadata, mimeTypeForPath, normalizeCatalogAssetPath, sha256Hex,
-  type MediaMetadataHints, type PreparedCatalogFile, type PreparedCatalogTemplate,
-} from '../src/services/catalog-template-source.ts';
+  extractCatalogFileMetadata,
+  mimeTypeForPath,
+  normalizeCatalogAssetPath,
+  sha256Hex,
+  type MediaMetadataHints,
+  type PreparedCatalogFile,
+  type PreparedCatalogTemplate,
+} from "../src/services/catalog-template-source.ts";
 
-export { assembleBuiltinTemplate } from '../src/services/builtin-template-source.ts';
+export { assembleBuiltinTemplate } from "../src/services/builtin-template-source.ts";
 export {
-  extractCatalogFileMetadata, type MediaMetadataHints, type PreparedCatalogFile, type PreparedCatalogTemplate,
-} from '../src/services/catalog-template-source.ts';
+  extractCatalogFileMetadata,
+  type MediaMetadataHints,
+  type PreparedCatalogFile,
+  type PreparedCatalogTemplate,
+} from "../src/services/catalog-template-source.ts";
 
-const DEFAULT_REPO_ROOT = fileURLToPath(new URL('../', import.meta.url));
+const DEFAULT_REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const DEFAULT_CONCURRENCY = 8;
 const MAX_CONCURRENCY = 32;
 
 function envBoolean(value: string | undefined, fallback: boolean): boolean {
-  if (value === undefined || value.trim() === '') return fallback;
-  return ['1', 'true', 'yes', 'on'].includes(value.trim().toLowerCase());
+  if (value === undefined || value.trim() === "") return fallback;
+  return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
 }
 
 export interface SyncCatalogOptions {
@@ -85,32 +93,37 @@ export function parseSyncCatalogArgs(argv: readonly string[]): SyncCatalogOption
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--dry-run') {
+    if (arg === "--dry-run") {
       options.dryRun = true;
-    } else if (arg === '--builtin-only') {
+    } else if (arg === "--builtin-only") {
       options.builtinOnly = true;
-    } else if (arg === '--repo-only') {
+    } else if (arg === "--repo-only") {
       options.repoOnly = true;
-    } else if (arg === '--fetch-remote') {
+    } else if (arg === "--fetch-remote") {
       options.fetchRemote = true;
-    } else if (arg === '--limit' || arg.startsWith('--limit=')) {
-      const raw = arg.includes('=') ? arg.slice('--limit='.length) : argv[++i];
+    } else if (arg === "--limit" || arg.startsWith("--limit=")) {
+      const raw = arg.includes("=") ? arg.slice("--limit=".length) : argv[++i];
       const parsed = Number(raw);
       if (!Number.isSafeInteger(parsed) || parsed < 1) {
         throw new Error(`Invalid --limit value: ${String(raw)}`);
       }
       options.limit = parsed;
-    } else if (arg === '--concurrency' || arg.startsWith('--concurrency=')) {
-      const raw = arg.includes('=') ? arg.slice('--concurrency='.length) : argv[++i];
+    } else if (arg === "--concurrency" || arg.startsWith("--concurrency=")) {
+      const raw = arg.includes("=") ? arg.slice("--concurrency=".length) : argv[++i];
       const parsed = Number(raw);
       if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > MAX_CONCURRENCY) {
-        throw new Error(`Invalid --concurrency value (expected 1..${MAX_CONCURRENCY}): ${String(raw)}`);
+        throw new Error(
+          `Invalid --concurrency value (expected 1..${MAX_CONCURRENCY}): ${String(raw)}`,
+        );
       }
       options.concurrency = parsed;
-    } else if (arg === '--template' || arg.startsWith('--template=')) {
-      const raw = arg.includes('=') ? arg.slice('--template='.length) : argv[++i];
-      if (!raw) throw new Error('Missing value for --template');
-      for (const id of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    } else if (arg === "--template" || arg.startsWith("--template=")) {
+      const raw = arg.includes("=") ? arg.slice("--template=".length) : argv[++i];
+      if (!raw) throw new Error("Missing value for --template");
+      for (const id of raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         templateIds.push(id);
       }
     } else {
@@ -119,7 +132,7 @@ export function parseSyncCatalogArgs(argv: readonly string[]): SyncCatalogOption
   }
 
   if (options.builtinOnly && options.repoOnly) {
-    throw new Error('Cannot combine --builtin-only and --repo-only');
+    throw new Error("Cannot combine --builtin-only and --repo-only");
   }
   if (templateIds.length > 0) {
     options.templateIds = [...new Set(templateIds)];
@@ -165,14 +178,16 @@ interface RepoSourceManifest {
 export class CatalogRemoteIntegrityError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
-    this.name = 'CatalogRemoteIntegrityError';
+    this.name = "CatalogRemoteIntegrityError";
   }
 }
 
 function isMediaIntegrityError(error: unknown): boolean {
   if (error instanceof CatalogRemoteIntegrityError) return true;
   const msg = error instanceof Error ? error.message : String(error);
-  return /Media size mismatch|Media SHA-256 mismatch|exceeds its declared size|hash\/length mismatch/i.test(msg);
+  return /Media size mismatch|Media SHA-256 mismatch|exceeds its declared size|hash\/length mismatch/i.test(
+    msg,
+  );
 }
 
 async function fetchVerifiedCatalogRemoteBytes(
@@ -183,10 +198,10 @@ async function fetchVerifiedCatalogRemoteBytes(
   fetchImpl: typeof fetch,
 ): Promise<Buffer> {
   const parsed = new URL(url);
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
     throw new CatalogRemoteIntegrityError(`Invalid remote catalog asset URL for ${filePath}`);
   }
-  if (parsed.hostname === 'releases.open-design.ai') {
+  if (parsed.hostname === "releases.open-design.ai") {
     const lock = { path: filePath, url, bytes: expectedBytes, sha256: expectedSha256 };
     try {
       validateMediaLock(lock);
@@ -200,14 +215,17 @@ async function fetchVerifiedCatalogRemoteBytes(
       return await downloadMedia(lock, fetchImpl);
     } catch (error) {
       if (isMediaIntegrityError(error)) {
-        throw new CatalogRemoteIntegrityError(error instanceof Error ? error.message : String(error), { cause: error });
+        throw new CatalogRemoteIntegrityError(
+          error instanceof Error ? error.message : String(error),
+          { cause: error },
+        );
       }
       throw error;
     }
   }
-  if (parsed.hostname === 'r.open-design.ai' && parsed.pathname === `/files/${expectedSha256}`) {
+  if (parsed.hostname === "r.open-design.ai" && parsed.pathname === `/files/${expectedSha256}`) {
     const response = await fetchImpl(parsed, {
-      redirect: 'error',
+      redirect: "error",
       signal: AbortSignal.timeout(60_000),
     });
     let bytes: Buffer;
@@ -215,16 +233,23 @@ async function fetchVerifiedCatalogRemoteBytes(
       bytes = await boundedMediaBody(response, Math.min(expectedBytes, maxLfsAssetBytes));
     } catch (error) {
       if (isMediaIntegrityError(error)) {
-        throw new CatalogRemoteIntegrityError(error instanceof Error ? error.message : String(error), { cause: error });
+        throw new CatalogRemoteIntegrityError(
+          error instanceof Error ? error.message : String(error),
+          { cause: error },
+        );
       }
       throw error;
     }
     if (bytes.byteLength !== expectedBytes || sha256Hex(bytes) !== expectedSha256) {
-      throw new CatalogRemoteIntegrityError(`Downloaded asset hash/length mismatch for ${filePath}`);
+      throw new CatalogRemoteIntegrityError(
+        `Downloaded asset hash/length mismatch for ${filePath}`,
+      );
     }
     return bytes;
   }
-  throw new CatalogRemoteIntegrityError(`Unsupported remote catalog asset host for ${filePath}: ${parsed.hostname}`);
+  throw new CatalogRemoteIntegrityError(
+    `Unsupported remote catalog asset host for ${filePath}: ${parsed.hostname}`,
+  );
 }
 
 export async function assembleRepositoryTemplate(
@@ -240,20 +265,20 @@ export async function assembleRepositoryTemplate(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const manifestBytes = await readRepositoryFile(catalogRoot, `${id}/source/manifest.json`);
-  const manifest = JSON.parse(manifestBytes.toString('utf8')) as RepoSourceManifest;
+  const manifest = JSON.parse(manifestBytes.toString("utf8")) as RepoSourceManifest;
 
   let instructionsMd: string | null = null;
   try {
-    instructionsMd = (await readRepositoryFile(catalogRoot, `${id}/TEMPLATE.md`)).toString('utf8');
+    instructionsMd = (await readRepositoryFile(catalogRoot, `${id}/TEMPLATE.md`)).toString("utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 
   let motionMd: string | null = null;
   try {
-    motionMd = (await readRepositoryFile(catalogRoot, `${id}/source/motion.md`)).toString('utf8');
+    motionMd = (await readRepositoryFile(catalogRoot, `${id}/source/motion.md`)).toString("utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
 
   const entryFiles = Array.isArray(record.entry.files) ? record.entry.files : [];
@@ -282,10 +307,10 @@ export async function assembleRepositoryTemplate(
 
   // Include source/manifest.json itself as a non-project catalog file for guide/inspection routes.
   files.push({
-    path: 'manifest.json',
+    path: "manifest.json",
     sha256: sha256Hex(manifestBytes),
     sizeBytes: manifestBytes.byteLength,
-    mimeType: 'application/json; charset=utf-8',
+    mimeType: "application/json; charset=utf-8",
     metadata: null,
     isProjectFile: false,
     isAvailable: true,
@@ -303,9 +328,13 @@ export async function assembleRepositoryTemplate(
 
     let diskBytes: Buffer | null = null;
     try {
-      diskBytes = await readRepositoryFile(catalogRoot, `${id}/source/${normalizedPath}`, maxTemplateAssetBytes);
+      diskBytes = await readRepositoryFile(
+        catalogRoot,
+        `${id}/source/${normalizedPath}`,
+        maxTemplateAssetBytes,
+      );
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
 
     if (diskBytes !== null) {
@@ -416,11 +445,12 @@ export async function assembleRepositoryTemplate(
 
   return {
     id,
-    kind: 'prism',
+    kind: "prism",
     catalogVersion: repo.version,
-    sortOrder: typeof record.entry.sortOrder === 'number' ? record.entry.sortOrder : 0,
-    featuredOrder: typeof record.entry.featuredOrder === 'number' ? record.entry.featuredOrder : null,
-    hasHtmlProject: files.some((file) => file.isProjectFile && file.path === 'index.html'),
+    sortOrder: typeof record.entry.sortOrder === "number" ? record.entry.sortOrder : 0,
+    featuredOrder:
+      typeof record.entry.featuredOrder === "number" ? record.entry.featuredOrder : null,
+    hasHtmlProject: files.some((file) => file.isProjectFile && file.path === "index.html"),
     metadata: {
       entry: record.entry,
       locales: record.locales,
@@ -469,10 +499,15 @@ export async function syncCatalogCas(
   options: SyncCatalogOptions = {},
 ): Promise<SyncCatalogSummary> {
   const dryRun = options.dryRun === true;
-  const concurrency = Math.max(1, Math.min(MAX_CONCURRENCY, options.concurrency ?? DEFAULT_CONCURRENCY));
+  const concurrency = Math.max(
+    1,
+    Math.min(MAX_CONCURRENCY, options.concurrency ?? DEFAULT_CONCURRENCY),
+  );
   const repoRoot = path.resolve(options.repoRoot ?? DEFAULT_REPO_ROOT);
   const runtimeRoot = path.resolve(options.runtimeRoot ?? repoRoot);
-  const catalogRoot = path.resolve(options.catalogRoot ?? path.join(repoRoot, 'library/templates/catalog'));
+  const catalogRoot = path.resolve(
+    options.catalogRoot ?? path.join(repoRoot, "library/templates/catalog"),
+  );
   const includeBuiltin = !options.repoOnly;
   const includeRepo = !options.builtinOnly;
   const filterIds = options.templateIds ? new Set(options.templateIds) : null;
@@ -523,8 +558,8 @@ export async function syncCatalogCas(
   let unavailableFiles = 0;
 
   const isImageMissingDimensions = (file: PreparedCatalogFile): boolean => {
-    const baseMime = file.mimeType.split(';')[0]?.trim().toLowerCase() ?? '';
-    return baseMime.startsWith('image/') && (!file.metadata?.width || !file.metadata?.height);
+    const baseMime = file.mimeType.split(";")[0]?.trim().toLowerCase() ?? "";
+    return baseMime.startsWith("image/") && (!file.metadata?.width || !file.metadata?.height);
   };
 
   const applyPersistedOrHydratedMetadata = async (
@@ -533,14 +568,21 @@ export async function syncCatalogCas(
     key: string,
   ): Promise<void> => {
     if (file.bytes !== null) return;
-    const saved = existingMetadataByKey.get(`${file.path}\0${file.sha256}`) ?? hydratedMetadataBySha.get(file.sha256);
+    const saved =
+      existingMetadataByKey.get(`${file.path}\0${file.sha256}`) ??
+      hydratedMetadataBySha.get(file.sha256);
     if (saved) {
       file.metadata = file.metadata ? { ...file.metadata, ...saved } : { ...saved };
     }
     if (isImageMissingDimensions(file)) {
       try {
         const s3Bytes = await deps.storage.getObjectBuffer(key, maxTemplateAssetBytes);
-        const extracted = extractCatalogFileMetadata(file.path, s3Bytes, file.mimeType, file.metadataHints);
+        const extracted = extractCatalogFileMetadata(
+          file.path,
+          s3Bytes,
+          file.mimeType,
+          file.metadataHints,
+        );
         if (extracted) {
           file.metadata = extracted;
           hydratedMetadataBySha.set(file.sha256, extracted);
@@ -555,7 +597,9 @@ export async function syncCatalogCas(
     file: PreparedCatalogFile,
     existingMetadataByKey: ReadonlyMap<string, BlobMetadata>,
   ): Promise<void> => {
-    const canFetchRemote = Boolean(options.fetchRemote && !file.isAvailable && file.bytes === null && file.remoteUrl);
+    const canFetchRemote = Boolean(
+      options.fetchRemote && !file.isAvailable && file.bytes === null && file.remoteUrl,
+    );
     if ((!file.isAvailable || file.bytes === null) && !canFetchRemote) {
       unavailableFiles++;
       return;
@@ -603,7 +647,12 @@ export async function syncCatalogCas(
             fetchImpl,
           );
           file.bytes = bytes;
-          file.metadata = extractCatalogFileMetadata(file.path, bytes, file.mimeType, file.metadataHints);
+          file.metadata = extractCatalogFileMetadata(
+            file.path,
+            bytes,
+            file.mimeType,
+            file.metadataHints,
+          );
           if (file.metadata) {
             hydratedMetadataBySha.set(file.sha256, file.metadata);
           }
@@ -611,7 +660,7 @@ export async function syncCatalogCas(
           if (error instanceof CatalogRemoteIntegrityError || options.strictRemote) {
             throw error;
           }
-          logger?.warn('Catalog remote asset fetch unavailable; marking file unavailable', {
+          logger?.warn("Catalog remote asset fetch unavailable; marking file unavailable", {
             path: file.path,
             sha256: file.sha256,
             error: error instanceof Error ? error.message : String(error),
@@ -658,12 +707,14 @@ export async function syncCatalogCas(
         .from(catalogTemplateFiles)
         .where(eq(catalogTemplateFiles.templateId, template.id));
       for (const row of existingRows) {
-        if (row.metadata && typeof row.metadata === 'object') {
+        if (row.metadata && typeof row.metadata === "object") {
           existingMetadataByKey.set(`${row.path}\0${row.sha256}`, row.metadata as BlobMetadata);
         }
       }
     }
-    await runWithConcurrency(template.files, concurrency, (file) => ensureBlobInS3(file, existingMetadataByKey));
+    await runWithConcurrency(template.files, concurrency, (file) =>
+      ensureBlobInS3(file, existingMetadataByKey),
+    );
 
     if (!dryRun) {
       const now = new Date();
@@ -737,7 +788,7 @@ export async function syncCatalogCas(
     templateIds: prepared.map((item) => item.id),
   };
 
-  logger?.info('Catalog CAS sync complete', { ...summary });
+  logger?.info("Catalog CAS sync complete", { ...summary });
   return summary;
 }
 
@@ -749,7 +800,7 @@ export async function runSyncCatalogCli(
   argv: readonly string[] = process.argv.slice(2),
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<SyncCatalogSummary> {
-  const logger = createLogger({ bindings: { service: 'catalog-sync' } });
+  const logger = createLogger({ bindings: { service: "catalog-sync" } });
   const options = parseSyncCatalogArgs(argv);
   if (options.fetchRemote === undefined && envBoolean(env.CATALOG_SYNC_FETCH_REMOTE, false)) {
     options.fetchRemote = true;
@@ -760,18 +811,18 @@ export async function runSyncCatalogCli(
 
   const databaseUrl = env.DATABASE_URL?.trim();
   if (!databaseUrl) {
-    throw new Error('DATABASE_URL is required to sync catalog templates to PostgreSQL.');
+    throw new Error("DATABASE_URL is required to sync catalog templates to PostgreSQL.");
   }
 
   const storage = new StorageService({
-    bucket: env.S3_BUCKET?.trim() || 'openmotion',
-    region: env.S3_REGION?.trim() || 'us-east-1',
+    bucket: env.S3_BUCKET?.trim() || "openmotion",
+    region: env.S3_REGION?.trim() || "us-east-1",
     endpoint: env.S3_ENDPOINT?.trim() || undefined,
     publicEndpoint: env.S3_PUBLIC_ENDPOINT?.trim() || undefined,
     accessKeyId: env.S3_ACCESS_KEY_ID?.trim() || undefined,
     secretAccessKey: env.S3_SECRET_ACCESS_KEY?.trim() || undefined,
     forcePathStyle: envBoolean(env.S3_FORCE_PATH_STYLE, true),
-    publicOrigin: env.APP_PUBLIC_ORIGIN?.trim() || 'http://127.0.0.1:4173',
+    publicOrigin: env.APP_PUBLIC_ORIGIN?.trim() || "http://127.0.0.1:4173",
   });
 
   const dbHandle = createDbHandle({
@@ -790,8 +841,8 @@ export async function runSyncCatalogCli(
 
 if (isMain(import.meta.url)) {
   runSyncCatalogCli().catch((error) => {
-    const logger = createLogger({ bindings: { service: 'catalog-sync' } });
-    logger.error('Catalog CAS sync failed', { error });
+    const logger = createLogger({ bindings: { service: "catalog-sync" } });
+    logger.error("Catalog CAS sync failed", { error });
     process.exitCode = 1;
   });
 }

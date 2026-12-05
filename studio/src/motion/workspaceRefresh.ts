@@ -4,7 +4,10 @@ export const activeWorkspaceInterval = 1800;
 
 // The editor already owns the project SSE connection. Unscoped views and older
 // servers still reconcile through bounded reads.
-type ProjectActivity = (projectId: string, event: 'render-updated' | 'catalog-changed' | 'history-changed' | 'connected' | 'reconnected') => void;
+type ProjectActivity = (
+  projectId: string,
+  event: "render-updated" | "catalog-changed" | "history-changed" | "connected" | "reconnected",
+) => void;
 const activityListeners = new Set<ProjectActivity>();
 
 export const notifyProjectActivity: ProjectActivity = (projectId, event) => {
@@ -13,7 +16,9 @@ export const notifyProjectActivity: ProjectActivity = (projectId, event) => {
 
 export function subscribeProjectActivity(listener: ProjectActivity) {
   activityListeners.add(listener);
-  return () => { activityListeners.delete(listener); };
+  return () => {
+    activityListeners.delete(listener);
+  };
 }
 
 export function watchWorkspaceRead(
@@ -43,7 +48,7 @@ export function watchWorkspaceRead(
     let delay: number;
     try {
       delay = await read();
-      if (!signal.aborted) settled('');
+      if (!signal.aborted) settled("");
       retry = activeWorkspaceInterval;
     } catch (error) {
       if (!signal.aborted) settled((error as Error).message);
@@ -57,13 +62,17 @@ export function watchWorkspaceRead(
 
   const resume = () => schedule(0);
   const onVisibilityChange = () => schedule(Infinity);
-  document.addEventListener('visibilitychange', onVisibilityChange);
-  window.addEventListener('online', resume);
-  signal.addEventListener('abort', () => {
-    clearTimeout(timer);
-    document.removeEventListener('visibilitychange', onVisibilityChange);
-    window.removeEventListener('online', resume);
-  }, { once: true });
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  window.addEventListener("online", resume);
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", resume);
+    },
+    { once: true },
+  );
   if (canRead()) void run();
   else schedule(0);
   return schedule;

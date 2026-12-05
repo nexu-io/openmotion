@@ -10,7 +10,7 @@ export {
   serializeRuntimeConfigScript,
   type BrowserObservabilityConfig,
   type BrowserObservabilityInput,
-} from './config.ts';
+} from "./config.ts";
 
 export {
   isExtensionOnlyStackText,
@@ -28,4 +28,4 @@ export {
   type SentryLikeExceptionValue,
   type SentryLikeSpan,
   type SentryLikeStackFrame,
-} from './sanitize.ts';
+} from "./sanitize.ts";

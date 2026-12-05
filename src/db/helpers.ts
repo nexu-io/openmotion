@@ -1,7 +1,7 @@
-import type { SQL } from 'drizzle-orm';
-import type { PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import type { SQL } from "drizzle-orm";
+import type { PgTable, PgUpdateSetSource } from "drizzle-orm/pg-core";
 
-type TableColumns<TTable extends PgTable> = TTable['_']['columns'];
+type TableColumns<TTable extends PgTable> = TTable["_"]["columns"];
 type ColumnData<TColumn> = TColumn extends { _: { data: infer TData } } ? TData : unknown;
 
 export type TypedInsertValues<TTable extends PgTable> = {
@@ -24,8 +24,8 @@ export type TypedUpdateValues<TTable extends PgTable> = {
 export function asInsert<TTable extends PgTable>(
   _table: TTable,
   values: TypedInsertValues<TTable>,
-): TTable['$inferInsert'] {
-  return values as unknown as TTable['$inferInsert'];
+): TTable["$inferInsert"] {
+  return values as unknown as TTable["$inferInsert"];
 }
 
 /**

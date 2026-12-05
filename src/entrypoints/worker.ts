@@ -1,9 +1,9 @@
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { getConfig } from '../infra/config.ts';
-import { createLogger } from '../infra/logger.ts';
-import { createPlatformModelGateway } from '../services/model-gateway.ts';
-import { startWorkerRuntime, type WorkerRuntimeHandle } from '../workers/worker.ts';
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { getConfig } from "../infra/config.ts";
+import { createLogger } from "../infra/logger.ts";
+import { createPlatformModelGateway } from "../services/model-gateway.ts";
+import { startWorkerRuntime, type WorkerRuntimeHandle } from "../workers/worker.ts";
 
 export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
   const config = getConfig();
@@ -11,7 +11,7 @@ export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
     level: config.LOG_LEVEL,
     bindings: { service: `worker-${config.WORKER_ROLE}`, role: config.WORKER_ROLE },
   });
-  logger.info('Booting OpenMotion cloud worker entrypoint', {
+  logger.info("Booting OpenMotion cloud worker entrypoint", {
     role: config.WORKER_ROLE,
     nodeEnv: config.NODE_ENV,
     mediaConcurrency: config.MEDIA_CONCURRENCY,
@@ -20,7 +20,7 @@ export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
     modelGatewayMode: config.MODEL_GATEWAY_MODE,
   });
   const modelGateway =
-    config.WORKER_ROLE === 'media' ? createPlatformModelGateway(config) : undefined;
+    config.WORKER_ROLE === "media" ? createPlatformModelGateway(config) : undefined;
   return startWorkerRuntime({
     config,
     logger,
@@ -37,8 +37,8 @@ function isDirectEntry(): boolean {
 
 if (isDirectEntry()) {
   runWorkerEntrypoint().catch((error) => {
-    const logger = createLogger({ level: 'error', bindings: { service: 'worker-entrypoint' } });
-    logger.error('Fatal worker startup failure', { error });
+    const logger = createLogger({ level: "error", bindings: { service: "worker-entrypoint" } });
+    logger.error("Fatal worker startup failure", { error });
     process.exit(1);
   });
 }

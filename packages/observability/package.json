@@ -2,9 +2,12 @@
   "name": "@openmotion/observability",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "description": "Cloud web observability (Sentry error, performance tracing, and sourcemap build tooling) decoupled from @openmotion/tracking.",
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

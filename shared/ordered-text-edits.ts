@@ -1,7 +1,7 @@
-import type { TextPatch } from './text-patch.ts';
+import type { TextPatch } from "./text-patch.ts";
 
 export const MAX_ORDERED_TEXT_EDITS = 128;
-export const ORDERED_TEXT_EDITS_HEADER = 'X-OpenMotion-Ordered-Edits';
+export const ORDERED_TEXT_EDITS_HEADER = "X-OpenMotion-Ordered-Edits";
 
 export type OrderedTextEditBase = string | null | { after: string };
 export type OrderedTextEditFile = { path: string; baseVersion: OrderedTextEditBase } & (

@@ -1,10 +1,10 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from "drizzle-orm";
 import {
   DEFAULT_BLOB_GC_GRACE_SECONDS,
   type BlobGcJobName,
   type BlobGcPayloadMap,
-} from '../contracts/jobs.ts';
-import type { StoragePort } from '../contracts/storage.ts';
+} from "../contracts/jobs.ts";
+import type { StoragePort } from "../contracts/storage.ts";
 import {
   finalizeBlobDeletion,
   markZeroRefForDeletion,
@@ -13,17 +13,13 @@ import {
   type ClaimedGcBlob,
   type MarkUnreferencedBlobsOptions,
   type ReconcileBlobRefCountsResult,
-} from '../db/cas.ts';
-import type { Database } from '../db/client.ts';
-import { asUpdate } from '../db/helpers.ts';
-import { createTextCheckpoints } from '../services/text-checkpoints.ts';
-import { uploadTickets } from '../db/schema/blobs-assets.ts';
-import type { Logger } from '../infra/logger.ts';
-import {
-  blobDerivedPrefix,
-  blobThumbnailsPrefix,
-  workspaceBlobKey,
-} from '../infra/storage.ts';
+} from "../db/cas.ts";
+import type { Database } from "../db/client.ts";
+import { asUpdate } from "../db/helpers.ts";
+import { createTextCheckpoints } from "../services/text-checkpoints.ts";
+import { uploadTickets } from "../db/schema/blobs-assets.ts";
+import type { Logger } from "../infra/logger.ts";
+import { blobDerivedPrefix, blobThumbnailsPrefix, workspaceBlobKey } from "../infra/storage.ts";
 
 export interface BlobGcCasOps {
   reconcileDriftedBlobRefCounts?(
@@ -40,7 +36,7 @@ export interface BlobGcCasOps {
 
 export interface BlobGcDeps {
   readonly db: Database;
-  readonly storage: Pick<StoragePort, 'deleteObject' | 'deletePrefix' | 'ensureTextCheckpoint'>;
+  readonly storage: Pick<StoragePort, "deleteObject" | "deletePrefix" | "ensureTextCheckpoint">;
   readonly logger: Logger;
   readonly casOps?: BlobGcCasOps;
 }
@@ -87,7 +83,7 @@ const DEFAULT_CAS_OPS: BlobGcCasOps = {
  */
 export async function sweepUnreferencedBlobs(
   deps: BlobGcDeps,
-  payload: BlobGcPayloadMap['sweep_unreferenced_blobs'],
+  payload: BlobGcPayloadMap["sweep_unreferenced_blobs"],
 ): Promise<SweepUnreferencedBlobsResult> {
   const cas = deps.casOps ?? DEFAULT_CAS_OPS;
   const reconciled = cas.reconcileDriftedBlobRefCounts
@@ -95,7 +91,7 @@ export async function sweepUnreferencedBlobs(
     : { healedLive: 0, markedUnreferenced: 0 };
 
   if (reconciled.healedLive > 0 || reconciled.markedUnreferenced > 0) {
-    deps.logger.warn('CAS GC reconciled drifted workspace_blobs ref_counts', {
+    deps.logger.warn("CAS GC reconciled drifted workspace_blobs ref_counts", {
       healedLive: reconciled.healedLive,
       markedUnreferenced: reconciled.markedUnreferenced,
     });
@@ -130,25 +126,27 @@ export async function sweepUnreferencedBlobs(
       if (finalized) {
         deleted += 1;
       } else {
-        deps.logger.warn('CAS GC finalize skipped (blob no longer deleting/unreferenced)', {
+        deps.logger.warn("CAS GC finalize skipped (blob no longer deleting/unreferenced)", {
           workspaceId: blob.workspaceId,
           sha256: blob.sha256,
         });
       }
     } catch (error) {
       failed += 1;
-      deps.logger.error('CAS GC S3 deletion failed; reverting gc_state to active', {
+      deps.logger.error("CAS GC S3 deletion failed; reverting gc_state to active", {
         workspaceId: blob.workspaceId,
         sha256: blob.sha256,
         error,
       });
-      await cas.resurrectBlobIfReferenced(deps.db, blob.workspaceId, blob.sha256).catch((resErr) => {
-        deps.logger.error('Failed to resurrect CAS blob after S3 GC error', {
-          workspaceId: blob.workspaceId,
-          sha256: blob.sha256,
-          error: resErr,
+      await cas
+        .resurrectBlobIfReferenced(deps.db, blob.workspaceId, blob.sha256)
+        .catch((resErr) => {
+          deps.logger.error("Failed to resurrect CAS blob after S3 GC error", {
+            workspaceId: blob.workspaceId,
+            sha256: blob.sha256,
+            error: resErr,
+          });
         });
-      });
     }
   }
 
@@ -170,13 +168,15 @@ export const runBlobGcSweep = sweepUnreferencedBlobs;
  */
 export async function sweepExpiredUploads(
   deps: BlobGcDeps,
-  payload: BlobGcPayloadMap['sweep_expired_uploads'],
+  payload: BlobGcPayloadMap["sweep_expired_uploads"],
 ): Promise<SweepExpiredUploadsResult> {
   const now = new Date();
   const expiredTickets = await deps.db
     .select()
     .from(uploadTickets)
-    .where(and(inArray(uploadTickets.state, ['issued', 'uploaded']), lte(uploadTickets.expiresAt, now)))
+    .where(
+      and(inArray(uploadTickets.state, ["issued", "uploaded"]), lte(uploadTickets.expiresAt, now)),
+    )
     .limit(payload.batchSize);
 
   let swept = 0;
@@ -190,18 +190,18 @@ export async function sweepExpiredUploads(
       }
       await deps.db
         .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
+        .set(asUpdate(uploadTickets, { state: "expired", updatedAt: new Date() }))
         .where(
           and(
             eq(uploadTickets.id, ticket.id),
             eq(uploadTickets.workspaceId, ticket.workspaceId),
-            inArray(uploadTickets.state, ['issued', 'uploaded']),
+            inArray(uploadTickets.state, ["issued", "uploaded"]),
           ),
         );
       swept += 1;
     } catch (error) {
       failed += 1;
-      deps.logger.error('Failed to sweep expired upload ticket', {
+      deps.logger.error("Failed to sweep expired upload ticket", {
         workspaceId: ticket.workspaceId,
         uploadId: ticket.id,
         error,
@@ -215,7 +215,7 @@ export async function sweepExpiredUploads(
 /** Delete expired `idempotency_receipts` rows in bounded batches. */
 export async function sweepExpiredReceipts(
   deps: BlobGcDeps,
-  payload: BlobGcPayloadMap['sweep_expired_receipts'],
+  payload: BlobGcPayloadMap["sweep_expired_receipts"],
 ): Promise<SweepExpiredReceiptsResult> {
   const batchSize = Math.max(1, Math.min(5000, Math.floor(payload.batchSize)));
   const result = await deps.db.execute(sql`
@@ -237,18 +237,23 @@ export async function processBlobGcJob<K extends BlobGcJobName>(
   deps: BlobGcDeps,
   name: K,
   payload: BlobGcPayloadMap[K],
-): Promise<SweepUnreferencedBlobsResult | SweepExpiredUploadsResult | SweepExpiredReceiptsResult | { completed: number; failed: number }> {
-  if (name === 'create_text_checkpoints') {
-    return createTextCheckpoints(deps, payload as BlobGcPayloadMap['create_text_checkpoints']);
+): Promise<
+  | SweepUnreferencedBlobsResult
+  | SweepExpiredUploadsResult
+  | SweepExpiredReceiptsResult
+  | { completed: number; failed: number }
+> {
+  if (name === "create_text_checkpoints") {
+    return createTextCheckpoints(deps, payload as BlobGcPayloadMap["create_text_checkpoints"]);
   }
-  if (name === 'sweep_unreferenced_blobs') {
-    return sweepUnreferencedBlobs(deps, payload as BlobGcPayloadMap['sweep_unreferenced_blobs']);
+  if (name === "sweep_unreferenced_blobs") {
+    return sweepUnreferencedBlobs(deps, payload as BlobGcPayloadMap["sweep_unreferenced_blobs"]);
   }
-  if (name === 'sweep_expired_uploads') {
-    return sweepExpiredUploads(deps, payload as BlobGcPayloadMap['sweep_expired_uploads']);
+  if (name === "sweep_expired_uploads") {
+    return sweepExpiredUploads(deps, payload as BlobGcPayloadMap["sweep_expired_uploads"]);
   }
-  if (name === 'sweep_expired_receipts') {
-    return sweepExpiredReceipts(deps, payload as BlobGcPayloadMap['sweep_expired_receipts']);
+  if (name === "sweep_expired_receipts") {
+    return sweepExpiredReceipts(deps, payload as BlobGcPayloadMap["sweep_expired_receipts"]);
   }
   throw new Error(`Unknown blob-gc job: ${String(name)}`);
 }

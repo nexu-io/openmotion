@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useRef, type RefObject } from 'react';
-import type { ScenarioBriefField } from '../../../shared/scenarios';
-import type { BriefSaveRef, ScenarioRunApi } from './stepContract';
+import { useCallback, useEffect, useRef, type RefObject } from "react";
+import type { ScenarioBriefField } from "../../../shared/scenarios";
+import type { BriefSaveRef, ScenarioRunApi } from "./stepContract";
 
 const AUTOSAVE_DELAY_MS = 800;
 type BriefValues = Record<string, string | string[]>;
 
-export function cleanBriefForSave(fields: readonly ScenarioBriefField[], values: BriefValues): BriefValues {
+export function cleanBriefForSave(
+  fields: readonly ScenarioBriefField[],
+  values: BriefValues,
+): BriefValues {
   const cleaned: BriefValues = {};
   for (const field of fields) {
     const value = values[field.id];
-    if (field.kind === 'list' || field.kind === 'multi') {
-      cleaned[field.id] = Array.isArray(value) ? value.map(item => item.trim()).filter(Boolean) : [];
+    if (field.kind === "list" || field.kind === "multi") {
+      cleaned[field.id] = Array.isArray(value)
+        ? value.map((item) => item.trim()).filter(Boolean)
+        : [];
     } else {
-      cleaned[field.id] = typeof value === 'string' ? value : '';
+      cleaned[field.id] = typeof value === "string" ? value : "";
     }
   }
   return cleaned;
@@ -20,7 +25,7 @@ export function cleanBriefForSave(fields: readonly ScenarioBriefField[], values:
 
 export function useBriefAutosave(
   fields: readonly ScenarioBriefField[],
-  mutate: ScenarioRunApi['mutate'],
+  mutate: ScenarioRunApi["mutate"],
   dirtyFields: RefObject<Set<string>>,
   latestValues: RefObject<BriefValues>,
   briefSaveRef?: BriefSaveRef,
@@ -38,19 +43,22 @@ export function useBriefAutosave(
     const save = async () => {
       let savedRunId: string | undefined;
       while (dirtyFields.current.size) {
-        const dirty = fields.filter(field => dirtyFields.current.has(field.id));
+        const dirty = fields.filter((field) => dirtyFields.current.has(field.id));
         if (!dirty.length) break;
         const patch = cleanBriefForSave(dirty, latestValues.current);
-        const result = await mutate('brief-autosave', 'update_brief', { brief: patch });
+        const result = await mutate("brief-autosave", "update_brief", { brief: patch });
         savedRunId = result?.run?.id ?? savedRunId;
         const current = cleanBriefForSave(dirty, latestValues.current);
         for (const { id } of dirty) {
-          if (JSON.stringify(current[id]) === JSON.stringify(patch[id])) dirtyFields.current.delete(id);
+          if (JSON.stringify(current[id]) === JSON.stringify(patch[id]))
+            dirtyFields.current.delete(id);
         }
       }
       return savedRunId;
     };
-    pending.current = save().finally(() => { pending.current = null; });
+    pending.current = save().finally(() => {
+      pending.current = null;
+    });
     return pending.current;
   }, [dirtyFields, fields, latestValues, mutate]);
 
@@ -67,8 +75,11 @@ export function useBriefAutosave(
 
   useEffect(() => {
     if (!briefSaveRef) return;
-    briefSaveRef.current = () => pending.current || (dirtyFields.current.size ? flushBrief() : undefined);
-    return () => { briefSaveRef.current = null; };
+    briefSaveRef.current = () =>
+      pending.current || (dirtyFields.current.size ? flushBrief() : undefined);
+    return () => {
+      briefSaveRef.current = null;
+    };
   }, [briefSaveRef, dirtyFields, flushBrief]);
 
   const flushInBackgroundRef = useRef(flushInBackground);

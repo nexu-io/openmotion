@@ -1,10 +1,10 @@
-import type { BrowserWindowConstructorOptions } from 'electron';
+import type { BrowserWindowConstructorOptions } from "electron";
 import {
   resolveDesktopChrome,
   type DesktopChromeInsets,
   type DesktopPlatform,
-} from '../../shared/platform-host.ts';
-import type { WindowBounds } from './window-state.ts';
+} from "../../shared/platform-host.ts";
+import type { WindowBounds } from "./window-state.ts";
 
 export { resolveDesktopChrome, type DesktopChromeInsets, type DesktopPlatform };
 
@@ -15,35 +15,33 @@ export const DEFAULT_MAIN_WINDOW_BOUNDS = {
   minHeight: 480,
 } as const;
 
-export function normalizeDesktopPlatform(
-  raw: NodeJS.Platform = process.platform,
-): DesktopPlatform {
-  if (raw === 'darwin' || raw === 'win32') return raw;
-  return 'linux';
+export function normalizeDesktopPlatform(raw: NodeJS.Platform = process.platform): DesktopPlatform {
+  if (raw === "darwin" || raw === "win32") return raw;
+  return "linux";
 }
 
-export function getWindowsTitleBarOverlay(theme: 'light' | 'dark' = 'dark') {
-  if (theme === 'light') {
+export function getWindowsTitleBarOverlay(theme: "light" | "dark" = "dark") {
+  if (theme === "light") {
     return {
-      color: '#f8f8f6',
-      symbolColor: '#1b1d20',
+      color: "#f8f8f6",
+      symbolColor: "#1b1d20",
       height: 46,
     };
   }
   return {
-    color: '#141517',
-    symbolColor: '#e6e8ec',
+    color: "#141517",
+    symbolColor: "#e6e8ec",
     height: 46,
   };
 }
 
-export function getDesktopWindowBackgroundColor(theme: 'light' | 'dark' = 'dark'): string {
-  return theme === 'light' ? '#f8f8f6' : '#141517';
+export function getDesktopWindowBackgroundColor(theme: "light" | "dark" = "dark"): string {
+  return theme === "light" ? "#f8f8f6" : "#141517";
 }
 
 export function buildMainWindowOptions(input: {
   platform?: DesktopPlatform;
-  theme?: 'light' | 'dark';
+  theme?: "light" | "dark";
   linuxCustomTitleBar?: boolean;
   preloadPath: string;
   iconPath?: string;
@@ -52,34 +50,34 @@ export function buildMainWindowOptions(input: {
   title?: string;
 }): BrowserWindowConstructorOptions {
   const platform = input.platform ?? normalizeDesktopPlatform();
-  const theme = input.theme ?? 'dark';
+  const theme = input.theme ?? "dark";
   const chrome = resolveDesktopChrome({
     platform,
     linuxCustomTitleBar: input.linuxCustomTitleBar,
   });
 
   const width =
-    typeof input.bounds?.width === 'number' && Number.isFinite(input.bounds.width)
+    typeof input.bounds?.width === "number" && Number.isFinite(input.bounds.width)
       ? Math.max(DEFAULT_MAIN_WINDOW_BOUNDS.minWidth, Math.round(input.bounds.width))
       : DEFAULT_MAIN_WINDOW_BOUNDS.width;
   const height =
-    typeof input.bounds?.height === 'number' && Number.isFinite(input.bounds.height)
+    typeof input.bounds?.height === "number" && Number.isFinite(input.bounds.height)
       ? Math.max(DEFAULT_MAIN_WINDOW_BOUNDS.minHeight, Math.round(input.bounds.height))
       : DEFAULT_MAIN_WINDOW_BOUNDS.height;
 
   const base: BrowserWindowConstructorOptions = {
     width,
     height,
-    ...(typeof input.bounds?.x === 'number' && Number.isFinite(input.bounds.x)
+    ...(typeof input.bounds?.x === "number" && Number.isFinite(input.bounds.x)
       ? { x: Math.round(input.bounds.x) }
       : {}),
-    ...(typeof input.bounds?.y === 'number' && Number.isFinite(input.bounds.y)
+    ...(typeof input.bounds?.y === "number" && Number.isFinite(input.bounds.y)
       ? { y: Math.round(input.bounds.y) }
       : {}),
     minWidth: DEFAULT_MAIN_WINDOW_BOUNDS.minWidth,
     minHeight: DEFAULT_MAIN_WINDOW_BOUNDS.minHeight,
     show: false,
-    title: input.title || 'OpenDesign',
+    title: input.title || "OpenDesign",
     backgroundColor: getDesktopWindowBackgroundColor(theme),
     ...(input.iconPath ? { icon: input.iconPath } : {}),
     webPreferences: {
@@ -89,24 +87,24 @@ export function buildMainWindowOptions(input: {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: true,
-      v8CacheOptions: 'bypassHeatCheck',
+      v8CacheOptions: "bypassHeatCheck",
       backgroundThrottling: true,
     },
   };
 
-  if (chrome.platform === 'darwin') {
+  if (chrome.platform === "darwin") {
     return {
       ...base,
-      titleBarStyle: 'hiddenInset',
+      titleBarStyle: "hiddenInset",
       trafficLightPosition: { x: 16, y: 17 },
       roundedCorners: true,
     };
   }
 
-  if (chrome.platform === 'win32') {
+  if (chrome.platform === "win32") {
     return {
       ...base,
-      titleBarStyle: 'hidden',
+      titleBarStyle: "hidden",
       titleBarOverlay: getWindowsTitleBarOverlay(theme),
     };
   }
@@ -124,8 +122,8 @@ export function buildMainWindowOptions(input: {
  * builds (zero FOUC), promo banners, and non-Studio fallback pages.
  */
 export function buildDesktopChromeCss(chrome: DesktopChromeInsets): string {
-  if (chrome.titleBarStyle === 'native') {
-    return '';
+  if (chrome.titleBarStyle === "native") {
+    return "";
   }
 
   const insetLeft = Math.max(0, Math.round(chrome.insetLeft));
@@ -134,7 +132,7 @@ export function buildDesktopChromeCss(chrome: DesktopChromeInsets): string {
   const safeTop = Math.max(
     0,
     Math.round(
-      typeof chrome.safeTop === 'number'
+      typeof chrome.safeTop === "number"
         ? chrome.safeTop
         : !chrome.fullscreen && (insetLeft > 0 || insetRight > 0 || chrome.customWindowControls)
           ? titleBarHeight
@@ -253,5 +251,5 @@ export function buildDesktopChromeCss(chrome: DesktopChromeInsets): string {
     );
   }
 
-  return rules.join('\n');
+  return rules.join("\n");
 }

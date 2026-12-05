@@ -1,18 +1,18 @@
-import { Server } from '@modelcontextprotocol/server';
-import { createToolRegistry } from '../../shared/mcp-registry.ts';
+import { Server } from "@modelcontextprotocol/server";
+import { createToolRegistry } from "../../shared/mcp-registry.ts";
 import {
   cloudMcpLocalMigrationInstructions,
   cloudMcpPostAuthorizationInstructions,
-} from '../../shared/integration.ts';
-import { cloudPhase1Tools, finalVideoTool } from '../../shared/phase1-tools.ts';
-import { VERSION } from '../../shared/version.ts';
-import type { AuthContext } from '../contracts/auth.ts';
+} from "../../shared/integration.ts";
+import { cloudPhase1Tools, finalVideoTool } from "../../shared/phase1-tools.ts";
+import { VERSION } from "../../shared/version.ts";
+import type { AuthContext } from "../contracts/auth.ts";
 import {
   listCloudMcpResources,
   readCloudMcpResource,
   type McpTemplatePresentation,
-} from './resources.ts';
-import type { McpToolDispatcher } from './tool-dispatcher.ts';
+} from "./resources.ts";
+import type { McpToolDispatcher } from "./tool-dispatcher.ts";
 
 export interface McpSessionState {
   sessionId: string;
@@ -51,12 +51,12 @@ let cachedShowTemplateRecommendations:
  */
 export async function loadOptionalTemplatePresentation(): Promise<McpTemplatePresentation | null> {
   if (cachedTemplatePresentation !== undefined) return cachedTemplatePresentation;
-  if (process.env.OPENMOTION_TEMPLATE_CARDS === '0') {
+  if (process.env.OPENMOTION_TEMPLATE_CARDS === "0") {
     cachedTemplatePresentation = null;
     return null;
   }
   try {
-    const modPath = '../../shared/mcp-template-recommendations' + '.ts';
+    const modPath = "../../shared/mcp-template-recommendations" + ".ts";
     const mod = (await import(modPath)) as {
       loadTemplatePresentation: () => McpTemplatePresentation;
       showTemplateRecommendations: (
@@ -81,13 +81,13 @@ export function getTemplateRecommendationRenderer() {
 }
 
 export function detectMcpAppsUiSupport(capabilities: unknown): boolean {
-  if (!capabilities || typeof capabilities !== 'object') return false;
+  if (!capabilities || typeof capabilities !== "object") return false;
   const extensions = (capabilities as Record<string, unknown>).extensions;
-  if (!extensions || typeof extensions !== 'object') return false;
-  const ui = (extensions as Record<string, unknown>)['io.modelcontextprotocol/ui'];
-  if (!ui || typeof ui !== 'object') return false;
+  if (!extensions || typeof extensions !== "object") return false;
+  const ui = (extensions as Record<string, unknown>)["io.modelcontextprotocol/ui"];
+  if (!ui || typeof ui !== "object") return false;
   const mimeTypes = (ui as Record<string, unknown>).mimeTypes;
-  return Array.isArray(mimeTypes) && mimeTypes.includes('text/html;profile=mcp-app');
+  return Array.isArray(mimeTypes) && mimeTypes.includes("text/html;profile=mcp-app");
 }
 
 /**
@@ -105,19 +105,21 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     ? [...(templatePresentation ? [templatePresentation.tool] : []), finalVideoTool]
     : [];
 
-  const registry = createToolRegistry(cloudPhase1Tools(options.publicOrigin), 'phase1', extensions);
-  const envLine = `Connected cloud server origin: ${options.publicOrigin.replace(/\/+$/, '')} (workspace: ${options.auth.workspaceId}, auth: ${options.auth.authMode}).`;
+  const registry = createToolRegistry(cloudPhase1Tools(options.publicOrigin), "phase1", extensions);
+  const envLine = `Connected cloud server origin: ${options.publicOrigin.replace(/\/+$/, "")} (workspace: ${options.auth.workspaceId}, auth: ${options.auth.authMode}).`;
   const instructions = [
     registry.instructions,
     envLine,
     cloudMcpLocalMigrationInstructions(options.publicOrigin),
     cloudMcpPostAuthorizationInstructions(options.publicOrigin),
-  ].filter(Boolean).join('\n\n');
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const server = new Server(
     {
-      name: 'openmotion',
-      title: 'OpenMotion',
+      name: "openmotion",
+      title: "OpenMotion",
       version: VERSION,
     },
     {
@@ -129,20 +131,20 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     },
   );
 
-  server.setRequestHandler('tools/list', async () => {
+  server.setRequestHandler("tools/list", async () => {
     return {
       tools: registry.tools.map((tool) => ({
         name: tool.name,
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.inputSchema as { type: 'object'; [key: string]: unknown },
+        inputSchema: tool.inputSchema as { type: "object"; [key: string]: unknown },
         annotations: tool.annotations,
-        ...('_meta' in tool && tool._meta ? { _meta: tool._meta } : {}),
+        ...("_meta" in tool && tool._meta ? { _meta: tool._meta } : {}),
       })),
     };
   });
 
-  server.setRequestHandler('tools/call', async (request) => {
+  server.setRequestHandler("tools/call", async (request) => {
     const result = await options.dispatcher.dispatch(
       request.params.name,
       request.params.arguments ?? {},
@@ -151,7 +153,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         boundSessionId: options.sessionState?.boundSessionId,
         boundProjectId: options.sessionState?.boundProjectId,
         clientInfo: options.sessionState?.clientInfo,
-        callerSurface: 'external_mcp',
+        callerSurface: "external_mcp",
         supportsMcpAppsUi: supportsUi,
         templatePresentation,
         renderTemplateRecommendations: cachedShowTemplateRecommendations ?? undefined,
@@ -161,19 +163,19 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     return result;
   });
 
-  server.setRequestHandler('resources/list', async () => {
+  server.setRequestHandler("resources/list", async () => {
     return {
       resources: listCloudMcpResources({ templatePresentation }),
     };
   });
 
-  server.setRequestHandler('resources/templates/list', async () => {
+  server.setRequestHandler("resources/templates/list", async () => {
     return {
       resourceTemplates: [],
     };
   });
 
-  server.setRequestHandler('resources/read', async (request) => {
+  server.setRequestHandler("resources/read", async (request) => {
     const content = await readCloudMcpResource(request.params.uri, {
       templatePresentation,
       publicOrigin: options.publicOrigin,

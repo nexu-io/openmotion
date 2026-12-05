@@ -10,26 +10,26 @@ import type {
   HostCapabilityDescriptor,
   HostInvokeResult,
   HostRuntimeInfo,
-} from './desktop-contract.ts';
+} from "./desktop-contract.ts";
 
-export const CONNECT_SCRIPT_PROTOCOL_VERSION = '1.0.0' as const;
+export const CONNECT_SCRIPT_PROTOCOL_VERSION = "1.0.0" as const;
 export const CONNECT_SCRIPT_DEFAULT_PORT = 43118 as const;
-export const CONNECT_SCRIPT_HOST = '127.0.0.1' as const;
+export const CONNECT_SCRIPT_HOST = "127.0.0.1" as const;
 
 export const CONNECT_SCRIPT_ENDPOINTS = {
-  HEALTH: '/v1/health',
-  INFO: '/v1/info',
-  CAPABILITIES: '/v1/capabilities',
-  INVOKE: '/v1/invoke',
-  EVENTS: '/v1/events',
+  HEALTH: "/v1/health",
+  INFO: "/v1/info",
+  CAPABILITIES: "/v1/capabilities",
+  INVOKE: "/v1/invoke",
+  EVENTS: "/v1/events",
 } as const;
 
-export const CONNECT_SCRIPT_TOKEN_HEADER = 'x-openmotion-connect-token' as const;
+export const CONNECT_SCRIPT_TOKEN_HEADER = "x-openmotion-connect-token" as const;
 
 export type ConnectScriptHealthResponse = {
   ok: true;
   protocolVersion: string;
-  hostKind: 'connect-script';
+  hostKind: "connect-script";
   requiresToken: true;
 };
 

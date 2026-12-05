@@ -1,4 +1,4 @@
-import type { TextPatch } from './text-patch.ts';
+import type { TextPatch } from "./text-patch.ts";
 
 /** Only byte patches validated for the exact parent revision may travel inline. */
 export interface CommittedFilePatch {

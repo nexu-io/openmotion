@@ -1,12 +1,12 @@
-import type { SkillCategory } from './skillCategories';
-import type { TemplateCollection } from './workspacePageRouting';
-import { createContext, useContext, type ReactNode } from 'react';
-import type { useWorkspace } from './useWorkspace';
-import type { GalleryTemplate } from '../../../shared/catalog';
-import type { McpEntry } from './pageTracking';
+import type { SkillCategory } from "./skillCategories";
+import type { TemplateCollection } from "./workspacePageRouting";
+import { createContext, useContext, type ReactNode } from "react";
+import type { useWorkspace } from "./useWorkspace";
+import type { GalleryTemplate } from "../../../shared/catalog";
+import type { McpEntry } from "./pageTracking";
 
 export type GuestSignInIntent = {
-  action: 'use_template' | 'create_project' | 'open_editor' | 'open_template_project';
+  action: "use_template" | "create_project" | "open_editor" | "open_template_project";
   templateId?: string;
   projectId?: string;
   instruction?: string;
@@ -19,7 +19,12 @@ export type WorkspaceChrome = {
   guestMode?: boolean;
   startGuestSignIn?: (intent: GuestSignInIntent) => void;
   saveState: string;
-  openLibrary: (trigger?: HTMLElement, template?: GalleryTemplate, collection?: TemplateCollection, industry?: string) => void;
+  openLibrary: (
+    trigger?: HTMLElement,
+    template?: GalleryTemplate,
+    collection?: TemplateCollection,
+    industry?: string,
+  ) => void;
   /** Opens the MCP connection page; `entry` records which control opened it. */
   openConnections: (entry: McpEntry) => void;
   openModelSettings: () => void;
@@ -39,11 +44,16 @@ export type WorkspaceChrome = {
   registerEditor: (guard: EditorGuard | null) => void;
   beforeViewChange: () => Promise<void>;
 };
-export type EditorGuard = { waitForSaves: () => Promise<void>; blocked: boolean; saveState: string; message: string };
+export type EditorGuard = {
+  waitForSaves: () => Promise<void>;
+  blocked: boolean;
+  saveState: string;
+  message: string;
+};
 export const WorkspaceChromeContext = createContext<WorkspaceChrome | null>(null);
 export const useOptionalWorkspaceChrome = () => useContext(WorkspaceChromeContext);
 export function useWorkspaceChrome() {
   const value = useContext(WorkspaceChromeContext);
-  if (!value) throw new Error('Workspace controls require WorkspaceFrame');
+  if (!value) throw new Error("Workspace controls require WorkspaceFrame");
   return value;
 }

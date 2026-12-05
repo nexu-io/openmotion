@@ -1,36 +1,36 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const QUEUE_NAMES = {
-  mediaIngest: 'media-ingest',
-  mediaGenerate: 'media-generate',
-  renderExport: 'render-export',
-  blobGc: 'blob-gc',
+  mediaIngest: "media-ingest",
+  mediaGenerate: "media-generate",
+  renderExport: "render-export",
+  blobGc: "blob-gc",
 } as const;
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
 
 export const JOB_KINDS = [
-  'export_render',
-  'media_generate',
-  'media_ingest',
-  'media_thumbnail',
-  'archive_export',
-  'archive_import',
+  "export_render",
+  "media_generate",
+  "media_ingest",
+  "media_thumbnail",
+  "archive_export",
+  "archive_import",
 ] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 export const JOB_STATES = [
-  'queued',
-  'running',
-  'cancelling',
-  'completed',
-  'failed',
-  'cancelled',
+  "queued",
+  "running",
+  "cancelling",
+  "completed",
+  "failed",
+  "cancelled",
 ] as const;
 export type JobState = (typeof JOB_STATES)[number];
 
 const uuidSchema = z.string().uuid();
 const sha256Schema = z.string().regex(/^[a-f0-9]{64}$/);
-const blobScopeSchema = z.enum(['workspace', 'catalog']);
+const blobScopeSchema = z.enum(["workspace", "catalog"]);
 
 // ---------------------------------------------------------------------------
 // Queue 1: media-ingest (worker-media, concurrency 20-50)
@@ -41,14 +41,14 @@ export const uploadCommitPayloadSchema = z.object({
   workspaceId: uuidSchema,
   uploadId: uuidSchema,
   userId: uuidSchema.optional(),
-  purpose: z.enum(['library_asset', 'project_asset', 'project_archive']),
+  purpose: z.enum(["library_asset", "project_asset", "project_archive"]),
   targetProjectId: uuidSchema.optional(),
   targetAssetId: uuidSchema.optional(),
   parentVersionId: uuidSchema.optional(),
   targetPath: z.string().max(240).optional(),
   name: z.string().min(1).max(200),
   requestId: z.string().min(1).max(128).optional(),
-  expectedModality: z.enum(['image', 'video', 'audio']).optional(),
+  expectedModality: z.enum(["image", "video", "audio"]).optional(),
   expectedSha256: sha256Schema.optional(),
 });
 
@@ -63,7 +63,7 @@ export const urlFetchPayloadSchema = z.object({
   itemId: z.string().max(128).optional(),
   name: z.string().min(1).max(200),
   requestId: z.string().min(1).max(128),
-  expectedModality: z.enum(['image', 'video', 'audio']).optional(),
+  expectedModality: z.enum(["image", "video", "audio"]).optional(),
   expectedSha256: sha256Schema.optional(),
 });
 
@@ -143,7 +143,7 @@ export const inlineVideoPreviewPayloadSchema = z.object({
 });
 
 export const generatePreviewProxyPayloadSchema = z.object({
-  kind: z.literal('generate_preview_proxy').default('generate_preview_proxy'),
+  kind: z.literal("generate_preview_proxy").default("generate_preview_proxy"),
   workspaceId: uuidSchema,
   sha256: sha256Schema,
   mimeType: z.string().min(1).max(128),
@@ -215,11 +215,11 @@ export const exportRenderPayloadSchema = z.object({
   revision: sha256Schema,
   compositionPath: z.string().max(240).optional(),
   outputName: z.string().min(1).max(255),
-  format: z.enum(['mp4', 'mov', 'webm', 'gif']).default('mp4'),
+  format: z.enum(["mp4", "mov", "webm", "gif"]).default("mp4"),
   phase1: z.boolean().default(true),
   userId: z.string().min(1).max(256).optional(),
   workId: uuidSchema.optional(),
-  exportRoute: z.enum(['mcp', 'studio']).optional(),
+  exportRoute: z.enum(["mcp", "studio"]).optional(),
   telemetryOptOut: z.boolean().optional(),
   settings: z.record(z.string(), z.unknown()).optional(),
   expected: z
@@ -228,7 +228,7 @@ export const exportRenderPayloadSchema = z.object({
       height: z.number().int().positive(),
       fps: z.number().positive(),
       duration: z.number().positive(),
-      audio: z.enum(['silent', 'optional', 'required']),
+      audio: z.enum(["silent", "optional", "required"]),
     })
     .optional(),
 });
@@ -248,7 +248,11 @@ export const renderThumbnailPayloadSchema = z.object({
 export const catalogFilmstripFileSchema = z.object({
   path: z.string().min(1).max(240),
   sha256: sha256Schema,
-  sizeBytes: z.number().int().nonnegative().max(256 * 1024 * 1024),
+  sizeBytes: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(256 * 1024 * 1024),
   mimeType: z.string().min(1).max(128),
   remoteUrl: z.string().url().max(2048),
 });

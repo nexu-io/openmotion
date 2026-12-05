@@ -1,4 +1,7 @@
-import { isDisplayablePreviewAssetName, previewAssetName } from '../../../shared/preview-asset-name.ts';
+import {
+  isDisplayablePreviewAssetName,
+  previewAssetName,
+} from "../../../shared/preview-asset-name.ts";
 
 /**
  * Embedded in the isolated preview bridge. Tracks readiness of all external

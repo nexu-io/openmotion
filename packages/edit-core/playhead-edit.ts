@@ -348,7 +348,6 @@ export function planValueAtPlayhead(edit: PlayheadEdit): PlayheadEditPlan {
   };
 }
 
-
 /** Values the player can measure when a tween inherits its endpoints or ease from runtime state. */
 export interface PlayheadSamples {
   start?: Record<string, number>;
@@ -359,9 +358,26 @@ export interface PlayheadSamples {
 }
 
 /** Resolves the edit without executing project JavaScript. An omitted runtime value is unknown. */
-export function planAuthoredAnimatedValues(anim: GsapAnimation, at: PlayheadEdit["at"], values: PlayheadEdit["values"], samples?: PlayheadSamples) {
-  if (anim.durationUnresolved || anim.hasUnresolvedSelector || anim.hasUnresolvedKeyframes || anim.arcPath?.enabled)
+export function planAuthoredAnimatedValues(
+  anim: GsapAnimation,
+  at: PlayheadEdit["at"],
+  values: PlayheadEdit["values"],
+  samples?: PlayheadSamples,
+) {
+  if (
+    anim.durationUnresolved ||
+    anim.hasUnresolvedSelector ||
+    anim.hasUnresolvedKeyframes ||
+    anim.arcPath?.enabled
+  )
     return refuse("no-timing");
-  return planValueAtPlayhead({ anim, at, values, parsedEase:samples?.ease, backfill:samples?.backfill,
-    holdFromStart:samples?.holdFromStart, implicitEndValue:(prop,side) => samples?.[side]?.[prop] ?? null });
+  return planValueAtPlayhead({
+    anim,
+    at,
+    values,
+    parsedEase: samples?.ease,
+    backfill: samples?.backfill,
+    holdFromStart: samples?.holdFromStart,
+    implicitEndValue: (prop, side) => samples?.[side]?.[prop] ?? null,
+  });
 }

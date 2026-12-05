@@ -6,7 +6,7 @@ export function createStyleDrafts() {
   return (style: CSSStyleDeclaration, name: string, value: string) => {
     if (style.getPropertyPriority(name)) return;
     let properties = styles.get(style);
-    if (!properties) styles.set(style, properties = new Map());
+    if (!properties) styles.set(style, (properties = new Map()));
     const actual = style.getPropertyValue(name);
     let chain = properties.get(name);
     if (!chain || chain.visible !== actual) {
@@ -35,22 +35,41 @@ export function createStyleDrafts() {
 }
 
 // Only edit a mounted declaration when its entire selector belongs to the requested file.
-export function findBlockColorRule(doc: Document, path: string, key: string, value: string, entry?: string) {
-  if (!/^--[a-zA-Z][\w-]{0,62}$/.test(key) || typeof value !== 'string' || value.length > 128 ||
-      !doc.defaultView?.CSS?.supports('color', value) || /(?:url|var|attr|env)\s*\(|[;{}\\]/i.test(value)) return;
+export function findBlockColorRule(
+  doc: Document,
+  path: string,
+  key: string,
+  value: string,
+  entry?: string,
+) {
+  if (
+    !/^--[a-zA-Z][\w-]{0,62}$/.test(key) ||
+    typeof value !== "string" ||
+    value.length > 128 ||
+    !doc.defaultView?.CSS?.supports("color", value) ||
+    /(?:url|var|attr|env)\s*\(|[;{}\\]/i.test(value)
+  )
+    return;
   let found: CSSStyleDeclaration | undefined;
   for (const sheet of Array.from(doc.styleSheets)) {
-    if (sheet.ownerNode?.nodeName !== 'STYLE' || sheet.disabled || sheet.media?.mediaText) continue;
+    if (sheet.ownerNode?.nodeName !== "STYLE" || sheet.disabled || sheet.media?.mediaText) continue;
     for (const rule of Array.from(sheet.cssRules)) {
-      if (!('selectorText' in rule) || !('style' in rule)) continue;
+      if (!("selectorText" in rule) || !("style" in rule)) continue;
       const css = rule as CSSStyleRule;
       if (!css.style.getPropertyValue(key)) continue;
       let targets: Element[];
-      try { targets = Array.from(doc.querySelectorAll(css.selectorText)); }
-      catch { continue; } // CSS namespaces can produce selectors unavailable to querySelectorAll.
+      try {
+        targets = Array.from(doc.querySelectorAll(css.selectorText));
+      } catch {
+        continue;
+      } // CSS namespaces can produce selectors unavailable to querySelectorAll.
       const owned = (el: Element) => {
-        const owner = el.closest('[data-composition-file],[data-composition-src]');
-        return (owner?.getAttribute('data-composition-file') || owner?.getAttribute('data-composition-src') || entry) === path;
+        const owner = el.closest("[data-composition-file],[data-composition-src]");
+        return (
+          (owner?.getAttribute("data-composition-file") ||
+            owner?.getAttribute("data-composition-src") ||
+            entry) === path
+        );
       };
       if (!targets.some(owned)) continue;
       if (found || !targets.every(owned)) return;

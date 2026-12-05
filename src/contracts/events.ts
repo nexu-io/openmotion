@@ -1,7 +1,7 @@
-import type { OrderedEditEvent } from '../../shared/ordered-edit-event.ts';
+import type { OrderedEditEvent } from "../../shared/ordered-edit-event.ts";
 export type ProjectEvent =
   | {
-      type: 'file-change' | 'files-changed';
+      type: "file-change" | "files-changed";
       workspaceId: string;
       projectId: string;
       revision: string;
@@ -21,7 +21,7 @@ export type ProjectEvent =
       ts: number;
     }
   | {
-      type: 'history-changed';
+      type: "history-changed";
       includedInOrderedEdit?: boolean;
       writeToken?: string;
       workspaceId: string;
@@ -32,7 +32,7 @@ export type ProjectEvent =
       ts: number;
     }
   | {
-      type: 'render-updated';
+      type: "render-updated";
       workspaceId: string;
       projectId: string;
       jobId: string;
@@ -42,17 +42,17 @@ export type ProjectEvent =
       ts: number;
     }
   | {
-      type: 'media-derived-ready';
+      type: "media-derived-ready";
       workspaceId: string;
       projectId: string;
       sha256: string;
-      kind: 'thumbnail' | 'sprite' | 'waveform' | 'proxy' | 'metadata';
-      status: 'ready' | 'failed';
+      kind: "thumbnail" | "sprite" | "waveform" | "proxy" | "metadata";
+      status: "ready" | "failed";
       path?: string;
       ts: number;
     }
   | {
-      type: 'media-ingest-status';
+      type: "media-ingest-status";
       workspaceId: string;
       projectId: string;
       ticketId?: string;
@@ -60,8 +60,8 @@ export type ProjectEvent =
       filename: string;
       targetPath?: string;
       bytes?: number;
-      source: 'mcp_upload' | 'mcp_url' | 'web_upload';
-      state: 'waiting_upload' | 'processing' | 'completed' | 'failed';
+      source: "mcp_upload" | "mcp_url" | "web_upload";
+      state: "waiting_upload" | "processing" | "completed" | "failed";
       stage?: string;
       progress?: number;
       error?: string;
@@ -74,7 +74,7 @@ export interface JobProgressEvent {
   workspaceId: string;
   projectId?: string | null;
   kind: string;
-  state: 'queued' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
+  state: "queued" | "running" | "cancelling" | "completed" | "failed" | "cancelled";
   stage?: string;
   progress: number;
   errorCode?: string;

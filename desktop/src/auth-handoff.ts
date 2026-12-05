@@ -17,9 +17,9 @@
  *    in-window fallback URL generation (`${studioOrigin}/auth/login`).
  */
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import http, { type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import http, { type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
 import {
   DESKTOP_HANDOFF_EXCHANGE_PATH,
   DESKTOP_HANDOFF_START_PATH,
@@ -28,25 +28,26 @@ import {
   type DesktopHandoffExchangeRequest,
   type DesktopHandoffExchangeResponse,
   type DesktopHandoffPlanTier,
-} from '../../shared/desktop-auth-handoff.ts';
+} from "../../shared/desktop-auth-handoff.ts";
 
 export const DEFAULT_DESKTOP_HANDOFF_TIMEOUT_MS = 5 * 60 * 1000;
 export const DEFAULT_DESKTOP_EXCHANGE_TIMEOUT_MS = 15 * 1000;
-export const DEFAULT_DESKTOP_CALLBACK_PATH = '/callback' as const;
-export const DEFAULT_DESKTOP_PRICING_URL_PROD = 'https://open-design.ai/pricing' as const;
-export const DEFAULT_DESKTOP_PRICING_URL_TEST = 'https://open-design.powerformer.net/pricing' as const;
+export const DEFAULT_DESKTOP_CALLBACK_PATH = "/callback" as const;
+export const DEFAULT_DESKTOP_PRICING_URL_PROD = "https://open-design.ai/pricing" as const;
+export const DEFAULT_DESKTOP_PRICING_URL_TEST =
+  "https://open-design.powerformer.net/pricing" as const;
 
 const ALLOWED_DESKTOP_PRICING_HOSTS = [
-  'open-design.ai',
-  'open-design.powerformer.net',
-  'vela-api.powerformer.net',
+  "open-design.ai",
+  "open-design.powerformer.net",
+  "vela-api.powerformer.net",
 ] as const;
 
 const ALLOWED_DESKTOP_PRICING_PATH_PREFIXES = [
-  '/pricing',
-  '/plans',
-  '/zh/pricing',
-  '/api/auth/one-tap/handoff',
+  "/pricing",
+  "/plans",
+  "/zh/pricing",
+  "/api/auth/one-tap/handoff",
 ] as const;
 
 /**
@@ -61,9 +62,9 @@ export function resolveSafeDesktopPricingUrl(
   let rawTarget = candidate?.trim();
   if (!rawTarget) {
     try {
-      const studioHost = new URL(studioOrigin).hostname.toLowerCase().replace(/\.$/, '');
+      const studioHost = new URL(studioOrigin).hostname.toLowerCase().replace(/\.$/, "");
       rawTarget =
-        studioHost === 'powerformer.net' || studioHost.endsWith('.powerformer.net')
+        studioHost === "powerformer.net" || studioHost.endsWith(".powerformer.net")
           ? DEFAULT_DESKTOP_PRICING_URL_TEST
           : DEFAULT_DESKTOP_PRICING_URL_PROD;
     } catch {
@@ -73,16 +74,16 @@ export function resolveSafeDesktopPricingUrl(
   if (/[\x00-\x1f\x7f]/.test(rawTarget)) return null;
   try {
     const parsed = new URL(rawTarget);
-    if (parsed.protocol !== 'https:') return null;
+    if (parsed.protocol !== "https:") return null;
     if (parsed.username || parsed.password) return null;
-    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
     const hostAllowed = ALLOWED_DESKTOP_PRICING_HOSTS.some(
-      domain => host === domain || host.endsWith(`.${domain}`),
+      (domain) => host === domain || host.endsWith(`.${domain}`),
     );
     if (!hostAllowed) return null;
-    const normalizedPath = parsed.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+    const normalizedPath = parsed.pathname.toLowerCase().replace(/\/+$/, "") || "/";
     const pathAllowed = ALLOWED_DESKTOP_PRICING_PATH_PREFIXES.some(
-      prefix => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`),
+      (prefix) => normalizedPath === prefix || normalizedPath.startsWith(`${prefix}/`),
     );
     if (!pathAllowed) return null;
     return parsed.toString();
@@ -92,12 +93,12 @@ export function resolveSafeDesktopPricingUrl(
 }
 
 export type DesktopAuthHandoffStatus =
-  | 'idle'
-  | 'pending'
-  | 'exchanging'
-  | 'authenticated'
-  | 'canceled'
-  | 'error';
+  | "idle"
+  | "pending"
+  | "exchanging"
+  | "authenticated"
+  | "canceled"
+  | "error";
 
 export type DesktopAuthHandoffState = {
   status: DesktopAuthHandoffStatus;
@@ -105,7 +106,7 @@ export type DesktopAuthHandoffState = {
   completedAt?: string;
   startUrl?: string;
   redirectUri?: string;
-  user?: DesktopHandoffExchangeResponse['user'];
+  user?: DesktopHandoffExchangeResponse["user"];
   workspaceId?: string;
   planTier?: DesktopHandoffPlanTier;
   interactiveLogin?: boolean;
@@ -114,28 +115,28 @@ export type DesktopAuthHandoffState = {
 };
 
 export type DesktopAuthExchangeInit = {
-  method: 'POST';
+  method: "POST";
   headers: Record<string, string>;
   body: string;
-  credentials?: 'include' | 'same-origin' | 'omit';
+  credentials?: "include" | "same-origin" | "omit";
   signal?: AbortSignal;
 };
 
 export type DesktopHandoffProbeFetch = (
   url: string,
-  init: { method: 'GET'; redirect: 'manual'; signal?: AbortSignal },
+  init: { method: "GET"; redirect: "manual"; signal?: AbortSignal },
 ) => Promise<{ status: number }>;
 
 export function sanitizeAuthReturnPath(rawPath: string | null | undefined): string | undefined {
-  if (typeof rawPath !== 'string') return undefined;
+  if (typeof rawPath !== "string") return undefined;
   const trimmed = rawPath.trim();
   if (!trimmed || /[\r\n\0\\]/.test(trimmed)) return undefined;
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return undefined;
-  if (trimmed === '/auth' || trimmed.startsWith('/auth/')) return undefined;
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return undefined;
+  if (trimmed === "/auth" || trimmed.startsWith("/auth/")) return undefined;
   try {
-    const resolved = new URL(trimmed, 'https://studio.invalid');
-    if (resolved.origin !== 'https://studio.invalid') return undefined;
-    if (resolved.pathname === '/auth' || resolved.pathname.startsWith('/auth/')) return undefined;
+    const resolved = new URL(trimmed, "https://studio.invalid");
+    if (resolved.origin !== "https://studio.invalid") return undefined;
+    if (resolved.pathname === "/auth" || resolved.pathname.startsWith("/auth/")) return undefined;
   } catch {
     return undefined;
   }
@@ -150,10 +151,10 @@ export function parseStudioAuthNavigationUrl(
     const parsed = new URL(rawUrl);
     const expectedOrigin = new URL(studioOrigin).origin;
     if (parsed.origin !== expectedOrigin) return null;
-    const normalizedPath = parsed.pathname.replace(/\/+$/, '') || '/';
-    if (normalizedPath !== '/auth/login') return null;
-    const returnPath = sanitizeAuthReturnPath(parsed.searchParams.get('returnTo'));
-    const switchAccount = parsed.searchParams.get('switch') === '1';
+    const normalizedPath = parsed.pathname.replace(/\/+$/, "") || "/";
+    if (normalizedPath !== "/auth/login") return null;
+    const returnPath = sanitizeAuthReturnPath(parsed.searchParams.get("returnTo"));
+    const switchAccount = parsed.searchParams.get("switch") === "1";
     return {
       ...(returnPath ? { returnPath } : {}),
       switchAccount,
@@ -173,7 +174,7 @@ export interface ElectronSessionDeliveryTarget {
       };
       fetch(
         url: string,
-        init: { method: 'GET'; credentials: 'include' },
+        init: { method: "GET"; credentials: "include" },
       ): Promise<{ ok: boolean; json: () => Promise<unknown> }>;
     };
   };
@@ -188,7 +189,7 @@ export async function verifyElectronSessionDelivered(
   getWindow: () => ElectronSessionDeliveryTarget | null,
   context: {
     studioOrigin: string;
-    user: DesktopHandoffExchangeResponse['user'];
+    user: DesktopHandoffExchangeResponse["user"];
     workspaceId: string;
   },
 ): Promise<boolean> {
@@ -198,15 +199,15 @@ export async function verifyElectronSessionDelivered(
   if (win.isDestroyed()) return false;
   const cookies = await win.webContents.session.cookies.get({
     url: context.studioOrigin,
-    name: 'om_session',
+    name: "om_session",
   });
-  if (win.isDestroyed() || !cookies.some(cookie => Boolean(cookie.value))) {
+  if (win.isDestroyed() || !cookies.some((cookie) => Boolean(cookie.value))) {
     return false;
   }
-  const meUrl = new URL('/auth/me', context.studioOrigin).toString();
+  const meUrl = new URL("/auth/me", context.studioOrigin).toString();
   const meRes = await win.webContents.session.fetch(meUrl, {
-    method: 'GET',
-    credentials: 'include',
+    method: "GET",
+    credentials: "include",
   });
   if (win.isDestroyed() || !meRes.ok) {
     return false;
@@ -240,8 +241,8 @@ export async function probeDesktopHandoffSupport(
   const timer = setTimeout(() => abortController.abort(), timeoutMs);
   try {
     const res = await fetchImpl(probeUrl, {
-      method: 'GET',
-      redirect: 'manual',
+      method: "GET",
+      redirect: "manual",
       signal: abortController.signal,
     });
     if (res.status === 404 || res.status === 405 || res.status === 501) {
@@ -298,7 +299,7 @@ export type DesktopAuthHandoffManagerOptions = {
    */
   verifySessionDelivered?: (context: {
     studioOrigin: string;
-    user: DesktopHandoffExchangeResponse['user'];
+    user: DesktopHandoffExchangeResponse["user"];
     workspaceId: string;
   }) => Promise<boolean> | boolean;
   /** Optional callback invoked after authentication completes to focus main window. */
@@ -466,32 +467,32 @@ const CALLBACK_ERROR_HTML = `<!doctype html>
 `;
 
 const STATIC_HTML_HEADERS: Record<string, string> = {
-  'content-type': 'text/html; charset=utf-8',
-  'cache-control': 'no-store',
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
-  'x-content-type-options': 'nosniff',
-  connection: 'close',
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "no-store",
+  "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'",
+  "x-content-type-options": "nosniff",
+  connection: "close",
 };
 
 /** Generates a 43-char RFC 7636 PKCE code verifier using Node CSPRNG. */
 export function generatePkceVerifier(byteLength = 32): string {
-  return randomBytes(byteLength).toString('base64url');
+  return randomBytes(byteLength).toString("base64url");
 }
 
 /** Derives an RFC 7636 S256 PKCE code challenge from `codeVerifier`. */
 export function derivePkceChallengeS256(codeVerifier: string): string {
-  return createHash('sha256').update(codeVerifier, 'ascii').digest('base64url');
+  return createHash("sha256").update(codeVerifier, "ascii").digest("base64url");
 }
 
 /** Generates a random opaque CSRF state token. */
 export function generateHandoffState(byteLength = 24): string {
-  return randomBytes(byteLength).toString('base64url');
+  return randomBytes(byteLength).toString("base64url");
 }
 
 /** Compares two UTF-8 strings in constant time when lengths match. */
 export function timingSafeEqualStrings(a: string, b: string): boolean {
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
   if (bufA.length !== bufB.length) {
     timingSafeEqual(bufA, bufA);
     return false;
@@ -502,22 +503,22 @@ export function timingSafeEqualStrings(a: string, b: string): boolean {
 
 function normalizeStudioOrigin(rawOrigin: string): string {
   const parsed = new URL(rawOrigin);
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error(`Unsupported studioOrigin protocol: ${parsed.protocol}`);
   }
   if (parsed.username || parsed.password) {
-    throw new Error('studioOrigin must not include embedded credentials');
+    throw new Error("studioOrigin must not include embedded credentials");
   }
   return parsed.origin;
 }
 
 function isValidExchangeResponse(payload: unknown): payload is DesktopHandoffExchangeResponse {
-  if (!payload || typeof payload !== 'object') return false;
+  if (!payload || typeof payload !== "object") return false;
   const candidate = payload as Record<string, unknown>;
   if (candidate.ok !== true) return false;
-  if (typeof candidate.workspaceId !== 'string' || !candidate.workspaceId) return false;
+  if (typeof candidate.workspaceId !== "string" || !candidate.workspaceId) return false;
   const user = candidate.user as Record<string, unknown> | undefined;
-  if (!user || typeof user !== 'object' || typeof user.id !== 'string' || !user.id) {
+  if (!user || typeof user !== "object" || typeof user.id !== "string" || !user.id) {
     return false;
   }
   return true;
@@ -526,7 +527,7 @@ function isValidExchangeResponse(payload: unknown): payload is DesktopHandoffExc
 function closeServerPromptly(server: Server): void {
   try {
     server.close();
-    if (typeof server.closeAllConnections === 'function') {
+    if (typeof server.closeAllConnections === "function") {
       server.closeAllConnections();
     }
   } catch {
@@ -537,7 +538,7 @@ function closeServerPromptly(server: Server): void {
 function closeServerAfterResponse(server: Server): void {
   try {
     server.close();
-    if (typeof server.closeIdleConnections === 'function') {
+    if (typeof server.closeIdleConnections === "function") {
       server.closeIdleConnections();
     }
   } catch {
@@ -545,9 +546,9 @@ function closeServerAfterResponse(server: Server): void {
   }
 }
 
-function createAbortError(message = 'Session exchange timed out.'): Error {
+function createAbortError(message = "Session exchange timed out."): Error {
   const err = new Error(message);
-  err.name = 'AbortError';
+  err.name = "AbortError";
   return err;
 }
 
@@ -557,16 +558,16 @@ function runWithAbort<T>(work: () => Promise<T> | T, signal: AbortSignal): Promi
   }
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(createAbortError());
-    signal.addEventListener('abort', onAbort, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
     Promise.resolve()
       .then(work)
       .then(
-        value => {
-          signal.removeEventListener('abort', onAbort);
+        (value) => {
+          signal.removeEventListener("abort", onAbort);
           resolve(value);
         },
-        error => {
-          signal.removeEventListener('abort', onAbort);
+        (error) => {
+          signal.removeEventListener("abort", onAbort);
           reject(error);
         },
       );
@@ -585,28 +586,30 @@ export class DesktopAuthHandoffManager {
   private readonly getPricingUrlFn?: () => string | undefined;
   private readonly verifySessionDelivered?: (context: {
     studioOrigin: string;
-    user: DesktopHandoffExchangeResponse['user'];
+    user: DesktopHandoffExchangeResponse["user"];
     workspaceId: string;
   }) => Promise<boolean> | boolean;
   private readonly onFocusMainWindow?: () => void;
 
-  private state: DesktopAuthHandoffState = { status: 'idle' };
+  private state: DesktopAuthHandoffState = { status: "idle" };
   private readonly listeners = new Set<(state: DesktopAuthHandoffState) => void>();
   private activeAttempt: ActiveAttempt | null = null;
   private nextAttemptId = 1;
 
   constructor(options: DesktopAuthHandoffManagerOptions) {
     if (!options.getStudioOrigin && !options.studioOrigin) {
-      throw new Error('DesktopAuthHandoffManager requires studioOrigin or getStudioOrigin');
+      throw new Error("DesktopAuthHandoffManager requires studioOrigin or getStudioOrigin");
     }
-    this.staticStudioOrigin = options.studioOrigin ? normalizeStudioOrigin(options.studioOrigin) : undefined;
+    this.staticStudioOrigin = options.studioOrigin
+      ? normalizeStudioOrigin(options.studioOrigin)
+      : undefined;
     this.getStudioOriginFn = options.getStudioOrigin;
     this.openExternal = options.openExternal;
     this.exchangeFetch = options.exchangeFetch;
     this.timeoutMs = options.timeoutMs ?? DEFAULT_DESKTOP_HANDOFF_TIMEOUT_MS;
     this.exchangeTimeoutMs = options.exchangeTimeoutMs ?? DEFAULT_DESKTOP_EXCHANGE_TIMEOUT_MS;
     const rawPath = options.callbackPath?.trim() || DEFAULT_DESKTOP_CALLBACK_PATH;
-    this.callbackPath = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+    this.callbackPath = rawPath.startsWith("/") ? rawPath : `/${rawPath}`;
     this.staticPricingUrl = options.pricingUrl;
     this.getPricingUrlFn = options.getPricingUrl;
     this.verifySessionDelivered = options.verifySessionDelivered;
@@ -643,13 +646,13 @@ export class DesktopAuthHandoffManager {
    * for environments where system-browser handoff cannot complete.
    */
   openInWindowFallback(options?: { returnPath?: string; switchAccount?: boolean }): string {
-    const url = new URL('/auth/login', this.resolveCurrentStudioOrigin());
+    const url = new URL("/auth/login", this.resolveCurrentStudioOrigin());
     if (options?.switchAccount) {
-      url.searchParams.set('switch', '1');
+      url.searchParams.set("switch", "1");
     }
     const safeReturnPath = sanitizeAuthReturnPath(options?.returnPath);
     if (safeReturnPath) {
-      url.searchParams.set('returnTo', safeReturnPath);
+      url.searchParams.set("returnTo", safeReturnPath);
     }
     return url.toString();
   }
@@ -750,12 +753,12 @@ export class DesktopAuthHandoffManager {
     switchAccount?: boolean;
   }): string {
     const url = new URL(DESKTOP_HANDOFF_START_PATH, input.studioOrigin);
-    url.searchParams.set('code_challenge', input.codeChallenge);
-    url.searchParams.set('code_challenge_method', 'S256');
-    url.searchParams.set('redirect_uri', input.redirectUri);
-    url.searchParams.set('state', input.state);
+    url.searchParams.set("code_challenge", input.codeChallenge);
+    url.searchParams.set("code_challenge_method", "S256");
+    url.searchParams.set("redirect_uri", input.redirectUri);
+    url.searchParams.set("state", input.state);
     if (input.switchAccount) {
-      url.searchParams.set('switch', '1');
+      url.searchParams.set("switch", "1");
     }
     return url.toString();
   }
@@ -766,22 +769,22 @@ export class DesktopAuthHandoffManager {
     const server = http.createServer(handler);
     await new Promise<void>((resolve, reject) => {
       const onError = (err: Error) => {
-        server.removeListener('listening', onListening);
+        server.removeListener("listening", onListening);
         reject(err);
       };
       const onListening = () => {
-        server.removeListener('error', onError);
+        server.removeListener("error", onError);
         resolve();
       };
-      server.once('error', onError);
-      server.once('listening', onListening);
-      server.listen(0, '127.0.0.1');
+      server.once("error", onError);
+      server.once("listening", onListening);
+      server.listen(0, "127.0.0.1");
     });
 
     const address = server.address() as AddressInfo | null;
-    if (!address || typeof address === 'string' || !Number.isInteger(address.port)) {
+    if (!address || typeof address === "string" || !Number.isInteger(address.port)) {
       closeServerPromptly(server);
-      throw new Error('Failed to bind ephemeral loopback port');
+      throw new Error("Failed to bind ephemeral loopback port");
     }
 
     const redirectUri = `http://127.0.0.1:${address.port}${this.callbackPath}`;
@@ -810,7 +813,7 @@ export class DesktopAuthHandoffManager {
     const startedAt = new Date().toISOString();
 
     let resolveCompletion!: (finalState: DesktopAuthHandoffState) => void;
-    const completion = new Promise<DesktopAuthHandoffState>(resolve => {
+    const completion = new Promise<DesktopAuthHandoffState>((resolve) => {
       resolveCompletion = resolve;
     });
 
@@ -822,7 +825,7 @@ export class DesktopAuthHandoffManager {
       studioOrigin: attemptOrigin,
       codeVerifier,
       expectedState: state,
-      redirectUri: '',
+      redirectUri: "",
       server: null,
       timeoutTimer: null,
       exchangeAbort: null,
@@ -854,10 +857,10 @@ export class DesktopAuthHandoffManager {
       }
       if (!attempt.settled) {
         this.settleAttempt(attempt, {
-          status: 'error',
+          status: "error",
           startedAt,
           completedAt: new Date().toISOString(),
-          errorCode: 'LOOPBACK_BIND_FAILED',
+          errorCode: "LOOPBACK_BIND_FAILED",
           errorMessage: error instanceof Error ? error.message : String(error),
         });
       }
@@ -894,22 +897,23 @@ export class DesktopAuthHandoffManager {
     });
 
     attempt.timeoutTimer = setTimeout(() => {
-      if (attempt.settled || attempt.consumed || attempt.canceled || this.activeAttempt !== attempt) return;
+      if (attempt.settled || attempt.consumed || attempt.canceled || this.activeAttempt !== attempt)
+        return;
       if (attempt.server) {
         closeServerPromptly(attempt.server);
         attempt.server = null;
       }
       this.settleAttempt(attempt, {
-        status: 'error',
+        status: "error",
         startedAt: attempt.startedAt,
         completedAt: new Date().toISOString(),
-        errorCode: 'TIMEOUT',
-        errorMessage: 'Sign-in timed out waiting for browser confirmation.',
+        errorCode: "TIMEOUT",
+        errorMessage: "Sign-in timed out waiting for browser confirmation.",
       });
     }, this.timeoutMs);
 
     this.emitState({
-      status: 'pending',
+      status: "pending",
       startedAt,
       startUrl,
       redirectUri,
@@ -931,11 +935,11 @@ export class DesktopAuthHandoffManager {
       const message = error instanceof Error ? error.message : String(error);
       this.cleanupAttempt(attempt);
       this.settleAttempt(attempt, {
-        status: 'error',
+        status: "error",
         startedAt,
         completedAt: new Date().toISOString(),
-        errorCode: 'OPEN_BROWSER_FAILED',
-        errorMessage: message || 'Could not open system browser for sign-in.',
+        errorCode: "OPEN_BROWSER_FAILED",
+        errorMessage: message || "Could not open system browser for sign-in.",
       });
       throw error;
     }
@@ -960,7 +964,7 @@ export class DesktopAuthHandoffManager {
     attempt.canceled = true;
     this.cleanupAttempt(attempt);
     this.settleAttempt(attempt, {
-      status: 'canceled',
+      status: "canceled",
       startedAt: attempt.startedAt,
       completedAt: new Date().toISOString(),
     });
@@ -977,11 +981,11 @@ export class DesktopAuthHandoffManager {
     req: IncomingMessage,
     res: ServerResponse,
   ): void {
-    const parsedUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
+    const parsedUrl = new URL(req.url ?? "/", "http://127.0.0.1");
 
-    if (req.method !== 'GET' || parsedUrl.pathname !== this.callbackPath) {
-      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' });
-      res.end('Not Found');
+    if (req.method !== "GET" || parsedUrl.pathname !== this.callbackPath) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8", connection: "close" });
+      res.end("Not Found");
       return;
     }
 
@@ -991,7 +995,7 @@ export class DesktopAuthHandoffManager {
       return;
     }
 
-    const callbackError = parsedUrl.searchParams.get('error');
+    const callbackError = parsedUrl.searchParams.get("error");
     if (callbackError) {
       attempt.consumed = true;
       res.writeHead(400, STATIC_HTML_HEADERS);
@@ -999,17 +1003,17 @@ export class DesktopAuthHandoffManager {
         if (attempt.server) closeServerAfterResponse(attempt.server);
       });
       this.settleAttempt(attempt, {
-        status: 'error',
+        status: "error",
         startedAt: attempt.startedAt,
         completedAt: new Date().toISOString(),
-        errorCode: 'AUTH_CALLBACK_ERROR',
-        errorMessage: 'Sign-in was rejected or canceled in the browser.',
+        errorCode: "AUTH_CALLBACK_ERROR",
+        errorMessage: "Sign-in was rejected or canceled in the browser.",
       });
       return;
     }
 
-    const code = parsedUrl.searchParams.get('code')?.trim() ?? '';
-    const returnedState = parsedUrl.searchParams.get('state')?.trim() ?? '';
+    const code = parsedUrl.searchParams.get("code")?.trim() ?? "";
+    const returnedState = parsedUrl.searchParams.get("state")?.trim() ?? "";
 
     if (!returnedState || !timingSafeEqualStrings(returnedState, attempt.expectedState)) {
       // Reject mismatched CSRF state without aborting the legitimate in-flight session.
@@ -1044,7 +1048,7 @@ export class DesktopAuthHandoffManager {
     }
 
     this.emitState({
-      status: 'exchanging',
+      status: "exchanging",
       startedAt: attempt.startedAt,
       redirectUri: attempt.redirectUri,
     });
@@ -1066,10 +1070,10 @@ export class DesktopAuthHandoffManager {
       const response = await runWithAbort(
         () =>
           this.exchangeFetch(exchangeUrl, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            method: "POST",
+            headers: { "content-type": "application/json" },
             body: JSON.stringify(requestBody),
-            credentials: 'include',
+            credentials: "include",
             signal: abortController.signal,
           }),
         abortController.signal,
@@ -1083,10 +1087,10 @@ export class DesktopAuthHandoffManager {
       if (!response.ok) {
         this.respondErrorAndClose(attempt, 502);
         this.settleAttempt(attempt, {
-          status: 'error',
+          status: "error",
           startedAt: attempt.startedAt,
           completedAt: new Date().toISOString(),
-          errorCode: 'EXCHANGE_FAILED',
+          errorCode: "EXCHANGE_FAILED",
           errorMessage: `Session exchange failed with HTTP ${response.status}.`,
         });
         return;
@@ -1096,15 +1100,15 @@ export class DesktopAuthHandoffManager {
       try {
         parsedBody = await runWithAbort(() => response.json(), abortController.signal);
       } catch (jsonErr) {
-        const isAbort = jsonErr instanceof Error && jsonErr.name === 'AbortError';
+        const isAbort = jsonErr instanceof Error && jsonErr.name === "AbortError";
         if (isAbort) throw jsonErr;
         this.respondErrorAndClose(attempt, 502);
         this.settleAttempt(attempt, {
-          status: 'error',
+          status: "error",
           startedAt: attempt.startedAt,
           completedAt: new Date().toISOString(),
-          errorCode: 'INVALID_EXCHANGE_RESPONSE',
-          errorMessage: 'Session exchange returned invalid JSON.',
+          errorCode: "INVALID_EXCHANGE_RESPONSE",
+          errorMessage: "Session exchange returned invalid JSON.",
         });
         return;
       }
@@ -1117,11 +1121,11 @@ export class DesktopAuthHandoffManager {
       if (!isValidExchangeResponse(parsedBody)) {
         this.respondErrorAndClose(attempt, 502);
         this.settleAttempt(attempt, {
-          status: 'error',
+          status: "error",
           startedAt: attempt.startedAt,
           completedAt: new Date().toISOString(),
-          errorCode: 'INVALID_EXCHANGE_RESPONSE',
-          errorMessage: 'Session exchange response missing user or workspace identity.',
+          errorCode: "INVALID_EXCHANGE_RESPONSE",
+          errorMessage: "Session exchange response missing user or workspace identity.",
         });
         return;
       }
@@ -1139,7 +1143,7 @@ export class DesktopAuthHandoffManager {
             abortController.signal,
           );
         } catch (verifyErr) {
-          const isAbort = verifyErr instanceof Error && verifyErr.name === 'AbortError';
+          const isAbort = verifyErr instanceof Error && verifyErr.name === "AbortError";
           if (isAbort) throw verifyErr;
           delivered = false;
         }
@@ -1152,11 +1156,11 @@ export class DesktopAuthHandoffManager {
         if (!delivered) {
           this.respondErrorAndClose(attempt, 503);
           this.settleAttempt(attempt, {
-            status: 'error',
+            status: "error",
             startedAt: attempt.startedAt,
             completedAt: new Date().toISOString(),
-            errorCode: 'SESSION_DELIVERY_FAILED',
-            errorMessage: 'Could not confirm desktop session cookie delivery.',
+            errorCode: "SESSION_DELIVERY_FAILED",
+            errorMessage: "Could not confirm desktop session cookie delivery.",
           });
           return;
         }
@@ -1164,8 +1168,7 @@ export class DesktopAuthHandoffManager {
 
       const planTier = normalizeDesktopHandoffPlanTier(parsedBody.planTier);
       const interactiveLogin = parsedBody.interactiveLogin === true;
-      const shouldRedirectPricing =
-        interactiveLogin && (planTier === 'free' || planTier === 'go');
+      const shouldRedirectPricing = interactiveLogin && (planTier === "free" || planTier === "go");
       const rawRedirectCandidate =
         parsedBody.pricingHandoffUrl !== undefined
           ? parsedBody.pricingHandoffUrl
@@ -1179,11 +1182,11 @@ export class DesktopAuthHandoffManager {
         this.respondOnceAndClose(attempt, (res, onDone) => {
           res.writeHead(302, {
             location: safePricingUrl,
-            'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
-            connection: 'close',
+            "cache-control": "no-store",
+            "x-content-type-options": "nosniff",
+            connection: "close",
           });
-          res.end('', onDone);
+          res.end("", onDone);
         });
       } else {
         this.respondOnceAndClose(attempt, (res, onDone) => {
@@ -1193,7 +1196,7 @@ export class DesktopAuthHandoffManager {
       }
 
       this.settleAttempt(attempt, {
-        status: 'authenticated',
+        status: "authenticated",
         startedAt: attempt.startedAt,
         completedAt: new Date().toISOString(),
         user: parsedBody.user,
@@ -1212,15 +1215,15 @@ export class DesktopAuthHandoffManager {
         this.respondErrorAndClose(attempt, 503);
         return;
       }
-      const isAbort = error instanceof Error && error.name === 'AbortError';
+      const isAbort = error instanceof Error && error.name === "AbortError";
       this.respondErrorAndClose(attempt, isAbort ? 504 : 502);
       this.settleAttempt(attempt, {
-        status: 'error',
+        status: "error",
         startedAt: attempt.startedAt,
         completedAt: new Date().toISOString(),
-        errorCode: isAbort ? 'EXCHANGE_TIMEOUT' : 'EXCHANGE_NETWORK_ERROR',
+        errorCode: isAbort ? "EXCHANGE_TIMEOUT" : "EXCHANGE_NETWORK_ERROR",
         errorMessage: isAbort
-          ? 'Session exchange timed out.'
+          ? "Session exchange timed out."
           : error instanceof Error
             ? error.message
             : String(error),

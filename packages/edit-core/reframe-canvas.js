@@ -1,6 +1,6 @@
-import * as css from 'css-tree';
-import { parseHTML } from 'linkedom';
-import { canvasStyleRewriter, compositionCanvasSource } from './composition-canvas.ts';
+import * as css from "css-tree";
+import { parseHTML } from "linkedom";
+import { canvasStyleRewriter, compositionCanvasSource } from "./composition-canvas.ts";
 
 const rewriteStyles = canvasStyleRewriter(css);
 

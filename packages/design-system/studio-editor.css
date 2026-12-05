@@ -28,8 +28,14 @@
   pointer-events: none;
   overflow: hidden;
 }
-.motion-placement-label strong { font-family: var(--motion-font-mono); font-weight: var(--motion-weight-medium); font-variant-numeric: tabular-nums; }
-.motion-placement-label[data-snapped] { border-color: var(--motion-accent); }
+.motion-placement-label strong {
+  font-family: var(--motion-font-mono);
+  font-weight: var(--motion-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.motion-placement-label[data-snapped] {
+  border-color: var(--motion-accent);
+}
 
 /* Frameless preview-stage breathing brand mark (also bundled so deploy cache never drops it). */
 .motion-preview-loading {
@@ -41,16 +47,18 @@
   pointer-events: none;
   user-select: none;
   opacity: 0;
-  animation: motion-preview-loading-enter var(--motion-duration-fast) var(--motion-ease-out) 60ms forwards;
+  animation: motion-preview-loading-enter var(--motion-duration-fast) var(--motion-ease-out) 60ms
+    forwards;
 }
 .motion-preview-loading-mark {
   display: block;
   width: var(--motion-space-40);
   height: var(--motion-space-40);
   background: var(--motion-accent);
-  -webkit-mask: url('./brand/loading-mark.svg') center / contain no-repeat;
-  mask: url('./brand/loading-mark.svg') center / contain no-repeat;
-  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard) infinite alternate;
+  -webkit-mask: url("./brand/loading-mark.svg") center / contain no-repeat;
+  mask: url("./brand/loading-mark.svg") center / contain no-repeat;
+  animation: motion-preview-mark-breathe var(--motion-duration-loading) var(--motion-ease-standard)
+    infinite alternate;
 }
 @container composition-preview (max-width: 280px) or (max-height: 160px) {
   .motion-preview-loading-mark {
@@ -67,11 +75,19 @@
   }
 }
 @keyframes motion-preview-loading-enter {
-  to { opacity: 1; }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes motion-preview-mark-breathe {
-  from { opacity: 0.92; transform: scale(1); }
-  to { opacity: 0.42; transform: scale(0.92); }
+  from {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0.42;
+    transform: scale(0.92);
+  }
 }
 
 /* Compact transport status indicators: media buffering hint & persistent asset-retry pill. */
@@ -127,7 +143,8 @@
   pointer-events: auto;
   cursor: pointer;
   line-height: 1;
-  transition: background-color var(--motion-duration-fast) var(--motion-ease-out),
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
     border-color var(--motion-duration-fast) var(--motion-ease-out),
     transform var(--motion-duration-fast) var(--motion-ease-out);
 }

@@ -12,14 +12,14 @@
  *   degrading if `schemaVersion` exceeds `MURMUR_STATUS_MAX_SCHEMA_VERSION`.
  */
 
-import { existsSync } from 'node:fs';
-import http from 'node:http';
-import os from 'node:os';
-import path from 'node:path';
+import { existsSync } from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import {
   canonicalizeUrlForComparison,
   DEFAULT_MCP_SERVER_NAME,
-} from '../../shared/desktop-builtin-rules.ts';
+} from "../../shared/desktop-builtin-rules.ts";
 import {
   hostOk,
   type AtomDetectResult,
@@ -27,19 +27,19 @@ import {
   type DetectedEngineStatus,
   type HostInvokeResult,
   type HostPlatform,
-} from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-contract.ts";
 import {
   MURMUR_COMPONENT_ID,
   MURMUR_ENGINE_HOST,
   MURMUR_ENGINE_PORT,
   MURMUR_PERSONAL_IDENTITY_PREFIX,
   parseMurmurStatusJson,
-} from '../../shared/engine-command-contract.ts';
-import type { SignedConfigPayload } from '../../shared/signed-config.ts';
-import { readMcpEntryFromFile, resolveSafeHomePath } from './config.ts';
-import { defaultCommandRunner, type CommandRunner } from './exec.ts';
-import type { ComponentInstallRegistry } from './install-component.ts';
-import type { PathResolver } from './path-resolver.ts';
+} from "../../shared/engine-command-contract.ts";
+import type { SignedConfigPayload } from "../../shared/signed-config.ts";
+import { readMcpEntryFromFile, resolveSafeHomePath } from "./config.ts";
+import { defaultCommandRunner, type CommandRunner } from "./exec.ts";
+import type { ComponentInstallRegistry } from "./install-component.ts";
+import type { PathResolver } from "./path-resolver.ts";
 
 const DEFAULT_VERSION_TIMEOUT_MS = 3_000;
 const DEFAULT_ENGINE_HTTP_TIMEOUT_MS = 800;
@@ -91,45 +91,45 @@ type AgentProbeSpec = {
   displayName?: string;
   binaryName: string;
   detectHomeDir?: string;
-  connectMode: 'cli' | 'config';
+  connectMode: "cli" | "config";
   configRuleId?: string;
   configSpec?: {
     homeRelativePath: string;
-    fileFormat: 'json' | 'toml';
+    fileFormat: "json" | "toml";
     sectionPath: string;
   };
 };
 
 const DEFAULT_AGENT_SPECS: readonly AgentProbeSpec[] = [
   {
-    agentId: 'codex',
-    displayName: 'Codex',
-    binaryName: 'codex',
-    connectMode: 'cli',
-    configRuleId: 'codex_mcp',
+    agentId: "codex",
+    displayName: "Codex",
+    binaryName: "codex",
+    connectMode: "cli",
+    configRuleId: "codex_mcp",
     configSpec: {
-      homeRelativePath: '.codex/config.toml',
-      fileFormat: 'toml',
-      sectionPath: 'mcp_servers',
+      homeRelativePath: ".codex/config.toml",
+      fileFormat: "toml",
+      sectionPath: "mcp_servers",
     },
   },
   {
-    agentId: 'claude',
-    displayName: 'Claude Code',
-    binaryName: 'claude',
-    connectMode: 'cli',
-    configRuleId: 'claude_mcp',
+    agentId: "claude",
+    displayName: "Claude Code",
+    binaryName: "claude",
+    connectMode: "cli",
+    configRuleId: "claude_mcp",
     configSpec: {
-      homeRelativePath: '.claude.json',
-      fileFormat: 'json',
-      sectionPath: 'mcpServers',
+      homeRelativePath: ".claude.json",
+      fileFormat: "json",
+      sectionPath: "mcpServers",
     },
   },
 ] as const;
 
 function normalizePlatform(raw: NodeJS.Platform | HostPlatform): HostPlatform {
-  if (raw === 'darwin' || raw === 'win32' || raw === 'linux') return raw;
-  return 'linux';
+  if (raw === "darwin" || raw === "win32" || raw === "linux") return raw;
+  return "linux";
 }
 
 function normalizeUrlForComparison(url: string): string {
@@ -148,7 +148,7 @@ function deriveExpectedMcpUrl(
     return depsExpected.trim();
   }
   if (signedConfig.studioUrl?.trim()) {
-    return `${signedConfig.studioUrl.trim().replace(/\/+$/, '')}/mcp`;
+    return `${signedConfig.studioUrl.trim().replace(/\/+$/, "")}/mcp`;
   }
   return undefined;
 }
@@ -162,7 +162,7 @@ function extractFirstLine(text: string): string | undefined {
 }
 
 export const defaultEngineHttpProbe: EngineHttpProbe = (host, port, timeoutMs) => {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     let settled = false;
     const finish = (result: EngineHttpProbeResult) => {
       if (settled) return;
@@ -174,42 +174,42 @@ export const defaultEngineHttpProbe: EngineHttpProbe = (host, port, timeoutMs) =
       {
         host,
         port,
-        path: '/',
+        path: "/",
         timeout: timeoutMs,
       },
-      res => {
+      (res) => {
         const headers: Record<string, string | undefined> = {};
         for (const [key, val] of Object.entries(res.headers)) {
-          headers[key.toLowerCase()] = Array.isArray(val) ? val.join(', ') : val;
+          headers[key.toLowerCase()] = Array.isArray(val) ? val.join(", ") : val;
         }
         const chunks: Buffer[] = [];
         let bytes = 0;
-        res.on('data', (chunk: Buffer) => {
+        res.on("data", (chunk: Buffer) => {
           if (bytes < MAX_PROBE_BODY_BYTES) {
             const slice = chunk.subarray(0, MAX_PROBE_BODY_BYTES - bytes);
             chunks.push(slice);
             bytes += slice.length;
           }
         });
-        res.on('end', () => {
+        res.on("end", () => {
           finish({
             reachable: true,
             statusCode: res.statusCode ?? 0,
             headers,
-            body: Buffer.concat(chunks).toString('utf8'),
+            body: Buffer.concat(chunks).toString("utf8"),
           });
         });
-        res.on('error', error => {
+        res.on("error", (error) => {
           finish({ reachable: false, error: error.message });
         });
       },
     );
 
-    req.on('timeout', () => {
+    req.on("timeout", () => {
       req.destroy();
       finish({ reachable: false, error: `Timed out after ${timeoutMs}ms` });
     });
-    req.on('error', error => {
+    req.on("error", (error) => {
       finish({ reachable: false, error: error.message });
     });
   });
@@ -217,28 +217,28 @@ export const defaultEngineHttpProbe: EngineHttpProbe = (host, port, timeoutMs) =
 
 function classifyHttpProbe(probe: EngineHttpProbeResult): {
   running: boolean;
-  providerKind: DetectedEngineStatus['providerKind'];
-  mode?: DetectedEngineStatus['mode'];
+  providerKind: DetectedEngineStatus["providerKind"];
+  mode?: DetectedEngineStatus["mode"];
   occupiedBy?: string;
 } {
   if (!probe.reachable) {
-    return { running: false, providerKind: 'none' };
+    return { running: false, providerKind: "none" };
   }
 
   const headerValues = [
-    probe.headers['x-murmur-identity'],
-    probe.headers['x-murmurant-identity'],
-    probe.headers['server'],
-    probe.headers['x-powered-by'],
-    probe.headers['x-provider'],
+    probe.headers["x-murmur-identity"],
+    probe.headers["x-murmurant-identity"],
+    probe.headers["server"],
+    probe.headers["x-powered-by"],
+    probe.headers["x-provider"],
   ]
-    .filter((v): v is string => typeof v === 'string' && v.length > 0)
-    .join(' ');
+    .filter((v): v is string => typeof v === "string" && v.length > 0)
+    .join(" ");
 
   let parsedBody: Record<string, unknown> | null = null;
   try {
     const raw: unknown = JSON.parse(probe.body);
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
       parsedBody = raw as Record<string, unknown>;
     }
   } catch {
@@ -248,42 +248,42 @@ function classifyHttpProbe(probe: EngineHttpProbeResult): {
   const identityCandidates = [
     headerValues,
     probe.body,
-    typeof parsedBody?.identity === 'string' ? parsedBody.identity : '',
-    typeof parsedBody?.service === 'string' ? parsedBody.service : '',
-    typeof parsedBody?.server === 'string' ? parsedBody.server : '',
-    typeof parsedBody?.provider === 'string' ? parsedBody.provider : '',
-  ].join(' ');
+    typeof parsedBody?.identity === "string" ? parsedBody.identity : "",
+    typeof parsedBody?.service === "string" ? parsedBody.service : "",
+    typeof parsedBody?.server === "string" ? parsedBody.server : "",
+    typeof parsedBody?.provider === "string" ? parsedBody.provider : "",
+  ].join(" ");
 
   if (identityCandidates.includes(MURMUR_PERSONAL_IDENTITY_PREFIX)) {
     return {
       running: true,
-      providerKind: 'murmur-personal',
-      mode: 'personal',
+      providerKind: "murmur-personal",
+      mode: "personal",
     };
   }
 
   const lowerCombined = identityCandidates.toLowerCase();
   if (
     parsedBody?.desktopMagpieActive === true ||
-    lowerCombined.includes('magpie-desktop') ||
-    lowerCombined.includes('magpie')
+    lowerCombined.includes("magpie-desktop") ||
+    lowerCombined.includes("magpie")
   ) {
     return {
       running: true,
-      providerKind: 'magpie-desktop',
-      occupiedBy: 'magpie-desktop',
+      providerKind: "magpie-desktop",
+      occupiedBy: "magpie-desktop",
     };
   }
 
   const occupier =
-    probe.headers['server']?.trim() ||
-    probe.headers['x-powered-by']?.trim() ||
-    (typeof parsedBody?.service === 'string' ? parsedBody.service : undefined) ||
+    probe.headers["server"]?.trim() ||
+    probe.headers["x-powered-by"]?.trim() ||
+    (typeof parsedBody?.service === "string" ? parsedBody.service : undefined) ||
     `http-${probe.statusCode}`;
 
   return {
     running: true,
-    providerKind: 'other-process',
+    providerKind: "other-process",
     occupiedBy: occupier,
   };
 }
@@ -329,7 +329,7 @@ export class DetectAtom {
     const agentSpecs = this.collectAgentSpecs(signedConfig);
 
     const [agents, engine] = await Promise.all([
-      Promise.all(agentSpecs.map(spec => this.probeAgent(spec, serverName, expectedMcpUrl))),
+      Promise.all(agentSpecs.map((spec) => this.probeAgent(spec, serverName, expectedMcpUrl))),
       this.probeEngine(),
     ]);
 
@@ -350,13 +350,19 @@ export class DetectAtom {
 
     for (const agent of Object.values(signedConfig.agents ?? {})) {
       const existing = byId.get(agent.agentId);
-      const configRule = agent.configRuleId ? signedConfig.configRules?.[agent.configRuleId] : undefined;
+      const configRule = agent.configRuleId
+        ? signedConfig.configRules?.[agent.configRuleId]
+        : undefined;
       byId.set(agent.agentId, {
         agentId: agent.agentId,
         displayName: agent.displayName ?? existing?.displayName,
         binaryName: agent.binaryName,
         detectHomeDir: agent.detectHomeDir ?? existing?.detectHomeDir,
-        connectMode: agent.mcpAddTemplateId ? 'cli' : configRule ? 'config' : existing?.connectMode ?? 'cli',
+        connectMode: agent.mcpAddTemplateId
+          ? "cli"
+          : configRule
+            ? "config"
+            : (existing?.connectMode ?? "cli"),
         configRuleId: configRule?.ruleId ?? agent.configRuleId ?? existing?.configRuleId,
         configSpec: configRule
           ? {
@@ -383,7 +389,7 @@ export class DetectAtom {
       const mergedPath = await this.pathResolver.getExecutablePath();
       const result = await this.commandRunner({
         binaryPath,
-        argv: ['--version'],
+        argv: ["--version"],
         timeoutMs: this.versionTimeoutMs,
         env: { ...process.env, PATH: mergedPath },
       });
@@ -412,7 +418,9 @@ export class DetectAtom {
           mcpUrl = readResult.entry.url;
           if (expectedMcpUrl) {
             // Existing legacy local-mode stdio entry (no url) is also a conflict against remote MCP.
-            mcpConflict = !mcpUrl || normalizeUrlForComparison(mcpUrl) !== normalizeUrlForComparison(expectedMcpUrl);
+            mcpConflict =
+              !mcpUrl ||
+              normalizeUrlForComparison(mcpUrl) !== normalizeUrlForComparison(expectedMcpUrl);
           } else {
             mcpConflict = false;
           }
@@ -444,8 +452,8 @@ export class DetectAtom {
   }
 
   private resolveStandaloneMurmurPath(): string | null {
-    const binaryName = this.platform === 'win32' ? 'murmur.exe' : 'murmur';
-    const candidate = path.join(this.homeDir, '.murmurant', 'bin', binaryName);
+    const binaryName = this.platform === "win32" ? "murmur.exe" : "murmur";
+    const candidate = path.join(this.homeDir, ".murmurant", "bin", binaryName);
     return existsSync(candidate) ? candidate : null;
   }
 
@@ -458,7 +466,7 @@ export class DetectAtom {
         ? Promise.resolve(installedRecord.executablePath)
         : standaloneBinary
           ? Promise.resolve(standaloneBinary)
-          : this.pathResolver.resolveBinary('murmur'),
+          : this.pathResolver.resolveBinary("murmur"),
     ]);
 
     const classified = classifyHttpProbe(httpProbe);
@@ -480,7 +488,7 @@ export class DetectAtom {
     const mergedPath = await this.pathResolver.getExecutablePath();
     const cliResult = await this.commandRunner({
       binaryPath,
-      argv: ['status', '--json'],
+      argv: ["status", "--json"],
       timeoutMs: this.murmurStatusTimeoutMs,
       env: { ...process.env, PATH: mergedPath },
     });
@@ -499,7 +507,7 @@ export class DetectAtom {
       }
       if (parsed.schemaUnsupported) {
         // Gracefully degrade on unknown future schema versions (Contract M9).
-        status.mode = status.mode ?? 'unknown';
+        status.mode = status.mode ?? "unknown";
         status.schemaUnsupported = true;
       }
       return status;
@@ -512,19 +520,19 @@ export class DetectAtom {
     status.servedBy = parsed.servedBy;
     status.mode = parsed.mode;
 
-    if (parsed.desktopMagpieActive && status.providerKind !== 'murmur-personal') {
+    if (parsed.desktopMagpieActive && status.providerKind !== "murmur-personal") {
       if (parsed.running || status.running) {
-        status.providerKind = 'magpie-desktop';
-        status.occupiedBy = 'magpie-desktop';
+        status.providerKind = "magpie-desktop";
+        status.occupiedBy = "magpie-desktop";
         status.running = true;
       }
     } else if (
-      parsed.servedBy === 'personal' &&
+      parsed.servedBy === "personal" &&
       parsed.running &&
-      (status.providerKind === 'none' ||
-        (status.providerKind === 'other-process' && status.occupiedBy?.startsWith('http-')))
+      (status.providerKind === "none" ||
+        (status.providerKind === "other-process" && status.occupiedBy?.startsWith("http-")))
     ) {
-      status.providerKind = 'murmur-personal';
+      status.providerKind = "murmur-personal";
       delete status.occupiedBy;
       status.running = true;
     }

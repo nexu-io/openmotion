@@ -21,11 +21,7 @@ function libraryUrl(page: Page, templateId: string | null): string {
       "/?hostChrome=1&templates=1" +
       (templateId ? "&template=" + encodeURIComponent(templateId) : "")
     );
-  return (
-    studio +
-    "/?hostChrome=1&page=" +
-    (page === "brands" ? "brand-kit" : "assets")
-  );
+  return studio + "/?hostChrome=1&page=" + (page === "brands" ? "brand-kit" : "assets");
 }
 type Project = { id: string; title: string; trashedAt?: number };
 type Template = {
@@ -47,64 +43,68 @@ function Icon({ name = "play", size = 18 }: { name?: string; size?: number }) {
     plus: "ri-add-line",
   };
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden="true"
-    >
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <IconGlyph id={ids[name] || ids.play} />
     </svg>
   );
 }
 const Mark = () => (
-  <img
-    alt=""
-    src={studio + "/design-system/brand/favicon.svg"}
-    width="24"
-    height="24"
-  />
+  <img alt="" src={studio + "/design-system/brand/favicon.svg"} width="24" height="24" />
 );
 
 export function registerTemplateRecommendationBody(ctx: any): void {
   if (!ctx.actionCards?.register) return;
-  ctx.effect(() => ctx.locale?.register("openmotionTemplateRecommendations", {
-    en: {},
-    zh: {},
-    ja: {},
-    ko: {},
-    fr: {},
-    es: {},
-    de: {},
-    ru: {},
-    pt: {},
-  }));
-  ctx.effect(() => ctx.actionCards.register({
-    action: OPENMOTION_TEMPLATE_ACTION,
-    locale: "openmotionTemplateRecommendations",
-    Body: function RecommendationBody(props: React.ComponentProps<typeof TemplateRecommendationCard>) {
-      const [libraryOpened, setLibraryOpened] = useState(false);
-      useEffect(() => {
-        if (!props.proposal.details.onboarding) return;
-        const ready = () => setLibraryOpened(true);
-        window.addEventListener("openmotion:library-ready", ready);
-        // Open the library in the current conversation's native right-hand pane.
-        // This is browsing, so do not select or create a project.
-        const callId = props.proposal.callId;
-        const key = callId ? "omd-onboarding:" + callId : undefined;
-        if (!key || localStorage.getItem(key) !== "requested") {
-          ctx.sidebarRight.openTab("openmotion-studio", { params: { page: "templates" } });
-          const sessionId = ctx.sidebarRight.mounted?.getSnapshot();
-          if (sessionId) localStorage.setItem("omd-session-page:" + sessionId, "templates");
-          if (key) localStorage.setItem(key, "requested");
-        }
-        return () => window.removeEventListener("openmotion:library-ready", ready);
-      }, [props.proposal.callId, props.proposal.details.onboarding]);
-      return <TemplateRecommendationCard {...props} proposal={{ ...props.proposal,
-        details: { ...props.proposal.details, libraryOpened } }} />;
-    },
-  }), "openmotion-dsh: template recommendation body");
+  ctx.effect(() =>
+    ctx.locale?.register("openmotionTemplateRecommendations", {
+      en: {},
+      zh: {},
+      ja: {},
+      ko: {},
+      fr: {},
+      es: {},
+      de: {},
+      ru: {},
+      pt: {},
+    }),
+  );
+  ctx.effect(
+    () =>
+      ctx.actionCards.register({
+        action: OPENMOTION_TEMPLATE_ACTION,
+        locale: "openmotionTemplateRecommendations",
+        Body: function RecommendationBody(
+          props: React.ComponentProps<typeof TemplateRecommendationCard>,
+        ) {
+          const [libraryOpened, setLibraryOpened] = useState(false);
+          useEffect(() => {
+            if (!props.proposal.details.onboarding) return;
+            const ready = () => setLibraryOpened(true);
+            window.addEventListener("openmotion:library-ready", ready);
+            // Open the library in the current conversation's native right-hand pane.
+            // This is browsing, so do not select or create a project.
+            const callId = props.proposal.callId;
+            const key = callId ? "omd-onboarding:" + callId : undefined;
+            if (!key || localStorage.getItem(key) !== "requested") {
+              ctx.sidebarRight.openTab("openmotion-studio", { params: { page: "templates" } });
+              const sessionId = ctx.sidebarRight.mounted?.getSnapshot();
+              if (sessionId) localStorage.setItem("omd-session-page:" + sessionId, "templates");
+              if (key) localStorage.setItem(key, "requested");
+            }
+            return () => window.removeEventListener("openmotion:library-ready", ready);
+          }, [props.proposal.callId, props.proposal.details.onboarding]);
+          return (
+            <TemplateRecommendationCard
+              {...props}
+              proposal={{
+                ...props.proposal,
+                details: { ...props.proposal.details, libraryOpened },
+              }}
+            />
+          );
+        },
+      }),
+    "openmotion-dsh: template recommendation body",
+  );
 }
 export function Dashboard({
   begin,
@@ -118,15 +118,27 @@ export function Dashboard({
   const theme = useHostTheme();
   const [page, setPage] = useState<Page>("home"),
     [templateId, setTemplateId] = useState<string | null>(null),
-    [project, setProject] = useState(
-      localStorage.getItem(selectedKey) || "project",
-    );
+    [project, setProject] = useState(localStorage.getItem(selectedKey) || "project");
   const [prompt, setPrompt] = useState("");
-  const { items: projects, loading: projectsLoading, error: projectsError, reload: loadProjects } = useDashboardList<Project>(
-    "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects",
+  const {
+    items: projects,
+    loading: projectsLoading,
+    error: projectsError,
+    reload: loadProjects,
+  } = useDashboardList<Project>(
+    "/openmotion-dsh/data/motion-api/projects",
+    "projects",
+    "Could not load projects",
   );
-  const { items: templates, loading: templatesLoading, error: templatesError, reload: loadTemplates } = useDashboardList<Template>(
-    "/openmotion-dsh/data/api/template-catalog?limit=6&locale=en&covered=true", "items", "Could not load templates",
+  const {
+    items: templates,
+    loading: templatesLoading,
+    error: templatesError,
+    reload: loadTemplates,
+  } = useDashboardList<Template>(
+    "/openmotion-dsh/data/api/template-catalog?limit=6&locale=en&covered=true",
+    "items",
+    "Could not load templates",
   );
   const choose = (id: string) => {
     localStorage.setItem(selectedKey, id);
@@ -151,10 +163,7 @@ export function Dashboard({
           <span className="ui-badge ui-badge--accent">
             <i className="omd-dot" /> Local workspace
           </span>
-          <button
-            className="ui-button ui-button--ghost ui-button--sm"
-            onClick={openConversation}
-          >
+          <button className="ui-button ui-button--ghost ui-button--sm" onClick={openConversation}>
             Agent chat <Icon name="arrow" size={14} />
           </button>
         </div>
@@ -170,10 +179,7 @@ export function Dashboard({
           <button
             key={id}
             aria-current={page === id ? "page" : undefined}
-            className={
-              "ui-button ui-button--ghost " +
-              (page === id ? "omd-nav-active" : "")
-            }
+            className={"ui-button ui-button--ghost " + (page === id ? "omd-nav-active" : "")}
             onClick={() => {
               if (id === "studio") {
                 openProject(project);
@@ -186,12 +192,7 @@ export function Dashboard({
             {label}
           </button>
         ))}
-        <a
-          className="omd-external"
-          href={studio}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className="omd-external" href={studio} target="_blank" rel="noreferrer">
           Open standalone ↗
         </a>
       </nav>
@@ -210,10 +211,7 @@ export function Dashboard({
           <div className="omd-heading">
             <div>
               <h1>What will you bring to life?</h1>
-              <p>
-                Start with an idea. Shape it with your agent. Make it yours in
-                Studio.
-              </p>
+              <p>Start with an idea. Shape it with your agent. Make it yours in Studio.</p>
             </div>
             <span className="omd-version">OPENMOTION / DSH</span>
           </div>
@@ -241,19 +239,17 @@ export function Dashboard({
             </div>
           </form>
           <div className="omd-quick">
-            {[
-              "Create a product launch",
-              "Recreate a reference video",
-              "Adapt a template",
-            ].map((s) => (
-              <button
-                className="ui-button ui-button--ghost ui-button--sm"
-                key={s}
-                onClick={() => setPrompt(s)}
-              >
-                {s} <span>↗</span>
-              </button>
-            ))}
+            {["Create a product launch", "Recreate a reference video", "Adapt a template"].map(
+              (s) => (
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  key={s}
+                  onClick={() => setPrompt(s)}
+                >
+                  {s} <span>↗</span>
+                </button>
+              ),
+            )}
           </div>
           <section className="omd-section" aria-label="Projects" aria-busy={projectsLoading}>
             <div className="omd-section-head">
@@ -275,21 +271,25 @@ export function Dashboard({
               </div>
             )}
             <div className="omd-project-grid">
-              {projectsLoading && projects.length === 0 && <>
-                <span className="omd-sr" role="status">Loading projects…</span>
-                {Array.from({ length: 2 }, (_, index) => <div className="omd-project" aria-hidden="true" key={index}>
-                  <div className="omd-project-art ui-skeleton" />
-                  <div className="omd-project-meta"><span className="ui-skeleton omd-placeholder-line" /></div>
-                </div>)}
-              </>}
+              {projectsLoading && projects.length === 0 && (
+                <>
+                  <span className="omd-sr" role="status">
+                    Loading projects…
+                  </span>
+                  {Array.from({ length: 2 }, (_, index) => (
+                    <div className="omd-project" aria-hidden="true" key={index}>
+                      <div className="omd-project-art ui-skeleton" />
+                      <div className="omd-project-meta">
+                        <span className="ui-skeleton omd-placeholder-line" />
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
               {projects
                 .filter((p) => !p.trashedAt)
                 .map((p) => (
-                  <button
-                    className="omd-project"
-                    key={p.id}
-                    onClick={() => choose(p.id)}
-                  >
+                  <button className="omd-project" key={p.id} onClick={() => choose(p.id)}>
                     <div className="omd-project-art">
                       <Mark />
                       <span>
@@ -324,31 +324,48 @@ export function Dashboard({
             <div className="omd-section-head">
               <div>
                 <h2>A little inspiration goes a long way</h2>
-                <p>
-                  Motion references and editable templates, ready to explore.
-                </p>
+                <p>Motion references and editable templates, ready to explore.</p>
               </div>
               <div className="omd-list-actions">
-                <button className="ui-button ui-button--ghost ui-button--sm" onClick={loadTemplates} disabled={templatesLoading}>
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  onClick={loadTemplates}
+                  disabled={templatesLoading}
+                >
                   {templatesLoading ? "Loading…" : "Refresh templates"}
                 </button>
-                <button className="ui-button ui-button--ghost ui-button--sm" onClick={() => setPage("templates")}>
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  onClick={() => setPage("templates")}
+                >
                   Explore library <Icon name="arrow" size={14} />
                 </button>
               </div>
             </div>
-            {templatesError && <div className="omd-error" role="alert">
-              {templatesError}{" "}
-              <button className="ui-button ui-button--sm" onClick={loadTemplates}>Retry</button>
-            </div>}
+            {templatesError && (
+              <div className="omd-error" role="alert">
+                {templatesError}{" "}
+                <button className="ui-button ui-button--sm" onClick={loadTemplates}>
+                  Retry
+                </button>
+              </div>
+            )}
             <div className="omd-template-grid">
-              {templatesLoading && templates.length === 0 && <>
-                <span className="omd-sr" role="status">Loading templates…</span>
-                {Array.from({ length: 6 }, (_, index) => <div className="omd-template" aria-hidden="true" key={index}>
-                  <div className="omd-template-art ui-skeleton" />
-                  <div className="omd-template-meta"><span className="ui-skeleton omd-placeholder-line" /></div>
-                </div>)}
-              </>}
+              {templatesLoading && templates.length === 0 && (
+                <>
+                  <span className="omd-sr" role="status">
+                    Loading templates…
+                  </span>
+                  {Array.from({ length: 6 }, (_, index) => (
+                    <div className="omd-template" aria-hidden="true" key={index}>
+                      <div className="omd-template-art ui-skeleton" />
+                      <div className="omd-template-meta">
+                        <span className="ui-skeleton omd-placeholder-line" />
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
               {templates.map((t) => (
                 <button
                   className="omd-template"
@@ -360,20 +377,16 @@ export function Dashboard({
                 >
                   <div className="omd-template-art">
                     <img src={studioAssetUrl(t.posterUrl)} alt="" loading="eager" />
-                    {t.duration != null && Number.isFinite(t.duration) && <span className="omd-duration">
-                      {Math.round(t.duration)}s
-                    </span>}
+                    {t.duration != null && Number.isFinite(t.duration) && (
+                      <span className="omd-duration">{Math.round(t.duration)}s</span>
+                    )}
                     <span className="omd-template-play">
                       <Icon size={22} />
                     </span>
                   </div>
                   <div className="omd-template-meta">
                     <strong>{t.title}</strong>
-                    <span>
-                      {t.hasHtmlProject
-                        ? "Editable template"
-                        : "Motion reference"}
-                    </span>
+                    <span>{t.hasHtmlProject ? "Editable template" : "Motion reference"}</span>
                   </div>
                 </button>
               ))}
@@ -400,9 +413,7 @@ export const inject = [
 export async function apply(ctx: any) {
   const response = await fetch("/openmotion-dsh/status");
   if (!response.ok)
-    throw new Error(
-      "OpenMotion host connection is unavailable. Restart DSH and inspect its log.",
-    );
+    throw new Error("OpenMotion host connection is unavailable. Restart DSH and inspect its log.");
   configureStudio((await response.json()).studioUrl);
   registerTemplateRecommendationBody(ctx);
   const links = [
@@ -491,13 +502,13 @@ export async function apply(ctx: any) {
   const studioActions = (sessionId: string) => ({
     openStudio: () => {
       const key = "omd-session:" + sessionId;
-      const project =
-        localStorage.getItem(key) ||
-        localStorage.getItem(selectedKey) ||
-        "project";
+      const project = localStorage.getItem(key) || localStorage.getItem(selectedKey) || "project";
       localStorage.setItem(key, project);
       ctx.sidebarRight.openTab("openmotion-studio", {
-        params: localStorage.getItem("omd-session-page:" + sessionId) === "templates" ? { page: "templates" } : { projectId: project },
+        params:
+          localStorage.getItem("omd-session-page:" + sessionId) === "templates"
+            ? { page: "templates" }
+            : { projectId: project },
       });
     },
   });

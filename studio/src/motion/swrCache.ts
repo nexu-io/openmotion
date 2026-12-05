@@ -1,4 +1,4 @@
-export type SwrCacheScope = 'public' | 'private';
+export type SwrCacheScope = "public" | "private";
 
 type SwrEnvelope<T> = {
   v: 1;
@@ -7,8 +7,8 @@ type SwrEnvelope<T> = {
   data: T;
 };
 
-const STORAGE_PREFIX = 'om:swr:v1:';
-const PRIVATE_SCOPE_STORAGE_KEY = 'om:swr:v1:private-scope';
+const STORAGE_PREFIX = "om:swr:v1:";
+const PRIVATE_SCOPE_STORAGE_KEY = "om:swr:v1:private-scope";
 const DEFAULT_PUBLIC_TTL_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_PRIVATE_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_PUBLIC_BYTES = 512 * 1024;
@@ -21,14 +21,14 @@ let testModeOverride: boolean | null = null;
 function isTestRuntime(): boolean {
   if (testModeOverride !== null) return !testModeOverride;
   const metaEnv = (import.meta as ImportMeta & { env?: { MODE?: string } }).env;
-  if (metaEnv?.MODE === 'test') return true;
-  if (typeof process !== 'undefined' && process.env?.VITEST) return true;
+  if (metaEnv?.MODE === "test") return true;
+  if (typeof process !== "undefined" && process.env?.VITEST) return true;
   return false;
 }
 
 function getStorage(): Storage | null {
   try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
+    return typeof localStorage !== "undefined" ? localStorage : null;
   } catch {
     return null;
   }
@@ -58,14 +58,14 @@ export function getPrivateSwrIdentity(): string | null {
 export function setPrivateSwrIdentity(
   identity: { userId?: string | null; workspaceId?: string | null } | null,
 ): boolean {
-  const userPart = identity?.userId?.trim() || '';
-  const workspacePart = identity?.workspaceId?.trim() || '';
+  const userPart = identity?.userId?.trim() || "";
+  const workspacePart = identity?.workspaceId?.trim() || "";
   const nextScope = userPart || workspacePart ? `${userPart}:${workspacePart}` : null;
   const currentScope = getPrivateSwrIdentity();
   if (currentScope === nextScope) {
     return false;
   }
-  clearSwrScope('private');
+  clearSwrScope("private");
   activePrivateScope = nextScope;
   const storage = getStorage();
   if (storage) {
@@ -83,7 +83,7 @@ export function setPrivateSwrIdentity(
 }
 
 function fullKey(scope: SwrCacheScope, key: string): string | null {
-  if (scope === 'private') {
+  if (scope === "private") {
     const identity = getPrivateSwrIdentity();
     if (!identity) return null;
     return `${STORAGE_PREFIX}private:${identity}:${key}`;
@@ -111,7 +111,7 @@ export function readSwrCache<T>(scope: SwrCacheScope, key: string): T | null {
     const raw = storage.getItem(k);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<SwrEnvelope<T>> | null;
-    if (!parsed || parsed.v !== 1 || typeof parsed.expiresAt !== 'number' || !('data' in parsed)) {
+    if (!parsed || parsed.v !== 1 || typeof parsed.expiresAt !== "number" || !("data" in parsed)) {
       storage.removeItem(k);
       return null;
     }
@@ -121,14 +121,16 @@ export function readSwrCache<T>(scope: SwrCacheScope, key: string): T | null {
     }
     const envelope: SwrEnvelope<T> = {
       v: 1,
-      savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : now,
+      savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : now,
       expiresAt: parsed.expiresAt,
       data: parsed.data as T,
     };
     memoryCache.set(k, envelope);
     return envelope.data;
   } catch {
-    try { storage.removeItem(k); } catch {}
+    try {
+      storage.removeItem(k);
+    } catch {}
     return null;
   }
 }
@@ -137,7 +139,7 @@ export function writeSwrCache<T>(
   scope: SwrCacheScope,
   key: string,
   data: T,
-  ttlMs = scope === 'public' ? DEFAULT_PUBLIC_TTL_MS : DEFAULT_PRIVATE_TTL_MS,
+  ttlMs = scope === "public" ? DEFAULT_PUBLIC_TTL_MS : DEFAULT_PRIVATE_TTL_MS,
 ): void {
   if (isTestRuntime()) return;
   const k = fullKey(scope, key);
@@ -154,7 +156,7 @@ export function writeSwrCache<T>(
   if (!storage) return;
   try {
     const serialized = JSON.stringify(envelope);
-    const maxBytes = scope === 'public' ? MAX_PUBLIC_BYTES : MAX_PRIVATE_BYTES;
+    const maxBytes = scope === "public" ? MAX_PUBLIC_BYTES : MAX_PRIVATE_BYTES;
     if (serialized.length > maxBytes) return;
     storage.setItem(k, serialized);
   } catch {
@@ -182,7 +184,7 @@ export function clearSwrScope(scope: SwrCacheScope): void {
 }
 
 export function clearPrivateSwrCache(): void {
-  clearSwrScope('private');
+  clearSwrScope("private");
   activePrivateScope = null;
   const storage = getStorage();
   if (storage) {
@@ -195,6 +197,6 @@ export function clearPrivateSwrCache(): void {
 }
 
 export function clearAllSwrCache(): void {
-  clearSwrScope('public');
-  clearSwrScope('private');
+  clearSwrScope("public");
+  clearSwrScope("private");
 }

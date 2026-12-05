@@ -1,15 +1,15 @@
-export const DEFAULT_OPENDESIGN_ORIGIN = 'https://open-design.ai';
+export const DEFAULT_OPENDESIGN_ORIGIN = "https://open-design.ai";
 export const DEFAULT_OPENDESIGN_CONSOLE_URL = `${DEFAULT_OPENDESIGN_ORIGIN}/cloud`;
 export const DEFAULT_OPENDESIGN_PRICING_URL = `${DEFAULT_OPENDESIGN_ORIGIN}/pricing`;
 
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function normalizeHostname(raw: string): string {
-  return raw.trim().toLowerCase().replace(/\.$/, '');
+  return raw.trim().toLowerCase().replace(/\.$/, "");
 }
 
 function isIpLiteral(hostname: string): boolean {
-  return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':');
+  return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) || hostname.includes(":");
 }
 
 function parseSafeHttpUrl(raw?: string | null): URL | null {
@@ -18,7 +18,11 @@ function parseSafeHttpUrl(raw?: string | null): URL | null {
   if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return null;
   try {
     const parsed = new URL(trimmed);
-    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) {
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      parsed.username ||
+      parsed.password
+    ) {
       return null;
     }
     return parsed;
@@ -43,10 +47,10 @@ export function deriveOpenDesignOriginFromHostname(hostname?: string | null): st
     return DEFAULT_OPENDESIGN_ORIGIN;
   }
 
-  if (host === 'staging.open-design.ai' || host.endsWith('.staging.open-design.ai')) {
-    return 'https://staging.open-design.ai';
+  if (host === "staging.open-design.ai" || host.endsWith(".staging.open-design.ai")) {
+    return "https://staging.open-design.ai";
   }
-  if (host === 'open-design.ai' || host.endsWith('.open-design.ai')) {
+  if (host === "open-design.ai" || host.endsWith(".open-design.ai")) {
     return DEFAULT_OPENDESIGN_ORIGIN;
   }
 
@@ -69,11 +73,13 @@ export function deriveOpenDesignConsoleUrlFromOrigin(originOrUrl?: string | null
   return `${deriveOpenDesignOriginFromHostname(parsed.hostname)}/cloud`;
 }
 
-export function deriveOpenDesignPricingOrigin(options: {
-  pricingUrl?: string | null;
-  consoleUrl?: string | null;
-  currentOrigin?: string | null;
-} = {}): string {
+export function deriveOpenDesignPricingOrigin(
+  options: {
+    pricingUrl?: string | null;
+    consoleUrl?: string | null;
+    currentOrigin?: string | null;
+  } = {},
+): string {
   const pricing = parseSafeHttpUrl(options.pricingUrl);
   if (pricing) return pricing.origin;
   const consoleBase = parseSafeHttpUrl(options.consoleUrl);

@@ -7,9 +7,9 @@
  * authentication, bounded JSON bodies, and SSE event forwarding.
  */
 
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { URL, URLSearchParams } from 'node:url';
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { URL, URLSearchParams } from "node:url";
 import {
   CONNECT_SCRIPT_DEFAULT_PORT,
   CONNECT_SCRIPT_ENDPOINTS,
@@ -19,14 +19,14 @@ import {
   type ConnectScriptEventMessage,
   type ConnectScriptHealthResponse,
   type ConnectScriptInvokeRequest,
-} from '../../shared/connect-script-protocol.ts';
-import { isUrlInAllowedDomainScope } from '../../shared/desktop-builtin-rules.ts';
-import { ConnectScriptInvokeRequestSchema } from '../../shared/desktop-schemas.ts';
+} from "../../shared/connect-script-protocol.ts";
+import { isUrlInAllowedDomainScope } from "../../shared/desktop-builtin-rules.ts";
+import { ConnectScriptInvokeRequestSchema } from "../../shared/desktop-schemas.ts";
 import {
   hostErr,
   type HostReleaseChannel,
   type UniversalHostBridge,
-} from '../../shared/desktop-contract.ts';
+} from "../../shared/desktop-contract.ts";
 
 export const CONNECT_SCRIPT_MAX_BODY_BYTES = 64 * 1024;
 export const CONNECT_SCRIPT_DEFAULT_HEARTBEAT_MS = 15_000;
@@ -69,7 +69,7 @@ export type ConnectScriptServerHandle = {
 };
 
 export function generateSessionToken(): string {
-  return randomBytes(24).toString('base64url');
+  return randomBytes(24).toString("base64url");
 }
 
 /**
@@ -84,7 +84,7 @@ export function isOriginAllowed(
     allowedOrigins?: readonly string[];
   },
 ): origin is string {
-  if (!origin || typeof origin !== 'string') return false;
+  if (!origin || typeof origin !== "string") return false;
   if (origin.trim() !== origin) return false;
 
   let parsed: URL;
@@ -98,7 +98,7 @@ export function isOriginAllowed(
   if (parsed.origin !== origin) return false;
 
   const inScope = isUrlInAllowedDomainScope(origin, {
-    channel: options?.channel ?? 'stable',
+    channel: options?.channel ?? "stable",
     allowLocalDevLoopback: options?.allowLocalDevLoopback,
   });
   if (!inScope) return false;
@@ -121,9 +121,9 @@ export function buildStudioPairingUrl(options: {
 }): string {
   const parsed = new URL(options.studioUrl);
   // Route bare origin or reserved `/mcp` backend path (with or without trailing slash) to `/mcp-setup`.
-  const normalizedPathname = parsed.pathname.replace(/\/+$/, '') || '/';
-  if (normalizedPathname === '/' || normalizedPathname === '/mcp') {
-    parsed.pathname = '/mcp-setup';
+  const normalizedPathname = parsed.pathname.replace(/\/+$/, "") || "/";
+  if (normalizedPathname === "/" || normalizedPathname === "/mcp") {
+    parsed.pathname = "/mcp-setup";
   }
   const hashParams = new URLSearchParams({
     connect_port: String(options.port),
@@ -134,14 +134,14 @@ export function buildStudioPairingUrl(options: {
 }
 
 function timingSafeTokenMatches(expected: string, candidate: string | null | undefined): boolean {
-  if (!candidate || typeof candidate !== 'string') return false;
-  const expectedDigest = createHash('sha256').update(expected, 'utf8').digest();
-  const candidateDigest = createHash('sha256').update(candidate, 'utf8').digest();
+  if (!candidate || typeof candidate !== "string") return false;
+  const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
+  const candidateDigest = createHash("sha256").update(candidate, "utf8").digest();
   return timingSafeEqual(expectedDigest, candidateDigest);
 }
 
 function extractSingleHeader(value: string | string[] | undefined): string | undefined {
-  if (typeof value === 'string') return value;
+  if (typeof value === "string") return value;
   if (Array.isArray(value) && value.length === 1) return value[0];
   return undefined;
 }
@@ -165,7 +165,7 @@ function extractRequestToken(
   }
 
   if (allowQueryToken) {
-    const queryToken = requestUrl.searchParams.get('token');
+    const queryToken = requestUrl.searchParams.get("token");
     if (queryToken && queryToken.trim().length > 0) {
       return queryToken.trim();
     }
@@ -179,20 +179,20 @@ function setSecurityHeaders(
   allowedOrigin?: string,
   options?: { allowPrivateNetwork?: boolean },
 ): void {
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Vary', 'Origin, Access-Control-Request-Private-Network');
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Vary", "Origin, Access-Control-Request-Private-Network");
   if (allowedOrigin) {
-    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader(
-      'Access-Control-Allow-Headers',
+      "Access-Control-Allow-Headers",
       `Content-Type, Authorization, ${CONNECT_SCRIPT_TOKEN_HEADER}`,
     );
     if (options?.allowPrivateNetwork) {
-      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      res.setHeader("Access-Control-Allow-Private-Network", "true");
     }
-    res.setHeader('Access-Control-Max-Age', '600');
+    res.setHeader("Access-Control-Max-Age", "600");
   }
 }
 
@@ -205,26 +205,24 @@ function sendJson(
   if (res.writableEnded) return;
   const serialized = JSON.stringify(body);
   res.statusCode = statusCode;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Content-Length', Buffer.byteLength(serialized, 'utf8'));
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Content-Length", Buffer.byteLength(serialized, "utf8"));
   if (options?.closeConnection) {
-    res.setHeader('Connection', 'close');
+    res.setHeader("Connection", "close");
   }
   res.end(serialized, options?.onFinished);
 }
 
-type ReadBodyResult =
-  | { ok: true; text: string }
-  | { ok: false; reason: 'too_large' | 'aborted' };
+type ReadBodyResult = { ok: true; text: string } | { ok: false; reason: "too_large" | "aborted" };
 
 function readBoundedBody(req: IncomingMessage, maxBodyBytes: number): Promise<ReadBodyResult> {
-  return new Promise(resolve => {
-    const declaredLengthRaw = extractSingleHeader(req.headers['content-length']);
+  return new Promise((resolve) => {
+    const declaredLengthRaw = extractSingleHeader(req.headers["content-length"]);
     if (declaredLengthRaw !== undefined) {
       const declaredLength = Number.parseInt(declaredLengthRaw, 10);
       if (Number.isFinite(declaredLength) && declaredLength > maxBodyBytes) {
         req.resume();
-        resolve({ ok: false, reason: 'too_large' });
+        resolve({ ok: false, reason: "too_large" });
         return;
       }
     }
@@ -239,35 +237,35 @@ function readBoundedBody(req: IncomingMessage, maxBodyBytes: number): Promise<Re
       resolve(result);
     };
 
-    req.on('data', (chunk: Buffer | string) => {
+    req.on("data", (chunk: Buffer | string) => {
       if (settled) return;
-      const buf = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk;
+      const buf = typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk;
       totalBytes += buf.byteLength;
       if (totalBytes > maxBodyBytes) {
         chunks.length = 0;
-        finish({ ok: false, reason: 'too_large' });
+        finish({ ok: false, reason: "too_large" });
         return;
       }
       chunks.push(buf);
     });
 
-    req.on('end', () => {
+    req.on("end", () => {
       if (settled) return;
-      finish({ ok: true, text: Buffer.concat(chunks).toString('utf8') });
+      finish({ ok: true, text: Buffer.concat(chunks).toString("utf8") });
     });
 
-    req.on('error', () => {
-      finish({ ok: false, reason: 'aborted' });
+    req.on("error", () => {
+      finish({ ok: false, reason: "aborted" });
     });
 
-    req.on('aborted', () => {
-      finish({ ok: false, reason: 'aborted' });
+    req.on("aborted", () => {
+      finish({ ok: false, reason: "aborted" });
     });
   });
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function parseInvokeRequestBody(
@@ -277,20 +275,20 @@ function parseInvokeRequestBody(
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return { ok: false, message: 'Request body must be valid JSON' };
+    return { ok: false, message: "Request body must be valid JSON" };
   }
 
   if (!isPlainRecord(parsed)) {
-    return { ok: false, message: 'Request body must be a JSON object' };
+    return { ok: false, message: "Request body must be a JSON object" };
   }
 
   const validated = ConnectScriptInvokeRequestSchema.safeParse(parsed);
   if (!validated.success) {
     const first = validated.error.issues[0];
-    const field = first?.path.length ? `"${first.path.join('.')}" ` : '';
+    const field = first?.path.length ? `"${first.path.join(".")}" ` : "";
     return {
       ok: false,
-      message: first ? `Field ${field}${first.message}` : 'Invalid invoke request payload',
+      message: first ? `Field ${field}${first.message}` : "Invalid invoke request payload",
     };
   }
 
@@ -308,11 +306,11 @@ function resolveEventSubscriptions(
   requestUrl: URL,
   defaults: readonly ConnectEventSubscription[],
 ): ConnectEventSubscription[] {
-  const topics = requestUrl.searchParams.getAll('topic');
+  const topics = requestUrl.searchParams.getAll("topic");
   const parsedTopics: ConnectEventSubscription[] = [];
 
   for (const topic of topics) {
-    const separatorIdx = topic.indexOf(':');
+    const separatorIdx = topic.indexOf(":");
     if (separatorIdx > 0 && separatorIdx < topic.length - 1) {
       const capability = topic.slice(0, separatorIdx).trim();
       const event = topic.slice(separatorIdx + 1).trim();
@@ -325,13 +323,13 @@ function resolveEventSubscriptions(
     return parsedTopics;
   }
 
-  const capabilityParam = requestUrl.searchParams.get('capability')?.trim();
-  const eventParam = requestUrl.searchParams.get('event')?.trim();
+  const capabilityParam = requestUrl.searchParams.get("capability")?.trim();
+  const eventParam = requestUrl.searchParams.get("event")?.trim();
   if (capabilityParam || eventParam) {
-    return [{ capability: capabilityParam || '*', event: eventParam || '*' }];
+    return [{ capability: capabilityParam || "*", event: eventParam || "*" }];
   }
 
-  return defaults.length > 0 ? [...defaults] : [{ capability: '*', event: '*' }];
+  return defaults.length > 0 ? [...defaults] : [{ capability: "*", event: "*" }];
 }
 
 function formatEventMessage(
@@ -339,11 +337,11 @@ function formatEventMessage(
   rawPayload: unknown,
 ): ConnectScriptEventMessage {
   if (
-    (subscription.capability === '*' || subscription.event === '*') &&
+    (subscription.capability === "*" || subscription.event === "*") &&
     isPlainRecord(rawPayload) &&
-    typeof rawPayload.capability === 'string' &&
-    typeof rawPayload.event === 'string' &&
-    'payload' in rawPayload
+    typeof rawPayload.capability === "string" &&
+    typeof rawPayload.event === "string" &&
+    "payload" in rawPayload
   ) {
     return {
       capability: rawPayload.capability,
@@ -359,15 +357,15 @@ function formatEventMessage(
   };
 }
 
-function getAllowedMethodForPath(pathname: string): 'GET' | 'POST' | null {
+function getAllowedMethodForPath(pathname: string): "GET" | "POST" | null {
   switch (pathname) {
     case CONNECT_SCRIPT_ENDPOINTS.HEALTH:
     case CONNECT_SCRIPT_ENDPOINTS.INFO:
     case CONNECT_SCRIPT_ENDPOINTS.CAPABILITIES:
     case CONNECT_SCRIPT_ENDPOINTS.EVENTS:
-      return 'GET';
+      return "GET";
     case CONNECT_SCRIPT_ENDPOINTS.INVOKE:
-      return 'POST';
+      return "POST";
     default:
       return null;
   }
@@ -386,13 +384,13 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
   activeEventClients: () => number;
   closeAllEventClients: () => void;
 } {
-  const channel: HostReleaseChannel = options.channel ?? 'stable';
-  const allowLocalDevLoopback = Boolean(options.allowLocalDevLoopback && channel === 'dev');
+  const channel: HostReleaseChannel = options.channel ?? "stable";
+  const allowLocalDevLoopback = Boolean(options.allowLocalDevLoopback && channel === "dev");
   const token = options.token && options.token.length > 0 ? options.token : generateSessionToken();
   const maxBodyBytes = options.maxBodyBytes ?? CONNECT_SCRIPT_MAX_BODY_BYTES;
   const heartbeatIntervalMs = options.heartbeatIntervalMs ?? CONNECT_SCRIPT_DEFAULT_HEARTBEAT_MS;
   const defaultEventSubscriptions = options.defaultEventSubscriptions ?? [
-    { capability: '*', event: '*' },
+    { capability: "*", event: "*" },
   ];
 
   const activeEventCleanups = new Set<() => void>();
@@ -407,17 +405,18 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
       })
     ) {
       setSecurityHeaders(res);
-      sendJson(res, 403, hostErr('ORIGIN_DENIED', 'Origin is missing or not allowed'));
+      sendJson(res, 403, hostErr("ORIGIN_DENIED", "Origin is missing or not allowed"));
       return;
     }
 
     const requestedPrivateNetwork =
-      extractSingleHeader(req.headers['access-control-request-private-network'])?.trim().toLowerCase() ===
-      'true';
+      extractSingleHeader(req.headers["access-control-request-private-network"])
+        ?.trim()
+        .toLowerCase() === "true";
     setSecurityHeaders(res, rawOrigin, { allowPrivateNetwork: requestedPrivateNetwork });
 
-    const method = (req.method ?? 'GET').toUpperCase();
-    if (method === 'OPTIONS') {
+    const method = (req.method ?? "GET").toUpperCase();
+    if (method === "OPTIONS") {
       res.statusCode = 204;
       res.end();
       return;
@@ -425,21 +424,21 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
 
     let requestUrl: URL;
     try {
-      requestUrl = new URL(req.url ?? '/', `http://${CONNECT_SCRIPT_HOST}`);
+      requestUrl = new URL(req.url ?? "/", `http://${CONNECT_SCRIPT_HOST}`);
     } catch {
-      sendJson(res, 400, hostErr('INVALID_PARAMS', 'Malformed request URL'));
+      sendJson(res, 400, hostErr("INVALID_PARAMS", "Malformed request URL"));
       return;
     }
 
     const { pathname } = requestUrl;
     const expectedMethod = getAllowedMethodForPath(pathname);
     if (expectedMethod === null) {
-      sendJson(res, 404, hostErr('NOT_FOUND', `Unknown endpoint: ${pathname}`));
+      sendJson(res, 404, hostErr("NOT_FOUND", `Unknown endpoint: ${pathname}`));
       return;
     }
     if (method !== expectedMethod) {
-      res.setHeader('Allow', `${expectedMethod}, OPTIONS`);
-      sendJson(res, 405, hostErr('UNSUPPORTED', `Method ${method} is not allowed for ${pathname}`));
+      res.setHeader("Allow", `${expectedMethod}, OPTIONS`);
+      sendJson(res, 405, hostErr("UNSUPPORTED", `Method ${method} is not allowed for ${pathname}`));
       return;
     }
 
@@ -447,7 +446,7 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
       const health: ConnectScriptHealthResponse = {
         ok: true,
         protocolVersion: CONNECT_SCRIPT_PROTOCOL_VERSION,
-        hostKind: 'connect-script',
+        hostKind: "connect-script",
         requiresToken: true,
       };
       sendJson(res, 200, health);
@@ -457,7 +456,7 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
     const isEventsEndpoint = pathname === CONNECT_SCRIPT_ENDPOINTS.EVENTS;
     const candidateToken = extractRequestToken(req, requestUrl, isEventsEndpoint);
     if (!timingSafeTokenMatches(token, candidateToken)) {
-      sendJson(res, 401, hostErr('UNAUTHORIZED', 'Missing or invalid connect token'));
+      sendJson(res, 401, hostErr("UNAUTHORIZED", "Missing or invalid connect token"));
       return;
     }
 
@@ -476,11 +475,11 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
     if (pathname === CONNECT_SCRIPT_ENDPOINTS.INVOKE) {
       const bodyResult = await readBoundedBody(req, maxBodyBytes);
       if (!bodyResult.ok) {
-        if (bodyResult.reason === 'too_large') {
+        if (bodyResult.reason === "too_large") {
           sendJson(
             res,
             413,
-            hostErr('INVALID_PARAMS', `Request body exceeds ${maxBodyBytes} byte limit`),
+            hostErr("INVALID_PARAMS", `Request body exceeds ${maxBodyBytes} byte limit`),
             {
               closeConnection: true,
               onFinished: () => {
@@ -491,14 +490,14 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
           return;
         }
         if (!res.writableEnded) {
-          sendJson(res, 400, hostErr('INVALID_PARAMS', 'Request body could not be read'));
+          sendJson(res, 400, hostErr("INVALID_PARAMS", "Request body could not be read"));
         }
         return;
       }
 
       const parsed = parseInvokeRequestBody(bodyResult.text);
       if (!parsed.ok) {
-        sendJson(res, 400, hostErr('INVALID_PARAMS', parsed.message));
+        sendJson(res, 400, hostErr("INVALID_PARAMS", parsed.message));
         return;
       }
 
@@ -515,18 +514,18 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
       const subscriptions = resolveEventSubscriptions(requestUrl, defaultEventSubscriptions);
 
       res.statusCode = 200;
-      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-      res.setHeader('Connection', 'keep-alive');
-      res.setHeader('X-Accel-Buffering', 'no');
+      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders();
-      res.write(': connected\n\n');
+      res.write(": connected\n\n");
 
       const unsubscribers: Array<() => void> = [];
       let cleaned = false;
 
       const heartbeatTimer = setInterval(() => {
         if (!cleaned && !res.writableEnded) {
-          res.write(': heartbeat\n\n');
+          res.write(": heartbeat\n\n");
         }
       }, heartbeatIntervalMs);
 
@@ -548,12 +547,12 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
       };
 
       activeEventCleanups.add(cleanup);
-      req.on('close', cleanup);
-      res.on('close', cleanup);
-      res.on('error', cleanup);
+      req.on("close", cleanup);
+      res.on("close", cleanup);
+      res.on("error", cleanup);
 
       for (const sub of subscriptions) {
-        const unsub = options.bridge.subscribe(sub.capability, sub.event, rawPayload => {
+        const unsub = options.bridge.subscribe(sub.capability, sub.event, (rawPayload) => {
           if (cleaned || res.writableEnded) return;
           const message = formatEventMessage(sub, rawPayload);
           res.write(`data: ${JSON.stringify(message)}\n\n`);
@@ -565,10 +564,10 @@ export function createConnectScriptServer(options: ConnectScriptServerOptions): 
   };
 
   const server = createServer((req, res) => {
-    void handleRequest(req, res).catch(err => {
-      const message = err instanceof Error ? err.message : 'Unexpected bridge server error';
+    void handleRequest(req, res).catch((err) => {
+      const message = err instanceof Error ? err.message : "Unexpected bridge server error";
       if (!res.headersSent) {
-        sendJson(res, 500, hostErr('INTERNAL_ERROR', message));
+        sendJson(res, 500, hostErr("INTERNAL_ERROR", message));
       } else if (!res.writableEnded) {
         res.end();
       }
@@ -609,22 +608,22 @@ export async function startConnectScriptServer(
 
   await new Promise<void>((resolve, reject) => {
     const onError = (err: Error) => {
-      server.off('listening', onListening);
+      server.off("listening", onListening);
       reject(err);
     };
     const onListening = () => {
-      server.off('error', onError);
+      server.off("error", onError);
       resolve();
     };
-    server.once('error', onError);
-    server.once('listening', onListening);
+    server.once("error", onError);
+    server.once("listening", onListening);
     server.listen(requestedPort, CONNECT_SCRIPT_HOST);
   });
 
   const address = server.address();
-  if (!address || typeof address === 'string') {
+  if (!address || typeof address === "string") {
     server.close();
-    throw new Error('Connect script server failed to bind to an IPv4 loopback port');
+    throw new Error("Connect script server failed to bind to an IPv4 loopback port");
   }
 
   const boundPort = address.port;
@@ -636,7 +635,7 @@ export async function startConnectScriptServer(
     closed = true;
     closeAllEventClients();
     await new Promise<void>((resolve, reject) => {
-      server.close(err => {
+      server.close((err) => {
         if (err) {
           reject(err);
           return;

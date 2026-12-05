@@ -1,12 +1,12 @@
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { useEffect, useRef, useState } from 'react';
-import { Tooltip } from '../components/ui/Tooltip';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { McpCopyFallback } from './McpCopyFallback';
-import { McpTiltCard } from './McpTiltCard';
-import { formatMcpAgentPrompt, localizedMcpExample, mcpHeroBeats } from './mcpShowcaseData';
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import { useEffect, useRef, useState } from "react";
+import { Tooltip } from "../components/ui/Tooltip";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { McpCopyFallback } from "./McpCopyFallback";
+import { McpTiltCard } from "./McpTiltCard";
+import { formatMcpAgentPrompt, localizedMcpExample, mcpHeroBeats } from "./mcpShowcaseData";
 
 function nextBeat(index: number) {
   return (index + 1) % mcpHeroBeats.length;
@@ -29,8 +29,11 @@ export function McpHeroShowcaseStage({
 
   const current = mcpHeroBeats[activeBeat];
   const currentText = localizedMcpExample(current.content, t);
-  const reducedMotion = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-  const waitsForVideo = current.loop === false && Boolean(current.video) && !videoErrors[current.id];
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+  const waitsForVideo =
+    current.loop === false && Boolean(current.video) && !videoErrors[current.id];
 
   useEffect(() => {
     if (!enabled || hovered || reducedMotion || waitsForVideo) return;
@@ -63,7 +66,7 @@ export function McpHeroShowcaseStage({
   }
 
   return (
-    <section className="om-mcp-stage-section" aria-label={t('MCP showcase stage')}>
+    <section className="om-mcp-stage-section" aria-label={t("MCP showcase stage")}>
       <div className="om-mcp-stage-layout">
         <div className="om-mcp-stage-steps">
           {mcpHeroBeats.map((beat, index) => {
@@ -97,7 +100,12 @@ export function McpHeroShowcaseStage({
           <div className="om-mcp-stage-frame">
             {mcpHeroBeats.map((beat, index) => {
               const isActive = index === activeBeat;
-              const playVideo = isActive && enabled && !reducedMotion && Boolean(beat.video) && !videoErrors[beat.id];
+              const playVideo =
+                isActive &&
+                enabled &&
+                !reducedMotion &&
+                Boolean(beat.video) &&
+                !videoErrors[beat.id];
               return (
                 <div
                   key={beat.id}
@@ -116,11 +124,19 @@ export function McpHeroShowcaseStage({
                       loop={beat.loop !== false}
                       playsInline
                       preload="metadata"
-                      onEnded={beat.loop === false ? () => setActiveBeat(prev => prev === index ? nextBeat(prev) : prev) : undefined}
-                      onError={() => setVideoErrors(prev => ({ ...prev, [beat.id]: true }))}
+                      onEnded={
+                        beat.loop === false
+                          ? () => setActiveBeat((prev) => (prev === index ? nextBeat(prev) : prev))
+                          : undefined
+                      }
+                      onError={() => setVideoErrors((prev) => ({ ...prev, [beat.id]: true }))}
                     />
                   ) : (
-                    <img src={beat.image} alt={localizedMcpExample(beat.content, t).alt} decoding="async" />
+                    <img
+                      src={beat.image}
+                      alt={localizedMcpExample(beat.content, t).alt}
+                      decoding="async"
+                    />
                   )}
                 </div>
               );
@@ -133,7 +149,7 @@ export function McpHeroShowcaseStage({
                   variant="plain"
                   className="om-mcp-beat-dot"
                   data-active={index === activeBeat || undefined}
-                  aria-label={t('Showcase step {index}', { index: index + 1 })}
+                  aria-label={t("Showcase step {index}", { index: index + 1 })}
                   onClick={() => selectBeat(index)}
                 />
               ))}
@@ -145,12 +161,12 @@ export function McpHeroShowcaseStage({
               <span className="om-mcp-at-brand">@OpenDesign</span>
               {currentText.prompt}
             </span>
-            <Tooltip label={t(copied ? 'Copied' : 'Copy prompt')}>
+            <Tooltip label={t(copied ? "Copied" : "Copy prompt")}>
               <IconButton
                 type="button"
                 className="om-mcp-stage-prompt-copy"
-                aria-label={t('Copy prompt')}
-                icon={<RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={16} />}
+                aria-label={t("Copy prompt")}
+                icon={<RemixIcon name={copied ? "check-line" : "file-copy-line"} size={16} />}
                 onClick={() => void handleCopy()}
               />
             </Tooltip>

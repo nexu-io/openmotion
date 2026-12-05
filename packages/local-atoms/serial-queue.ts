@@ -43,7 +43,7 @@ export class SerialMutationQueue {
             return { ok: false, error };
           }
         },
-        settle: outcome => {
+        settle: (outcome) => {
           if (outcome.ok) {
             resolve(outcome.value as T);
           } else {

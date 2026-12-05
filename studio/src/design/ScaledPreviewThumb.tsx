@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Skeleton } from '../components/ui/Skeleton';
-import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Skeleton } from "../components/ui/Skeleton";
+import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
 
 const VIRTUAL_WIDTH = 960;
 const VIRTUAL_HEIGHT = 600;
 
 function withThumbParam(src: string): string {
-  if (!src.startsWith('/motion-api/design/')) return src;
-  return src.includes('?') ? `${src}&thumb=1` : `${src}?thumb=1`;
+  if (!src.startsWith("/motion-api/design/")) return src;
+  return src.includes("?") ? `${src}&thumb=1` : `${src}?thumb=1`;
 }
 
 /**
@@ -31,16 +31,23 @@ export function ScaledPreviewThumb({
   const [visible, setVisible] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  const waitForReady = brandedFallback && src?.startsWith('/motion-api/design/catalog/templates/');
-  const thumbSrc = useMemo(() => src ? withThumbParam(src) + (waitForReady ? '&thumbReady=1' : '') : '', [src, waitForReady]);
+  const waitForReady = brandedFallback && src?.startsWith("/motion-api/design/catalog/templates/");
+  const thumbSrc = useMemo(
+    () => (src ? withThumbParam(src) + (waitForReady ? "&thumbReady=1" : "") : ""),
+    [src, waitForReady],
+  );
 
   useEffect(() => {
     if (!waitForReady) return;
     const receiveReady = (event: MessageEvent) => {
-      if (event.source === iframeRef.current?.contentWindow && event.data?.type === 'om:thumb-ready') setLoaded(true);
+      if (
+        event.source === iframeRef.current?.contentWindow &&
+        event.data?.type === "om:thumb-ready"
+      )
+        setLoaded(true);
     };
-    window.addEventListener('message', receiveReady);
-    return () => window.removeEventListener('message', receiveReady);
+    window.addEventListener("message", receiveReady);
+    return () => window.removeEventListener("message", receiveReady);
   }, [waitForReady]);
 
   useEffect(() => {
@@ -53,12 +60,12 @@ export function ScaledPreviewThumb({
       const nextScale = width / VIRTUAL_WIDTH;
       if (Math.abs(nextScale - lastScale) < 0.0005) return;
       lastScale = nextScale;
-      el.style.setProperty('--om-thumb-scale', String(nextScale));
+      el.style.setProperty("--om-thumb-scale", String(nextScale));
     };
     applyWidth(el.clientWidth || el.getBoundingClientRect().width);
     let ro: ResizeObserver | undefined;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(entries => {
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver((entries) => {
         const entryWidth = entries[0]?.contentRect.width ?? 0;
         if (frame) cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
@@ -68,18 +75,21 @@ export function ScaledPreviewThumb({
       });
       ro.observe(el);
     }
-    if (typeof IntersectionObserver === 'undefined') {
+    if (typeof IntersectionObserver === "undefined") {
       setVisible(true);
       return () => {
         if (frame) cancelAnimationFrame(frame);
         ro?.disconnect();
       };
     }
-    const io = new IntersectionObserver(entries => {
-      const inView = entries.some(e => e.isIntersecting);
-      setVisible(inView);
-      if (!inView) setLoaded(false);
-    }, { rootMargin: '120px' });
+    const io = new IntersectionObserver(
+      (entries) => {
+        const inView = entries.some((e) => e.isIntersecting);
+        setVisible(inView);
+        if (!inView) setLoaded(false);
+      },
+      { rootMargin: "120px" },
+    );
     io.observe(el);
     return () => {
       if (frame) cancelAnimationFrame(frame);
@@ -90,8 +100,10 @@ export function ScaledPreviewThumb({
 
   const setPlaying = (play: boolean) => {
     try {
-      iframeRef.current?.contentWindow?.postMessage({ type: 'om:thumb-play', play }, '*');
-    } catch { /* ignore */ }
+      iframeRef.current?.contentWindow?.postMessage({ type: "om:thumb-play", play }, "*");
+    } catch {
+      /* ignore */
+    }
   };
 
   return (
@@ -102,7 +114,12 @@ export function ScaledPreviewThumb({
       onMouseEnter={() => setPlaying(true)}
       onMouseLeave={() => setPlaying(false)}
     >
-      {!loaded && (brandedFallback ? <CoverPlaceholder fill /> : <Skeleton className="om-design-thumb-skeleton" />)}
+      {!loaded &&
+        (brandedFallback ? (
+          <CoverPlaceholder fill />
+        ) : (
+          <Skeleton className="om-design-thumb-skeleton" />
+        ))}
       {visible && thumbSrc && (
         <iframe
           ref={iframeRef}
@@ -115,7 +132,7 @@ export function ScaledPreviewThumb({
           style={{
             width: VIRTUAL_WIDTH,
             height: VIRTUAL_HEIGHT,
-            transform: 'scale(var(--om-thumb-scale, 0.32))',
+            transform: "scale(var(--om-thumb-scale, 0.32))",
             opacity: loaded ? 1 : 0,
           }}
         />

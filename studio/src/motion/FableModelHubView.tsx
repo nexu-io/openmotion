@@ -1,34 +1,41 @@
-import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
-import { preconnect } from 'react-dom';
-import type { GameCard } from '../../../shared/game-contract';
-import { StudioToastViewport } from '../components/StudioToastViewport';
-import { useNearViewport } from '../hooks/useNearViewport';
-import { useToast } from '../hooks/useToast';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { isDesktopApp, openBillingAndRefreshOnFocus } from '../utils/platformHost';
-import { useAccountSummary } from './AccountSettings';
-import { AssetHoverVideo } from './AssetHoverVideo';
-import { BackToExploreButton } from './BackToExploreButton';
-import { CategoryStrip } from './CategoryStrip';
+import { Button } from "open-design-ui/button";
+import { IconButton } from "open-design-ui/icon-button";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import { preconnect } from "react-dom";
+import type { GameCard } from "../../../shared/game-contract";
+import { StudioToastViewport } from "../components/StudioToastViewport";
+import { useNearViewport } from "../hooks/useNearViewport";
+import { useToast } from "../hooks/useToast";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
+import { useAccountSummary } from "./AccountSettings";
+import { AssetHoverVideo } from "./AssetHoverVideo";
+import { BackToExploreButton } from "./BackToExploreButton";
+import { CategoryStrip } from "./CategoryStrip";
 import {
   BLACK_FRIDAY_CAMPAIGN,
   campaignPricingUrl,
   newCampaignEntryId,
   pricingLinkTargetProps,
   useBlackFridayActive,
-} from './campaignAttribution';
+} from "./campaignAttribution";
 import {
   hasEntitlementModalListeners,
   markExternalCheckoutPending,
   openEntitlementModal,
   useCloudWebMode,
-} from './entitlementModalBus';
-import { reportHubClick } from './exploreTracking';
-import { GameAgentLaunchModal, type GameAgentLaunchTarget } from './game/GameAgentLaunchModal';
-import { GameTilePreview } from './game/GameTilePreview';
+} from "./entitlementModalBus";
+import { reportHubClick } from "./exploreTracking";
+import { GameAgentLaunchModal, type GameAgentLaunchTarget } from "./game/GameAgentLaunchModal";
+import { GameTilePreview } from "./game/GameTilePreview";
 import {
   communityBriefFor,
   coverUrl,
@@ -36,17 +43,17 @@ import {
   localizedGameDescription,
   localizedGameTitle,
   TOP_EARNING_TAG,
-} from './game/gameCatalog';
-import './fableSpotlight.css';
-import './game/gameStudio.css';
+} from "./game/gameCatalog";
+import "./fableSpotlight.css";
+import "./game/gameStudio.css";
 import {
   FABLE_CATEGORY_LABELS,
   fableCategoryForGenre,
   getFableCollectionGames,
   getFableSpotlightCovers,
   type FableCategoryId,
-} from './model-hubs/fableCollection';
-import type { ModelHub } from './modelHubs';
+} from "./model-hubs/fableCollection";
+import type { ModelHub } from "./modelHubs";
 
 export interface FableModelHubViewProps {
   hub: ModelHub;
@@ -55,7 +62,7 @@ export interface FableModelHubViewProps {
   onRotateBfEntryId?: () => void;
   backLabel?: string;
   onExplore: () => void;
-  onSettings: (section: 'account' | 'subscription') => void;
+  onSettings: (section: "account" | "subscription") => void;
   onUse: () => void;
   onPlayGame?: (game: GameCard) => void;
   onBuildGame?: () => void;
@@ -64,19 +71,19 @@ export interface FableModelHubViewProps {
 }
 
 const ORDERED_CATEGORIES: readonly FableCategoryId[] = [
-  'all',
-  'story',
-  'casual',
-  'racing',
-  'shooter',
-  'horror',
+  "all",
+  "story",
+  "casual",
+  "racing",
+  "shooter",
+  "horror",
 ];
 
 const FABLE_MASONRY_GAP = 14;
 const FABLE_MASONRY_MIN_COLUMN = 264;
 
 function canonicalHubUrl(hubId: string): string {
-  if (typeof window === 'undefined') return `/model-hub/${hubId}`;
+  if (typeof window === "undefined") return `/model-hub/${hubId}`;
   return `${window.location.origin}/model-hub/${hubId}`;
 }
 
@@ -84,7 +91,7 @@ function preconnectExternalGame(game: GameCard) {
   if (!game.external?.url) return;
   try {
     const origin = new URL(game.external.url).origin;
-    if (origin.startsWith('http')) preconnect(origin);
+    if (origin.startsWith("http")) preconnect(origin);
   } catch {
     // Ignore malformed external URLs.
   }
@@ -118,11 +125,11 @@ function FableGameCard({
     <article
       className="om-fable-game-tile"
       data-game-id={game.id}
-      data-orientation={game.orientation ?? 'landscape'}
+      data-orientation={game.orientation ?? "landscape"}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
-      onBlur={event => {
+      onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHovered(false);
       }}
     >
@@ -132,7 +139,7 @@ function FableGameCard({
         variant="plain"
         className="om-fable-game-tile-cover"
         style={{ aspectRatio: String(aspectRatio) }}
-        aria-label={t('Try game: {title}', { title })}
+        aria-label={t("Try game: {title}", { title })}
         title={description}
         onPointerEnter={() => preconnectExternalGame(game)}
         onFocus={() => preconnectExternalGame(game)}
@@ -153,20 +160,18 @@ function FableGameCard({
             <span>{TOP_EARNING_TAG}</span>
           </span>
         ) : (
-          <span className="om-fable-game-corner-badge">
-            {t(FABLE_CATEGORY_LABELS[categoryId])}
-          </span>
+          <span className="om-fable-game-corner-badge">{t(FABLE_CATEGORY_LABELS[categoryId])}</span>
         )}
-        {game.orientation === 'portrait' && !game.multiplayer && (
+        {game.orientation === "portrait" && !game.multiplayer && (
           <span className="om-fable-game-sub-badge">
             <RemixIcon name="smartphone-line" size={12} />
-            <span>{t('Portrait')}</span>
+            <span>{t("Portrait")}</span>
           </span>
         )}
         {game.multiplayer && (
           <span className="om-fable-game-sub-badge">
             <RemixIcon name="group-line" size={12} />
-            <span>{t('{count} players', { count: game.maxPlayers })}</span>
+            <span>{t("{count} players", { count: game.maxPlayers })}</span>
           </span>
         )}
       </Button>
@@ -176,12 +181,12 @@ function FableGameCard({
           type="button"
           variant="plain"
           className="om-fable-game-tile-remix"
-          title={`${t('Remix')}: ${title}`}
-          aria-label={`${t('Remix')}: ${title}`}
+          title={`${t("Remix")}: ${title}`}
+          aria-label={`${t("Remix")}: ${title}`}
           onClick={onRemix}
         >
           <RemixIcon name="sparkling-line" size={12} />
-          <span>{t('Remix')}</span>
+          <span>{t("Remix")}</span>
         </Button>
       </div>
 
@@ -199,7 +204,7 @@ function FableGameCard({
               href={postUrl}
               target="_blank"
               rel="noopener noreferrer"
-              title={t('Original post by {author}', { author })}
+              title={t("Original post by {author}", { author })}
               onClick={onAuthorClick}
             >
               <span>{author}</span>
@@ -208,7 +213,7 @@ function FableGameCard({
           )}
           <span className="om-fable-game-tile-cue" aria-hidden="true">
             <RemixIcon name="play-fill" size={12} />
-            <span>{t('Try game')}</span>
+            <span>{t("Try game")}</span>
           </span>
         </div>
       </div>
@@ -228,19 +233,24 @@ function FableGameMasonry({
 
   useEffect(() => {
     const element = box.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
+    if (!element || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
-  const count = Math.max(1, Math.floor((width + FABLE_MASONRY_GAP) / (FABLE_MASONRY_MIN_COLUMN + FABLE_MASONRY_GAP)));
+  const count = Math.max(
+    1,
+    Math.floor((width + FABLE_MASONRY_GAP) / (FABLE_MASONRY_MIN_COLUMN + FABLE_MASONRY_GAP)),
+  );
   const columns = useMemo(() => {
-    const columnWidth = width ? (width - FABLE_MASONRY_GAP * (count - 1)) / count : FABLE_MASONRY_MIN_COLUMN;
+    const columnWidth = width
+      ? (width - FABLE_MASONRY_GAP * (count - 1)) / count
+      : FABLE_MASONRY_MIN_COLUMN;
     const lists: GameCard[][] = Array.from({ length: count }, () => []);
     const heights = Array<number>(count).fill(0);
     for (const game of games) {
-      const ratio = game.orientation === 'portrait' ? 3 / 4 : 16 / 9;
+      const ratio = game.orientation === "portrait" ? 3 / 4 : 16 / 9;
       const shortest = heights.indexOf(Math.min(...heights));
       lists[shortest].push(game);
       heights[shortest] += columnWidth / ratio + FABLE_MASONRY_GAP;
@@ -252,7 +262,7 @@ function FableGameMasonry({
     <div ref={box} className="om-game-masonry om-fable-masonry">
       {columns.map((list, index) => (
         <div key={index} className="om-game-masonry-column">
-          {list.map(game => render(game, game.orientation === 'portrait' ? 3 / 4 : 16 / 9))}
+          {list.map((game) => render(game, game.orientation === "portrait" ? 3 / 4 : 16 / 9))}
         </div>
       ))}
     </div>
@@ -287,23 +297,24 @@ export function FableModelHubView({
   const activeBfEntryId = bfEntryId ?? localBfEntryId;
   const rotateBfEntryId = onRotateBfEntryId ?? (() => setLocalBfEntryId(newCampaignEntryId()));
   const [heroShowcaseEl, setHeroShowcaseEl] = useState<HTMLDivElement | null>(null);
-  const heroInViewport = useNearViewport(heroShowcaseEl, true, { rootMargin: '0px' });
+  const heroInViewport = useNearViewport(heroShowcaseEl, true, { rootMargin: "0px" });
   const [heroPlaybackActive, setHeroPlaybackActive] = useState(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof document === 'undefined') return;
-    const reducedMotionQuery = typeof window.matchMedia === 'function'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)')
-      : null;
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    const reducedMotionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
     const syncPlayback = () => {
       setHeroPlaybackActive(!document.hidden && !reducedMotionQuery?.matches);
     };
     syncPlayback();
-    document.addEventListener('visibilitychange', syncPlayback);
-    reducedMotionQuery?.addEventListener?.('change', syncPlayback);
+    document.addEventListener("visibilitychange", syncPlayback);
+    reducedMotionQuery?.addEventListener?.("change", syncPlayback);
     return () => {
-      document.removeEventListener('visibilitychange', syncPlayback);
-      reducedMotionQuery?.removeEventListener?.('change', syncPlayback);
+      document.removeEventListener("visibilitychange", syncPlayback);
+      reducedMotionQuery?.removeEventListener?.("change", syncPlayback);
     };
   }, []);
 
@@ -311,21 +322,27 @@ export function FableModelHubView({
 
   const games = useMemo(() => getFableCollectionGames(), []);
   const spotlightCovers = useMemo(() => getFableSpotlightCovers(games), [games]);
-  const [selectedCategory, setSelectedCategory] = useState<FableCategoryId>('all');
-  const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<FableCategoryId>("all");
+  const [query, setQuery] = useState("");
   const [spotlightIndex, setSpotlightIndex] = useState(0);
   const [launchModal, setLaunchModal] = useState<GameAgentLaunchTarget | null>(null);
 
   const searchRef = useRef<HTMLInputElement>(null);
-  const searchShortcut = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
+  const searchShortcut =
+    typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+      ? "⌘ K"
+      : "Ctrl K";
 
-  const trackHub = useCallback((
-    area: Parameters<typeof reportHubClick>[1],
-    element: Parameters<typeof reportHubClick>[2],
-    fields: Parameters<typeof reportHubClick>[3] = {},
-  ) => {
-    reportHubClick(hub.id, area, element, { signedIn, collection: hub.id, ...fields });
-  }, [hub.id, signedIn]);
+  const trackHub = useCallback(
+    (
+      area: Parameters<typeof reportHubClick>[1],
+      element: Parameters<typeof reportHubClick>[2],
+      fields: Parameters<typeof reportHubClick>[3] = {},
+    ) => {
+      reportHubClick(hub.id, area, element, { signedIn, collection: hub.id, ...fields });
+    },
+    [hub.id, signedIn],
+  );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<FableCategoryId, number> = {
@@ -343,51 +360,54 @@ export function FableModelHubView({
   }, [games]);
 
   const normalizedQuery = query.trim().toLowerCase();
-  const filteredGames = useMemo(() => (
-    games.filter(game => {
-      if (selectedCategory !== 'all' && fableCategoryForGenre(game.genre) !== selectedCategory) return false;
-      if (!normalizedQuery) return true;
-      const categoryLabel = t(FABLE_CATEGORY_LABELS[fableCategoryForGenre(game.genre)]);
-      return [
-        game.title,
-        localizedGameTitle(game, locale),
-        game.description,
-        localizedGameDescription(game, locale),
-        game.external?.author ?? '',
-        categoryLabel,
-      ].some(field => field.toLowerCase().includes(normalizedQuery));
-    })
-  ), [games, selectedCategory, normalizedQuery, locale, t]);
+  const filteredGames = useMemo(
+    () =>
+      games.filter((game) => {
+        if (selectedCategory !== "all" && fableCategoryForGenre(game.genre) !== selectedCategory)
+          return false;
+        if (!normalizedQuery) return true;
+        const categoryLabel = t(FABLE_CATEGORY_LABELS[fableCategoryForGenre(game.genre)]);
+        return [
+          game.title,
+          localizedGameTitle(game, locale),
+          game.description,
+          localizedGameDescription(game, locale),
+          game.external?.author ?? "",
+          categoryLabel,
+        ].some((field) => field.toLowerCase().includes(normalizedQuery));
+      }),
+    [games, selectedCategory, normalizedQuery, locale, t],
+  );
 
   useEffect(() => {
-    setSelectedCategory('all');
-    setQuery('');
+    setSelectedCategory("all");
+    setQuery("");
     setSpotlightIndex(0);
   }, [hub.id]);
 
   const handleCopyHubUrl = async () => {
-    trackHub('hub_header', 'copy');
+    trackHub("hub_header", "copy");
     try {
       await navigator.clipboard.writeText(canonicalHubUrl(hub.id));
-      toast.showToast(t('Collection link copied.'), 'info', 'feedback');
+      toast.showToast(t("Collection link copied."), "info", "feedback");
     } catch {
-      toast.showToast(t('Could not copy the link.'), 'error', 'feedback');
+      toast.showToast(t("Could not copy the link."), "error", "feedback");
     }
   };
 
   const handleHeroBuildClick = () => {
-    trackHub('hub_hero', 'open_in_studio', { model: hub.id });
+    trackHub("hub_hero", "open_in_studio", { model: hub.id });
     if (onBuildGame) {
       onBuildGame();
       return;
     }
     setLaunchModal({
-      kind: 'new-game',
-      brief: 'Build a playable 3D or web game with Claude Fable 5.2.',
+      kind: "new-game",
+      brief: "Build a playable 3D or web game with Claude Fable 5.2.",
       genre: null,
-      style: '3d',
+      style: "3d",
       setting: null,
-      orientation: 'landscape',
+      orientation: "landscape",
       playableAd: false,
     });
   };
@@ -397,7 +417,7 @@ export function FableModelHubView({
     area: Parameters<typeof reportHubClick>[1],
     position?: number,
   ) => {
-    trackHub(area, 'open_game', { game, ...(position !== undefined ? { position } : {}) });
+    trackHub(area, "open_game", { game, ...(position !== undefined ? { position } : {}) });
     if (onPlayGame) {
       onPlayGame(game);
       return;
@@ -405,70 +425,67 @@ export function FableModelHubView({
     onUse();
   };
 
-  const launchRemix = (
-    game: GameCard,
-    area: Parameters<typeof reportHubClick>[1],
-  ) => {
-    trackHub(area, 'remix_game', { game });
+  const launchRemix = (game: GameCard, area: Parameters<typeof reportHubClick>[1]) => {
+    trackHub(area, "remix_game", { game });
     if (onRemixGame) {
       onRemixGame(game);
       return;
     }
     setLaunchModal({
-      kind: 'community-remix',
+      kind: "community-remix",
       game,
       structuredBrief: communityBriefFor(game),
     });
   };
 
-  const accountPlan = account?.state === 'signed-in' ? account.plan?.toLowerCase() : undefined;
-  const showUpgradeLink = cloudWeb && signedIn && (accountPlan === 'free' || accountPlan === 'go');
+  const accountPlan = account?.state === "signed-in" ? account.plan?.toLowerCase() : undefined;
+  const showUpgradeLink = cloudWeb && signedIn && (accountPlan === "free" || accountPlan === "go");
 
   const openPlansUpgrade = () => {
     const clickedId = newCampaignEntryId();
-    trackHub('hub_availability', 'view_plans', {
-      hookId: 'bf_hub',
+    trackHub("hub_availability", "view_plans", {
+      hookId: "bf_hub",
       entryId: clickedId,
       ...(bfActive ? { campaignId: BLACK_FRIDAY_CAMPAIGN } : {}),
     });
     if (hasEntitlementModalListeners()) {
       openEntitlementModal({
-        mode: 'upgrade',
-        hookId: 'bf_hub',
+        mode: "upgrade",
+        hookId: "bf_hub",
         entryId: clickedId,
         attribution: {
-          studioId: 'game',
-          gateReason: 'plan_locked',
+          studioId: "game",
+          gateReason: "plan_locked",
           ...(accountPlan ? { userPlan: accountPlan } : {}),
         },
       });
       return;
     }
-    onSettings('subscription');
+    onSettings("subscription");
   };
 
   const eyebrowText = t(hub.eyebrow);
   const summaryText = t(hub.summary);
-  const primaryCtaText = t(hub.primaryCta ?? 'Build with Fable 5.2');
+  const primaryCtaText = t(hub.primaryCta ?? "Build with Fable 5.2");
   const spotlightCount = spotlightCovers.length;
   const activeSpotlightIndex = spotlightCount > 0 ? spotlightIndex % spotlightCount : 0;
   const featuredGame = spotlightCovers[activeSpotlightIndex]?.game ?? games[0] ?? null;
   const stepSpotlight = (delta: number) => {
     if (spotlightCount < 2) return;
-    setSpotlightIndex(prev => (prev + delta + spotlightCount) % spotlightCount);
+    setSpotlightIndex((prev) => (prev + delta + spotlightCount) % spotlightCount);
   };
-  const pricingHref = campaignPricingUrl(locale, 'openmotion_bf_hub', activeBfEntryId);
+  const pricingHref = campaignPricingUrl(locale, "openmotion_bf_hub", activeBfEntryId);
 
   const claimBfOffer = (event: ReactMouseEvent<HTMLAnchorElement>) => {
     const clickedId = activeBfEntryId;
-    markExternalCheckoutPending('bf_hub', clickedId);
-    trackHub('hub_header', 'claim_offer', {
-      hookId: 'bf_hub',
+    markExternalCheckoutPending("bf_hub", clickedId);
+    trackHub("hub_header", "claim_offer", {
+      hookId: "bf_hub",
       entryId: clickedId,
       campaignId: BLACK_FRIDAY_CAMPAIGN,
-      interactionMethod: event.detail === 0 ? 'keyboard' : 'pointer',
+      interactionMethod: event.detail === 0 ? "keyboard" : "pointer",
     });
-    const targetUrl = campaignPricingUrl(locale, 'openmotion_bf_hub', clickedId);
+    const targetUrl = campaignPricingUrl(locale, "openmotion_bf_hub", clickedId);
     event.currentTarget.href = targetUrl;
     window.setTimeout(rotateBfEntryId, 0);
     if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
@@ -480,8 +497,8 @@ export function FableModelHubView({
   return (
     <main
       className="om-explore om-model-hub-page om-fable-hub-page"
-      onKeyDown={event => {
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      onKeyDown={(event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
           event.preventDefault();
           searchRef.current?.focus();
         }
@@ -493,7 +510,7 @@ export function FableModelHubView({
             <BackToExploreButton
               label={backLabel}
               onClick={() => {
-                trackHub('hub_header', 'back_to_explore');
+                trackHub("hub_header", "back_to_explore");
                 onExplore();
               }}
             />
@@ -508,17 +525,17 @@ export function FableModelHubView({
                 type="search"
                 maxLength={200}
                 value={query}
-                onChange={event => setQuery(event.target.value)}
-                onFocus={() => trackHub('hub_header', 'search_focus')}
-                placeholder={t('Search games, creators…')}
-                aria-label={t('Search games')}
+                onChange={(event) => setQuery(event.target.value)}
+                onFocus={() => trackHub("hub_header", "search_focus")}
+                placeholder={t("Search games, creators…")}
+                aria-label={t("Search games")}
               />
               {query ? (
                 <IconButton
                   variant="plain"
                   type="button"
-                  aria-label={t('Clear')}
-                  onClick={() => setQuery('')}
+                  aria-label={t("Clear")}
+                  onClick={() => setQuery("")}
                   icon={<RemixIcon name="close-line" size={13} />}
                 />
               ) : (
@@ -533,7 +550,7 @@ export function FableModelHubView({
               onClick={() => void handleCopyHubUrl()}
             >
               <RemixIcon name="link" size={15} />
-              <span>{t('Copy link')}</span>
+              <span>{t("Copy link")}</span>
             </Button>
           </div>
         </header>
@@ -545,17 +562,21 @@ export function FableModelHubView({
             <div className="om-fable-hero-eyebrow">
               <span className="om-fable-model-pill">
                 <RemixIcon name="sparkling-line" size={14} />
-                <span>{eyebrowText} · {hub.vendor}</span>
+                <span>
+                  {eyebrowText} · {hub.vendor}
+                </span>
               </span>
               {bfActive && (
                 <a
                   className="om-hub-promo-pill"
                   href={pricingHref}
                   {...pricingLinkTargetProps()}
-                  onAuxClick={event => { if (event.button === 1) claimBfOffer(event); }}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) claimBfOffer(event);
+                  }}
                   onClick={claimBfOffer}
                 >
-                  {t('Black Friday 50% Off')}
+                  {t("Black Friday 50% Off")}
                 </a>
               )}
             </div>
@@ -564,8 +585,8 @@ export function FableModelHubView({
             <p>{summaryText}</p>
 
             {hub.highlights && hub.highlights.length > 0 && (
-              <ul className="om-fable-highlights" aria-label={t('Model capabilities')}>
-                {hub.highlights.map(item => (
+              <ul className="om-fable-highlights" aria-label={t("Model capabilities")}>
+                {hub.highlights.map((item) => (
                   <li key={item}>
                     <RemixIcon name="check-line" size={13} />
                     <span>{t(item)}</span>
@@ -591,10 +612,10 @@ export function FableModelHubView({
                   type="button"
                   variant="ghost"
                   className="om-button h-auto"
-                  onClick={() => openGameDetail(featuredGame, 'hub_hero', activeSpotlightIndex)}
+                  onClick={() => openGameDetail(featuredGame, "hub_hero", activeSpotlightIndex)}
                 >
                   <RemixIcon name="play-fill" size={15} />
-                  <span>{t('Play featured game')}</span>
+                  <span>{t("Play featured game")}</span>
                 </Button>
               )}
             </div>
@@ -607,7 +628,7 @@ export function FableModelHubView({
                   className="om-fable-access-hint-link"
                   onClick={openPlansUpgrade}
                 >
-                  {t('View plans')}
+                  {t("View plans")}
                 </Button>
               </div>
             )}
@@ -617,12 +638,12 @@ export function FableModelHubView({
             <div
               ref={setHeroShowcaseEl}
               className="om-fable-hero-showcase"
-              aria-label={t('Featured showcase')}
-              onKeyDown={event => {
-                if (event.key === 'ArrowLeft') {
+              aria-label={t("Featured showcase")}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowLeft") {
                   event.preventDefault();
                   stepSpotlight(-1);
-                } else if (event.key === 'ArrowRight') {
+                } else if (event.key === "ArrowRight") {
                   event.preventDefault();
                   stepSpotlight(1);
                 }
@@ -641,15 +662,15 @@ export function FableModelHubView({
                       variant="plain"
                       className="om-fable-hero-stack-card"
                       data-layer={layer}
-                      data-front={isFront ? 'true' : undefined}
-                      aria-label={isFront ? t('Try game: {title}', { title }) : title}
+                      data-front={isFront ? "true" : undefined}
+                      aria-label={isFront ? t("Try game: {title}", { title }) : title}
                       onPointerEnter={() => preconnectExternalGame(game)}
                       onClick={() => {
                         if (!isFront) {
                           setSpotlightIndex(index);
                           return;
                         }
-                        openGameDetail(game, 'hub_hero', index);
+                        openGameDetail(game, "hub_hero", index);
                       }}
                     >
                       <img src={cover} alt="" />
@@ -660,7 +681,7 @@ export function FableModelHubView({
                         <div className="om-fable-hero-stack-caption">
                           <span className="om-fable-hero-stack-play">
                             <RemixIcon name="play-fill" size={12} />
-                            <span>{t('Try game')}</span>
+                            <span>{t("Try game")}</span>
                           </span>
                           <strong>{title}</strong>
                           {game.external?.author && <small>{game.external.author}</small>}
@@ -676,7 +697,7 @@ export function FableModelHubView({
                     type="button"
                     variant="plain"
                     className="om-fable-hero-stack-nav"
-                    aria-label={t('Previous')}
+                    aria-label={t("Previous")}
                     onClick={() => stepSpotlight(-1)}
                   >
                     <RemixIcon name="arrow-left-s-line" size={16} />
@@ -691,9 +712,9 @@ export function FableModelHubView({
                           type="button"
                           variant="plain"
                           className="om-fable-hero-stack-dot"
-                          data-active={active ? 'true' : undefined}
+                          data-active={active ? "true" : undefined}
                           aria-label={title}
-                          aria-current={active ? 'true' : undefined}
+                          aria-current={active ? "true" : undefined}
                           onClick={() => setSpotlightIndex(index)}
                         >
                           <span aria-hidden="true" />
@@ -705,7 +726,7 @@ export function FableModelHubView({
                     type="button"
                     variant="plain"
                     className="om-fable-hero-stack-nav"
-                    aria-label={t('Next')}
+                    aria-label={t("Next")}
                     onClick={() => stepSpotlight(1)}
                   >
                     <RemixIcon name="arrow-right-s-line" size={16} />
@@ -716,12 +737,16 @@ export function FableModelHubView({
           )}
         </header>
 
-        <section className="om-fable-catalog" aria-label={t('Curated Fable 5.2 games')}>
+        <section className="om-fable-catalog" aria-label={t("Curated Fable 5.2 games")}>
           <div className="om-fable-toolbar">
-            <CategoryStrip label={t('Showcase categories')} selection={selectedCategory} plainArrows>
-              {ORDERED_CATEGORIES.map(categoryId => {
+            <CategoryStrip
+              label={t("Showcase categories")}
+              selection={selectedCategory}
+              plainArrows
+            >
+              {ORDERED_CATEGORIES.map((categoryId) => {
                 const count = categoryCounts[categoryId];
-                if (categoryId !== 'all' && count === 0) return null;
+                if (categoryId !== "all" && count === 0) return null;
                 const active = selectedCategory === categoryId;
                 return (
                   <Button
@@ -733,19 +758,22 @@ export function FableModelHubView({
                     onClick={() => {
                       if (selectedCategory !== categoryId) {
                         setSelectedCategory(categoryId);
-                        trackHub('hub_videos', 'category_select', { filter: categoryId });
+                        trackHub("hub_videos", "category_select", { filter: categoryId });
                       }
                     }}
                   >
                     {t(FABLE_CATEGORY_LABELS[categoryId])}
-                    {categoryId !== 'all' && <span className="om-muted"> {count}</span>}
+                    {categoryId !== "all" && <span className="om-muted"> {count}</span>}
                   </Button>
                 );
               })}
             </CategoryStrip>
 
             <span className="om-muted om-fable-status-note">
-              {t('Showing {shown} of {total}', { shown: filteredGames.length, total: games.length })}
+              {t("Showing {shown} of {total}", {
+                shown: filteredGames.length,
+                total: games.length,
+              })}
             </span>
           </div>
 
@@ -754,30 +782,37 @@ export function FableModelHubView({
               <FableGameMasonry
                 games={filteredGames}
                 render={(game, aspectRatio) => {
-                  const index = filteredGames.findIndex(item => item.id === game.id);
+                  const index = filteredGames.findIndex((item) => item.id === game.id);
                   return (
                     <FableGameCard
                       key={game.id}
                       game={game}
                       aspectRatio={aspectRatio}
-                      onPlay={() => openGameDetail(game, 'hub_videos', index >= 0 ? index : undefined)}
-                      onRemix={() => launchRemix(game, 'hub_videos')}
-                      onAuthorClick={() => trackHub('hub_videos', 'open_external', { game, position: index >= 0 ? index : undefined })}
+                      onPlay={() =>
+                        openGameDetail(game, "hub_videos", index >= 0 ? index : undefined)
+                      }
+                      onRemix={() => launchRemix(game, "hub_videos")}
+                      onAuthorClick={() =>
+                        trackHub("hub_videos", "open_external", {
+                          game,
+                          position: index >= 0 ? index : undefined,
+                        })
+                      }
                     />
                   );
                 }}
               />
             ) : (
               <div className="om-discovery-empty om-fable-empty">
-                <p className="om-muted">{t('No games match these filters.')}</p>
+                <p className="om-muted">{t("No games match these filters.")}</p>
                 {query && (
                   <Button
                     type="button"
                     variant="ghost"
                     className="om-button h-auto"
-                    onClick={() => setQuery('')}
+                    onClick={() => setQuery("")}
                   >
-                    {t('Clear')}
+                    {t("Clear")}
                   </Button>
                 )}
               </div>

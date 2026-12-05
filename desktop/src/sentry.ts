@@ -15,22 +15,22 @@
  *   are often the ones that happen while the network is unavailable.
  */
 
-import { randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { DESKTOP_PRODUCT_NAME } from '../../shared/desktop-builtin-rules.ts';
-import type { HostPlatform, HostReleaseChannel } from '../../shared/desktop-contract.ts';
-import { parseSentryDsn } from '../../packages/observability/config.ts';
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { DESKTOP_PRODUCT_NAME } from "../../shared/desktop-builtin-rules.ts";
+import type { HostPlatform, HostReleaseChannel } from "../../shared/desktop-contract.ts";
+import { parseSentryDsn } from "../../packages/observability/config.ts";
 import {
   sanitizeSentryBreadcrumb,
   sanitizeSentryEvent,
   sanitizeText,
   type SentryLikeBreadcrumb,
   type SentryLikeEvent,
-} from '../../packages/observability/sanitize.ts';
-import { redactDesktopText } from './logger.ts';
+} from "../../packages/observability/sanitize.ts";
+import { redactDesktopText } from "./logger.ts";
 
 const DEFAULT_MAX_EVENTS_PER_MINUTE = 20;
 const DEFAULT_SEND_TIMEOUT_MS = 4_000;
@@ -58,7 +58,7 @@ declare const __OPENMOTION_DESKTOP_SENTRY_DSN__: string | undefined;
  */
 export function resolveDesktopSentryDsn(
   env: NodeJS.ProcessEnv = process.env,
-  embedded: string | undefined = typeof __OPENMOTION_DESKTOP_SENTRY_DSN__ === 'string'
+  embedded: string | undefined = typeof __OPENMOTION_DESKTOP_SENTRY_DSN__ === "string"
     ? __OPENMOTION_DESKTOP_SENTRY_DSN__
     : undefined,
 ): string | undefined {
@@ -109,7 +109,7 @@ export type DesktopSentryReporterOptions = {
   fetchImpl?: typeof fetch;
   now?: () => number;
   /** Called for every event captured while reporting is on, before it is sent. */
-  onCapture?: (level: 'info' | 'warning' | 'error' | 'fatal') => void;
+  onCapture?: (level: "info" | "warning" | "error" | "fatal") => void;
   /** Called when reporting is turned off, so callers can erase what they kept for it. */
   onDisabled?: () => void;
 };
@@ -121,7 +121,7 @@ export type DesktopSentrySessionUpdate = {
   init: boolean;
   startedAt: number;
   timestamp: number;
-  status: 'ok' | 'exited' | 'crashed' | 'abnormal';
+  status: "ok" | "exited" | "crashed" | "abnormal";
   errors: number;
   durationSeconds?: number;
   release: string;
@@ -130,7 +130,7 @@ export type DesktopSentrySessionUpdate = {
 export type DesktopSentryBreadcrumbInput = {
   category: string;
   message?: string;
-  level?: 'debug' | 'info' | 'warning' | 'error' | 'fatal';
+  level?: "debug" | "info" | "warning" | "error" | "fatal";
   type?: string;
   data?: Record<string, unknown>;
 };
@@ -142,7 +142,13 @@ export type DesktopSentrySpanInput = {
   startMs: number;
   /** Epoch milliseconds. */
   endMs: number;
-  status?: 'ok' | 'cancelled' | 'unknown_error' | 'deadline_exceeded' | 'internal_error' | 'unavailable';
+  status?:
+    | "ok"
+    | "cancelled"
+    | "unknown_error"
+    | "deadline_exceeded"
+    | "internal_error"
+    | "unavailable";
   data?: Record<string, unknown>;
 };
 
@@ -153,10 +159,19 @@ export type DesktopSentryTransactionInput = {
   startMs: number;
   /** Epoch milliseconds. */
   endMs: number;
-  status?: 'ok' | 'cancelled' | 'unknown_error' | 'deadline_exceeded' | 'internal_error' | 'unavailable';
+  status?:
+    | "ok"
+    | "cancelled"
+    | "unknown_error"
+    | "deadline_exceeded"
+    | "internal_error"
+    | "unavailable";
   tags?: Record<string, string>;
   data?: Record<string, unknown>;
-  measurements?: Record<string, { value: number; unit?: 'millisecond' | 'second' | 'none' | 'ratio' }>;
+  measurements?: Record<
+    string,
+    { value: number; unit?: "millisecond" | "second" | "none" | "ratio" }
+  >;
   spans?: readonly DesktopSentrySpanInput[];
 };
 
@@ -178,7 +193,7 @@ export type DesktopSentryReporter = {
   captureException: (error: unknown, context?: DesktopSentryCaptureContext) => Promise<boolean>;
   captureMessage: (
     message: string,
-    level?: 'info' | 'warning' | 'error' | 'fatal',
+    level?: "info" | "warning" | "error" | "fatal",
     context?: DesktopSentryCaptureContext,
   ) => Promise<boolean>;
   /** Sends a performance transaction envelope (e.g. cold startup timings); queued on transient failures. */
@@ -189,16 +204,16 @@ export type DesktopSentryReporter = {
 
 function isOptedOutByEnv(env: NodeJS.ProcessEnv): boolean {
   const dnt = env.DO_NOT_TRACK?.trim().toLowerCase();
-  if (dnt === '1' || dnt === 'true') return true;
+  if (dnt === "1" || dnt === "true") return true;
   const flag = env.OPENMOTION_TELEMETRY?.trim().toLowerCase();
-  if (flag === '0' || flag === 'false' || flag === 'off') return true;
+  if (flag === "0" || flag === "false" || flag === "off") return true;
   return false;
 }
 
 function resolveOsDisplayName(platform: HostPlatform): string {
-  if (platform === 'darwin') return 'macOS';
-  if (platform === 'win32') return 'Windows';
-  return 'Linux';
+  if (platform === "darwin") return "macOS";
+  if (platform === "win32") return "Windows";
+  return "Linux";
 }
 
 /**
@@ -209,11 +224,11 @@ export function parseSentryEnvelopeEndpoints(rawDsn: unknown): ParsedSentryEndpo
   if (!validated) return null;
   const parsed = new URL(validated);
   const publicKey = parsed.username;
-  const segments = parsed.pathname.split('/').filter(Boolean);
+  const segments = parsed.pathname.split("/").filter(Boolean);
   const projectId = segments.at(-1);
   if (!publicKey || !projectId) return null;
   const prefixSegments = segments.slice(0, -1);
-  const basePath = prefixSegments.length > 0 ? `/${prefixSegments.join('/')}` : '';
+  const basePath = prefixSegments.length > 0 ? `/${prefixSegments.join("/")}` : "";
   const apiBase = `${parsed.origin}${basePath}/api/${projectId}`;
 
   return {
@@ -229,24 +244,25 @@ function scrubString(value: string, redactPaths: readonly string[]): string {
   return sanitizeText(redactDesktopText(value, [...redactPaths]));
 }
 
-function scrubUnknown(
-  value: unknown,
-  redactPaths: readonly string[],
-  depth = 0,
-): unknown {
-  if (depth > 4) return '[truncated]';
-  if (typeof value === 'string') return scrubString(value, redactPaths);
-  if (typeof value === 'number' || typeof value === 'boolean' || value === null || value === undefined) {
+function scrubUnknown(value: unknown, redactPaths: readonly string[], depth = 0): unknown {
+  if (depth > 4) return "[truncated]";
+  if (typeof value === "string") return scrubString(value, redactPaths);
+  if (
+    typeof value === "number" ||
+    typeof value === "boolean" ||
+    value === null ||
+    value === undefined
+  ) {
     return value;
   }
   if (Array.isArray(value)) {
-    return value.slice(0, 20).map(item => scrubUnknown(item, redactPaths, depth + 1));
+    return value.slice(0, 20).map((item) => scrubUnknown(item, redactPaths, depth + 1));
   }
-  if (typeof value === 'object') {
+  if (typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value as Record<string, unknown>).slice(0, 30)) {
       if (/(?:token|secret|password|authorization|cookie|key|credential)/i.test(k)) {
-        out[k] = '[redacted]';
+        out[k] = "[redacted]";
       } else {
         out[k] = scrubUnknown(v, redactPaths, depth + 1);
       }
@@ -259,18 +275,18 @@ function scrubUnknown(
 function normalizeDistFramePath(rawPath: string, appDistDir?: string): string | null {
   if (!appDistDir) return null;
   let candidate = rawPath.trim();
-  if (candidate.startsWith('file://')) {
+  if (candidate.startsWith("file://")) {
     try {
       candidate = fileURLToPath(candidate);
     } catch {
-      candidate = candidate.replace(/^file:\/\//i, '');
+      candidate = candidate.replace(/^file:\/\//i, "");
     }
   }
-  const normalizedDist = path.resolve(appDistDir).replace(/\\/g, '/').replace(/\/+$/, '');
-  const normalizedCandidate = candidate.replace(/\\/g, '/');
+  const normalizedDist = path.resolve(appDistDir).replace(/\\/g, "/").replace(/\/+$/, "");
+  const normalizedCandidate = candidate.replace(/\\/g, "/");
   const distLower = normalizedDist.toLowerCase();
   const candLower = normalizedCandidate.toLowerCase();
-  if (candLower === distLower) return 'app:///dist';
+  if (candLower === distLower) return "app:///dist";
   if (candLower.startsWith(`${distLower}/`)) {
     const rel = normalizedCandidate.slice(normalizedDist.length + 1);
     return `app:///dist/${rel}`;
@@ -297,16 +313,16 @@ function parseStackFrames(
     lineno?: number;
     colno?: number;
   }> = [];
-  for (const line of stack.split('\n').slice(1, 25)) {
+  for (const line of stack.split("\n").slice(1, 25)) {
     const trimmed = line.trim();
     const match = /^at\s+(?:(.+?)\s+\()?(.+?):(\d+):(\d+)\)?$/.exec(trimmed);
     if (!match) continue;
     const fnName = match[1]?.trim();
-    const rawFile = match[2] ?? '<unknown>';
+    const rawFile = match[2] ?? "<unknown>";
     const appFrame = normalizeDistFramePath(rawFile, appDistDir);
     const filename = appFrame ?? scrubString(rawFile, redactPaths);
-    const lineno = Number.parseInt(match[3] ?? '', 10);
-    const colno = Number.parseInt(match[4] ?? '', 10);
+    const lineno = Number.parseInt(match[3] ?? "", 10);
+    const colno = Number.parseInt(match[4] ?? "", 10);
     frames.push({
       filename,
       ...(appFrame ? { abs_path: appFrame, in_app: true } : {}),
@@ -321,7 +337,7 @@ function parseStackFrames(
 }
 
 export type SentryDebugMetaImage = {
-  type: 'sourcemap';
+  type: "sourcemap";
   code_file: string;
   debug_id: string;
 };
@@ -333,13 +349,13 @@ export function extractDebugMetaImages(
   debugIds: Record<string, string> | undefined,
   appDistDir?: string,
 ): SentryDebugMetaImage[] {
-  if (!debugIds || typeof debugIds !== 'object') return [];
+  if (!debugIds || typeof debugIds !== "object") return [];
   const seen = new Set<string>();
   const images: SentryDebugMetaImage[] = [];
   for (const [stack, debugId] of Object.entries(debugIds)) {
-    if (typeof debugId !== 'string' || !debugId.trim()) continue;
+    if (typeof debugId !== "string" || !debugId.trim()) continue;
     let codeFile: string | null = null;
-    for (const line of stack.split('\n').slice(1)) {
+    for (const line of stack.split("\n").slice(1)) {
       const rawPath = extractFramePathFromStackLine(line.trim());
       if (!rawPath) continue;
       const appFrame = normalizeDistFramePath(rawPath, appDistDir);
@@ -348,14 +364,14 @@ export function extractDebugMetaImages(
         break;
       }
       if (!codeFile && /\.(?:mjs|cjs|js)$/i.test(rawPath)) {
-        codeFile = `app:///dist/${path.posix.basename(rawPath.replace(/\\/g, '/'))}`;
+        codeFile = `app:///dist/${path.posix.basename(rawPath.replace(/\\/g, "/"))}`;
       }
     }
     if (!codeFile) continue;
     const key = `${codeFile}\0${debugId}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    images.push({ type: 'sourcemap', code_file: codeFile, debug_id: debugId.trim() });
+    images.push({ type: "sourcemap", code_file: codeFile, debug_id: debugId.trim() });
   }
   return images;
 }
@@ -366,19 +382,27 @@ export function createDesktopSentryReporter(
   const env = options.env ?? process.env;
   const endpoints = parseSentryEnvelopeEndpoints(options.dsn);
   const redactPaths = options.redactPaths ?? [];
-  const maxEventsPerMinute = Math.max(1, options.maxEventsPerMinute ?? DEFAULT_MAX_EVENTS_PER_MINUTE);
+  const maxEventsPerMinute = Math.max(
+    1,
+    options.maxEventsPerMinute ?? DEFAULT_MAX_EVENTS_PER_MINUTE,
+  );
   const sendTimeoutMs = Math.max(500, options.sendTimeoutMs ?? DEFAULT_SEND_TIMEOUT_MS);
   const maxBreadcrumbs = Math.max(1, options.maxBreadcrumbs ?? DEFAULT_MAX_BREADCRUMBS);
   const now = options.now ?? (() => Date.now());
-  const environment = options.environment?.trim() || (options.channel === 'stable' ? 'production' : options.channel);
+  const environment =
+    options.environment?.trim() || (options.channel === "stable" ? "production" : options.channel);
   const osName = resolveOsDisplayName(options.platform);
   const osVersion = options.osVersion?.trim() || os.release();
   const electronVersion =
-    options.electronVersion !== undefined ? options.electronVersion.trim() : process.versions.electron ?? '';
+    options.electronVersion !== undefined
+      ? options.electronVersion.trim()
+      : (process.versions.electron ?? "");
   const chromeVersion =
-    options.chromeVersion !== undefined ? options.chromeVersion.trim() : process.versions.chrome ?? '';
+    options.chromeVersion !== undefined
+      ? options.chromeVersion.trim()
+      : (process.versions.chrome ?? "");
   const nodeVersion =
-    options.nodeVersion !== undefined ? options.nodeVersion.trim() : process.versions.node ?? '';
+    options.nodeVersion !== undefined ? options.nodeVersion.trim() : (process.versions.node ?? "");
   const appStartTimeIso = new Date(options.appStartTime ?? now()).toISOString();
 
   let runtimeEnabled = Boolean(endpoints) && !isOptedOutByEnv(env);
@@ -391,7 +415,10 @@ export function createDesktopSentryReporter(
 
   const allowRateLimitedSend = (): boolean => {
     const currentMs = now();
-    while (recentSendTimestamps.length > 0 && currentMs - recentSendTimestamps[0]! >= RATE_WINDOW_MS) {
+    while (
+      recentSendTimestamps.length > 0 &&
+      currentMs - recentSendTimestamps[0]! >= RATE_WINDOW_MS
+    ) {
       recentSendTimestamps.shift();
     }
     if (recentSendTimestamps.length >= maxEventsPerMinute) {
@@ -407,13 +434,13 @@ export function createDesktopSentryReporter(
   const readOutbox = (): OutboxItem[] => {
     if (!outboxPath) return [];
     try {
-      const parsed = JSON.parse(readFileSync(outboxPath, 'utf8')) as { items?: unknown };
+      const parsed = JSON.parse(readFileSync(outboxPath, "utf8")) as { items?: unknown };
       if (!Array.isArray(parsed.items)) return [];
       return parsed.items.filter(
         (item): item is OutboxItem =>
           Boolean(item) &&
-          typeof (item as OutboxItem).at === 'number' &&
-          typeof (item as OutboxItem).body === 'string' &&
+          typeof (item as OutboxItem).at === "number" &&
+          typeof (item as OutboxItem).body === "string" &&
           now() - (item as OutboxItem).at <= OUTBOX_MAX_AGE_MS,
       );
     } catch {
@@ -432,7 +459,7 @@ export function createDesktopSentryReporter(
       writeFileSync(
         outboxPath,
         JSON.stringify({ version: 1, items: items.slice(-OUTBOX_MAX_ITEMS) }),
-        { encoding: 'utf8', mode: 0o600 },
+        { encoding: "utf8", mode: 0o600 },
       );
     } catch {
       // Reporting must never break the shell; an unwritable outbox only loses retries.
@@ -444,25 +471,25 @@ export function createDesktopSentryReporter(
     writeOutbox([...readOutbox(), { at: now(), body }]);
   };
 
-  const postEnvelope = async (body: string): Promise<'sent' | 'retry' | 'drop'> => {
-    if (!endpoints) return 'drop';
+  const postEnvelope = async (body: string): Promise<"sent" | "retry" | "drop"> => {
+    if (!endpoints) return "drop";
     const fetchFn = options.fetchImpl ?? globalThis.fetch;
-    if (typeof fetchFn !== 'function') return 'drop';
+    if (typeof fetchFn !== "function") return "drop";
     try {
       const response = await fetchFn(endpoints.envelopeUrl, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/x-sentry-envelope',
-          'X-Sentry-Auth': `Sentry sentry_version=7, sentry_client=openmotion-desktop/${options.shellVersion}, sentry_key=${endpoints.publicKey}`,
+          "Content-Type": "application/x-sentry-envelope",
+          "X-Sentry-Auth": `Sentry sentry_version=7, sentry_client=openmotion-desktop/${options.shellVersion}, sentry_key=${endpoints.publicKey}`,
         },
         body,
         signal: AbortSignal.timeout(sendTimeoutMs),
       });
-      if (response.ok) return 'sent';
+      if (response.ok) return "sent";
       // Ingest rejected the payload itself: retrying the same bytes cannot succeed.
-      return response.status >= 500 || response.status === 429 ? 'retry' : 'drop';
+      return response.status >= 500 || response.status === 429 ? "retry" : "drop";
     } catch {
-      return 'retry';
+      return "retry";
     }
   };
 
@@ -472,11 +499,14 @@ export function createDesktopSentryReporter(
    * carry the time of the actual attempt, or the failure is dated to when it was delivered.
    */
   const withCurrentSentAt = (body: string): string => {
-    const headerEnd = body.indexOf('\n');
+    const headerEnd = body.indexOf("\n");
     if (headerEnd < 0) return body;
     try {
       const header = JSON.parse(body.slice(0, headerEnd)) as Record<string, unknown>;
-      return JSON.stringify({ ...header, sent_at: new Date(now()).toISOString() }) + body.slice(headerEnd);
+      return (
+        JSON.stringify({ ...header, sent_at: new Date(now()).toISOString() }) +
+        body.slice(headerEnd)
+      );
     } catch {
       return body;
     }
@@ -491,16 +521,16 @@ export function createDesktopSentryReporter(
       let delivered = 0;
       for (let index = 0; index < pending.length; index += 1) {
         const result = await postEnvelope(withCurrentSentAt(pending[index]!.body));
-        if (result === 'sent') {
+        if (result === "sent") {
           delivered += 1;
-        } else if (result === 'retry') {
+        } else if (result === "retry") {
           // Still unreachable: keep this and everything after it for the next attempt.
           undelivered.push(...pending.slice(index));
           break;
         }
       }
       const queuedMeanwhile = readOutbox().filter(
-        item => !pending.some(known => known.at === item.at && known.body === item.body),
+        (item) => !pending.some((known) => known.at === item.at && known.body === item.body),
       );
       writeOutbox([...undelivered, ...queuedMeanwhile]);
       return delivered;
@@ -523,9 +553,9 @@ export function createDesktopSentryReporter(
       name: osName,
       version: osVersion,
     },
-    ...(electronVersion ? { runtime: { name: 'Electron', version: electronVersion } } : {}),
-    ...(nodeVersion ? { node: { name: 'Node', version: nodeVersion } } : {}),
-    ...(chromeVersion ? { chrome: { name: 'Chrome', version: chromeVersion } } : {}),
+    ...(electronVersion ? { runtime: { name: "Electron", version: electronVersion } } : {}),
+    ...(nodeVersion ? { node: { name: "Node", version: nodeVersion } } : {}),
+    ...(chromeVersion ? { chrome: { name: "Chrome", version: chromeVersion } } : {}),
     device: {
       arch: options.arch,
     },
@@ -539,13 +569,15 @@ export function createDesktopSentryReporter(
   const resolveDebugMeta = (): { images: SentryDebugMetaImage[] } | undefined => {
     const rawDebugIds =
       options.debugIds ??
-      ((globalThis as Record<string, unknown>)._sentryDebugIds as Record<string, string> | undefined);
+      ((globalThis as Record<string, unknown>)._sentryDebugIds as
+        | Record<string, string>
+        | undefined);
     const images = extractDebugMetaImages(rawDebugIds, options.appDistDir);
     return images.length > 0 ? { images } : undefined;
   };
 
   const baseTags = (context?: DesktopSentryCaptureContext): Record<string, string> => ({
-    host_kind: 'desktop',
+    host_kind: "desktop",
     release_channel: options.channel,
     host_platform: options.platform,
     host_arch: options.arch,
@@ -559,8 +591,8 @@ export function createDesktopSentryReporter(
     const raw: SentryLikeBreadcrumb = {
       timestamp: now() / 1000,
       category: crumb.category,
-      type: crumb.type ?? 'default',
-      level: crumb.level ?? 'info',
+      type: crumb.type ?? "default",
+      level: crumb.level ?? "info",
       ...(crumb.message ? { message: scrubString(crumb.message, redactPaths) } : {}),
       ...(crumb.data
         ? { data: scrubUnknown(crumb.data, redactPaths) as Record<string, unknown> }
@@ -596,13 +628,13 @@ export function createDesktopSentryReporter(
     const sanitized = sanitizeSentryEvent(enriched, {
       dsnOrigin: new URL(endpoints.dsn).origin,
     });
-    const eventId = randomBytes(16).toString('hex');
+    const eventId = randomBytes(16).toString("hex");
     const sentAt = new Date(now()).toISOString();
     const payload = {
       ...sanitized,
       event_id: eventId,
       timestamp: now() / 1000,
-      platform: 'node',
+      platform: "node",
       release: options.release,
       environment,
     };
@@ -612,47 +644,49 @@ export function createDesktopSentryReporter(
       sent_at: sentAt,
       dsn: endpoints.dsn,
     });
-    const itemHeader = JSON.stringify({ type: 'event' });
+    const itemHeader = JSON.stringify({ type: "event" });
     const itemPayload = JSON.stringify(payload);
     const body = `${envelopeHeader}\n${itemHeader}\n${itemPayload}\n`;
 
     const result = await postEnvelope(body);
-    if (result === 'retry') enqueue(body);
-    return result === 'sent';
+    if (result === "retry") enqueue(body);
+    return result === "sent";
   };
 
   const captureTransaction = async (tx: DesktopSentryTransactionInput): Promise<boolean> => {
     if (!endpoints || !isEnabled()) return false;
     if (!allowRateLimitedSend()) return false;
 
-    const eventId = randomBytes(16).toString('hex');
-    const traceId = randomBytes(16).toString('hex');
-    const rootSpanId = randomBytes(8).toString('hex');
+    const eventId = randomBytes(16).toString("hex");
+    const traceId = randomBytes(16).toString("hex");
+    const rootSpanId = randomBytes(8).toString("hex");
     const startSec = tx.startMs / 1000;
     const endSec = Math.max(tx.startMs, tx.endMs) / 1000;
     const installId = resolveInstallId();
 
-    const spans = (tx.spans ?? []).map(span => {
+    const spans = (tx.spans ?? []).map((span) => {
       const spanStart = Math.max(tx.startMs, span.startMs) / 1000;
       const spanEnd = Math.max(spanStart, span.endMs / 1000);
       return {
         trace_id: traceId,
-        span_id: randomBytes(8).toString('hex'),
+        span_id: randomBytes(8).toString("hex"),
         parent_span_id: rootSpanId,
         op: span.op,
         ...(span.description ? { description: scrubString(span.description, redactPaths) } : {}),
         start_timestamp: spanStart,
         timestamp: spanEnd,
-        status: span.status ?? 'ok',
-        origin: 'manual',
-        ...(span.data ? { data: scrubUnknown(span.data, redactPaths) as Record<string, unknown> } : {}),
+        status: span.status ?? "ok",
+        origin: "manual",
+        ...(span.data
+          ? { data: scrubUnknown(span.data, redactPaths) as Record<string, unknown> }
+          : {}),
       };
     });
 
     const eventBody: SentryLikeEvent = {
-      type: 'transaction',
+      type: "transaction",
       transaction: tx.name,
-      transaction_info: { source: 'custom' },
+      transaction_info: { source: "custom" },
       tags: baseTags({ tags: tx.tags }),
       contexts: {
         ...baseContexts(),
@@ -660,9 +694,11 @@ export function createDesktopSentryReporter(
           trace_id: traceId,
           span_id: rootSpanId,
           op: tx.op,
-          status: tx.status ?? 'ok',
-          origin: 'manual',
-          ...(tx.data ? { data: scrubUnknown(tx.data, redactPaths) as Record<string, unknown> } : {}),
+          status: tx.status ?? "ok",
+          origin: "manual",
+          ...(tx.data
+            ? { data: scrubUnknown(tx.data, redactPaths) as Record<string, unknown> }
+            : {}),
         },
       },
       ...(installId ? { user: { id: installId } } : {}),
@@ -681,7 +717,7 @@ export function createDesktopSentryReporter(
       event_id: eventId,
       start_timestamp: startSec,
       timestamp: endSec,
-      platform: 'node',
+      platform: "node",
       release: options.release,
       environment,
     };
@@ -698,13 +734,13 @@ export function createDesktopSentryReporter(
         transaction: tx.name,
       },
     });
-    const itemHeader = JSON.stringify({ type: 'transaction' });
+    const itemHeader = JSON.stringify({ type: "transaction" });
     const itemPayload = JSON.stringify(payload);
     const body = `${envelopeHeader}\n${itemHeader}\n${itemPayload}\n`;
 
     const result = await postEnvelope(body);
-    if (result === 'retry') enqueue(body);
-    return result === 'sent';
+    if (result === "retry") enqueue(body);
+    return result === "sent";
   };
 
   const sendSession = async (update: DesktopSentrySessionUpdate): Promise<boolean> => {
@@ -724,10 +760,10 @@ export function createDesktopSentryReporter(
       ...(update.durationSeconds !== undefined ? { duration: update.durationSeconds } : {}),
       attrs: { release: update.release, environment },
     });
-    const body = `${envelopeHeader}\n${JSON.stringify({ type: 'session' })}\n${session}\n`;
+    const body = `${envelopeHeader}\n${JSON.stringify({ type: "session" })}\n${session}\n`;
     const result = await postEnvelope(body);
-    if (result === 'retry') enqueue(body);
-    return result === 'sent';
+    if (result === "retry") enqueue(body);
+    return result === "sent";
   };
 
   const startCrashReporter = (crashReporter: ElectronCrashReporterLike): boolean => {
@@ -735,23 +771,23 @@ export function createDesktopSentryReporter(
     if (!endpoints || !isEnabled() || crashReporterStarted) return false;
     const installId = resolveInstallId();
     const globalExtra: Record<string, string> = {
-      'sentry[release]': options.release,
-      'sentry[environment]': environment,
-      'sentry[tags][host_kind]': 'desktop',
-      'sentry[tags][release_channel]': options.channel,
-      'sentry[tags][host_platform]': options.platform,
-      'sentry[tags][host_arch]': options.arch,
-      'sentry[tags][shell_version]': options.shellVersion,
-      'sentry[contexts][os][name]': osName,
-      'sentry[contexts][os][version]': osVersion,
-      'sentry[contexts][device][arch]': options.arch,
+      "sentry[release]": options.release,
+      "sentry[environment]": environment,
+      "sentry[tags][host_kind]": "desktop",
+      "sentry[tags][release_channel]": options.channel,
+      "sentry[tags][host_platform]": options.platform,
+      "sentry[tags][host_arch]": options.arch,
+      "sentry[tags][shell_version]": options.shellVersion,
+      "sentry[contexts][os][name]": osName,
+      "sentry[contexts][os][version]": osVersion,
+      "sentry[contexts][device][arch]": options.arch,
       ...(electronVersion
         ? {
-            'sentry[contexts][runtime][name]': 'Electron',
-            'sentry[contexts][runtime][version]': electronVersion,
+            "sentry[contexts][runtime][name]": "Electron",
+            "sentry[contexts][runtime][version]": electronVersion,
           }
         : {}),
-      ...(installId ? { 'sentry[user][id]': installId } : {}),
+      ...(installId ? { "sentry[user][id]": installId } : {}),
     };
     try {
       crashReporter.start({
@@ -799,17 +835,20 @@ export function createDesktopSentryReporter(
     captureTransaction,
     async captureException(error, context) {
       if (!isEnabled()) return false;
-      options.onCapture?.('error');
-      const errObj = error instanceof Error ? error : new Error(typeof error === 'string' ? error : String(error));
+      options.onCapture?.("error");
+      const errObj =
+        error instanceof Error
+          ? error
+          : new Error(typeof error === "string" ? error : String(error));
       const frames = parseStackFrames(errObj.stack, redactPaths, options.appDistDir);
       const event: SentryLikeEvent = {
-        level: 'error',
+        level: "error",
         tags: baseTags(context),
         exception: {
           values: [
             {
-              type: errObj.name || 'Error',
-              value: scrubString(errObj.message || 'Unknown error', redactPaths),
+              type: errObj.name || "Error",
+              value: scrubString(errObj.message || "Unknown error", redactPaths),
               ...(frames ? { stacktrace: { frames } } : {}),
             },
           ],
@@ -820,7 +859,7 @@ export function createDesktopSentryReporter(
       };
       return sendEvent(event);
     },
-    async captureMessage(message, level = 'error', context) {
+    async captureMessage(message, level = "error", context) {
       if (!isEnabled()) return false;
       options.onCapture?.(level);
       const event: SentryLikeEvent = {

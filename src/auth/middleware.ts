@@ -1,5 +1,5 @@
-import type { Context, MiddlewareHandler } from 'hono';
-import { cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
+import type { Context, MiddlewareHandler } from "hono";
+import { cloudMcpPostAuthorizationInstructions } from "../../shared/integration.ts";
 import {
   hasMinRole,
   hasScope,
@@ -7,27 +7,27 @@ import {
   type AuthEntry,
   type PatScope,
   type WorkspaceRole,
-} from '../contracts/auth.ts';
-import { CloudError, isCloudError } from '../contracts/errors.ts';
-import type { AppConfig } from '../infra/config.ts';
-import type { AmrIdentityClient } from './amr-identity.ts';
-import { createDevTenantProvisioner, verifyDevPat } from './dev-auth.ts';
+} from "../contracts/auth.ts";
+import { CloudError, isCloudError } from "../contracts/errors.ts";
+import type { AppConfig } from "../infra/config.ts";
+import type { AmrIdentityClient } from "./amr-identity.ts";
+import { createDevTenantProvisioner, verifyDevPat } from "./dev-auth.ts";
 import {
   buildOAuth21Config,
   isOAuthAccessToken,
   verifyOAuthAccessToken,
   type OAuth21Config,
-} from './oauth21.ts';
-import type { OidcService } from './oidc.ts';
-import { isPatToken, verifyPat } from './pat.ts';
+} from "./oauth21.ts";
+import type { OidcService } from "./oidc.ts";
+import { isPatToken, verifyPat } from "./pat.ts";
 import {
   SESSION_COOKIE_NAME,
   isMutatingMethod,
   parseCookies,
   resolveBrowserSession,
   verifyCsrfOrigin,
-} from './session.ts';
-import type { AuthKeyValueCache, AuthStore } from './store.ts';
+} from "./session.ts";
+import type { AuthKeyValueCache, AuthStore } from "./store.ts";
 
 export type AuthEnv = {
   Variables: {
@@ -53,7 +53,7 @@ export interface AuthMiddlewareDeps {
 }
 
 export function extractBearerToken(request: Request): string | null {
-  const header = request.headers.get('authorization');
+  const header = request.headers.get("authorization");
   if (!header) return null;
   const match = /^Bearer\s+([^\s]+)$/i.exec(header.trim());
   return match ? match[1] : null;
@@ -62,16 +62,16 @@ export function extractBearerToken(request: Request): string | null {
 function buildWwwAuthenticateHeader(resourceMetadataUrl: string, error?: string): string {
   const parts = [`Bearer resource_metadata="${resourceMetadataUrl}"`];
   if (error) parts.push(`error="${error}"`);
-  return parts.join(', ');
+  return parts.join(", ");
 }
 
 function buildMcpAuthGuidance(publicOrigin: string, resourceMetadataUrl: string) {
-  const origin = publicOrigin.replace(/\/+$/, '');
+  const origin = publicOrigin.replace(/\/+$/, "");
   return {
-    preferred: 'oauth2.1' as const,
+    preferred: "oauth2.1" as const,
     mcpUrl: `${origin}/mcp`,
     installGuideUrl: `${origin}/install.md`,
-    installGuideAudience: 'agent' as const,
+    installGuideAudience: "agent" as const,
     connectPageUrl: `${origin}/mcp-setup`,
     postAuthorizationInstructions: cloudMcpPostAuthorizationInstructions(origin),
     patSettingsUrl: `${origin}/settings/account#tokens`,
@@ -91,7 +91,7 @@ async function resolveBearerAuth(
   provisionDev: () => Promise<AuthContext>,
 ): Promise<AuthContext | null> {
   // 1. In AUTH_MODE=dev, accept configured DEV_PAT first.
-  if (deps.config.AUTH_MODE === 'dev' && verifyDevPat(token, deps.config)) {
+  if (deps.config.AUTH_MODE === "dev" && verifyDevPat(token, deps.config)) {
     return provisionDev();
   }
 
@@ -113,9 +113,9 @@ async function resolveBearerAuth(
   }
 
   // 4. Direct OIDC / delegated OAuth 2.1 JWT verified via JWKS (`jose`).
-  if (deps.oidc && token.split('.').length === 3) {
+  if (deps.oidc && token.split(".").length === 3) {
     const expectedAudience =
-      oauthCfg.mode === 'delegated'
+      oauthCfg.mode === "delegated"
         ? [oauthCfg.resourceUrl, deps.config.OIDC_CLIENT_ID ?? oauthCfg.resourceUrl]
         : deps.config.OIDC_CLIENT_ID;
     return deps.oidc.verifyBearerJwt(deps.store, token, {
@@ -132,7 +132,7 @@ async function finalizeAuthContext(
   auth: AuthContext,
   entry: AuthEntry,
 ): Promise<AuthContext> {
-  if (deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity) {
+  if (deps.config.AUTH_MODE === "oidc" && deps.amrIdentity) {
     const verified = await deps.amrIdentity.verifyAndEnrichAuthContext(deps.store, auth);
     return { ...verified, entry };
   }
@@ -149,19 +149,25 @@ export async function resolveOptionalTrackingAuth(
   request: Request,
 ): Promise<AuthContext | null> {
   try {
-    const requestedWorkspaceId = request.headers.get('x-openmotion-workspace-id') ?? null;
+    const requestedWorkspaceId = request.headers.get("x-openmotion-workspace-id") ?? null;
 
-    const authHeader = request.headers.get('authorization');
+    const authHeader = request.headers.get("authorization");
     if (authHeader !== undefined && authHeader !== null) {
       const bearer = extractBearerToken(request);
       if (!bearer) return null;
       const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
       const provisionDev = createDevTenantProvisioner(deps.store, deps.config);
-      const rawAuth = await resolveBearerAuth(deps, oauthCfg, bearer, requestedWorkspaceId, provisionDev);
-      return rawAuth ? { ...rawAuth, entry: 'api' } : null;
+      const rawAuth = await resolveBearerAuth(
+        deps,
+        oauthCfg,
+        bearer,
+        requestedWorkspaceId,
+        provisionDev,
+      );
+      return rawAuth ? { ...rawAuth, entry: "api" } : null;
     }
 
-    const cookies = parseCookies(request.headers.get('cookie'));
+    const cookies = parseCookies(request.headers.get("cookie"));
     const sessionCookie = cookies[SESSION_COOKIE_NAME];
     if (!sessionCookie) return null;
 
@@ -186,45 +192,58 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
   const provisionDev = createDevTenantProvisioner(deps.store, deps.config);
 
   return async (c, next) => {
-    const requestedWorkspaceId = c.req.header('x-openmotion-workspace-id') ?? null;
+    const requestedWorkspaceId = c.req.header("x-openmotion-workspace-id") ?? null;
 
     // Branch A: Explicit Authorization header (always validated strictly; never falls back on invalid token).
-    const authHeader = c.req.header('authorization');
+    const authHeader = c.req.header("authorization");
     if (authHeader !== undefined) {
       const bearer = extractBearerToken(c.req.raw);
       if (!bearer) {
         return c.json(
-          { code: 'UNAUTHORIZED', errorCode: 'auth_required', error: 'Invalid Authorization header format' },
+          {
+            code: "UNAUTHORIZED",
+            errorCode: "auth_required",
+            error: "Invalid Authorization header format",
+          },
           401,
         );
       }
       try {
-        const rawAuth = await resolveBearerAuth(deps, oauthCfg, bearer, requestedWorkspaceId, provisionDev);
+        const rawAuth = await resolveBearerAuth(
+          deps,
+          oauthCfg,
+          bearer,
+          requestedWorkspaceId,
+          provisionDev,
+        );
         if (!rawAuth) {
           return c.json(
             {
-              code: 'UNAUTHORIZED',
-              errorCode: 'auth_required',
+              code: "UNAUTHORIZED",
+              errorCode: "auth_required",
               sessionExpired: true,
-              error: 'Invalid or expired bearer token',
+              error: "Invalid or expired bearer token",
             },
             401,
           );
         }
-        const auth = await finalizeAuthContext(deps, rawAuth, 'api');
-        c.set('auth', auth);
+        const auth = await finalizeAuthContext(deps, rawAuth, "api");
+        c.set("auth", auth);
         await next();
         return;
       } catch (error) {
         if (isCloudError(error)) {
-          return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503);
+          return c.json(
+            error.toJSON(),
+            error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503,
+          );
         }
         throw error;
       }
     }
 
     // Branch B: Browser `om_session` cookie (authoritative PG `auth_sessions` + CSRF Origin check).
-    const cookies = parseCookies(c.req.header('cookie'));
+    const cookies = parseCookies(c.req.header("cookie"));
     const sessionCookie = cookies[SESSION_COOKIE_NAME];
     if (sessionCookie) {
       try {
@@ -236,38 +255,47 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
         if (!resolved) {
           return c.json(
             {
-              code: 'UNAUTHORIZED',
-              errorCode: 'auth_required',
+              code: "UNAUTHORIZED",
+              errorCode: "auth_required",
               sessionExpired: true,
-              error: 'Session expired or revoked',
+              error: "Session expired or revoked",
             },
             401,
           );
         }
-        if (isMutatingMethod(c.req.method) && !verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
+        if (
+          isMutatingMethod(c.req.method) &&
+          !verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)
+        ) {
           return c.json(
-            { code: 'FORBIDDEN', error: 'Cross-origin cookie mutation blocked (CSRF Origin check failed)' },
+            {
+              code: "FORBIDDEN",
+              error: "Cross-origin cookie mutation blocked (CSRF Origin check failed)",
+            },
             403,
           );
         }
-        const auth = await finalizeAuthContext(deps, resolved.auth, 'web');
-        c.set('auth', auth);
-        c.set('csrfTokenHash', resolved.csrfTokenHash);
-        c.set('sessionTokenHash', resolved.tokenHash);
+        const auth = await finalizeAuthContext(deps, resolved.auth, "web");
+        c.set("auth", auth);
+        c.set("csrfTokenHash", resolved.csrfTokenHash);
+        c.set("sessionTokenHash", resolved.tokenHash);
         await next();
         return;
       } catch (error) {
         if (isCloudError(error)) {
-          return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503);
+          return c.json(
+            error.toJSON(),
+            error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503,
+          );
         }
         throw error;
       }
     }
 
     // Branch C: Local `AUTH_MODE=dev` auto-provisioned single tenant.
-    if (deps.config.AUTH_MODE === 'dev') {
-      const auth = { ...(await provisionDev()), entry: 'web' as const };
-      c.set('auth', auth);
+    if (deps.config.AUTH_MODE === "dev") {
+      const auth = { ...(await provisionDev()), entry: "web" as const };
+      c.set("auth", auth);
       await next();
       return;
     }
@@ -275,10 +303,10 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
     // Branch D: Unauthenticated in OIDC mode.
     return c.json(
       {
-        code: 'UNAUTHORIZED',
-        errorCode: 'auth_required',
+        code: "UNAUTHORIZED",
+        errorCode: "auth_required",
         sessionExpired: false,
-        error: 'Authentication required',
+        error: "Authentication required",
       },
       401,
     );
@@ -290,23 +318,36 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
  * NEVER accepts browser `om_session` cookies (prevents cross-site CSRF against MCP tools).
  * Emits RFC 9728 `WWW-Authenticate` challenge on 401.
  */
-export function createMcpBearerAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandler<AuthEnv> {
+export function createMcpBearerAuthMiddleware(
+  deps: AuthMiddlewareDeps,
+): MiddlewareHandler<AuthEnv> {
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
   const provisionDev = createDevTenantProvisioner(deps.store, deps.config);
 
   return async (c, next) => {
-    const authHeader = c.req.header('authorization');
-    const cookies = parseCookies(c.req.header('cookie'));
+    const authHeader = c.req.header("authorization");
+    const cookies = parseCookies(c.req.header("cookie"));
     const hasSessionCookie = Boolean(cookies[SESSION_COOKIE_NAME]);
-    const authGuidance = buildMcpAuthGuidance(deps.config.APP_PUBLIC_ORIGIN, oauthCfg.resourceMetadataUrl);
+    const authGuidance = buildMcpAuthGuidance(
+      deps.config.APP_PUBLIC_ORIGIN,
+      oauthCfg.resourceMetadataUrl,
+    );
 
     // If an Authorization header is present, verify Bearer token strictly.
     if (authHeader !== undefined) {
       const bearer = extractBearerToken(c.req.raw);
       if (!bearer) {
-        c.header('WWW-Authenticate', buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, 'invalid_token'));
+        c.header(
+          "WWW-Authenticate",
+          buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, "invalid_token"),
+        );
         return c.json(
-          { code: 'UNAUTHORIZED', errorCode: 'auth_required', error: 'Bearer token required for /mcp', authGuidance },
+          {
+            code: "UNAUTHORIZED",
+            errorCode: "auth_required",
+            error: "Bearer token required for /mcp",
+            authGuidance,
+          },
           401,
         );
       }
@@ -315,26 +356,40 @@ export function createMcpBearerAuthMiddleware(deps: AuthMiddlewareDeps): Middlew
           deps,
           oauthCfg,
           bearer,
-          c.req.header('x-openmotion-workspace-id') ?? null,
+          c.req.header("x-openmotion-workspace-id") ?? null,
           provisionDev,
         );
         if (!rawAuth) {
-          c.header('WWW-Authenticate', buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, 'invalid_token'));
+          c.header(
+            "WWW-Authenticate",
+            buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, "invalid_token"),
+          );
           return c.json(
-            { code: 'UNAUTHORIZED', errorCode: 'auth_required', error: 'Invalid or expired bearer token', authGuidance },
+            {
+              code: "UNAUTHORIZED",
+              errorCode: "auth_required",
+              error: "Invalid or expired bearer token",
+              authGuidance,
+            },
             401,
           );
         }
-        const auth = await finalizeAuthContext(deps, rawAuth, 'mcp');
-        c.set('auth', auth);
+        const auth = await finalizeAuthContext(deps, rawAuth, "mcp");
+        c.set("auth", auth);
         await next();
         return;
       } catch (error) {
         if (isCloudError(error)) {
           if (error.status === 401) {
-            c.header('WWW-Authenticate', buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, 'invalid_token'));
+            c.header(
+              "WWW-Authenticate",
+              buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, "invalid_token"),
+            );
           }
-          return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503);
+          return c.json(
+            error.toJSON(),
+            error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503,
+          );
         }
         throw error;
       }
@@ -342,12 +397,16 @@ export function createMcpBearerAuthMiddleware(deps: AuthMiddlewareDeps): Middlew
 
     // NEVER accept browser session cookies on /mcp — even in AUTH_MODE=dev!
     if (hasSessionCookie) {
-      c.header('WWW-Authenticate', buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, 'invalid_token'));
+      c.header(
+        "WWW-Authenticate",
+        buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl, "invalid_token"),
+      );
       return c.json(
         {
-          code: 'UNAUTHORIZED',
-          errorCode: 'auth_required',
-          error: 'Browser session cookies are not accepted on /mcp. Provide an Authorization: Bearer token.',
+          code: "UNAUTHORIZED",
+          errorCode: "auth_required",
+          error:
+            "Browser session cookies are not accepted on /mcp. Provide an Authorization: Bearer token.",
           authGuidance,
         },
         401,
@@ -355,16 +414,21 @@ export function createMcpBearerAuthMiddleware(deps: AuthMiddlewareDeps): Middlew
     }
 
     // In AUTH_MODE=dev without cookie and without requireBearerOnDevMcp, allow local DX bypass.
-    if (deps.config.AUTH_MODE === 'dev' && !deps.requireBearerOnDevMcp) {
-      const auth = { ...(await provisionDev()), entry: 'mcp' as const };
-      c.set('auth', auth);
+    if (deps.config.AUTH_MODE === "dev" && !deps.requireBearerOnDevMcp) {
+      const auth = { ...(await provisionDev()), entry: "mcp" as const };
+      c.set("auth", auth);
       await next();
       return;
     }
 
-    c.header('WWW-Authenticate', buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl));
+    c.header("WWW-Authenticate", buildWwwAuthenticateHeader(oauthCfg.resourceMetadataUrl));
     return c.json(
-      { code: 'UNAUTHORIZED', errorCode: 'auth_required', error: 'Bearer authentication required for /mcp', authGuidance },
+      {
+        code: "UNAUTHORIZED",
+        errorCode: "auth_required",
+        error: "Bearer authentication required for /mcp",
+        authGuidance,
+      },
       401,
     );
   };
@@ -375,30 +439,30 @@ export function createMcpBearerAuthMiddleware(deps: AuthMiddlewareDeps): Middlew
 // ---------------------------------------------------------------------------
 
 export function getAuthContext(c: Context<AuthEnv>): AuthContext {
-  const auth = c.get('auth');
+  const auth = c.get("auth");
   if (!auth) {
-    throw new CloudError('UNAUTHORIZED', 'Authentication required', { status: 401 });
+    throw new CloudError("UNAUTHORIZED", "Authentication required", { status: 401 });
   }
   return auth;
 }
 
 export function assertScope(auth: AuthContext, required: PatScope): void {
   if (!hasScope(auth, required)) {
-    throw new CloudError(
-      'INSUFFICIENT_SCOPE',
-      `Missing required scope '${required}'`,
-      { status: 403, applied: false, details: { requiredScope: required } },
-    );
+    throw new CloudError("INSUFFICIENT_SCOPE", `Missing required scope '${required}'`, {
+      status: 403,
+      applied: false,
+      details: { requiredScope: required },
+    });
   }
 }
 
 export function assertMinRole(auth: AuthContext, minimum: WorkspaceRole): void {
   if (!hasMinRole(auth, minimum)) {
-    throw new CloudError(
-      'FORBIDDEN',
-      `Workspace role '${minimum}' or higher is required`,
-      { status: 403, applied: false, details: { requiredRole: minimum, actualRole: auth.role } },
-    );
+    throw new CloudError("FORBIDDEN", `Workspace role '${minimum}' or higher is required`, {
+      status: 403,
+      applied: false,
+      details: { requiredRole: minimum, actualRole: auth.role },
+    });
   }
 }
 
@@ -408,7 +472,7 @@ export function requireScope(required: PatScope): MiddlewareHandler<AuthEnv> {
     if (!hasScope(auth, required)) {
       return c.json(
         {
-          code: 'INSUFFICIENT_SCOPE',
+          code: "INSUFFICIENT_SCOPE",
           error: `Missing required scope '${required}'`,
           details: { requiredScope: required },
         },
@@ -425,7 +489,7 @@ export function requireRole(minimum: WorkspaceRole): MiddlewareHandler<AuthEnv> 
     if (!hasMinRole(auth, minimum)) {
       return c.json(
         {
-          code: 'FORBIDDEN',
+          code: "FORBIDDEN",
           error: `Workspace role '${minimum}' or higher is required`,
           details: { requiredRole: minimum, actualRole: auth.role },
         },

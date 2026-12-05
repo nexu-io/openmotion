@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { useLocation, useMatches } from 'react-router';
-import { isKeepAliveRoute, type WorkspaceRouteId } from './routeRegistry';
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation, useMatches } from "react-router";
+import { isKeepAliveRoute, type WorkspaceRouteId } from "./routeRegistry";
 
 export type KeepAliveRouteHandle = {
   id: WorkspaceRouteId;
@@ -20,10 +20,10 @@ export function useKeepAliveVisited(
   const routerLocation = useLocation();
   const matches = useMatches();
   const matchedKeepAliveId =
-    routerLocation.pathname !== '/'
+    routerLocation.pathname !== "/"
       ? [...matches]
           .reverse()
-          .map(match => (match.handle as Partial<KeepAliveRouteHandle> | undefined)?.id)
+          .map((match) => (match.handle as Partial<KeepAliveRouteHandle> | undefined)?.id)
           .find((id): id is WorkspaceRouteId => Boolean(id && isKeepAliveRoute(id)))
       : undefined;
 
@@ -42,7 +42,7 @@ export function useKeepAliveVisited(
     if (isKeepAliveRoute(activeRouteId) && !visited.has(activeRouteId)) toAdd.push(activeRouteId);
     if (matchedKeepAliveId && !visited.has(matchedKeepAliveId)) toAdd.push(matchedKeepAliveId);
     if (!toAdd.length) return;
-    setVisited(previous => {
+    setVisited((previous) => {
       const next = new Set(previous);
       for (const id of toAdd) next.add(id);
       return next;
@@ -75,12 +75,7 @@ export function KeepAliveSlot({
   if (!mounted) return null;
 
   return (
-    <div
-      className={className}
-      hidden={!active}
-      aria-hidden={!active}
-      inert={!active}
-    >
+    <div className={className} hidden={!active} aria-hidden={!active} inert={!active}>
       {children}
     </div>
   );

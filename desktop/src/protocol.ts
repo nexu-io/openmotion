@@ -11,20 +11,20 @@
  *   diagnostics and future extensions without ever storing raw untrusted payloads.
  */
 
-import path from 'node:path';
-import { DESKTOP_PROTOCOL_SCHEME } from '../../shared/desktop-builtin-rules.ts';
-import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
+import path from "node:path";
+import { DESKTOP_PROTOCOL_SCHEME } from "../../shared/desktop-builtin-rules.ts";
+import type { HostReleaseChannel } from "../../shared/desktop-contract.ts";
 import {
   isEnvironmentSwitcherEnabled,
   validateTestEnvironmentUrl,
   type TestEnvironmentValidationOptions,
-} from './env-switcher.ts';
+} from "./env-switcher.ts";
 
 export const DESKTOP_PROTOCOL_PREFIX = `${DESKTOP_PROTOCOL_SCHEME}://` as const;
 export const MAX_DESKTOP_DEEP_LINK_LENGTH = 2048;
 export const DEFAULT_MAX_RECORDED_EVENTS = 50;
 
-export type DesktopDeepLinkAction = 'open';
+export type DesktopDeepLinkAction = "open";
 
 export type ParsedDesktopDeepLink = {
   ok: true;
@@ -36,15 +36,15 @@ export type ParsedDesktopDeepLink = {
 };
 
 export type DesktopDeepLinkRejectReason =
-  | 'empty'
-  | 'too-long'
-  | 'control-chars'
-  | 'malformed-url'
-  | 'invalid-scheme'
-  | 'disallowed-credentials-or-port'
-  | 'unsupported-action'
-  | 'untrusted-parameter'
-  | 'invalid-parameter-value';
+  | "empty"
+  | "too-long"
+  | "control-chars"
+  | "malformed-url"
+  | "invalid-scheme"
+  | "disallowed-credentials-or-port"
+  | "unsupported-action"
+  | "untrusted-parameter"
+  | "invalid-parameter-value";
 
 export type RejectedDesktopDeepLink = {
   ok: false;
@@ -56,7 +56,7 @@ export type DesktopDeepLinkParseResult = ParsedDesktopDeepLink | RejectedDesktop
 
 const SAFE_TOKEN_PARAM_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 const SAFE_STUDIO_PATH_RE = /^\/[a-zA-Z0-9/_\-.]{0,255}$/;
-const ALLOWED_OPEN_PARAMS = new Set(['source', 'path', 'tab']);
+const ALLOWED_OPEN_PARAMS = new Set(["source", "path", "tab"]);
 
 function reject(reason: DesktopDeepLinkRejectReason, message: string): RejectedDesktopDeepLink {
   return { ok: false, reason, message };
@@ -64,12 +64,12 @@ function reject(reason: DesktopDeepLinkRejectReason, message: string): RejectedD
 
 function validateSafeOpenParam(key: string, value: string): boolean {
   if (!value || /[\x00-\x1f\x7f]/.test(value)) return false;
-  if (key === 'source' || key === 'tab') {
+  if (key === "source" || key === "tab") {
     return SAFE_TOKEN_PARAM_RE.test(value);
   }
-  if (key === 'path') {
+  if (key === "path") {
     if (!SAFE_STUDIO_PATH_RE.test(value)) return false;
-    if (value.includes('..') || value.includes('//') || value.includes(':\\')) return false;
+    if (value.includes("..") || value.includes("//") || value.includes(":\\")) return false;
     return true;
   }
   return false;
@@ -93,63 +93,66 @@ export function parseDesktopDeepLink(
   rawUrl: string,
   options?: ParseDesktopDeepLinkOptions,
 ): DesktopDeepLinkParseResult {
-  if (typeof rawUrl !== 'string') {
-    return reject('empty', 'Deep-link URL must be a non-empty string');
+  if (typeof rawUrl !== "string") {
+    return reject("empty", "Deep-link URL must be a non-empty string");
   }
 
   const trimmed = rawUrl.trim();
   if (!trimmed) {
-    return reject('empty', 'Deep-link URL is empty');
+    return reject("empty", "Deep-link URL is empty");
   }
 
   if (trimmed.length > MAX_DESKTOP_DEEP_LINK_LENGTH) {
-    return reject('too-long', `Deep-link URL exceeds ${MAX_DESKTOP_DEEP_LINK_LENGTH} characters`);
+    return reject("too-long", `Deep-link URL exceeds ${MAX_DESKTOP_DEEP_LINK_LENGTH} characters`);
   }
 
   if (/[\x00-\x1f\x7f]/.test(trimmed)) {
-    return reject('control-chars', 'Deep-link URL contains disallowed control characters');
+    return reject("control-chars", "Deep-link URL contains disallowed control characters");
   }
 
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    return reject('malformed-url', 'Deep-link URL is malformed');
+    return reject("malformed-url", "Deep-link URL is malformed");
   }
 
   if (parsed.protocol.toLowerCase() !== `${DESKTOP_PROTOCOL_SCHEME}:`) {
-    return reject('invalid-scheme', `Expected ${DESKTOP_PROTOCOL_SCHEME}: scheme`);
+    return reject("invalid-scheme", `Expected ${DESKTOP_PROTOCOL_SCHEME}: scheme`);
   }
 
   if (parsed.username || parsed.password || parsed.port) {
     return reject(
-      'disallowed-credentials-or-port',
-      'Deep-link URL must not include credentials or an explicit port',
+      "disallowed-credentials-or-port",
+      "Deep-link URL must not include credentials or an explicit port",
     );
   }
 
   if (parsed.hash) {
-    return reject('untrusted-parameter', 'Deep-link URL fragments are not permitted');
+    return reject("untrusted-parameter", "Deep-link URL fragments are not permitted");
   }
 
   const actionHost = parsed.hostname.toLowerCase();
-  const normalizedPathname = parsed.pathname.replace(/\/+$/, '');
+  const normalizedPathname = parsed.pathname.replace(/\/+$/, "");
 
-  if (actionHost !== 'open' || (normalizedPathname !== '' && normalizedPathname !== '/')) {
-    return reject('unsupported-action', `Unsupported deep-link action: ${actionHost || '<empty>'}`);
+  if (actionHost !== "open" || (normalizedPathname !== "" && normalizedPathname !== "/")) {
+    return reject("unsupported-action", `Unsupported deep-link action: ${actionHost || "<empty>"}`);
   }
 
-  const envChannel: HostReleaseChannel = options?.envValidation?.channel ?? options?.channel ?? 'stable';
-  const envParamAllowed = Boolean(options?.allowEnvParam && isEnvironmentSwitcherEnabled(envChannel));
+  const envChannel: HostReleaseChannel =
+    options?.envValidation?.channel ?? options?.channel ?? "stable";
+  const envParamAllowed = Boolean(
+    options?.allowEnvParam && isEnvironmentSwitcherEnabled(envChannel),
+  );
   const sanitizedParams: Record<string, string> = {};
   const seenKeys = new Set<string>();
   for (const [key, value] of parsed.searchParams.entries()) {
-    const isEnvKey = key === 'env' && envParamAllowed;
+    const isEnvKey = key === "env" && envParamAllowed;
     if (!ALLOWED_OPEN_PARAMS.has(key) && !isEnvKey) {
-      return reject('untrusted-parameter', `Untrusted deep-link parameter: ${key}`);
+      return reject("untrusted-parameter", `Untrusted deep-link parameter: ${key}`);
     }
     if (seenKeys.has(key)) {
-      return reject('untrusted-parameter', `Duplicate deep-link parameter: ${key}`);
+      return reject("untrusted-parameter", `Duplicate deep-link parameter: ${key}`);
     }
     seenKeys.add(key);
     const cleanValue = value.trim();
@@ -159,13 +162,13 @@ export function parseDesktopDeepLink(
         options?.envValidation ?? { channel: envChannel },
       );
       if (!checked.ok) {
-        return reject('invalid-parameter-value', checked.reason);
+        return reject("invalid-parameter-value", checked.reason);
       }
       sanitizedParams[key] = checked.normalizedUrl;
       continue;
     }
     if (!validateSafeOpenParam(key, cleanValue)) {
-      return reject('invalid-parameter-value', `Invalid value for deep-link parameter "${key}"`);
+      return reject("invalid-parameter-value", `Invalid value for deep-link parameter "${key}"`);
     }
     sanitizedParams[key] = cleanValue;
   }
@@ -178,7 +181,7 @@ export function parseDesktopDeepLink(
   return {
     ok: true,
     scheme: DESKTOP_PROTOCOL_SCHEME,
-    action: 'open',
+    action: "open",
     params: Object.freeze(sanitizedParams),
     normalizedUrl: canonical.toString(),
     receivedAt: (options?.now ? options.now() : new Date()).toISOString(),
@@ -191,7 +194,7 @@ export function parseDesktopDeepLink(
  */
 export function extractDeepLinkFromArgv(argv: readonly string[]): string | null {
   for (const arg of argv) {
-    if (typeof arg !== 'string') continue;
+    if (typeof arg !== "string") continue;
     const trimmed = arg.trim();
     if (trimmed.toLowerCase().startsWith(DESKTOP_PROTOCOL_PREFIX)) {
       return trimmed;
@@ -217,17 +220,17 @@ export function registerDesktopProtocolClient(
   appLike: ElectronProtocolAppLike,
   options?: RegisterProtocolOptions,
 ): { registered: boolean; scheme: typeof DESKTOP_PROTOCOL_SCHEME } {
-  const isDefaultApp = options?.defaultApp ?? Boolean((process as NodeJS.Process & { defaultApp?: boolean }).defaultApp);
+  const isDefaultApp =
+    options?.defaultApp ??
+    Boolean((process as NodeJS.Process & { defaultApp?: boolean }).defaultApp);
   const execPath = options?.execPath ?? process.execPath;
   const argv = options?.argv ?? process.argv;
 
   let registered = false;
   if (isDefaultApp && argv.length >= 2 && argv[1]) {
-    registered = appLike.setAsDefaultProtocolClient(
-      DESKTOP_PROTOCOL_SCHEME,
-      execPath,
-      [path.resolve(argv[1])],
-    );
+    registered = appLike.setAsDefaultProtocolClient(DESKTOP_PROTOCOL_SCHEME, execPath, [
+      path.resolve(argv[1]),
+    ]);
   } else {
     registered = appLike.setAsDefaultProtocolClient(DESKTOP_PROTOCOL_SCHEME);
   }
@@ -291,7 +294,7 @@ export class DesktopProtocolRouter {
     }
     this.recordedEvents.push(result);
 
-    if (result.action === 'open') {
+    if (result.action === "open") {
       this.onActivateMainWindow?.(result);
     }
 

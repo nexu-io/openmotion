@@ -1,19 +1,21 @@
-import { lazy, useEffect, type ReactNode } from 'react';
-import { StudioErrorBoundary } from '../components/StudioErrorBoundary';
-import { I18nProvider } from '../i18n/I18n';
-import { readStudioUiPreferences } from '../utils/studioUiPreferences';
-import { resolvePendingCloudDisklessMode } from '../utils/cloudRuntime';
-import { getNativeModelContext } from '../webmcp/types';
-import { installEditorTracking } from './editorTracking';
-import { useCloudWebMode } from './entitlementModalBus';
-import { StudioHostContext, type StudioHost } from './StudioHost';
-import { trackMotion } from './tracking';
+import { lazy, useEffect, type ReactNode } from "react";
+import { StudioErrorBoundary } from "../components/StudioErrorBoundary";
+import { I18nProvider } from "../i18n/I18n";
+import { readStudioUiPreferences } from "../utils/studioUiPreferences";
+import { resolvePendingCloudDisklessMode } from "../utils/cloudRuntime";
+import { getNativeModelContext } from "../webmcp/types";
+import { installEditorTracking } from "./editorTracking";
+import { useCloudWebMode } from "./entitlementModalBus";
+import { StudioHostContext, type StudioHost } from "./StudioHost";
+import { trackMotion } from "./tracking";
 
 installEditorTracking(trackMotion);
 
-let editorHostPreload: Promise<{ default: typeof import('./MotionStudioHost').MotionEditorHost }> | undefined;
+let editorHostPreload:
+  | Promise<{ default: typeof import("./MotionStudioHost").MotionEditorHost }>
+  | undefined;
 const loadMotionEditorHost = () => {
-  editorHostPreload ??= import('./MotionStudioHost')
+  editorHostPreload ??= import("./MotionStudioHost")
     .then(({ MotionEditorHost }) => ({ default: MotionEditorHost }))
     .catch((error) => {
       editorHostPreload = undefined;
@@ -44,22 +46,29 @@ function NativeWebMcpRegistrar() {
     if (!context) return;
     const controller = new AbortController();
     void Promise.all([
-      import('../../../shared/webmcp-tools'),
-      import('../webmcp/registrar'),
-      import('../utils/studioApiFetch'),
+      import("../../../shared/webmcp-tools"),
+      import("../webmcp/registrar"),
+      import("../utils/studioApiFetch"),
       cloudMode ? Promise.resolve(true) : resolvePendingCloudDisklessMode(),
     ])
-      .then(([{ buildOpenMotionWebMcpTools }, { registerStudioTools }, { studioApiFetch }, resolvedCloudMode]) => {
-        if (controller.signal.aborted) return;
-        return registerStudioTools(
-          context,
-          buildOpenMotionWebMcpTools(studioApiFetch, {
-            cloud: resolvedCloudMode,
-            publicOrigin: typeof window !== 'undefined' ? window.location.origin : undefined,
-          }),
-          controller.signal,
-        );
-      })
+      .then(
+        ([
+          { buildOpenMotionWebMcpTools },
+          { registerStudioTools },
+          { studioApiFetch },
+          resolvedCloudMode,
+        ]) => {
+          if (controller.signal.aborted) return;
+          return registerStudioTools(
+            context,
+            buildOpenMotionWebMcpTools(studioApiFetch, {
+              cloud: resolvedCloudMode,
+              publicOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
+            }),
+            controller.signal,
+          );
+        },
+      )
       .catch(() => {});
     return () => {
       controller.abort();

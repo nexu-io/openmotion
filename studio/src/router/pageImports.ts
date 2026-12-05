@@ -2,12 +2,13 @@
  * must not poison a subsequent navigation. No static React or shell imports. */
 export function cachedPageImport<T>(importer: () => Promise<T>) {
   let pending: Promise<T> | undefined;
-  return () => pending ??= importer().catch(error => {
-    pending = undefined;
-    throw error;
-  });
+  return () =>
+    (pending ??= importer().catch((error) => {
+      pending = undefined;
+      throw error;
+    }));
 }
 
 export const loadExplorePage = cachedPageImport(() =>
-  import('../motion/ExploreStudios').then(module => ({ default: module.ExploreStudios })),
+  import("../motion/ExploreStudios").then((module) => ({ default: module.ExploreStudios })),
 );

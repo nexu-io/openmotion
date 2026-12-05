@@ -1,6 +1,12 @@
 import { deleteCanvasSelection } from "./element-deletion.ts";
 import { planArcDrag } from "./arc-drag.ts";
-import { applyPatchByTarget, readTagAttribute, readTagSnippetByTarget, replaceTagStyle, uniqueAuthoredHfTag } from "./source-patcher.ts";
+import {
+  applyPatchByTarget,
+  readTagAttribute,
+  readTagSnippetByTarget,
+  replaceTagStyle,
+  uniqueAuthoredHfTag,
+} from "./source-patcher.ts";
 import { parseHTMLContent } from "@hyperframes/core/compiler/html-document";
 import { resolveTweenStart, resolveTweenDuration } from "./playhead-edit.ts";
 import { canvasBoxOperations } from "./canvas-box.ts";
@@ -32,16 +38,20 @@ export type { CanvasCommand } from "./canvas-schema.ts";
 // same SDK to resolve the target and to serialize the modified attribute or text.
 function patchAuthoredElement(source: string, patch: CanvasElementPatch) {
   const hfId = patch.target.hfId;
-  if (!hfId || patch.operations.some(op => op.childSelector !== undefined)) return;
+  if (!hfId || patch.operations.some((op) => op.childSelector !== undefined)) return;
   const plainText = patch.operations.length === 1 && patch.operations[0]!.type === "text-content";
-  if (!plainText && !patch.operations.every(op => op.type === "inline-style")) return;
+  if (!plainText && !patch.operations.every((op) => op.type === "inline-style")) return;
   const opening = uniqueAuthoredHfTag(source, hfId);
   if (!opening || opening.tag.endsWith("/") || opening.tag.includes("&")) return;
   const element = findTargetElement(parseHTMLContent(source), patch.target);
   if (!element || !isHTMLElement(element) || element.getAttribute("data-hf-id") !== hfId) return;
   if (plainText) {
     const name = element.localName;
-    if (!/^(?:h[1-6]|p|span|div|strong|em|i|b|li|blockquote)$/.test(name) || element.childElementCount) return;
+    if (
+      !/^(?:h[1-6]|p|span|div|strong|em|i|b|li|blockquote)$/.test(name) ||
+      element.childElementCount
+    )
+      return;
     const start = opening.end + 1;
     const end = source.indexOf("<", start);
     const close = "</" + name + ">";
@@ -52,7 +62,7 @@ function patchAuthoredElement(source: string, patch: CanvasElementPatch) {
     const result = patchElementInHtml(fragment, { hfId }, patch.operations);
     if (!result.matched) return;
     const edited = findTargetElement(parseHTMLContent(result.html), { hfId });
-    if (!edited || Array.from(edited.childNodes).some(node => node.nodeType !== 3)) return;
+    if (!edited || Array.from(edited.childNodes).some((node) => node.nodeType !== 3)) return;
     if (edited.textContent === element.textContent) return { ...result, html: source };
     const html = source.slice(0, start) + edited.innerHTML + source.slice(end);
     return { ...result, html };
@@ -74,8 +84,11 @@ export function patchCanvasElement(
   takenIds?: ReadonlySet<string>,
 ) {
   checkCanvasTargets(source, [patch.target], { operations: patch.operations });
-  if (findUnsafeDomPatchValues({ operations: patch.operations }).length) throw new Error("Invalid layout value.");
-  const result = patchAuthoredElement(source, patch) ?? patchElementInHtml(source, patch.target, patch.operations, takenIds);
+  if (findUnsafeDomPatchValues({ operations: patch.operations }).length)
+    throw new Error("Invalid layout value.");
+  const result =
+    patchAuthoredElement(source, patch) ??
+    patchElementInHtml(source, patch.target, patch.operations, takenIds);
   // The SDK DOM patcher accepts HTML nodes. SVG presentation styles use the same authored-tag writer as Studio.
   if (
     !result.matched &&
@@ -132,13 +145,17 @@ export function applyCanvasCommand(source: string, command: CanvasCommand): stri
         (command.x !== undefined || command.y !== undefined || String(command.mode) === "playhead")
       )
         throw new Error("Choose either an absolute playhead position or a whole-path delta.");
-      if (command.mode === "wholePath" && !delta) throw new Error("Whole-path moves require delta.");
-      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) throw new Error("Invalid canvas position.");
+      if (command.mode === "wholePath" && !delta)
+        throw new Error("Whole-path moves require delta.");
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y))
+        throw new Error("Invalid canvas position.");
       const { document } = parseSourceDocument(source);
       const el = findTargetElement(document, command.target) as HTMLElement | null;
       if (!el?.style || el.closest("[data-timeline-locked]"))
         throw new Error("Choose an unlocked canvas element.");
-      const animations = /<script\b/i.test(source) ? parseGsapAnimationsFromHtml(source).animations : [];
+      const animations = /<script\b/i.test(source)
+        ? parseGsapAnimationsFromHtml(source).animations
+        : [];
       let sharedPosition = false;
       const candidates = animations.filter((anim) => {
         if (anim.properties?.data === "hf-hold") return false;
@@ -163,7 +180,9 @@ export function applyCanvasCommand(source: string, command: CanvasCommand): stri
         if (anim.hasUnresolvedSelector) return false;
         let hits: Element[];
         try {
-          hits = Array.from((el.closest("template") ?? document).querySelectorAll(anim.targetSelector));
+          hits = Array.from(
+            (el.closest("template") ?? document).querySelectorAll(anim.targetSelector),
+          );
         } catch {
           throw new Error("Cannot resolve the animated position selector.");
         }
@@ -177,9 +196,16 @@ export function applyCanvasCommand(source: string, command: CanvasCommand): stri
         const box = command.staticBox ?? authoredLayerBox(el, delta);
         if (!box) throw new Error("Supply a measured layer box to move this responsive layout.");
         const { left, top, makeRelative } = box;
-        return applyCanvasCommand(source, { kind: "setCanvasBox", target: command.target, box: { left, top, makeRelative } });
+        return applyCanvasCommand(source, {
+          kind: "setCanvasBox",
+          target: command.target,
+          box: { left, top, makeRelative },
+        });
       }
-      if (sharedPosition) throw new Error("The position tween targets multiple elements. Choose the shared animation explicitly.");
+      if (sharedPosition)
+        throw new Error(
+          "The position tween targets multiple elements. Choose the shared animation explicitly.",
+        );
       if (candidates.length) {
         if (command.time === undefined && !(delta && candidates.length === 1))
           throw new Error("Specify the composition time for the animated layer.");
@@ -189,24 +215,34 @@ export function applyCanvasCommand(source: string, command: CanvasCommand): stri
         const active = candidates.filter((anim) => {
           const start = resolveTweenStart(anim);
           return (
-            start != null && tick(start) <= tick(command.time!) &&
+            start != null &&
+            tick(start) <= tick(command.time!) &&
             tick(command.time!) <= tick(start + resolveTweenDuration(anim))
           );
         });
-        const owner = active.length === 1 ? active[0] : candidates.length === 1 ? candidates[0] : undefined;
+        const owner =
+          active.length === 1 ? active[0] : candidates.length === 1 ? candidates[0] : undefined;
         if (!owner)
-          throw new Error("Multiple position tweens could own this move. Select the animation explicitly.");
+          throw new Error(
+            "Multiple position tweens could own this move. Select the animation explicitly.",
+          );
         if (delta && owner.method !== "set")
           return applyCanvasCommand(source, {
             kind: "editAnimation",
             mutations: [
-              { type: "shift-animation-path", animationId: owner.id, deltaX: delta.x, deltaY: delta.y },
+              {
+                type: "shift-animation-path",
+                animationId: owner.id,
+                deltaX: delta.x,
+                deltaY: delta.y,
+              },
             ],
           });
         if (delta && owner.method === "set") {
           for (const axis of ["x", "y"] as const) {
             const before = owner.properties[axis] ?? 0;
-            if (typeof before !== "number") throw new Error("Cannot offset this non-numeric position.");
+            if (typeof before !== "number")
+              throw new Error("Cannot offset this non-numeric position.");
             point[axis] = before + delta[axis];
           }
         }
@@ -215,7 +251,8 @@ export function applyCanvasCommand(source: string, command: CanvasCommand): stri
             x: point.x,
             y: point.y,
           });
-          if (!mutation) throw new Error("Cannot resolve the motion path at this composition time.");
+          if (!mutation)
+            throw new Error("Cannot resolve the motion path at this composition time.");
           return applyCanvasCommand(source, {
             kind: "editAnimation",
             mutations: [mutation],

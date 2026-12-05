@@ -1,19 +1,19 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Button } from 'open-design-ui/button';
+import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "open-design-ui/button";
 import {
   scenarioCategories,
   scenarioSkills,
   type ScenarioDefinition,
-} from '../../../shared/scenarios';
-import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
-import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
-import { scenarioCover } from './scenarioCovers';
-import './scenario.css';
+} from "../../../shared/scenarios";
+import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
+import { useI18n } from "../i18n/I18n";
+import { RemixIcon } from "../icons/RemixIcons";
+import { scenarioCover } from "./scenarioCovers";
+import "./scenario.css";
 
 export type ScenarioCardProps = {
   scenario: ScenarioDefinition;
-  variant: 'tile' | 'card' | 'compact';
+  variant: "tile" | "card" | "compact";
   onStart(): void;
   meta?: ReactNode;
 };
@@ -27,23 +27,14 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
     setImgFailed(false);
   }, [coverSrc]);
 
-  const category = scenarioCategories.find(item => item.id === scenario.category);
+  const category = scenarioCategories.find((item) => item.id === scenario.category);
   const skillCount = scenarioSkills(scenario).length;
-  const showSteps = variant !== 'compact';
-  const showCta = variant === 'card' || variant === 'tile';
+  const showSteps = variant !== "compact";
+  const showCta = variant === "card" || variant === "tile";
 
   return (
-    <article
-      className="om-scenario-card"
-      data-scenario-card={scenario.id}
-      data-variant={variant}
-    >
-      <Button
-        variant="plain"
-        type="button"
-        className="om-scenario-card-trigger"
-        onClick={onStart}
-      >
+    <article className="om-scenario-card" data-scenario-card={scenario.id} data-variant={variant}>
+      <Button variant="plain" type="button" className="om-scenario-card-trigger" onClick={onStart}>
         <div className="om-scenario-card-cover">
           {coverSrc && !imgFailed ? (
             <img
@@ -59,7 +50,7 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
           )}
           {scenario.badge && (
             <span className="om-badge om-scenario-card-badge" data-nav-badge={scenario.badge}>
-              {t(scenario.badge === 'Top' ? 'Featured' : scenario.badge)}
+              {t(scenario.badge === "Top" ? "Featured" : scenario.badge)}
             </span>
           )}
         </div>
@@ -73,7 +64,7 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
               </span>
             )}
             <span className="om-scenario-card-step-count">
-              {t('{count} steps · {skills} skills', {
+              {t("{count} steps · {skills} skills", {
                 count: scenario.steps.length,
                 skills: skillCount,
               })}
@@ -84,8 +75,8 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
           <p className="om-scenario-card-subtitle">{t(scenario.subtitle)}</p>
 
           {showSteps && (
-            <div className="om-scenario-card-steps" aria-label={t('Workflow steps')}>
-              {scenario.steps.map(step => (
+            <div className="om-scenario-card-steps" aria-label={t("Workflow steps")}>
+              {scenario.steps.map((step) => (
                 <span
                   key={step.id}
                   className="om-scenario-step-chip"
@@ -93,7 +84,7 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
                   title={t(step.title)}
                 >
                   <RemixIcon name={step.icon} size={12} />
-                  {variant === 'card' && <span>{t(step.title)}</span>}
+                  {variant === "card" && <span>{t(step.title)}</span>}
                 </span>
               ))}
             </div>
@@ -101,7 +92,7 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
 
           {showCta && (
             <span className="om-scenario-card-cta">
-              <span>{t(variant === 'tile' ? 'Start' : 'Start workflow')}</span>
+              <span>{t(variant === "tile" ? "Start" : "Start workflow")}</span>
               <RemixIcon name="arrow-right-line" size={14} />
             </span>
           )}
