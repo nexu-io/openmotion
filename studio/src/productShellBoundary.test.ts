@@ -33,6 +33,13 @@ const studioDir = path.resolve(import.meta.dirname, "..");
 const repository = path.resolve(studioDir, "..");
 const sourcePattern = /\.(?:[cm]?[jt]sx?|css)$/;
 
+const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
+const motionTokenContentPattern = /\.(?:html?|json|md|svg)$/;
+const gameCatalogs = new Set([
+  "studio/src/i18n/game-studio-ui.json",
+  "studio/src/i18n/opengame-stage1-ui.json",
+]);
+
 function git(...args: string[]) {
   return execFileSync("git", args, {
     cwd: repository,
@@ -107,6 +114,45 @@ function checkSizeIgnore(json: string) {
   ).toEqual(["**/vendor/**", "library/**", "template-library/**", "templates/**"]);
 }
 
+function lines(text: string) {
+  return text.split(/\r?\n/).filter(Boolean);
+}
+
+function previousFileContents(file: string) {
+  // The Studio PR job checks out a merge commit whose first parent is the PR base.
+  const references = new Set([
+    ...lines(git("rev-list", "--first-parent", "-2", "HEAD")),
+    ...lines(git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/pilot/mfe")),
+  ]);
+  return [...references].flatMap((ref) =>
+    git("ls-tree", "--name-only", "-r", ref, "--", file).trim()
+      ? [git("show", `${ref}:${file}`)]
+      : [],
+  );
+}
+
+function listedFiles(file: string) {
+  return lines(readFileSync(path.join(repository, file), "utf8"));
+}
+
+function motionTokenBaselineCount(contents: string) {
+  const count: unknown = JSON.parse(contents);
+  if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error(`Set ${motionTokenBaselineFile} to a non-negative integer.`);
+  }
+  return count;
+}
+
+function* motionTokenReferences(files: Iterable<string>, shellFiles: ReadonlySet<string>) {
+  for (const file of files) {
+    if (!sourcePattern.test(file) && !motionTokenContentPattern.test(file)) continue;
+    if (testPattern.test(file) || shellFiles.has(file)) continue;
+    if (file.startsWith("studio/src/motion/game/") || gameCatalogs.has(file)) continue;
+    const source = readFileSync(path.join(repository, file), "utf8");
+    for (const [, name] of source.matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g)) yield name;
+  }
+}
+
 describe("Studio product shell boundary", () => {
   const files = new Set(
     git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "studio/src/")
@@ -138,7 +184,31 @@ describe("Studio product shell boundary", () => {
     checkSizeIgnore(readFileSync(path.join(repository, ".harness/config.json"), "utf8"));
   });
 
-  it.todo("keeps the Motion CSS custom property count from increasing");
+  it("keeps legacy Motion token references from increasing", () => {
+    const baselineCount = motionTokenBaselineCount(
+      readFileSync(path.join(repository, motionTokenBaselineFile), "utf8"),
+    );
+    const previousCounts =
+      previousFileContents(motionTokenBaselineFile).map(motionTokenBaselineCount);
+    const limit = Math.min(baselineCount, ...previousCounts);
+    expect(
+      baselineCount,
+      `The baseline in ${motionTokenBaselineFile} can only decrease. Restore it to ${limit} or fewer references.`,
+    ).toBeLessThanOrEqual(limit);
+
+    const currentCount = [...motionTokenReferences(files, shellFiles)].length;
+    expect(
+      currentCount,
+      `Legacy Motion token references increased from ${baselineCount} to ${currentCount}. Remove the added references.`,
+    ).toBeLessThanOrEqual(baselineCount);
+    if (currentCount < baselineCount) {
+      process.stderr.write(
+        `Legacy Motion token references decreased from ${baselineCount} to ${currentCount}. Tighten ${motionTokenBaselineFile} to ${currentCount}.\n`,
+      );
+    }
+  });
+
+  it.todo("reads the platform motion-token-aliases.css and verifies referenced names");
 });
 
 function fixtureCheckout({ onTestFinished }: TestContext) {
