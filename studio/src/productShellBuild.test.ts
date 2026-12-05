@@ -15,8 +15,139 @@ import { baselineFile, nonProductInventory, shellInventory } from "../../scripts
 
 const cases: Record<
   string,
-  { js?: string; css?: string; filename?: string; target?: string; files?: Record<string, string> }
+  {
+    js?: string;
+    css?: string;
+    filename?: string;
+    target?: string;
+    source?: string;
+    budget?: number;
+    files?: Record<string, string>;
+  }
 > = {
+  "budget-nonnull": {
+    js: 'import type { Translate } from "../../i18n/messages";\nconst reviewModule = "../../i18n/messages"; import(reviewModule!).then(x=>console.log("REVIEW_REACH_budget",x.translate));',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "budget-literal": {
+    js: 'import type { Translate } from "../../i18n/messages";\nimport("../../i18n/messages").then(x=>console.log("REVIEW_REACH_literal",x.translate));',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "fresh-nonnull": {
+    js: 'const reviewModule = "../../i18n/messages"; import(reviewModule!).then(x=>console.log(x.translate));',
+    target: "messages.ts",
+  },
+  "budget-template": {
+    js: 'import type { Translate } from "../../i18n/messages";\nconst reviewName = "messages"; import(`../../i18n/${reviewName}`).then(x=>console.log("REVIEW_REACH_template",x.translate));',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "virtual-locale": {
+    js: 'import("virtual:openmotion-i18n/locale/ja").then(x=>console.log("REVIEW_REACH_locale",x.default));',
+    target: "virtual:openmotion-i18n/locale/ja",
+  },
+  "virtual-meta": {
+    js: 'import("virtual:openmotion-i18n/meta").then(x=>console.log("REVIEW_REACH_meta",x.legacyZhReverse));',
+    target: "virtual:openmotion-i18n/meta",
+  },
+  "outside-import-css": {
+    js: 'import "./top.css";',
+    files: {
+      "top.css": '@import "../../../review-outer.css";',
+      "../../../review-outer.css":
+        '.review_mark {background:image-set("./src/motion/community-discord.svg" 1x)}',
+    },
+    target: "community-discord.svg",
+    source: "studio/src/motion/product/top.css",
+  },
+  "nested-inline": {
+    js: 'import sheet from "./top.css?inline"; console.log("REVIEW_REACH_css",sheet);',
+    files: {
+      "top.css": '@import "./middle.css";',
+      "middle.css": '.review_mark {background:image-set("../community-discord.svg" 1x)}',
+    },
+    target: "community-discord.svg",
+    source: "studio/src/motion/product/middle.css",
+  },
+  "css-layer": {
+    js: 'import "./top.css";',
+    files: {
+      "top.css": '@import "../theme.css" layer(review);',
+    },
+    target: "theme.css",
+    source: "studio/src/motion/product/top.css",
+  },
+  "css-image-type": {
+    js: 'import "./top.css";',
+    files: {
+      "top.css":
+        '.review_mark{background-image:image-set("../community-discord.svg" type("image/svg+xml") 1x)}',
+    },
+    target: "community-discord.svg",
+    source: "studio/src/motion/product/top.css",
+  },
+  "worker-inline": {
+    js: 'import W from "./task.ts?worker&inline"; console.log(new W());',
+    files: {
+      "task.ts": 'import svg from "../community-discord.svg?raw";postMessage(svg);',
+    },
+    target: "community-discord.svg",
+    source: "studio/src/motion/product/task.ts",
+  },
+  "shared-worker": {
+    js: 'new SharedWorker(new URL("./task.ts",import.meta.url),{type:"module"});',
+    files: {
+      "task.ts": 'import svg from "../community-discord.svg?raw";console.log(svg);',
+    },
+    target: "community-discord.svg",
+    source: "studio/src/motion/product/task.ts",
+  },
+  "glob-array-lazy": {
+    js: 'const items=import.meta.glob(["../community-*.svg","./*.svg"],{query:"?url",import:"default"});console.log(items);',
+    target: "community-discord.svg",
+  },
+  "indirect-export": {
+    js: 'import {asset} from "./bridge";console.log(asset);',
+    files: {
+      "bridge.ts": 'export {default as asset} from "../community-discord.svg?inline";',
+    },
+    target: "community-discord.svg",
+    source: "studio/src/motion/product/bridge.ts",
+  },
+  "css-product-control": {
+    js: 'import "./top.css";',
+    files: {
+      "top.css": '.review_mark{background:image-set("./review.svg" 1x)}',
+      "review.svg": '<svg xmlns="http://www.w3.org/2000/svg"><title>PRODUCT_OK</title></svg>',
+    },
+  },
+  "budget-runtime-control": {
+    js: 'export {translate} from "../../i18n/messages";',
+    budget: 1,
+  },
+  "budget-type-control": {
+    js: 'import type { Translate } from "../../i18n/messages";',
+    budget: 1,
+  },
+  "budget-two-sites-control": {
+    js: 'import type { Translate } from "../../i18n/messages"; import("../../i18n/messages");',
+    budget: 2,
+  },
+  "budget-same-line": {
+    js: 'import("../../i18n/messages"); import("../../i18n/messages");',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "budget-folded-edge": {
+    js: 'import type { Translate } from "../../i18n/messages"; import(["../../i18n/messages"][0]);',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "virtual-interface-control": {
+    js: 'export { translate } from "@/shell/i18n";',
+  },
   clean: {},
   relative: { js: 'import "../../i18n/messages";', target: "messages.ts" },
   root: { js: 'import "/src/i18n/messages";', target: "messages.ts" },
@@ -220,14 +351,18 @@ it.for(Object.entries(cases))(
       (name === "move-listed" ? 'import "./motion/CommunityLink";' : "");
     if (name === "inlined-product-sheet")
       shellFiles["studio/src/main.tsx"] += 'import "./motion/theme.css";';
+    if (name === "virtual-interface-control")
+      shellFiles["studio/src/i18n/messages.ts"] =
+        'import "virtual:openmotion-i18n/meta"; export const translate = () => import("virtual:openmotion-i18n/locale/ja");';
     for (const [file, body] of Object.entries(shellFiles)) write(file, body);
     write(shellInventory, Object.keys(shellFiles).join("\n"));
     write(nonProductInventory, "");
     write(
       baselineFile,
-      name === "legacy-import-with-new-query"
-        ? product + "entry.ts\tstudio/src/i18n/messages.ts"
-        : "",
+      Array.from(
+        { length: fixture.budget ?? Number(name === "legacy-import-with-new-query") },
+        () => product + "entry.ts\tstudio/src/i18n/messages.ts",
+      ).join("\n"),
     );
     write(motion + "shell/i18n.ts", 'export {translate} from "../../i18n/messages";');
     write("studio/index.html", '<script type="module" src="/src/startStudio.ts"></script>');
@@ -262,11 +397,13 @@ it.for(Object.entries(cases))(
       build: { write: false },
     });
     if (fixture.target) {
-      const target =
-        Object.keys(shellFiles).find((file) => file.endsWith("/" + fixture.target)) ??
-        product + fixture.target;
+      const target = fixture.target.startsWith("virtual:")
+        ? fixture.target
+        : (Object.keys(shellFiles).find((file) => file.endsWith("/" + fixture.target)) ??
+          product + fixture.target);
       const source =
-        name === "outside-bridge"
+        fixture.source ??
+        (name === "outside-bridge"
           ? "studio/bridge.ts"
           : product +
             (name === "inlined-product-sheet"
@@ -275,7 +412,7 @@ it.for(Object.entries(cases))(
                 ? "nested/entry.ts"
                 : fixture.css
                   ? filename
-                  : "entry.ts");
+                  : "entry.ts"));
       await expect(result).rejects.toThrow(
         `${source} imports ${fixture.target.endsWith(".test.ts") ? "test-only module " : ""}${target}.`,
       );

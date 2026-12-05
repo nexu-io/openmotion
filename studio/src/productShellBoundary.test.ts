@@ -135,6 +135,35 @@ function fixtureCheckout({ onTestFinished }: TestContext) {
 }
 
 describe("Studio product shell boundary regressions", () => {
+  it.for([
+    ["nonnull", "import(target!)"],
+    ["assertion", "import(<string>target)"],
+    ["template", "import(`./${part}`)"],
+    ["conditional", 'import(location.hash ? "./shell" : "./product")'],
+    ["same-target-branches", 'import(location.hash ? "./shell" : target)'],
+  ])("counts the independent source site for %s", async ([, expression], context) => {
+    const checkout = fixtureCheckout(context);
+    const file = "studio/src/product.ts";
+    const shell = "studio/src/shell.ts";
+    writeFileSync(path.join(checkout, shell), "");
+    writeFileSync(
+      path.join(checkout, file),
+      [
+        'import type { T } from "./shell";',
+        'const part = "shell", target = "./shell";',
+        expression,
+      ].join("\n"),
+    );
+    const { violations } = await scanProductImports(
+      checkout,
+      new Set([file]),
+      new Set([shell]),
+      new Set(),
+      [file + "\t" + shell],
+    );
+    expect(violations).toEqual([`${file}:3 imports ${shell}. ${fixImport(shell)}`]);
+  });
+
   it.for(["type", "typeof", "require", "shadow-require", "css-upper-url"])(
     "checks the source-only case %s",
     async (name, context) => {
