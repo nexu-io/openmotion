@@ -285,3 +285,21 @@ it("keeps legacy theme choices in shell storage and strips both fields from Moti
     embeddedTheme: "system",
   });
 });
+
+it("preserves legacy themes when a global preference write happens before Studio startup", () => {
+  browserLocal.setItem(
+    STUDIO_UI_PREFERENCES_KEY,
+    JSON.stringify({ theme: "light", embeddedTheme: "dark", audioMuted: true }),
+  );
+
+  writeStudioUiPreferences({ playbackRate: 1.5 });
+
+  expect(JSON.parse(browserLocal.getItem(STUDIO_UI_PREFERENCES_KEY)!)).toEqual({
+    audioMuted: true,
+    playbackRate: 1.5,
+  });
+  expect(JSON.parse(browserLocal.getItem(STUDIO_THEME_PREFERENCES_KEY)!)).toEqual({
+    theme: "light",
+    embeddedTheme: "dark",
+  });
+});

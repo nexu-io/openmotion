@@ -3,6 +3,7 @@ import type { SerializedDockview } from "dockview-react";
 import { parseDockLayout } from "../components/dock/dockLayoutSchema";
 import { motionLocalStorage } from "../motion/storage";
 import { projectPreferencesKey, STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
+import { migrateStudioThemePreferences } from "./studioThemePreferences";
 
 const PREVIEW_QUALITY_LEVELS: readonly PreviewQuality[] = [1, 0.5, 0.25, 0.125];
 
@@ -193,6 +194,9 @@ export function writeStudioUiPreferences(
 ) {
   if (!storage) return;
   try {
+    if (storage === motionLocalStorage && !projectId && key === STUDIO_UI_PREFERENCES_KEY) {
+      migrateStudioThemePreferences();
+    }
     const next = {
       ...readStudioUiPreferences(storage, projectId, key),
       ...patch,
