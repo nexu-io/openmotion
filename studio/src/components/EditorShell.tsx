@@ -26,7 +26,7 @@ import type { TimelineDropPlacement } from "../player/components/timelineCallbac
 import type { TimelineProps } from "../player/components/TimelineTypes";
 import { Dock } from "./dock/Dock";
 import { useStudioHost } from "../motion/StudioHost";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 type RenderClipContent = (
   element: TimelineElement,

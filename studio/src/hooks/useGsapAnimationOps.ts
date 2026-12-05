@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import {
   serializeStudioFileMutation,
   type StudioProjectFileWriter,

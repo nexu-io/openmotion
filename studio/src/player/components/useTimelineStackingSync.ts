@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { resolveCssStackingContextId } from "@hyperframes/core/runtime/stacking-context";
 import { useCallback, type RefObject } from "react";
 import type { TimelineElement } from "../store/playerStore";

@@ -12,7 +12,7 @@ import { usePlayerStore } from "../player/store/playerStore";
 import { useTranscriptRecorder } from "./useTranscriptRecorder";
 import { downloadTranscript, transcriptRequest } from "./transcriptClient";
 import { useCaptionWorkspace } from "./captionWorkspace";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { useTranscriptServiceAvailable } from "./useTranscriptServiceAvailable";
 import type { DirectoryModel } from "../../../shared/provider-directory";
 

@@ -11,7 +11,7 @@ import { Tabs, TabsList, Tab, TabPanel } from "../components/ui/Tabs";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
-import { SettingsDialog } from "./settingsPrimitives";
+import { SettingsDialog } from "@/shell/settings";
 import { motionApi, type useWorkspace } from "./useWorkspace";
 import {
   PROJECT_ARCHIVE_LIMITS,

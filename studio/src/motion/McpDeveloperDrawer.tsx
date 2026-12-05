@@ -7,8 +7,8 @@ import { PlatformIcon } from "../../../packages/design-system/react/PlatformIcon
 import { Tab, TabPanel, Tabs, TabsList } from "../components/ui/Tabs";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
-import { GITHUB_REPOSITORY } from "./githubRepository";
+import { useCloudFeatureEnabled } from "@/shell/features";
+import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
 import {
   filterMcpFaqEntries,
   mcpCapabilities,
@@ -17,7 +17,7 @@ import {
   mcpScenarios,
   mcpWorkflowComparison,
 } from "./mcpCapabilities";
-import { SettingsError } from "./settingsPrimitives";
+import { SettingsError } from "@/shell/settings";
 
 type DevTab = "tools" | "compat" | "privacy" | "faq";
 

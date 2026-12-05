@@ -1,6 +1,6 @@
-import { isDesktopApp } from "../utils/platformHost";
+import { isDesktopApp } from "@/shell/host";
 import { deriveOpenDesignPricingOrigin } from "../../../shared/opendesign-urls";
-import { resolveDefaultPricingOrigin } from "./accountOffer";
+import { resolveDefaultPricingOrigin } from "@/shell/pricing";
 import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive } from "./campaign";
 
 /**

@@ -18,7 +18,7 @@ import { useTemplatePlayback } from "./useTemplatePlayback";
 import type { GalleryTemplate } from "../../../shared/catalog";
 import { brandCoverRevision } from "../../../shared/brand-catalog";
 import { BrandCatalogGallery } from "./BrandCatalogGallery";
-import { SettingsDialog } from "./settingsPrimitives";
+import { SettingsDialog } from "@/shell/settings";
 import { BrandKitDetail } from "./BrandKitDetail";
 import { GallerySearchField, GallerySortMenu } from "./GalleryFilters";
 import {

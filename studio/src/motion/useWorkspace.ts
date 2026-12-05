@@ -19,15 +19,15 @@ import {
   watchWorkspaceRead,
 } from "./workspaceRefresh";
 import { getStudioSaveSnapshot, subscribeStudioSaves } from "../utils/studioSaveState";
-import { diagnosticFetch } from "./diagnosticRequests";
+import { diagnosticFetch } from "@/shell/diagnosticRequests";
 import {
   initializeWorkspaceHistory,
   WORKSPACE_LOCATION_CHANGED,
   workspaceHistoryIndex,
   workspaceHistorySession,
   writeWorkspaceHistory,
-} from "../utils/workspaceHistory";
-import { readWorkspacePage } from "./workspacePageRouting";
+} from "@/shell/history";
+import { readWorkspacePage } from "@/shell/routes";
 import {
   classifyAuthHttpError,
   clearAuthPendingDraft,
@@ -35,7 +35,7 @@ import {
   readAuthPendingDraft,
   saveAuthPendingDraft,
   type AuthRecoveryDetail,
-} from "./authRecoveryStore";
+} from "@/shell/authDrafts";
 import { clearPrivateSwrCache, readSwrCache, writeSwrCache } from "./swrCache";
 
 const WORKSPACE_CATALOG_CACHE_KEY = "workspace-catalog";

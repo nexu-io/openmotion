@@ -5,11 +5,11 @@ import { resumableJob, type GenerationJob, type Modality } from "../../../shared
 import { assetMediaUrl } from "../../../shared/asset-library";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
-import { isInsufficientBalanceError } from "./AccountSettings";
-import { isCloudWebMode } from "./entitlementModalBus";
-import { InsufficientBalanceFailureGate } from "./EntitlementTouchpointCards";
+import { isInsufficientBalanceError } from "@/shell/session";
+import { isCloudWebMode } from "@/shell/billing";
+import { InsufficientBalanceFailureGate } from "@/shell/billingCards";
 import { formatGenerationJobError, jobBillingAction } from "./jobErrors";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 
 export const creationKinds = [
   {

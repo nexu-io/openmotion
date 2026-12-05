@@ -44,7 +44,7 @@ import {
 import { requestGsapMutation } from "./gsapMutationClient";
 import { cloudHistoryForWrite, type StudioWriteHistory } from "../utils/studioFileHistory";
 import { saveOrderedGsapEdit } from "./orderedGsapEdits";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { scheduleCommittedPreview } from "../player/committedPreview";
 import { confirmedSource } from "../utils/confirmedTextSources";
 import { projectedTimelineText } from "../utils/orderedTimelineEdits";

@@ -1,19 +1,19 @@
-import { warmModule } from "../utils/chunkLoadRecovery";
+import { warmModule } from "@/shell/loader";
 import { preloadableComponent } from "../utils/preloadableComponent";
 
 export const { Component: WorkspaceSearchResults, load: loadWorkspaceSearchResults } =
-  preloadableComponent(() => import("./WorkspaceSearchResults"));
+  preloadableComponent(() => import("@/shell/searchResults"));
 export const { Component: ImageMegaMenu, load: loadCreativeMediaMenu } = preloadableComponent(() =>
-  import("./ImageMegaMenu").then((module) => ({ default: module.ImageMegaMenu })),
+  import("@/shell/imageMenu").then((module) => ({ default: module.ImageMegaMenu })),
 );
 const videoMenu = preloadableComponent(() =>
-  import("./VideoMegaMenu").then((module) => ({ default: module.VideoMegaMenu })),
+  import("@/shell/videoMenu").then((module) => ({ default: module.VideoMegaMenu })),
 );
 const audioMenu = preloadableComponent(() =>
-  import("./AudioNavMenu").then((module) => ({ default: module.AudioNavMenu })),
+  import("@/shell/audioMenu").then((module) => ({ default: module.AudioNavMenu })),
 );
 const workflowMenu = preloadableComponent(() =>
-  import("./ScenarioMegaMenu").then((module) => ({ default: module.ScenarioMegaMenu })),
+  import("@/shell/scenarioMenu").then((module) => ({ default: module.ScenarioMegaMenu })),
 );
 
 export const VideoMegaMenu = videoMenu.Component;

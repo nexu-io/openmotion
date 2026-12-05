@@ -21,8 +21,8 @@ import { AssetGenerationPlaceholder } from "./AssetGenerationPlaceholder";
 import { hasSavedGeneration } from "./assetTasks";
 import { GallerySearchField } from "./GalleryFilters";
 import type { useAssetBrowser } from "./AssetBrowser";
-import { buildLoginUrl } from "./AccountSettings";
-import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
+import { buildLoginUrl } from "@/shell/session";
+import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
 import {
   dayKey,
   formatAspectTag,

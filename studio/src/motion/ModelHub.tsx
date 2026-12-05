@@ -4,15 +4,15 @@ import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { Button } from "open-design-ui/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isDesktopApp } from "../utils/platformHost";
+import { isDesktopApp } from "@/shell/host";
 import { MotionIcon } from "./icons";
-import { GitHubLink } from "./GitHubLink";
+import { GitHubLink } from "@/shell/githubLink";
 import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
 import { RemixIcon } from "../icons/RemixIcons";
-import { ModelAvatar } from "./settingsPrimitives";
+import { ModelAvatar } from "@/shell/settings";
 import { useMediaCatalog } from "./useMediaCatalog";
-import { useAccountSummary } from "./AccountSettings";
+import { useAccountSummary } from "@/shell/session";
 import { mediaLabels, sceneDestination, type StudioDestination } from "./creativeStudios";
 import { selectModelForHub } from "./creationModels";
 import { isOpenDesignProvider } from "./imageMenuModels";
@@ -26,9 +26,9 @@ import {
   hasEntitlementModalListeners,
   openEntitlementModal,
   useCloudWebMode,
-} from "./entitlementModalBus";
+} from "@/shell/billing";
 import { useTemplateImpressions } from "./useTemplateImpressions";
-import { BackToExploreButton } from "./BackToExploreButton";
+import { BackToExploreButton } from "@/shell/backToExplore";
 import { X_VIDEO_ESCAPE_EVENT, isXVideoUrl, xVideoDocument } from "./xVideoEmbed";
 
 // Session-scoped showcase card impression deduplication keyed by `<hubId>:<selectedTag>`.

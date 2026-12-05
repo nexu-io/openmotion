@@ -18,7 +18,7 @@ import { encodeUrlPath } from "@hyperframes/parsers";
 import { beginStudioIo } from "../telemetry/ioRecovery";
 import { prepareFontImport } from "../components/editor/fontImport";
 import { manualImportResults, UNKNOWN_IMPORT_REASON, type ManualImportBatch, type ManualImportItem, type ManualImportAttempt, type UploadResponse } from './manualImportResults';
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { captureLocalFilePreview, clearProjectUploadPreviews, setLocalUploadPreview } from "../utils/localUploadPreviewStore";
 import {
   buildProjectUploadTargetPath,

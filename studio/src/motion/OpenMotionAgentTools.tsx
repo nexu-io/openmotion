@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { resolvePendingCloudDisklessMode } from "../utils/cloudRuntime";
+import { resolvePendingCloudDisklessMode } from "@/shell/runtime";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";
 import { makeStudioDebugLogger } from "../utils/studioDebug";
 import { getModelContext, getNativeModelContext } from "../webmcp/types";
 import { loadModelContextPolyfill } from "../webmcp/polyfill";
 import { registerStudioTools } from "../webmcp/registrar";
-import { useCloudWebMode } from "./entitlementModalBus";
+import { useCloudWebMode } from "@/shell/billing";
 
 const log = makeStudioDebugLogger("webmcp");
 

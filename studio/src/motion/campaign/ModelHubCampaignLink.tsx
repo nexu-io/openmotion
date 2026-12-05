@@ -1,8 +1,8 @@
 import type { MouseEvent } from "react";
 import { useI18n } from "@/shell/i18n";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "@/shell/host";
 import { campaignPricingUrl, pricingLinkTargetProps } from "../campaignAttribution";
-import { markExternalCheckoutPending } from "../entitlementModalBus";
+import { markExternalCheckoutPending } from "@/shell/billing";
 import type { reportHubClick } from "../exploreTracking";
 import { BLACK_FRIDAY_CAMPAIGN } from "./campaignWindow";
 

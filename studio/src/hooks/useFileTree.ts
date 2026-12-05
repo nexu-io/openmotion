@@ -10,7 +10,7 @@ import { studioApiFetch } from "../utils/studioApiFetch";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { errorProps } from "../utils/rejectionTelemetry";
 import { encodeUrlPath } from "@hyperframes/parsers";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "@/shell/runtime";
 import { setCachedProjectRevision } from "../player/lib/clientCompositionCapture";
 import {
   subscribeMediaDerived,

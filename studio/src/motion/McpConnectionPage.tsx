@@ -23,8 +23,8 @@ import { copyTextToClipboard } from "../utils/clipboard";
 import { useToast } from "../hooks/useToast";
 import { translate, useI18n, useRouteDocumentTitle } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
-import { useCommunityLink } from "./CommunityLink";
+import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCommunityLink } from "@/shell/community";
 import { HorizontalRail } from "./HorizontalRail";
 import { McpClientAvatar } from "./McpClientAvatar";
 import { McpDeveloperDrawer } from "./McpDeveloperDrawer";
@@ -56,7 +56,7 @@ import {
 import { readMcpGalleryPosition } from "./mcpGallery";
 import { mcpAdvantagePillars, mcpQuickFaq, type McpCaseTarget } from "./mcpShowcaseData";
 import * as tracking from "./pageTracking";
-import { SettingsError, SettingsLoading } from "./settingsPrimitives";
+import { SettingsError, SettingsLoading } from "@/shell/settings";
 import {
   localizedSkillPrompt,
   motionSkills,
@@ -64,15 +64,15 @@ import {
   studioSkillDefaults,
 } from "./skillCatalog";
 import { useIntegrationInfo } from "./useIntegrationInfo";
-import { readWorkspacePage, type WorkspacePage } from "./workspacePageRouting";
-import type { WorkspaceChrome } from "./WorkspaceChromeContext";
-import { useAccountSummary } from "./AccountSettings";
+import { readWorkspacePage, type WorkspacePage } from "@/shell/routes";
+import type { WorkspaceChrome } from "@/shell/chrome";
+import { useAccountSummary } from "@/shell/session";
 import {
   hasEntitlementModalListeners,
   openEntitlementModal,
   useCloudWebMode,
-} from "./entitlementModalBus";
-import { isDesktopApp } from "../utils/platformHost";
+} from "@/shell/billing";
+import { isDesktopApp } from "@/shell/host";
 import "./McpConnectionPage.css";
 
 const DSH_PLUGIN_URL = "https://github.com/nexu-io/openmotion/tree/main/integrations/dsh";

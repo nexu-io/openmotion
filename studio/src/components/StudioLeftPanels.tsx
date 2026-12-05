@@ -18,7 +18,7 @@ import { isMediaFile } from "../utils/mediaTypes";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useFileManagerContext } from "../contexts/FileManagerContext";
 import { getPersistedRenderSettings } from "./renders/renderSettings";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 const BlocksTab = lazyWithChunkReload(() => import("./sidebar/BlocksTab").then(m => ({ default: m.BlocksTab })));
 const SourceEditor = lazy(() => import('./editor/SourceEditor').then(module => ({ default: module.SourceEditor })));

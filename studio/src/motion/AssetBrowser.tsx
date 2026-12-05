@@ -28,11 +28,11 @@ import { Select } from "../components/ui/Select";
 import { Tooltip } from "../components/ui/Tooltip";
 import { AssetAudioPreview } from "./AssetAudioPreview";
 import { AssetHoverVideo } from "./AssetHoverVideo";
-import { SettingsDialog } from "./settingsPrimitives";
+import { SettingsDialog } from "@/shell/settings";
 import { assetRequest } from "./assetClient";
-import { buildLoginUrl } from "./AccountSettings";
+import { buildLoginUrl } from "@/shell/session";
 import { readSwrCache, writeSwrCache } from "./swrCache";
-import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
+import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
 export const assetKinds = [
   { id: "all", label: "All assets", icon: "folder-open-line" },
   { id: "image", label: "Images", icon: "image-line" },

@@ -13,9 +13,14 @@ import {
   resolveRouteArrival,
   workspaceRouteRegistry,
 } from "./router/routeRegistry";
-import { collectRuntimeSpecifiers, resolveRelativeModule } from "./shellBoundaryTestHelpers";
+import {
+  collectRuntimeSpecifiers,
+  resolveRelativeModule,
+  resolveStudioModule,
+} from "./shellBoundaryTestHelpers";
 
 const studioSrcDir = import.meta.dirname;
+const studioDir = path.resolve(studioSrcDir, "..");
 
 function collectStaticImportGraph(entryFile: string): {
   files: Set<string>;
@@ -30,13 +35,13 @@ function collectStaticImportGraph(entryFile: string): {
     if (!/\.(?:[cm]?[jt]sx?)$/i.test(current)) continue;
     const source = readFileSync(current, "utf8");
     for (const specifier of collectRuntimeSpecifiers(source, current)) {
-      if (specifier.startsWith(".")) {
-        const resolved = resolveRelativeModule(current, specifier);
-        if (resolved && !files.has(resolved)) {
+      const resolved = resolveStudioModule(studioDir, current, specifier);
+      if (resolved) {
+        if (!files.has(resolved)) {
           files.add(resolved);
           queue.push(resolved);
         }
-      } else {
+      } else if (!specifier.startsWith(".")) {
         externals.add(specifier);
       }
     }

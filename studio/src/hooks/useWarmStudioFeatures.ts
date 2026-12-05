@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 import { scheduleIdlePreloads } from "../utils/idlePreload";
 import { loadTranscript, loadRenderQueue } from "../components/studioPanelImports";
 import { loadWorkspaceSearchResults, loadCreativeMediaMenu } from "../motion/workspaceFeatureImports";

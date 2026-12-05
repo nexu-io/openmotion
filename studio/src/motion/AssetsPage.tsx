@@ -57,11 +57,11 @@ import {
   clearPersistedStudioDraft,
   readPersistedStudioDrafts,
   savePersistedStudioDraft,
-} from "./authRecoveryStore";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
-import { useAccountSummary } from "./AccountSettings";
-import { openEntitlementModal, useCloudWebMode } from "./entitlementModalBus";
-import { AssetsGuestEmptyState } from "./EntitlementTouchpointCards";
+} from "@/shell/authDrafts";
+import { useCloudFeatureEnabled } from "@/shell/features";
+import { useAccountSummary } from "@/shell/session";
+import { openEntitlementModal, useCloudWebMode } from "@/shell/billing";
+import { AssetsGuestEmptyState } from "@/shell/billingCards";
 import "./assets.css";
 
 const STANDALONE_ASSET_DRAFT_KEY = "assets/standalone";

@@ -58,9 +58,16 @@ const JS_TO_TS_SWAPS: readonly [RegExp, readonly string[]][] = [
   [/\.cjs$/i, [".cts", ".ts"]],
 ];
 
-function resolveRelativeModule(fromFile: string, specifier: string): string | null {
-  if (!specifier.startsWith(".")) return null;
-  const base = path.resolve(path.dirname(fromFile), specifier);
+function resolveStudioModule(fromFile: string, specifier: string): string | null {
+  const [modulePath] = specifier.split(/[?#]/, 1);
+  let base: string;
+  if (modulePath.startsWith("@/shell/")) {
+    base = path.join(studioSrcDir, "motion", modulePath.slice(2));
+  } else if (modulePath.startsWith(".")) {
+    base = path.resolve(path.dirname(fromFile), modulePath);
+  } else {
+    return null;
+  }
   for (const ext of RESOLVE_EXTS) {
     const candidate = base + ext;
     if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
@@ -139,14 +146,14 @@ function collectStaticImportGraph(entryFile: string): {
     const chain = fileChain.get(current)!;
 
     for (const specifier of collectRuntimeSpecifiers(source, current)) {
-      if (specifier.startsWith(".")) {
-        const resolved = resolveRelativeModule(current, specifier);
-        if (resolved && !files.has(resolved)) {
+      const resolved = resolveStudioModule(current, specifier);
+      if (resolved) {
+        if (!files.has(resolved)) {
           files.add(resolved);
           fileChain.set(resolved, [...chain, resolved]);
           queue.push(resolved);
         }
-      } else {
+      } else if (!specifier.startsWith(".")) {
         externals.add(specifier);
         if (!externalChain.has(specifier)) {
           externalChain.set(specifier, [...chain, specifier]);

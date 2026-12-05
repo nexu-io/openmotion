@@ -1,9 +1,9 @@
-import { WorkspaceBack } from "./WorkspaceBack";
+import { WorkspaceBack } from "@/shell/workspaceBack";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
 
-import { ModelAvatar } from "./settingsPrimitives";
+import { ModelAvatar } from "@/shell/settings";
 import { useMediaCatalog } from "./useMediaCatalog";
 import {
   mediaEditorDestination,
@@ -17,8 +17,8 @@ import { ModelStoryGallery } from "./ModelStoryGallery";
 import { matchesStory, modelStories } from "./exploreModelStories";
 import { sceneExamples } from "./sceneShowcase";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
-import type { WorkspaceSource } from "../utils/workspaceHistory";
-import { WorkspaceBreadcrumb } from "./WorkspaceBreadcrumb";
+import type { WorkspaceSource } from "@/shell/history";
+import { WorkspaceBreadcrumb } from "@/shell/breadcrumb";
 
 export function ModelOverview({
   id,

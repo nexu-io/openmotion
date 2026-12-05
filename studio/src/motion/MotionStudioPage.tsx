@@ -4,7 +4,7 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { MotionTemplateShelf } from "./MotionTemplateShelf";
 import { reportCreativeClick } from "./exploreTracking";
-import { BackToExploreButton } from "./BackToExploreButton";
+import { BackToExploreButton } from "@/shell/backToExplore";
 import { motionStudioCover } from "./skillCatalog";
 import { StudioLandingHero } from "./StudioLandingHero";
 

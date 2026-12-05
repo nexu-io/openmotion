@@ -1,5 +1,5 @@
 import type { GatewayStatus, Model, GenerationJob, GenerateInput } from "../../../shared/gateway";
-import { classifyAuthHttpError, notifyAuthRecovery } from "./authRecoveryStore";
+import { classifyAuthHttpError, notifyAuthRecovery } from "@/shell/authDrafts";
 export type {
   GatewayStatus,
   Model,

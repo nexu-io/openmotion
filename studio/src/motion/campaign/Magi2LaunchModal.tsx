@@ -3,12 +3,12 @@ import { createPortal } from "react-dom";
 import { Button } from "open-design-ui/button";
 import { useDialogBehavior } from "../../components/ui/useDialogBehavior";
 import { useI18n } from "@/shell/i18n";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
-import { useAccountSummary } from "../AccountSettings";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "@/shell/host";
+import { useAccountSummary } from "@/shell/session";
 import magi2PosterUrl from "./black-friday-modal/magi2-planet-poster.webp";
 import { blackFridayActive } from "./campaignWindow";
 import { newCampaignEntryId, pricingLinkTargetProps } from "../campaignAttribution";
-import { markExternalCheckoutPending } from "../entitlementModalBus";
+import { markExternalCheckoutPending } from "@/shell/billing";
 import type { CreativePage } from "../exploreTracking";
 import {
   MAGI2_MODAL_CAMPAIGN_ID,

@@ -7,7 +7,7 @@ import { Popover } from '../components/ui/Popover';
 import { MotionIcon } from './icons';
 import { hasDismissedLocalAgentHandoff, TemplateCopiedHandoffCard, TemplateHandoffSteps } from './TemplateHandoffInfo';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { useCloudWebMode } from './entitlementModalBus';
+import { useCloudWebMode } from '@/shell/billing';
 import { templateSubmissionPrompt } from './templateContribution';
 import type { GalleryTemplate } from '../../../shared/catalog';
 import styles from './TemplateLibraryDialog.module.css';
@@ -136,7 +136,7 @@ export function HubVideoWall({ hubId, signedIn, videos, title, query = '' }: { h
   </section>;
 }
 
-import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { getCachedCloudDisklessMode } from '@/shell/runtime';
 
 /** Recreation brief in the same shape as template handoffs, pointing at the public post instead of a catalog resource. */
 export function hubVideoPrompt(video: HubVideo, model: string, locale: string) {

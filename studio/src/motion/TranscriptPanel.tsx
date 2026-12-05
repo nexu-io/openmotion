@@ -10,7 +10,7 @@ import { Popover } from "../components/ui/Popover";
 import { Menu, MenuItem } from "../components/ui/Menu";
 import { TranscriptToolbar, type TranscriptView } from "./TranscriptToolbar";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { transcriptRequest, type TranscriptList } from "./transcriptClient";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";

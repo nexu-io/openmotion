@@ -19,7 +19,7 @@ import {
   resolveThumbnailSeekTime,
   THUMBNAIL_SEEK_TIME_SECONDS,
 } from "../../player/components/CompositionThumbnail";
-import { getCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import {
   acquireCachedCompositionCaptureFromIdb,
   canCaptureCompositionInBrowser,

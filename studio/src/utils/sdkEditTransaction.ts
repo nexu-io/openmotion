@@ -1,6 +1,6 @@
 import type { ProjectEditCommand } from "../../../packages/edit-core/commands";
 import { studioHistoryForWrite, type StudioWriteHistory, type EditContextTarget } from "./studioFileHistory";
-import { getCachedCloudDisklessMode } from "./cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { openComposition, type Composition } from "@hyperframes/sdk";
 import { hashContent, markSelfWrite } from "../hooks/sdkSelfWriteRegistry";
 import { trackStudioEvent } from "./studioTelemetry";

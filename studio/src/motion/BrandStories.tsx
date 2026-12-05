@@ -6,7 +6,7 @@ import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tooltip } from "../components/ui/Tooltip";
 import { GithubLogo } from "@phosphor-icons/react";
-import { templateRepositoryUrl } from "./githubRepository";
+import { templateRepositoryUrl } from "@/shell/githubRepository";
 import { MotionIcon } from "./icons";
 import { TemplateIdentity, TemplatePoster } from "./TemplateGalleryCard";
 import { discoveryPurposes } from "./templateDiscoveryTaxonomy";

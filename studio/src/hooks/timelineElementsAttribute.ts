@@ -1,6 +1,6 @@
 import { projectTimelineControl } from "./timelineControlPreview";
 import { refreshCommittedTimeline } from "./timelineTimingSync";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { confirmedSource, supportsOrderedTextEdits } from "../utils/confirmedTextSources";
 import { saveCloudTimeline, timelineAttributeCommand } from "../utils/cloudTimelineEdit";
 import { useCallback } from "react";

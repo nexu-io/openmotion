@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { ErrorNotice } from './ui/ErrorNotice';
-import { DiagnosticExport, useDiagnosticExportAvailable } from '../motion/DiagnosticExport';
+import { DiagnosticExport, useDiagnosticExportAvailable } from '@/shell/diagnosticExport';
 
 /** Shared recovery surface for failed startup and a crashed editor. */
 export function RecoveryScreen({ title, message, children, feedback, fullscreen = false }: {

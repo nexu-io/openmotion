@@ -17,7 +17,7 @@ import {
   probeImageAspect,
 } from "./thumbnailUtils";
 import { useValueAtRest } from "./timelineMotion";
-import { getCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { compositionPathOfPreviewUrl } from "../../utils/projectCompositionPath";
 export { compositionPathOfPreviewUrl } from "../../utils/projectCompositionPath";
 import {

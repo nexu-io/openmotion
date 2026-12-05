@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { useCloudDisklessMode } from "../../utils/cloudRuntime";
+import { useCloudDisklessMode } from "@/shell/runtime";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 import {
   createThumbnailKey,

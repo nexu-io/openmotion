@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 import { SOUND_TABS, type SoundTabId } from "./soundTabs";
 
 export function SoundSceneTabs({

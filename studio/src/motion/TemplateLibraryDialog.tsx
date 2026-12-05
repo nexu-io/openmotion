@@ -20,7 +20,7 @@ import { templateCredit } from "./templateCredits";
 import { GalleryIntro } from "./GalleryIntro";
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GithubLogo } from "@phosphor-icons/react";
-import { templateRepositoryUrl } from "./githubRepository";
+import { templateRepositoryUrl } from "@/shell/githubRepository";
 import {
   Fragment,
   useCallback,
@@ -104,7 +104,7 @@ import {
   TemplateOpenRecovery,
   type TemplateOpenProgress,
 } from "./TemplateHandoffInfo";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { copyTextToClipboard, copyTextWithMethod } from "../utils/clipboard";
 import {
   TemplateDetailReview,
@@ -123,8 +123,8 @@ import {
   findPreparedTemplate,
   type PreparedTemplateProject,
 } from "./templateHandoff";
-import { useAccountSummary } from "./AccountSettings";
-import { openEntitlementModal, useCloudWebMode } from "./entitlementModalBus";
+import { useAccountSummary } from "@/shell/session";
+import { openEntitlementModal, useCloudWebMode } from "@/shell/billing";
 
 type Filters = Partial<Record<Facet, string[]>>;
 type CampaignSearch = { query: string; filter: BlackFridayFilter };

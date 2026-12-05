@@ -33,14 +33,14 @@ import {
   CloudEmptyModelsNotice,
   isCloudEmptyCatalog,
   isUnifiedCloudGateway,
-} from "./ProviderSetupNotice";
-import { upgradePlan, useAccountSummary } from "./AccountSettings";
+} from "@/shell/modelSetup";
+import { upgradePlan, useAccountSummary } from "@/shell/session";
 import {
   hasEntitlementModalListeners,
   openEntitlementModal,
   useCloudWebMode,
-} from "./entitlementModalBus";
-import { FreePlanGenerationGate } from "./EntitlementTouchpointCards";
+} from "@/shell/billing";
+import { FreePlanGenerationGate } from "@/shell/billingCards";
 import { generationAccountPrompt } from "./imageMenuModels";
 import * as tracking from "./pageTracking";
 import { SoundAdvancedParameters, SoundParameters } from "./SoundParameters";
@@ -54,8 +54,8 @@ import {
 } from "./soundPresets";
 import { isSfxModel, type SoundLiveTabId } from "./soundTabs";
 import type { VoicePreviewController } from "./voicePreviews";
-import { useWorkspaceChrome } from "./WorkspaceFrame";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useWorkspaceChrome } from "@/shell/frame";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 export function resolveSoundModels(studio: StudioCreation, tabId: SoundLiveTabId) {
   const gateway = studio.catalog.catalog;

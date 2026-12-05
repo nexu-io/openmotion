@@ -1,0 +1,1 @@
+export { recordBrowserDiagnostic } from "../diagnostics";

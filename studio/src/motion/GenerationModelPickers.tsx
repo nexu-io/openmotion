@@ -14,8 +14,8 @@ import { Select } from "../components/ui/Select";
 import { SelectArrow } from "../components/ui/SelectArrow";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
-import { AccountOfferBadge } from "./AccountOfferBadge";
-import { ModelAvatar, ProviderAvatar } from "./settingsPrimitives";
+import { AccountOfferBadge } from "@/shell/billingBadge";
+import { ModelAvatar, ProviderAvatar } from "@/shell/settings";
 import {
   imageModelBadge,
   modelFamilyKey,
@@ -24,7 +24,7 @@ import {
   providerRank,
   providerReady,
 } from "./imageMenuModels";
-import { isUnifiedCloudGateway } from "./ProviderSetupNotice";
+import { isUnifiedCloudGateway } from "@/shell/modelSetup";
 
 /** Library creation outside a Studio: one model list across ready providers. */
 export function GenerationModelPickers({

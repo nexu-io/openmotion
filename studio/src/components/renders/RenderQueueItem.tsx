@@ -16,7 +16,7 @@ import { redactDiagnostic } from "../../../../scripts/diagnostic-redaction.mjs";
 import { useToast } from "../../hooks/useToast";
 import { StudioToastViewport } from "../StudioToastViewport";
 import { beginStudioIo } from "../../telemetry/ioRecovery";
-import { useOptionalWorkspaceChrome } from "../../motion/WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { newCampaignEntryId } from "../../motion/campaignAttribution";
 import { copyTextToClipboard } from "../../utils/clipboard";
 

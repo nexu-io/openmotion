@@ -11,7 +11,7 @@ import { brandCatalogFile } from "../../../shared/brand-catalog";
 import { TemplateSourceLink } from "./TemplateGalleryCard";
 import { BrandKitInspector } from "./BrandKitInspector";
 import { BrandKitLivePreview } from "./BrandKitLivePreview";
-import { SettingsDialog } from "./settingsPrimitives";
+import { SettingsDialog } from "@/shell/settings";
 import {
   brandCard,
   brandFile,

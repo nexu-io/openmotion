@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
 import { isStudioSaveErrorAlreadyToasted } from "../utils/studioSaveDiagnostics";
-import { ModelSettings } from "./ModelSettings";
+import { ModelSettings } from "@/shell/modelSettings";
 import { MediaGenerator } from "./MediaGenerator";
 import { useArtifactViewActive } from "./ArtifactViewState";
 import type { GenerateInput, GenerationJob, Modality } from "./gatewayClient";

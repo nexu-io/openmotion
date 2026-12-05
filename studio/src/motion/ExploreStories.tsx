@@ -5,8 +5,8 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ModelStoryGallery, StoryCard } from "./ModelStoryGallery";
-import { ProviderAvatar } from "./settingsPrimitives";
-import { useWorkspaceChrome } from "./WorkspaceChromeContext";
+import { ProviderAvatar } from "@/shell/settings";
+import { useWorkspaceChrome } from "@/shell/chrome";
 import type { useMediaCatalog } from "./useMediaCatalog";
 import {
   floatingCity,
@@ -18,7 +18,7 @@ import {
 import { animeOpeningScenario, mcpCapabilities } from "./mcpCapabilities";
 import { supportsScene, type StudioDestination } from "./creativeStudios";
 import { archivedSkillPoster } from "./skillCatalog";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 const sale = archivedSkillPoster("sale-countdown");
 const shorts = archivedSkillPoster("multi-clips-to-reels");

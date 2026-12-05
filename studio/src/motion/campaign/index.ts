@@ -1,6 +1,6 @@
 import { createElement, useCallback, useState, type ComponentType } from "react";
 import { newCampaignEntryId } from "../campaignAttribution";
-import type { ExploreFilters } from "../workspacePageRouting";
+import type { ExploreFilters } from "@/shell/routes";
 import { BlackFridayTopBanner as TopBanner } from "./BlackFridayTopBanner";
 import { ExploreBlackFridayHero as ExploreHero } from "./ExploreBlackFridayHero";
 import { ExploreBlackFridaySpotlight as ExploreSpotlight } from "./ExploreBlackFridaySpotlight";

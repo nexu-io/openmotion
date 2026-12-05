@@ -2,7 +2,7 @@ import { STUDIO_API_SAME_ORIGIN_CREDENTIALS } from "../components/editor/manualE
 import { projectSourceReadUrl } from '../../../shared/project-source-url';
 import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 import { parseProjectIdFromHash } from './projectRouting';
-import { diagnosticFetch } from '../motion/diagnosticRequests';
+import { diagnosticFetch } from '@/shell/diagnosticRequests';
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 

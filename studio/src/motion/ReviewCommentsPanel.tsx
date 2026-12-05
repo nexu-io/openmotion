@@ -28,7 +28,7 @@ import { reviewFrameMatches, useReviewMarkupStore } from "./reviewMarkupStore";
 import { ReviewMarkupTools, ReviewAnnotationLabel } from "./ReviewMarkupTools";
 import { ReviewCommentCard } from "./ReviewCommentCard";
 import { useReviewPresentationStore } from "./reviewPresentationStore";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 const scopeLabels = {
   project: "Whole video",

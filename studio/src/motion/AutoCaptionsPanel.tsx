@@ -8,7 +8,7 @@ import { useI18n } from "@/shell/i18n";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useFileManagerContext } from "../contexts/FileManagerContext";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { useNativeCaptionWrite } from "./useNativeCaptionWrite";
 import { transcriptRequest } from "./transcriptClient";
 import { gatewayRequest } from "./gatewayClient";

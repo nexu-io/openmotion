@@ -4,7 +4,7 @@ import { findElementForSelection, type DomEditSelection } from "../components/ed
 import { clampNumber, type RightPanelTab } from "../utils/studioHelpers";
 import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 import { parseProjectIdFromHash } from "../utils/projectRouting";
-import { writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { writeWorkspaceHistory } from '@/shell/history';
 import {
   buildStudioHash,
   parseStudioUrlStateFromHash,

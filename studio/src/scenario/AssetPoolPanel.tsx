@@ -48,7 +48,7 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { AssetPicker } from "../motion/AssetBrowser";
 import { uploadLibraryAsset } from "../motion/assetClient";
-import { useOptionalWorkspaceChrome } from "../motion/WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { downloadText } from "./scenarioClient";
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from "./PoolItemPreview";
 import { isScenarioConflictError, triggerUrlDownload } from "./steps/stepUtils";

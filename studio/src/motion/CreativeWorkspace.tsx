@@ -1,4 +1,4 @@
-import { WorkspaceBack } from "./WorkspaceBack";
+import { WorkspaceBack } from "@/shell/workspaceBack";
 import { StudioComingSoon } from "./StudioComingSoon";
 import { studioComingSoon } from "./creativeStudios";
 import { Button } from "open-design-ui/button";
@@ -7,13 +7,13 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { WorkspaceResourceActions } from "./WorkspaceResourceActions";
-import { BackToExploreButton } from "./BackToExploreButton";
+import { BackToExploreButton } from "@/shell/backToExplore";
 import { AssetsPage } from "./AssetsPage";
 import type { CinemaTemplate } from "./cinemaTemplates";
 import type { AssetDraft } from "./AssetComposer";
 import { useMediaCatalog } from "./useMediaCatalog";
 import { guestMediaCatalog } from "./guestMediaCatalog";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
 import {
   mediaEditorDestination,
@@ -30,8 +30,8 @@ import {
 import { DesignSceneTabs, type DesignTabId } from "../design/scenes/DesignSceneTabs";
 import { SoundSceneTabs } from "./SoundSceneTabs";
 import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from "./soundTabs";
-import { readPersistedStudioDrafts, savePersistedStudioDraft } from "./authRecoveryStore";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { readPersistedStudioDrafts, savePersistedStudioDraft } from "@/shell/authDrafts";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 export type StudioCreation = {
   guestPreview?: boolean;

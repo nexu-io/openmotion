@@ -21,7 +21,7 @@ import { useCoveredTemplates } from "./useCoveredTemplates";
 import { useTemplatePlayback } from "./useTemplatePlayback";
 import { trackMotion } from "@/shell/tracking";
 import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
-import { useWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useWorkspaceChrome } from "@/shell/chrome";
 
 const batchSize = 16;
 const topBrandsLimit = 100;

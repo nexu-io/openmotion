@@ -11,7 +11,7 @@ import {
   type StudioThemePreference,
 } from "./studioThemePreferences";
 import { STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
-import { syncDesktopTheme } from "./platformHost";
+import { syncDesktopTheme } from "@/shell/host";
 
 export function savedStudioTheme(): StudioTheme {
   const preference = savedStudioThemePreference();

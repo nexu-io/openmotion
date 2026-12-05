@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { AssetReference } from "../../../shared/asset-library";
 import { AssetPicker } from "./AssetBrowser";
 import { assetRequest } from "./assetClient";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { useI18n } from "@/shell/i18n";
 import { useToast } from "../hooks/useToast";
 import { useMountEffect } from "../hooks/useMountEffect";

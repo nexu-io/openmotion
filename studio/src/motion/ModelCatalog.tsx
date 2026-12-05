@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { modelKinds, type DirectoryModel } from "../../../shared/provider-directory";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { modelKindLabel } from "./ModelEditor";
+import { modelKindLabel } from "@/shell/modelEditor";
 import { modelDisplayLabel } from "./modelMediaCapabilities";
 
 export function ModelCatalog({

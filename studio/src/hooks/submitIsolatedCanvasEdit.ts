@@ -6,7 +6,7 @@ import { tryApplyPeerChanges } from "../player/peerTimingPreview";
 import { isPreviewChanging } from "../player/previewReloading";
 import { scheduleCommittedPreview } from "../player/committedPreview";
 import { confirmedSource, supportsOrderedTextEdits, type ConfirmedSource } from "../utils/confirmedTextSources";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { submitStudioCommands } from "../utils/projectEditBatch";
 import type { StudioWriteHistory } from "../utils/studioFileHistory";
 

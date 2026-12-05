@@ -9,7 +9,7 @@ import { formatTemplatePrompt } from "../../../shared/template-prompts";
 import { gatewayRequest } from "../motion/gatewayClient";
 import { prepareMotionDocumentDownload } from "../motion/motionDocument";
 import { copyTextToClipboard } from "../utils/clipboard";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 
 export type { GuideOpenErrorCode };
 export type GuideAction = "load" | "save" | "copy" | "open" | "download" | "source" | "library";

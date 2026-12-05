@@ -8,7 +8,7 @@ import { Button } from "open-design-ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInRouterContext, useLocation } from "react-router";
 import { useI18n } from "@/shell/i18n";
-import { WorkspaceFrame, WorkspaceMenuButton, useWorkspaceChrome } from "./WorkspaceFrame";
+import { WorkspaceFrame, WorkspaceMenuButton, useWorkspaceChrome } from "@/shell/frame";
 import { requestedProject, validWorkspaceProject, type WorkspaceRoute } from "./workspaceRouting";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
@@ -18,18 +18,18 @@ import { EditorOpeningGateHost } from "./editorOpeningGate";
 import { RecoveryScreen } from "../components/RecoveryScreen";
 import { RemixIcon } from "../icons/RemixIcons";
 import { trackMotion } from "@/shell/tracking";
-import { writeWorkspaceHistory } from "../utils/workspaceHistory";
+import { writeWorkspaceHistory } from "@/shell/history";
 import {
   editorProjectIdFromPath,
   isNotFoundSpaPath,
   isStandaloneSpaPath,
 } from "../../../shared/spa-routes";
-import { StudioRouterProvider } from "../router/createAppRouter";
-import { readWorkspacePage } from "./workspacePageRouting";
-import { buildLoginUrl } from "./AccountSettings";
-import type { AuthRecoveryDetail } from "./authRecoveryStore";
-import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
 import { prehydrateMotionRoute } from "./storage";
+import { StudioRouterProvider } from "@/shell/router";
+import { readWorkspacePage } from "@/shell/routes";
+import { buildLoginUrl } from "@/shell/session";
+import type { AuthRecoveryDetail } from "@/shell/authDrafts";
+import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
 
 const noPendingSaves = async () => {};
 

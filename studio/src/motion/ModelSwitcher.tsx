@@ -8,10 +8,10 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { gatewayRequest } from "./gatewayClient";
-import { useProviderDirectory, notifyProvidersChanged } from "./useProviderDirectory";
-import { modelKindLabel, typeIcons } from "./ModelEditor";
-import { ModelAvatar, SettingsError, SettingsLoading } from "./settingsPrimitives";
-import { SettingsSurfaceBoundary } from "./SettingsSurfaceBoundary";
+import { useProviderDirectory, notifyProvidersChanged } from "@/shell/modelDirectory";
+import { modelKindLabel, typeIcons } from "@/shell/modelEditor";
+import { ModelAvatar, SettingsError, SettingsLoading } from "@/shell/settings";
+import { SettingsSurfaceBoundary } from "@/shell/settingsBoundary";
 
 const cloudModelKinds = ["image", "video", "audio"] as const;
 type CloudModelKind = (typeof cloudModelKinds)[number];

@@ -2,7 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import { Suspense, type RefObject } from "react";
 import { RenderQueuePanel } from "../studioPanelImports";
 import { preloadableComponent } from "../../utils/preloadableComponent";
-import { warmModule } from "../../utils/chunkLoadRecovery";
+import { warmModule } from "@/shell/loader";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { IconButton } from "open-design-ui/icon-button";

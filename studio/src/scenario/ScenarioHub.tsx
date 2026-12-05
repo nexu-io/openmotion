@@ -19,7 +19,7 @@ import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { BackToExploreButton } from "../motion/BackToExploreButton";
+import { BackToExploreButton } from "@/shell/backToExplore";
 import { isDeferredP2Error } from "../motion/p2Deferred";
 import { ScenarioCard } from "./ScenarioCard";
 import { scenarioClient } from "./scenarioClient";

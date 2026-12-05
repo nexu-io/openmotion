@@ -4,7 +4,7 @@ import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRoutin
 import { useMountEffect } from "./useMountEffect";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { writeWorkspaceHistory } from "../utils/workspaceHistory";
+import { writeWorkspaceHistory } from "@/shell/history";
 
 interface ServerConnectionState {
   projectId: string | null;

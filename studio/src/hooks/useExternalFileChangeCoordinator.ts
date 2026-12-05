@@ -21,7 +21,7 @@ import type { ExternalConflictSnapshot } from "../utils/externalConflictStorage"
 import { isSelfWriteEcho } from "./sdkSelfWriteRegistry";
 import { onRebasedFileEdit } from "../utils/rebasedFileEdit";
 import { studioContentHash, consumeStudioWriteToken, invalidateLatestSourceWrite, isLatestSourceWrite } from "../utils/studioFileVersion";
-import { useCloudDisklessMode } from "../utils/cloudRuntime";
+import { useCloudDisklessMode } from "@/shell/runtime";
 import { logReload } from "../utils/reloadDebug";
 import { invalidatePendingSourceReads } from "../utils/readCurrentProjectSource";
 import { ExternalPreviewUpdates } from "./externalPreviewUpdates";

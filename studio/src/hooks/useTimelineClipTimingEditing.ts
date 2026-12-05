@@ -3,7 +3,7 @@ import { holdIsolatedTimelineChanges } from "../player/lib/isolatedTimelineEdits
 import { previewTimelinePaint } from "./timelinePaintPreview";
 import { saveCloudTimeline, timelineTimingEdits } from "../utils/cloudTimelineEdit";
 import { planClipMove } from "../../../packages/edit-core";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { useCallback, type MutableRefObject } from "react";
 import type { TimelineElement } from "../player";
 import { toAuthoredStart, toCompositionTime } from "../player/store/timelineElement";

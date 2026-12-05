@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "./cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import type { Composition, GsapTweenSpec } from "@hyperframes/sdk";
 import type { DomEditSelection } from "../components/editor/domEditing";
 import type { PatchOperation } from "./sourcePatcher";

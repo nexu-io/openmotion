@@ -31,7 +31,7 @@ import { countStudioManualEditSave } from "../components/editor/manualEditsDom";
 import type { CutoverResult } from "../utils/sdkCutover";
 import { reseekPreviewRuntime } from "./timelineTrackVisibility";
 import { serializeStudioFileMutations } from "../utils/studioFileMutationCoordinator";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { readProjectFileContent, studioHistoryForWrite, type ProjectFileWriter } from "../utils/studioFileHistory";
 import { applyUndoRestoreToPreview } from "../utils/gsapUndoRestore";
 import { syncRestoredTimelineFromPreview } from "../player/lib/timelineRestoreSync";

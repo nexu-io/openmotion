@@ -11,7 +11,7 @@ import {
   type MutableRefObject,
   type PointerEvent,
 } from "react";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "@/shell/host";
 import { useI18n } from "@/shell/i18n";
 import styles from "./ExploreBlackFridayHero.module.css";
 import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "../exploreModelLogos";
@@ -22,7 +22,7 @@ import {
   readBlackFridayCountdown,
 } from "./campaignWindow";
 import * as attribution from "../campaignAttribution";
-import { markExternalCheckoutPending } from "../entitlementModalBus";
+import { markExternalCheckoutPending } from "@/shell/billing";
 import {
   MAGI2_MODAL_OPEN_EVENT,
   isMagi2ModalOpen,

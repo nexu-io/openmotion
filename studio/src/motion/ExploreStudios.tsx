@@ -18,14 +18,14 @@ import {
   type MediaStudio,
 } from "../../../shared/studio-catalog";
 import type { GalleryTemplate, TemplatePage } from "../../../shared/catalog";
-import type { ExploreFilters, TemplateCollection } from "./workspacePageRouting";
+import type { ExploreFilters, TemplateCollection } from "@/shell/routes";
 import { languages, useI18n, type Locale } from "@/shell/i18n";
 import { Select } from "../components/ui/Select";
 import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
 import { ExploreCoverImage } from "./ExploreCoverImage";
 import { RemixIcon } from "../icons/RemixIcons";
-import { discord, feishu } from "./CommunityLink";
-import { GITHUB_REPOSITORY } from "./githubRepository";
+import { discord, feishu } from "@/shell/community";
+import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
 import { clickOption, trackStudioClick } from "./editorTracking";
 import {
   creativeStudios,
@@ -49,7 +49,7 @@ import {
   type SkillCategory,
   type MotionSkill,
 } from "./skillCatalog";
-import { useWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useWorkspaceChrome } from "@/shell/chrome";
 import {
   ExploreActionLabel,
   ExploreTemplateCard,
@@ -74,7 +74,7 @@ import { ExploreDesignSection } from "../design/scenes/ExploreDesignSection";
 import type { DesignTabId } from "../design/scenes/DesignSceneTabs";
 import { scenarioDefinitions, type ScenarioId } from "../../../shared/scenarios";
 import { ScenarioHighlights } from "./ScenarioHighlights";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 import "./sceneDiscovery.css";
 
 type ExploreArea = Parameters<typeof reportCreativeClick>[1];

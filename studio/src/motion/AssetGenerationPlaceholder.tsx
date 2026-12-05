@@ -8,7 +8,7 @@ import { Tooltip } from "../components/ui/Tooltip";
 import { WorkingIndicator } from "./AssetCreationVisuals";
 import { formatElapsed, modelDisplayLabel } from "./generationLabels";
 import { formatGenerationJobError, jobBillingAction } from "./jobErrors";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 
 function useElapsedLabel(startedAt: number, active: boolean): string {
   const [now, setNow] = useState(() => Date.now());

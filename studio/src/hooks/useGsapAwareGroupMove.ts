@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { editMoment } from "./editMoment";
 import { groupMemberVersion, stageCloudGroupOffset, type CanvasGroupWrite } from "./cloudGroupMove";
 import { gsapWriteFile } from "./gsapScriptCommitTypes";

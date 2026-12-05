@@ -1,5 +1,5 @@
 import type { Input, InputVideoTrack } from "mediabunny";
-import { getCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { mediaUrlSourceOptions } from "./mediaFetch";
 
 export interface SourceInfo {

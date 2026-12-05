@@ -10,14 +10,14 @@ import {
   type StudioDestination,
   type StudioScene,
 } from "./creativeStudios";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "@/shell/features";
 import { sceneExamples } from "./sceneShowcase";
 import { gemini4Spotlight as geminiHub } from "./gemini4Spotlight";
 import { motionSkills, motionStudioCover } from "./skillCatalog";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
 import type { ScenarioId } from "../../../shared/scenarios";
 import aiInfluencerMarketing from "./scene-art/ai-influencer-marketing.webp";
-import "./scenarioNavigation.css";
+import "@/shell/scenarioNavigation.css";
 
 const track = (
   element: Parameters<typeof reportCreativeClick>[2],

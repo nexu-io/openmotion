@@ -10,8 +10,8 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useIntegrationInfo } from "./useIntegrationInfo";
 import { useMotionHistoryOperation } from "./MotionHistoryState";
-import { useWorkspaceChrome } from "./WorkspaceChromeContext";
-import { SettingsError, SettingsLoading } from "./settingsPrimitives";
+import { useWorkspaceChrome } from "@/shell/chrome";
+import { SettingsError, SettingsLoading } from "@/shell/settings";
 
 export function ProjectAgentAction() {
   const { t } = useI18n();

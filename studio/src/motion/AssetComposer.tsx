@@ -42,9 +42,9 @@ import {
   resolveSpeechVoice,
   sanitizeSpeechVoiceParameters,
 } from "../../../shared/generation-options";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
-import { notifyProvidersChanged } from "./useProviderDirectory";
-import { useWorkspaceChrome } from "./WorkspaceFrame";
+import { useCloudFeatureEnabled } from "@/shell/features";
+import { notifyProvidersChanged } from "@/shell/modelDirectory";
+import { useWorkspaceChrome } from "@/shell/frame";
 import { useMediaCatalog } from "./useMediaCatalog";
 import type { StudioCreation } from "./CreativeWorkspace";
 import { studioExamples } from "./sceneShowcase";
@@ -73,19 +73,19 @@ import {
   isCloudEmptyCatalog,
   isUnifiedCloudGateway,
   ProviderSetupNotice,
-} from "./ProviderSetupNotice";
+} from "@/shell/modelSetup";
 import {
   exceedsResolutionCap,
   imageResolutionCap,
   upgradePlan,
   useAccountSummary,
-} from "./AccountSettings";
+} from "@/shell/session";
 import {
   hasEntitlementModalListeners,
   openEntitlementModal,
   useCloudWebMode,
-} from "./entitlementModalBus";
-import { FreePlanGenerationGate } from "./EntitlementTouchpointCards";
+} from "@/shell/billing";
+import { FreePlanGenerationGate } from "@/shell/billingCards";
 
 export interface AssetGuideExample {
   title: string;

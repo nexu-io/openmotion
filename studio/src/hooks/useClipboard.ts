@@ -2,7 +2,7 @@ import { supportsOrderedTextEdits } from "../utils/confirmedTextSources";
 import { projectPendingStructure } from "../player/lib/peerTimeline";
 import { isolatedStructureRefresh } from "./timelineTimingSync";
 import { applyPasteCommand, type PasteCommand } from "../../../packages/edit-core/content-commands";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 export { pasteElementHtml, pasteTimelineClips, resolveFreeTrack, type PlacedClip } from "../../../packages/edit-core/clipboard";
 import { useCallback, useRef } from "react";
 import { trackStudioClick } from "../motion/editorTracking";

@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { whileScriptWrites } from "../player/previewReloading";
 import type {
   CommitMutationCall,
