@@ -11,9 +11,13 @@ import {
 } from "./storageKeys";
 
 type StoredValue = string | null | undefined;
+type StorageSnapshot = {
+  values: Map<string, StoredValue>;
+  pending: Set<() => void>;
+};
 
 function createStorageArea(browserStorage: () => Storage | null) {
-  let snapshot: Map<string, StoredValue> | undefined;
+  let snapshot: StorageSnapshot | undefined;
 
   function readBrowser(key: string): StoredValue {
     try {
@@ -24,7 +28,7 @@ function createStorageArea(browserStorage: () => Storage | null) {
   }
 
   async function load(key: string): Promise<string | null> {
-    const cache = snapshot;
+    const cache = snapshot?.values;
     await Promise.resolve();
     if (cache?.has(key)) return cache.get(key) ?? null;
     const value = readBrowser(key);
@@ -45,32 +49,44 @@ function createStorageArea(browserStorage: () => Storage | null) {
       }
     };
     // The embedded editor can run without Studio's mount entry point.
-    if (!snapshot) return Promise.resolve(persist());
-    snapshot.set(key, value);
-    return Promise.resolve().then(persist);
+    const current = snapshot;
+    if (!current) return Promise.resolve(persist());
+    current.values.set(key, value);
+    return new Promise((resolve) => {
+      const flush = () => {
+        current.pending.delete(flush);
+        resolve(persist());
+      };
+      current.pending.add(flush);
+      queueMicrotask(() => {
+        if (snapshot === current) flush();
+      });
+    });
   }
 
   return {
     getItem(key: string, unavailable: string | null = null): string | null {
-      const value = snapshot ? snapshot.get(key) : readBrowser(key);
+      const value = snapshot ? snapshot.values.get(key) : readBrowser(key);
       return value === undefined ? unavailable : value;
     },
     setItem: (key: string, value: string) => write(key, value),
     removeItem: (key: string) => write(key, null),
     load,
     mount(keys: readonly string[]) {
-      snapshot = new Map();
+      snapshot = { values: new Map(), pending: new Set() };
       return Promise.all(keys.map(load));
     },
     unmount() {
+      for (const flush of snapshot?.pending ?? []) flush();
       snapshot = undefined;
     },
     sync(event: StorageEvent) {
-      if (!snapshot || event.storageArea !== browserStorage()) return;
+      const cache = snapshot?.values;
+      if (!cache || event.storageArea !== browserStorage()) return;
       if (event.key === null) {
-        for (const key of snapshot.keys()) snapshot.set(key, readBrowser(key));
-      } else if (snapshot.has(event.key)) {
-        snapshot.set(event.key, readBrowser(event.key));
+        for (const key of cache.keys()) cache.set(key, readBrowser(key));
+      } else if (cache.has(event.key)) {
+        cache.set(event.key, readBrowser(event.key));
       }
     },
   };

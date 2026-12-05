@@ -123,6 +123,34 @@ describe("Motion storage snapshot", () => {
     expect(motionLocalStorage.getItem(paneKey)).toBe("400");
   });
 
+  it("flushes pending writes before unmounted reads", async () => {
+    const errorKey = sessionErrorKey(sessionId);
+    browserSession.setItem(errorKey, "saved error");
+    await mountMotionStorage();
+    const draftWrite = motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "pending draft");
+    const errorRemoval = motionSessionStorage.removeItem(errorKey);
+
+    unmountMotionStorage();
+
+    expect(browserLocal.getItem(HOME_DRAFT_STORAGE_KEY)).toBe("pending draft");
+    expect(motionLocalStorage.getItem(HOME_DRAFT_STORAGE_KEY)).toBe("pending draft");
+    expect(browserSession.getItem(errorKey)).toBeNull();
+    expect(motionSessionStorage.getItem(errorKey)).toBeNull();
+    await expect(Promise.all([draftWrite, errorRemoval])).resolves.toEqual([true, true]);
+  });
+
+  it("preserves newer unmounted writes when earlier write callbacks run", async () => {
+    await mountMotionStorage();
+    const mountedWrite = motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "mounted draft");
+    unmountMotionStorage();
+    const unmountedWrite = motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "newer draft");
+
+    expect(browserLocal.getItem(HOME_DRAFT_STORAGE_KEY)).toBe("newer draft");
+    await Promise.resolve();
+    expect(browserLocal.getItem(HOME_DRAFT_STORAGE_KEY)).toBe("newer draft");
+    await expect(Promise.all([mountedWrite, unmountedWrite])).resolves.toEqual([true, true]);
+  });
+
   it("resumes the remaining part of a hashed upload after remounting", async () => {
     await mountMotionStorage();
     const uploadId = "saved-upload";
