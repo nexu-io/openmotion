@@ -1,0 +1,6546 @@
+{
+  ".github/scripts/ci-scope.mjs": {
+    "od/no-process-env": {
+      "count": 5
+    }
+  },
+  ".github/scripts/motion-registry-smoke.mjs": {
+    "no-unused-expressions": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  ".github/scripts/motion-release-notes.mjs": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  ".github/scripts/motion-release.mjs": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 28
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  ".github/scripts/motion-scan.mjs": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  ".github/scripts/notify-cloud-test.mjs": {
+    "od/no-cjk-literal": {
+      "count": 12
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  ".github/scripts/orbit-publish-cloud-test.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  ".github/scripts/publish-install-guide.mjs": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  ".github/scripts/publish-template-catalog.mjs": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 11
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  ".github/scripts/template-runtime-check.mjs": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "design-projects.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "desktop/scripts/build-icons.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "desktop/scripts/build.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "desktop/scripts/notarize.cjs": {
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "desktop/scripts/notify-feishu-release.mjs": {
+    "od/no-cjk-literal": {
+      "count": 27
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 33
+    }
+  },
+  "desktop/scripts/publish-github-release.mjs": {
+    "od/no-process-env": {
+      "count": 12
+    }
+  },
+  "desktop/scripts/resolve-release-version.mjs": {
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "desktop/scripts/sign-mac.cjs": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/no-new-array": {
+      "count": 1
+    }
+  },
+  "desktop/src/auth-handoff.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "desktop/src/capability-registry.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "desktop/src/context-menu.ts": {
+    "od/no-cjk-literal": {
+      "count": 4
+    }
+  },
+  "desktop/src/env-switcher.ts": {
+    "no-control-regex": {
+      "count": 2
+    }
+  },
+  "desktop/src/logger.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "desktop/src/main-boot-overlay.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "desktop/src/main-capabilities.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "desktop/src/main-downloads.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "desktop/src/main-env-runtime.ts": {
+    "od/no-cjk-literal": {
+      "count": 9
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "desktop/src/main-ipc.ts": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "desktop/src/main.ts": {
+    "od/no-cjk-literal": {
+      "count": 12
+    },
+    "od/no-process-env": {
+      "count": 8
+    },
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 21
+    }
+  },
+  "desktop/src/menu.ts": {
+    "od/no-cjk-literal": {
+      "count": 35
+    }
+  },
+  "desktop/src/protocol.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "desktop/src/safe-secret-store.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "desktop/src/sentry.ts": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "desktop/src/session-health.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "desktop/src/telemetry.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "desktop/src/updater.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "desktop/src/ux-controllers.ts": {
+    "od/no-cjk-literal": {
+      "count": 31
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "desktop/src/window-policy.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "desktop/tests/capability-registry.test.mjs": {
+    "od/no-error-message-match": {
+      "count": 2
+    }
+  },
+  "desktop/tests/desktop.test.mjs": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "desktop/tests/one-tap-handoff.test.mjs": {
+    "od/no-raw-fetch": {
+      "count": 10
+    }
+  },
+  "desktop/tests/updater.test.mjs": {
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "desktop/tests/window-auth-policy.test.mjs": {
+    "od/no-raw-fetch": {
+      "count": 11
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "drizzle.config.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "gateway/brand-assets.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "gateway/brand-context.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "gateway/brand-cover.ts": {
+    "od/no-swallowed-catch": {
+      "count": 8
+    }
+  },
+  "gateway/brand-extract.ts": {
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "gateway/brand-http.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "gateway/brand-kits.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "gateway/brand-network.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "gateway/brand-package.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "gateway/network.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "hyperframes.ts": {
+    "od/no-cjk-literal": {
+      "count": 16
+    },
+    "od/no-process-env": {
+      "count": 10
+    },
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "integrations/dsh/config.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "integrations/dsh/install.ts": {
+    "od/no-process-env": {
+      "count": 5
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "integrations/dsh/plugin/src/TemplateRecommendationCard.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "integrations/dsh/plugin/src/client.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 11
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "integrations/dsh/plugin/src/editing.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "integrations/dsh/plugin/src/index.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 2
+    }
+  },
+  "integrations/dsh/plugin/src/useDashboardList.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "integrations/dsh/plugin/tests/dashboard.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "integrations/dsh/plugin/tests/recommendations.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "integrations/dsh/publish.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 6
+    }
+  },
+  "integrations/dsh/release.ts": {
+    "od/no-process-env": {
+      "count": 5
+    }
+  },
+  "integrations/dsh/start.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "mcp-ui/storyboard/inline.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "mcp-ui/template-recommendations/i18n.ts": {
+    "od/no-cjk-literal": {
+      "count": 89
+    }
+  },
+  "packages/connect-script/server.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/design-system/catalog-view.js": {
+    "od/no-cjk-literal": {
+      "count": 46
+    }
+  },
+  "packages/design-system/catalog.js": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-cjk-literal": {
+      "count": 34
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "packages/design-system/inline-feedback.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "packages/design-system/metadata.js": {
+    "od/no-cjk-literal": {
+      "count": 4
+    }
+  },
+  "packages/design-system/theme.js": {
+    "od/no-cjk-literal": {
+      "count": 4
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "packages/design-system/token-model.js": {
+    "od/no-cjk-literal": {
+      "count": 108
+    },
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 6
+    }
+  },
+  "packages/design-system/workbench/server.js": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-cjk-literal": {
+      "count": 11
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "packages/design-system/workbench/store.js": {
+    "od/no-cjk-literal": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/design-system/workbench/workbench.test.js": {
+    "od/no-api-path-literal": {
+      "count": 7
+    },
+    "od/no-raw-fetch": {
+      "count": 9
+    }
+  },
+  "packages/edit-core/audio-source.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "packages/edit-core/composition-canvas.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "packages/edit-core/delete-dependencies.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/edit-core/font-asset.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/edit-core/gsap-mutations.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "packages/edit-core/text-paste.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/local-atoms/config.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/local-atoms/credential.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 7
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "packages/local-atoms/detect.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "packages/local-atoms/exec.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "packages/local-atoms/install-component.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "packages/local-atoms/path-resolver.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "packages/motion-package/index.mjs": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "packages/observability/browser.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "packages/observability/sanitize.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "packages/observability/vite.ts": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "packages/open-design-ui/site/navigation.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "packages/signed-config/store.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "prism-templates.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    },
+    "od/no-cjk-literal": {
+      "count": 15
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "scripts/build-onboarding-previews.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "scripts/build-open-design-ui.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/cache-template-covers.ts": {
+    "no-unused-expressions": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "scripts/check-i18n.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "scripts/check-installed-mcp.mjs": {
+    "no-useless-escape": {
+      "count": 2
+    },
+    "od/no-cjk-literal": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "scripts/check-repository-storage.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "scripts/check-routing.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "scripts/check-source-update.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "scripts/check-template-library.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "scripts/codex-host-handoff.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-product-literal": {
+      "count": 1
+    }
+  },
+  "scripts/connect-local-agent.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "scripts/deploy-static-game-play.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "scripts/diagnostics.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "scripts/export-adapters.ts": {
+    "od/no-cjk-literal": {
+      "count": 4
+    }
+  },
+  "scripts/generate-template-filmstrips.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "scripts/init-s3.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "scripts/install-onboarding.mjs": {
+    "od/no-process-env": {
+      "count": 10
+    }
+  },
+  "scripts/install-public-skill.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "scripts/mcp-client.mjs": {
+    "no-unused-expressions": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "scripts/merge-prepared-pr.ts": {
+    "od/no-process-env": {
+      "count": 5
+    }
+  },
+  "scripts/open-template-library.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "scripts/package-in-repo-game-templates.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "scripts/prepare-pr-media.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 17
+    },
+    "od/no-raw-fetch": {
+      "count": 6
+    }
+  },
+  "scripts/publish-studio-previews.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "scripts/runtime-assets.mjs": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-expressions": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "scripts/sign-desktop-config.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "scripts/source-marketplace.mjs": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-product-literal": {
+      "count": 2
+    }
+  },
+  "scripts/sync-brand-websites.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 3
+    }
+  },
+  "scripts/sync-catalog-cas.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "scripts/sync-template-metadata.ts": {
+    "od/no-cjk-literal": {
+      "count": 3
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "scripts/template-library.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "scripts/verify-export.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "scripts/verify-preview-bridge.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "scripts/verify-static-game-templates.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "scripts/vision-runtime.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "shared/asset-library.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "shared/asset-names.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/audio-kind.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "shared/brand-catalog.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "shared/browser-executable.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/browser.ts": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "shared/catalog.ts": {
+    "od/no-cjk-literal": {
+      "count": 26
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/conversation.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-cjk-literal": {
+      "count": 5
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/design-project.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-cjk-literal": {
+      "count": 15
+    },
+    "od/no-locale-branch": {
+      "count": 2
+    }
+  },
+  "shared/fuzzy-search.ts": {
+    "unicorn/no-new-array": {
+      "count": 3
+    }
+  },
+  "shared/game-contract.ts": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "shared/game-static-play.ts": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/generation-options.ts": {
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "shared/hosted-template-catalog.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/inline-video-result.js": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "shared/integration.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-cjk-literal": {
+      "count": 27
+    },
+    "od/no-locale-branch": {
+      "count": 10
+    }
+  },
+  "shared/legacy.ts": {
+    "od/no-cjk-literal": {
+      "count": 27
+    }
+  },
+  "shared/mcp-template-recommendations.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/opendesign-urls.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/phase1-tools.ts": {
+    "od/no-cjk-literal": {
+      "count": 6
+    }
+  },
+  "shared/platform-export.ts": {
+    "od/no-cjk-literal": {
+      "count": 16
+    },
+    "od/no-locale-branch": {
+      "count": 14
+    }
+  },
+  "shared/preview-asset-name.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/preview-visual-insert.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "shared/project-agent-prompt.ts": {
+    "od/no-cjk-literal": {
+      "count": 8
+    },
+    "od/no-locale-branch": {
+      "count": 3
+    }
+  },
+  "shared/project-archive.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "shared/project-source-url.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "shared/project-validation.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "od/no-cjk-literal": {
+      "count": 4
+    }
+  },
+  "shared/project-zip.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/provider-registry.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "shared/render-failure.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/render-name.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/repository-template-catalog.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/scenario-content.ts": {
+    "od/no-cjk-literal": {
+      "count": 90
+    }
+  },
+  "shared/scenario-prompt-locales.ts": {
+    "od/no-cjk-literal": {
+      "count": 135
+    }
+  },
+  "shared/scenario-runs.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "shared/scenarios.ts": {
+    "no-control-regex": {
+      "count": 5
+    }
+  },
+  "shared/search-synonyms.ts": {
+    "od/no-cjk-literal": {
+      "count": 910
+    }
+  },
+  "shared/session.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    }
+  },
+  "shared/signed-config.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/spa-routes.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "shared/studio-fonts.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "shared/studio-render-attempts.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "shared/subtitle-languages.ts": {
+    "od/no-cjk-literal": {
+      "count": 3
+    }
+  },
+  "shared/template-config.ts": {
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "shared/template-guide.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "shared/template-metadata.ts": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "shared/template-prompts.ts": {
+    "od/no-cjk-literal": {
+      "count": 9
+    }
+  },
+  "shared/tracking.ts": {
+    "od/no-process-env": {
+      "count": 11
+    }
+  },
+  "shared/video-compare.ts": {
+    "od/no-cjk-literal": {
+      "count": 3
+    }
+  },
+  "shared/webmcp-tools.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "shared/workflow.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "skills/openmotion-recreate/scripts/measure_frame.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "src/auth/amr-identity.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "src/auth/desktop-handoff.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "src/auth/oauth21.ts": {
+    "od/no-cjk-literal": {
+      "count": 28
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/auth/pat.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/auth/routes.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 5
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 16
+    }
+  },
+  "src/auth/session.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "src/auth/store.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "src/cloud-tracking.ts": {
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/db/migrate.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "src/entrypoints/api.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 85
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 8
+    }
+  },
+  "src/infra/config.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "src/infra/logger.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "src/infra/queues.ts": {
+    "od/no-swallowed-catch": {
+      "count": 9
+    }
+  },
+  "src/infra/redis.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "src/infra/storage.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/mcp/http-transport.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "src/mcp/import-assets.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 8
+    }
+  },
+  "src/mcp/resources.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/mcp/server.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "src/routes/account.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/routes/archives.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/routes/catalog.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "src/routes/exports.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "src/routes/models.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "src/routes/onboarding.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "src/routes/projects.ts": {
+    "od/no-api-path-literal": {
+      "count": 28
+    },
+    "od/no-swallowed-catch": {
+      "count": 14
+    }
+  },
+  "src/routes/sessions.ts": {
+    "od/no-api-path-literal": {
+      "count": 9
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "src/services/asset-library-service.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "src/services/asset-names-service.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "src/services/builtin-template-source.ts": {
+    "od/no-cjk-literal": {
+      "count": 7
+    }
+  },
+  "src/services/catalog-filmstrip-autobake.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/services/catalog-service.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 6
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "src/services/catalog-template-source.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "src/services/cloud-onboarding.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "src/services/export-service.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/services/game-catalog-service.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 7
+    }
+  },
+  "src/services/motion-component-registry.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "src/services/opendesign-adapter.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/services/project-archive-service.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "src/services/project-files-service.ts": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 7
+    }
+  },
+  "src/services/runtime-template-assets.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/services/version-history-service.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "src/services/work-rounds-service.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "src/services/workspace-service.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "src/studio/engine/lint-project.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 5
+    }
+  },
+  "src/studio/engine/preview-bridge.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "src/studio/engine/preview-bundler.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 5
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 3
+    }
+  },
+  "src/studio/etag.ts": {
+    "no-control-regex": {
+      "count": 2
+    }
+  },
+  "src/studio/fonts-catalog.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "src/studio/routes/composition-filmstrips.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 4
+    }
+  },
+  "src/studio/routes/file-mutations.ts": {
+    "od/no-api-path-literal": {
+      "count": 16
+    },
+    "od/no-swallowed-catch": {
+      "count": 16
+    }
+  },
+  "src/studio/routes/files.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 11
+    },
+    "od/no-swallowed-catch": {
+      "count": 11
+    }
+  },
+  "src/studio/routes/fonts.ts": {
+    "od/no-api-path-literal": {
+      "count": 5
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/studio/routes/gsap.ts": {
+    "od/no-api-path-literal": {
+      "count": 13
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/studio/routes/history.ts": {
+    "od/no-api-path-literal": {
+      "count": 14
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "src/studio/routes/lint-selection-system.ts": {
+    "od/no-api-path-literal": {
+      "count": 16
+    },
+    "od/no-swallowed-catch": {
+      "count": 10
+    }
+  },
+  "src/studio/routes/media.ts": {
+    "od/no-api-path-literal": {
+      "count": 12
+    },
+    "od/no-swallowed-catch": {
+      "count": 7
+    }
+  },
+  "src/studio/routes/preview-bridge-assets.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "src/studio/routes/preview.ts": {
+    "od/no-api-path-literal": {
+      "count": 9
+    }
+  },
+  "src/studio/routes/projects.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/studio/routes/render.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 8
+    }
+  },
+  "src/workers/blob-gc.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "src/workers/catalog-filmstrip-bake.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 10
+    }
+  },
+  "src/workers/filmstrip-renderer.ts": {
+    "od/no-api-path-literal": {
+      "count": 6
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "src/workers/media-generate.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "src/workers/media-ingest.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 19
+    }
+  },
+  "src/workers/render-env.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "src/workers/render-export.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 11
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "src/workers/worker.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/App.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/captions/components/CaptionOverlay.sender.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/captions/components/CaptionPropertyPanel.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/FeedbackLayer.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/components/OpenInDesktopButton.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/ProjectUnreachableBanner.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/StudioErrorBoundary.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 3
+    }
+  },
+  "studio/src/components/StudioLeftPanels.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/components/ThemeToggle.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/TimelineToolPicker.mvp.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/TimelineToolbar.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/TimelineToolbar.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/components/dock/Dock.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-window-bus": {
+      "count": 9
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/components/dock/Dock.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/dock/DockTabs.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/components/dock/dockSidePanelMotion.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/BlockParamsPanel.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/DomEditCropHandles.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/DomEditSelectionChrome.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/EaseCurveSection.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/InlineTextToolbar.test.tsx": {
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/components/editor/InspectorHeaderActions.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/IsolatedCanvasContextMenu.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/IsolatedCanvasOverlay.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/components/editor/IsolatedCanvasOverlay.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/IsolatedLayersPanel.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/LayersPanel.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/PreviewGuides.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/PreviewOverlayProvider.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/PropertyPanelFlatHeader.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/SnapToolbar.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "od/no-window-bus": {
+      "count": 6
+    }
+  },
+  "studio/src/components/editor/SourceEditor.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/canvasContextMenuZOrder.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/colorGradingFrameAnalysis.test.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 3
+    }
+  },
+  "studio/src/components/editor/commitPreflightHandles.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/domEditing.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/fontImport.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/gestureHoldsPreviewReload.test.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/components/editor/isolatedInspector.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/isolatedSourceTarget.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/manualEditingAvailability.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/manualEdits.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/manualEditsDom.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/manualEditsParsing.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/manualOffsetDrag.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/marqueeCommit.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/overlayFrameLoop.test.ts": {
+    "od/no-window-bus": {
+      "count": 9
+    }
+  },
+  "studio/src/components/editor/previewReadOnly.overlay.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/propertyPanelColor.test.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/propertyPanelFlatColorGradingSection.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/propertyPanelFlatLayoutSection.tsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "studio/src/components/editor/propertyPanelFlatStyleSections.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/propertyPanelFont.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/propertyPanelFont.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/propertyPanelHelpers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/rotationDraft.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/studioMotion.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/useColorGradingController.test.ts": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/useColorGradingController.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/useColorGradingPreviews.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/useDomEditNudge.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    },
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/useDomEditOverlayRects.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/useDomEditZOrder.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/useFxCarve.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/useFxCarveNodes.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/editor/useFxLevelling.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/useLayerDrag.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/editor/useMotionPathData.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/feedback/feedbackTrigger.test.ts": {
+    "od/no-raw-storage": {
+      "count": 5
+    }
+  },
+  "studio/src/components/feedback/feedbackTrigger.ts": {
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/components/feedback/projectProvenance.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/AudioMeterStrip.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/NLEContext.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/NLEContext.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/NLEPreview.slowBoot.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/NLEPreview.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 6
+    },
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/components/nle/PreviewPane.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/components/nle/TimelineHoverPreview.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/TimelinePane.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/components/nle/useCompositionStack.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 5
+    }
+  },
+  "studio/src/components/nle/useRetainedClipPlayer.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/nle/zLaneGesture.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/panels/SlideshowPanel.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 11
+    }
+  },
+  "studio/src/components/panels/VariablesPanel.tsx": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/BrowserExportToggle.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/CaptionExportPanel.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/RenderQueue.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 5
+    }
+  },
+  "studio/src/components/renders/RenderQueueItem.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 10
+    }
+  },
+  "studio/src/components/renders/RenderQueueItem.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/renderSettings.ts": {
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/components/renders/serverError.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/useFfmpegStatus.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/components/renders/useFfmpegStatus.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/useRenderProgress.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/useRenderQueue.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "studio/src/components/renders/useRenderQueueComposition.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/useRenderQueueRecovery.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/components/renders/useRenderQueueTracking.test.tsx": {
+    "typescript/no-this-alias": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/AssetContextMenu.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/AssetContextMenu.tsx": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/AssetsTab.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/components/sidebar/AssetsTab.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/BlocksTab.cloud.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/CompositionsTab.thumbnails.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 13
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/CompositionsTab.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 5
+    }
+  },
+  "studio/src/components/sidebar/GlobalAssetsView.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/InlineAssetRename.tsx": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/components/sidebar/assetUsage.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 9
+    }
+  },
+  "studio/src/components/sidebar/assetUsage.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/components/studioColorGradingScope.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/components/studioMediaJobs.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/components/ui/Tooltip.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/components/ui/VideoFrameThumbnail.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 40
+    },
+    "od/no-window-bus": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/components/ui/menuStyle.test.ts": {
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/src/components/ui/toastErrorMessage.ts": {
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/src/components/ui/valueControls.test.tsx": {
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/components/ui/videoFrameThumbnailLoader.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/design/BrandKitPicker.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/design/DesignProjectEditor.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/design/DesignProjectList.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/design/DesignTemplateDetailModal.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/design/ScaledPreviewThumb.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/design/design.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/design/designClient.ts": {
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/design/previewBridge.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/design/scenes/DesignScenePage.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/design/scenes/ExploreDesignSection.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "studio/src/editorGesturesExports.test.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/canvasQuickSaves.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/cloudProjectUpload.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 9
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/cloudProjectUpload.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 8
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 10
+    }
+  },
+  "studio/src/hooks/externalFileChangeOwnership.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/externalFileReloadBus.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/gestureTransaction.test.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/groupResultSelection.test.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/groupResultSelection.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/gsapMutationClient.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/gsapParsedTween.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/gsapResizeSweep.test.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/gsapRuntimeKeyframes.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/gsapRuntimePatch.test.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/gsapRuntimePatch.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/gsapRuntimeReaders.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/gsapScriptCommitHelpers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/keyframeCacheAstLoad.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/keyframeCacheAstLoad.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/remoteFileReads.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/syncPeerComposition.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/syncPeerComposition.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/timelineEditingHelpers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/timelineTimingSync.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/timelineTimingSync.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useAppHotkeys.previewForwarding.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react/globals": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useAppHotkeys.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useAskAgentModal.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useAutomationSelectionKeyboard.test.tsx": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useBlockCatalog.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "react/globals": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useBlockCatalog.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useBlockHandlers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useCaptionDetection.sender.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useCaptionDetection.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useClipboard.source.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useClipboard.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useCompositionDimensions.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useConsoleErrorCapture.test.tsx": {
+    "react/globals": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useConsoleErrorCapture.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useDomEditCommits.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 14
+    }
+  },
+  "studio/src/hooks/useDomEditCommitsHelpers.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useDomEditCommitsHelpers.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useDomEditPersist.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useDomEditPreviewSync.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useDomGeometryCommit.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 6
+    }
+  },
+  "studio/src/hooks/useDomGeometryCommit.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useDomSelection.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useDomStyleCommit.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useEditHistoryActions.paint.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react/globals": {
+      "count": 4
+    }
+  },
+  "studio/src/hooks/useEditHistoryActions.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useElementLifecycleOps.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useElementPicker.test.ts": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useElementPicker.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useExternalFileChangeCoordinator.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useFileManager.importRecovery.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useFileManager.projectOwnership.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 7
+    }
+  },
+  "studio/src/hooks/useFileManager.ts": {
+    "od/no-api-path-literal": {
+      "count": 10
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useFileTree.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "typescript/no-this-alias": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useFrameCapture.test.tsx": {
+    "react/globals": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useFrameCapture.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useFreezeFrame.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useGestureRecording.test.tsx": {
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/hooks/useGestureRecording.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useGsapScriptCommits.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useGsapSelectionHandlers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useGsapTweenCache.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 5
+    }
+  },
+  "studio/src/hooks/useIsolatedCanvasPick.test.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useKeyframeKeyboard.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useLintModal.test.tsx": {
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useLintModal.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useMusicBeatAnalysis.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useMusicBeatAnalysis.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "studio/src/hooks/usePersistentEditHistory.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "studio/src/hooks/usePersistentEditHistory.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/usePopulateKeyframeCacheForFile.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/usePreviewPersistence.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useProjectAssetManifest.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useProjectFileWriter.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useRazorSplit.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useRemoveBackground.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useRenderClipContent.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 14
+    }
+  },
+  "studio/src/hooks/useRenderClipContent.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "studio/src/hooks/useSdkSession.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useServerConnection.hashProject.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 9
+    },
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useServerConnection.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/hooks/useStudioAutosave.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    },
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useStudioAutosave.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useStudioExternalFileChanges.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useStudioSelectionPublisher.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/hooks/useStudioSelectionPublisher.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useThumbnailStill.test.ts": {
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useTimelineEditing.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 5
+    }
+  },
+  "studio/src/hooks/useTimelineGroupEditing.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useTimelineLinkEditing.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/hooks/useToast.test.tsx": {
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/main.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AccountSettings.silentSignIn.test.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AccountSettings.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "typescript/no-non-null-asserted-optional-chain": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AccountSettings.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 4
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AgentConnectionDialog.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AgentConnectionDialog.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AgentSettings.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/ApplicationChrome.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/ApplicationChrome.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ArtifactViewer.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AssetBrowser.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/AssetComposer.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/AssetComposer.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AssetDetailWorkspace.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AssetLibraryImport.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AssetsPage.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-raw-storage": {
+      "count": 5
+    },
+    "od/no-shell-imports-product": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AssetsPage.tsx": {
+    "no-unused-vars": {
+      "count": 6
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-shell-imports-product": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 10
+    }
+  },
+  "studio/src/motion/AudioNavMenu.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AudioStudioLanding.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AudioStudioLanding.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/AutoCaptionsPanel.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/BrandCatalogGallery.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/BrandFilmstrip.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/BrandKitDetail.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "studio/src/motion/BrandKitInspector.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/BrandKitPage.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 8
+    }
+  },
+  "studio/src/motion/BrandKitPage.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/BrandStories.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/CaptionFlow.test.tsx": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/CaptionsPanel.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/CaptionsPanel.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/CinemaStudioPage.tsx": {
+    "od/no-cjk-literal": {
+      "count": 2
+    },
+    "od/no-locale-branch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/CommunityLink.tsx": {
+    "od/no-cjk-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ConnectionDialog.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/DiagnosticExport.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 6
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/DiagnosticExport.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/EntitlementModalHost.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/EntitlementPromoModal.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/EntitlementPromoModal.tsx": {
+    "od/no-constant-flag": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/EntitlementTouchpointCards.test.tsx": {
+    "typescript/no-non-null-asserted-optional-chain": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/EntitlementTouchpointCards.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/ExploreSpotlight.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ExploreSpotlight.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/FableModelHub.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/FableModelHubView.tsx": {
+    "od/no-shell-imports-product": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/FableShowcasePrimitives.tsx": {
+    "od/no-shell-imports-product": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/GenerationParameters.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/GenerationParameters.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/GitHubLink.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/HomeTemplates.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/HomeTemplates.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/HubVideoWall.tsx": {
+    "od/no-cjk-literal": {
+      "count": 7
+    },
+    "od/no-locale-branch": {
+      "count": 3
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "unicorn/no-new-array": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/McpConnectionPage.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 6
+    },
+    "od/no-locale-branch": {
+      "count": 18
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/McpConnectionPage.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-shell-imports-product": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/McpDeveloperDrawer.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/McpTemplateShowcase.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MediaGenerationHistory.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/MediaGenerator.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/ModelEditor.tsx": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ModelHub.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ModelHub.tracking.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ModelHub.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/no-new-array": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ModelSettings.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionApp.test.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 13
+    },
+    "od/no-raw-storage": {
+      "count": 8
+    }
+  },
+  "studio/src/motion/MotionApp.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionAppShell.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionHistoryPanel.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionHistoryPanel.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionSessionFrame.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 8
+    }
+  },
+  "studio/src/motion/MotionSessionFrame.tsx": {
+    "od/no-raw-storage": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "studio/src/motion/MotionStudioHost.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionStudioHost.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/MotionTimelineMedia.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/OpenMotionAgentTools.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/PreviewCanvasMenu.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/PrivacySettings.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ProjectArchives.tsx": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/ProjectConversation.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/ProjectConversation.tsx": {
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ProviderSetupNotice.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/RelatedTemplatePreviews.test.tsx": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/ResizablePane.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 7
+    }
+  },
+  "studio/src/motion/ResizablePane.tsx": {
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ReviewCommentsPanel.test.tsx": {
+    "od/no-window-bus": {
+      "count": 7
+    }
+  },
+  "studio/src/motion/ReviewCommentsPanel.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 6
+    }
+  },
+  "studio/src/motion/ScenarioMegaMenu.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/ScenarioNavigation.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SettingsCenter.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SkillMedia.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SkillsPage.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 6
+    }
+  },
+  "studio/src/motion/SoundComposer.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SoundParameters.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SoundPlayerDock.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/SoundStudioWorkspace.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SoundStudioWorkspace.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/SoundWaveforms.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/StudioIdeas.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/StudioTemplateShelf.tsx": {
+    "od/no-cjk-literal": {
+      "count": 6
+    }
+  },
+  "studio/src/motion/SuperAgentPromptPage.tsx": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-shell-imports-product": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/TemplateDetailReview.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/TemplateHandoffInfo.tsx": {
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/TemplateLibraryDialog.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 19
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/TemplateLibraryDialog.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/TemplateLibraryNavigation.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/TemplateMotionGuide.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/TemplateMotionGuide.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/TimelineCaptionActions.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/TimelineMediaBar.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/TranscriptEditor.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/TranscriptPanel.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/WebBrowser.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/WorkspaceFrame.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/WorkspaceMenuButton.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/WorkspacePageNavigation.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 18
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-window-bus": {
+      "count": 1
+    },
+    "typescript/no-non-null-asserted-optional-chain": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/accountOffer.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/artifactBrowser.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/assetClient.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/assetClient.ts": {
+    "od/no-api-path-literal": {
+      "count": 7
+    },
+    "od/no-raw-fetch": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/authRecovery.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 9
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/authRecovery.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/authRecoveryStore.ts": {
+    "od/no-raw-storage": {
+      "count": 17
+    },
+    "od/no-swallowed-catch": {
+      "count": 9
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/brandKitClient.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/brandStoryData.ts": {
+    "od/no-cjk-literal": {
+      "count": 9
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/brandStoryLearning.ts": {
+    "od/no-cjk-literal": {
+      "count": 86
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaign/ExploreBlackFridayHero.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaign/ExploreBlackFridayHero.tsx": {
+    "od/no-locale-branch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaign/ExploreBlackFridaySpotlight.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaign/Magi2LaunchModal.test.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 9
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaign/Magi2LaunchModal.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 6
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaign/magi2LaunchModalConfig.ts": {
+    "od/no-locale-branch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 9
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/campaignAttribution.ts": {
+    "od/no-locale-branch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/cinemaTemplates.ts": {
+    "od/no-cjk-literal": {
+      "count": 20
+    }
+  },
+  "studio/src/motion/cloudFeatureGates.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/compressReferenceImage.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/diagnosticRequests.ts": {
+    "od/no-raw-fetch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/diagnostics.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 11
+    },
+    "od/no-error-message-match": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 5
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/diagnostics.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/editorTracking.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/exploreTracking.ts": {
+    "od/no-shell-imports-product": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/GameAgentLaunchModal.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/GameAssetsSection.tsx": {
+    "no-unused-vars": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/GameLeaderboards.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/game/GameMarket.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/GameMarketBar.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/GameStage1.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 9
+    },
+    "od/no-locale-branch": {
+      "count": 3
+    },
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/motion/game/GameStudio.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-constant-flag": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 9
+    }
+  },
+  "studio/src/motion/game/PublishTargets.tsx": {
+    "od/no-cjk-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/game/externalPlayableGames.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/gameCatalog.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    },
+    "od/no-cjk-literal": {
+      "count": 12
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/game/gameClientPrompts.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-cjk-literal": {
+      "count": 42
+    },
+    "od/no-locale-branch": {
+      "count": 11
+    }
+  },
+  "studio/src/motion/game/gameLeaderboardData.ts": {
+    "od/no-cjk-literal": {
+      "count": 5
+    }
+  },
+  "studio/src/motion/game/gameMarketTrends.ts": {
+    "od/no-cjk-literal": {
+      "count": 13
+    },
+    "od/no-locale-branch": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/gatewayClient.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/githubRepository.test.ts": {
+    "od/no-raw-storage": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/githubRepository.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/googleOneTap.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 12
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/googleOneTap.tsx": {
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 8
+    },
+    "od/no-swallowed-catch": {
+      "count": 12
+    },
+    "od/no-window-bus": {
+      "count": 4
+    },
+    "unicorn/no-useless-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/guestEntryFlow.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 11
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/guestLoginResume.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 11
+    },
+    "od/no-raw-storage": {
+      "count": 5
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/model-hubs/fableCollection.ts": {
+    "od/no-shell-imports-product": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/modelHubs.ts": {
+    "od/no-shell-imports-product": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/motionDocument.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/observability.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 23
+    }
+  },
+  "studio/src/motion/odSilentSignIn.test.ts": {
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/odSilentSignIn.ts": {
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/p2Deferred.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/p2DeferredPanels.test.tsx": {
+    "od/no-shell-imports-product": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/reporting.ts": {
+    "no-control-regex": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/resolveWorkspaceRoute.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/resolveWorkspaceRoute.ts": {
+    "od/no-cjk-literal": {
+      "count": 8
+    }
+  },
+  "studio/src/motion/settingsValidation.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/studioTracking.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/studioTracking.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/swrCache.test.ts": {
+    "od/no-raw-storage": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/swrCache.ts": {
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/templateContribution.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/templateCredits.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/templateHandoff.test.ts": {
+    "od/no-raw-storage": {
+      "count": 5
+    }
+  },
+  "studio/src/motion/templateHandoff.ts": {
+    "od/no-cjk-literal": {
+      "count": 11
+    },
+    "od/no-locale-branch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/templateSearch.ts": {
+    "od/no-cjk-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/motion/tracertClient.test.ts": {
+    "no-unsafe-optional-chaining": {
+      "count": 4
+    },
+    "od/no-raw-storage": {
+      "count": 7
+    }
+  },
+  "studio/src/motion/tracertClient.ts": {
+    "od/no-swallowed-catch": {
+      "count": 9
+    }
+  },
+  "studio/src/motion/tracking.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/trackingDeviceId.ts": {
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/motion/useAudioWaveforms.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useCaptionTracks.ts": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useIntegrationInfo.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useLocalAgents.ts": {
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/motion/useMediaCatalog.ts": {
+    "od/no-window-bus": {
+      "count": 4
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useProviderDirectory.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/motion/useReviewComments.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useTemplateImpressions.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useTemplateLibraryCatalog.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useTemplateSearchContext.test.tsx": {
+    "react/globals": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/useWorkspace.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 7
+    },
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "od/no-window-bus": {
+      "count": 8
+    }
+  },
+  "studio/src/motion/useWorkspace.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-cjk-literal": {
+      "count": 4
+    },
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 2
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/voicePreviews.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/motion/workspaceRouting.ts": {
+    "od/no-cjk-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/player/committedPreview.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/BeatStrip.test.tsx": {
+    "od/no-window-bus": {
+      "count": 14
+    }
+  },
+  "studio/src/player/components/BeatStrip.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/ClipContextMenu.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/ClipPeakMarks.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/player/components/CompositionThumbnail.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 20
+    },
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/player/components/CompositionThumbnail.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 4
+    }
+  },
+  "studio/src/player/components/EditModal.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/EditModal.tsx": {
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/ImageThumbnail.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 12
+    }
+  },
+  "studio/src/player/components/IsolatedHoverPlayer.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/IsolatedPlayer.test.tsx": {
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/player/components/IsolatedPlayer.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/Player.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 6
+    }
+  },
+  "studio/src/player/components/Player.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/PreviewCompositionLoading.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/PreviewSeekBar.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/ShortcutsPanel.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/Timeline.readOnly.test.tsx": {
+    "od/no-window-bus": {
+      "count": 7
+    }
+  },
+  "studio/src/player/components/Timeline.virtualization.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/TimelineAutomationLane.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/TimelineClipDiamonds.test.tsx": {
+    "od/no-window-bus": {
+      "count": 25
+    }
+  },
+  "studio/src/player/components/TimelineGroupRow.test.tsx": {
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/TimelineLanes.tsx": {
+    "unicorn/no-useless-length-check": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/TimelineTrackAudioControls.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/TimelineTrackAudioControls.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/TimelineTrackHeader.test.tsx": {
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/VideoThumbnail.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/player/components/audioClipLink.test.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/automationClipboard.ts": {
+    "react-hooks/rules-of-hooks": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/automationLaneGeometry.test.ts": {
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/automationSimplify.ts": {
+    "unicorn/no-new-array": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/clipMenuAudioItems.noShell.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/clipMenuNormalize.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/clipMenuNormalize.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/clipPeakMap.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/clipPeakMap.ts": {
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "studio/src/player/components/thumbnailUtils.test.ts": {
+    "no-irregular-whitespace": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 18
+    }
+  },
+  "studio/src/player/components/thumbnailUtils.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/timelineClipDragCommit.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/timelineClipDragGestureLifecycle.test.ts": {
+    "od/no-window-bus": {
+      "count": 13
+    }
+  },
+  "studio/src/player/components/timelineClipDragGestureLifecycle.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/timelineDragDrop.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/timelineDragDrop.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/timelineSnapping.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/useTimelineClipDrag.resize.test.tsx": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/useTimelineGeometryFocusOrder.test.tsx": {
+    "react-hooks/rules-of-hooks": {
+      "count": 2
+    }
+  },
+  "studio/src/player/components/useTimelineKeyframeHandlers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/player/components/useTimelinePlayhead.test.tsx": {
+    "no-setter-return": {
+      "count": 1
+    }
+  },
+  "studio/src/player/components/useTimelineRowVirtualization.test.tsx": {
+    "no-setter-return": {
+      "count": 1
+    }
+  },
+  "studio/src/player/hooks/isolatedTimelineRouting.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 5
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/player/hooks/previewMessageRouter.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/player/hooks/timelineSyncHydration.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/hooks/usePlaybackKeyboard.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/hooks/useShadowPreviewReload.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.hiddenPause.test.ts": {
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.metadata.test.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.play.test.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.playLock.test.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.seek.test.ts": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.shadowReload.test.ts": {
+    "od/no-window-bus": {
+      "count": 6
+    }
+  },
+  "studio/src/player/hooks/useTimelinePlayer.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/hooks/useTimelineSyncCallbacks.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/isolatedSelectionPaint.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/player/lib/audioWaveformLoader.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/bridgePlaybackAdapter.test.ts": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/player/lib/clientCompositionCapture.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 40
+    },
+    "od/no-raw-fetch": {
+      "count": 5
+    },
+    "od/no-window-bus": {
+      "count": 11
+    }
+  },
+  "studio/src/player/lib/clientCompositionCapture.ts": {
+    "od/no-swallowed-catch": {
+      "count": 8
+    },
+    "unicorn/no-new-array": {
+      "count": 2
+    }
+  },
+  "studio/src/player/lib/cloudCompositionPoster.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 9
+    }
+  },
+  "studio/src/player/lib/cloudCompositionPoster.ts": {
+    "no-control-regex": {
+      "count": 2
+    },
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/cloudTimelinePreviews.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 16
+    }
+  },
+  "studio/src/player/lib/compositionSpriteCache.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 5
+    }
+  },
+  "studio/src/player/lib/compositionSpriteCache.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/mediaFetch.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "studio/src/player/lib/mediaFetch.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/playbackAdapter.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/previewAssetReadiness.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 8
+    }
+  },
+  "studio/src/player/lib/previewAssetReadiness.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/previewLease.test.ts": {
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/player/lib/previewLease.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/remoteCompositionFilmstrip.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 10
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/player/lib/remoteCompositionFilmstrip.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/runtimeProtocol.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/thumbnailDiskCache.test.ts": {
+    "od/no-raw-storage": {
+      "count": 14
+    }
+  },
+  "studio/src/player/lib/thumbnailDiskCache.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/thumbnailFrameCache.ts": {
+    "react-hooks/rules-of-hooks": {
+      "count": 2
+    }
+  },
+  "studio/src/player/lib/thumbnailImageDecoder.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 11
+    }
+  },
+  "studio/src/player/lib/thumbnailVideoDecoder.test.ts": {
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 7
+    }
+  },
+  "studio/src/player/lib/timelineHistoryRestore.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/player/lib/timelineIframeHelpers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "studio/src/player/peerTimingPreview.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/player/peerTimingPreview.ts": {
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "studio/src/player/sceneSwap.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/render/audioMixer.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/render/browserExport.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 9
+    }
+  },
+  "studio/src/render/browserExport.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 8
+    }
+  },
+  "studio/src/render/browserExportPreflight.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/render/isolatedBrowserExport.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 20
+    }
+  },
+  "studio/src/render/isolatedBrowserExport.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/render/layoutSnapshot.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/router/createAppRouter.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/router/lazyPages.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/AssetPoolPanel.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/ScenarioAgentModeView.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/ScenarioHeader.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/ScenarioHub.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/ScenarioRunHistoryDialog.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/ScenarioStage.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/scenario/ScenarioWorkspace.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 14
+    },
+    "od/no-raw-storage": {
+      "count": 10
+    }
+  },
+  "studio/src/scenario/ScenarioWorkspace.tsx": {
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 6
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/scenarioClient.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/steps/BriefStep.tsx": {
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/steps/MediaStep.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/scenario/steps/MotionPanel.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/steps/SocialPackStep.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/steps/WebPageStep.test.tsx": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/scenario/steps/WebPageStep.tsx": {
+    "od/no-cjk-literal": {
+      "count": 35
+    },
+    "od/no-locale-branch": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 5
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/steps/briefPresets.ts": {
+    "od/no-cjk-literal": {
+      "count": 68
+    }
+  },
+  "studio/src/scenario/steps/stepUtils.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/useBriefAutosave.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/scenario/useScenarioRun.test.tsx": {
+    "od/no-window-bus": {
+      "count": 5
+    }
+  },
+  "studio/src/scenario/useScenarioRun.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/startStudio.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/styles/hexRatchet.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "studio/src/telemetry/canary.test.ts": {
+    "od/no-raw-storage": {
+      "count": 10
+    }
+  },
+  "studio/src/telemetry/canary.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/telemetry/client.test.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/telemetry/config.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/telemetry/distinctId.test.ts": {
+    "od/no-raw-storage": {
+      "count": 12
+    }
+  },
+  "studio/src/telemetry/distinctId.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/telemetry/ioRecovery.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/telemetry/ioRecovery.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/telemetry/policy.test.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/template-guide/actions.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/src/template-guide/actions.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 5
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/template-guide/page.ts": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    },
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 2
+    }
+  },
+  "studio/src/timelineStackingSyncExport.test.tsx": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/assetClickBehavior.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/assetClickBehavior.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/chunkLoadRecovery.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/chunkReload.test.ts": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/clipboard.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/cloudEditHistory.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/cloudRuntime.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/designInputTracking.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/domEditSaveQueue.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/editorOpeningValidation.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/editorOpeningValidation.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/gsapSoftReload.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/gsapSoftReload.ts": {
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "studio/src/utils/gsapUndoRestore.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/gsapUndoRestore.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/idlePreload.test.ts": {
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/localConnectBridge.ts": {
+    "od/no-swallowed-catch": {
+      "count": 5
+    }
+  },
+  "studio/src/utils/localUploadPreviewStore.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/mediaDerivedBus.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/orderedProjectEdits.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "unicorn/no-await-in-promise-methods": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/orderedProjectEdits.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/orderedTimelineEdits.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/platformHost.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 4
+    },
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/utils/platformHost.ts": {
+    "od/no-swallowed-catch": {
+      "count": 22
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/previewPrefetch.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/previewPrefetch.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/projectCompositionPath.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/projectCompositionPath.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/projectEditBatch.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/projectRouting.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    }
+  },
+  "studio/src/utils/projectRouting.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/razorSplitTransaction.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/razorSplitTransaction.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/readCurrentProjectSource.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/readVersionedSource.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/sceneHold.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/sdkResolverShadow.test.ts": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/sdkResolverShadow.ts": {
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/softReloadTargets.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/studioApiFetch.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 22
+    }
+  },
+  "studio/src/utils/studioApiFetch.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/studioDebug.test.ts": {
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/studioDebug.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioHelpers.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioHelpers.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/studioHostTheme.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 9
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioPendingEdits.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioPendingEdits.ts": {
+    "od/no-window-bus": {
+      "count": 4
+    }
+  },
+  "studio/src/utils/studioPreviewHelpers.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioSaveDiagnostics.ts": {
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/studioSelectionSnapshot.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioSelectionSnapshot.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioTextEdits.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 9
+    }
+  },
+  "studio/src/utils/studioTextEdits.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "studio/src/utils/studioTheme.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 6
+    }
+  },
+  "studio/src/utils/studioUiPreferences.ts": {
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/studioUrlState.test.ts": {
+    "od/no-window-bus": {
+      "count": 2
+    }
+  },
+  "studio/src/utils/timelineCompositionInsert.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "studio/src/utils/typingSave.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/velocityEaseFitter.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/src/utils/workspaceHistory.ts": {
+    "od/no-window-bus": {
+      "count": 3
+    }
+  },
+  "studio/src/webmcp/tracking.ts": {
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "studio/src/webmcp/useStudioAgentTools.polyfill.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/src/webmcp/useStudioAgentTools.test.tsx": {
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/aroll-backdrop.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/assets-use.mjs": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/catalog-drop-loading.mjs": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 5
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/chrome-executable.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/cloud-history-conflicts.mjs": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    }
+  },
+  "studio/tests/e2e/composition-drop-loading.mjs": {
+    "od/no-process-env": {
+      "count": 5
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/design-panel.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/case.mjs": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 6
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 9
+    },
+    "unicorn/prefer-string-starts-ends-with": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/ratchet.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/render.mjs": {
+    "od/no-swallowed-catch": {
+      "count": 6
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/report.mjs": {
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/run.mjs": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/sequences.mjs": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/server.test.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/edit-accuracy/trace.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/fade-handles.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/filmstrip-controls.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/inline-text-caret.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/local-fonts.mjs": {
+    "od/no-api-path-literal": {
+      "count": 4
+    },
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 6
+    },
+    "od/no-raw-fetch": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/tests/e2e/ordered-canvas-drags.mjs": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/preview-divider-resize.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/preview-peer-recovery.mjs": {
+    "od/no-error-message-match": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    },
+    "od/no-window-bus": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/preview-receipt-harness.mjs": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-process-env": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/preview-receipt-ownership.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  },
+  "studio/tests/e2e/project-switch.mjs": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 5
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/render-selects.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/responsive-cloud-undo.mjs": {
+    "od/no-api-path-literal": {
+      "count": 5
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/selection-paint.mjs": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/source-probe-reasons.mjs": {
+    "od/no-cjk-literal": {
+      "count": 3
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/split-undo-rows.mjs": {
+    "od/no-process-env": {
+      "count": 4
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    }
+  },
+  "studio/tests/e2e/studio-open-counts.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "studio/tests/e2e/thumbnail-save.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "studio/tests/e2e/timeline-bulk-actions.mjs": {
+    "od/no-process-env": {
+      "count": 11
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
+  "studio/tests/e2e/timeline-snap-release.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/timeline-trim-snap.mjs": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "studio/tests/e2e/timeline-virtualization.mjs": {
+    "od/no-process-env": {
+      "count": 8
+    }
+  },
+  "studio/tests/e2e/trim-to-playhead.mjs": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-process-env": {
+      "count": 3
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    }
+  },
+  "studio/tests/e2e/undo-after-drag.mjs": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 8
+    }
+  },
+  "studio/tests/e2e/undo-socket-pool.mjs": {
+    "od/no-process-env": {
+      "count": 4
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 4
+    }
+  },
+  "studio/tests/e2e/webmcp-edit-loop.mjs": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-cjk-literal": {
+      "count": 3
+    },
+    "od/no-process-env": {
+      "count": 4
+    },
+    "od/no-raw-storage": {
+      "count": 1
+    }
+  },
+  "studio/tests/orderedEditFixture.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "studio/vite.config.ts": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "studio/vite.dev.config.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "template-catalog.ts": {
+    "od/no-cjk-literal": {
+      "count": 14
+    }
+  },
+  "template-library.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-cjk-literal": {
+      "count": 7
+    }
+  },
+  "tests/capture-retry.test.ts": {
+    "od/no-error-message-match": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "tests/ci-scope.test.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "tests/cloud/api-integration.test.ts": {
+    "no-unsafe-optional-chaining": {
+      "count": 5
+    },
+    "no-unused-vars": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 203
+    },
+    "od/no-process-env": {
+      "count": 2
+    },
+    "typescript/no-non-null-asserted-optional-chain": {
+      "count": 1
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/cloud/assets-cas.test.ts": {
+    "unicorn/no-thenable": {
+      "count": 4
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/cloud/auth-amr-grants.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "tests/cloud/auth-oidc-dev.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "tests/cloud/catalog-cas.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 28
+    },
+    "typescript/no-this-alias": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/cloud/catalog-filmstrip-autobake.test.ts": {
+    "od/no-raw-fetch": {
+      "count": 7
+    },
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "tests/cloud/catalog-list-cache.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 4
+    }
+  },
+  "tests/cloud/cloud-tracking.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 7
+    },
+    "od/no-process-env": {
+      "count": 20
+    }
+  },
+  "tests/cloud/composition-filmstrips.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/cloud/game-catalog-and-mcp.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 13
+    }
+  },
+  "tests/cloud/infra-db.test.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "tests/cloud/mcp-http.test.ts": {
+    "od/no-process-env": {
+      "count": 2
+    }
+  },
+  "tests/cloud/model-gateway.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 42
+    }
+  },
+  "tests/cloud/observability.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "tests/cloud/onboarding.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 7
+    }
+  },
+  "tests/cloud/one-tap-routes.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 8
+    },
+    "od/no-process-env": {
+      "count": 4
+    }
+  },
+  "tests/cloud/preview-asset-readiness.test.ts": {
+    "unicorn/no-useless-spread": {
+      "count": 4
+    }
+  },
+  "tests/cloud/preview-browser-export.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "tests/cloud/preview-thumbnail-capture.test.ts": {
+    "no-unsafe-optional-chaining": {
+      "count": 2
+    },
+    "od/no-api-path-literal": {
+      "count": 2
+    }
+  },
+  "tests/cloud/redis-event-bus.test.ts": {
+    "typescript/no-this-alias": {
+      "count": 1
+    }
+  },
+  "tests/cloud/studio-diskless.test.ts": {
+    "no-unsafe-optional-chaining": {
+      "count": 1
+    },
+    "od/no-api-path-literal": {
+      "count": 133
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    }
+  },
+  "tests/cloud/text-patch-boundaries.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/cloud/text-revision-readers.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 8
+    },
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/cloud/text-revision-storage.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/cloud/version-optimistic-lock.test.ts": {
+    "no-unsafe-optional-chaining": {
+      "count": 4
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/cloud/worker-media.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "unicorn/no-thenable": {
+      "count": 8
+    },
+    "unicorn/no-useless-fallback-in-spread": {
+      "count": 2
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/cloud/worker-render-env.test.ts": {
+    "od/no-process-env": {
+      "count": 8
+    },
+    "unicorn/no-thenable": {
+      "count": 2
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/command-lifecycle.test.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "tests/connect-script-e2e.test.ts": {
+    "od/no-raw-fetch": {
+      "count": 5
+    }
+  },
+  "tests/connect-script.test.ts": {
+    "od/no-raw-fetch": {
+      "count": 26
+    }
+  },
+  "tests/design-system.test.ts": {
+    "od/no-raw-fetch": {
+      "count": 4
+    }
+  },
+  "tests/desktop-security-audit.test.ts": {
+    "od/no-raw-fetch": {
+      "count": 9
+    }
+  },
+  "tests/desktop-showcase-e2e.test.ts": {
+    "od/no-process-env": {
+      "count": 4
+    },
+    "od/no-raw-fetch": {
+      "count": 4
+    }
+  },
+  "tests/dsh-distribution.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/dsh-release.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/fixtures/account-cli.mjs": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "tests/game-static-play.test.ts": {
+    "od/no-error-message-match": {
+      "count": 2
+    }
+  },
+  "tests/inline-storyboard.test.ts": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "unicorn/no-useless-spread": {
+      "count": 1
+    }
+  },
+  "tests/install-guide.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "tests/install-public-skill.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/library-install.test.mjs": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "tests/mcp-onboarding.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    }
+  },
+  "tests/media-transfer.test.ts": {
+    "od/no-process-env": {
+      "count": 17
+    }
+  },
+  "tests/prism-fixture.ts": {
+    "od/no-cjk-literal": {
+      "count": 4
+    }
+  },
+  "tests/recreate-measure.test.ts": {
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "tests/registry-download.test.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "tests/release-scan.test.mjs": {
+    "od/no-error-message-match": {
+      "count": 2
+    }
+  },
+  "tests/release-workflows.test.mjs": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "no-useless-escape": {
+      "count": 2
+    },
+    "od/no-process-env": {
+      "count": 3
+    }
+  },
+  "tests/repository-storage.test.ts": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/spa-routes.test.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    }
+  },
+  "tests/template-cards-ui.test.ts": {
+    "typescript/no-this-alias": {
+      "count": 1
+    }
+  },
+  "tests/template-library.test.ts": {
+    "no-useless-escape": {
+      "count": 1
+    }
+  },
+  "tests/template-registry-consumer.test.mjs": {
+    "od/no-process-env": {
+      "count": 1
+    }
+  },
+  "tests/tracking-package.ts": {
+    "od/no-api-path-literal": {
+      "count": 3
+    },
+    "od/no-process-env": {
+      "count": 6
+    }
+  },
+  "tracking/browser.ts": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "tracking/core.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "tracking/host.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "tracking/studio-properties.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "tracking/task-ledger.ts": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "web/connect.ts": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "web/final-video-component.js": {
+    "od/no-cjk-literal": {
+      "count": 15
+    },
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "web/template-gallery.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 2
+    },
+    "od/no-swallowed-catch": {
+      "count": 4
+    }
+  }
+}
