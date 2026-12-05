@@ -177,7 +177,7 @@ the campaign window. Pricing clicks also send `entry_id`, equal to that click's 
 checkout-return `entitlement_refresh_result` with the matching `hook_id` and `entry_id` when the window
 regains focus. `utm_medium`, `hook_id`, and the click's `area`/`element` tell each entry apart; dedicated
 entry sources need AMR to register them first.
-The campaign shows from 2026-11-21 18:00 until 2026-12-05 00:00 Beijing time. Outside that window the banner is hidden,
+The campaign shows from 2026-11-21 18:00 until 2026-12-12 00:00 Beijing time. Outside that window the banner is hidden,
 the Pricing entry has no badge, links omit `utm_campaign` and clicks omit `campaign_id`. A dismissed banner stays
 hidden for the rest of the visitor's local day and returns the next day.
 
