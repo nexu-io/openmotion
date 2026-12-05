@@ -246,6 +246,7 @@ jobs:
             tests/command-lifecycle.test.ts \
             tests/brand-catalog.test.ts \
             tests/brand-cover.test.ts \
+            tests/brand-http.test.ts \
             tests/design-catalog.test.ts \
             tests/font-catalog.test.ts \
             tests/font-specimen.test.ts \

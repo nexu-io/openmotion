@@ -10,6 +10,15 @@ import { brandCoversFor } from './brand-cover.ts';
 import { brandCatalogArtworkUrl } from '../shared/brand-catalog.ts';
 import { brandKitWebsite } from '../shared/brand-kit.ts';
 
+export function brandKitHttpError(error: unknown): { status: number; error: string } {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  const message = error instanceof Error ? error.message : '';
+  if (code === 'ENOENT') return { status: 404, error: 'Brand Kit resource not found' };
+  if (message.startsWith('BRAND_KIT_CHANGED')) return { status: 409, error: 'BRAND_KIT_CHANGED' };
+  if (message.startsWith('REQUEST_ID_CONFLICT')) return { status: 409, error: 'REQUEST_ID_CONFLICT' };
+  return { status: 400, error: 'Brand Kit request could not be completed' };
+}
+
 export async function brandKitHttp(
   req: IncomingMessage,
   res: ServerResponse,
@@ -180,9 +189,8 @@ export async function brandKitHttp(
     }
     return json(405, { error: "Unsupported Brand Kit operation" });
   } catch (error) {
-    return json(
-      (error as NodeJS.ErrnoException).code === "ENOENT" ? 404 : /^(?:BRAND_KIT_CHANGED|REQUEST_ID_CONFLICT):/.test((error as Error).message) ? 409 : 400,
-      { error: (error as Error).message },
-    );
+    // Never echo the raw error: it can carry absolute paths or fetched host names.
+    const { status, error: message } = brandKitHttpError(error);
+    return json(status, { error: message });
   }
 }
