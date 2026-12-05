@@ -2,4 +2,4 @@
 # local blame, run once: git config blame.ignoreRevsFile .git-blame-ignore-revs
 #
 # Repository-wide oxfmt formatting (mechanical, no behavior change)
-e249322d204ba12cd0995632f194127878d72024
+9d3290925f02bc61923233ba9fe0dc9203e706cc
