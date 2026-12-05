@@ -1,4 +1,4 @@
-import { editorProjectIdFromPath, isEditorSpaPath } from '../../../shared/spa-routes';
+import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 
 export const WORKSPACE_LOCATION_CHANGED = 'motion:workspace-location';
 const entryKey = 'openmotionHistoryIndex';
@@ -10,16 +10,14 @@ export type WorkspaceSource = { href: string; index: number };
 export type WorkspaceLocationState = {
   [sourceKey]?: WorkspaceSource | null;
   [settingsSourceKey]?: WorkspaceSource | null;
-  motionLandingHref?: string;
   [key: string]: unknown;
 };
-
-type WorkspaceLocation = { pathname: string; search: string; hash: string; state?: unknown };
 
 type RouterHistoryBridge = {
   basename?: string;
   product?: boolean;
   navigate: (to: string | number, options?: { replace?: boolean; state?: WorkspaceLocationState }) => Promise<void> | void;
+  isLegacyRootEntry?: () => boolean;
   getLocationState: () => unknown;
   getIndex: () => number | null;
 };
@@ -39,21 +37,9 @@ export function workspaceEditorProjectId(pathname?: string): string | null {
   return editorProjectIdFromPath(workspacePathname(pathname));
 }
 
-export function isMotionLandingRoot({ pathname, search, hash, state }: WorkspaceLocation): boolean {
-  if (pathname !== '/') return false;
-  if ((state as WorkspaceLocationState | null)?.motionLandingHref === search + hash) return true;
-  return !new URLSearchParams(search).has('page') && !isEditorSpaPath(pathname, search, hash);
-}
-
-export function workspacePagePathname(current: WorkspaceLocation = {
-  pathname: workspacePathname(),
-  search: location.search,
-  hash: location.hash,
-  state: workspaceLocationState(),
-}): string {
-  return activeBridge?.basename && activeBridge.basename !== '/' && isMotionLandingRoot(current)
-    ? '/motion'
-    : current.pathname;
+export function workspacePagePathname({ pathname } = { pathname: workspacePathname() }): string {
+  if (pathname !== '/' || !activeBridge?.basename || activeBridge.basename === '/') return pathname;
+  return activeBridge.isLegacyRootEntry?.() ? '/' : '/motion';
 }
 
 function isGatewayPath(pathname: string): boolean {

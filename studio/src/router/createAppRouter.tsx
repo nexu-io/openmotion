@@ -7,7 +7,7 @@ import {
   type RouteObject,
 } from "react-router";
 import { registerWorkspaceHistoryBridge } from "../utils/workspaceHistory";
-import { LegacyQueryRedirect } from "./LegacyQueryRedirect";
+import { initializeMountedBookmark, LegacyQueryRedirect } from "./LegacyQueryRedirect";
 import { getRouteDefinition, type WorkspaceRouteId } from "./routeRegistry";
 
 export type AppRouteHandle = {
@@ -36,7 +36,7 @@ function motionRoutes(mounted: boolean): RouteObject[] {
     {
       index: true,
       handle: handleFor(mounted ? "motion" : "explore"),
-      element: <LegacyQueryRedirect mounted={mounted} />,
+      element: mounted ? null : <LegacyQueryRedirect />,
     },
     leaf("explore", "explore"),
     leaf("explore/:community", "explore"),
@@ -130,6 +130,7 @@ export function connectWorkspaceRouter(
   router: WorkspaceRouter,
   { memory = false, product = false }: Pick<AppRouterOptions, "memory" | "product"> = {},
 ): () => void {
+  const legacyRootKey = product ? initializeMountedBookmark(router) : undefined;
   const memoryKeys: string[] = [router.state.location.key];
   let memoryIdx = 0;
   const unsubscribe = memory
@@ -152,6 +153,7 @@ export function connectWorkspaceRouter(
     product,
     navigate: (to, options) =>
       typeof to === "number" ? router.navigate(to) : router.navigate(to, options),
+    isLegacyRootEntry: () => router.state.location.key === legacyRootKey,
     getLocationState: () => router.state.location.state,
     getIndex: () => (memory ? memoryIdx : (history.state?.idx ?? 0)),
   });

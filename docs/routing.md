@@ -20,7 +20,7 @@ All workspace route registration, Data Router wiring, and lazy surface managemen
 
 ## Motion product mount
 
-The repository's [product manifest](../open-design.json) declares the `./App` entry. The [Motion entry](../studio/src/motion/App.tsx) exports `mount(el, ctx)` and owns its React root and browser data router. The host supplies the basename, normally `/motion`. The mount renders Motion Studio at that base and keeps legacy root query and hash bookmarks working there. It covers the standalone MCP setup page and treats unmatched paths and incorrectly cased static paths as 404s.
+The repository's [product manifest](../open-design.json) declares the `./App` entry. The [Motion entry](../studio/src/motion/App.tsx) exports `mount(el, ctx)` and owns its React root and browser data router. The host supplies the basename, normally `/motion`. On mount, the router resolves legacy bookmarks at that base once. A direct project hash opens the editor. A bookmark with `?page=motion` opens Motion Studio and preserves its hash through template previews and history traversal. It covers the standalone MCP setup page and treats unmatched paths and incorrectly cased static paths as 404s.
 
 Product navigation uses the active router, including history replacement and traversal. Gateway destinations under `/auth`, `/mcp` and `/motion-api` stay at the origin root. The standalone SPA continues to supply Game and Settings. The mounted entry disables campaigns and disposes its router when the host unmounts it.
 

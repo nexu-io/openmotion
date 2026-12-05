@@ -1,7 +1,7 @@
-import { Navigate, useLocation } from "react-router";
+import { Navigate, useLocation, type createBrowserRouter } from "react-router";
+import { isEditorSpaPath } from "../../../shared/spa-routes";
 import { findLandingScene } from "../../../shared/studio-catalog";
 import { workspacePageHref } from "../motion/workspacePageRouting";
-import { isMotionLandingRoot } from "../utils/workspaceHistory";
 
 const WORKSPACE_ORIGIN = "http://workspace.local";
 
@@ -73,29 +73,29 @@ export function resolveLegacyQueryRedirect(
   return canonical;
 }
 
-/**
- * Mounted on the root `/` index route to transparently `replace` legacy
- * query-driven bookmarks onto their canonical semantic path URLs without
- * adding an extra browser history entry or losing `location.state`.
- */
-export function LegacyQueryRedirect({ mounted = false }: { mounted?: boolean }) {
-  const routerLocation = useLocation();
-  if (mounted && isMotionLandingRoot(routerLocation)) return null;
-  const target = resolveLegacyQueryRedirect(
-    routerLocation.pathname,
-    routerLocation.search,
-    routerLocation.hash,
-  );
-  if (!target) return null;
-  if (mounted) {
-    const { pathname, search, hash } = new URL(target, WORKSPACE_ORIGIN);
-    if (pathname === "/motion" || pathname === "/motion/") {
-      const suffix = search + hash;
-      const state = isMotionLandingRoot({ pathname: "/", search, hash })
-        ? routerLocation.state
-        : { ...routerLocation.state, motionLandingHref: suffix };
-      return <Navigate to={"/" + suffix} replace state={state} />;
-    }
+export function initializeMountedBookmark(
+  router: ReturnType<typeof createBrowserRouter>,
+): string | undefined {
+  const { pathname, search, hash, state, key } = router.state.location;
+  const base = (router.basename ?? "/").replace(/\/$/, "");
+  if (pathname !== base && pathname !== base + "/") return;
+  if (!new URLSearchParams(search).has("page")) {
+    if (state?.motionLanding === true || state?.motionLandingHref === search + hash) return;
+    if (!isEditorSpaPath("/", search, hash)) return;
   }
-  return <Navigate to={target} replace state={routerLocation.state} />;
+
+  const target = resolveLegacyQueryRedirect("/", search, hash);
+  if (!target) return key;
+  const url = new URL(target, WORKSPACE_ORIGIN);
+  const landing = url.pathname === "/motion";
+  void router.navigate(landing ? "/" + url.search + url.hash : target, {
+    replace: true,
+    state: landing ? { ...state, motionLanding: true } : state,
+  });
+}
+
+export function LegacyQueryRedirect() {
+  const { pathname, search, hash, state } = useLocation();
+  const target = resolveLegacyQueryRedirect(pathname, search, hash);
+  return target ? <Navigate to={target} replace state={state} /> : null;
 }

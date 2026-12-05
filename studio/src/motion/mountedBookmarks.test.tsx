@@ -5,7 +5,7 @@ import { act } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
-import { navigateWorkspaceHistory } from "../utils/workspaceHistory";
+import { navigateWorkspaceHistory, workspacePagePathname } from "../utils/workspaceHistory";
 import { mount } from "./App";
 import { currentWorkspacePageHref } from "./workspacePageRouting";
 
@@ -45,8 +45,8 @@ beforeEach(() => {
     }),
   );
 });
-async function open(url: string, basePath = "/motion") {
-  history.replaceState(null, "", url);
+async function open(url: string, basePath = "/motion", state: unknown = null) {
+  history.replaceState(state, "", url);
   await act(async () => {
     handle = mount(container, createFakeHost({ product: "motion", basePath }).context());
   });
@@ -71,6 +71,39 @@ it.each([
 ])("opens the bookmark %s at %s", async (url, expected) => {
   await open(url);
   expect(href()).toBe(expected);
+});
+
+it.each(["?templates=1&embed=1", "?hostChrome=1"])(
+  "retains the root entry for %s",
+  async (query) => {
+    await open("/motion/" + query);
+    expect(href()).toBe("/motion/" + query);
+    expect(workspacePagePathname()).toBe("/");
+  },
+);
+
+it("renders the missing page for an unknown bookmark", async () => {
+  await open("/motion/?page=unknown");
+  expect(href()).toBe("/motion/404");
+  expect(container.querySelector("h1")?.textContent).toBe("Page not found");
+});
+
+it("restores a landing saved by an earlier version", async () => {
+  await open("/motion#project/p7", "/motion", { usr: { motionLandingHref: "#project/p7" } });
+  expect(href()).toBe("/motion#project/p7");
+  expect(heading()).toBe("Motion Studio");
+});
+
+it("returns to an in-app landing with a project hash using Forward", async () => {
+  await open("/motion/explore");
+  await act(() => navigateWorkspaceHistory("/motion#project/p7"));
+  expect(href()).toBe("/motion#project/p7");
+  expect(heading()).toBe("Motion Studio");
+  await act(async () => history.back());
+  expect(href()).toBe("/motion/explore");
+  await act(async () => history.forward());
+  expect(href()).toBe("/motion#project/p7");
+  expect(heading()).toBe("Motion Studio");
 });
 
 it("uses the new basename for an already prefixed destination after remount", async () => {
@@ -101,6 +134,17 @@ it("keeps template detail navigation on the landing page opened from a bookmark"
   await act(() => navigateWorkspaceHistory(currentWorkspacePageHref({ template: "demo" })));
   expect(href()).toBe("/motion?template=demo#project/p7");
   expect(heading()).toBe("Motion Studio");
+});
+
+it("restores the preview entry and its state on remount", async () => {
+  await open("/motion/?page=motion#project/p7", "/motion", { idx: 2, usr: { source: "host" } });
+  expect(history.state.idx).toBe(2);
+  await act(() => navigateWorkspaceHistory(currentWorkspacePageHref({ template: "demo" })));
+  await unmount();
+  await open(href(), "/motion", history.state);
+  expect(href()).toBe("/motion?template=demo#project/p7");
+  expect(heading()).toBe("Motion Studio");
+  expect(history.state.usr.source).toBe("host");
 });
 
 it.each([
