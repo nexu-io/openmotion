@@ -57,6 +57,7 @@ type ModuleSite = {
   usage: "static" | "type" | "dynamic" | "asset";
   references: ModuleTarget[];
   incomplete?: boolean;
+  syntax?: string;
   call?: { start: number; argumentStart: number; argumentEnd: number; end: number };
 };
 
@@ -263,6 +264,25 @@ function staticStrings(
   return [undefined];
 }
 
+function referenceSyntax(node: SyntaxNode, source: ts.SourceFile) {
+  const scanner = ts.createScanner(
+    ts.ScriptTarget.Latest,
+    true,
+    ts.LanguageVariant.Standard,
+    node.getText(source),
+  );
+  const tokens: string[] = [];
+  for (let kind = scanner.scan(); kind !== ts.SyntaxKind.EndOfFileToken; kind = scanner.scan()) {
+    if (kind !== ts.SyntaxKind.SemicolonToken)
+      tokens.push(
+        kind === ts.SyntaxKind.StringLiteral
+          ? JSON.stringify(scanner.getTokenValue())
+          : scanner.getTokenText(),
+      );
+  }
+  return JSON.stringify(tokens);
+}
+
 function collectModuleReferences(
   fileName: string,
   sourceText = readFileSync(fileName, "utf8"),
@@ -382,6 +402,7 @@ function collectModuleReferences(
       const end = sourceFile.getLineAndCharacterOfPosition(node.end);
       references.push({
         ...reference,
+        syntax: referenceSyntax(node, sourceFile),
         line: start.line + 1,
         column: start.character,
         endLine: end.line + 1,

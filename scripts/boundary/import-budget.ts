@@ -94,9 +94,25 @@ export async function importBudget(
     const map = new SourceMap(transformed.map);
     const built = await resolvedModuleSites(file, resolve, transformed.code);
     if (hasRuntimeDebt) await resolveComputedCalls(file, transformed, built, resolve);
+    const claimed = new Map<string, Set<Site>>();
     for (const site of built) {
-      const original = originalSite(source, map, site);
-      for (const target of site.targets) record(target, original ?? site, site.usage);
+      const mapped = originalSite(source, map, site);
+      for (const target of site.targets) {
+        const used = claimed.get(target) ?? new Set<Site>();
+        const original =
+          mapped && !used.has(mapped) && (mapped.incomplete || mapped.targets.has(target))
+            ? mapped
+            : source.find(
+                (s) =>
+                  !used.has(s) &&
+                  s.usage === site.usage &&
+                  s.syntax === site.syntax &&
+                  s.targets.has(target),
+              );
+        if (original) used.add(original);
+        claimed.set(target, used);
+        record(target, original ?? site, site.usage);
+      }
     }
   }
   return {

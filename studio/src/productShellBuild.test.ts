@@ -159,6 +159,17 @@ const cases: Record<
     js: 'import("../../i18n/messages"); import(window.runtimePlugin);',
     budget: 1,
   },
+  "budget-without-output-maps": {
+    js: 'import type { T } from "../../i18n/messages"; console.log(import.meta.glob("./*.svg", {eager:true, query:"?url"})); import {translate} from "../../i18n/messages"; console.log(translate);',
+    budget: 2,
+    files: { "product.svg": "<svg/>" },
+  },
+  "budget-without-output-maps-extra": {
+    js: 'import type { T } from "../../i18n/messages"; console.log(import.meta.glob("./*.svg", {eager:true, query:"?url"})); import {translate} from "../../i18n/messages"; console.log(translate); import(__BOUNDARY_TARGET__);',
+    budget: 2,
+    target: "messages.ts",
+    files: { "product.svg": "<svg/>" },
+  },
   "virtual-interface-control": {
     js: 'export { translate } from "@/shell/i18n";',
   },
@@ -409,7 +420,10 @@ it.for(Object.entries(cases))(
           { find: "open-design-ui", replacement: path.join(checkout, "packages/open-design-ui") },
         ],
       },
-      build: { write: false },
+      build: {
+        write: false,
+        ...(name.startsWith("budget-without-output-maps") ? { sourcemap: false } : {}),
+      },
     });
     if (fixture.target) {
       const target = fixture.target.startsWith("virtual:")
