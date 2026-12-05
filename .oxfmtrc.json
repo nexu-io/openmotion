@@ -19,6 +19,7 @@
     "__snapshots__/",
     "fixtures/",
     "/src/services/motion-component-registry.ts",
+    "/tests/tracking-types.ts",
     "/packages/design-system/tokens.css",
     "/packages/design-system/studio/tokens.css",
     "vendor/",
