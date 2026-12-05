@@ -23,6 +23,7 @@ test('only presentation documents skip Studio and cloud checks', () => {
   for (const file of [
     'skills/openmotion-director/SKILL.md', 'skills/openmotion-production/references/native.md',
     'install.md', 'docs/install.md', 'docs/npm-installation.md', 'AGENTS.md', 'CLAUDE.md',
+    'integrations/adapters/AGENTS.md', 'integrations/adapters/CLAUDE.md',
     'docs/examples/product-launch.MOTION.md', 'examples/demo/README.md',
     'docs/readme/hero.png', 'library/templates/catalog/demo/guide.md', 'unknown.md',
   ]) assert.equal(classifyChanges(['README.md', file]).full, true, file);

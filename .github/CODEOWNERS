@@ -11,3 +11,6 @@
 /scripts/install-guide.mjs @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao
 /scripts/package-npm.mjs @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao
 /integrations/dsh/ @mrcfps @lefarcen @nettee @pftom @heggria @PerishCode @alchemistklk @luogao
+
+# Agent instructions shipped to users inside the local adapter plugins.
+/integrations/adapters/ @heggria

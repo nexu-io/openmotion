@@ -265,7 +265,8 @@ jobs:
             tests/scenario-content.test.ts \
             tests/inline-storyboard.test.ts \
             tests/game-skills.test.ts \
-            tests/game-static-play.test.ts
+            tests/game-static-play.test.ts \
+            tests/adapters.test.ts
       - name: Validate container and Compose definitions
         if: steps.scope.outputs.full == 'true'
         run: |
