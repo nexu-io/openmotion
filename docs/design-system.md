@@ -23,6 +23,14 @@ Named utilities compiled by the project's Tailwind theme, registered token refer
 
 Native buttons with explicit specialized roles (for example a switch) stay in the coverage denominator. A simple click-only button is a migration candidate. Other native controls need interaction review. The diff matches occurrences within each file by source context, family, value and status, and preserves repeated occurrences. Line shifts alone produce no delta. Review findings are informational. The existing native-control and token checks still apply.
 
+## Legacy Motion token guard
+
+The [Studio boundary test](../studio/src/productShellBoundary.test.ts) caps literal `var(--motion-…)` references in Git-tracked Motion sources used by the production build. It counts stylesheets, text loaded as modules such as `?raw` and `?inline`, and SVG sources that can carry style attributes. URL-only downloads and opaque media are outside the count.
+
+### Known boundaries
+
+The guard can miss styles imported in a Worker and sent to the page via `postMessage`, styles loaded through resource URLs that Vite inlines as data URLs, and resources fetched as text and inserted into the page as styles. Reviewers check changes that use these paths for new legacy references. Remove the entire guard after the `--motion-*` rename is complete.
+
 ## Visual foundation
 
 Collapsible navigation uses explicit `data-collapsed` state for geometry and visibility. Keep `aria-hidden` and `inert` for accessibility and interaction blocking: modal focus management may temporarily hide background regions from assistive technology without collapsing them or moving the workspace.

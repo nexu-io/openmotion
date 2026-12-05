@@ -58,6 +58,10 @@ function isBinaryDataByte(byte: number) {
   return byte <= 8 || byte === 11 || (byte >= 14 && byte <= 26) || (byte >= 28 && byte <= 31);
 }
 
+function isStyleAsset(file: string) {
+  return isCSSRequest(file) || /\.svg$/i.test(file);
+}
+
 export const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
 
 export function checkMotionTokenCount(current: number, baseline: number, previous: number[]) {
@@ -158,13 +162,12 @@ export async function motionTokenReferences(
         },
         transform(code, id) {
           const [file, query] = id.split("?", 2);
-          modules.add(file);
           const params = new URLSearchParams(query);
-          if (
-            params.has("url") ||
-            (this.environment.config.assetsInclude(file) && !params.has("raw"))
-          )
-            return;
+          const urlOnly =
+            !params.has("raw") &&
+            (params.has("url") || this.environment.config.assetsInclude(file));
+          if (!urlOnly || isStyleAsset(file)) modules.add(file);
+          if (urlOnly) return;
           if (code.includes(needle)) text.add(file);
           if (isCSSRequest(id)) originalStyles(file, this.getCombinedSourcemap().sources);
         },
@@ -172,11 +175,12 @@ export async function motionTokenReferences(
       {
         name: "motion-token-stylesheet-sources",
         generateBundle(_, bundle) {
-          for (const output of Object.values(bundle))
-            if (output.type === "asset") {
-              for (const file of output.originalFileNames)
-                modules.add(path.resolve(this.environment.config.root, file));
+          for (const output of Object.values(bundle)) {
+            if (output.type !== "asset") continue;
+            for (const file of output.originalFileNames) {
+              if (isStyleAsset(file)) modules.add(path.resolve(this.environment.config.root, file));
             }
+          }
         },
       },
     ],
