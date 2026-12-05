@@ -228,6 +228,11 @@ test("parallel CI preserves common gates and runs container-first cloud checks",
   }
   const sourceStep = stepBody(checks, "Check source and Studio types");
   assert(sourceStep.includes("steps.scope.outputs.full == 'true'"));
+  assert(sourceStep.includes("npm run format:check"));
+  assert(
+    checks.indexOf("Install locked Motion dependencies") < checks.indexOf("npm run format:check"),
+    "The formatter comes from the locked dev dependencies",
+  );
   assert(sourceStep.includes("npm run check"));
   assert(sourceStep.includes("npm run design:test"));
   assert(sourceStep.includes("npm run typecheck:studio"));

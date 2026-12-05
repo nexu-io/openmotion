@@ -122,6 +122,7 @@ jobs:
       - name: Check source and Studio types
         if: steps.scope.outputs.full == 'true'
         run: |
+          npm run format:check
           npm run check
           npm run design:test
           node --test tests/source-build-state.test.ts
