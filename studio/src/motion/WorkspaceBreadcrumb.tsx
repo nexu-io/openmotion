@@ -1,3 +1,4 @@
+import { workspacePathname } from "../utils/workspaceHistory";
 import { findScenario } from "../../../shared/scenarios";
 import { exploreCommunities } from "../../../shared/studio-catalog";
 import { useI18n } from "../i18n/I18n";
@@ -9,7 +10,7 @@ import { modelHubLatestModel } from "./modelHubMeta";
 
 function sourceLabel(href: string): string {
   const url = new URL(href);
-  const page = readWorkspacePage(url.search, url.hash, url.pathname);
+  const page = readWorkspacePage(url.search, url.hash, workspacePathname(url.pathname));
   if (page.creators) return "Creators";
   if (page.templates || page.template) return "Template library";
   if (page.settings === "mcp") return "MCP";

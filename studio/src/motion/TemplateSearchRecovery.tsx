@@ -1,3 +1,4 @@
+import { workspaceHref } from "@/shell/history";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -413,7 +414,7 @@ export function TemplateSearchRecovery(props: RequestCallbacks & (SearchRecovery
           <a
             className={`om-text-link ${styles.repositoryLink}`}
             data-quiet
-            href="/mcp-setup"
+            href={workspaceHref("/mcp-setup")}
             target="_blank"
             rel="noopener noreferrer"
           >

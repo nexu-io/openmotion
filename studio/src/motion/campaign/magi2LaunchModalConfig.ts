@@ -1,3 +1,4 @@
+import { writeWorkspaceHistory } from "@/shell/history";
 import { motionSessionStorage } from "../storage";
 import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
 import type { Locale, Translate } from "./campaign.shellBridge";
@@ -260,11 +261,7 @@ export function isMagi2SuppressedByFatigue(): boolean {
     if (here.searchParams.get(MAGI2_MODAL_SEEN_PARAM) === "1") {
       fromParam = true;
       here.searchParams.delete(MAGI2_MODAL_SEEN_PARAM);
-      window.history.replaceState(
-        window.history.state,
-        "",
-        here.pathname + here.search + here.hash,
-      );
+      writeWorkspaceHistory(here, true);
     }
   } catch {
     // Ignore URL/history failures.

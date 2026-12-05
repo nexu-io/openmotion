@@ -1,9 +1,9 @@
+import { workspaceEditorProjectId } from "@/shell/history";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useEffect, useState } from "react";
-import { editorProjectIdFromPath } from "../../../shared/spa-routes";
 import type { AgentChoice, AgentLaunch, LocalAgent } from "../../../shared/local-agents";
 import { useI18n } from "../i18n/I18n";
 import { RemixIcon } from "../icons/RemixIcons";
@@ -29,7 +29,7 @@ const authLabel = {
 };
 const agentIcon = (agent: LocalAgent) => ({ id: agent.icon, custom: false });
 const projectScope = () => {
-  const pathId = editorProjectIdFromPath(location.pathname);
+  const pathId = workspaceEditorProjectId();
   if (pathId) return `?projectId=${encodeURIComponent(pathId)}`;
   const query = new URLSearchParams(location.search).get("project");
   if (query) return `?projectId=${encodeURIComponent(query)}`;

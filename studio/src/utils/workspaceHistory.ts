@@ -1,3 +1,5 @@
+import { editorProjectIdFromPath } from '../../../shared/spa-routes';
+
 export const WORKSPACE_LOCATION_CHANGED = 'motion:workspace-location';
 const entryKey = 'openmotionHistoryIndex';
 const sessionKey = 'openmotionHistorySession';
@@ -8,9 +10,11 @@ export type WorkspaceSource = { href: string; index: number };
 export type WorkspaceLocationState = {
   [sourceKey]?: WorkspaceSource | null;
   [settingsSourceKey]?: WorkspaceSource | null;
+  [key: string]: unknown;
 };
 
 type RouterHistoryBridge = {
+  basename?: string;
   navigate: (to: string | number, options?: { replace?: boolean; state?: WorkspaceLocationState }) => Promise<void> | void;
   getLocationState: () => unknown;
   getIndex: () => number | null;
@@ -18,6 +22,60 @@ type RouterHistoryBridge = {
 
 let activeBridge: RouterHistoryBridge | null = null;
 let fallbackSessionCounter = 0;
+
+export function workspacePathname(pathname = location.pathname): string {
+  const basename = activeBridge?.basename;
+  if (!basename || basename === '/') return pathname;
+  if (pathname === basename) return '/';
+  return pathname.startsWith(basename + '/') ? pathname.slice(basename.length) : pathname;
+}
+
+export function workspaceEditorProjectId(pathname?: string): string | null {
+  return editorProjectIdFromPath(workspacePathname(pathname));
+}
+
+export function workspacePagePathname({
+  pathname,
+  search,
+  hash,
+} = { pathname: workspacePathname(), search: location.search, hash: location.hash }): string {
+  return pathname === '/' && !search && !hash && activeBridge?.basename && activeBridge.basename !== '/'
+    ? '/motion'
+    : pathname;
+}
+
+function isGatewayPath(pathname: string): boolean {
+  return /^\/(?:auth|mcp|motion-api)(?:\/|$)/.test(pathname);
+}
+
+export function workspaceHref(href: string): string {
+  const basename = activeBridge?.basename;
+  if (!basename || basename === '/' || !href.startsWith('/') || href.startsWith('//')) return href;
+  if (href === '/motion') return basename;
+  const url = new URL(href, location.origin);
+  return isGatewayPath(url.pathname) ? href : basename + href;
+}
+
+export function workspaceLocationState(): WorkspaceLocationState {
+  return (activeBridge ? activeBridge.getLocationState() : history.state?.usr ?? history.state) as WorkspaceLocationState | null ?? {};
+}
+
+export function replaceWorkspaceLocationState(patch: WorkspaceLocationState): Promise<void> {
+  const state = { ...workspaceLocationState(), ...patch };
+  if (activeBridge) {
+    return Promise.resolve(activeBridge.navigate(
+      workspacePathname() + location.search + location.hash,
+      { replace: true, state },
+    ));
+  }
+  history.replaceState(state, '', location.href);
+  return Promise.resolve();
+}
+
+export function moveWorkspaceHistory(delta: number): void {
+  if (activeBridge) void activeBridge.navigate(delta);
+  else history.go(delta);
+}
 
 function generateSessionToken(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -102,8 +160,7 @@ export function restoreWorkspaceSource(source: WorkspaceSource): boolean {
   const index = workspaceHistoryIndex();
   if (index === null || index <= source.index) return false;
   const delta = source.index - index;
-  if (activeBridge) void activeBridge.navigate(delta);
-  else history.go(delta);
+  moveWorkspaceHistory(delta);
   return true;
 }
 
@@ -116,9 +173,14 @@ export function navigateWorkspaceHistory(
   replace = false,
   sources?: { page: WorkspaceSource | null; settings: WorkspaceSource | null },
 ): Promise<void> {
-  const url = new URL(target, location.href);
+  const url = new URL(typeof target === 'string' ? workspaceHref(target) : target, location.href);
   if (url.origin !== location.origin) throw new Error('Workspace navigation must stay on this origin');
-  const relativeTarget = `${url.pathname}${url.search}${url.hash}`;
+  if (isGatewayPath(url.pathname)) {
+    if (replace) location.replace(url);
+    else location.assign(url);
+    return Promise.resolve();
+  }
+  const relativeTarget = `${workspacePathname(url.pathname)}${url.search}${url.hash}`;
 
   if (activeBridge) {
     const existing = (activeBridge.getLocationState() as WorkspaceLocationState | null | undefined) ?? {};

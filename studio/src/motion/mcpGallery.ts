@@ -8,6 +8,8 @@ import { entry as tidalManifestoTemplate } from "../../../library/templates/cata
 import { brandCatalogFile } from "../../../shared/brand-catalog";
 import { motionSkills } from "./skillCatalog";
 
+import { replaceWorkspaceLocationState, workspaceLocationState } from "@/shell/history";
+
 export const mcpGalleryCategories = [
   ["all", "All"],
   ["launch", "Product & AI launches"],
@@ -21,7 +23,9 @@ export type McpGalleryCategory = (typeof mcpGalleryCategories)[number][0];
 export type McpGalleryPosition = { category: McpGalleryCategory; cardId: string };
 
 export function readMcpGalleryPosition(): McpGalleryPosition | null {
-  const position = history.state?.openmotionMcpGalleryPosition as McpGalleryPosition | undefined;
+  const position = workspaceLocationState().openmotionMcpGalleryPosition as
+    | McpGalleryPosition
+    | undefined;
   if (!position) return null;
   const card = mcpGalleryCards.find((item) => item.id === position.cardId);
   return card && (position.category === "all" || position.category === card.category)
@@ -30,8 +34,7 @@ export function readMcpGalleryPosition(): McpGalleryPosition | null {
 }
 
 export function recordMcpGalleryPosition(position: McpGalleryPosition) {
-  // Attach the return point to this history entry without changing its route or router state.
-  history.replaceState({ ...history.state, openmotionMcpGalleryPosition: position }, "");
+  return replaceWorkspaceLocationState({ openmotionMcpGalleryPosition: position });
 }
 
 export type McpGalleryCard = {

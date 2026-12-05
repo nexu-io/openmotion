@@ -23,7 +23,7 @@ import { copyTextToClipboard } from "../utils/clipboard";
 import { useToast } from "../hooks/useToast";
 import { translate, useI18n, useRouteDocumentTitle } from "./McpConnectionPage.shellBridge";
 import { isDesktopApp, useCloudFeatureEnabled } from "./McpConnectionPage.shellBridge";
-import { useCommunityLink, readWorkspacePage } from "./McpConnectionPage.shellBridge";
+import { useCommunityLink, readCurrentWorkspacePage } from "./McpConnectionPage.shellBridge";
 import { SettingsError, SettingsLoading } from "./McpConnectionPage.shellBridge";
 import { useAccountSummary, hasEntitlementModalListeners } from "./McpConnectionPage.shellBridge";
 import { openEntitlementModal, useCloudWebMode } from "./McpConnectionPage.shellBridge";
@@ -108,9 +108,7 @@ export function McpConnectionPage({
       ? [...cloudSetupClients, ...clients.filter((item) => item.host === "chatgpt")]
       : clients.filter(supportsLocalConnection);
   const [manualScenario, setManualScenario] = useState<{ id: string; text: string } | null>(null);
-  const [localRoute, setLocalRoute] = useState(() =>
-    readWorkspacePage(location.search, location.hash, location.pathname),
-  );
+  const [localRoute, setLocalRoute] = useState(readCurrentWorkspacePage);
   const [setupResult, setSetupResult] = useState<{
     clientId: McpClient;
     fallbackPrompt?: string;

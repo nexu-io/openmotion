@@ -1,1 +1,5 @@
-export { StudioRouterProvider } from "../../router/createAppRouter";
+export {
+  connectWorkspaceRouter,
+  createAppRouter,
+  StudioRouterProvider,
+} from "../../router/createAppRouter";

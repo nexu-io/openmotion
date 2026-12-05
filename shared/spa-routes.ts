@@ -7,6 +7,7 @@ import { isWorkspaceSettingsPage } from "./workspace-url.ts";
  */
 export const RESERVED_BACKEND_PREFIXES = [
   "/api",
+  "/auth",
   "/motion-api",
   "/design-api",
   "/mcp",

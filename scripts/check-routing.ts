@@ -21,6 +21,7 @@ const studioSrcDir = path.join(studioDir, "src");
 
 const REQUIRED_RESERVED_BACKEND_PREFIXES = [
   "/api",
+  "/auth",
   "/motion-api",
   "/design-api",
   "/mcp",

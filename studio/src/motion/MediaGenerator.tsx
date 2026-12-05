@@ -1,3 +1,4 @@
+import { workspacePathname } from "@/shell/history";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { useEffect, useRef, useState } from "react";
@@ -115,7 +116,7 @@ export function MediaGenerator({
   const openingSession = useRef({ projectId: activeProjectId, epoch: activeSession });
   const boundProjectId = useRef(
     request.target?.projectId ??
-      requestedProject(location.search, location.hash, location.pathname) ??
+      requestedProject(location.search, location.hash, workspacePathname()) ??
       activeProjectId,
   );
   const projectStatusPath =

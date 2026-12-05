@@ -3,22 +3,21 @@ import {
   preparePreviewLease,
   type PreparedPreviewLease,
 } from "../player/lib/previewLease";
-import { EditorOpeningHeadContext, InitialPreviewLeaseContext, useStudioHost } from "./StudioHost";
-import { Button } from "open-design-ui/button";
+import { useStudioHost } from "./StudioHost";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInRouterContext, useLocation } from "react-router";
-import { useI18n } from "@/shell/i18n";
-import { WorkspaceFrame, WorkspaceMenuButton, useWorkspaceChrome } from "@/shell/frame";
+import { WorkspaceFrame } from "@/shell/frame";
 import { requestedProject, validWorkspaceProject, type WorkspaceRoute } from "./workspaceRouting";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
-import { ArtifactViewer } from "./ArtifactViewer";
-import { EditorOpeningGateHost } from "./editorOpeningGate";
-import { RecoveryScreen } from "../components/RecoveryScreen";
-import { RemixIcon } from "../icons/RemixIcons";
 import { trackMotion } from "@/shell/tracking";
-import { writeWorkspaceHistory } from "@/shell/history";
+import {
+  workspaceHref,
+  workspacePagePathname,
+  workspacePathname,
+  writeWorkspaceHistory,
+} from "@/shell/history";
 import {
   editorProjectIdFromPath,
   isNotFoundSpaPath,
@@ -27,17 +26,11 @@ import {
 import { prehydrateMotionRoute } from "./storage";
 import { StudioRouterProvider } from "@/shell/router";
 import { readWorkspacePage } from "@/shell/routes";
-import { buildLoginUrl } from "@/shell/session";
 import type { AuthRecoveryDetail } from "@/shell/authDrafts";
-import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
+
+import { MotionEditorEntry, type MotionRouteError } from "./MotionEditorEntry";
 
 const noPendingSaves = async () => {};
-
-type MotionRouteError =
-  | { kind: "auth_required"; sessionExpired: boolean }
-  | { kind: "auth_unavailable" }
-  | { kind: "workspace_not_found" }
-  | { kind: "generic"; message: string };
 
 function classifyRouteError(err: unknown): MotionRouteError {
   const apiErr = err as Error & {
@@ -71,32 +64,26 @@ export function MotionApp() {
 }
 
 function MotionAppContent() {
-  const { t } = useI18n();
   const host = useStudioHost();
   const routerLocation = useLocation();
+  const pathname = workspacePagePathname(routerLocation);
   const [route, setRoute] = useState<{
     projectId: string | null;
     sessionId: string | null;
     opened?: WorkspaceRoute;
   }>(() => ({
     projectId:
-      editorProjectIdFromPath(routerLocation.pathname) ??
+      editorProjectIdFromPath(pathname) ??
       requestedProject(routerLocation.search, routerLocation.hash),
     sessionId: new URLSearchParams(routerLocation.search).get("session"),
   }));
   const { projectId, sessionId } = route;
-  const notFoundPage = isNotFoundSpaPath(
-    routerLocation.pathname,
-    routerLocation.search,
-    routerLocation.hash,
-  );
+  const notFoundPage = isNotFoundSpaPath(pathname, routerLocation.search, routerLocation.hash);
   const settingsPage =
-    notFoundPage ||
-    isStandaloneSpaPath(routerLocation.pathname, routerLocation.search, routerLocation.hash);
+    notFoundPage || isStandaloneSpaPath(pathname, routerLocation.search, routerLocation.hash);
   const [libraryOnly, setLibraryOnly] = useState(
     () =>
-      readWorkspacePage(routerLocation.search, routerLocation.hash, routerLocation.pathname)
-        .templates &&
+      readWorkspacePage(routerLocation.search, routerLocation.hash, pathname).templates &&
       projectId === null &&
       !sessionId,
   );
@@ -112,14 +99,14 @@ function MotionAppContent() {
   const [routeError, setRouteError] = useState<MotionRouteError | null>(null);
   const [attempt, retry] = useState(0);
   const onNavigate = useCallback((targetHref?: string, opened?: WorkspaceRoute) => {
-    const target = targetHref ? new URL(targetHref, location.origin) : new URL(location.href);
-    const nextPage = readWorkspacePage(target.search, target.hash, target.pathname);
+    const target = new URL(targetHref ? workspaceHref(targetHref) : location.href, location.origin);
+    const path = workspacePathname(target.pathname);
+    const nextPage = readWorkspacePage(target.search, target.hash, path);
     setReady(null);
     setRouteError(null);
     setLibraryOnly(nextPage.templates);
     setRoute({
-      projectId:
-        editorProjectIdFromPath(target.pathname) ?? requestedProject(target.search, target.hash),
+      projectId: editorProjectIdFromPath(path) ?? requestedProject(target.search, target.hash),
       sessionId: target.searchParams.get("session"),
       opened,
     });
@@ -173,7 +160,7 @@ function MotionAppContent() {
       if (resolved.artifact && !route.opened) {
         const url = new URL(location.href);
         const encodedProject = encodeURIComponent(resolved.artifact.projectId);
-        url.pathname = `/editor/${encodedProject}`;
+        url.pathname = workspaceHref(`/editor/${encodedProject}`);
         url.searchParams.delete("page");
         url.searchParams.delete("project");
         url.searchParams.set("session", resolved.sessionId);
@@ -216,8 +203,8 @@ function MotionAppContent() {
     if (typeof window === "undefined") return;
     const url = new URL(location.href);
     if (
-      !isStandaloneSpaPath(url.pathname, url.search, url.hash) &&
-      !isNotFoundSpaPath(url.pathname, url.search, url.hash)
+      !isStandaloneSpaPath(workspacePathname(url.pathname), url.search, url.hash) &&
+      !isNotFoundSpaPath(workspacePathname(url.pathname), url.search, url.hash)
     ) {
       return;
     }
@@ -245,200 +232,15 @@ function MotionAppContent() {
       blocked={shellLoading}
       onLibraryClose={libraryOnly ? closeLibrary : undefined}
     >
-      <div className="motion-project-surface">
-        <EditorOpeningGateHost
-          shellLoading={shellLoading}
-          suppressed={Boolean(routeError) || libraryOnly || settingsPage}
-          targetProjectId={ready?.artifact?.projectId ?? null}
-        >
-          {routeError?.kind === "auth_required" ? (
-            <ProjectAuthRequiredScreen sessionExpired={routeError.sessionExpired} />
-          ) : routeError?.kind === "auth_unavailable" ? (
-            <ProjectAuthUnavailableScreen onRetry={() => retry((value) => value + 1)} />
-          ) : routeError?.kind === "workspace_not_found" ? (
-            <ProjectWorkspaceNotFoundScreen onRetry={() => retry((value) => value + 1)} />
-          ) : routeError ? (
-            <>
-              <div className="motion-home-navigation">
-                <WorkspaceMenuButton />
-              </div>
-              <RecoveryScreen title={t("Could not open project")} message={routeError.message}>
-                <Button
-                  variant="ghost"
-                  className="om-button h-auto"
-                  data-primary
-                  onClick={() => retry((value) => value + 1)}
-                >
-                  {t("Retry")}
-                </Button>
-                <a className="om-button" href="/editor">
-                  {t("Open active project")}
-                </a>
-              </RecoveryScreen>
-            </>
-          ) : ready ? (
-            ready.artifact ? (
-              <InitialPreviewLeaseContext.Provider value={previewScope}>
-                <EditorOpeningHeadContext.Provider value={ready.openingHead}>
-                  <ArtifactViewer key={ready.artifact.projectId} artifact={ready.artifact} />
-                </EditorOpeningHeadContext.Provider>
-              </InitialPreviewLeaseContext.Provider>
-            ) : (
-              <div className="motion-route-state">
-                <WorkspaceMenuButton />
-                {t("Create a project with your Agent to start editing.")}
-              </div>
-            )
-          ) : libraryOnly ? (
-            <TemplateLibraryLanding />
-          ) : null}
-        </EditorOpeningGateHost>
-      </div>
+      <MotionEditorEntry
+        ready={ready}
+        previewScope={previewScope}
+        routeError={routeError}
+        shellLoading={shellLoading}
+        libraryOnly={libraryOnly}
+        settingsPage={settingsPage}
+        retry={() => retry((value) => value + 1)}
+      />
     </WorkspaceFrame>
-  );
-}
-
-function ProjectAuthRequiredScreen({ sessionExpired }: { sessionExpired: boolean }) {
-  const { t } = useI18n();
-  const handleSignIn = () => {
-    const loginUrl = buildLoginUrl(undefined, {
-      hookId: sessionExpired ? "session_expired_401" : "header_signin",
-    });
-    if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl });
-      return;
-    }
-    window.location.assign(loginUrl);
-  };
-  return (
-    <>
-      <div className="motion-home-navigation">
-        <WorkspaceMenuButton />
-      </div>
-      <section className="om-recovery-screen" data-testid="project-auth-required">
-        <div className="om-recovery-surface">
-          <div className="om-recovery-content">
-            <RemixIcon name="lock-line" size={32} />
-            <h1 className="om-title">
-              {t(
-                sessionExpired
-                  ? "Sign in again to open this project"
-                  : "Sign in to open this project",
-              )}
-            </h1>
-            <p className="om-muted">
-              {t(
-                sessionExpired
-                  ? "Your session has expired. Sign in again to open this project."
-                  : "Sign in with OpenDesign to open this project.",
-              )}
-            </p>
-            <div className="om-recovery-actions">
-              <Button
-                variant="ghost"
-                className="om-button h-auto"
-                data-primary
-                onClick={handleSignIn}
-              >
-                <RemixIcon name="login-box-line" size={16} />
-                {t(sessionExpired ? "Sign in again" : "Sign in with OpenDesign")}
-              </Button>
-              <a className="om-button" href="/explore">
-                {t("Explore")}
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function ProjectAuthUnavailableScreen({ onRetry }: { onRetry: () => void }) {
-  const { t } = useI18n();
-  return (
-    <>
-      <div className="motion-home-navigation">
-        <WorkspaceMenuButton />
-      </div>
-      <section className="om-recovery-screen" data-testid="project-auth-unavailable">
-        <div className="om-recovery-surface">
-          <div className="om-recovery-content">
-            <RemixIcon name="wifi-off-line" size={32} />
-            <p className="om-muted">
-              {t(
-                "Temporarily unable to verify your login status. Your session and drafts are preserved — please retry shortly.",
-              )}
-            </p>
-            <div className="om-recovery-actions">
-              <Button variant="ghost" className="om-button h-auto" data-primary onClick={onRetry}>
-                {t("Retry")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function ProjectWorkspaceNotFoundScreen({ onRetry }: { onRetry: () => void }) {
-  const { t } = useI18n();
-  const { openAccountSettings } = useWorkspaceChrome();
-  return (
-    <>
-      <div className="motion-home-navigation">
-        <WorkspaceMenuButton />
-      </div>
-      <section className="om-recovery-screen" data-testid="project-workspace-not-found">
-        <div className="om-recovery-surface">
-          <div className="om-recovery-content">
-            <span className="motion-loading-mark om-recovery-mark" aria-hidden="true" />
-            <h1 className="om-title">{t("Project not in current workspace")}</h1>
-            <p className="om-muted">
-              {t(
-                "This project is not in your current workspace. Switch workspaces or accounts in Account settings, then try again.",
-              )}
-            </p>
-            <div className="om-recovery-actions">
-              {openAccountSettings && (
-                <Button
-                  variant="ghost"
-                  className="om-button h-auto"
-                  data-primary
-                  onClick={openAccountSettings}
-                >
-                  {t("Account settings")}
-                </Button>
-              )}
-              <Button variant="ghost" className="om-button h-auto" onClick={onRetry}>
-                {t("Retry")}
-              </Button>
-              <a className="om-button" href="/explore">
-                {t("Explore")}
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function TemplateLibraryLanding() {
-  const { t } = useI18n();
-  const { openLibrary } = useWorkspaceChrome();
-  return (
-    <div className="motion-route-state">
-      <WorkspaceMenuButton />
-      <h1>{t("Template library")}</h1>
-      <Button
-        variant="plain"
-        className="motion-button"
-        onClick={(event) => openLibrary(event.currentTarget)}
-      >
-        {t("View all templates")}
-      </Button>
-    </div>
   );
 }

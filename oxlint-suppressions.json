@@ -3793,9 +3793,6 @@
     }
   },
   "studio/src/motion/WorkspaceFrame.tsx": {
-    "od/no-swallowed-catch": {
-      "count": 1
-    },
     "od/no-window-bus": {
       "count": 2
     },
@@ -4901,11 +4898,6 @@
   },
   "studio/src/render/layoutSnapshot.ts": {
     "od/no-swallowed-catch": {
-      "count": 1
-    }
-  },
-  "studio/src/router/createAppRouter.tsx": {
-    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },

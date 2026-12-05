@@ -76,13 +76,20 @@ export function resolveLegacyQueryRedirect(
  * query-driven bookmarks onto their canonical semantic path URLs without
  * adding an extra browser history entry or losing `location.state`.
  */
-export function LegacyQueryRedirect() {
+export function LegacyQueryRedirect({ mounted = false }: { mounted?: boolean }) {
   const routerLocation = useLocation();
+  if (mounted && !routerLocation.search && !routerLocation.hash) return null;
   const target = resolveLegacyQueryRedirect(
     routerLocation.pathname,
     routerLocation.search,
     routerLocation.hash,
   );
   if (!target) return null;
-  return <Navigate to={target} replace state={routerLocation.state} />;
+  return (
+    <Navigate
+      to={mounted && target === "/motion" ? "/" : target}
+      replace
+      state={routerLocation.state}
+    />
+  );
 }

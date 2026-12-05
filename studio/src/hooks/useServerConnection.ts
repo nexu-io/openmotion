@@ -4,7 +4,7 @@ import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRoutin
 import { useMountEffect } from "./useMountEffect";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { writeWorkspaceHistory } from "@/shell/history";
+import { workspaceHref, workspacePathname, writeWorkspaceHistory } from "@/shell/history";
 
 interface ServerConnectionState {
   projectId: string | null;
@@ -66,18 +66,18 @@ async function resolveHashProject(id: string): Promise<ProjectHashVerdict> {
 function replaceProjectHash(projectId: string): void {
   const hash = buildProjectHash(projectId);
   const url = new URL(window.location.href);
-  const hasEditorPath =
-    editorProjectIdFromPath(url.pathname) !== null || url.pathname === "/editor" || url.pathname === "/editor/";
+  const path = workspacePathname(url.pathname);
+  const hasEditorPath = editorProjectIdFromPath(path) !== null || path === "/editor" || path === "/editor/";
   const hasQueryProject = url.searchParams.has("project");
   if (hasEditorPath || hasQueryProject) {
     if (hasEditorPath) {
-      url.pathname = `/editor/${encodeURIComponent(projectId)}`;
+      url.pathname = workspaceHref(`/editor/${encodeURIComponent(projectId)}`);
     }
     if (hasQueryProject) {
       url.searchParams.delete("project");
     }
     url.hash = hash;
-    writeWorkspaceHistory(`${url.pathname}${url.search}${url.hash}`, true);
+    writeWorkspaceHistory(url, true);
     return;
   }
   writeWorkspaceHistory(hash, true);
@@ -89,18 +89,18 @@ function replaceProjectHash(projectId: string): void {
  */
 function syncEditorPath(projectId: string): void {
   const url = new URL(window.location.href);
-  const currentPathId = editorProjectIdFromPath(url.pathname);
+  const currentPathId = editorProjectIdFromPath(workspacePathname(url.pathname));
   const hasQueryProject = url.searchParams.has("project");
   if (currentPathId === null && !hasQueryProject) return;
   if (currentPathId !== null) {
-    url.pathname = `/editor/${encodeURIComponent(projectId)}`;
+    url.pathname = workspaceHref(`/editor/${encodeURIComponent(projectId)}`);
   }
   if (hasQueryProject) {
     url.searchParams.delete("project");
   }
   const nextUrl = `${url.pathname}${url.search}${url.hash}`;
   if (nextUrl !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
-    writeWorkspaceHistory(nextUrl, true);
+    writeWorkspaceHistory(url, true);
   }
 }
 

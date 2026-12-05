@@ -3,6 +3,7 @@ import { useBlocker, useLocation } from "react-router";
 import { editorProjectIdFromPath } from "../../../shared/spa-routes";
 import { useI18n } from "../i18n/I18n";
 import { requestedProject } from "../motion/workspaceRouting";
+import { workspacePathname } from "../utils/workspaceHistory";
 import { readWorkspacePage } from "../motion/workspacePageRouting";
 
 export type WorkspaceBlockerOptions = {
@@ -84,8 +85,9 @@ export function useWorkspaceBlocker({
     if (blocker.state !== "blocked") return;
     let cancelled = false;
     const attempt = ++attemptRef.current;
-    const sameProject = isSameProjectAndSession(latestLocation.current, blocker.location);
-    const targetKey = locationKey(blocker.location);
+    const target = { ...blocker.location, pathname: workspacePathname(blocker.location.pathname) };
+    const sameProject = isSameProjectAndSession(latestLocation.current, target);
+    const targetKey = locationKey(target);
 
     void (async () => {
       try {

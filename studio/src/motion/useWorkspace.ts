@@ -22,6 +22,8 @@ import { getStudioSaveSnapshot, subscribeStudioSaves } from "../utils/studioSave
 import { diagnosticFetch } from "@/shell/diagnosticRequests";
 import {
   initializeWorkspaceHistory,
+  moveWorkspaceHistory,
+  workspacePathname,
   WORKSPACE_LOCATION_CHANGED,
   workspaceHistoryIndex,
   workspaceHistorySession,
@@ -299,7 +301,7 @@ export function useWorkspace(
           previousIndex !== targetIndex
         ) {
           restoringUrl = previousUrl;
-          history.go(previousIndex - targetIndex);
+          moveWorkspaceHistory(previousIndex - targetIndex);
         } else writeWorkspaceHistory(previousUrl, true);
         setNavigationError({ message: (err as Error).message });
       }
@@ -345,8 +347,8 @@ export function useWorkspace(
         updateCatalog(catalog);
         const awaitingArtifact =
           sessionWithoutProject &&
-          !isStandaloneSpaPath(location.pathname, location.search, location.hash) &&
-          !isNotFoundSpaPath(location.pathname, location.search, location.hash);
+          !isStandaloneSpaPath(workspacePathname(), location.search, location.hash) &&
+          !isNotFoundSpaPath(workspacePathname(), location.search, location.hash);
         if (awaitingArtifact) {
           const saved = catalog.sessions?.find((item) => item.id === sessionWithoutProject);
           const session =

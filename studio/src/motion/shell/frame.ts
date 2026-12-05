@@ -4,3 +4,4 @@ export {
   useOptionalWorkspaceChrome,
   useWorkspaceChrome,
 } from "../WorkspaceFrame";
+export { MotionAppShell } from "../MotionAppShell";

@@ -81,7 +81,7 @@ import {
   defaultDesignScene,
   isLegacyWorkspaceHref,
   readWorkspacePage,
-  workspacePageHref,
+  currentWorkspacePageHref,
   type SettingsSection,
   type WorkspacePage,
 } from "./workspacePageRouting";
@@ -93,6 +93,10 @@ import {
   readLocationWorkspaceSource,
   restoreWorkspaceSource,
   workspaceHistoryIndex,
+  moveWorkspaceHistory,
+  workspaceHref,
+  workspacePagePathname,
+  workspacePathname,
   workspaceHistorySource,
   workspaceSettingsSource,
   writeWorkspaceHistory,
@@ -134,8 +138,6 @@ export {
   type EditorGuard,
 } from "./WorkspaceChromeContext";
 
-// Right after sign-in the API can briefly answer 503 (for example while a new pod loads the
-// template catalog). Retry the saved intent with its idempotency key before asking the user.
 const AUTO_RESUME_RETRY_DELAYS_MS = [1_000, 3_000, 6_000] as const;
 
 type WorkspaceFrameProps = {
@@ -183,14 +185,16 @@ function WorkspaceFrameInner({
   const brandKitEnabled = useCloudFeatureEnabled("brandKit");
   const soundEffectsEnabled = useCloudFeatureEnabled("soundEffects");
   const routerLocation = useLocation();
+  const pathname = workspacePagePathname(routerLocation);
   const [page, setPage] = useState(() =>
-    readWorkspacePage(routerLocation.search, routerLocation.hash, routerLocation.pathname),
+    readWorkspacePage(routerLocation.search, routerLocation.hash, pathname),
   );
   const [source, setSource] = useState(() => readLocationWorkspaceSource(routerLocation.state));
   const [isRoutePending, startRouteTransition] = useTransition();
   const sourceUrl = source ? new URL(source.href) : null;
   const sourcePage =
-    sourceUrl && readWorkspacePage(sourceUrl.search, sourceUrl.hash, sourceUrl.pathname);
+    sourceUrl &&
+    readWorkspacePage(sourceUrl.search, sourceUrl.hash, workspacePathname(sourceUrl.pathname));
   const fromExplore = sourcePage?.explore && !sourcePage.templates && !sourcePage.template;
   const { settings, assets: assetsOpen, skills: skillsOpen, templates: libraryRequested } = page;
   const standaloneMcp = settings === "mcp" && !page.mcpInSettings;
@@ -232,22 +236,20 @@ function WorkspaceFrameInner({
         );
       });
     };
-    sync(routerLocation.search, routerLocation.hash, routerLocation.pathname, routerLocation.state);
-    const onLocationChanged = () => sync(location.search, location.hash, location.pathname);
+    sync(routerLocation.search, routerLocation.hash, pathname, routerLocation.state);
+    const onLocationChanged = () => sync(location.search, location.hash, workspacePagePathname());
     window.addEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
-    return () => {
-      window.removeEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
-    };
-  }, [routerLocation]);
+    return () => window.removeEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
+  }, [routerLocation, pathname]);
   useEffect(() => {
-    if (isLegacyWorkspaceHref(location.search, page, location.pathname)) {
-      writeWorkspaceHistory(workspacePageHref(location.href, { studio: page.studio }), true);
+    if (isLegacyWorkspaceHref(location.search, page, workspacePathname())) {
+      writeWorkspaceHistory(currentWorkspacePageHref({ studio: page.studio }), true);
     }
   }, [page]);
   const navigatePage = useCallback(
     (patch: Partial<WorkspacePage>, replace = false, mode?: "from-page" | "keep") => {
       const current = new URL(location.href);
-      const target = new URL(workspacePageHref(current.href, patch), current);
+      const target = new URL(workspaceHref(currentWorkspacePageHref(patch)), current);
       initializeWorkspaceHistory();
       const index = workspaceHistoryIndex();
       const origin =
@@ -261,7 +263,7 @@ function WorkspaceFrameInner({
         nextSource = null;
       }
       const isSettingsCenter = (url: URL) => {
-        const parsed = readWorkspacePage(url.search, url.hash, url.pathname);
+        const parsed = readWorkspacePage(url.search, url.hash, workspacePathname(url.pathname));
         return (
           Boolean(parsed.settings) &&
           parsed.settings !== "brand-kit" &&
@@ -277,8 +279,8 @@ function WorkspaceFrameInner({
     [],
   );
   useEffect(() => {
-    if (isNotFoundSpaPath(routerLocation.pathname, routerLocation.search, routerLocation.hash)) {
-      if (routerLocation.pathname !== "/404") {
+    if (isNotFoundSpaPath(pathname, routerLocation.search, routerLocation.hash)) {
+      if (pathname !== "/404") {
         navigatePage({ notFound: true, templates: false }, true);
       }
       return;
@@ -313,7 +315,7 @@ function WorkspaceFrameInner({
       navigatePage({ explore: true, templates: false, ...lastExplore.current }, true);
     }
   }, [
-    routerLocation.pathname,
+    pathname,
     routerLocation.search,
     routerLocation.hash,
     page.settings,
@@ -408,8 +410,8 @@ function WorkspaceFrameInner({
   const cardPreview = useRef<{ template: GalleryTemplate; locale: string } | null>(null);
   const closeStandalonePreview = () => {
     // A card pushes one preview entry. Copied links start a new history session at index zero.
-    if (onNavigate && (workspaceHistoryIndex() ?? 0) > 0) history.back();
-    else writeWorkspaceHistory(workspacePageHref(location.href, { template: null }), true);
+    if (onNavigate && (workspaceHistoryIndex() ?? 0) > 0) moveWorkspaceHistory(-1);
+    else writeWorkspaceHistory(currentWorkspacePageHref({ template: null }), true);
   };
   const collectionSkillTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -616,12 +618,9 @@ function WorkspaceFrameInner({
       onInvalidProject(hashProject);
       return;
     }
-    const cleanUrl = `${window.location.pathname}${window.location.search}`;
-    try {
-      window.history.replaceState(window.history.state, "", cleanUrl);
-    } catch {
-      // Ignore history API restrictions in embedded frames.
-    }
+    const url = new URL(window.location.href);
+    url.hash = "";
+    writeWorkspaceHistory(url, true);
   }, [
     guestMode,
     onInvalidProject,
@@ -770,8 +769,8 @@ function WorkspaceFrameInner({
           autoResume: false,
         });
         // The template detail is a modal dialog that makes the Continue prompt behind it inert.
-        if (readWorkspacePage(location.search, location.hash, location.pathname).template) {
-          writeWorkspaceHistory(workspacePageHref(location.href, { template: null }), true);
+        if (readWorkspacePage(location.search, location.hash, workspacePathname()).template) {
+          writeWorkspaceHistory(currentWorkspacePageHref({ template: null }), true);
         }
       }
     });
@@ -940,7 +939,7 @@ function WorkspaceFrameInner({
   };
   const selectAssetRoute = useCallback(
     (assetId: string | null, assetVersion: string | null) => {
-      if (readWorkspacePage(location.search, location.hash, location.pathname).assets)
+      if (readWorkspacePage(location.search, location.hash, workspacePathname()).assets)
         navigatePage({ assetId, assetVersion });
     },
     [navigatePage],

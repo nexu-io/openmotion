@@ -37,6 +37,8 @@ import {
   type ScenarioId,
 } from "../../../shared/scenarios";
 
+import { workspacePagePathname } from "@/shell/history";
+
 const scenarioRunUuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 
 /** Legacy image URLs parsed for compatibility and rewritten to `/create/:scene`. */
@@ -563,4 +565,10 @@ export function workspacePageHref(href: string, patch: Partial<WorkspacePage>): 
   const template = patch.templates === false ? patch.template : page.template;
   if (template) url.searchParams.set("template", template);
   return url.pathname + url.search + url.hash;
+}
+
+export function currentWorkspacePageHref(patch: Partial<WorkspacePage>): string {
+  const url = new URL(location.href);
+  url.pathname = workspacePagePathname();
+  return workspacePageHref(url.href, patch);
 }

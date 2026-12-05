@@ -19,6 +19,7 @@ import { MotionIcon } from "./icons";
 import { usePlayerStore } from "../player/store/playerStore";
 import { sessionPath, workspacePresentation } from "../../../shared/workspace-url";
 import { artifactViewers } from "../../../shared/session";
+import { workspaceHref, writeWorkspaceHistory } from "@/shell/history";
 import { ArtifactViewActive } from "./ArtifactViewState";
 
 export function MotionSessionFrame({
@@ -86,7 +87,7 @@ function SessionBrowser({
       ? artifacts.find((item) => item.id === active.artifactId)
       : undefined;
   const externalAddress = activeArtifact
-    ? sessionPath(sessionId, activeArtifact.projectId, { embedded: true })
+    ? workspaceHref(sessionPath(sessionId, activeArtifact.projectId, { embedded: true }))
     : undefined;
   const editorVisible = geometry.showBrowser && activeArtifact?.projectId === projectId;
   useEffect(() => {
@@ -108,7 +109,7 @@ function SessionBrowser({
     const url = new URL(location.href);
     if (url.searchParams.has("openArtifact")) {
       url.searchParams.delete("openArtifact");
-      history.replaceState(null, "", url);
+      writeWorkspaceHistory(url, true);
     }
     if (!presentation.embedded) {
       void motionLocalStorage.setItem(browserKey(sessionId), JSON.stringify(state));

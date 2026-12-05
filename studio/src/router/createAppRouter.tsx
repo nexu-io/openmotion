@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import {
   Outlet,
   RouterProvider,
@@ -13,10 +6,7 @@ import {
   createMemoryRouter,
   type RouteObject,
 } from "react-router";
-import {
-  registerWorkspaceHistoryBridge,
-  type WorkspaceLocationState,
-} from "../utils/workspaceHistory";
+import { registerWorkspaceHistoryBridge } from "../utils/workspaceHistory";
 import { LegacyQueryRedirect } from "./LegacyQueryRedirect";
 import { getRouteDefinition, type WorkspaceRouteId } from "./routeRegistry";
 
@@ -37,76 +27,126 @@ function handleFor(id: WorkspaceRouteId): AppRouteHandle {
   };
 }
 
-/**
- * Declarative React Router route tree backed by `workspaceRouteRegistry`.
- * Every semantic path prefix from `shared/spa-routes.ts` plus root `/` renders
- * through the unified App Shell layout while attaching route metadata via `handle`.
- */
-export function createAppRouteObjects(shellElement: ReactNode): RouteObject[] {
-  const leaf = (path: string, id: WorkspaceRouteId): RouteObject => ({
-    path,
-    handle: handleFor(id),
-    element: null,
-  });
+function leaf(path: string, id: WorkspaceRouteId): RouteObject {
+  return { path, caseSensitive: true, handle: handleFor(id), element: null };
+}
 
+function motionRoutes(mounted: boolean): RouteObject[] {
+  return [
+    {
+      index: true,
+      handle: handleFor(mounted ? "motion" : "explore"),
+      element: <LegacyQueryRedirect mounted={mounted} />,
+    },
+    leaf("explore", "explore"),
+    leaf("explore/:community", "explore"),
+    leaf("create/:scene", "studio"),
+    leaf("motion", "motion"),
+    leaf("cinema", "cinema"),
+    leaf("cinema/:scene", "studio"),
+    leaf("design", "design"),
+    leaf("design/projects/:projectId", "design"),
+    leaf("design/:scene", "design"),
+    leaf("sound", "studio"),
+    leaf("sound/:tab", "studio"),
+    leaf("audio", "studio"),
+    leaf("audio/:tab", "studio"),
+    leaf("studios/:studioId", "skills"),
+    leaf("studios/:studioId/:scene", "studio"),
+    leaf("scenarios", "scenarios"),
+    leaf("scenarios/:id", "scenario"),
+    leaf("skills", "skills"),
+    leaf("skills/:id", "skills"),
+    leaf("model-hub", "model-hub"),
+    leaf("model-hub/:id", "model-hub"),
+    leaf("models/hub/:id", "model-hub"),
+    leaf("models/:id", "model-overview"),
+    leaf("models/*", "model-overview"),
+    leaf("assets", "assets"),
+    leaf("assets/:id", "assets"),
+    leaf("brand-kit", "brand-kit"),
+    leaf("brand-kit/:id", "brand-kit"),
+    leaf("mcp-setup", "mcp"),
+    leaf("mcp-setup/:client", "mcp"),
+    leaf("templates", "templates"),
+    leaf("editor", "editor"),
+    leaf("editor/:projectId", "editor"),
+  ];
+}
+
+export function createAppRouteObjects(
+  shellElement: ReactNode,
+  options?: Pick<AppRouterOptions, "notFound" | "product">,
+): RouteObject[] {
   return [
     {
       path: "/",
       element: shellElement,
       children: [
-        { index: true, handle: handleFor("explore"), element: <LegacyQueryRedirect /> },
-        leaf("explore", "explore"),
-        leaf("explore/:community", "explore"),
-        leaf("create/:scene", "studio"),
-        leaf("motion", "motion"),
-        leaf("cinema", "cinema"),
-        leaf("cinema/:scene", "studio"),
-        leaf("design", "design"),
-        leaf("design/projects/:projectId", "design"),
-        leaf("design/:scene", "design"),
-        leaf("sound", "studio"),
-        leaf("sound/:tab", "studio"),
-        leaf("audio", "studio"),
-        leaf("audio/:tab", "studio"),
-        leaf("studios/:studioId", "skills"),
-        leaf("studios/:studioId/:scene", "studio"),
-        leaf("scenarios", "scenarios"),
-        leaf("scenarios/:id", "scenario"),
-        leaf("skills", "skills"),
-        leaf("skills/:id", "skills"),
-        leaf("model-hub", "model-hub"),
-        leaf("model-hub/:id", "model-hub"),
-        leaf("models/hub/:id", "model-hub"),
-        leaf("models/:id", "model-overview"),
-        leaf("models/*", "model-overview"),
-        leaf("assets", "assets"),
-        leaf("assets/:id", "assets"),
-        leaf("brand-kit", "brand-kit"),
-        leaf("brand-kit/:id", "brand-kit"),
-        leaf("settings", "settings"),
-        leaf("settings/:section", "settings"),
-        leaf("mcp-setup", "mcp"),
-        leaf("mcp-setup/:client", "mcp"),
-        leaf("templates", "templates"),
-        leaf("editor", "editor"),
-        leaf("editor/:projectId", "editor"),
-        leaf("404", "not-found"),
-        leaf("*", "not-found"),
+        ...motionRoutes(Boolean(options?.product)),
+        ...(options?.product
+          ? []
+          : [
+              leaf("settings", "settings"),
+              leaf("settings/:section", "settings"),
+              leaf("404", "not-found"),
+              leaf("*", "not-found"),
+            ]),
       ],
     },
+    ...(options?.product ? [{ ...leaf("*", "not-found"), element: options.notFound }] : []),
   ];
 }
 
 export type AppRouterOptions = {
+  basename?: string;
   memory?: boolean;
   initialEntries?: string[];
+  product?: boolean;
+  notFound?: ReactNode;
 };
 
 export function createAppRouter(shellElement: ReactNode, options?: AppRouterOptions) {
-  const routes = createAppRouteObjects(shellElement);
+  const routes = createAppRouteObjects(shellElement, options);
+  const basename = options?.basename ?? "/";
   return options?.memory
-    ? createMemoryRouter(routes, { initialEntries: options.initialEntries ?? ["/"] })
-    : createBrowserRouter(routes);
+    ? createMemoryRouter(routes, { basename, initialEntries: options.initialEntries ?? [basename] })
+    : createBrowserRouter(routes, { basename });
+}
+
+type WorkspaceRouter = ReturnType<typeof createBrowserRouter>;
+
+export function connectWorkspaceRouter(router: WorkspaceRouter, memory = false): () => void {
+  const memoryKeys: string[] = [router.state.location.key];
+  let memoryIdx = 0;
+  const unsubscribe = memory
+    ? router.subscribe((state) => {
+        const key = state.location.key;
+        if (state.historyAction === "PUSH") {
+          memoryKeys.splice(memoryIdx + 1, memoryKeys.length - (memoryIdx + 1), key);
+          memoryIdx = memoryKeys.length - 1;
+        } else if (state.historyAction === "REPLACE") {
+          memoryKeys[memoryIdx] = key;
+        } else {
+          const found = memoryKeys.indexOf(key);
+          if (found >= 0) memoryIdx = found;
+        }
+      })
+    : null;
+
+  const unregister = registerWorkspaceHistoryBridge({
+    basename: router.basename,
+    navigate: (to, options) =>
+      typeof to === "number" ? router.navigate(to) : router.navigate(to, options),
+    getLocationState: () => router.state.location.state,
+    getIndex: () => (memory ? memoryIdx : (history.state?.idx ?? 0)),
+  });
+
+  return () => {
+    unsubscribe?.();
+    unregister();
+    router.dispose();
+  };
 }
 
 const ShellSlotContext = createContext<ReactNode>(null);
@@ -121,81 +161,31 @@ function ShellSlot() {
   );
 }
 
-/**
- * Root React Router Data Router provider that connects `workspaceHistory`
- * to the active router instance, stays safe across React StrictMode remounts,
- * and cleans up on unmount.
- */
 export function StudioRouterProvider({
   children,
+  basename,
   memory,
   initialEntries,
-}: {
-  children: ReactNode;
-  memory?: boolean;
-  initialEntries?: string[];
-}) {
-  const [router, setRouter] = useState(() =>
-    createAppRouter(<ShellSlot />, { memory, initialEntries }),
-  );
-  const disposedRef = useRef(false);
+  product,
+}: AppRouterOptions & { children: ReactNode }) {
+  const [router, setRouter] = useState<WorkspaceRouter | null>(null);
 
   useLayoutEffect(() => {
-    if (disposedRef.current) {
-      disposedRef.current = false;
-      setRouter(createAppRouter(<ShellSlot />, { memory, initialEntries }));
-      return;
-    }
-
-    const memoryKeys: string[] = [router.state.location.key];
-    let memoryIdx = 0;
-    const unsubscribe = memory
-      ? router.subscribe((state) => {
-          const key = state.location.key;
-          if (state.historyAction === "PUSH") {
-            memoryKeys.splice(memoryIdx + 1, memoryKeys.length - (memoryIdx + 1), key);
-            memoryIdx = memoryKeys.length - 1;
-          } else if (state.historyAction === "REPLACE") {
-            memoryKeys[memoryIdx] = key;
-          } else if (state.historyAction === "POP") {
-            const found = memoryKeys.indexOf(key);
-            if (found >= 0) memoryIdx = found;
-          }
-        })
-      : null;
-
-    const unregister = registerWorkspaceHistoryBridge({
-      navigate: (to, options) => {
-        if (typeof to === "number") {
-          return Promise.resolve(router.navigate(to)).then(() => undefined);
-        }
-        return Promise.resolve(
-          router.navigate(to, {
-            replace: options?.replace,
-            state: options?.state as WorkspaceLocationState | undefined,
-          }),
-        ).then(() => undefined);
-      },
-      getLocationState: () => router.state.location.state,
-      getIndex: () => {
-        if (memory) return memoryIdx;
-        const rrIdx = history.state?.idx;
-        if (Number.isSafeInteger(rrIdx) && rrIdx >= 0) return rrIdx;
-        return 0;
-      },
+    const appRouter = createAppRouter(<ShellSlot />, {
+      basename,
+      memory,
+      initialEntries,
+      product,
+      notFound: <ShellSlot />,
     });
-
-    return () => {
-      unsubscribe?.();
-      unregister();
-      router.dispose();
-      disposedRef.current = true;
-    };
-  }, [router, memory]);
+    const disconnect = connectWorkspaceRouter(appRouter, memory);
+    setRouter(appRouter);
+    return disconnect;
+  }, [basename, memory, initialEntries, product]);
 
   return (
     <ShellSlotContext.Provider value={children}>
-      <RouterProvider router={router} />
+      {router && <RouterProvider router={router} />}
     </ShellSlotContext.Provider>
   );
 }

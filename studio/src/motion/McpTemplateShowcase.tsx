@@ -275,9 +275,12 @@ export function McpTemplateShowcase({
                         variant="plain"
                         className="om-mcp-demo-copy"
                         onClick={() => {
-                          recordMcpGalleryPosition({ category, cardId: preview.id });
-                          setPreview(null);
-                          onOpenTarget(target);
+                          void recordMcpGalleryPosition({ category, cardId: preview.id }).then(
+                            () => {
+                              setPreview(null);
+                              onOpenTarget(target);
+                            },
+                          );
                         }}
                       >
                         {target.kind === "skill" ? t("Open Skill") : t("Browse Brand Kits")}

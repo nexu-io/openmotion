@@ -16,14 +16,6 @@ import {
   isExtensionOnlyStack,
 } from "./utils/rejectionTelemetry";
 import { prefetchPreviewForHash } from "./utils/previewPrefetch";
-// Shared workspace host and discovery surface styles (imported before studio.css
-// and application.css to preserve exact cascade order across all lazy routes).
-import "./motion/sceneDiscovery.css";
-import "./styles/studio.css";
-import "./motion/theme.css";
-import "./motion/workspace.css";
-import "../../packages/design-system/studio-shell.css";
-import "./motion/application.css";
 import { MotionAppShell } from "./motion/MotionAppShell";
 import { StudioRouterProvider } from "./router/createAppRouter";
 import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnostics';

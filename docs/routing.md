@@ -7,7 +7,7 @@ This guide defines how OpenMotion Studio organizes workspace pages, semantic pat
 All workspace route registration, Data Router wiring, and lazy surface management live under `studio/src/router/` and `shared/spa-routes.ts`:
 
 - `shared/spa-routes.ts` — Shared allowlist of Studio SPA route prefixes (`SPA_ROUTE_PREFIXES`, `STANDALONE_SPA_PREFIXES`) and reserved backend/cloud prefixes (`RESERVED_BACKEND_PREFIXES`). Consumed by `editor-server.ts`, `server.ts`, `studio/vite.dev.config.ts`, `phase1.ts`, `scripts/check-routing.ts`, and Studio routing helpers so local HTTP fallback and client routes never drift.
-- `studio/src/router/createAppRouter.tsx` — React Router Data Router factory (`createAppRouteObjects`, `createAppRouter`, `StudioRouterProvider`) mounted at the root of `studio/src/main.tsx`. Connects `workspaceHistory` to the active router via `location.state` and router-managed history indices (`history.state.idx`), with `createMemoryRouter` support for deterministic unit tests and StrictMode-safe lifecycle handling.
+- `studio/src/router/createAppRouter.tsx` — Shared React Router data route definitions and browser and memory router factories. The standalone SPA composes Motion, Game and Settings at `/`. The Motion mount composes the Motion routes under the basename supplied by its host. Both connect workspace history to router-managed location state and history indices.
 - `studio/src/router/LegacyQueryRedirect.tsx` — Mounted on the root `/` index route to transparently `replace` legacy `/?page=...`, bare `/`, and `/?project=...#project/...` bookmarks onto their canonical semantic paths while preserving orthogonal query parameters (`embed`, `hostChrome`, `templates`, `template`, `project`, `session`, `tracking_context`) and `#project/...` hashes without adding an extra history entry.
 - `studio/src/router/lazyPages.ts` — Single source of truth for lazy-loaded workspace page and overlay components (`lazyWithChunkReload`), `LAZY_PAGE_MODULE_PATHS`, and intent-based prefetch helpers (`preloadWorkspacePage`, `preloadStudioRoute`).
 - `studio/src/router/routeRegistry.ts` — Declarative route table (`workspaceRouteRegistry`) defining route IDs, match precedence, `keepAlive` policy, standalone flags, tracking page names, and arrival tracking helpers.
@@ -17,6 +17,12 @@ All workspace route registration, Data Router wiring, and lazy surface managemen
 - `studio/src/router/OverlayLayer.tsx` — Renders cross-cutting overlays (template library dialog and standalone card preview) inside an always-mounted `<Suspense fallback={null}>` without coupling them into `WorkspaceFrame.tsx`.
 
 `studio/src/motion/WorkspaceFrame.tsx` is strictly the **App Shell** (header, project sidebar, chrome context, toasts, and keyboard shortcuts). Never import feature pages statically into `WorkspaceFrame.tsx` or `studio/src/main.tsx`.
+
+## Motion product mount
+
+The repository's [product manifest](../open-design.json) declares the `./App` entry. The [Motion entry](../studio/src/motion/App.tsx) exports `mount(el, ctx)` and owns its React root and browser data router. The host supplies the basename, normally `/motion`. The mount renders Motion Studio at that base and keeps legacy root query and hash bookmarks working there. It covers the standalone MCP setup page and treats unmatched paths and incorrectly cased static paths as 404s.
+
+Product navigation uses the active router, including history replacement and traversal. Gateway destinations under `/auth`, `/mcp` and `/motion-api` stay at the origin root. The standalone SPA continues to supply Game and Settings. The mounted entry disables campaigns and disposes its router when the host unmounts it.
 
 ## Canonical URL contract
 
@@ -53,7 +59,7 @@ Every workspace destination has a canonical semantic pathname. Do not add new `/
 4. **Keep the shell free of heavy editor parsers and raw locale JSON.** Never import `@hyperframes/parsers` (barrel entry), `studio/src/utils/sourcePatcher.ts`, `studio/src/utils/studioHelpers.ts`, `studio/src/i18n/*.json`, or `studio/src/i18n/sourceCatalog.ts` from shell-reachable modules. Both `scripts/check-routing.ts` (run by `npm run check`) and `studio/src/shellBoundary.test.ts` enforce this boundary in CI and report the exact offending import chain.
 5. **KeepAlive allowlist.** Only `editor`, `explore`, and `assets` stay mounted once visited (`hidden` + `aria-hidden` + `inert`) via `KeepAliveSlot`. All other studios unmount when navigated away; preserve user drafts in lightweight in-memory maps (such as `studioDrafts`) rather than expanding KeepAlive without a clear UX requirement.
 6. **Reserved backend and cloud prefixes.** Never claim backend or cloud protocol prefixes in `SPA_ROUTE_PREFIXES` or client routes (`scripts/check-routing.ts` and `tests/spa-routes.test.ts` fail CI on any exact, parent, or child prefix collision):
-   - `/api`, `/motion-api`, `/design-api`
+   - `/api`, `/auth`, `/motion-api`, `/design-api`
    - `/mcp` (reserved for cloud Streamable HTTP MCP endpoint; use `/mcp-setup` for frontend MCP pages)
    - `/mcp-ui`, `/connect`, `/sessions`
    - `/editor-assets`, `/guide-assets`, `/design-system`, `/web`

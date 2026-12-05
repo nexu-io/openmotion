@@ -3,7 +3,7 @@ import type { GalleryTemplate } from "../../../shared/catalog";
 import { useI18n } from "../i18n/I18n";
 import { SettingsSurfaceBoundary } from "../motion/SettingsSurfaceBoundary";
 import { prepareTemplateProject, TemplatePreparationBlockedError } from "../motion/templateHandoff";
-import { workspacePageHref, type WorkspacePage } from "../motion/workspacePageRouting";
+import { currentWorkspacePageHref, type WorkspacePage } from "../motion/workspacePageRouting";
 import { writeWorkspaceHistory } from "../utils/workspaceHistory";
 import { LazyConnectionDialog, LazySkillsPage } from "./lazyPages";
 
@@ -125,7 +125,7 @@ export function OverlayLayer({
             onTemplateChange={(template) => {
               if (!detailOnly) navigatePage({ template });
               else if (template)
-                writeWorkspaceHistory(workspacePageHref(location.href, { template }), true);
+                writeWorkspaceHistory(currentWorkspacePageHref({ template }), true);
               else closeStandalonePreview();
             }}
             busy={libraryBusy}
