@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { cleanupMounted, mountHost } from "../components/ui/mountHost.testHelpers";
 import { savedStudioTheme, shownStudioTheme } from "./studioTheme";
+import { STUDIO_THEME_PREFERENCES_KEY } from "./studioThemePreferences";
 
 const KEY = "hf-studio-ui-preferences";
 const page = new DOMParser().parseFromString(
@@ -69,12 +70,12 @@ describe("Studio's theme", () => {
 
     await act(async () => button().click());
     expect(document.documentElement.dataset.theme).toBe("paper");
-    expect(JSON.parse(localStorage.getItem(KEY)!).theme).toBe("light");
+    expect(JSON.parse(localStorage.getItem(STUDIO_THEME_PREFERENCES_KEY)!).theme).toBe("light");
     expect(button().getAttribute("aria-label")).toBe("Switch to dark theme");
 
     await act(async () => button().click());
     expect(document.documentElement.dataset.theme).toBeUndefined();
-    expect(JSON.parse(localStorage.getItem(KEY)!).theme).toBe("dark");
+    expect(JSON.parse(localStorage.getItem(STUDIO_THEME_PREFERENCES_KEY)!).theme).toBe("dark");
   });
 
   it("follows the theme on screen, not only its own clicks", async () => {

@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupMounted, mountHost, trackedRoot } from "../components/ui/mountHost.testHelpers";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../i18n/I18n";
+import { readStudioThemePreferences } from "../utils/studioThemePreferences";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";
 import { ApplicationAccountMenu } from "./ApplicationChrome";
 import { SettingsCenter } from "./SettingsCenter";
@@ -183,7 +184,8 @@ it("switches the theme from the appearance submenu without navigating to setting
 
   expect(openSettings).not.toHaveBeenCalled();
   expect(document.documentElement.dataset.theme).toBe("paper");
-  expect(readStudioUiPreferences().theme).toBe("light");
+  expect(readStudioThemePreferences().theme).toBe("light");
+  expect(readStudioUiPreferences()).not.toHaveProperty("theme");
   await click(avatar);
   expect(appearance().textContent).toBe("AppearanceLight");
   await click(appearance());

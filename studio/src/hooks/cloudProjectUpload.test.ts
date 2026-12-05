@@ -5,6 +5,7 @@ import {
   buildProjectUploadTargetPath,
   inferUploadMimeType,
   isCloudDirectUploadFile,
+  multipartStorageKey,
   uploadCloudProjectFile,
 } from "./cloudProjectUpload";
 
@@ -190,11 +191,12 @@ describe("cloudProjectUpload", () => {
     const payload = new Uint8Array(1024 * 3);
     payload.fill(0x55);
     const largeFile = new File([payload], "huge-clip.mp4", { type: "video/mp4", lastModified: 1700000000000 });
+    const storageKey = multipartStorageKey("proj-1", largeFile);
     const uploadedPartNumbers: number[] = [];
 
     // Seed an active interrupted multipart session where part 1 was already uploaded to S3!
     window.localStorage.setItem(
-      `om:multipart:v1:proj-1:huge-clip.mp4:${largeFile.size}:1700000000000`,
+      storageKey,
       JSON.stringify({
         uploadId: "up-mp-resume",
         targetPath: "assets/huge-clip.mp4",
@@ -262,9 +264,7 @@ describe("cloudProjectUpload", () => {
     expect(result.status).toBe("imported");
     expect(result.resumed).toBe(true);
     expect(uploadedPartNumbers.sort()).toEqual([2, 3]);
-    expect(
-      window.localStorage.getItem(`om:multipart:v1:proj-1:huge-clip.mp4:${largeFile.size}:1700000000000`),
-    ).toBeNull();
+    expect(window.localStorage.getItem(storageKey)).toBeNull();
   });
 
   it("recovers via idempotent /confirm polling if media-job SSE disconnects", async () => {
