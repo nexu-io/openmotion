@@ -5531,7 +5531,7 @@
   },
   "studio/src/utils/studioHostTheme.test.tsx": {
     "od/no-raw-storage": {
-      "count": 9
+      "count": 8
     },
     "od/no-window-bus": {
       "count": 1
