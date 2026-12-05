@@ -1,16 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { baselineFile, shellInventory, consume, listedFiles, occurrences } from "./policy.ts";
 
-function git(cwd: string, args: string[], index?: string) {
+function git(cwd: string, args: string[], index?: string, input?: string) {
   return execFileSync("git", args, {
     cwd,
     encoding: "utf8",
     maxBuffer: 32 * 1024 * 1024,
     env: index ? { GIT_INDEX_FILE: index } : undefined,
-    stdio: ["ignore", "pipe", "pipe"],
+    input,
+    stdio: ["pipe", "pipe", "pipe"],
   });
 }
 
@@ -25,8 +26,27 @@ function renames(checkout: string, ref: string) {
   const temporary = mkdtempSync(path.join(os.tmpdir(), "studio-shell-index-"));
   const index = path.join(temporary, "index");
   try {
-    git(checkout, ["read-tree", "HEAD"], index);
-    git(checkout, ["add", "--intent-to-add", "--all", "--", "."], index);
+    const actualIndex = git(checkout, [
+      "rev-parse",
+      "--path-format=absolute",
+      "--git-path",
+      "index",
+    ]).trim();
+    copyFileSync(actualIndex, index);
+    const untracked = git(checkout, ["ls-files", "--others", "--exclude-standard", "-z"], index);
+    if (untracked)
+      git(
+        checkout,
+        [
+          "--literal-pathspecs",
+          "add",
+          "--intent-to-add",
+          "--pathspec-from-file=-",
+          "--pathspec-file-nul",
+        ],
+        index,
+        untracked,
+      );
     const records = git(
       checkout,
       ["diff", "--no-ext-diff", "-M30%", "-l0", "--diff-filter=R", "--name-status", "-z", ref],
