@@ -31,7 +31,7 @@ vi.mock("./useMediaCatalog", () => ({
 }));
 vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 import { ModelHub } from "./ModelHub";
-import { BLACK_FRIDAY_STARTS_AT } from "./campaignAttribution";
+import { BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
 import { findModelHub } from "./modelHubs";
 import { creationModels } from "./creationModels";
 import { mediaEditorDestination } from "./creativeStudios";
@@ -52,6 +52,7 @@ afterEach(() => {
   catalogState.catalog = defaultCatalog;
   catalogState.failed = false;
 });
+setCampaignsEnabled(true);
 async function render() {
   container = document.createElement("div");
   document.body.append(container);

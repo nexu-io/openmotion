@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider, type Locale } from "../i18n/I18n";
 import {
   AccountSettings,
@@ -9,7 +9,7 @@ import {
   type CloudAccountSummary,
   type PersonalAccessTokenRecord,
 } from "./AccountSettings";
-import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT } from "./campaignAttribution";
+import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
 import {
   getBrowserTrackingDeviceId,
   resetBrowserTrackingDeviceIdForTests,
@@ -31,6 +31,7 @@ vi.mock("./pageTracking", async (importOriginal) => ({
 vi.mock("./useProviderDirectory", () => ({ notifyProvidersChanged: vi.fn() }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
+beforeEach(() => setCampaignsEnabled(true));
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
@@ -947,4 +948,27 @@ it("does not show the Upgrade to Plus guide when the active workspace already ha
   expect(page.textContent).not.toContain("当前暂无可用媒体模型");
   expect(page.textContent).toContain("Plus");
   expect(page.textContent).toContain("$223.41");
+});
+
+it("shows the standard subscription guide during the campaign window when campaigns are disabled", async () => {
+  setCampaignsEnabled(false);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(BLACK_FRIDAY_STARTS_AT + 60_000);
+  const page = await open(
+    { state: "signed-in", user: { email: "ada@example.test" }, plan: "free", balance: "0.00" },
+    "en",
+    "subscription",
+  );
+
+  expect(page.querySelector("[data-generation-offer]")).toBeNull();
+  expect(page.querySelector('[data-guide="upgrade"] .om-plan-name')?.textContent).toBe("Free plan");
+
+  const viewPlans = page.querySelector<HTMLAnchorElement>(
+    '[data-guide="upgrade"] a[data-primary]',
+  )!;
+  viewPlans.addEventListener("click", (event) => event.preventDefault(), { once: true });
+  await act(async () => viewPlans.click());
+  const [section, element, fields] = hooks.settingsClick.mock.calls.at(-1)!;
+  expect([section, element]).toEqual(["account", "view_plans"]);
+  expect(fields).not.toHaveProperty("campaign_id");
 });

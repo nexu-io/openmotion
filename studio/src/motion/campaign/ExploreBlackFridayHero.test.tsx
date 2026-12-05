@@ -2,23 +2,24 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
-import { WorkspaceChromeContext, type WorkspaceChrome } from "./WorkspaceChromeContext";
+import { setCampaignsEnabled } from "./index";
+import { I18nProvider } from "../../i18n/I18n";
+import { WorkspaceChromeContext, type WorkspaceChrome } from "../WorkspaceChromeContext";
 import {
   BLACK_FRIDAY_HERO_ENDS_AT,
   BLACK_FRIDAY_HERO_STARTS_AT,
   useExploreCampaign,
-} from "./campaignAttribution";
+} from "./index";
 
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
-vi.mock("./useMediaCatalog", () => ({
+vi.mock("../tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../useMediaCatalog", () => ({
   useMediaCatalog: () => ({
     catalog: { models: [], status: { providers: [] } },
     failed: false,
     retry: () => {},
   }),
 }));
-vi.mock("./ExploreTemplates", () => ({
+vi.mock("../ExploreTemplates", () => ({
   ExploreActionLabel: () => null,
   ExploreTemplateCard: () => null,
   TemplatePromptAction: () => null,
@@ -33,7 +34,7 @@ vi.mock("./ExploreTemplates", () => ({
     retry: () => {},
   }),
 }));
-vi.mock("./useTemplatePlayback", () => ({
+vi.mock("../useTemplatePlayback", () => ({
   EXPLORE_TEMPLATE_PLAYERS: 4,
   useTemplatePlayback: () => new Set<string>(),
   useTemplatePlaybackActive: () => false,
@@ -44,13 +45,13 @@ vi.mock("./useTemplatePlayback", () => ({
     setPriority: () => {},
   }),
 }));
-vi.mock("../design/scenes/ExploreDesignSection", () => ({ ExploreDesignSection: () => null }));
+vi.mock("../../design/scenes/ExploreDesignSection", () => ({ ExploreDesignSection: () => null }));
 
 import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from "./blackFridayCorridorArtworks";
 import { ExploreBlackFridayHero } from "./ExploreBlackFridayHero";
 import { ExploreBlackFridaySpotlight } from "./ExploreBlackFridaySpotlight";
-import { ExploreStudios } from "./ExploreStudios";
-import { findModelHub } from "./modelHubs";
+import { ExploreStudios } from "../ExploreStudios";
+import { findModelHub } from "../modelHubs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -67,6 +68,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  setCampaignsEnabled(true);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -78,7 +80,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderExplore(onModelHub = vi.fn()) {
+function renderExplore(onModelHub = vi.fn(), override?: ReturnType<typeof useExploreCampaign>) {
   function ExploreTestPage() {
     const filters = { community: null, medium: null };
     const campaign = useExploreCampaign(filters);
@@ -87,7 +89,7 @@ function renderExplore(onModelHub = vi.fn()) {
         <WorkspaceChromeContext.Provider value={chrome}>
           <ExploreStudios
             active
-            campaign={campaign}
+            campaign={override ?? campaign}
             filters={filters}
             onNavigate={vi.fn()}
             onChooseStudio={vi.fn()}
@@ -114,6 +116,17 @@ it("keeps the previous Explore layout before 2026-11-25 20:00 +08:00", () => {
   vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
   vi.setSystemTime(BLACK_FRIDAY_HERO_STARTS_AT - 1000);
   renderExplore();
+
+  expect(container.querySelector("[data-bf-hero]")).toBeNull();
+  expect(container.querySelector("[data-bf-spotlight]")).toBeNull();
+  expect(container.querySelector("h1.om-explore-title")).not.toBeNull();
+});
+
+it("uses the standard Explore layout with campaigns disabled even if the supplied campaign is active", () => {
+  setCampaignsEnabled(false);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(BLACK_FRIDAY_HERO_STARTS_AT);
+  renderExplore(vi.fn(), { showHero: true, expire: vi.fn() });
 
   expect(container.querySelector("[data-bf-hero]")).toBeNull();
   expect(container.querySelector("[data-bf-spotlight]")).toBeNull();

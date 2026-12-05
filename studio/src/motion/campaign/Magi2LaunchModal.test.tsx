@@ -4,9 +4,10 @@ import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider, translate } from "../i18n/I18n";
-import campaignUi from "../i18n/campaign-ui.json";
-import { languages, type Locale } from "../i18n/manifest";
+import { setCampaignsEnabled } from "./index";
+import { I18nProvider, translate } from "../../i18n/I18n";
+import campaignUi from "../../i18n/campaign-ui.json";
+import { languages, type Locale } from "../../i18n/manifest";
 import {
   MAGI2_MODAL_COPY_MESSAGES,
   MAGI2_MODAL_COUNTDOWN_CONTEXT,
@@ -23,7 +24,7 @@ import {
   resolveMagi2ModalCopy,
   shouldSkipExploreHeroIntro,
 } from "./magi2LaunchModalConfig";
-import { REGISTERED_ENTRY_SOURCE } from "./campaignAttribution";
+import { REGISTERED_ENTRY_SOURCE } from "../campaignAttribution";
 
 const mockAccountState = vi.hoisted(() => ({
   account: null as {
@@ -37,7 +38,7 @@ const mockAccountState = vi.hoisted(() => ({
   locale: "zh-CN" as Locale,
 }));
 
-vi.mock("./AccountSettings", () => ({
+vi.mock("../AccountSettings", () => ({
   useAccountSummary: () => ({
     account: mockAccountState.account,
     error: mockAccountState.error,
@@ -45,13 +46,13 @@ vi.mock("./AccountSettings", () => ({
     setAccount: vi.fn(),
   }),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
-vi.mock("./entitlementModalBus", () => ({ markExternalCheckoutPending: vi.fn() }));
+vi.mock("../tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../entitlementModalBus", () => ({ markExternalCheckoutPending: vi.fn() }));
 
 import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from "./ExploreBlackFridayHero";
 import { MAGI2_MODAL_EXIT_MS, Magi2LaunchModal } from "./Magi2LaunchModal";
-import { markExternalCheckoutPending } from "./entitlementModalBus";
-import { trackMotion } from "./tracking";
+import { markExternalCheckoutPending } from "../entitlementModalBus";
+import { trackMotion } from "../tracking";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -72,6 +73,7 @@ function renderWithI18n(node: React.ReactNode, locale: Locale = mockAccountState
 }
 
 beforeEach(() => {
+  setCampaignsEnabled(true);
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-27T12:00:00+08:00"));
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb: FrameRequestCallback) =>
@@ -238,7 +240,7 @@ describe("Magi2LaunchModal logic & assets", () => {
     );
     expect(MAGI2_MODAL_VIDEO_URL.startsWith("https://")).toBe(true);
     expect(
-      existsSync(resolve(import.meta.dirname, "./black-friday-modal/magi2-planet-6s.mp4")),
+      existsSync(resolve(import.meta.dirname, "../black-friday-modal/magi2-planet-6s.mp4")),
     ).toBe(false);
     const posterBytes = statSync(
       resolve(import.meta.dirname, "./black-friday-modal/magi2-planet-poster.webp"),

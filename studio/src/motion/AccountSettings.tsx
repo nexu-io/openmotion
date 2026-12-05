@@ -41,11 +41,7 @@ import {
   subscriptionEntryId,
 } from "./accountOffer";
 import { isDisplayablePlan, planLabel } from "./BalanceEntry";
-import {
-  BLACK_FRIDAY_CAMPAIGN,
-  blackFridayActive,
-  useBlackFridayActive,
-} from "./campaignAttribution";
+import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive, useBlackFridayActive } from "./campaign";
 import { suppressOneTapAfterConfirmedLogout } from "./googleOneTap";
 import { ModelAvatar, SettingsError, SettingsLoading } from "./settingsPrimitives";
 import offerStyles from "./GenerationOffer.module.css";

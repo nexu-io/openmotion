@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setCampaignsEnabled } from "./campaign";
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
 
@@ -42,6 +43,7 @@ const button = (label: string, scope: ParentNode = document) =>
     (node) => node.getAttribute("aria-label") === label || node.textContent?.trim() === label,
   )!;
 beforeEach(() => {
+  setCampaignsEnabled(true);
   sent.length = 0;
   accountSummaryMock = { account: { state: "signed-out" }, error: false };
   resetModelHubCaseImpressions();
@@ -628,3 +630,33 @@ it("re-subscribes showcase card impressions after a masonry column re-pack and w
     vi.useRealTimers();
   }
 });
+
+it.each(["seedance-2-5", "fable-5-2"])(
+  "omits the campaign offer and impression on %s when campaigns are disabled",
+  async (id) => {
+    setCampaignsEnabled(false);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-11-25T20:00:00+08:00"));
+    try {
+      await act(async () =>
+        root.render(
+          <I18nProvider initialLocale="en">
+            <ModelHub
+              id={id}
+              onExplore={vi.fn()}
+              onProvider={vi.fn()}
+              onModel={vi.fn()}
+              onUse={vi.fn()}
+              onSettings={vi.fn()}
+            />
+          </I18nProvider>,
+        ),
+      );
+      expect(container.querySelector("h1")?.textContent).toBe(findModelHub(id)?.latestModel);
+      expect(container.querySelector(".om-hub-promo-pill")).toBeNull();
+      expect(of("surface_view").some((row) => row.properties.hook_id === "bf_hub")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

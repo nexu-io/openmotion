@@ -15,7 +15,7 @@ import { readWorkspacePage, settingsSections } from "./workspacePageRouting";
 import { editorProjectIdFromPath } from "../../../shared/spa-routes";
 import { workspaceHistoryIndex, writeWorkspaceHistory } from "../utils/workspaceHistory";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
-import { resetBannerDismissal } from "./campaignAttribution";
+import { resetBannerDismissal, setCampaignsEnabled } from "./campaign";
 
 const editor = vi.hoisted(() => ({ mounts: 0, fail: false, blocked: false, wait: async () => {} }));
 vi.mock("./AssetsPage", () => ({
@@ -151,6 +151,7 @@ async function mount(key = 0) {
 }
 const DEFAULT_EXPLORE_TEST_TIME = Date.parse("2026-11-25T12:00:00+08:00");
 beforeEach(() => {
+  setCampaignsEnabled(true);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(DEFAULT_EXPLORE_TEST_TIME);
   localStorage.clear();
@@ -3829,7 +3830,6 @@ it.each([
     }
   },
 );
-
 it("recovers Open Motion Editor when /motion carries a stale #project hash that 404s", async () => {
   const staleId = "2b22bcca-8aca-45c4-808b-f7920af66a48";
   history.replaceState(null, "", `/motion#project/${staleId}`);

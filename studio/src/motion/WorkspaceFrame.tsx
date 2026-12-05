@@ -56,14 +56,13 @@ import { setObservabilityContext } from "@openmotion/observability/browser";
 import { trackMotion } from "./tracking";
 import { ApplicationHeader, WorkspaceUtilityActions } from "./ApplicationChrome";
 import { MotionGoogleOneTap, type RegisteredLoginErrorCode } from "./googleOneTap";
-import { BlackFridayTopBanner } from "./BlackFridayTopBanner";
-import { DesktopUpdatePrompt } from "./DesktopUpdatePrompt";
 import {
-  dismissBannerToday,
-  shouldShowBlackFridayBanner,
+  BlackFridayTopBanner,
+  Magi2LaunchModal,
+  useBlackFridayBanner,
   useExploreCampaign,
-  useMinuteCondition,
-} from "./campaignAttribution";
+} from "./campaign";
+import { DesktopUpdatePrompt } from "./DesktopUpdatePrompt";
 import type { McpEntry } from "./pageTracking";
 import { WorkspaceProjectsButton } from "./WorkspaceProjectsButton";
 import { MobileEditorDesktopGuide } from "./MobileEditorDesktopGuide";
@@ -111,7 +110,6 @@ import {
 import { RouteViewport } from "../router/RouteViewport";
 import { OverlayLayer } from "../router/OverlayLayer";
 import { EntitlementModalHost } from "./EntitlementModalHost";
-import { Magi2LaunchModal } from "./Magi2LaunchModal";
 import {
   hasEntitlementModalListeners,
   openEntitlementModal,
@@ -430,16 +428,10 @@ function WorkspaceFrameInner({
   const [mobileViewport, setMobileViewport] = useState(() => window.innerWidth < 640);
   const [phone] = useState(() => isMobile(window.navigator).phone);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
-  // Shown inside the campaign window unless dismissed today or superseded by the active Explore takeover hero.
-  const [bfBannerShown, setBfBannerShown] = useMinuteCondition(shouldShowBlackFridayBanner);
+  const banner = useBlackFridayBanner();
   const exploreCampaign = useExploreCampaign(lastExplore.current);
   const exploreShowsHero = exploreCampaign.showHero && page.explore && !templatesPage && !settings;
-  const bfBannerVisible = !hostChrome && bfBannerShown && !exploreShowsHero;
-  const closeBfBanner = useCallback(() => {
-    dismissBannerToday();
-    setBfBannerShown(false);
-  }, [setBfBannerShown]);
-  const expireBfBanner = useCallback(() => setBfBannerShown(false), [setBfBannerShown]);
+  const bfBannerVisible = !hostChrome && banner.shown && !exploreShowsHero;
   const [projectQuery, setProjectQuery] = useState("");
   useEffect(() => {
     const activePage = settings
@@ -1317,8 +1309,8 @@ function WorkspaceFrameInner({
           {bfBannerVisible && (
             <BlackFridayTopBanner
               trackingPage={navTrackingPage}
-              onClose={closeBfBanner}
-              onExpire={expireBfBanner}
+              onClose={banner.close}
+              onExpire={banner.expire}
             />
           )}
           <ApplicationHeader

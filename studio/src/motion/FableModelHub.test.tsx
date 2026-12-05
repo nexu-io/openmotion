@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setCampaignsEnabled } from "./campaign";
 import { CLOUD_ALLOWED_STUDIO_EVENTS } from "../../../shared/tracking-runtime-config";
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
@@ -51,6 +52,7 @@ function renderInto(element: React.ReactElement) {
 }
 
 beforeEach(() => {
+  setCampaignsEnabled(true);
   trackedEvents.length = 0;
   resetFableBannerImpressions();
   container = document.createElement("div");

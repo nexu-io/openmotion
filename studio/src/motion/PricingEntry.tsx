@@ -2,12 +2,11 @@ import { useId, useState, type MouseEvent } from "react";
 import { useI18n } from "../i18n/I18n";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
 import { useAccountSummary } from "./AccountSettings";
+import { BLACK_FRIDAY_CAMPAIGN, useBlackFridayActive } from "./campaign";
 import {
-  BLACK_FRIDAY_CAMPAIGN,
   campaignPricingHref,
   newCampaignEntryId,
   pricingLinkTargetProps,
-  useBlackFridayActive,
 } from "./campaignAttribution";
 import { markExternalCheckoutPending } from "./entitlementModalBus";
 import type { CreativePage } from "./exploreTracking";

@@ -1,21 +1,17 @@
 import { Button } from "open-design-ui/button";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { useI18n } from "../i18n/I18n";
-import { motionStudio, type StudioDestination } from "./creativeStudios";
-import { gemini4Spotlight as geminiHub } from "./gemini4Spotlight";
-import { motionStudioCover } from "./skillCatalog";
-import { destinationTarget, reportCreativeClick } from "./exploreTracking";
-import seedanceHeroPoster from "./model-hubs/seedance-2-5/hero.webp?no-inline";
-import gptImageHeroPoster from "./model-hubs/gpt-image-2-6/hero.webp?no-inline";
+import { useI18n } from "../../i18n/I18n";
+import { motionStudio, type StudioDestination } from "../creativeStudios";
+import { gemini4Spotlight as geminiHub } from "../gemini4Spotlight";
+import { destinationTarget, reportCreativeClick } from "../exploreTracking";
+import seedanceHeroPoster from "../model-hubs/seedance-2-5/hero.webp?no-inline";
+import gptImageHeroPoster from "../model-hubs/gpt-image-2-6/hero.webp?no-inline";
 import blackFridayHeroPoster from "./scene-art/black-friday-spotlight.webp?no-inline";
 
 const track = (
   element: Parameters<typeof reportCreativeClick>[2],
   target: Parameters<typeof reportCreativeClick>[3],
 ) => reportCreativeClick("explore", "explore_spotlight", element, target);
-
-const motionPoster = motionStudioCover?.poster ?? "";
-const motionClip = motionStudioCover?.video;
 
 interface FeaturedSlide {
   id: string;
@@ -80,16 +76,14 @@ const slides: FeaturedSlide[] = [
     poster: geminiHub.poster,
     hub: geminiHub.id,
   },
-  {
-    id: motionStudio.id,
-    title: motionStudio.title,
-    tagline: "Animate type & graphics on a timeline",
-
-    icon: motionStudio.icon,
-    poster: motionPoster,
-    clip: motionClip,
-  },
 ];
+
+const motionSlide = {
+  id: motionStudio.id,
+  title: motionStudio.title,
+  tagline: "Animate type & graphics on a timeline",
+  icon: motionStudio.icon,
+};
 
 function FeaturedClip({ src, poster, playing }: { src: string; poster: string; playing: boolean }) {
   const player = useRef<HTMLVideoElement>(null);
@@ -146,6 +140,7 @@ export function ExploreBlackFridaySpotlight({
   onNavigate,
   onOpenMotionEditor,
   motionEditorDisabled,
+  motionCover,
   onOpenBlackFriday,
   onModelHub,
 }: {
@@ -153,10 +148,15 @@ export function ExploreBlackFridaySpotlight({
   onNavigate: (target: StudioDestination, prompt: string) => void;
   onOpenMotionEditor: () => void;
   motionEditorDisabled?: boolean;
+  motionCover?: { poster?: string; video?: string };
   onOpenBlackFriday: (trigger: HTMLButtonElement) => void;
   onModelHub: (id: string) => void;
 }) {
   const { t } = useI18n();
+  const featuredSlides: FeaturedSlide[] = [
+    ...slides,
+    { ...motionSlide, poster: motionCover?.poster ?? "", clip: motionCover?.video },
+  ];
   const root = useRef<HTMLElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const viewportRectRef = useRef<{ left: number; width: number } | null>(null);
@@ -486,7 +486,7 @@ export function ExploreBlackFridaySpotlight({
         aria-label={t("Featured")}
       >
         <div ref={trackRef} className="om-spotlight-edge-track">
-          {slides.map((slide, i) => {
+          {featuredSlides.map((slide, i) => {
             const scene = slide.scene;
             const blackFriday = slide.id === "black-friday";
             const clipPlaying = active && visible && hoveredSlide === slide.id && !paused;

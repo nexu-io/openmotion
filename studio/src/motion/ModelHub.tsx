@@ -4,7 +4,7 @@ import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { Button } from "open-design-ui/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
+import { isDesktopApp } from "../utils/platformHost";
 import { MotionIcon } from "./icons";
 import { GitHubLink } from "./GitHubLink";
 import { useI18n } from "../i18n/I18n";
@@ -29,14 +29,13 @@ import {
 } from "./exploreTracking";
 import {
   BLACK_FRIDAY_CAMPAIGN,
-  campaignPricingUrl,
-  newCampaignEntryId,
-  pricingLinkTargetProps,
+  ModelHubCampaignLink,
   useBlackFridayActive,
-} from "./campaignAttribution";
+  useModelHubCampaignEntry,
+} from "./campaign";
+import { newCampaignEntryId } from "./campaignAttribution";
 import {
   hasEntitlementModalListeners,
-  markExternalCheckoutPending,
   openEntitlementModal,
   useCloudWebMode,
 } from "./entitlementModalBus";
@@ -184,7 +183,7 @@ export function ModelHub({
   const { t, locale } = useI18n();
   const cloudWeb = useCloudWebMode();
   const bfActive = useBlackFridayActive();
-  const [entryId, setEntryId] = useState(newCampaignEntryId);
+  const [entryId, rotateEntryId] = useModelHubCampaignEntry();
   const [query, setQuery] = useState("");
   const [mcpConnected, setMcpConnected] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string>("all");
@@ -407,7 +406,7 @@ export function ModelHub({
         hub={hub}
         signedIn={signedIn}
         bfEntryId={entryId}
-        onRotateBfEntryId={() => setEntryId(newCampaignEntryId())}
+        onRotateBfEntryId={rotateEntryId}
         backLabel={backLabel}
         onExplore={onExplore}
         onSettings={onSettings}
@@ -533,7 +532,6 @@ export function ModelHub({
     ? t(hub.primaryCta)
     : t("Open in {studio}", { studio: t("Motion Studio") });
   const promoBadgeText = hub.promoBadge ? t(hub.promoBadge) : undefined;
-  const pricingHref = campaignPricingUrl(locale, "openmotion_bf_hub", entryId);
 
   const showcaseTags = Array.from(
     new Map((hub.cases ?? []).map((item) => [item.tag, t(item.tag)])).entries(),
@@ -545,24 +543,6 @@ export function ModelHub({
     Math.min(masonryCount, Math.max(1, filteredCases.length)),
   );
 
-  const claimPromo = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    const clickedEntryId = entryId;
-    markExternalCheckoutPending("bf_hub", clickedEntryId);
-    track("hub_hero", "claim_offer", {
-      campaignId: BLACK_FRIDAY_CAMPAIGN,
-      hookId: "bf_hub",
-      entryId: clickedEntryId,
-      interactionMethod: event.detail === 0 ? "keyboard" : "pointer",
-    });
-    const targetUrl = campaignPricingUrl(locale, "openmotion_bf_hub", clickedEntryId);
-    event.currentTarget.href = targetUrl;
-    window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
-  };
-
   if (isShowcaseHub) {
     return (
       <main ref={pageRef} className="om-explore om-model-hub-page">
@@ -573,17 +553,13 @@ export function ModelHub({
                 <div className="om-hub-editorial-heading-row">
                   <h1>{hub.latestModel}</h1>
                   {bfActive && promoBadgeText && (
-                    <a
-                      className="om-hub-promo-pill"
-                      href={pricingHref}
-                      {...pricingLinkTargetProps()}
-                      onClick={claimPromo}
-                      onAuxClick={(event) => {
-                        if (event.button === 1) claimPromo(event);
-                      }}
+                    <ModelHubCampaignLink
+                      entryId={entryId}
+                      onRotateEntryId={rotateEntryId}
+                      onClaim={(fields) => track("hub_hero", "claim_offer", fields)}
                     >
                       {promoBadgeText}
-                    </a>
+                    </ModelHubCampaignLink>
                   )}
                 </div>
                 <p>{summaryText}</p>

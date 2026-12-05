@@ -2,11 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "../i18n/I18n";
 import { buildLoginUrl } from "./AccountSettings";
-import {
-  campaignPricingUrl,
-  newCampaignEntryId,
-  useBlackFridayActive,
-} from "./campaignAttribution";
+import { useBlackFridayActive } from "./campaign";
+import { campaignPricingUrl, newCampaignEntryId } from "./campaignAttribution";
 import {
   entitlementAttributionFields,
   markExternalCheckoutPending,

@@ -6,6 +6,7 @@ import {
   initBrowserObservability,
 } from "@openmotion/observability/browser";
 import { MotionApp } from "./motion/MotionApp";
+import { setCampaignsEnabled } from "./motion/campaign";
 import { ShowThemeToggle } from "./components/ThemeToggle";
 import { readIconTokens } from "./styles/iconTokens";
 import { trackStudioEvent } from "./utils/studioTelemetry";
@@ -33,6 +34,7 @@ import { warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
 
+setCampaignsEnabled(true);
 warmCloudDisklessMode();
 
 initBrowserObservability();

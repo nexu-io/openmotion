@@ -9,6 +9,9 @@ import {
   type AccountOffer,
 } from "./accountOffer";
 import { campaignPricingUrl } from "./campaignAttribution";
+import { setCampaignsEnabled } from "./campaign";
+
+setCampaignsEnabled(true);
 
 afterEach(() => {
   document.head

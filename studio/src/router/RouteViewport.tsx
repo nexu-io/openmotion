@@ -1,4 +1,4 @@
-import type { ExploreCampaign } from "../motion/campaignAttribution";
+import type { ExploreCampaign } from "../motion/campaign";
 import { Suspense, useCallback, useState, type ReactNode, type RefObject } from "react";
 import type { GameCard } from "../../../shared/game-contract";
 import {

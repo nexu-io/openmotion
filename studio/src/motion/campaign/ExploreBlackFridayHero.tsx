@@ -11,26 +11,24 @@ import {
   type MutableRefObject,
   type PointerEvent,
 } from "react";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
-import { useI18n } from "../i18n/I18n";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
+import { useI18n } from "../../i18n/I18n";
 import styles from "./ExploreBlackFridayHero.module.css";
-import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "./exploreModelLogos";
+import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "../exploreModelLogos";
 import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from "./blackFridayCorridorArtworks";
 import {
   BLACK_FRIDAY_CAMPAIGN,
   blackFridayHeroActive,
-  campaignPricingUrl,
-  newCampaignEntryId,
-  pricingLinkTargetProps,
   readBlackFridayCountdown,
-} from "./campaignAttribution";
-import { markExternalCheckoutPending } from "./entitlementModalBus";
+} from "./campaignWindow";
+import * as attribution from "../campaignAttribution";
+import { markExternalCheckoutPending } from "../entitlementModalBus";
 import {
   MAGI2_MODAL_OPEN_EVENT,
   isMagi2ModalOpen,
   shouldSkipExploreHeroIntro,
 } from "./magi2LaunchModalConfig";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "../tracking";
 
 let heroImpressionReported = false;
 /** Test hook: clear the page-load impression guard between renders. */
@@ -417,7 +415,7 @@ export function ExploreBlackFridayHero({
     : locale === "ja" || locale === "ko"
       ? "cjk"
       : "latin";
-  const [entryId, setEntryId] = useState(newCampaignEntryId);
+  const [entryId, setEntryId] = useState(attribution.newCampaignEntryId);
   useEffect(() => {
     if (!active || heroImpressionReported) return;
     heroImpressionReported = true;
@@ -919,7 +917,7 @@ export function ExploreBlackFridayHero({
     interactionRef.current.hoveringTile = false;
   };
 
-  const pricingHref = campaignPricingUrl(locale, "openmotion_bf_hero", entryId);
+  const pricingHref = attribution.campaignPricingUrl(locale, "openmotion_bf_hero", entryId);
   const claimOffer = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedEntryId = entryId;
     markExternalCheckoutPending("bf_hero", clickedEntryId);
@@ -932,9 +930,9 @@ export function ExploreBlackFridayHero({
       hook_id: "bf_hero",
       interaction_method: event.detail === 0 ? "keyboard" : "pointer",
     });
-    const targetUrl = campaignPricingUrl(locale, "openmotion_bf_hero", clickedEntryId);
+    const targetUrl = attribution.campaignPricingUrl(locale, "openmotion_bf_hero", clickedEntryId);
     event.currentTarget.href = targetUrl;
-    window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
+    window.setTimeout(() => setEntryId(attribution.newCampaignEntryId()), 0);
     if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
       event.preventDefault();
       void openBillingAndRefreshOnFocus(targetUrl);
@@ -1033,7 +1031,7 @@ export function ExploreBlackFridayHero({
           <a
             className={styles.ctaBeam}
             href={pricingHref}
-            {...pricingLinkTargetProps()}
+            {...attribution.pricingLinkTargetProps()}
             onClick={claimOffer}
             onAuxClick={(event) => {
               if (event.button === 1) claimOffer(event);

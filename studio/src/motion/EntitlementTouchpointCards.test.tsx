@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import {
   exceedsResolutionCap,
@@ -10,7 +10,7 @@ import {
   type CloudAccountSummary,
 } from "./AccountSettings";
 import { AssetGenerationCard } from "./AssetCreationVisuals";
-import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT } from "./campaignAttribution";
+import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
 import { subscribeEntitlementModal, type EntitlementModalRequest } from "./entitlementModalBus";
 import { FreePlanGenerationGate } from "./EntitlementTouchpointCards";
 import type { GenerationJob } from "../../../shared/gateway";
@@ -18,6 +18,7 @@ import type { GenerationJob } from "../../../shared/gateway";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
 
+beforeEach(() => setCampaignsEnabled(true));
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;

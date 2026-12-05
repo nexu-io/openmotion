@@ -1,11 +1,11 @@
-import type { EntitlementHookId } from "../../../shared/entitlement-hooks";
-import type { Locale, Translate } from "../i18n/I18n";
+import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
+import type { Locale, Translate } from "../../i18n/I18n";
 import {
   BLACK_FRIDAY_CAMPAIGN,
-  REGISTERED_ENTRY_SOURCE,
   blackFridayActive,
   readBlackFridayCountdownRemainingMs,
-} from "./campaignAttribution";
+} from "./campaignWindow";
+import { REGISTERED_ENTRY_SOURCE } from "../campaignAttribution";
 
 export const MAGI2_MODAL_CAMPAIGN_ID = BLACK_FRIDAY_CAMPAIGN;
 export const MAGI2_MODAL_SEEN_COOKIE = "od_bf_magi2_modal_seen";

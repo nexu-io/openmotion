@@ -44,6 +44,7 @@ import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
 import {
   editingPresets,
   motionSkills,
+  motionStudioCover,
   skillCategories,
   type SkillCategory,
   type MotionSkill,
@@ -60,9 +61,7 @@ import {
 import { ClaudeStories, ExploreHighlights, ModelCollection } from "./ExploreStories";
 import { gptImageStory, seedanceStory } from "./exploreModelStories";
 import { ExploreSpotlight, featuredSceneIds } from "./ExploreSpotlight";
-import { ExploreBlackFridayHero } from "./ExploreBlackFridayHero";
-import { ExploreBlackFridaySpotlight } from "./ExploreBlackFridaySpotlight";
-import { useExploreCampaign, type ExploreCampaign } from "./campaignAttribution";
+import * as campaign from "./campaign";
 import { SkillMedia } from "./SkillMedia";
 import { ExploreShelf } from "./ExploreShelf";
 import { TemplateGalleryCard, TemplatePoster, TopBrandsLabel } from "./TemplateGalleryCard";
@@ -144,7 +143,7 @@ const featuredSkills = Array.from(
   .slice(0, templatePreviewLimit);
 
 type ExploreProps = {
-  campaign?: ExploreCampaign;
+  campaign?: campaign.ExploreCampaign;
   initialTemplateCollection?: TemplateCollection | null;
   onSkill: (id: string) => void;
   onChooseStudio: (studio: CreativeStudio) => void;
@@ -1124,8 +1123,9 @@ function ExploreCollection({
               onChooseStudio={onChooseStudio}
             />
           ) : blackFridayHero ? (
-            <ExploreBlackFridaySpotlight
+            <campaign.ExploreBlackFridaySpotlight
               active={active}
+              motionCover={motionStudioCover}
               onOpenBlackFriday={props.onOpenBlackFriday}
               onNavigate={onNavigate}
               onOpenMotionEditor={props.onOpenMotionEditor}
@@ -1459,11 +1459,10 @@ export function ExploreStudios(props: ExploreProps) {
   }, [onHome, preloadHost]);
   const root = useRef<HTMLElement>(null);
   const [firstPages] = useState(() => new Map<string, TemplatePage>());
-  const fallbackCampaign = useExploreCampaign(props.filters);
-  const campaign = props.campaign ?? fallbackCampaign;
+  const { showHero, expire } = campaign.useExploreCampaign(props.filters, props.campaign);
   const community = exploreCommunities.find((item) => item.id === props.filters.community);
   const isExploreHome = !community && !props.filters.medium;
-  const showBlackFridayHero = isExploreHome && campaign.showHero;
+  const showBlackFridayHero = isExploreHome && showHero;
   return (
     <main
       ref={root}
@@ -1472,7 +1471,7 @@ export function ExploreStudios(props: ExploreProps) {
       role={props.active ? undefined : "none"}
     >
       {showBlackFridayHero && (
-        <ExploreBlackFridayHero active={props.active} onExpire={campaign.expire} />
+        <campaign.ExploreBlackFridayHero active={props.active} onExpire={expire} />
       )}
       <div className="om-discovery-page">
         <header

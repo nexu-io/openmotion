@@ -1,18 +1,15 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "open-design-ui/button";
-import { useDialogBehavior } from "../components/ui/useDialogBehavior";
-import { useI18n } from "../i18n/I18n";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
-import { useAccountSummary } from "./AccountSettings";
+import { useDialogBehavior } from "../../components/ui/useDialogBehavior";
+import { useI18n } from "../../i18n/I18n";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
+import { useAccountSummary } from "../AccountSettings";
 import magi2PosterUrl from "./black-friday-modal/magi2-planet-poster.webp";
-import {
-  blackFridayActive,
-  newCampaignEntryId,
-  pricingLinkTargetProps,
-} from "./campaignAttribution";
-import { markExternalCheckoutPending } from "./entitlementModalBus";
-import type { CreativePage } from "./exploreTracking";
+import { blackFridayActive } from "./campaignWindow";
+import { newCampaignEntryId, pricingLinkTargetProps } from "../campaignAttribution";
+import { markExternalCheckoutPending } from "../entitlementModalBus";
+import type { CreativePage } from "../exploreTracking";
 import {
   MAGI2_MODAL_CAMPAIGN_ID,
   MAGI2_MODAL_VIDEO_URL,
@@ -27,7 +24,7 @@ import {
   setMagi2ModalOpenSignal,
 } from "./magi2LaunchModalConfig";
 import styles from "./Magi2LaunchModal.module.css";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "../tracking";
 
 export const MAGI2_MODAL_EXIT_MS = 280;
 

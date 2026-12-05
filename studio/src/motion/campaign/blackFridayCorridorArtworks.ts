@@ -1,9 +1,9 @@
-import gptHeroHd from "./model-hubs/gpt-image-2-6/hero.webp";
-import seedanceHeroHd from "./model-hubs/seedance-2-5/hero.webp?no-inline";
-import glassSculptureHd from "./scene-art/studio-glass-sculpture.avif";
-import lightShadowProductHd from "./model-hubs/gpt-image-2-6/light-shadow-product.avif";
-import retroPrintPosterHd from "./model-hubs/gpt-image-2-6/retro-print-poster.avif";
-import surreal3dPosterHd from "./model-hubs/gpt-image-2-6/surreal-3d-poster.avif";
+import gptHeroHd from "../model-hubs/gpt-image-2-6/hero.webp";
+import seedanceHeroHd from "../model-hubs/seedance-2-5/hero.webp?no-inline";
+import glassSculptureHd from "../scene-art/studio-glass-sculpture.avif";
+import lightShadowProductHd from "../model-hubs/gpt-image-2-6/light-shadow-product.avif";
+import retroPrintPosterHd from "../model-hubs/gpt-image-2-6/retro-print-poster.avif";
+import surreal3dPosterHd from "../model-hubs/gpt-image-2-6/surreal-3d-poster.avif";
 
 declare const __STUDIO_PREVIEW_BASE__: string;
 declare const __MODEL_HUB_PREVIEW_HASHES__: Record<string, string>;

@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "../i18n/I18n";
-import { newCampaignEntryId, useBlackFridayActive } from "./campaignAttribution";
+import { useBlackFridayActive } from "./campaign";
+import { newCampaignEntryId } from "./campaignAttribution";
 import {
   entitlementAttributionFields,
   openEntitlementModal,

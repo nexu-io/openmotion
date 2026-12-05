@@ -1,13 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { preconnect } from "react-dom";
 import type { GameCard } from "../../../shared/game-contract";
 import { StudioToastViewport } from "../components/StudioToastViewport";
@@ -15,21 +8,19 @@ import { useNearViewport } from "../hooks/useNearViewport";
 import { useToast } from "../hooks/useToast";
 import { useI18n } from "../i18n/I18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
 import { useAccountSummary } from "./AccountSettings";
 import { AssetHoverVideo } from "./AssetHoverVideo";
 import { BackToExploreButton } from "./BackToExploreButton";
 import { CategoryStrip } from "./CategoryStrip";
 import {
   BLACK_FRIDAY_CAMPAIGN,
-  campaignPricingUrl,
-  newCampaignEntryId,
-  pricingLinkTargetProps,
+  ModelHubCampaignLink,
   useBlackFridayActive,
-} from "./campaignAttribution";
+  useModelHubCampaignEntry,
+} from "./campaign";
+import { newCampaignEntryId } from "./campaignAttribution";
 import {
   hasEntitlementModalListeners,
-  markExternalCheckoutPending,
   openEntitlementModal,
   useCloudWebMode,
 } from "./entitlementModalBus";
@@ -293,9 +284,9 @@ export function FableModelHubView({
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary();
   const bfActive = useBlackFridayActive();
-  const [localBfEntryId, setLocalBfEntryId] = useState(newCampaignEntryId);
+  const [localBfEntryId, rotateLocalBfEntryId] = useModelHubCampaignEntry();
   const activeBfEntryId = bfEntryId ?? localBfEntryId;
-  const rotateBfEntryId = onRotateBfEntryId ?? (() => setLocalBfEntryId(newCampaignEntryId()));
+  const rotateBfEntryId = onRotateBfEntryId ?? rotateLocalBfEntryId;
   const [heroShowcaseEl, setHeroShowcaseEl] = useState<HTMLDivElement | null>(null);
   const heroInViewport = useNearViewport(heroShowcaseEl, true, { rootMargin: "0px" });
   const [heroPlaybackActive, setHeroPlaybackActive] = useState(false);
@@ -474,25 +465,6 @@ export function FableModelHubView({
     if (spotlightCount < 2) return;
     setSpotlightIndex((prev) => (prev + delta + spotlightCount) % spotlightCount);
   };
-  const pricingHref = campaignPricingUrl(locale, "openmotion_bf_hub", activeBfEntryId);
-
-  const claimBfOffer = (event: ReactMouseEvent<HTMLAnchorElement>) => {
-    const clickedId = activeBfEntryId;
-    markExternalCheckoutPending("bf_hub", clickedId);
-    trackHub("hub_header", "claim_offer", {
-      hookId: "bf_hub",
-      entryId: clickedId,
-      campaignId: BLACK_FRIDAY_CAMPAIGN,
-      interactionMethod: event.detail === 0 ? "keyboard" : "pointer",
-    });
-    const targetUrl = campaignPricingUrl(locale, "openmotion_bf_hub", clickedId);
-    event.currentTarget.href = targetUrl;
-    window.setTimeout(rotateBfEntryId, 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
-  };
 
   return (
     <main
@@ -567,17 +539,13 @@ export function FableModelHubView({
                 </span>
               </span>
               {bfActive && (
-                <a
-                  className="om-hub-promo-pill"
-                  href={pricingHref}
-                  {...pricingLinkTargetProps()}
-                  onAuxClick={(event) => {
-                    if (event.button === 1) claimBfOffer(event);
-                  }}
-                  onClick={claimBfOffer}
+                <ModelHubCampaignLink
+                  entryId={activeBfEntryId}
+                  onRotateEntryId={rotateBfEntryId}
+                  onClaim={(fields) => trackHub("hub_header", "claim_offer", fields)}
                 >
                   {t("Black Friday 50% Off")}
-                </a>
+                </ModelHubCampaignLink>
               )}
             </div>
 
