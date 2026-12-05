@@ -20,7 +20,9 @@ import { templateCredit } from "./templateCredits";
 import { GalleryIntro } from "./GalleryIntro";
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GithubLogo } from "@phosphor-icons/react";
-import { templateRepositoryUrl } from "@/shell/githubRepository";
+import { templateRepositoryUrl, useI18n } from "./TemplateLibraryDialog.shellBridge";
+import { useOptionalWorkspaceChrome, useAccountSummary } from "./TemplateLibraryDialog.shellBridge";
+import { openEntitlementModal, useCloudWebMode } from "./TemplateLibraryDialog.shellBridge";
 import {
   Fragment,
   useCallback,
@@ -48,7 +50,6 @@ import {
   type GalleryTemplate,
 } from "../../../shared/catalog";
 import { templatePrompt, type IntegrationInfo } from "../../../shared/integration";
-import { useI18n } from "@/shell/i18n";
 import { motionApi } from "./useWorkspace";
 import { MotionIcon } from "./icons";
 import { GalleryFilterPopover, GallerySortMenu, matchesGalleryFilters } from "./GalleryFilters";
@@ -104,7 +105,6 @@ import {
   TemplateOpenRecovery,
   type TemplateOpenProgress,
 } from "./TemplateHandoffInfo";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 import { copyTextToClipboard, copyTextWithMethod } from "../utils/clipboard";
 import {
   TemplateDetailReview,
@@ -123,8 +123,6 @@ import {
   findPreparedTemplate,
   type PreparedTemplateProject,
 } from "./templateHandoff";
-import { useAccountSummary } from "@/shell/session";
-import { openEntitlementModal, useCloudWebMode } from "@/shell/billing";
 
 type Filters = Partial<Record<Facet, string[]>>;
 type CampaignSearch = { query: string; filter: BlackFridayFilter };

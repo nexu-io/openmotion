@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { motionLocalStorage } from "../storage";
-import type { ExploreFilters } from "@/shell/routes";
+import type { ExploreFilters } from "./campaign.shellBridge";
 
 /**
  * Black Friday campaign links from OpenMotion to the OpenDesign Pricing page.

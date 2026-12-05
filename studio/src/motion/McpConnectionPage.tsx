@@ -21,10 +21,14 @@ import { Tabs, TabsIndicator, TabsList, Tab } from "../components/ui/Tabs";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { copyTextToClipboard } from "../utils/clipboard";
 import { useToast } from "../hooks/useToast";
-import { translate, useI18n, useRouteDocumentTitle } from "@/shell/i18n";
+import { translate, useI18n, useRouteDocumentTitle } from "./McpConnectionPage.shellBridge";
+import { isDesktopApp, useCloudFeatureEnabled } from "./McpConnectionPage.shellBridge";
+import { useCommunityLink, readWorkspacePage } from "./McpConnectionPage.shellBridge";
+import { SettingsError, SettingsLoading } from "./McpConnectionPage.shellBridge";
+import { useAccountSummary, hasEntitlementModalListeners } from "./McpConnectionPage.shellBridge";
+import { openEntitlementModal, useCloudWebMode } from "./McpConnectionPage.shellBridge";
+import type { WorkspaceChrome, WorkspacePage } from "./McpConnectionPage.shellBridge";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "@/shell/features";
-import { useCommunityLink } from "@/shell/community";
 import { HorizontalRail } from "./HorizontalRail";
 import { McpClientAvatar } from "./McpClientAvatar";
 import { McpDeveloperDrawer } from "./McpDeveloperDrawer";
@@ -56,7 +60,6 @@ import {
 import { readMcpGalleryPosition } from "./mcpGallery";
 import { mcpAdvantagePillars, mcpQuickFaq, type McpCaseTarget } from "./mcpShowcaseData";
 import * as tracking from "./pageTracking";
-import { SettingsError, SettingsLoading } from "@/shell/settings";
 import {
   localizedSkillPrompt,
   motionSkills,
@@ -64,15 +67,6 @@ import {
   studioSkillDefaults,
 } from "./skillCatalog";
 import { useIntegrationInfo } from "./useIntegrationInfo";
-import { readWorkspacePage, type WorkspacePage } from "@/shell/routes";
-import type { WorkspaceChrome } from "@/shell/chrome";
-import { useAccountSummary } from "@/shell/session";
-import {
-  hasEntitlementModalListeners,
-  openEntitlementModal,
-  useCloudWebMode,
-} from "@/shell/billing";
-import { isDesktopApp } from "@/shell/host";
 import "./McpConnectionPage.css";
 
 const DSH_PLUGIN_URL = "https://github.com/nexu-io/openmotion/tree/main/integrations/dsh";

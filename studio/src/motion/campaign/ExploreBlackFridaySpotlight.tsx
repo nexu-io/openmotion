@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
-import { useI18n } from "@/shell/i18n";
+import { useI18n } from "./campaign.shellBridge";
 import { motionStudio, type StudioDestination } from "../creativeStudios";
 import { gemini4Spotlight as geminiHub } from "../gemini4Spotlight";
 import { destinationTarget, reportCreativeClick } from "../exploreTracking";

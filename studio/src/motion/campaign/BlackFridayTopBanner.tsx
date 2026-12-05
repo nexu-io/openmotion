@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { Button } from "open-design-ui/button";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "@/shell/host";
-import { useI18n } from "@/shell/i18n";
+import { isDesktopApp, openBillingAndRefreshOnFocus, useI18n } from "./campaign.shellBridge";
+import { markExternalCheckoutPending, trackMotion } from "./campaign.shellBridge";
 import flameArtUrl from "./bf-dusk-flame.jpg";
 import styles from "./BlackFridayTopBanner.module.css";
 import {
@@ -15,9 +15,7 @@ import {
   newCampaignEntryId,
   pricingLinkTargetProps,
 } from "../campaignAttribution";
-import { markExternalCheckoutPending } from "@/shell/billing";
 import type { CreativePage } from "../exploreTracking";
-import { trackMotion } from "@/shell/tracking";
 
 export { COUNTDOWN_CYCLE_SECONDS, readBlackFridayCountdown };
 

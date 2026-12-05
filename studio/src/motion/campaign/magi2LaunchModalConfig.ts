@@ -1,6 +1,6 @@
 import { motionSessionStorage } from "../storage";
 import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
-import type { Locale, Translate } from "@/shell/i18n";
+import type { Locale, Translate } from "./campaign.shellBridge";
 import {
   BLACK_FRIDAY_CAMPAIGN,
   blackFridayActive,

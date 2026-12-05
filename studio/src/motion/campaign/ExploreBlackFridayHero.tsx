@@ -11,8 +11,8 @@ import {
   type MutableRefObject,
   type PointerEvent,
 } from "react";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "@/shell/host";
-import { useI18n } from "@/shell/i18n";
+import { isDesktopApp, openBillingAndRefreshOnFocus, useI18n } from "./campaign.shellBridge";
+import { markExternalCheckoutPending, trackMotion } from "./campaign.shellBridge";
 import styles from "./ExploreBlackFridayHero.module.css";
 import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "../exploreModelLogos";
 import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from "./blackFridayCorridorArtworks";
@@ -22,13 +22,11 @@ import {
   readBlackFridayCountdown,
 } from "./campaignWindow";
 import * as attribution from "../campaignAttribution";
-import { markExternalCheckoutPending } from "@/shell/billing";
 import {
   MAGI2_MODAL_OPEN_EVENT,
   isMagi2ModalOpen,
   shouldSkipExploreHeroIntro,
 } from "./magi2LaunchModalConfig";
-import { trackMotion } from "@/shell/tracking";
 
 let heroImpressionReported = false;
 /** Test hook: clear the page-load impression guard between renders. */

@@ -5,7 +5,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { assetVersion, type LibraryAsset } from "../../../shared/asset-library";
 import { assetPromptForReuse } from "./assetPromptForReuse";
 import { resumableJob, type GenerationJob } from "../../../shared/gateway";
-import { useI18n } from "@/shell/i18n";
+import { useI18n, useCloudFeatureEnabled, useAccountSummary } from "./AssetsPage.shellBridge";
+import { clearPersistedStudioDraft, readPersistedStudioDrafts } from "./AssetsPage.shellBridge";
+import { savePersistedStudioDraft } from "./AssetsPage.shellBridge";
+import { openEntitlementModal, useCloudWebMode } from "./AssetsPage.shellBridge";
+import { AssetsGuestEmptyState } from "./AssetsPage.shellBridge";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
@@ -53,15 +57,6 @@ import {
 } from "./compressReferenceImage";
 import { imageModelLabel, isOpenDesignProvider } from "./imageMenuModels";
 import { AssetGalleryToolbar } from "./AssetGalleryToolbar";
-import {
-  clearPersistedStudioDraft,
-  readPersistedStudioDrafts,
-  savePersistedStudioDraft,
-} from "@/shell/authDrafts";
-import { useCloudFeatureEnabled } from "@/shell/features";
-import { useAccountSummary } from "@/shell/session";
-import { openEntitlementModal, useCloudWebMode } from "@/shell/billing";
-import { AssetsGuestEmptyState } from "@/shell/billingCards";
 import "./assets.css";
 
 const STANDALONE_ASSET_DRAFT_KEY = "assets/standalone";
