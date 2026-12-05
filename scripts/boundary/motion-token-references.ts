@@ -59,7 +59,7 @@ function isBinaryDataByte(byte: number) {
 }
 
 function isStyleAsset(file: string) {
-  return isCSSRequest(file) || /\.svg$/i.test(file);
+  return isCSSRequest(file.toLowerCase()) || /\.(?:html?|svg)$/i.test(file);
 }
 
 export const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
