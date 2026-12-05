@@ -115,7 +115,8 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
 
 function isLocaleJsonFile(absolutePath: string): boolean {
   const relative = path.relative(repoRoot, absolutePath).split(path.sep).join('/');
-  return relative === 'shared/asset-name-ui.json' || (relative.startsWith('studio/src/i18n/') && relative.endsWith('.json'));
+  if (relative === 'shared/asset-name-ui.json' || relative === 'shared/scenario-media-titles.json') return true;
+  return relative.startsWith('studio/src/i18n/') && relative.endsWith('.json');
 }
 
 /**
