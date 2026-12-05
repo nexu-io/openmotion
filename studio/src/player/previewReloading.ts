@@ -3,7 +3,15 @@ import { thumbnailScheduler } from "./lib/thumbnailScheduler";
 let reloading = false;
 let reloadRequested = false;
 let scriptWrites = 0;
+let mountedRoot: HTMLElement | null | undefined;
 const scriptWriteListeners = new Set<() => void>();
+
+export function bindMountedPreviewRoot(root: HTMLElement): () => void {
+  mountedRoot = root;
+  return () => {
+    if (mountedRoot === root) mountedRoot = null;
+  };
+}
 
 export function previewScriptWritePending() { return scriptWrites > 0 && !givenUp; }
 export function subscribePreviewScriptWrites(listener: () => void) {
@@ -14,15 +22,15 @@ export function subscribePreviewScriptWrites(listener: () => void) {
 let givenUp = false;
 
 const changing = () => reloading || reloadRequested || scriptWrites > 0;
-const noteIdle = () => {
+const previewRoot = () => mountedRoot === undefined ? globalThis.document?.documentElement ?? null : mountedRoot;
+const noteIdle = (root = previewRoot()) => {
   if (!changing()) givenUp = false;
   // Scene swaps and pending saves use the same server as composition thumbnails.
   // Reserve it for the preview from the request through the final painted frame.
   thumbnailScheduler.setPreviewReloading(changing());
-  const doc = globalThis.document;
-  (doc?.querySelector(".om-root") ?? doc?.documentElement)?.toggleAttribute(
-    "data-preview-changing", isPreviewChanging(),
-  );
+  if (root?.isConnected && root === previewRoot()) {
+    root.toggleAttribute("data-preview-changing", isPreviewChanging());
+  }
 };
 
 export function giveUpOnPreviewChange(): void {
@@ -49,14 +57,15 @@ export function previewReloadBegun(): void {
 
 /** A script write, scene swap or history step counts from its send until its preview update is applied, or it fails. */
 export async function whileScriptWrites<T>(write: (release: () => void) => Promise<T>): Promise<T> {
+  const root = previewRoot();
   scriptWrites += 1;
-  noteIdle();
+  noteIdle(root);
   let active = true;
   const release = () => {
     if (!active) return;
     active = false;
     scriptWrites -= 1;
-    noteIdle();
+    noteIdle(root);
     if (!scriptWrites) for (const listener of scriptWriteListeners) listener();
   };
   try { return await write(release); }

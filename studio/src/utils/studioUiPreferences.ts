@@ -64,19 +64,26 @@ export interface StudioUiPreferences {
 type PreferencesStorage = Pick<Storage, "getItem"> & {
   setItem(key: string, value: string): void | Promise<boolean>;
 };
+type LegacyThemes = Partial<Record<"theme" | "embeddedTheme", "paper">>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
 // fallow-ignore-next-line complexity
-function readStorage(storage: PreferencesStorage | null, key: string): StudioUiPreferences {
+function readStorage(
+  storage: PreferencesStorage | null,
+  key: string,
+  legacyThemes?: LegacyThemes,
+): StudioUiPreferences {
   if (!storage) return {};
   try {
     const raw = storage.getItem(key);
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return {};
+    if (legacyThemes && parsed.theme === "paper") legacyThemes.theme = parsed.theme;
+    if (legacyThemes && parsed.embeddedTheme === "paper") legacyThemes.embeddedTheme = parsed.embeddedTheme;
 
     const preferences: StudioUiPreferences = {};
     if (typeof parsed.timelineLinkageEnabled === "boolean") preferences.timelineLinkageEnabled = parsed.timelineLinkageEnabled;
@@ -173,6 +180,17 @@ function readStorage(storage: PreferencesStorage | null, key: string): StudioUiP
   }
 }
 
+function readScopedStorage(
+  storage: PreferencesStorage | null,
+  projectId: string | null,
+  key: string,
+  legacyThemes?: LegacyThemes,
+): StudioUiPreferences {
+  const scoped = readStorage(storage, projectPreferencesKey(projectId, key), legacyThemes);
+  if (!projectId || Object.keys(scoped).length > 0) return scoped;
+  return readStorage(storage, key);
+}
+
 /** `projectId` opts a caller into a per-project entry (falls back once to the
  *  shared entry so a project's first read isn't blank). Defaults to `null`:
  *  most callers read once at mount, never on a live project switch. */
@@ -181,9 +199,7 @@ export function readStudioUiPreferences(
   projectId: string | null = null,
   key: string = STUDIO_UI_PREFERENCES_KEY,
 ): StudioUiPreferences {
-  const scoped = readStorage(storage, projectPreferencesKey(projectId, key));
-  if (!projectId || Object.keys(scoped).length > 0) return scoped;
-  return readStorage(storage, key);
+  return readScopedStorage(storage, projectId, key);
 }
 
 export function writeStudioUiPreferences(
@@ -197,13 +213,14 @@ export function writeStudioUiPreferences(
     if (storage === motionLocalStorage && !projectId && key === STUDIO_UI_PREFERENCES_KEY) {
       migrateStudioThemePreferences();
     }
+    const legacyThemes: LegacyThemes = {};
     const next = {
-      ...readStudioUiPreferences(storage, projectId, key),
+      ...readScopedStorage(storage, projectId, key, legacyThemes),
       ...patch,
     };
     Reflect.deleteProperty(next, "theme");
     Reflect.deleteProperty(next, "embeddedTheme");
-    void storage.setItem(projectPreferencesKey(projectId, key), JSON.stringify(next));
+    void storage.setItem(projectPreferencesKey(projectId, key), JSON.stringify({ ...next, ...legacyThemes }));
   } catch {
     /* localStorage may be unavailable or full */
   }

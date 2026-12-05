@@ -8,6 +8,7 @@ import { MotionAppShell } from "@/shell/frame";
 import { setCampaignsEnabled } from "./campaign";
 import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
 import { LazyNotFoundPage } from "@/shell/pageLoader";
+import { bindMountedPreviewRoot } from "../player/previewReloading";
 import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 
@@ -47,15 +48,18 @@ export function mount(el: HTMLElement, ctx: MountContext): MountHandle {
   const disconnect = connectWorkspaceRouter(router, { product: true });
   const mountRoot = el.ownerDocument.createElement("div");
   mountRoot.className = "om-root";
+  mountRoot.style.height = "100%";
   mountRoot.dataset.motionUi = "";
   mountRoot.dataset.motionStudio = "";
   const unbindTheme = bindMountedStudioTheme(mountRoot);
+  const unbindPreviewRoot = bindMountedPreviewRoot(mountRoot);
   let root: Root | undefined;
   function unmount() {
     try {
       root?.unmount();
     } finally {
       unbindTheme();
+      unbindPreviewRoot();
       mountRoot.remove();
       disconnect();
     }

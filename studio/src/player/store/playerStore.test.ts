@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { safeLocalStorage } from "../../utils/safeStorage";
 import {
   usePlayerStore,
   liveTime,
@@ -40,7 +41,7 @@ describe("usePlayerStore", () => {
 
   it("only changes the saved volume when legacy theme preferences are present", () => {
     const key = "hf-studio-ui-preferences";
-    const storage = window.localStorage;
+    const storage = safeLocalStorage()!;
     const previous = storage.getItem(key);
     const { audioVolume, setAudioVolume } = usePlayerStore.getState();
     const preferences = { theme: "paper", embeddedTheme: "paper", audioVolume: 0.42 };
