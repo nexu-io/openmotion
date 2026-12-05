@@ -1,11 +1,14 @@
+import { isUtf8 } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -14,7 +17,7 @@ import path from "node:path";
 import { describe, expect, it, type TestContext } from "vitest";
 import { resolvedModuleSites, studioModuleResolver } from "../../scripts/boundary/references";
 import { publicI18nId } from "../vite-i18n-plugin";
-import { resolveConfig } from "vite";
+import { isCSSRequest, resolveConfig } from "vite";
 
 import {
   baselineFile,
@@ -34,6 +37,7 @@ const repository = path.resolve(studioDir, "..");
 const sourcePattern = /\.(?:[cm]?[jt]sx?|css)$/;
 
 const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
+const motionTokenContentPattern = /\.(?:html?|json|md|svg)$/;
 const motionTokenTestPattern = /\.test\.tsx?$/;
 const gameCatalogs = new Set([
   "studio/src/i18n/game-studio-ui.json",
@@ -79,6 +83,7 @@ async function scanProductImports(
     if (!sourcePattern.test(file) || testPattern.test(file)) continue;
     if (shellFiles.has(file) || nonProductFiles.has(file) || interfaces.has(file)) continue;
     const source = path.join(checkout, file);
+    if (!statSync(source).isFile()) continue;
     for (const reference of await resolvedModuleSites(source, resolve)) {
       for (const resolved of reference.targets) {
         const target = canonicalShellPaths.get(resolved);
@@ -148,14 +153,47 @@ function* motionTokenReferences(
   files: Iterable<string>,
   shellFiles: ReadonlySet<string>,
 ) {
-  for (const file of files) {
-    if (motionTokenTestPattern.test(file) || shellFiles.has(file)) continue;
-    if (file.startsWith("studio/src/motion/game/") || gameCatalogs.has(file)) continue;
-    const content = readFileSync(path.join(root, file));
-    if (content.includes(0)) continue;
-    const source = content.toString("utf8");
-    for (const [, name] of source.matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g)) yield name;
+  const scanned = new Set<string>();
+  const directories = new Set<string>();
+
+  function* references(file: string): Generator<string> {
+    if (shellFiles.has(file)) return;
+    if (file.startsWith("studio/src/motion/game/") || gameCatalogs.has(file)) return;
+
+    const absolutePath = path.join(root, file);
+    const stat = statSync(absolutePath, { throwIfNoEntry: false });
+    if (!stat) return;
+
+    const target = realpathSync(absolutePath);
+    if (stat.isDirectory()) {
+      if (directories.has(target)) return;
+      directories.add(target);
+      for (const entry of readdirSync(target)) yield* references(`${file}/${entry}`);
+      directories.delete(target);
+      return;
+    }
+    if (!stat.isFile() || motionTokenTestPattern.test(file) || scanned.has(target)) return;
+
+    const content = readFileSync(target);
+    const sourceFile = [file, target].some(
+      (name) =>
+        sourcePattern.test(name) || motionTokenContentPattern.test(name) || isCSSRequest(name),
+    );
+    if (
+      !sourceFile &&
+      content.includes(0) &&
+      (!isUtf8(content) || (file.endsWith(".bin") && content[0] === 0))
+    ) {
+      return;
+    }
+
+    scanned.add(target);
+    for (const [, name] of content.toString("utf8").matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g)) {
+      yield name;
+    }
   }
+
+  for (const file of files) yield* references(file);
 }
 
 describe("Studio product shell boundary", () => {
@@ -442,6 +480,21 @@ describe("Legacy Motion token source selection", () => {
     { file: "toolbar.test.ts", source: 'const color = "var(--motion-a)";', expected: [] },
     { file: "toolbar.test.tsx", source: 'const color = "var(--motion-a)";', expected: [] },
     { file: "image.bin", source: "\0var(--motion-a)", expected: [] },
+    {
+      file: "theme.css",
+      source: "/* banner\0 */ .visible{color:var(--motion-nul)}\n",
+      expected: ["--motion-nul"],
+    },
+    {
+      file: "late.css",
+      source: `.visible{color:var(--motion-late)}\n/*${"x".repeat(65536)}\0*/\n`,
+      expected: ["--motion-late"],
+    },
+    {
+      file: "image.dat",
+      source: Buffer.from("\x89PNG\r\n\x00.x{color:var(--motion-ok)}", "latin1"),
+      expected: [],
+    },
   ])("selects the expected references in $file", ({ file, source, expected }) => {
     const root = mkdtempSync(path.join(os.tmpdir(), "motion-token-sources-"));
     try {
@@ -451,6 +504,49 @@ describe("Legacy Motion token source selection", () => {
       writeFileSync(absolutePath, source);
 
       expect([...motionTokenReferences(root, [relativePath], new Set())]).toEqual(expected);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    {
+      link: "shared",
+      target: "studio/src/motion/styles",
+      source: ".visible{color:blue}",
+      expected: [],
+    },
+    {
+      link: "shared.css",
+      target: "studio/src/motion/styles",
+      source: ".visible{color:var(--motion-linked)}",
+      expected: ["--motion-linked"],
+    },
+    {
+      link: "shared",
+      target: "studio/styles",
+      source: ".visible{color:var(--motion-linked)}",
+      expected: ["--motion-linked"],
+    },
+    {
+      link: "shared.test.ts",
+      target: "studio/styles",
+      source: ".visible{color:var(--motion-linked)}",
+      expected: ["--motion-linked"],
+    },
+  ])("scans $target through $link once", ({ link, target, source, expected }) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "motion-token-sources-"));
+    try {
+      const motion = "studio/src/motion";
+      const alias = `${motion}/${link}`;
+      const stylesheet = `${target}/base.css`;
+      mkdirSync(path.join(root, target), { recursive: true });
+      mkdirSync(path.join(root, motion), { recursive: true });
+      writeFileSync(path.join(root, stylesheet), source);
+      symlinkSync(path.relative(motion, target), path.join(root, alias), "dir");
+
+      const files = target.startsWith(`${motion}/`) ? [alias, stylesheet] : [alias];
+      expect([...motionTokenReferences(root, files, new Set())]).toEqual(expected);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
