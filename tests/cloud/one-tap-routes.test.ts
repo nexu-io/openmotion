@@ -2319,14 +2319,14 @@ describe('Same-Origin Google One Tap & Upgrade Handoff Routes', () => {
     const uiCss = await apiApp.request('/design-system/ui.css');
     assert.equal(uiCss.status, 200);
     assert.match(uiCss.headers.get('content-type') ?? '', /^text\/css/);
-    const imports = [...(await uiCss.text()).matchAll(/@import url\('\.\/([^']+)'\)/g)].map((m) => m[1]);
+    const imports = [...(await uiCss.text()).matchAll(/@import url\((["'])\.\/([^"']+)\1\)/g)].map((m) => m[2]);
     assert.ok(imports.includes('tokens.css') && imports.includes('fonts.css'));
     const fontFiles: string[] = [];
     for (const file of imports) {
       const res = await apiApp.request(`/design-system/${file}`);
       assert.equal(res.status, 200, file);
       if (file === 'fonts.css') {
-        fontFiles.push(...[...(await res.text()).matchAll(/url\('\.\/([^']+)'\)/g)].map((m) => m[1]));
+        fontFiles.push(...[...(await res.text()).matchAll(/url\((["'])\.\/([^"']+)\1\)/g)].map((m) => m[2]));
       } else {
         await res.body?.cancel();
       }

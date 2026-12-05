@@ -83,8 +83,8 @@ test('public package assets and their transitive imports work through both HTTP 
     assert.deepEqual(Buffer.from(await (await fetch(`${origin}/web/design-system/${file}`)).arrayBuffer()), await readFile(new URL(file, packageRoot)));
   }
   const fontsCss = await readFile(new URL('fonts.css', packageRoot), 'utf8');
-  assert.match(fontsCss, /AlbertSans-VariableFont_wght\.woff2.*format\('woff2'\)/);
-  assert.match(fontsCss, /IBMPlexMono-Regular\.woff2.*format\('woff2'\)/);
+  assert.match(fontsCss, /AlbertSans-VariableFont_wght\.woff2.*format\((["'])woff2\1\)/);
+  assert.match(fontsCss, /IBMPlexMono-Regular\.woff2.*format\((["'])woff2\1\)/);
   assert.equal((await fetch(`${origin}/design-system`)).status, 200);
   for (const file of ['package.json', 'index.js', 'loading.ts', 'brand/BRANDKIT.md', '../package.json', '%2e%2e%2fpackage.json']) {
     assert.equal(resolveDesignSystemFile(`/design-system/${file}`), undefined, file);

@@ -7,7 +7,10 @@ const dockCss = readFileSync(path.join(import.meta.dirname, "dock.css"), "utf8")
   "",
 );
 
-/** Each top-level rule's selector and body, with the reduced-motion block kept whole. */
+/**
+ * Each top-level rule's selector and body, with the reduced-motion block kept whole. Selector
+ * whitespace collapses to single spaces, so a selector wrapped over several lines still matches.
+ */
 function rules(css: string): { selector: string; body: string }[] {
   const found: { selector: string; body: string }[] = [];
   let depth = 0;
@@ -19,6 +22,7 @@ function rules(css: string): { selector: string; body: string }[] {
         selector = css
           .slice(start, index)
           .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/\s+/g, " ")
           .trim();
         start = index + 1;
       }
