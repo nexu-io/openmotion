@@ -1,11 +1,9 @@
-import { isUtf8 } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   realpathSync,
   rmSync,
   statSync,
@@ -14,10 +12,14 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, type TestContext } from "vitest";
+import { describe, expect, it, vi, type TestContext } from "vitest";
+import {
+  checkMotionTokenCount,
+  motionTokenBaselineFile,
+} from "../../scripts/boundary/motion-token-references";
 import { resolvedModuleSites, studioModuleResolver } from "../../scripts/boundary/references";
 import { publicI18nId } from "../vite-i18n-plugin";
-import { isCSSRequest, resolveConfig } from "vite";
+import { resolveConfig } from "vite";
 
 import {
   baselineFile,
@@ -35,14 +37,6 @@ import { inventoryProblems } from "../../scripts/boundary/inventory";
 const studioDir = path.resolve(import.meta.dirname, "..");
 const repository = path.resolve(studioDir, "..");
 const sourcePattern = /\.(?:[cm]?[jt]sx?|css)$/;
-
-const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
-const motionTokenContentPattern = /\.(?:html?|json|md|svg)$/;
-const motionTokenTestPattern = /\.test\.tsx?$/;
-const gameCatalogs = new Set([
-  "studio/src/i18n/game-studio-ui.json",
-  "studio/src/i18n/opengame-stage1-ui.json",
-]);
 
 function git(...args: string[]) {
   return execFileSync("git", args, {
@@ -148,54 +142,6 @@ function motionTokenBaselineCount(contents: string) {
   return count;
 }
 
-function* motionTokenReferences(
-  root: string,
-  files: Iterable<string>,
-  shellFiles: ReadonlySet<string>,
-) {
-  const scanned = new Set<string>();
-  const directories = new Set<string>();
-
-  function* references(file: string): Generator<string> {
-    if (shellFiles.has(file)) return;
-    if (file.startsWith("studio/src/motion/game/") || gameCatalogs.has(file)) return;
-
-    const absolutePath = path.join(root, file);
-    const stat = statSync(absolutePath, { throwIfNoEntry: false });
-    if (!stat) return;
-
-    const target = realpathSync(absolutePath);
-    if (stat.isDirectory()) {
-      if (directories.has(target)) return;
-      directories.add(target);
-      for (const entry of readdirSync(target)) yield* references(`${file}/${entry}`);
-      directories.delete(target);
-      return;
-    }
-    if (!stat.isFile() || motionTokenTestPattern.test(file) || scanned.has(target)) return;
-
-    const content = readFileSync(target);
-    const sourceFile = [file, target].some(
-      (name) =>
-        sourcePattern.test(name) || motionTokenContentPattern.test(name) || isCSSRequest(name),
-    );
-    if (
-      !sourceFile &&
-      content.includes(0) &&
-      (!isUtf8(content) || (file.endsWith(".bin") && content[0] === 0))
-    ) {
-      return;
-    }
-
-    scanned.add(target);
-    for (const [, name] of content.toString("utf8").matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g)) {
-      yield name;
-    }
-  }
-
-  for (const file of files) yield* references(file);
-}
-
 describe("Studio product shell boundary", () => {
   const files = new Set(
     git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "studio/src/")
@@ -233,23 +179,21 @@ describe("Studio product shell boundary", () => {
     );
     const previousCounts =
       previousFileContents(motionTokenBaselineFile).map(motionTokenBaselineCount);
-    const limit = Math.min(baselineCount, ...previousCounts);
-    expect(
-      baselineCount,
-      `The baseline in ${motionTokenBaselineFile} can only decrease. Restore it to ${limit} or fewer references.`,
-    ).toBeLessThanOrEqual(limit);
-
-    const currentCount = [...motionTokenReferences(repository, files, shellFiles)].length;
-    expect(
-      currentCount,
-      `Legacy Motion token references increased from ${baselineCount} to ${currentCount}. Remove the added references.`,
-    ).toBeLessThanOrEqual(baselineCount);
-    if (currentCount < baselineCount) {
-      process.stderr.write(
-        `Legacy Motion token references decreased from ${baselineCount} to ${currentCount}. Tighten ${motionTokenBaselineFile} to ${currentCount}.\n`,
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VITEST", undefined);
+    try {
+      const output = execFileSync(
+        process.execPath,
+        ["scripts/boundary/motion-token-references.ts"],
+        { cwd: repository, encoding: "utf8" },
       );
+      expect(output.trim()).toMatch(/^\d+$/);
+      const notice = checkMotionTokenCount(Number(output.trim()), baselineCount, previousCounts);
+      if (notice) process.stderr.write(notice + "\n");
+    } finally {
+      vi.unstubAllEnvs();
     }
-  });
+  }, 60_000);
 
   it.todo("reads the platform motion-token-aliases.css and verifies referenced names");
 });
@@ -469,86 +413,5 @@ describe("Studio product shell boundary regressions", () => {
       [2, "./shell"],
       [3, "./formatter"],
     ]);
-  });
-});
-
-describe("Legacy Motion token source selection", () => {
-  it.each([
-    { file: "real.pcss", source: ".a{color:var(--motion-a)}", expected: ["--motion-a"] },
-    { file: "theme.txt", source: ".b{color:var(--motion-b)}", expected: ["--motion-b"] },
-    { file: "toolbar.spec.css", source: ".c{color:var(--motion-c)}", expected: ["--motion-c"] },
-    { file: "toolbar.test.ts", source: 'const color = "var(--motion-a)";', expected: [] },
-    { file: "toolbar.test.tsx", source: 'const color = "var(--motion-a)";', expected: [] },
-    { file: "image.bin", source: "\0var(--motion-a)", expected: [] },
-    {
-      file: "theme.css",
-      source: "/* banner\0 */ .visible{color:var(--motion-nul)}\n",
-      expected: ["--motion-nul"],
-    },
-    {
-      file: "late.css",
-      source: `.visible{color:var(--motion-late)}\n/*${"x".repeat(65536)}\0*/\n`,
-      expected: ["--motion-late"],
-    },
-    {
-      file: "image.dat",
-      source: Buffer.from("\x89PNG\r\n\x00.x{color:var(--motion-ok)}", "latin1"),
-      expected: [],
-    },
-  ])("selects the expected references in $file", ({ file, source, expected }) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "motion-token-sources-"));
-    try {
-      const relativePath = `studio/src/motion/${file}`;
-      const absolutePath = path.join(root, relativePath);
-      mkdirSync(path.dirname(absolutePath), { recursive: true });
-      writeFileSync(absolutePath, source);
-
-      expect([...motionTokenReferences(root, [relativePath], new Set())]).toEqual(expected);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-
-  it.each([
-    {
-      link: "shared",
-      target: "studio/src/motion/styles",
-      source: ".visible{color:blue}",
-      expected: [],
-    },
-    {
-      link: "shared.css",
-      target: "studio/src/motion/styles",
-      source: ".visible{color:var(--motion-linked)}",
-      expected: ["--motion-linked"],
-    },
-    {
-      link: "shared",
-      target: "studio/styles",
-      source: ".visible{color:var(--motion-linked)}",
-      expected: ["--motion-linked"],
-    },
-    {
-      link: "shared.test.ts",
-      target: "studio/styles",
-      source: ".visible{color:var(--motion-linked)}",
-      expected: ["--motion-linked"],
-    },
-  ])("scans $target through $link once", ({ link, target, source, expected }) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "motion-token-sources-"));
-    try {
-      const motion = "studio/src/motion";
-      const alias = `${motion}/${link}`;
-      const stylesheet = `${target}/base.css`;
-      mkdirSync(path.join(root, target), { recursive: true });
-      mkdirSync(path.join(root, motion), { recursive: true });
-      writeFileSync(path.join(root, stylesheet), source);
-      symlinkSync(path.relative(motion, target), path.join(root, alias), "dir");
-
-      const files = target.startsWith(`${motion}/`) ? [alias, stylesheet] : [alias];
-      expect([...motionTokenReferences(root, files, new Set())]).toEqual(expected);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   });
 });
