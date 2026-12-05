@@ -1,9 +1,5 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-// TypeScript 7.0 ships no compiler API, so source parsing uses TypeScript 5 through the
-// `typescript-5` npm alias. Import `typescript` again and drop the alias once TypeScript 7.1
-// provides the programmatic API.
-import ts from "typescript-5";
 import { describe, expect, it } from "vitest";
 import { escapeRegex } from "./utils/regex";
 import { getHistoryShortcutLabel } from "./utils/historyShortcuts";
@@ -17,80 +13,9 @@ import {
   resolveRouteArrival,
   workspaceRouteRegistry,
 } from "./router/routeRegistry";
+import { collectRuntimeSpecifiers, resolveRelativeModule } from "./shellBoundaryTestHelpers";
 
 const studioSrcDir = import.meta.dirname;
-const resolveExts = ["", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx"];
-const jsToTsSwaps: readonly [RegExp, readonly string[]][] = [
-  [/\.jsx$/i, [".tsx", ".ts"]],
-  [/\.js$/i, [".ts", ".tsx"]],
-  [/\.mjs$/i, [".mts", ".ts"]],
-  [/\.cjs$/i, [".cts", ".ts"]],
-];
-
-function resolveRelativeModule(fromFile: string, specifier: string): string | null {
-  if (!specifier.startsWith(".")) return null;
-  const base = path.resolve(path.dirname(fromFile), specifier);
-  for (const ext of resolveExts) {
-    const candidate = base + ext;
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-  }
-  for (const [pattern, replacements] of jsToTsSwaps) {
-    if (!pattern.test(base)) continue;
-    for (const replacement of replacements) {
-      const candidate = base.replace(pattern, replacement);
-      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-    }
-  }
-  return null;
-}
-
-function isTypeOnlyImport(clause: ts.ImportClause | undefined): boolean {
-  if (!clause) return false; // Side-effect import: `import "pkg"`
-  if (clause.isTypeOnly) return true;
-  if (clause.name) return false; // Default value import
-  const bindings = clause.namedBindings;
-  if (!bindings) return false;
-  if (ts.isNamespaceImport(bindings)) return false;
-  return bindings.elements.length > 0 && bindings.elements.every((el) => el.isTypeOnly);
-}
-
-function isTypeOnlyExport(node: ts.ExportDeclaration): boolean {
-  if (node.isTypeOnly) return true;
-  const clause = node.exportClause;
-  if (!clause || ts.isNamespaceExport(clause)) return false;
-  return clause.elements.length > 0 && clause.elements.every((el) => el.isTypeOnly);
-}
-
-function collectRuntimeSpecifiers(sourceText: string, fileName: string): string[] {
-  const scriptKind =
-    fileName.endsWith(".tsx") || fileName.endsWith(".jsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const sourceFile = ts.createSourceFile(
-    fileName,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    false,
-    scriptKind,
-  );
-  const specifiers: string[] = [];
-
-  for (const statement of sourceFile.statements) {
-    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-      if (!isTypeOnlyImport(statement.importClause)) {
-        specifiers.push(statement.moduleSpecifier.text);
-      }
-    } else if (
-      ts.isExportDeclaration(statement) &&
-      statement.moduleSpecifier &&
-      ts.isStringLiteral(statement.moduleSpecifier)
-    ) {
-      if (!isTypeOnlyExport(statement)) {
-        specifiers.push(statement.moduleSpecifier.text);
-      }
-    }
-  }
-
-  return specifiers;
-}
 
 function collectStaticImportGraph(entryFile: string): {
   files: Set<string>;
