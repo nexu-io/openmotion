@@ -14,25 +14,13 @@ import { ModelAvatar } from "./settingsPrimitives";
 import { useMediaCatalog } from "./useMediaCatalog";
 import { useAccountSummary } from "./AccountSettings";
 import { mediaLabels, sceneDestination, type StudioDestination } from "./creativeStudios";
-import type { GameCard } from "../../../shared/game-contract";
 import { selectModelForHub } from "./creationModels";
 import { isOpenDesignProvider } from "./imageMenuModels";
 import type { AssetDraft } from "./AssetComposer";
-import { FableModelHubView } from "./FableModelHubView";
 import { findModelHub, type HubShowcaseCase } from "./modelHubs";
 import { HubVideoWall } from "./HubVideoWall";
-import {
-  reportHubCardImpression,
-  reportHubClick,
-  reportHubHeaderBannerView,
-  reportHubPageView,
-} from "./exploreTracking";
-import {
-  BLACK_FRIDAY_CAMPAIGN,
-  ModelHubCampaignLink,
-  useBlackFridayActive,
-  useModelHubCampaignEntry,
-} from "./campaign";
+import { reportHubCardImpression, reportHubClick, reportHubPageView } from "./exploreTracking";
+import { ModelHubCampaignLink, useBlackFridayActive, useModelHubCampaignEntry } from "./campaign";
 import { newCampaignEntryId } from "./campaignAttribution";
 import {
   hasEntitlementModalListeners,
@@ -149,7 +137,6 @@ function ShowcaseHoverVideo({ src, poster }: { src: string; poster: string }) {
 /** Aggregates one model family: what it is, what to make with it, and whether this workspace can use it. */
 export function ModelHub({
   id,
-  backLabel,
   onExplore,
   onProvider,
   onOpenMcp,
@@ -158,14 +145,9 @@ export function ModelHub({
   onScene,
   onSettings,
   onStartScenario,
-  onPlayGame,
-  onBuildGame,
-  onRemixGame,
-  onOpenAccountTokens,
   hasProject = false,
 }: {
   id: string;
-  backLabel?: string;
   hasProject?: boolean;
   onExplore: () => void;
   onProvider: (provider: string) => void;
@@ -175,10 +157,6 @@ export function ModelHub({
   onScene?: (destination: StudioDestination, seed?: string | AssetDraft) => void;
   onSettings: (section: "account" | "subscription") => void;
   onStartScenario?: () => void;
-  onPlayGame?: (game: GameCard) => void;
-  onBuildGame?: () => void;
-  onRemixGame?: (game: GameCard) => void;
-  onOpenAccountTokens?: () => void;
 }) {
   const { t, locale } = useI18n();
   const cloudWeb = useCloudWebMode();
@@ -233,7 +211,7 @@ export function ModelHub({
   const search = useRef<HTMLInputElement>(null);
   const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
   const hub = findModelHub(id);
-  const { catalog, failed, retry } = useMediaCatalog(Boolean(hub && hub.kind !== "game"));
+  const { catalog, failed, retry } = useMediaCatalog(Boolean(hub));
   const account = useAccountSummary();
   const signedIn = account.account?.state === "signed-in";
   const activeWorkspaceId = account.account?.activeWorkspace?.id;
@@ -343,18 +321,6 @@ export function ModelHub({
     reportHubPageView(hub.id, hasProject, signedIn);
   }, [hub, accountKnown, signedIn, hasProject]);
   const isShowcaseHub = Boolean(hub?.cases && hub.cases.length > 0 && hub.videos.length === 0);
-  const bfPillReportedRef = useRef<string | null>(null);
-  const showGameHubBfPill = Boolean(hub && bfActive && hub.kind === "game");
-  useEffect(() => {
-    if (!hub || !showGameHubBfPill || !accountKnown || bfPillReportedRef.current === hub.id) return;
-    bfPillReportedRef.current = hub.id;
-    reportHubHeaderBannerView(hub.id, {
-      hookId: "bf_hub",
-      campaignId: BLACK_FRIDAY_CAMPAIGN,
-      entryId,
-      signedIn,
-    });
-  }, [hub, showGameHubBfPill, accountKnown, entryId, signedIn]);
   const normalizedQuery = query.trim().toLowerCase();
   const filteredCases: HubShowcaseCase[] = (hub?.cases ?? []).filter((item) => {
     if (isShowcaseHub && selectedTag !== "all" && item.tag !== selectedTag) return false;
@@ -400,24 +366,6 @@ export function ModelHub({
         </div>
       </main>
     );
-  if (hub.kind === "game") {
-    return (
-      <FableModelHubView
-        hub={hub}
-        signedIn={signedIn}
-        bfEntryId={entryId}
-        onRotateBfEntryId={rotateEntryId}
-        backLabel={backLabel}
-        onExplore={onExplore}
-        onSettings={onSettings}
-        onUse={onUse}
-        onPlayGame={onPlayGame}
-        onBuildGame={onBuildGame}
-        onRemixGame={onRemixGame}
-        onOpenAccountTokens={onOpenAccountTokens}
-      />
-    );
-  }
   const availableProviders = new Set(
     (catalog?.status.providers ?? [])
       .filter((item) => item.available && item.mediaEntitlement !== "not-included")

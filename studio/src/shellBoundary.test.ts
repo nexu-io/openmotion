@@ -233,8 +233,8 @@ describe("workspace route registry", () => {
     const gameStudio = readWorkspacePage("?page=game");
     expect(
       resolveActiveWorkspaceRoute(gameStudio, { templatesPage: false, standaloneMcp: false }).id,
-    ).toBe("game");
-    expect(resolveRouteArrival(gameStudio, false)).toBe("game");
+    ).toBe("not-found");
+    expect(resolveRouteArrival(gameStudio, false)).toBeNull();
 
     const editor = readWorkspacePage("?project=project", "#project/project");
     expect(

@@ -250,19 +250,6 @@ export const creativeStudios = [
       "openmotion-surreal-3d-poster",
     ],
   },
-  {
-    id: "game",
-    surface: "techniques",
-    title: "Game Studio",
-    navBadge: "Hot",
-    briefHint:
-      "Pick a genre, style and setting, describe your game in one line and your Agent builds a playable web game.",
-    icon: "gamepad-line",
-    modalities: ["video"],
-    scenes: ["text-to-video", "image-to-video"],
-    createLabel: "Create a game",
-    techniques: ["three-js"],
-  },
 ] as const satisfies readonly StudioEntry[];
 
 export type CreativeStudio = (typeof creativeStudios)[number];

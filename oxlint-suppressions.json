@@ -3166,13 +3166,10 @@
   },
   "studio/src/motion/AssetsPage.test.tsx": {
     "od/no-api-path-literal": {
-      "count": 3
+      "count": 2
     },
     "od/no-raw-storage": {
       "count": 5
-    },
-    "od/no-shell-imports-product": {
-      "count": 1
     },
     "od/no-window-bus": {
       "count": 1
@@ -3183,9 +3180,6 @@
       "count": 6
     },
     "od/no-error-message-match": {
-      "count": 1
-    },
-    "od/no-shell-imports-product": {
       "count": 1
     },
     "od/no-window-bus": {
@@ -3364,24 +3358,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/FableModelHub.test.tsx": {
-    "od/no-window-bus": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/FableModelHubView.tsx": {
-    "od/no-shell-imports-product": {
-      "count": 4
-    },
-    "od/no-swallowed-catch": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/FableShowcasePrimitives.tsx": {
-    "od/no-shell-imports-product": {
-      "count": 1
-    }
-  },
   "studio/src/motion/GenerationParameters.test.tsx": {
     "od/no-raw-storage": {
       "count": 4
@@ -3441,9 +3417,6 @@
     },
     "od/no-locale-branch": {
       "count": 1
-    },
-    "od/no-shell-imports-product": {
-      "count": 2
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -3735,14 +3708,6 @@
   "studio/src/motion/StudioTemplateShelf.tsx": {
     "od/no-cjk-literal": {
       "count": 6
-    }
-  },
-  "studio/src/motion/SuperAgentPromptPage.tsx": {
-    "od/no-cjk-literal": {
-      "count": 1
-    },
-    "od/no-shell-imports-product": {
-      "count": 3
     }
   },
   "studio/src/motion/TemplateDetailReview.tsx": {
@@ -4046,121 +4011,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/exploreTracking.ts": {
-    "od/no-shell-imports-product": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/GameAgentLaunchModal.tsx": {
-    "od/no-locale-branch": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/GameAssetsSection.tsx": {
-    "no-unused-vars": {
-      "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/GameLeaderboards.test.tsx": {
-    "od/no-window-bus": {
-      "count": 2
-    }
-  },
-  "studio/src/motion/game/GameMarket.test.tsx": {
-    "od/no-api-path-literal": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/GameMarketBar.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/GameStage1.test.tsx": {
-    "od/no-api-path-literal": {
-      "count": 9
-    },
-    "od/no-locale-branch": {
-      "count": 3
-    },
-    "od/no-window-bus": {
-      "count": 5
-    }
-  },
-  "studio/src/motion/game/GameStudio.tsx": {
-    "od/no-api-path-literal": {
-      "count": 1
-    },
-    "od/no-constant-flag": {
-      "count": 1
-    },
-    "od/no-raw-fetch": {
-      "count": 2
-    },
-    "od/no-raw-storage": {
-      "count": 2
-    },
-    "od/no-swallowed-catch": {
-      "count": 4
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 9
-    }
-  },
-  "studio/src/motion/game/PublishTargets.tsx": {
-    "od/no-cjk-literal": {
-      "count": 3
-    }
-  },
-  "studio/src/motion/game/externalPlayableGames.ts": {
-    "od/no-swallowed-catch": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/gameCatalog.ts": {
-    "od/no-api-path-literal": {
-      "count": 4
-    },
-    "od/no-cjk-literal": {
-      "count": 12
-    },
-    "od/no-raw-fetch": {
-      "count": 1
-    },
-    "od/no-raw-storage": {
-      "count": 3
-    },
-    "od/no-swallowed-catch": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/game/gameClientPrompts.ts": {
-    "od/no-api-path-literal": {
-      "count": 1
-    },
-    "od/no-cjk-literal": {
-      "count": 42
-    },
-    "od/no-locale-branch": {
-      "count": 11
-    }
-  },
-  "studio/src/motion/game/gameLeaderboardData.ts": {
-    "od/no-cjk-literal": {
-      "count": 5
-    }
-  },
-  "studio/src/motion/game/gameMarketTrends.ts": {
-    "od/no-cjk-literal": {
-      "count": 13
-    },
-    "od/no-locale-branch": {
-      "count": 3
-    }
-  },
   "studio/src/motion/gatewayClient.ts": {
     "od/no-api-path-literal": {
       "count": 1
@@ -4238,16 +4088,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/model-hubs/fableCollection.ts": {
-    "od/no-shell-imports-product": {
-      "count": 2
-    }
-  },
-  "studio/src/motion/modelHubs.ts": {
-    "od/no-shell-imports-product": {
-      "count": 1
-    }
-  },
   "studio/src/motion/motionDocument.ts": {
     "od/no-swallowed-catch": {
       "count": 1
@@ -4273,11 +4113,6 @@
   },
   "studio/src/motion/p2Deferred.ts": {
     "od/no-error-message-match": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/p2DeferredPanels.test.tsx": {
-    "od/no-shell-imports-product": {
       "count": 1
     }
   },

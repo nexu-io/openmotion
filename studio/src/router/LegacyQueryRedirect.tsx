@@ -27,7 +27,6 @@ const MIGRATED_LEGACY_QUERY_PAGES = new Set([
   "marketing",
   "explainer",
   "3d",
-  "game",
   // Phase 4c — core surfaces
   "explore",
   "motion",

@@ -86,9 +86,6 @@ studio/src/motion/ExploreStudios.tsx	studio/src/motion/githubRepository.ts
 studio/src/motion/ExploreStudios.tsx	studio/src/motion/workspacePageRouting.ts
 studio/src/motion/ExploreStudios.tsx	studio/src/utils/cloudFeatures.ts
 studio/src/motion/ExploreTemplates.tsx	studio/src/motion/WorkspaceChromeContext.ts
-studio/src/motion/FableModelHubView.tsx	studio/src/motion/AccountSettings.tsx
-studio/src/motion/FableModelHubView.tsx	studio/src/motion/BackToExploreButton.tsx
-studio/src/motion/FableModelHubView.tsx	studio/src/motion/entitlementModalBus.ts
 studio/src/motion/GenerationModelPickers.tsx	studio/src/motion/AccountOfferBadge.tsx
 studio/src/motion/GenerationModelPickers.tsx	studio/src/motion/ProviderSetupNotice.tsx
 studio/src/motion/GenerationModelPickers.tsx	studio/src/motion/settingsPrimitives.tsx

@@ -40,7 +40,6 @@ describe('cloudFeatures', () => {
     for (const key of allFeatureKeys) {
       expect(isCloudFeatureEnabled(key)).toBe(CLOUD_P1_FEATURES[key]);
     }
-    expect(isCloudFeatureEnabled('gameStudio')).toBe(true);
     expect(isCloudFeatureEnabled('cloudHostedGames')).toBe(false);
   });
 
@@ -49,7 +48,6 @@ describe('cloudFeatures', () => {
     meta.name = 'openmotion-runtime';
     meta.content = 'cloud-diskless';
     document.head.append(meta);
-    expect(isCloudFeatureEnabled('gameStudio')).toBe(true);
     expect(isCloudFeatureEnabled('cloudHostedGames')).toBe(false);
     expect(isCloudFeatureEnabled('workflows')).toBe(false);
     expect(isCloudFeatureEnabled('modelProviders')).toBe(false);

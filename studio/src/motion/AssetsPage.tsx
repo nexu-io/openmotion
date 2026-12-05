@@ -19,7 +19,6 @@ import {
 import { Menu, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
 import { IconButton } from "open-design-ui/icon-button";
 import { Tooltip } from "../components/ui/Tooltip";
-import { GameAssetsGrid, GameAssetsRow, useMyGames } from "./game/GameAssetsSection";
 import { AssetTaskMenu } from "./AssetTaskHistory";
 import {
   assetTasks,
@@ -209,11 +208,7 @@ export function AssetsPage({
     active,
     lockedSource: mediaGenerations ? "generated" : undefined,
   });
-  // Games made in Game Studio appear in the library view only when cloud-hosted games are enabled (Stage 2 / local).
-  const cloudHostedGamesEnabled = useCloudFeatureEnabled("cloudHostedGames");
   const soundEffectsEnabled = useCloudFeatureEnabled("soundEffects");
-  const [gamesView, setGamesView] = useState(false);
-  const myGames = useMyGames(active && !studio && cloudHostedGamesEnabled);
   // One page view each time the library is shown; the page stays mounted while hidden. Inside a Design, Cinema or
   // Sound Studio the same page is that Studio's form, so it reports the Studio and scene instead of the library.
   useEffect(() => {
@@ -1217,23 +1212,13 @@ export function AssetsPage({
   const libraryToolbar = (
     <AssetGalleryToolbar
       browser={browser}
-      games={cloudHostedGamesEnabled && gamesView}
-      onGames={
-        cloudHostedGamesEnabled
-          ? () => {
-              setGamesView(true);
-              if (kind === "trash") setKind("all");
-            }
-          : undefined
-      }
       onKindChange={(next) => {
-        if (next !== kind || gamesView)
+        if (next !== kind)
           tracking.reportAssetsClick(
             "assets_library",
             next === "trash" ? "trash_view" : "kind_filter",
             { asset_kind: next },
           );
-        setGamesView(false);
         setKind(next);
       }}
     />
@@ -1605,39 +1590,13 @@ export function AssetsPage({
                         toast.showToast(t("Download started"), "info");
                       }}
                     />
-                  ) : !studio && cloudHostedGamesEnabled && gamesView ? (
-                    <section aria-label={t("Games")}>
-                      {libraryToolbar}
-                      <div className="om-asset-results">
-                        <GameAssetsGrid data={myGames} query={browser.query} />
-                      </div>
-                    </section>
                   ) : (
                     <AssetBrowserContent
                       browser={browser}
                       hoverPreview={active}
                       leadingTiles={leadingPlaceholderTiles}
                       emptyContent={studioEmpty}
-                      toolbar={
-                        studio ? (
-                          blankCanvas ? (
-                            <></>
-                          ) : undefined
-                        ) : (
-                          <>
-                            {libraryToolbar}
-                            {cloudHostedGamesEnabled &&
-                              kind === "all" &&
-                              !browser.query &&
-                              browser.source === "all" && (
-                                <GameAssetsRow
-                                  data={myGames}
-                                  onViewAll={() => setGamesView(true)}
-                                />
-                              )}
-                          </>
-                        )
-                      }
+                      toolbar={studio ? blankCanvas ? <></> : undefined : libraryToolbar}
                       onOpen={(asset) => {
                         tracking.reportAssetsClick("assets_library", "open_asset", {
                           modality: asset.modality,

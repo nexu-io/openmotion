@@ -77,7 +77,6 @@ export type DesignSceneTarget = DesignScenarioId | "projects";
 export type ScenarioWorkspaceMode = "manual" | "agent";
 export type WorkspacePage = ExploreFilters & {
   notFound: boolean;
-  superAgent: boolean;
   motion: boolean;
   cinemaLanding?: true;
   cinemaTemplate?: string | null;
@@ -119,7 +118,6 @@ export type WorkspacePage = ExploreFilters & {
 export function changesWorkspaceDestination(patch: Partial<WorkspacePage>): boolean {
   return [
     "notFound",
-    "superAgent",
     "explore",
     "motion",
     "cinemaLanding",
@@ -140,7 +138,6 @@ export function readWorkspacePage(search: string, hash = "", pathname = ""): Wor
   if (isNotFoundSpaPath(pathname, search, hash)) {
     return {
       notFound: true,
-      superAgent: false,
       motion: false,
       modelOverview: null,
       modelHub: null,
@@ -276,7 +273,6 @@ export function readWorkspacePage(search: string, hash = "", pathname = ""): Wor
         : null;
   return {
     notFound: false,
-    superAgent: page === "agent",
     motion: page === "motion",
     ...(cinemaLanding && { cinemaLanding: true }),
     ...(cinemaTemplate && { cinemaTemplate }),
@@ -389,7 +385,6 @@ export function workspacePageHref(href: string, patch: Partial<WorkspacePage>): 
   // A primary destination replaces its peers. Overlay and detail patches retain their parent.
   if (changesWorkspaceDestination(patch)) {
     page.notFound = Boolean(patch.notFound);
-    page.superAgent = Boolean(patch.superAgent);
     page.motion = Boolean(patch.motion);
     page.cinemaLanding = patch.cinemaLanding;
     page.cinemaTemplate = patch.cinemaTemplate ?? null;
@@ -424,8 +419,6 @@ export function workspacePageHref(href: string, patch: Partial<WorkspacePage>): 
         ? patch.soundTab
         : null;
   }
-  if (current.specialty?.id === "game" && page.specialty?.id !== "game")
-    url.searchParams.delete("game");
   const inSettings =
     Boolean(page.settings) &&
     page.settings !== "brand-kit" &&
@@ -433,8 +426,6 @@ export function workspacePageHref(href: string, patch: Partial<WorkspacePage>): 
   if (!inSettings) url.searchParams.delete("entry_from");
   if (page.notFound) {
     url.pathname = "/404";
-  } else if (page.superAgent) {
-    url.pathname = "/agent";
   } else if (page.explore) {
     url.pathname = "/explore";
   } else if (page.motion) {

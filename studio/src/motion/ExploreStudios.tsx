@@ -67,19 +67,12 @@ import { ExploreShelf } from "./ExploreShelf";
 import { TemplateGalleryCard, TemplatePoster, TopBrandsLabel } from "./TemplateGalleryCard";
 import { MediaModelChoices } from "./MediaModelChoices";
 import { useMediaCatalog } from "./useMediaCatalog";
-import {
-  destinationTarget,
-  reportCreativeClick,
-  reportExploreCollectionBannerView,
-  type CreativeTarget,
-} from "./exploreTracking";
+import { destinationTarget, reportCreativeClick, type CreativeTarget } from "./exploreTracking";
 import { skillCategoryId } from "./pageTracking";
 import { optionId, send, slugField } from "@/shell/reporting";
 import { ExploreDesignSection } from "../design/scenes/ExploreDesignSection";
 import type { DesignTabId } from "../design/scenes/DesignSceneTabs";
 import { scenarioDefinitions, type ScenarioId } from "../../../shared/scenarios";
-import { FableCollectionSpotlight } from "./FableShowcasePrimitives";
-import { FABLE_5_2_HUB_ID } from "./model-hubs/fableCollection";
 import { ScenarioHighlights } from "./ScenarioHighlights";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 import "./sceneDiscovery.css";
@@ -90,7 +83,6 @@ const track = (
   element: Parameters<typeof reportCreativeClick>[2],
   target: CreativeTarget = {},
 ) => reportCreativeClick("explore", area, element, target);
-const reportExploreFableBannerView = () => reportExploreCollectionBannerView(FABLE_5_2_HUB_ID);
 /** Feed cards in the main feed report as explore_feed; cards inside a Studio section report that section as the collection. */
 const cardArea = (section: string): { area: ExploreArea; collection?: string } =>
   section === "feed"
@@ -109,7 +101,7 @@ function templateShelfTarget(value: ExploreTemplateFilter | null) {
 const templateVideoDestination = mediaEditorDestination("text-to-video");
 const discoveryStudios = [
   motionStudio,
-  ...creativeStudios.filter((studio) => studio.surface !== "editor" && studio.id !== "game"),
+  ...creativeStudios.filter((studio) => studio.surface !== "editor"),
 ];
 const mediaCollections = {
   image: {
@@ -596,12 +588,9 @@ function CapabilityIndex({
 >) {
   const { t, locale, setLocale } = useI18n(),
     { openAssets, openModelSettings, openLibrary, openSkills } = useWorkspaceChrome();
-  const gameStudioEnabled = useCloudFeatureEnabled("gameStudio");
   const designStudioEnabled = useCloudFeatureEnabled("designStudio");
   const indexedStudios = creativeStudios.filter(
-    (studio) =>
-      (gameStudioEnabled || studio.id !== "game") &&
-      (designStudioEnabled || studio.id !== "design"),
+    (studio) => designStudioEnabled || studio.id !== "design",
   );
   const [skillCategory, setSkillCategory] = useState<SkillCategory | null>(null);
   const [modelsFor, setModelsFor] = useState<StudioScene["modality"] | null>(null);
@@ -1160,17 +1149,6 @@ function ExploreCollection({
               onOpenHub={props.onOpenScenarioHub}
             />
           )}
-          <FableCollectionSpotlight
-            variant="explore"
-            active={active}
-            onImpression={reportExploreFableBannerView}
-            onOpen={() => {
-              reportCreativeClick("explore", "explore_collection", "open_collection", {
-                collection: FABLE_5_2_HUB_ID,
-              });
-              props.onModelHub(FABLE_5_2_HUB_ID);
-            }}
-          />
           <ExploreHighlights
             onChooseStudio={onChooseStudio}
             onOpenBlackFriday={props.onOpenBlackFriday}

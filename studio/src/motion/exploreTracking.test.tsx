@@ -108,14 +108,3 @@ it("admits hub template attribution fields on asset_generation_submit_result", (
     ).toBe(true);
   }
 });
-
-it("stamps product_surface=opengame on Game Studio page_view", () => {
-  explore.reportCreativePageView("creative_studio", false, { studio: "game", landing: true });
-  expect(of("page_view")[0].properties).toMatchObject({
-    page_name: "creative_studio",
-    product_surface: "opengame",
-    studio_id: "game",
-    landing: true,
-  });
-  expectAdmitted();
-});

@@ -52,12 +52,13 @@ describe("createAppRouter semantic route handles", () => {
     ["/sound/speech", "studio", false, true],
     ["/audio", "studio", false, true],
     ["/audio/sfx", "studio", false, true],
-    ["/studios/game", "game", false, true],
     ["/studios/3d", "skills", false, true],
     ["/studios/3d/text-to-video", "studio", false, true],
     ["/scenarios", "scenarios", false, true],
     ["/scenarios/launch-video", "scenario", false, true],
-    ["/game", "game", false, true],
+    ["/game", "not-found", false, true],
+    ["/agent", "not-found", false, true],
+    ["/super-agent", "not-found", false, true],
     ["/skills", "skills", false, true],
     ["/skills/editorial-poster", "skills", false, true],
     ["/models/veo-3", "model-overview", false, true],
@@ -515,7 +516,7 @@ describe("LegacyQueryRedirect", () => {
     expect(resolveLegacyQueryRedirect("/", "?page=3d&scene=text-to-video")).toBe(
       "/studios/3d/text-to-video",
     );
-    expect(resolveLegacyQueryRedirect("/", "?page=game&game=done")).toBe("/studios/game?game=done");
+    expect(resolveLegacyQueryRedirect("/", "?page=game&game=done")).toBeNull();
     expect(resolveLegacyQueryRedirect("/", "?page=shorts")).toBe("/studios/shorts");
 
     // Phase 4c — core surfaces and legacy root/editor entrypoints

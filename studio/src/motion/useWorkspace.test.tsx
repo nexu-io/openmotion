@@ -404,7 +404,6 @@ it.each([
   "/skills/manim?session=conversation",
   "/studios/3d?session=conversation",
   "/studios/3d/text-to-video?session=conversation",
-  "/studios/game?session=conversation&game=done",
   "/scenarios?session=conversation",
   "/scenarios/black-friday?session=conversation",
   "/assets?session=conversation",

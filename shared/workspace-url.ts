@@ -34,7 +34,6 @@ export function isWorkspaceSettingsPage(search: string, hash = "") {
     page === "audio" ||
     page === "scenario" ||
     page === "scenarios" ||
-    page === "agent" ||
     Boolean(findMediaStudio(page) || findTechniqueStudio(page))
   );
 }

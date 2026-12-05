@@ -20,10 +20,6 @@ vi.mock("./ResizablePane", () => ({
 }));
 vi.mock("./assetClient", () => ({ assetRequest: vi.fn(), uploadLibraryAsset: vi.fn() }));
 vi.mock("./gatewayClient", () => ({ gatewayRequest: vi.fn() }));
-vi.mock("./game/gameCatalog", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./game/gameCatalog")>();
-  return { ...actual, gameApi: { ...actual.gameApi, catalog: async () => ({ games: [] }) } };
-});
 vi.mock("./AssetComposer", () => ({
   AssetComposer: (props: ComponentProps<typeof AssetComposer>) => {
     composer = props;

@@ -397,9 +397,7 @@ export const mcpScenarios = [
       "Use openmotion_get_template with the template ID in my brief. Inspect its editable source or recreation guide and keep its credit when adapting it.",
   },
   ...creativeStudios
-    .filter(
-      (studio) => studio.surface === "techniques" && studio.id !== "3d" && studio.id !== "game",
-    )
+    .filter((studio) => studio.surface === "techniques" && studio.id !== "3d")
     .map((studio) => ({
       id: studio.id,
       icon: studio.icon,

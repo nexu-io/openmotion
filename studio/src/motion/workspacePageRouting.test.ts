@@ -431,13 +431,6 @@ it("restores each specialty brief, model overview and nested creator preview fro
       community: "short-form",
     });
   }
-  // Leaving Game Studio drops its ?game=<id> selection while preserving it inside Game Studio.
-  expect(workspacePageHref("http://localhost/studios/game?game=done", {})).toBe(
-    "/studios/game?game=done",
-  );
-  expect(workspacePageHref("http://localhost/studios/game?game=done", { assets: true })).toBe(
-    "/assets",
-  );
   const model = open(origin, { modelOverview: "custom:provider/model" });
   expect(model.pathname).toBe("/models/custom%3Aprovider%2Fmodel");
   expect(isStandaloneSpaPath(model.pathname, model.search, model.hash)).toBe(true);

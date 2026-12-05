@@ -37,9 +37,6 @@ export const SPA_ROUTE_PREFIXES = [
   "/audio",
   "/studios",
   "/scenarios",
-  "/game",
-  "/agent",
-  "/super-agent",
   "/skills",
   "/models",
   "/model-hub",
@@ -213,13 +210,6 @@ export function spaPathnameToSearch(pathname: string, search = ""): string {
         } else {
           query.set("page", "scenarios");
         }
-        break;
-      case "game":
-        query.set("page", "game");
-        break;
-      case "agent":
-      case "super-agent":
-        query.set("page", "agent");
         break;
       case "skills":
         query.set("page", "skills");

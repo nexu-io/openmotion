@@ -16,8 +16,6 @@ export const LAZY_PAGE_MODULE_PATHS = [
   "design/DesignProjectEditor.tsx",
   "scenario/ScenarioHub.tsx",
   "scenario/ScenarioWorkspace.tsx",
-  "motion/game/GameStudio.tsx",
-  "motion/SuperAgentPromptPage.tsx",
   "motion/AssetsPage.tsx",
   "motion/SkillsPage.tsx",
   "motion/ModelOverview.tsx",
@@ -38,8 +36,6 @@ export type LazyPageKey =
   | "designEditor"
   | "scenarioHub"
   | "scenario"
-  | "game"
-  | "agent"
   | "assets"
   | "skills"
   | "modelOverview"
@@ -96,14 +92,6 @@ export function preloadStudioRoute(target: string): void {
   }
   if (target === "cinema") {
     preloadWorkspacePage("cinema");
-    return;
-  }
-  if (target === "game") {
-    preloadWorkspacePage("game");
-    return;
-  }
-  if (target === "agent") {
-    preloadWorkspacePage("agent");
     return;
   }
   if (target === "workflows") {
@@ -171,16 +159,6 @@ export const LazyScenarioHub = lazyPage("scenarioHub", () =>
 
 export const LazyScenarioWorkspace = lazyPage("scenario", () =>
   import("../scenario/ScenarioWorkspace").then((module) => ({ default: module.ScenarioWorkspace })),
-);
-
-export const LazyGameStudio = lazyPage("game", () =>
-  import("../motion/game/GameStudio").then((module) => ({ default: module.GameStudio })),
-);
-
-export const LazySuperAgentPromptPage = lazyPage("agent", () =>
-  import("../motion/SuperAgentPromptPage").then((module) => ({
-    default: module.SuperAgentPromptPage,
-  })),
 );
 
 export const LazyAssetsPage = lazyPage("assets", () =>

@@ -18,7 +18,7 @@
       "error",
       {
         "shell": ["studio/src/"],
-        "product": ["studio/src/motion/game/", "studio/src/super-agent/gamePublish/"],
+        "product": ["studio/src/super-agent/gamePublish/"],
         "aliases": { "@/": "studio/src/" }
       }
     ],

@@ -209,7 +209,10 @@
     "Make a Cyber Monday spot or remind shoppers when the sale ends.": "做一条网一促销，或提醒用户活动何时结束。",
     "Black Friday Skills": "黑五 Skill",
     "View collection": "查看专题",
-    "Browse Black Friday video references and Skills for your sale.": "浏览黑五视频参考和促销 Skill。"
+    "Browse Black Friday video references and Skills for your sale.": "浏览黑五视频参考和促销 Skill。",
+    "View all": "查看全部",
+    "Portrait": "竖屏",
+    "Landscape": "横屏"
   },
   "ja": {
     "Made to move.": "動き出すアイデア",
@@ -340,7 +343,10 @@
     "Generate with AI": "AI で生成",
     "Make it ready to publish:": "公開に向けて仕上げる：",
     "AI voiceover / BGM": "AI ナレーション / BGM",
-    "AI cover / clips": "AI カバー / クリップ"
+    "AI cover / clips": "AI カバー / クリップ",
+    "View all": "全て見る",
+    "Portrait": "縦画面",
+    "Landscape": "横画面"
   },
   "ko": {
     "Made to move.": "움직이는 아이디어",
@@ -471,7 +477,10 @@
     "Generate with AI": "AI로 생성",
     "Make it ready to publish:": "게시할 수 있게 완성하기:",
     "AI voiceover / BGM": "AI 내레이션 / BGM",
-    "AI cover / clips": "AI 커버 / 클립"
+    "AI cover / clips": "AI 커버 / 클립",
+    "View all": "모두 보기",
+    "Portrait": "세로 화면",
+    "Landscape": "가로 화면"
   },
   "de": {
     "Made to move.": "Für Bewegung gemacht",
@@ -602,7 +611,10 @@
     "Generate with AI": "Mit KI generieren",
     "Make it ready to publish:": "Bereit zur Veröffentlichung machen:",
     "AI voiceover / BGM": "KI-Voiceover / BGM",
-    "AI cover / clips": "KI-Cover / Clips"
+    "AI cover / clips": "KI-Cover / Clips",
+    "View all": "Alle anzeigen",
+    "Portrait": "Hochformat",
+    "Landscape": "Querformat"
   },
   "fr": {
     "Made to move.": "Place au mouvement",
@@ -733,7 +745,10 @@
     "Generate with AI": "Générer avec l’IA",
     "Make it ready to publish:": "Finaliser pour la publication :",
     "AI voiceover / BGM": "Voix off / BGM IA",
-    "AI cover / clips": "Couverture / clips IA"
+    "AI cover / clips": "Couverture / clips IA",
+    "View all": "Tout voir",
+    "Portrait": "Portrait",
+    "Landscape": "Paysage"
   },
   "ru": {
     "Made to move.": "Создано для движения",
@@ -864,7 +879,10 @@
     "Generate with AI": "Создать с ИИ",
     "Make it ready to publish:": "Подготовьте видео к публикации:",
     "AI voiceover / BGM": "ИИ-озвучка / BGM",
-    "AI cover / clips": "ИИ-обложка / клипы"
+    "AI cover / clips": "ИИ-обложка / клипы",
+    "View all": "Посмотреть все",
+    "Portrait": "Вертикальные",
+    "Landscape": "Горизонтальные"
   },
   "es": {
     "Made to move.": "Ideas en movimiento",
@@ -995,7 +1013,10 @@
     "Generate with AI": "Generar con IA",
     "Make it ready to publish:": "Déjalo listo para publicar:",
     "AI voiceover / BGM": "Locución / BGM con IA",
-    "AI cover / clips": "Portada / clips con IA"
+    "AI cover / clips": "Portada / clips con IA",
+    "View all": "Ver todo",
+    "Portrait": "Vertical",
+    "Landscape": "Horizontal"
   },
   "pt-BR": {
     "Made to move.": "Feito para se mover",
@@ -1126,7 +1147,10 @@
     "Generate with AI": "Gerar com IA",
     "Make it ready to publish:": "Deixe pronto para publicar:",
     "AI voiceover / BGM": "Narração / BGM com IA",
-    "AI cover / clips": "Capa / clipes com IA"
+    "AI cover / clips": "Capa / clipes com IA",
+    "View all": "Ver tudo",
+    "Portrait": "Vertical",
+    "Landscape": "Horizontal"
   },
   "it": {
     "Made to move.": "Idee in movimento",
@@ -1257,7 +1281,10 @@
     "Generate with AI": "Genera con IA",
     "Make it ready to publish:": "Rendilo pronto per la pubblicazione:",
     "AI voiceover / BGM": "Voce / BGM IA",
-    "AI cover / clips": "Copertina / clip IA"
+    "AI cover / clips": "Copertina / clip IA",
+    "View all": "Visualizza tutto",
+    "Portrait": "Verticale",
+    "Landscape": "Orizzontale"
   },
   "tr": {
     "Made to move.": "Hareket için tasarlandı",
@@ -1388,6 +1415,9 @@
     "Generate with AI": "Yapay zeka ile üret",
     "Make it ready to publish:": "Yayınlamaya hazır hale getirin:",
     "AI voiceover / BGM": "YZ seslendirme / BGM",
-    "AI cover / clips": "YZ kapak / klipler"
+    "AI cover / clips": "YZ kapak / klipler",
+    "View all": "Tümünü görüntüle",
+    "Portrait": "Dikey",
+    "Landscape": "Yatay"
   }
 }

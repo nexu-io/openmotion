@@ -178,7 +178,6 @@ function WorkspaceFrameInner({
   const { t, locale } = useI18n();
   const localAgentsEnabled = useCloudFeatureEnabled("localAgents");
   const modelProvidersEnabled = useCloudFeatureEnabled("modelProviders");
-  const gameStudioEnabled = useCloudFeatureEnabled("gameStudio");
   const workflowsEnabled = useCloudFeatureEnabled("workflows");
   const designStudioEnabled = useCloudFeatureEnabled("designStudio");
   const brandKitEnabled = useCloudFeatureEnabled("brandKit");
@@ -243,8 +242,6 @@ function WorkspaceFrameInner({
   useEffect(() => {
     if (isLegacyWorkspaceHref(location.search, page, location.pathname)) {
       writeWorkspaceHistory(workspacePageHref(location.href, { studio: page.studio }), true);
-    } else if (/^\/game\/?$/.test(location.pathname) && page.specialty?.id === "game") {
-      writeWorkspaceHistory(workspacePageHref(location.href, { specialty: page.specialty }), true);
     }
   }, [page]);
   const navigatePage = useCallback(
@@ -311,8 +308,7 @@ function WorkspaceFrameInner({
     if (
       (page.settings === "brand-kit" && !brandKitEnabled) ||
       (page.designScene && !designStudioEnabled) ||
-      ((page.scenarioHub || page.scenario) && !workflowsEnabled) ||
-      (page.specialty?.id === "game" && !gameStudioEnabled)
+      ((page.scenarioHub || page.scenario) && !workflowsEnabled)
     ) {
       navigatePage({ explore: true, templates: false, ...lastExplore.current }, true);
     }
@@ -324,7 +320,6 @@ function WorkspaceFrameInner({
     page.designScene,
     page.scenarioHub,
     page.scenario,
-    page.specialty,
     page.studio?.studio.id,
     page.soundTab,
     localAgentsEnabled,
@@ -332,7 +327,6 @@ function WorkspaceFrameInner({
     brandKitEnabled,
     designStudioEnabled,
     workflowsEnabled,
-    gameStudioEnabled,
     soundEffectsEnabled,
     navigatePage,
   ]);
@@ -1124,13 +1118,7 @@ function WorkspaceFrameInner({
     [navigatePage],
   );
   const currentPage =
-    templatesPage || page.explore || skillsOpen
-      ? "explore"
-      : page.superAgent
-        ? "agent"
-        : standaloneMcp
-          ? "mcp"
-          : null;
+    templatesPage || page.explore || skillsOpen ? "explore" : standaloneMcp ? "mcp" : null;
   // Count arrivals to template and discovery pages. Media forms report their own scene views.
   const routeView = resolveRouteArrival(page, templatesPage);
   useEffect(() => {
@@ -1141,12 +1129,7 @@ function WorkspaceFrameInner({
         community: page.community,
         medium: page.medium ?? "all",
       });
-    else if (
-      routeView === "motion" ||
-      routeView === "design" ||
-      routeView === "cinema" ||
-      routeView === "game"
-    )
+    else if (routeView === "motion" || routeView === "design" || routeView === "cinema")
       reportCreativePageView("creative_studio", hasProject, { studio: routeView, landing: true });
     else reportCreativePageView("model_overview", hasProject, { model: page.modelOverview });
     // Only an arrival counts; filter changes within Explore are reported as clicks.
@@ -1186,13 +1169,9 @@ function WorkspaceFrameInner({
       fromPage ? "from-page" : undefined,
     );
   };
-  const openPage = (target: "explore" | "mcp" | "agent", client?: McpClient, example?: string) => {
+  const openPage = (target: "explore" | "mcp", client?: McpClient, example?: string) => {
     if (target === "explore") {
       openHome();
-      return;
-    }
-    if (target === "agent") {
-      navigatePage({ superAgent: true, templates: false });
       return;
     }
     openMcp(client, example);
@@ -1471,9 +1450,7 @@ function WorkspaceFrameInner({
       <EntitlementModalHost />
       <Magi2LaunchModal
         trackingPage={navTrackingPage}
-        suppressed={
-          hostChrome || presentation.embedded || page.specialty?.id === "game" || page.superAgent
-        }
+        suppressed={hostChrome || presentation.embedded}
       />
     </WorkspaceChromeContext.Provider>
   );

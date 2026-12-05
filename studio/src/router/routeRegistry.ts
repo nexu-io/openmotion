@@ -5,7 +5,6 @@ export type WorkspaceRouteId =
   | "templates"
   | "not-found"
   | "explore"
-  | "agent"
   | "mcp"
   | "brand-kit"
   | "settings"
@@ -17,7 +16,6 @@ export type WorkspaceRouteId =
   | "design"
   | "scenarios"
   | "scenario"
-  | "game"
   | "skills"
   | "assets"
   | "editor";
@@ -63,13 +61,6 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteDefinition[] = [
     standalone: true,
     trackingPage: "explore",
     matches: (page) => page.explore,
-  },
-  {
-    id: "agent",
-    keepAlive: false,
-    standalone: true,
-    trackingPage: "creative_studio",
-    matches: (page) => page.superAgent,
   },
   {
     id: "mcp",
@@ -149,13 +140,6 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteDefinition[] = [
     matches: (page) => Boolean(page.scenario),
   },
   {
-    id: "game",
-    keepAlive: false,
-    standalone: true,
-    trackingPage: "creative_studio",
-    matches: (page) => page.specialty?.id === "game" && !page.skills,
-  },
-  {
     id: "skills",
     keepAlive: false,
     standalone: true,
@@ -213,7 +197,6 @@ export function isWorkspacePageOpen(page: WorkspacePage, templatesPage: boolean)
   return (
     templatesPage ||
     page.notFound ||
-    page.superAgent ||
     page.motion ||
     Boolean(page.cinemaLanding) ||
     Boolean(page.designScene) ||
@@ -236,7 +219,6 @@ export function resolveRouteArrival(page: WorkspacePage, templatesPage: boolean)
   if (page.motion) return "motion";
   if (page.designScene && page.designScene !== "projects" && !page.designProject) return "design";
   if (page.cinemaLanding) return "cinema";
-  if (page.specialty?.id === "game" && !page.skills) return "game";
   if (page.modelOverview) return "model:" + page.modelOverview;
   return null;
 }

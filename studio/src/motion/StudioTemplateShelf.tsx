@@ -15,7 +15,6 @@ const collections = {
   marketing: "ads",
   explainer: "all",
   "3d": "all",
-  game: "all",
 } as const;
 
 // The catalogue searches the localized title, tags and description returned for this locale.

@@ -582,7 +582,15 @@
     "Restart to install update": "重启以安装更新",
     "Download update": "下载更新",
     "No newer update was found yet.": "暂未发现更新版本。",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "所有客户端均通过 OAuth 2.1 或工作空间个人访问令牌连接到同一个 Streamable HTTP /mcp 端点。"
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "所有客户端均通过 OAuth 2.1 或工作空间个人访问令牌连接到同一个 Streamable HTTP /mcp 端点。",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "在本地 Agent 中直接浏览 274+ 官方可玩游戏模板、4 套官方脚手架与 10 个免费 2D/3D 开源素材库，并在本地构建与试玩游戏。",
+    "Build & remix playable HTML5 games": "制作与二创可玩 HTML5 游戏",
+    "Build playable games & editable videos with {brand}": "用 {brand} 打造可玩游戏与可编辑视频",
+    "Doubao Work": "豆包工作",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "豆包工作通过 Streamable HTTP（{endpoint}）接入，支持 OAuth 2.1 或个人访问令牌 Bearer 鉴权。",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "调用 opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) 浏览 OpenGame 可玩模板，并用 opendesign_catalog(kind=models_3d|models_2d) 检索免费 2D/3D 游戏素材。构建本地可玩原型前先阅读 opendesign://workflow/game/start。",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy 读取 {path}。添加 openmotion 后请点击「MCP 服务管理 → openmotion → 信任」。若 OAuth 授权失败，请展开手动配置使用个人访问令牌（PAT）兜底。"
   },
   "ja": {
     "Run the command in your local terminal, then reload the Agent connection.": "ローカル端末でコマンドを実行し、Agent の接続を再読み込みしてください。",
@@ -984,7 +992,15 @@
     "Restart to install update": "再起動して更新をインストール",
     "Download update": "更新をダウンロード",
     "No newer update was found yet.": "新しいアップデートはまだ見つかりませんでした。",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "すべてのクライアントは OAuth 2.1 またはワークスペースの PAT を使って同一の Streamable HTTP /mcp エンドポイントに接続します。"
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "すべてのクライアントは OAuth 2.1 またはワークスペースの PAT を使って同一の Streamable HTTP /mcp エンドポイントに接続します。",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "ローカル Agent から 274 以上の公式プレイ可能テンプレート、4 つのスターターキット、10 の無料 2D/3D アセットライブラリを直接参照し、ローカルでゲームを構築・プレビューできます。",
+    "Build & remix playable HTML5 games": "プレイ可能な HTML5 ゲームの作成とリミックス",
+    "Build playable games & editable videos with {brand}": "{brand} でプレイ可能なゲームと編集可能な動画を作成",
+    "Doubao Work": "Doubao Work (豆包工作)",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work は Streamable HTTP ({endpoint}) 経由で OAuth 2.1 または PAT Bearer ヘッダーにより接続します。",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) で OpenGame テンプレートを探し、opendesign_catalog(kind=models_3d|models_2d) で無料の 2D/3D ゲーム素材を検索してください。ローカルでプロトタイプを作る前に opendesign://workflow/game/start を読んでください。",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy は {path} を読み込みます。openmotion 追加後、MCP サーバー管理 → openmotion → 信頼 をクリックしてください。OAuth 失敗時は手動設定から PAT をご利用ください。"
   },
   "ko": {
     "Run the command in your local terminal, then reload the Agent connection.": "로컬 터미널에서 명령을 실행한 뒤 Agent 연결을 다시 불러오세요.",
@@ -1386,7 +1402,15 @@
     "Restart to install update": "업데이트를 설치하려면 다시 시작",
     "Download update": "업데이트 다운로드",
     "No newer update was found yet.": "아직 새 업데이트가 없습니다.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "모든 클라이언트는 OAuth 2.1 또는 워크스페이스 PAT를 사용하여 동일한 Streamable HTTP /mcp 엔드포인트에 연결합니다."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "모든 클라이언트는 OAuth 2.1 또는 워크스페이스 PAT를 사용하여 동일한 Streamable HTTP /mcp 엔드포인트에 연결합니다.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "로컬 Agent에서 274개 이상의 공식 플레이 가능 게임 템플릿, 4개 스타터 키트, 10개 무료 2D/3D 오픈 에셋 라이브러리를 바로 탐색하고 로컬에서 게임을 제작 및 미리보기하세요.",
+    "Build & remix playable HTML5 games": "플레이 가능한 HTML5 게임 제작 및 리믹스",
+    "Build playable games & editable videos with {brand}": "{brand}로 플레이 가능한 게임과 편집 가능한 영상 제작",
+    "Doubao Work": "Doubao Work (豆包工作)",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work는 Streamable HTTP({endpoint})를 통해 OAuth 2.1 또는 PAT Bearer 헤더로 연결됩니다.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10)로 OpenGame 템플릿을 탐색하고 opendesign_catalog(kind=models_3d|models_2d)로 무료 2D/3D 게임 에셋을 검색하세요. 로컬 프로토타입을 만들기 전에 opendesign://workflow/game/start를 읽으세요.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy는 {path}를 읽습니다. openmotion 추가 후 MCP 서버 관리 → openmotion → 신뢰를 클릭하세요. OAuth 실패 시 수동 설정에서 PAT 대체를 사용하세요."
   },
   "de": {
     "Run the command in your local terminal, then reload the Agent connection.": "Führe den Befehl im lokalen Terminal aus und lade die Agent-Verbindung neu.",
@@ -1788,7 +1812,15 @@
     "Restart to install update": "Zum Installieren des Updates neu starten",
     "Download update": "Update herunterladen",
     "No newer update was found yet.": "Es wurde noch kein neueres Update gefunden.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Jeder Client verbindet sich per OAuth 2.1 oder Workspace-PAT mit demselben Streamable-HTTP-/mcp-Endpunkt."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Jeder Client verbindet sich per OAuth 2.1 oder Workspace-PAT mit demselben Streamable-HTTP-/mcp-Endpunkt.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Durchsuche über 274 offizielle spielbare Spielvorlagen, 4 Starter-Kits und 10 freie 2D/3D-Asset-Bibliotheken direkt in deinem lokalen Agent und erstelle sowie teste Spiele lokal.",
+    "Build & remix playable HTML5 games": "Spielbare HTML5-Spiele erstellen & remixen",
+    "Build playable games & editable videos with {brand}": "Erstelle spielbare Games & editierbare Videos mit {brand}",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work verbindet sich über Streamable HTTP ({endpoint}) mit OAuth 2.1 oder einem PAT-Bearer-Header.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Nutze opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10), um spielbare OpenGame-Vorlagen zu entdecken, und durchsuche kostenlose 2D/3D-Spielassets mit opendesign_catalog(kind=models_3d|models_2d). Lies opendesign://workflow/game/start, bevor du einen lokalen spielbaren Prototyp baust.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy liest {path}. Klicke nach dem Hinzufügen von openmotion auf MCP Server Management → openmotion → Trust. Bei OAuth-Problemen nutze den PAT-Fallback unter Manuelle Einrichtung."
   },
   "fr": {
     "Run the command in your local terminal, then reload the Agent connection.": "Exécutez la commande dans le terminal local, puis rechargez la connexion de l’agent.",
@@ -2190,7 +2222,15 @@
     "Restart to install update": "Redémarrer pour installer la mise à jour",
     "Download update": "Télécharger la mise à jour",
     "No newer update was found yet.": "Aucune mise à jour plus récente n’a encore été trouvée.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Chaque client se connecte au même point de terminaison Streamable HTTP /mcp via OAuth 2.1 ou PAT."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Chaque client se connecte au même point de terminaison Streamable HTTP /mcp via OAuth 2.1 ou PAT.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Parcourez plus de 274 modèles de jeux officiels jouables, 4 kits de démarrage et 10 bibliothèques d’actifs 2D/3D gratuits directement depuis votre Agent local, puis créez et prévisualisez vos jeux en local.",
+    "Build & remix playable HTML5 games": "Créer et remixer des jeux HTML5 jouables",
+    "Build playable games & editable videos with {brand}": "Créez des jeux jouables et des vidéos éditables avec {brand}",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work se connecte via Streamable HTTP ({endpoint}) avec OAuth 2.1 ou un en-tête Bearer PAT.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Utilisez opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) pour explorer les modèles OpenGame jouables et recherchez des actifs 2D/3D gratuits avec opendesign_catalog(kind=models_3d|models_2d). Lisez opendesign://workflow/game/start avant de créer un prototype jouable local.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy lit {path}. Après ajout d'openmotion, cliquez sur MCP Server Management → openmotion → Trust. Si OAuth échoue, utilisez la config PAT dans Configuration manuelle."
   },
   "ru": {
     "Run the command in your local terminal, then reload the Agent connection.": "Выполните команду в локальном терминале и перезагрузите подключение агента.",
@@ -2592,7 +2632,15 @@
     "Restart to install update": "Перезапустить для установки обновления",
     "Download update": "Скачать обновление",
     "No newer update was found yet.": "Более новых обновлений пока не найдено.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Каждый клиент подключается к одному адресу Streamable HTTP /mcp через OAuth 2.1 или PAT."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Каждый клиент подключается к одному адресу Streamable HTTP /mcp через OAuth 2.1 или PAT.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Просматривайте 274+ официальных играбельных шаблонов, 4 стартовых набора и 10 бесплатных библиотек 2D/3D-ассетов прямо из локального Agent, а затем собирайте и тестируйте игры локально.",
+    "Build & remix playable HTML5 games": "Создание и ремикс играбельных HTML5-игр",
+    "Build playable games & editable videos with {brand}": "Создавайте игры и редактируемые видео с {brand}",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work подключается по Streamable HTTP ({endpoint}) через OAuth 2.1 или PAT Bearer.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Используйте opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) для обзора шаблонов OpenGame и opendesign_catalog(kind=models_3d|models_2d) для поиска бесплатных 2D/3D-ассетов. Прочитайте opendesign://workflow/game/start перед созданием локального прототипа.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy читает {path}. После добавления openmotion нажмите MCP Server Management → openmotion → Trust. При ошибке OAuth откройте ручную настройку для PAT."
   },
   "es": {
     "Run the command in your local terminal, then reload the Agent connection.": "Ejecuta el comando en el terminal local y recarga la conexión del agente.",
@@ -2994,7 +3042,15 @@
     "Restart to install update": "Reiniciar para instalar la actualización",
     "Download update": "Descargar actualización",
     "No newer update was found yet.": "Aún no se encontró una actualización más reciente.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Todos los clientes se conectan al mismo endpoint Streamable HTTP /mcp usando OAuth 2.1 o un PAT."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Todos los clientes se conectan al mismo endpoint Streamable HTTP /mcp usando OAuth 2.1 o un PAT.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Explora más de 274 plantillas oficiales jugables, 4 kits de inicio y 10 bibliotecas gratuitas de recursos 2D/3D directamente desde tu Agent local, y crea y previsualiza juegos en local.",
+    "Build & remix playable HTML5 games": "Crea y remezcla juegos HTML5 jugables",
+    "Build playable games & editable videos with {brand}": "Crea juegos jugables y videos editables con {brand}",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work se conecta por Streamable HTTP ({endpoint}) usando OAuth 2.1 o Bearer PAT.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Usa opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) para explorar plantillas de OpenGame y busca recursos 2D/3D gratuitos con opendesign_catalog(kind=models_3d|models_2d). Lee opendesign://workflow/game/start antes de crear un prototipo jugable local.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy lee {path}. Tras añadir openmotion, haz clic en MCP Server Management → openmotion → Trust. Si OAuth falla, abre Configuración manual para usar PAT."
   },
   "pt-BR": {
     "Run the command in your local terminal, then reload the Agent connection.": "Execute o comando no terminal local e recarregue a conexão do agente.",
@@ -3396,7 +3452,15 @@
     "Restart to install update": "Reiniciar para instalar a atualização",
     "Download update": "Baixar atualização",
     "No newer update was found yet.": "Nenhuma atualização mais recente foi encontrada ainda.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Todos os clientes conectam-se ao mesmo endpoint Streamable HTTP /mcp via OAuth 2.1 ou PAT."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Todos os clientes conectam-se ao mesmo endpoint Streamable HTTP /mcp via OAuth 2.1 ou PAT.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Navegue por mais de 274 modelos oficiais jogáveis, 4 kits iniciais e 10 bibliotecas gratuitas de recursos 2D/3D diretamente no seu Agent local e crie e teste jogos localmente.",
+    "Build & remix playable HTML5 games": "Crie e remixe jogos HTML5 jogáveis",
+    "Build playable games & editable videos with {brand}": "Crie jogos jogáveis e vídeos editáveis com {brand}",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "O Doubao Work conecta via Streamable HTTP ({endpoint}) usando OAuth 2.1 ou Bearer PAT.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) para explorar modelos do OpenGame e pesquise recursos 2D/3D gratuitos com opendesign_catalog(kind=models_3d|models_2d). Leia opendesign://workflow/game/start antes de criar um protótipo jogável local.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "O WorkBuddy lê {path}. Após adicionar openmotion, clique em MCP Server Management → openmotion → Trust. Se OAuth falhar, abra Configuração manual para usar PAT."
   },
   "it": {
     "Run the command in your local terminal, then reload the Agent connection.": "Esegui il comando nel terminale locale, poi ricarica la connessione dell’agente.",
@@ -3798,7 +3862,15 @@
     "Restart to install update": "Riavvia per installare l’aggiornamento",
     "Download update": "Scarica aggiornamento",
     "No newer update was found yet.": "Non è stato ancora trovato alcun aggiornamento più recente.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Ogni client si collega allo stesso endpoint Streamable HTTP /mcp tramite OAuth 2.1 o PAT."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Ogni client si collega allo stesso endpoint Streamable HTTP /mcp tramite OAuth 2.1 o PAT.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Esplora oltre 274 modelli ufficiali giocabili, 4 starter kit e 10 librerie gratuite di asset 2D/3D direttamente dal tuo Agent locale, quindi crea e prova i giochi in locale.",
+    "Build & remix playable HTML5 games": "Crea e remixa giochi HTML5 giocabili",
+    "Build playable games & editable videos with {brand}": "Crea giochi giocabili e video modificabili con {brand}",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work si connette tramite Streamable HTTP ({endpoint}) con OAuth 2.1 o Bearer PAT.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "Usa opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) per esplorare i modelli OpenGame e cerca asset 2D/3D gratuiti con opendesign_catalog(kind=models_3d|models_2d). Leggi opendesign://workflow/game/start prima di creare un prototipo giocabile locale.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy legge {path}. Dopo aver aggiunto openmotion, clicca MCP Server Management → openmotion → Trust. Se OAuth fallisce, usa il PAT in Configurazione manuale."
   },
   "tr": {
     "Run the command in your local terminal, then reload the Agent connection.": "Komutu yerel terminalde çalıştır, sonra Agent bağlantısını yeniden yükle.",
@@ -4200,6 +4272,14 @@
     "Restart to install update": "Güncellemeyi yüklemek için yeniden başlat",
     "Download update": "Güncellemeyi indir",
     "No newer update was found yet.": "Henüz daha yeni bir güncelleme bulunamadı.",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Her istemci OAuth 2.1 veya çalışma alanı PAT’ı kullanarak aynı Streamable HTTP /mcp uç noktasına bağlanır."
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "Her istemci OAuth 2.1 veya çalışma alanı PAT’ı kullanarak aynı Streamable HTTP /mcp uç noktasına bağlanır.",
+    "Browse 274+ official playable game templates, 4 starter kits, and 10 open 2D/3D free asset libraries directly from your local Agent, then build and preview games locally.": "Yerel Agent üzerinden 274+ resmi oynanabilir oyun şablonuna, 4 başlangıç kitine ve 10 ücretsiz 2D/3D varlık kütüphanesine doğrudan göz atın, oyunları yerel olarak oluşturup önizleyin.",
+    "Build & remix playable HTML5 games": "Oynanabilir HTML5 oyunları oluştur ve remiksle",
+    "Build playable games & editable videos with {brand}": "{brand} ile oynanabilir oyunlar ve düzenlenebilir videolar oluşturun",
+    "Doubao Work": "Doubao Work",
+    "Doubao Work connects over Streamable HTTP ({endpoint}) using OAuth 2.1 or a Personal Access Token Bearer header.": "Doubao Work, OAuth 2.1 veya PAT Bearer başlığıyla Streamable HTTP ({endpoint}) üzerinden bağlanır.",
+    "Use opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) to explore playable OpenGame templates, and search free 2D/3D game assets with opendesign_catalog(kind=models_3d|models_2d). Read opendesign://workflow/game/start before building a local playable prototype.": "OpenGame şablonlarını keşfetmek için opendesign_catalog(kind=\"templates\", action=\"list\", studio=\"game\", limit=10) ve ücretsiz 2D/3D oyun varlıkları aramak için opendesign_catalog(kind=models_3d|models_2d) aracını kullanın. Yerel bir prototip oluşturmadan önce opendesign://workflow/game/start rehberini okuyun.",
+    "WorkBuddy": "WorkBuddy",
+    "WorkBuddy reads {path}. After adding openmotion, click MCP Server Management → openmotion → Trust. If OAuth fails, expand Manual setup for the Personal Access Token (PAT) fallback.": "WorkBuddy {path} dosyasını okur. openmotion ekledikten sonra MCP Server Management → openmotion → Trust tıklayın. OAuth başarısız olursa Manuel kurulumdan PAT yedeğini kullanın."
   }
 }

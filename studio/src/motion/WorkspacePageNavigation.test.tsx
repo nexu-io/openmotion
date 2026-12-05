@@ -1644,8 +1644,7 @@ it("shows mixed media in one Explore feed and opens templates and editing preset
   expect(sections[1].getAttribute("aria-labelledby")).toBe("explore-workflows");
   expect(sections[1].querySelector("#explore-workflows")?.textContent).toBe("Workflows");
   expect(sections[1].querySelector("header button")?.textContent).toBe("All workflows");
-  expect(sections[2].getAttribute("aria-labelledby")).toBe("fable-spotlight-heading-explore");
-  expect(sections[3].getAttribute("aria-labelledby")).toBe("explore-highlights");
+  expect(sections[2].getAttribute("aria-labelledby")).toBe("explore-highlights");
   const scenes = [...explore.querySelectorAll<HTMLElement>(".om-feed-group [data-scene]")];
   expect(scenes.map((card) => card.dataset.scene)).toEqual(
     expect.arrayContaining(["image-edit", "image-to-video", "music", "speech"]),
@@ -2668,7 +2667,7 @@ it("recovers community templates and opens the library from the community headin
   expect(container.querySelector('.om-feed-group [data-scene="music"]')).not.toBeNull();
   await click("Retry");
   expect(spotlight.querySelector(".om-featured-caption strong")?.textContent).toBe("first");
-  const sections = [...container.querySelector(".om-explore-sections")!.children].slice(0, 9);
+  const sections = [...container.querySelector(".om-explore-sections")!.children].slice(0, 8);
   expect(
     sections.map(
       (section) =>
@@ -2679,7 +2678,6 @@ it("recovers community templates and opens the library from the community headin
   ).toEqual([
     "om-explore-features",
     "explore-workflows",
-    "fable-spotlight-heading-explore",
     "explore-highlights",
     "explore-claude",
     "explore-community",
@@ -2692,7 +2690,7 @@ it("recovers community templates and opens the library from the community headin
     expect(heading.previousElementSibling).toBeNull();
     expect(heading.closest("section")!.querySelector(".om-feed-card-label")).toBeNull();
   }
-  expect(sections[6].querySelector(".om-studio-collection-cards .om-feed-card-label")).toBeNull();
+  expect(sections[5].querySelector(".om-studio-collection-cards .om-feed-card-label")).toBeNull();
   const picks = container.querySelector('[aria-labelledby="explore-community"]')!;
   expect(
     [...picks.querySelectorAll("[data-template-id]")].map((node) =>
@@ -2766,8 +2764,6 @@ it("lists each primary destination once in order, with the Image mega menu and t
     "Video",
     "Audio",
     "MCP",
-    "Super Agent",
-    "Game Studio",
     "Motion Studio",
     "Design Studio",
     "Cinema Studio",
@@ -2783,7 +2779,6 @@ it("lists each primary destination once in order, with the Image mega menu and t
   ]);
   expect(badges).toEqual([
     ["Workflows", "New"],
-    ["Game Studio", "Hot"],
     ["Motion Studio", "Top"],
     ["Design Studio", "New"],
     ["Cinema Studio", "Hot"],
@@ -2945,8 +2940,6 @@ it("localizes every top navigation Studio label in Chinese while keeping English
     "视频",
     "音频",
     "MCP",
-    "Super Agent",
-    "游戏工作室",
     "Motion 工作室",
     "设计工作室",
     "影视工作室",
@@ -2962,7 +2955,6 @@ it("localizes every top navigation Studio label in Chinese while keeping English
   });
   expect(badges).toEqual([
     ["工作流", "New", "en"],
-    ["游戏工作室", "Hot", "en"],
     ["Motion 工作室", "Top", "en"],
     ["设计工作室", "New", "en"],
     ["影视工作室", "Hot", "en"],

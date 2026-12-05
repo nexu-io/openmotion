@@ -14,7 +14,7 @@ import {
   scenesForStudio,
   type StudioDestination,
 } from "./creativeStudios";
-import { mcpClients, gameMcpClients, type McpClient } from "./mcpClients";
+import { mcpClients, cloudSetupClients, type McpClient } from "./mcpClients";
 import { useMediaCatalog } from "./useMediaCatalog";
 import {
   destinationTarget,
@@ -37,13 +37,6 @@ import {
 } from "./workspaceFeatureImports";
 import { Skeleton } from "../components/ui/Skeleton";
 
-// The top navigation leads with Game Studio, then Motion Studio; the shared catalog order used by Explore, search and MCP is unchanged.
-const navLeadStudios: readonly string[] = ["game", "motion"];
-const navStudios = [
-  ...navLeadStudios.flatMap((id) => creativeStudios.filter((studio) => studio.id === id)),
-  ...creativeStudios.filter((studio) => !navLeadStudios.includes(studio.id)),
-];
-
 export type CreativeNavigationProps = {
   onChooseStudio: (studio: CreativeStudio, kind?: Modality) => void;
   specialty: TechniqueStudio | null;
@@ -57,8 +50,8 @@ export type CreativeNavigationProps = {
   onOpenScenarioHub?: () => void;
   onNavigate: (destination: StudioDestination | null) => void;
   onNavigateSound?: (destination: StudioDestination, soundTab?: SoundTabId | null) => void;
-  currentPage: "explore" | "mcp" | "agent" | null;
-  onOpenPage: (page: "explore" | "mcp" | "agent", client?: McpClient) => void;
+  currentPage: "explore" | "mcp" | null;
+  onOpenPage: (page: "explore" | "mcp", client?: McpClient) => void;
   /** The page this navigation is shown on, so its clicks segment by where the user was. */
   trackingPage: CreativePage;
 };
@@ -96,15 +89,15 @@ export function CreativeNavigation({
   const strip = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
   const hasWorkflows = Boolean(onOpenScenario && onOpenScenarioHub);
-  const gameStudioEnabled = useCloudFeatureEnabled("gameStudio");
   const designStudioEnabled = useCloudFeatureEnabled("designStudio");
   const cloudHostedGames = useCloudFeatureEnabled("cloudHostedGames");
-  const visibleMcpClients = cloudHostedGames ? mcpClients : gameMcpClients;
-  const visibleStudios = navStudios.filter(
-    (studio) =>
-      (gameStudioEnabled || studio.id !== "game") &&
-      (designStudioEnabled || studio.id !== "design"),
-  );
+  const visibleMcpClients = cloudHostedGames ? mcpClients : cloudSetupClients;
+  const visibleStudios = [
+    ...creativeStudios.filter((studio) => studio.id === "motion"),
+    ...creativeStudios.filter(
+      (studio) => studio.id !== "motion" && (designStudioEnabled || studio.id !== "design"),
+    ),
+  ];
 
   const choose = (action: () => void) => {
     const navigation = rail.current;
@@ -173,8 +166,7 @@ export function CreativeNavigation({
     },
   ];
   const splitStart = 1;
-  const superAgentIndex = splitStart + menuDestinations.length;
-  const studioStart = superAgentIndex + 1;
+  const studioStart = splitStart + menuDestinations.length;
   const count = studioStart + visibleStudios.length;
   const hasMore = visibleCount < count || Boolean(overflowActions);
 
@@ -189,8 +181,7 @@ export function CreativeNavigation({
       if (!available) return;
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
       const widths = items.map((item) => item.getBoundingClientRect().width);
-      // Keep only the first three studios (Game, Motion, Design) in the primary row; place the rest under More.
-      const maxVisible = Math.min(widths.length, studioStart + 3);
+      const maxVisible = Math.min(widths.length, studioStart + 2);
       const total =
         widths.slice(0, maxVisible).reduce((sum, width) => sum + width, 0) +
         gap * Math.max(0, maxVisible - 1);
@@ -396,26 +387,7 @@ export function CreativeNavigation({
           <span>{t("Explore")}</span>
         </Button>
       );
-    if (index === superAgentIndex)
-      return (
-        <Button
-          variant="plain"
-          className="om-nav-item"
-          aria-label={t("Super Agent")}
-          title={t("Super Agent")}
-          aria-current={currentPage === "agent" ? "page" : undefined}
-          onPointerEnter={() => preloadStudioRoute("agent")}
-          onFocus={() => preloadStudioRoute("agent")}
-          onClick={() => {
-            track("nav_studio", { navTarget: "agent", studio: "super-agent", inOverflow: inPanel });
-            choose(() => onOpenPage("agent"));
-          }}
-        >
-          <RemixIcon name="robot-line" size={16} />
-          <span>{t("Super Agent")}</span>
-        </Button>
-      );
-    if (index < superAgentIndex) return splitItem(index, inPanel);
+    if (index < studioStart) return splitItem(index, inPanel);
     const studio = visibleStudios[index - studioStart];
     const isCurrent = isStudioCurrent(studio);
     const badge = "navBadge" in studio ? studio.navBadge : undefined;
@@ -456,8 +428,7 @@ export function CreativeNavigation({
   const hidden = indices.slice(visibleCount);
   const hasHiddenActive = hidden.some((index) => {
     if (index === 0) return currentPage === "explore";
-    if (index === superAgentIndex) return currentPage === "agent";
-    if (index < superAgentIndex) return Boolean(menuDestinations[index - splitStart]?.current);
+    if (index < studioStart) return Boolean(menuDestinations[index - splitStart]?.current);
     const studio = visibleStudios[index - studioStart];
     return Boolean(studio && isStudioCurrent(studio));
   });
