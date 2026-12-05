@@ -34,7 +34,7 @@ const repository = path.resolve(studioDir, "..");
 const sourcePattern = /\.(?:[cm]?[jt]sx?|css)$/;
 
 const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
-const motionTokenContentPattern = /\.(?:html?|json|md|svg)$/;
+const motionTokenTestPattern = /\.test\.tsx?$/;
 const gameCatalogs = new Set([
   "studio/src/i18n/game-studio-ui.json",
   "studio/src/i18n/opengame-stage1-ui.json",
@@ -143,12 +143,17 @@ function motionTokenBaselineCount(contents: string) {
   return count;
 }
 
-function* motionTokenReferences(files: Iterable<string>, shellFiles: ReadonlySet<string>) {
+function* motionTokenReferences(
+  root: string,
+  files: Iterable<string>,
+  shellFiles: ReadonlySet<string>,
+) {
   for (const file of files) {
-    if (!sourcePattern.test(file) && !motionTokenContentPattern.test(file)) continue;
-    if (testPattern.test(file) || shellFiles.has(file)) continue;
+    if (motionTokenTestPattern.test(file) || shellFiles.has(file)) continue;
     if (file.startsWith("studio/src/motion/game/") || gameCatalogs.has(file)) continue;
-    const source = readFileSync(path.join(repository, file), "utf8");
+    const content = readFileSync(path.join(root, file));
+    if (content.includes(0)) continue;
+    const source = content.toString("utf8");
     for (const [, name] of source.matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g)) yield name;
   }
 }
@@ -196,7 +201,7 @@ describe("Studio product shell boundary", () => {
       `The baseline in ${motionTokenBaselineFile} can only decrease. Restore it to ${limit} or fewer references.`,
     ).toBeLessThanOrEqual(limit);
 
-    const currentCount = [...motionTokenReferences(files, shellFiles)].length;
+    const currentCount = [...motionTokenReferences(repository, files, shellFiles)].length;
     expect(
       currentCount,
       `Legacy Motion token references increased from ${baselineCount} to ${currentCount}. Remove the added references.`,
@@ -426,5 +431,28 @@ describe("Studio product shell boundary regressions", () => {
       [2, "./shell"],
       [3, "./formatter"],
     ]);
+  });
+});
+
+describe("Legacy Motion token source selection", () => {
+  it.each([
+    { file: "real.pcss", source: ".a{color:var(--motion-a)}", expected: ["--motion-a"] },
+    { file: "theme.txt", source: ".b{color:var(--motion-b)}", expected: ["--motion-b"] },
+    { file: "toolbar.spec.css", source: ".c{color:var(--motion-c)}", expected: ["--motion-c"] },
+    { file: "toolbar.test.ts", source: 'const color = "var(--motion-a)";', expected: [] },
+    { file: "toolbar.test.tsx", source: 'const color = "var(--motion-a)";', expected: [] },
+    { file: "image.bin", source: "\0var(--motion-a)", expected: [] },
+  ])("selects the expected references in $file", ({ file, source, expected }) => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "motion-token-sources-"));
+    try {
+      const relativePath = `studio/src/motion/${file}`;
+      const absolutePath = path.join(root, relativePath);
+      mkdirSync(path.dirname(absolutePath), { recursive: true });
+      writeFileSync(absolutePath, source);
+
+      expect([...motionTokenReferences(root, [relativePath], new Set())]).toEqual(expected);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
