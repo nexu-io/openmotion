@@ -249,11 +249,15 @@ describe("Motion storage snapshot", () => {
 
 it("enables only the channels listed in the static debug key", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  browserLocal.setItem(STUDIO_DEBUG_KEY, "drag,resize");
+  browserLocal.setItem(STUDIO_DEBUG_KEY, "drag, resize");
   await mountMotionStorage();
   makeStudioDebugLogger("drag")("drag started");
+  makeStudioDebugLogger("resize")("resize started");
   makeStudioDebugLogger("reload")("reload started");
-  expect(log).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("[hf-drag]"));
+  expect(log.mock.calls).toEqual([
+    [expect.stringContaining("[hf-drag]")],
+    [expect.stringContaining("[hf-resize]")],
+  ]);
 });
 
 it("keeps legacy theme choices in shell storage and strips both fields from Motion writes", async () => {

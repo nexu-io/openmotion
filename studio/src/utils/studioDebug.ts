@@ -9,7 +9,11 @@ export function makeStudioDebugLogger(name: string): DebugLogger {
   let enabled: boolean | null = null;
   return (stage, data = {}) => {
     if (enabled === null) {
-      enabled = motionLocalStorage.getItem(STUDIO_DEBUG_KEY)?.split(",").includes(name) ?? false;
+      enabled =
+        motionLocalStorage
+          .getItem(STUDIO_DEBUG_KEY)
+          ?.split(",")
+          .some((channel) => channel.trim() === name) ?? false;
     }
     if (!enabled) return;
     const details = typeof data === "function" ? data() : data;
