@@ -1,8 +1,10 @@
+import { useContext } from "react";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "../i18n/I18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import {
   setStudioTheme,
+  StudioThemeRoot,
   studioUsesHostTheme,
   useStudioThemePreference,
 } from "../utils/studioTheme";
@@ -36,6 +38,7 @@ export function AppearanceSettings() {
   const { t } = useI18n(),
     preference = useStudioThemePreference(),
     embedded = studioUsesHostTheme();
+  if (useContext(StudioThemeRoot)) return null;
   return (
     <div className="om-settings-page">
       <h1 className="om-title">{t("Appearance")}</h1>

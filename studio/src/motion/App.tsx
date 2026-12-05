@@ -9,6 +9,7 @@ import { setCampaignsEnabled } from "./campaign";
 import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
 import { LazyNotFoundPage } from "@/shell/pageLoader";
 import { readIconTokens } from "../styles/iconTokens";
+import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 
 function MotionNotFound() {
   const navigate = useNavigate();
@@ -44,23 +45,33 @@ export function mount(el: HTMLElement, ctx: MountContext): MountHandle {
     notFound: <MotionNotFound />,
   });
   const disconnect = connectWorkspaceRouter(router, { product: true });
+  const mountRoot = el.ownerDocument.createElement("div");
+  mountRoot.className = "om-root";
+  mountRoot.dataset.motionUi = "";
+  mountRoot.dataset.motionStudio = "";
+  const unbindTheme = bindMountedStudioTheme(mountRoot);
   let root: Root | undefined;
   function unmount() {
     try {
       root?.unmount();
     } finally {
+      unbindTheme();
+      mountRoot.remove();
       disconnect();
     }
   }
 
   try {
-    root = createRoot(el);
+    el.append(mountRoot);
+    root = createRoot(mountRoot);
     root.render(
-      <IconContext.Provider value={readIconTokens()}>
-        <MotionAppShell>
-          <RouterProvider router={router} />
-        </MotionAppShell>
-      </IconContext.Provider>,
+      <StudioThemeRoot.Provider value={mountRoot}>
+        <IconContext.Provider value={readIconTokens(mountRoot)}>
+          <MotionAppShell languageRoot={mountRoot}>
+            <RouterProvider router={router} />
+          </MotionAppShell>
+        </IconContext.Provider>
+      </StudioThemeRoot.Provider>,
     );
     return { unmount };
   } catch (error) {

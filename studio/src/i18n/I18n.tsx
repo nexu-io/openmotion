@@ -66,7 +66,11 @@ export function useRouteDocumentTitle(
   }, [title]);
 }
 
-export function I18nProvider({ children, initialLocale }: I18nProviderProps<Locale>) {
+export function I18nProvider({
+  children,
+  initialLocale,
+  languageRoot,
+}: I18nProviderProps<Locale> & { languageRoot?: HTMLElement }) {
   const [locale, updateLocale] = useState<Locale>(() => initialLocale ?? readLocale());
   const [loadedVersion, setLoadedVersion] = useState(0);
   const requestSeq = useRef(0);
@@ -119,7 +123,7 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps<Loca
   }, [locale]);
 
   useEffect(() => {
-    document.documentElement.lang = locale;
+    (languageRoot ?? document.documentElement).lang = locale;
     syncDesktopLocale(locale);
     const metadata = pageMetadata(locale);
     const syncDocumentTitle = () => {
@@ -129,6 +133,7 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps<Loca
     routeTitleListeners.add(syncDocumentTitle);
     for (const attribute of ["name", "property"] as const) {
       for (const [key, value] of Object.entries(metadata[attribute])) {
+        if (languageRoot && key === "color-scheme") continue;
         let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
         if (!element) {
           element = document.createElement("meta");
@@ -149,7 +154,7 @@ export function I18nProvider({ children, initialLocale }: I18nProviderProps<Loca
       routeTitleListeners.delete(syncDocumentTitle);
       window.removeEventListener("storage", onStorage);
     };
-  }, [locale, applyLocale]);
+  }, [locale, applyLocale, languageRoot]);
 
   const value = useMemo(
     () => ({ ...languageTools(locale), setLocale }),

@@ -351,7 +351,7 @@ function extractLabel(scope: ParentNode | null, file: string): string {
 }
 
 function textPoster(label: string): ThumbnailLoadedResult {
-  const theme = getComputedStyle(document.documentElement);
+  const theme = getComputedStyle(document.querySelector(".om-root") ?? document.documentElement);
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 320 180");
   const backdrop = document.createElementNS(svg.namespaceURI, "rect");

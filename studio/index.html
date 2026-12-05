@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-motion-ui data-motion-studio>
+<html lang="zh-CN" class="om-root" data-motion-ui data-motion-studio>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -41,9 +41,16 @@
       const field = embedded ? "embeddedTheme" : "theme";
       for (const key of ["hf-studio-theme-preferences", "hf-studio-ui-preferences"]) {
         try {
-          const saved = JSON.parse(localStorage.getItem(key) || "{}")?.[field];
+          const prefs = JSON.parse(localStorage.getItem(key) || "{}");
+          const saved = prefs?.[field] === "paper" ? "light" : prefs?.[field];
           if (saved !== "light" && saved !== "dark" && saved !== "system") continue;
           preference = saved;
+          if (prefs?.[field] === "paper") {
+            prefs[field] = saved;
+            try {
+              localStorage.setItem(key, JSON.stringify(prefs));
+            } catch (e) {}
+          }
           break;
         } catch (e) {}
       }
@@ -51,8 +58,7 @@
       let theme = preference;
       if (preference === "system")
         theme = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
-      if (theme === "light") document.documentElement.dataset.theme = "paper";
-      else delete document.documentElement.dataset.theme;
+      document.documentElement.dataset.theme = theme;
       const chromeColor = document.querySelector('meta[name="theme-color"]');
       if (chromeColor) chromeColor.content = chromeColor.dataset[theme];
     </script>

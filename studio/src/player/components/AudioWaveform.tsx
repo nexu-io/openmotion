@@ -222,14 +222,14 @@ export const AudioWaveform = memo(function AudioWaveform({
   }, [draw, near, strip.width, strip.height]);
 
   useEffect(() => {
-    const root = document.documentElement;
+    const themeRoot = root?.closest(".om-root") ?? document.documentElement;
     const observer = new MutationObserver(draw);
-    observer.observe(root, {
+    observer.observe(themeRoot, {
       attributes: true,
       attributeFilter: ["class", "data-chrome", "data-theme", "style"],
     });
     return () => observer.disconnect();
-  }, [draw]);
+  }, [draw, root]);
 
   useEffect(() => {
     const clip = root?.closest(".timeline-clip");

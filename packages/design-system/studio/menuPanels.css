@@ -90,7 +90,7 @@
 }
 
 /* Image picker popups live in a portal outside the composer. */
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"])
+:is(:root, .om-root)[data-motion-ui][data-motion-studio][data-theme="dark"]
   .om-image-form-popup
   [role="option"]:not(:disabled, [data-disabled], [aria-disabled="true"]):is(
     :hover,

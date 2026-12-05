@@ -38,27 +38,27 @@
   min-height: var(--motion-space-40);
   margin-top: var(--motion-space-2);
 }
-:root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play,
-:root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play:enabled {
+.om-root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play,
+.om-root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play:enabled {
   width: var(--motion-space-40);
   height: var(--motion-space-40);
   border-radius: var(--motion-radius-full);
   background: var(--motion-audio-preview-action);
   color: var(--motion-audio-preview-on-action);
 }
-:root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play:focus-visible {
+.om-root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play:focus-visible {
   outline: var(--motion-space-2) solid var(--motion-audio-preview-ink);
   outline-offset: 3px;
 }
-:root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play:enabled:hover {
+.om-root[data-motion-ui] .motion-audio-preview-controls button.motion-audio-preview-play:enabled:hover {
   background: var(--motion-audio-preview-action-hover);
   color: var(--motion-audio-preview-on-action);
 }
-:root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-webkit-slider-runnable-track {
+.om-root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-webkit-slider-runnable-track {
   background: linear-gradient(to right, var(--motion-audio-preview-ink) 0 var(--preview-progress, 0%), var(--motion-audio-preview-line) var(--preview-progress, 0%) 100%);
 }
-:root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-moz-range-track {
+.om-root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-moz-range-track {
   background: linear-gradient(to right, var(--motion-audio-preview-ink) 0 var(--preview-progress, 0%), var(--motion-audio-preview-line) var(--preview-progress, 0%) 100%);
 }
-:root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-webkit-slider-thumb { background: var(--motion-audio-preview-ink); }
-:root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-moz-range-thumb { background: var(--motion-audio-preview-ink); }
+.om-root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-webkit-slider-thumb { background: var(--motion-audio-preview-ink); }
+.om-root[data-motion-ui] .motion-audio-preview-controls input[data-studio-control="seek-preview"]::-moz-range-thumb { background: var(--motion-audio-preview-ink); }

@@ -14,7 +14,7 @@ import {
 } from "../components/ui/Menu";
 import { Tooltip } from "../components/ui/Tooltip";
 import { languages, useI18n, type Locale } from "../i18n/I18n";
-import { setStudioTheme, useStudioThemePreference } from "../utils/studioTheme";
+import { setStudioTheme, StudioThemeRoot, useStudioThemePreference } from "../utils/studioTheme";
 import {
   getDesktopHostBridge,
   isDesktopApp,
@@ -41,7 +41,7 @@ import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from "./track
 import { GitHubLink } from "./GitHubLink";
 import { repositorySupportLinks } from "./githubRepository";
 import type { SettingsSection } from "./workspacePageRouting";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { setObservabilityContext } from "@openmotion/observability/browser";
 
 import { CreativeNavigation, type CreativeNavigationProps } from "./CreativeNavigation";
@@ -270,6 +270,7 @@ export function ApplicationAccountMenu({
     };
   }, [signedIn, refresh]);
   const cloudWeb = useCloudWebMode();
+  const mountRoot = useContext(StudioThemeRoot);
   const theme = useStudioThemePreference();
   const desktopApp = isDesktopApp();
   const updater = useDesktopUpdateState();
@@ -433,40 +434,42 @@ export function ApplicationAccountMenu({
           {t("Settings")}
         </span>
       </MenuItem>
-      <MenuSubmenu
-        aria-label={t("Appearance")}
-        className="om-selection-panel om-menu-panel"
-        label={
-          <span className="om-menu-label">
-            <RemixIcon name="sun-line" size={16} />
-            {t("Appearance")}
-          </span>
-        }
-        detail={t(themeLabels[theme])}
-      >
-        <MenuRadioGroup value={theme}>
-          {(["light", "dark", "system"] as const).map((value) => (
-            <MenuRadioItem
-              key={value}
-              value={value}
-              closeOnClick
-              onClick={(event) => {
-                if (theme === value) return;
-                trackStudioClick(
-                  "settings",
-                  "theme_toggle",
-                  undefined,
-                  clickMethod(event),
-                  clickOption(value),
-                );
-                setStudioTheme(value);
-              }}
-            >
-              {t(themeLabels[value])}
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
-      </MenuSubmenu>
+      {!mountRoot && (
+        <MenuSubmenu
+          aria-label={t("Appearance")}
+          className="om-selection-panel om-menu-panel"
+          label={
+            <span className="om-menu-label">
+              <RemixIcon name="sun-line" size={16} />
+              {t("Appearance")}
+            </span>
+          }
+          detail={t(themeLabels[theme])}
+        >
+          <MenuRadioGroup value={theme}>
+            {(["light", "dark", "system"] as const).map((value) => (
+              <MenuRadioItem
+                key={value}
+                value={value}
+                closeOnClick
+                onClick={(event) => {
+                  if (theme === value) return;
+                  trackStudioClick(
+                    "settings",
+                    "theme_toggle",
+                    undefined,
+                    clickMethod(event),
+                    clickOption(value),
+                  );
+                  setStudioTheme(value);
+                }}
+              >
+                {t(themeLabels[value])}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </MenuSubmenu>
+      )}
       <MenuSubmenu
         aria-label={t("Language")}
         className="om-selection-panel om-menu-panel"

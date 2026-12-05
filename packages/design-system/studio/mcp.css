@@ -111,7 +111,7 @@
   color: inherit;
   border-radius: var(--motion-radius-sm);
 }
-[data-motion-studio]:not([data-theme="paper"])
+[data-motion-studio][data-theme="dark"]
   .om-mcp-client-ico
   :is([data-provider="cursor-agent"], [data-provider="openai"])
   img {

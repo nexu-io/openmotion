@@ -51,13 +51,13 @@
 }
 
 /* Inspector-only surfaces and M-sized fields; preserve control behavior. */
-:root[data-motion-ui] [data-motion-inspector] {
+:is(:root, .om-root)[data-motion-ui] [data-motion-inspector] {
   --inspector-control-fill: var(--studio-form-fill);
   --inspector-control-hover: var(--studio-form-hover);
   --inspector-control-focus: var(--studio-form-focus);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is(
     [data-flat-textarea-boxed],
@@ -71,7 +71,7 @@
 }
 
 /* M-sized single-line fields; keep row order, labels and column widths intact. */
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is([data-flat-row-boxed], [data-flat-font-trigger], [data-flat-select-trigger]) {
   box-sizing: border-box;
@@ -85,14 +85,17 @@
 }
 
 /* Color and font controls share one fixed value-column width. */
-:root[data-motion-ui][data-motion-studio] [data-flat-color-trigger][data-form-control="boxed"],
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-flat-font-trigger] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-flat-color-trigger][data-form-control="boxed"],
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-flat-font-trigger] {
   inline-size: 130px;
   flex: 0 0 130px;
   padding-inline: var(--motion-space-8);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is(
     [data-flat-row-boxed] input,
@@ -104,7 +107,7 @@
   line-height: inherit;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is(
     [data-flat-textarea-boxed],
@@ -116,7 +119,7 @@
 }
 
 /* Outlines do not change field bounds; keep keyboard and nested-input focus visible. */
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is(
     [data-flat-textarea-boxed],
@@ -130,7 +133,7 @@
 }
 
 /* The outer field owns focus; suppress the global ring on its nested editor. */
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is([data-flat-row-boxed], [data-flat-textarea-boxed], [data-flat-select-trigger])
   :is(input, textarea, select):focus {
@@ -138,17 +141,19 @@
   box-shadow: none;
 }
 
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-flat-segment-filled] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-flat-segment-filled] {
   border-radius: var(--motion-radius-editor-control);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-flat-segment-filled][aria-pressed="true"] {
   background-color: var(--inspector-control-fill);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-flat-segment-filled]:enabled:hover {
   background-color: var(--inspector-control-hover);
@@ -176,17 +181,19 @@
 }
 
 /* Click-to-type slider readouts keep their unboxed resting state. */
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is([data-flat-slider-input], [data-flat-slider-value]) {
   border-radius: var(--motion-radius-editor-control);
 }
 
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-flat-slider-input] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-flat-slider-input] {
   background-color: var(--inspector-control-fill);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-flat-slider-input]:not([aria-invalid="true"]):focus {
   border-color: transparent;
@@ -194,27 +201,29 @@
   outline-offset: 1px;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is(input, textarea)::placeholder {
   color: var(--motion-neutral-n6);
   opacity: 1;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is([data-flat-font-trigger], [data-flat-select-trigger]):disabled {
   color: var(--motion-neutral-n6);
   opacity: 1;
 }
 
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-select-arrow] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-select-arrow] {
   color: var(--studio-form-arrow);
   transform-origin: center;
   transform-box: view-box;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is([data-flat-select-trigger]:has(select:open))
   [data-select-arrow] {
@@ -222,7 +231,9 @@
 }
 
 /* Preserve the 12px button boxes; replace only the visible glyph with an 8x5 triangle. */
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-inspector-step] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-inspector-step] {
   display: grid;
   place-items: center;
   width: 12px;
@@ -232,11 +243,16 @@
   opacity: 1;
 }
 
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-inspector-step] > svg {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-inspector-step]
+  > svg {
   display: none;
 }
 
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-inspector-step]::before {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-inspector-step]::before {
   content: "";
   width: 0;
   height: 0;
@@ -245,39 +261,41 @@
   border-top: 5px solid currentColor;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-inspector-step="1"]::before {
   border-top: 0;
   border-bottom: 5px solid currentColor;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-inspector-step]:enabled:hover {
   background: transparent;
   color: light-dark(var(--motion-neutral-n9), var(--motion-neutral-n3));
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-inspector-step]:enabled:active {
   background: transparent;
   color: var(--inspector-control-focus);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   [data-inspector-step]:focus-visible {
   background: transparent;
   outline-color: var(--inspector-control-focus);
 }
 
-:root[data-motion-ui][data-motion-studio] [data-motion-inspector] [data-inspector-step]:disabled {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  [data-motion-inspector]
+  [data-inspector-step]:disabled {
   color: var(--motion-neutral-n5);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   [data-motion-inspector]
   :is([data-flat-font-trigger], [data-flat-select-trigger]):disabled
   :is(span, svg) {

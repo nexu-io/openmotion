@@ -7,6 +7,7 @@ import { bindEmbeddedStudioTheme, shownStudioTheme, setStudioTheme, savedStudioT
 import { STUDIO_THEME_PREFERENCES_KEY } from "./studioThemePreferences";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { cleanupMounted, mountHost } from "../components/ui/mountHost.testHelpers";
+import { safeLocalStorage } from "./safeStorage";
 
 const KEY = "hf-studio-ui-preferences";
 const boot = readFileSync(path.join(__dirname, "../../index.html"), "utf8")
@@ -67,6 +68,20 @@ describe("embedded Studio theme before first paint", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
     new Function(boot)();
     expect(shownStudioTheme()).toBe("light");
+  });
+
+  it.each([
+    ["/", "theme"],
+    ["/?embed=1", "embeddedTheme"],
+  ])("migrates the legacy paper preference at %s", (url, field) => {
+    history.replaceState(null, "", url);
+    const storage = safeLocalStorage()!;
+    storage.setItem(KEY, JSON.stringify({ [field]: "paper", audioVolume: 0.4 }));
+    expect(savedStudioThemePreference()).toBe("light");
+    new Function(boot)();
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(document.documentElement.dataset.themePreference).toBe("light");
+    expect(JSON.parse(storage.getItem(KEY)!)).toEqual({ [field]: "light", audioVolume: 0.4 });
   });
 });
 

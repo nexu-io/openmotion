@@ -2,17 +2,15 @@
 @import "../tokens.css";
 @import "./tokens.css";
 
-/* The colour-scheme picks each token's light or dark half: dark unless the document element
- * has data-theme="paper". Base layer, so a host's own colour-scheme wins. */
 @layer base {
-  :root {
+  :is(:root, .om-root):where([data-motion-studio]) {
     color-scheme: dark;
   }
-  :root:where([data-theme="paper"]) {
+  :is(:root, .om-root):where([data-motion-studio][data-theme="light"]) {
     color-scheme: light;
   }
 }
-:root[data-theme="paper"] {
+:is(:root, .om-root)[data-theme="light"]:where([data-motion-studio]) {
   --timeline-clip-label-shadow: none;
   --timeline-clip-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
   --timeline-thumbnail-shimmer: linear-gradient(

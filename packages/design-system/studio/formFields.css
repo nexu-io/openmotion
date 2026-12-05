@@ -1,5 +1,5 @@
 /* Boxed fields and composite field shells share the Studio form palette. */
-:root[data-motion-ui][data-motion-studio] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio] {
   --studio-form-fill: light-dark(var(--motion-neutral-n2), var(--motion-neutral-n9));
   --studio-form-hover: light-dark(
     color-mix(in srgb, var(--motion-neutral-n2) 98%, var(--motion-neutral-n11) 2%),
@@ -10,11 +10,11 @@
   --studio-form-arrow: light-dark(var(--motion-neutral-n7), var(--motion-neutral-n4));
 }
 
-:root[data-motion-ui][data-motion-studio] [data-form-surface="subtle"] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio] [data-form-surface="subtle"] {
   --studio-form-surface-fill: var(--motion-image-form-fill);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is(
     [data-form-control="boxed"],
     [data-form-field],
@@ -28,7 +28,7 @@
   color: var(--studio-form-ink);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is(
     [data-form-control="boxed"],
     [data-form-field],
@@ -37,7 +37,7 @@
   background-color: var(--studio-form-hover);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is(
     [data-form-control="boxed"],
     [data-form-control="inline"],
@@ -54,13 +54,13 @@
 }
 
 /* Dark Image workspace fields use a lower emphasis fill over the subtle surface. */
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"])
+:is(:root, .om-root)[data-motion-ui][data-motion-studio][data-theme="dark"]
   :is([data-image-workspace], .om-image-form-popup) {
   --studio-form-hover: var(--motion-neutral-n10);
   --studio-form-focus: var(--motion-focus);
 }
 
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"])
+:is(:root, .om-root)[data-motion-ui][data-motion-studio][data-theme="dark"]
   :is([data-image-workspace], .om-image-form-popup)
   :is([data-form-control="boxed"], [data-form-field], .om-field, .hf-od-field):not(
     :disabled,
@@ -70,13 +70,13 @@
   background-color: var(--studio-form-hover);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is([data-form-control="boxed"], [data-form-control="inline"])[aria-invalid="true"] {
   outline: 1px solid var(--motion-danger);
   outline-offset: 1px;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is([data-form-control="boxed"], [data-form-control="embedded"])::placeholder {
   color: var(--motion-neutral-n6);
   opacity: 1;
@@ -87,44 +87,45 @@
 }
 
 /* The prompt uses the darker neutral while its field is idle. */
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"])
+:is(:root, .om-root)[data-motion-ui][data-motion-studio][data-theme="dark"]
   [data-image-workspace]
   [data-form-field]:not(:hover, :focus-within)
   .om-image-prompt::placeholder {
   color: var(--motion-neutral-n7);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is([data-form-control="boxed"], [data-form-control="embedded"]):disabled {
   color: var(--motion-neutral-n6);
   opacity: 1;
   cursor: not-allowed;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is([data-form-field], .om-field)
   > [data-form-control="embedded"]:focus {
   outline: none;
   box-shadow: none;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is([data-form-field], .om-field)
   > input[data-form-control="embedded"]:enabled {
   font-size: var(--motion-text-sm);
   color: var(--studio-form-ink);
 }
 
-:root[data-motion-ui][data-motion-studio] :is([data-form-control="boxed"], [data-form-field]) {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  :is([data-form-control="boxed"], [data-form-field]) {
   --studio-form-height: var(--motion-control);
   --studio-form-padding: var(--motion-space-12);
 }
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is([data-form-density="compact"], [data-form-field="compact"]) {
   --studio-form-height: var(--motion-control-sm);
   --studio-form-padding: var(--motion-space-8);
 }
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is(
     [data-form-control="boxed"]:where(input, select, button):where(
         :not([data-form-density="intrinsic"])
@@ -153,30 +154,32 @@
   }
 }
 
-:root[data-motion-ui][data-motion-studio] button[data-form-control="boxed"]:enabled {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio] button[data-form-control="boxed"]:enabled {
   cursor: pointer;
 }
 
-:root[data-motion-ui][data-motion-studio] button[data-form-control="boxed"] [data-select-arrow] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
+  button[data-form-control="boxed"]
+  [data-select-arrow] {
   color: var(--studio-form-arrow);
   transform-origin: center;
   transform-box: view-box;
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   button[data-form-control="boxed"][aria-expanded="true"]
   [data-select-arrow] {
   transform: rotate(180deg);
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   button[data-form-control="boxed"]:disabled
   [data-select-arrow] {
   color: var(--motion-neutral-n6);
 }
 
 /* The native picker retains its form, keyboard and platform behavior. */
-:root[data-motion-ui][data-motion-studio] select[data-form-control="boxed"] {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio] select[data-form-control="boxed"] {
   appearance: none;
   padding-inline-end: var(--motion-space-24);
   background-image:
@@ -188,12 +191,12 @@
   background-size: 4px 4px;
   background-repeat: no-repeat;
 }
-:root[data-motion-ui][data-motion-studio] select[data-form-control="boxed"]:open {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio] select[data-form-control="boxed"]:open {
   background-position:
     right 8px center,
     right 12px center;
 }
-:root[data-motion-ui][data-motion-studio] select[data-form-control="boxed"]:enabled {
+:is(:root, .om-root)[data-motion-ui][data-motion-studio] select[data-form-control="boxed"]:enabled {
   cursor: pointer;
 }
 
@@ -208,7 +211,7 @@
 }
 
 @media (forced-colors: active) {
-  :root[data-motion-ui][data-motion-studio] select[data-form-control="boxed"] {
+  :is(:root, .om-root)[data-motion-ui][data-motion-studio] select[data-form-control="boxed"] {
     appearance: auto;
     background-image: none;
   }

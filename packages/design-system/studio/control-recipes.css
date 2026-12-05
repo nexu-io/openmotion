@@ -1,9 +1,9 @@
 /* Shared control token overrides. */
-:root[data-motion-ui] .hf-od-primary {
+:is(:root, .om-root)[data-motion-ui] .hf-od-primary {
   --color-accent: var(--motion-action);
   --color-accent-hover: var(--motion-action-hover);
   --color-on-accent: var(--motion-on-action);
 }
-:root[data-motion-ui] .hf-od-field {
+:is(:root, .om-root)[data-motion-ui] .hf-od-field {
   --color-accent: var(--motion-focus);
 }

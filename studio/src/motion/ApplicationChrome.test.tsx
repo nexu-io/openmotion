@@ -183,7 +183,7 @@ it("switches the theme from the appearance submenu without navigating to setting
   await click(light());
 
   expect(openSettings).not.toHaveBeenCalled();
-  expect(document.documentElement.dataset.theme).toBe("paper");
+  expect(document.documentElement.dataset.theme).toBe("light");
   expect(readStudioThemePreferences().theme).toBe("light");
   expect(readStudioUiPreferences()).not.toHaveProperty("theme");
   await click(avatar);

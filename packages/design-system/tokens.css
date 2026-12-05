@@ -313,7 +313,7 @@
   --motion-badge-soon-fg: #575757;
   --motion-badge-soon-border: #d6d6d6;
 }
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) {
+:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme])) {
   color-scheme: dark;
   --motion-brand: #00ff08;
   --motion-bg: #191a1b;

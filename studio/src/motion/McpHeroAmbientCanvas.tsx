@@ -255,7 +255,7 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
       colors = resolveColors();
       draw();
     });
-    themeObserver.observe(document.documentElement, {
+    themeObserver.observe(host.closest(".om-root") ?? document.documentElement, {
       attributes: true,
       attributeFilter: ["data-theme"],
     });

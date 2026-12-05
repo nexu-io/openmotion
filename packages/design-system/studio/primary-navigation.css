@@ -64,7 +64,7 @@
   cursor: not-allowed;
 }
 
-:root[data-motion-ui] .om-primary-navigation-button:focus-visible {
+:is(:root, .om-root)[data-motion-ui] .om-primary-navigation-button:focus-visible {
   outline: 2px solid var(--motion-selected);
   outline-offset: -2px;
 }

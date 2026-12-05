@@ -6,24 +6,24 @@
   );
   --motion-editor-surface: var(--motion-panel);
 }
-[data-motion-studio][data-theme="paper"] {
+[data-motion-studio][data-theme="light"] {
   --motion-editor-surface: var(--motion-neutral-n0);
 }
 /* Light content wells stay white; editing chrome keeps its quiet panel surface. */
-:root[data-motion-ui][data-theme="paper"] .hf-dock {
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] .hf-dock {
   --dv-group-view-background-color: var(--motion-bg);
 }
-:root[data-motion-ui][data-theme="paper"] [data-dock-panel="preview"] {
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] [data-dock-panel="preview"] {
   --studio-preview-bg: var(--motion-bg);
 }
-:root[data-motion-ui][data-theme="paper"] .motion-preview-transport {
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] .motion-preview-transport {
   background: var(--motion-bg);
 }
-:root[data-motion-ui][data-theme="paper"] .hf-dock-side-rail,
-:root[data-motion-ui][data-theme="paper"] .hf-dock .dv-tabs-and-actions-container {
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] .hf-dock-side-rail,
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] .hf-dock .dv-tabs-and-actions-container {
   background: var(--motion-bg);
 }
-:root[data-motion-ui][data-theme="paper"]
+:is(:root, .om-root)[data-motion-ui][data-theme="light"]
   .hf-dock
   .dv-tabs-and-actions-container:has(
     [data-preview-heading],
@@ -32,25 +32,25 @@
   ) {
   border-bottom: 0;
 }
-:root[data-motion-ui][data-theme="paper"] .hf-dock .hf-dock-side-rail-divider {
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] .hf-dock .hf-dock-side-rail-divider {
   border-top: 0;
 }
-:root[data-motion-ui][data-theme="paper"]
+:is(:root, .om-root)[data-motion-ui][data-theme="light"]
   .hf-dock
   .dv-tabs-container:has([data-preview-heading]):not(:has(> .dv-tab ~ .dv-tab))
   > .hf-dock-tab-fill {
   background: transparent;
 }
-:root[data-motion-ui][data-theme="paper"] [data-studio-timeline] {
+:is(:root, .om-root)[data-motion-ui][data-theme="light"] [data-studio-timeline] {
   --timeline-row-bg: var(--motion-bg);
 }
-:root[data-motion-ui][data-theme="paper"]
+:is(:root, .om-root)[data-motion-ui][data-theme="light"]
   [data-dock-panel]
   > section
   > :is([role="tablist"], [data-testid="transcript-toolbar"]) {
   background: var(--motion-panel);
 }
-[data-motion-studio][data-theme="paper"] .motion-project-editor {
+[data-motion-studio][data-theme="light"] .motion-project-editor {
   --timeline-gutter-bg: var(--motion-neutral-n0);
   --timeline-ruler-bg: var(--motion-neutral-n2);
 }
@@ -72,7 +72,7 @@
   padding-block: var(--motion-space-4);
   border-top: 1px solid transparent;
 }
-[data-motion-studio][data-theme="paper"] .motion-preview-transport {
+[data-motion-studio][data-theme="light"] .motion-preview-transport {
   --preview-progress-fill: var(--motion-neutral-n11);
 }
 /* Native fullscreen keeps the same player; its transport floats over the fitted frame. */
@@ -235,31 +235,33 @@
     padding-inline: var(--motion-space-8);
   }
 }
-:root[data-motion-ui] .motion-studio-header-centered {
+:is(:root, .om-root)[data-motion-ui] .motion-studio-header-centered {
   border-bottom: 1px solid var(--motion-border-subtle);
 }
-:root[data-motion-ui] .hf-dock .dv-view:has(> .dv-groupview) {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .dv-view:has(> .dv-groupview) {
   padding: 0;
 }
-:root[data-motion-ui] .hf-dock .dv-groupview {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .dv-groupview {
   border: 0;
   border-radius: 0;
   outline: 0;
 }
-:root[data-motion-ui] .dv-shell .dv-render-overlay {
+:is(:root, .om-root)[data-motion-ui] .dv-shell .dv-render-overlay {
   border-radius: 0;
   overflow: hidden;
 }
-:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .dv-tabs-and-actions-container {
   border-bottom: 1px solid var(--motion-border-subtle);
 }
-:root[data-motion-ui] .motion-timeline-toolbar {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-toolbar {
   border-bottom: 0;
 }
 .motion-preview-viewport {
   margin-inline: var(--motion-space-12);
 }
-:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-preview-heading]) {
+:is(:root, .om-root)[data-motion-ui]
+  .hf-dock
+  .dv-tabs-and-actions-container:has([data-preview-heading]) {
   padding-inline-end: var(--motion-space-12);
   border-bottom-color: transparent;
   background: var(--motion-editor-surface);
@@ -298,7 +300,7 @@
 .motion-timeline-zoom::after {
   right: -7px;
 }
-:root[data-motion-ui] .motion-timeline-zoom input[type="range"] {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-zoom input[type="range"] {
   width: var(--motion-space-48);
 }
 .motion-timeline-composition-nav {
@@ -353,28 +355,28 @@
 }
 
 /* Collapsed rails continue the same header baseline as expanded panels. */
-:root[data-motion-ui] .hf-dock .hf-dock-side-rail {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .hf-dock-side-rail {
   padding: 0;
   gap: 0;
 }
-:root[data-motion-ui] .hf-dock .hf-dock-side-rail-header {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .hf-dock-side-rail-header {
   display: grid;
   place-items: center;
   flex: none;
   width: 100%;
   height: calc(var(--dv-tabs-and-actions-container-height) - 1px);
 }
-:root[data-motion-ui] .hf-dock .hf-dock-side-rail-divider {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .hf-dock-side-rail-divider {
   width: 100%;
   border-top: 1px solid var(--motion-border-subtle);
 }
-:root[data-motion-ui] .hf-dock .hf-dock-side-rail-items {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .hf-dock-side-rail-items {
   padding-block: var(--motion-space-6);
 }
-:root[data-motion-ui] .hf-dock .dv-sash::after {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .dv-sash::after {
   background: var(--motion-editor-divider);
 }
-:root[data-motion-ui] .hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after {
   background: var(--motion-accent);
 }
 
@@ -503,17 +505,17 @@
 }
 
 /* One continuous control column; all lane content starts at its right edge. */
-:root[data-motion-ui] .motion-timeline-gutter-fill {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-gutter-fill {
   background: var(--timeline-gutter-bg);
   border-right: 1px solid var(--timeline-gutter-border);
 }
-:root[data-motion-ui] .motion-timeline-ruler-corner {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-ruler-corner {
   border-right: 1px solid var(--timeline-gutter-border);
   display: flex;
   align-items: center;
   padding-inline: var(--motion-space-12);
 }
-:root[data-motion-ui] [data-timeline-row] [role="rowheader"] {
+:is(:root, .om-root)[data-motion-ui] [data-timeline-row] [role="rowheader"] {
   border-right: 1px solid var(--timeline-gutter-border);
 }
 .motion-timeline-timecode {
@@ -523,7 +525,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--motion-text);
 }
-:root[data-motion-ui] [data-timeline-row] > [role="row"] > [role="gridcell"] {
+:is(:root, .om-root)[data-motion-ui] [data-timeline-row] > [role="row"] > [role="gridcell"] {
   background-image: linear-gradient(to right, var(--timeline-grid-line) 1px, transparent 1px);
   background-size: var(--timeline-grid-step) 100%;
 }
@@ -535,28 +537,28 @@
   color: var(--motion-text);
   background: var(--motion-inset);
 }
-:root[data-motion-ui] .motion-timeline-ghost-lane {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-ghost-lane {
   border: 0;
   border-radius: 0;
   border-bottom: 1px solid var(--timeline-row-border);
   color: var(--motion-muted);
   font-size: var(--motion-text-xs);
 }
-:root[data-motion-ui] .motion-timeline-ghost-lane[data-active] {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-ghost-lane[data-active] {
   background: var(--motion-accent-soft);
   box-shadow: inset 0 0 0 1px var(--motion-accent);
   color: var(--motion-accent);
 }
-:root[data-motion-ui] .motion-empty-timeline-lane {
+:is(:root, .om-root)[data-motion-ui] .motion-empty-timeline-lane {
   border-radius: 0;
 }
 
 /* Lock feedback spans the entire lane while leaving content and controls readable.
    The local stacking context keeps the wash below sticky headers and the playhead. */
-:root[data-motion-ui] [data-track-locked] {
+:is(:root, .om-root)[data-motion-ui] [data-track-locked] {
   isolation: isolate;
 }
-:root[data-motion-ui] [data-track-locked]::after {
+:is(:root, .om-root)[data-motion-ui] [data-track-locked]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -570,12 +572,12 @@
   background: var(--motion-accent-soft);
 }
 
-:root[data-motion-ui] .motion-timeline-icon-controls > div {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-icon-controls > div {
   padding-block: var(--motion-space-4);
 }
 
 /* Timeline toggles share icon scale and ink; their background conveys on/off. */
-:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button {
+:is(:root, .om-root)[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button {
   width: var(--motion-space-28);
   height: var(--motion-space-28);
   min-height: 0;
@@ -585,7 +587,7 @@
   color: var(--motion-strong);
   background: transparent;
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .motion-timeline-toolbar.motion-timeline-icon-controls
   button
   > svg:first-child {
@@ -593,42 +595,48 @@
   height: var(--motion-icon);
   flex: none;
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .motion-timeline-toolbar.motion-timeline-icon-controls
   button:is(.motion-timeline-tool-picker, .motion-timeline-status-control) {
   width: auto;
   min-width: var(--motion-space-28);
   padding-inline: var(--motion-space-4);
 }
-:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:hover:enabled {
+:is(:root, .om-root)[data-motion-ui]
+  .motion-timeline-toolbar.motion-timeline-icon-controls
+  button:hover:enabled {
   background: var(--motion-hover);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .motion-timeline-toolbar.motion-timeline-icon-controls
   button[aria-pressed="true"]:enabled {
   background: var(--motion-chrome-active);
 }
-:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:disabled {
+:is(:root, .om-root)[data-motion-ui]
+  .motion-timeline-toolbar.motion-timeline-icon-controls
+  button:disabled {
   color: var(--motion-control-disabled);
   background: transparent;
   opacity: 1;
 }
-:root[data-motion-ui] .motion-timeline-toolbar.motion-timeline-icon-controls button:enabled {
+:is(:root, .om-root)[data-motion-ui]
+  .motion-timeline-toolbar.motion-timeline-icon-controls
+  button:enabled {
   color: var(--motion-strong);
 }
 /* Full-editor recording and current-keyframe indicators carry semantic state. */
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .motion-timeline-toolbar.motion-timeline-icon-controls
   button.text-danger-ink:enabled {
   color: var(--motion-danger);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .motion-timeline-toolbar.motion-timeline-icon-controls
   button.text-accent-ink:enabled {
   color: var(--motion-accent);
 }
 
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   :is(
     .motion-inspector-surface,
     .hf-dock .dv-tabs-and-actions-container:has(.hf-dock-tab[data-panel-zone="right"])
@@ -638,16 +646,18 @@
 }
 
 /* The first inspector label starts at the same 16px inset as the field labels. */
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-tabs-and-actions-container:has(.hf-dock-tab[data-panel-zone="right"]) {
   padding-inline-start: var(--motion-space-8);
 }
-:root[data-motion-ui] .hf-dock .dv-tabs-container:has(.hf-dock-tab[data-panel-zone="right"]) {
+:is(:root, .om-root)[data-motion-ui]
+  .hf-dock
+  .dv-tabs-container:has(.hf-dock-tab[data-panel-zone="right"]) {
   column-gap: var(--motion-space-8);
 }
 
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-groupview
   .dv-tabs-container
@@ -664,7 +674,7 @@
     background-color var(--motion-duration-control) var(--motion-ease-out),
     color var(--motion-duration-control) var(--motion-ease-out);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-groupview
   .dv-tabs-container
@@ -673,7 +683,7 @@
   ):is(:hover, :focus-visible) {
   color: var(--motion-button-ink);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-groupview
   .dv-tabs-container
@@ -686,12 +696,14 @@
 }
 
 /* Asset-side module navigation keeps Dockview's switching and scrolling behavior. */
-:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container:has([data-icon-navigation]) {
+:is(:root, .om-root)[data-motion-ui]
+  .hf-dock
+  .dv-tabs-and-actions-container:has([data-icon-navigation]) {
   --dv-tabs-and-actions-container-height: calc(var(--motion-space-48) + var(--motion-space-4));
   height: var(--dv-tabs-and-actions-container-height);
   padding-inline: var(--motion-space-8) var(--motion-space-2);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-tabs-and-actions-container:has([data-icon-navigation])
   .dv-scrollable {
@@ -700,22 +712,25 @@
   height: var(--motion-space-40);
   margin-inline-end: var(--motion-space-4);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-tabs-and-actions-container:has([data-icon-navigation])
   .dv-void-container {
   flex: 0 0 0;
   min-width: 0;
 }
-:root[data-motion-ui] .hf-dock .dv-tabs-container:has([data-icon-navigation]) {
+:is(:root, .om-root)[data-motion-ui] .hf-dock .dv-tabs-container:has([data-icon-navigation]) {
   width: 100%;
   column-gap: var(--motion-space-4);
 }
 /* Icon navigation paints its selected background on the tab itself. */
-:root[data-motion-ui] .hf-dock .dv-tabs-container:has([data-icon-navigation]) > .hf-dock-tab-fill {
+:is(:root, .om-root)[data-motion-ui]
+  .hf-dock
+  .dv-tabs-container:has([data-icon-navigation])
+  > .hf-dock-tab-fill {
   display: none;
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-groupview
   .dv-tabs-container
@@ -727,14 +742,17 @@
   padding-inline: var(--motion-space-4);
   font-size: var(--motion-text-xs);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-groupview
   .dv-tabs-container
   > .dv-tab:has(.hf-dock-tab[data-icon-navigation]):not(.dv-active-tab):is(:hover, :focus-visible) {
   background: var(--motion-hover);
 }
-:root[data-motion-ui] .hf-dock .dv-tabs-container .hf-dock-tab[data-icon-navigation] {
+:is(:root, .om-root)[data-motion-ui]
+  .hf-dock
+  .dv-tabs-container
+  .hf-dock-tab[data-icon-navigation] {
   flex-direction: column;
   justify-content: center;
   align-items: center;
@@ -743,7 +761,7 @@
   font-size: var(--motion-text-xs);
   text-align: center;
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-tabs-container
   .hf-dock-tab[data-icon-navigation]
@@ -751,7 +769,7 @@
   display: block;
   animation: none;
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   .hf-dock
   .dv-tabs-container
   .hf-dock-tab[data-icon-navigation]

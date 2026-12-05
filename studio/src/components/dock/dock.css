@@ -56,7 +56,7 @@
 
 /* Dockview portals panel content beside the group, so the card's clipping does
    not reach it. Match its inner bottom corners without drawing another edge. */
-:root[data-motion-ui] .dv-shell .dv-render-overlay {
+.om-root[data-motion-ui] .dv-shell .dv-render-overlay {
   border-radius: 0 0 9px 9px;
   overflow: hidden;
 }
@@ -137,7 +137,7 @@
   --dv-inactivegroup-hiddenpanel-tab-color: var(--color-text-1);
 }
 
-:root[data-motion-ui] .hf-dock .dv-tab {
+.om-root[data-motion-ui] .hf-dock .dv-tab {
   border-radius: 6px;
 }
 
@@ -236,14 +236,14 @@
 
 
 /* Align MVP titles, header controls and the collapsed rail toggles on one row. */
-:root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container {
+.om-root[data-motion-ui] .hf-dock .dv-tabs-and-actions-container {
   align-items: center;
   padding-top: 0;
 }
-:root[data-motion-ui] .hf-dock .dv-right-actions-container {
+.om-root[data-motion-ui] .hf-dock .dv-right-actions-container {
   align-self: center;
 }
-:root[data-motion-ui] .hf-dock-side-rail {
+.om-root[data-motion-ui] .hf-dock-side-rail {
   padding-top: 2px;
   gap: 6px;
 }

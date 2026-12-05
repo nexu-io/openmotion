@@ -85,7 +85,7 @@
 .slide[data-carousel-position="next"] {
   --slide-transform: translateX(71%) perspective(980px) rotateY(-16deg) scale(0.87);
 }
-:global([data-motion-studio][data-theme="paper"]) .carousel {
+:global([data-motion-studio][data-theme="light"]) .carousel {
   --side-slide-opacity: 0.78;
 }
 .carousel .stage .slide:focus-visible {

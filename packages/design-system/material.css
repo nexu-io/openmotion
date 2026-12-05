@@ -8,12 +8,12 @@
   --motion-dialog-scrim: var(--motion-overlay);
   --motion-dialog-backdrop: none;
 }
-:root[data-motion-ui] .hf-od-floating-surface {
+:is(:root, .om-root)[data-motion-ui] .hf-od-floating-surface {
   background: var(--motion-floating-surface);
   -webkit-backdrop-filter: var(--motion-floating-backdrop);
   backdrop-filter: var(--motion-floating-backdrop);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   :is(
     .connection-dialog,
     .connect-subdialog,
@@ -26,7 +26,7 @@
   border-radius: var(--motion-radius-lg);
   box-shadow: var(--motion-shadow-lg);
 }
-:root[data-motion-ui]
+:is(:root, .om-root)[data-motion-ui]
   :is(
     .connection-dialog,
     .connect-subdialog,
@@ -34,7 +34,7 @@
     .motion-library,
     .motion-template-dialog
   ):not(.connect-preview-dialog)::backdrop,
-:root[data-motion-ui] .hf-backdrop-in:has(> [role="dialog"]) {
+:is(:root, .om-root)[data-motion-ui] .hf-backdrop-in:has(> [role="dialog"]) {
   background: var(--motion-dialog-scrim);
   -webkit-backdrop-filter: var(--motion-dialog-backdrop);
   backdrop-filter: var(--motion-dialog-backdrop);

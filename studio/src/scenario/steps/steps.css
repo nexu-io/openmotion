@@ -273,7 +273,7 @@
   box-shadow: 0 0 0 2px var(--motion-accent-soft);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body :is(.om-step-input, .om-step-textarea) {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body :is(.om-step-input, .om-step-textarea) {
   width: 100%;
   min-width: 0;
   background: var(--motion-bg);
@@ -285,25 +285,25 @@
   line-height: var(--motion-leading-body);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .om-step-input {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body .om-step-input {
   height: var(--motion-control);
   padding: 0 var(--motion-space-10);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .om-step-textarea {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body .om-step-textarea {
   height: auto;
   min-height: 76px;
   padding: var(--motion-space-8) var(--motion-space-10);
 }
 
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-step-body
   :is(.om-step-input, .om-step-textarea):not(:disabled):hover {
   background: var(--motion-bg);
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-step-body
   :is(.om-step-input, .om-step-textarea):not([aria-invalid="true"]):is(
     :focus,
@@ -316,7 +316,7 @@
   box-shadow: 0 0 0 2px var(--motion-accent-soft);
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .hf-od-field {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body .hf-od-field {
   border: 1px solid var(--motion-border);
   background: var(--motion-bg);
   color: var(--motion-strong);
@@ -324,11 +324,11 @@
   outline: none;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .hf-od-field:not(:disabled):hover {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body .hf-od-field:not(:disabled):hover {
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-step-body
   .hf-od-field:is(:focus-within, :focus-visible, [data-popup-open]) {
   outline: none;
@@ -838,7 +838,7 @@
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui] .om-step-body .om-blank-wrap:focus-within {
+.om-root[data-motion-ui] .om-step-body .om-blank-wrap:focus-within {
   border-color: var(--motion-accent);
   background: var(--motion-panel);
   outline: none;
@@ -874,7 +874,7 @@
   outline: none;
 }
 
-:root[data-motion-ui] .om-blank-input:is(:focus, :focus-visible) {
+.om-root[data-motion-ui] .om-blank-input:is(:focus, :focus-visible) {
   outline: none;
   box-shadow: none;
 }
@@ -892,7 +892,7 @@
   max-width: 100%;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .om-blank-select .hf-od-field {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body .om-blank-select .hf-od-field {
   height: var(--motion-control-sm);
   min-height: var(--motion-control-sm);
   padding: 0 var(--motion-space-8);
@@ -906,11 +906,11 @@
   outline: none;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-step-body .om-blank-select .hf-od-field:hover {
+.om-root[data-motion-ui][data-motion-studio] .om-step-body .om-blank-select .hf-od-field:hover {
   border-color: var(--motion-border-strong);
 }
 
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-step-body
   .om-blank-select
   .hf-od-field:is(:focus-within, :focus-visible, [data-popup-open]) {

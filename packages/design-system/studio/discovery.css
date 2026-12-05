@@ -599,12 +599,12 @@
   filter: brightness(0.96);
   text-decoration: none;
 }
-:root[data-theme="paper"] .om-gallery-intro .om-gallery-submit {
+.om-root[data-theme="light"] .om-gallery-intro .om-gallery-submit {
   background: var(--motion-action);
   color: var(--motion-on-action);
   border-color: var(--motion-action);
 }
-:root[data-theme="paper"] .om-gallery-intro .om-gallery-submit:hover {
+.om-root[data-theme="light"] .om-gallery-intro .om-gallery-submit:hover {
   background: var(--motion-action-hover);
   border-color: var(--motion-action-hover);
   filter: none;
@@ -759,12 +759,12 @@
 /* Change category ink and surface together; a background-only theme fade loses contrast. */
 
 /* Light-theme catalogues share Skills' neutral selection; dark catalogues retain their accent. */
-:root[data-theme="paper"] .om-gallery-surface .om-gallery-categories button[aria-pressed="true"],
+.om-root[data-theme="light"] .om-gallery-surface .om-gallery-categories button[aria-pressed="true"],
 .om-gallery-surface .om-gallery-categories[data-neutral] button[aria-pressed="true"] {
   background: var(--motion-action);
   color: var(--motion-on-action);
 }
-:root[data-theme="paper"]
+.om-root[data-theme="light"]
   .om-gallery-surface
   .om-gallery-categories
   button[aria-pressed="true"]:hover,
@@ -772,7 +772,7 @@
   background: var(--motion-action-hover);
 }
 /* Editorial labels must inherit the selected pill's contrasting ink. */
-:root[data-theme="paper"]
+.om-root[data-theme="light"]
   .om-gallery-categories
   button[aria-pressed="true"]
   :is(.ui-collection-label, .ui-collection-label__title) {
@@ -888,7 +888,7 @@
 .motion-waveform-seek rect[data-played="true"] {
   fill: var(--motion-accent);
 }
-:root[data-motion-ui] .motion-waveform-seek input[type="range"] {
+:is(:root, .om-root)[data-motion-ui] .motion-waveform-seek input[type="range"] {
   position: absolute;
   inset: 0;
   width: 100%;

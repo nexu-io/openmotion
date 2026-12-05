@@ -1,7 +1,7 @@
 // Standalone Studio defaults to Dark; embedded Studio (embed=1) defaults to System,
 // i.e. it follows the host app until the user picks Light or Dark. Each context keeps
 // its own saved choice. index.html mirrors this before first paint.
-import { useSyncExternalStore } from "react";
+import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
 import {
   migrateStudioThemePreferences,
   readStudioThemePreferences,
@@ -12,6 +12,19 @@ import {
 } from "./studioThemePreferences";
 import { STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
 import { syncDesktopTheme } from "@/shell/host";
+
+export const StudioThemeRoot = createContext<HTMLElement | null>(null);
+
+export function bindMountedStudioTheme(root: HTMLElement): () => void {
+  const hostRoot = root.ownerDocument.documentElement;
+  const sync = () => {
+    root.dataset.theme = hostRoot.dataset.theme === "light" ? "light" : "dark";
+  };
+  sync();
+  const observer = new MutationObserver(sync);
+  observer.observe(hostRoot, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
 
 export function savedStudioTheme(): StudioTheme {
   const preference = savedStudioThemePreference();
@@ -25,13 +38,17 @@ export function savedStudioThemePreference(): StudioThemePreference {
 const systemTheme = (): StudioTheme => window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? 'dark' : 'light';
 
 export function shownStudioTheme(): StudioTheme {
-  return document.documentElement.dataset.theme === "paper" ? "light" : "dark";
+  return readTheme(document.documentElement);
+}
+
+function readTheme(root: HTMLElement): StudioTheme {
+  const theme = root.dataset.theme;
+  return theme === "light" || theme === "paper" ? "light" : "dark";
 }
 
 function applyStudioTheme(theme: StudioTheme): void {
   const root = document.documentElement;
-  if (theme === "light") root.dataset.theme = "paper";
-  else delete root.dataset.theme;
+  root.dataset.theme = theme;
   const chromeColor = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   const value = chromeColor?.dataset[theme];
   if (chromeColor && value) chromeColor.content = value;
@@ -69,19 +86,25 @@ export function setStudioTheme(theme: StudioThemePreference): void {
   applyStudioTheme(theme === 'system' ? systemTheme() : theme);
 }
 
-function subscribe(listener: () => void): () => void {
-  const observer = new MutationObserver(listener);
-  observer.observe(document.documentElement, { attributeFilter: ["data-theme", 'data-theme-preference'] });
-  return () => observer.disconnect();
+function useThemeSnapshot<T>(read: (root: HTMLElement, mounted: boolean) => T): T {
+  const mountRoot = useContext(StudioThemeRoot);
+  const root = mountRoot ?? document.documentElement;
+  const subscribe = useCallback((listener: () => void) => {
+    const observer = new MutationObserver(listener);
+    observer.observe(root, { attributeFilter: mountRoot ? ["data-theme"] : ["data-theme", "data-theme-preference"] });
+    return () => observer.disconnect();
+  }, [mountRoot, root]);
+  return useSyncExternalStore(subscribe, () => read(root, Boolean(mountRoot)));
 }
 
 export function useShownStudioTheme(): StudioTheme {
-  return useSyncExternalStore(subscribe, shownStudioTheme);
+  return useThemeSnapshot(readTheme);
 }
 
 export function useStudioThemePreference(): StudioThemePreference {
-  return useSyncExternalStore(subscribe, () => {
-    const value = document.documentElement.dataset.themePreference;
-    return value === 'light' || value === 'dark' || value === 'system' ? value : savedStudioThemePreference();
+  return useThemeSnapshot((root, mounted) => {
+    if (mounted) return readTheme(root);
+    const value = root.dataset.themePreference;
+    return value === "light" || value === "dark" || value === "system" ? value : savedStudioThemePreference();
   });
 }

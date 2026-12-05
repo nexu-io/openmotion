@@ -15,7 +15,7 @@ ${declarations(tokens.shared)}
   color-scheme: light;
 ${declarations(tokens.themes.light)}
 }
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) {
+:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme])) {
   color-scheme: dark;
 ${declarations(tokens.themes.dark)}
 }

@@ -3,7 +3,7 @@
 
 /* Frame-sized comment hit targets keep only their focus outline; a button
    surface would hide the authored frame during hover or keyboard focus. */
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is(
     button,
     [role="button"],
@@ -65,7 +65,7 @@
       .om-text-link[data-quiet],
       .om-card[data-interactive],
       .om-gallery-categories[data-neutral] > button[aria-pressed="true"],
-      [data-theme="paper"] .om-gallery-categories > button[aria-pressed="true"]
+      :where(.om-root)[data-theme="light"] .om-gallery-categories > button[aria-pressed="true"]
     ):is(:hover, :focus-visible, [data-highlighted]) {
     background-color: var(--motion-hover);
     color: var(--motion-strong);
@@ -111,7 +111,7 @@
   }
 }
 
-:root[data-motion-ui][data-motion-studio]
+:is(:root, .om-root)[data-motion-ui][data-motion-studio]
   :is(input, textarea, select):disabled:not(
     :where(.connection-dialog *, .connect-preview-dialog *, [data-motion-catalog] *)
   ) {

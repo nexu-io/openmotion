@@ -260,14 +260,14 @@
   .om-default-avatar-icon-solid {
   display: block;
 }
-[data-motion-studio][data-theme="paper"] .om-app-header .motion-github-link {
+[data-motion-studio][data-theme="light"] .om-app-header .motion-github-link {
   border-color: var(--color-border-input);
   color: var(--motion-dim);
 }
-[data-motion-studio][data-theme="paper"]
+[data-motion-studio][data-theme="light"]
   .om-app-header
   .motion-github-link:is(:hover, :focus-visible),
-[data-motion-studio][data-theme="paper"]
+[data-motion-studio][data-theme="light"]
   .om-app-header
   .om-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"])
   .om-avatar {
@@ -1615,7 +1615,7 @@
   text-align: start;
   white-space: nowrap;
 }
-[data-theme="paper"] .om-nav-more-studios .om-nav-item {
+:where(.om-root)[data-theme="light"] .om-nav-more-studios .om-nav-item {
   color: var(--motion-strong);
 }
 .om-creative-split {
@@ -1850,13 +1850,13 @@
   font-weight: var(--motion-weight-medium);
   color: var(--motion-strong);
 }
-:root[data-motion-ui][data-motion-studio] .om-media-mega-row:disabled {
+.om-root[data-motion-ui][data-motion-studio] .om-media-mega-row:disabled {
   opacity: 0.78;
   cursor: not-allowed;
   color: var(--motion-muted);
   background-color: transparent;
 }
-:root[data-motion-ui][data-motion-studio] .om-media-mega-row:disabled:hover {
+.om-root[data-motion-ui][data-motion-studio] .om-media-mega-row:disabled:hover {
   background-color: transparent;
 }
 [data-motion-studio] .om-media-mega-row .om-avatar {
@@ -1902,7 +1902,7 @@
   color: var(--motion-badge-top-fg);
   border-color: var(--motion-badge-top-border);
 }
-:root[data-motion-ui][data-motion-studio] .om-media-mega .om-image-menu-badge[data-tone="soon"],
+.om-root[data-motion-ui][data-motion-studio] .om-media-mega .om-image-menu-badge[data-tone="soon"],
 .om-image-menu-badge[data-tone="soon"] {
   background: var(--motion-badge-soon-bg);
   color: var(--motion-badge-soon-fg);

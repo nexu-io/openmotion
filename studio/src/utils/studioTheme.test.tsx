@@ -69,12 +69,12 @@ describe("Studio's theme", () => {
     expect(button().getAttribute("aria-label")).toBe("Switch to light theme");
 
     await act(async () => button().click());
-    expect(document.documentElement.dataset.theme).toBe("paper");
+    expect(document.documentElement.dataset.theme).toBe("light");
     expect(JSON.parse(localStorage.getItem(STUDIO_THEME_PREFERENCES_KEY)!).theme).toBe("light");
     expect(button().getAttribute("aria-label")).toBe("Switch to dark theme");
 
     await act(async () => button().click());
-    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.documentElement.dataset.theme).toBe("dark");
     expect(JSON.parse(localStorage.getItem(STUDIO_THEME_PREFERENCES_KEY)!).theme).toBe("dark");
   });
 
@@ -142,6 +142,6 @@ describe("the reveal", () => {
     const button = mountHost(<ThemeToggle />).querySelector("button")!;
     await act(async () => button.click());
     expect(start).not.toHaveBeenCalled();
-    expect(document.documentElement.dataset.theme).toBe("paper");
+    expect(document.documentElement.dataset.theme).toBe("light");
   });
 });

@@ -578,19 +578,18 @@ function WorkspaceFrameInner({
   useEffect(() => {
     const appEl = applicationRef.current;
     if (!appEl) return;
+    const root = appEl.closest<HTMLElement>(".om-root") ?? document.documentElement;
     const syncWorkspaceTop = () => {
       const workspaceEl = appEl.querySelector<HTMLElement>(":scope > .motion-workspace");
       if (!workspaceEl) return;
       const top = Math.max(0, Math.round(workspaceEl.getBoundingClientRect().top));
-      document.documentElement.style.setProperty("--om-workspace-top", `${top}px`);
+      root.style.setProperty("--om-workspace-top", `${top}px`);
     };
     syncWorkspaceTop();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(syncWorkspaceTop);
     observer.observe(appEl);
-    for (const child of appEl.children) {
-      if (child instanceof HTMLElement) observer.observe(child);
-    }
+    for (const child of appEl.children) if (child instanceof HTMLElement) observer.observe(child);
     return () => observer.disconnect();
   }, [bfBannerVisible, hostChrome]);
   useEffect(() => {

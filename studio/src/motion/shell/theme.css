@@ -240,7 +240,7 @@
 
 /* Native and custom dialogs share the same entrance without changing placement.
  * Scale is separate from translate so centered dialogs keep their centering. */
-:root[data-motion-ui]
+.om-root[data-motion-ui]
   :is(dialog, [role="dialog"], [role="alertdialog"]):not(.hf-floating-motion):not(
     .motion-sidebar-drawer
   ) {
@@ -252,7 +252,7 @@
     display 180ms allow-discrete,
     overlay 180ms allow-discrete;
 }
-:root[data-motion-ui]
+.om-root[data-motion-ui]
   :is(
     dialog:not([open]),
     [role="dialog"][data-starting-style],
@@ -261,11 +261,11 @@
   opacity: 0;
   scale: 0.985;
 }
-:root[data-motion-ui] [role="dialog"][data-ending-style]:not(.hf-floating-motion) {
+.om-root[data-motion-ui] [role="dialog"][data-ending-style]:not(.hf-floating-motion) {
   transition-duration: 100ms;
 }
 .hf-overlay-backdrop,
-:root[data-motion-ui] dialog::backdrop {
+.om-root[data-motion-ui] dialog::backdrop {
   opacity: 1;
   transition:
     opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -273,7 +273,7 @@
     overlay 180ms allow-discrete;
 }
 .hf-overlay-backdrop:is([data-starting-style], [data-ending-style]),
-:root[data-motion-ui] dialog:not([open])::backdrop {
+.om-root[data-motion-ui] dialog:not([open])::backdrop {
   opacity: 0;
 }
 .motion-sidebar-drawer {
@@ -299,7 +299,7 @@
     scale: 0.98;
     transform: translate(var(--overlay-x), var(--overlay-y));
   }
-  :root[data-motion-ui]
+  .om-root[data-motion-ui]
     :is(dialog[open], [role="dialog"], [role="alertdialog"]):not(.hf-floating-motion):not(
       .motion-sidebar-drawer
     ) {
@@ -307,7 +307,7 @@
     scale: 0.985;
   }
   .hf-overlay-backdrop,
-  :root[data-motion-ui] dialog[open]::backdrop {
+  .om-root[data-motion-ui] dialog[open]::backdrop {
     opacity: 0;
   }
 }
@@ -315,8 +315,8 @@
   .hf-floating-motion,
   .hf-overlay-backdrop,
   .motion-sidebar-drawer,
-  :root[data-motion-ui] :is(dialog, [role="dialog"], [role="alertdialog"]),
-  :root[data-motion-ui] dialog::backdrop {
+  .om-root[data-motion-ui] :is(dialog, [role="dialog"], [role="alertdialog"]),
+  .om-root[data-motion-ui] dialog::backdrop {
     transition: none !important;
   }
 }

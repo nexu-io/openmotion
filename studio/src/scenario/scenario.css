@@ -1029,7 +1029,7 @@
 }
 
 .om-scenario-step-tab[aria-selected="true"],
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-scenario-stepper
   .om-scenario-step-tab[aria-selected="true"]:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--om-tone) 14%, var(--motion-raised));
@@ -4054,7 +4054,7 @@
   min-height: 108px;
 }
 
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-agent-composer
   :is(.om-agent-input, .om-agent-textarea, .hf-od-field) {
   background: var(--motion-bg);
@@ -4063,10 +4063,10 @@
   color: var(--motion-strong);
 }
 
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-agent-composer
   :is(.om-agent-input, .om-agent-textarea, .hf-od-field):focus,
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio]
   .om-agent-composer
   :is(.om-agent-input, .om-agent-textarea, .hf-od-field):focus-within {
   border-color: var(--motion-focus);

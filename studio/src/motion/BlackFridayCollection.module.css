@@ -37,10 +37,10 @@
     ),
     var(--motion-neutral-n11);
 }
-:global([data-motion-studio][data-theme="paper"]) .bannerBackdrop {
+:global([data-motion-studio][data-theme="light"]) .bannerBackdrop {
   background: var(--motion-neutral-n11);
 }
-:global([data-motion-studio][data-theme="paper"]) .bannerBackdrop::after {
+:global([data-motion-studio][data-theme="light"]) .bannerBackdrop::after {
   content: "";
   position: absolute;
   inset-inline: 0;

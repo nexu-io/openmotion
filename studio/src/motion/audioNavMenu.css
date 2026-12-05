@@ -473,7 +473,7 @@
 }
 
 /* Harmonize Dark-mode NEW badge with the signature lime stage accent while keeping high contrast. */
-[data-motion-studio]:not([data-theme="paper"]) .om-audio-menu-new-pill {
+[data-motion-studio][data-theme="dark"] .om-audio-menu-new-pill {
   background: color-mix(in srgb, var(--motion-signature-band) 14%, var(--motion-bg));
   border-color: color-mix(in srgb, var(--motion-signature-band) 36%, transparent);
   color: var(--motion-signature-band);

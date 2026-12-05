@@ -19,9 +19,9 @@ const noteIdle = () => {
   // Scene swaps and pending saves use the same server as composition thumbnails.
   // Reserve it for the preview from the request through the final painted frame.
   thumbnailScheduler.setPreviewReloading(changing());
-  globalThis.document?.documentElement.toggleAttribute(
-    "data-preview-changing",
-    isPreviewChanging(),
+  const doc = globalThis.document;
+  (doc?.querySelector(".om-root") ?? doc?.documentElement)?.toggleAttribute(
+    "data-preview-changing", isPreviewChanging(),
   );
 };
 

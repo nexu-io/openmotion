@@ -2775,7 +2775,7 @@
   flex: 1 1 0;
   width: auto;
 }
-:root[data-motion-ui][data-motion-studio] .om-picker-provider-row .om-picker-option:disabled {
+.om-root[data-motion-ui][data-motion-studio] .om-picker-provider-row .om-picker-option:disabled {
   opacity: 1;
   cursor: not-allowed;
   background-color: transparent;
@@ -2881,11 +2881,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-motion-ui][data-motion-studio] .om-creation-prompt[data-prompt-applied] {
+  .om-root[data-motion-ui][data-motion-studio] .om-creation-prompt[data-prompt-applied] {
     animation: none;
     border-color: var(--motion-accent);
   }
-  :root[data-motion-ui][data-motion-studio] .om-field[data-prompt-applied] {
+  .om-root[data-motion-ui][data-motion-studio] .om-field[data-prompt-applied] {
     animation: none;
     outline: 1px solid var(--motion-accent);
     outline-offset: 1px;

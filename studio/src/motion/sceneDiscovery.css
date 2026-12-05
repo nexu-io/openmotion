@@ -447,7 +447,7 @@
   margin-top: var(--motion-space-6);
   font-size: var(--motion-text-body);
 }
-[data-theme="paper"] .om-explore .om-discovery-heading p.om-muted {
+:where(.om-root)[data-theme="light"] .om-explore .om-discovery-heading p.om-muted {
   color: var(--motion-dim);
 }
 .om-discovery-heading .om-choice-tabs .om-nav-item {
@@ -1980,17 +1980,17 @@
   cursor: pointer;
   transition: color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-:root[data-motion-ui][data-motion-studio] .om-hub-editorial-tab:is(:hover, :focus-visible),
+.om-root[data-motion-ui][data-motion-studio] .om-hub-editorial-tab:is(:hover, :focus-visible),
 .om-hub-editorial-tab:is(:hover, :focus-visible) {
   background-color: transparent;
   color: color-mix(in srgb, var(--motion-strong) 88%, transparent);
 }
-:root[data-motion-ui][data-motion-studio] .om-hub-editorial-tab:focus-visible {
+.om-root[data-motion-ui][data-motion-studio] .om-hub-editorial-tab:focus-visible {
   outline: 2px solid var(--motion-focus);
   outline-offset: 2px;
 }
-:root[data-motion-ui][data-motion-studio] .om-hub-editorial-tab[data-active="true"],
-:root[data-motion-ui][data-motion-studio]
+.om-root[data-motion-ui][data-motion-studio] .om-hub-editorial-tab[data-active="true"],
+.om-root[data-motion-ui][data-motion-studio]
   .om-hub-editorial-tab[data-active="true"]:is(:hover, :focus-visible),
 .om-hub-editorial-tab[data-active="true"] {
   background-color: transparent;
@@ -2034,7 +2034,7 @@
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-:root[data-motion-ui][data-motion-studio] .om-hub-editorial-cta:is(:hover, :focus-visible),
+.om-root[data-motion-ui][data-motion-studio] .om-hub-editorial-cta:is(:hover, :focus-visible),
 .om-hub-editorial-cta:is(:hover, :focus-visible) {
   background-color: var(--motion-action-hover);
   color: var(--motion-on-action);
@@ -2110,7 +2110,7 @@
   text-align: start;
   cursor: pointer;
 }
-:root[data-motion-ui][data-motion-studio] .om-hub-showcase-card:is(:hover, :focus-visible) {
+.om-root[data-motion-ui][data-motion-studio] .om-hub-showcase-card:is(:hover, :focus-visible) {
   background-color: var(--motion-video-ink);
 }
 .om-hub-showcase-media {

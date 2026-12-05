@@ -83,9 +83,15 @@ function NativeWebMcpRegistrar() {
   return null;
 }
 
-export function MotionAppShell({ children }: { children: ReactNode }) {
+export function MotionAppShell({
+  children,
+  languageRoot,
+}: {
+  children: ReactNode;
+  languageRoot?: HTMLElement;
+}) {
   return (
-    <I18nProvider>
+    <I18nProvider languageRoot={languageRoot}>
       <StudioHostContext.Provider value={shellHost}>
         <StudioErrorBoundary>
           <NativeWebMcpRegistrar />
