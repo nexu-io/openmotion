@@ -7,7 +7,7 @@ import { escapeRegex } from "./utils/regex";
 import { getHistoryShortcutLabel } from "./utils/historyShortcuts";
 import { settingsSectionLabel } from "./motion/settingsMeta";
 import { LAZY_PAGE_MODULE_PATHS } from "./router/lazyPages";
-import { readWorkspacePage } from "./motion/workspacePageRouting";
+import { readWorkspacePage } from "./motion/navigation/workspacePageRouting";
 import {
   isWorkspacePageOpen,
   resolveActiveWorkspaceRoute,
@@ -86,7 +86,9 @@ describe("Studio entry shell dependency boundary", () => {
 
     // Positive traversal controls so a broken resolver cannot make negative assertions pass vacuously.
     expect(graph.files.has(path.resolve(studioSrcDir, "motion/MotionApp.tsx"))).toBe(true);
-    expect(graph.files.has(path.resolve(studioSrcDir, "motion/WorkspaceFrame.tsx"))).toBe(true);
+    expect(
+      graph.files.has(path.resolve(studioSrcDir, "motion/navigation/WorkspaceFrame.tsx")),
+    ).toBe(true);
     expect(graph.files.has(path.resolve(studioSrcDir, "router/RouteViewport.tsx"))).toBe(true);
     expect(graph.externals.has("react")).toBe(true);
 
@@ -113,11 +115,11 @@ describe("Studio entry shell dependency boundary", () => {
 
     const forbiddenEditorModules = [
       "motion/MotionStudioHost.tsx",
-      "motion/WorkspaceSearchResults.tsx",
-      "motion/ImageMegaMenu.tsx",
-      "motion/VideoMegaMenu.tsx",
-      "motion/AudioNavMenu.tsx",
-      "motion/ScenarioMegaMenu.tsx",
+      "motion/navigation/WorkspaceSearchResults.tsx",
+      "motion/navigation/ImageMegaMenu.tsx",
+      "motion/navigation/VideoMegaMenu.tsx",
+      "motion/navigation/AudioNavMenu.tsx",
+      "motion/navigation/ScenarioMegaMenu.tsx",
       "motion/skillCatalog.ts",
       "motion/model-hubs/gemini-4/videos.json",
       "../../shared/black-friday-references.json",
@@ -153,7 +155,7 @@ describe("Studio entry shell dependency boundary", () => {
   });
 
   it("keeps WorkspaceBreadcrumb decoupled from SettingsCenter", () => {
-    const breadcrumb = path.resolve(studioSrcDir, "motion/WorkspaceBreadcrumb.tsx");
+    const breadcrumb = path.resolve(studioSrcDir, "motion/navigation/WorkspaceBreadcrumb.tsx");
     const settingsCenter = path.resolve(studioSrcDir, "motion/SettingsCenter.tsx");
     const graph = collectStaticImportGraph(breadcrumb);
     expect(graph.files.has(path.resolve(studioSrcDir, "motion/settingsMeta.ts"))).toBe(true);

@@ -17,7 +17,7 @@ const artifacts = [
   { id: "one", kind: "motion-project", projectId: "project", title: "First motion" },
   { id: "two", kind: "motion-project", projectId: "second", title: "Second motion" },
 ];
-vi.mock("./WorkspaceFrame", () => ({
+vi.mock("./navigation/WorkspaceFrame", () => ({
   WorkspaceMenuButton: () => <button className="motion-workspace-menu">Sidebar</button>,
   useWorkspaceChrome: () => ({
     beforeViewChange: state.wait,

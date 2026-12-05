@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeAll, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
-import { WorkspaceSearch } from "./WorkspaceSearch";
+import { WorkspaceSearch } from "./navigation/WorkspaceSearch";
 import { loadWorkspaceSearchResults } from "./workspaceFeatureImports";
 
 beforeAll(loadWorkspaceSearchResults);

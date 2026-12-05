@@ -18,7 +18,7 @@ const accountHook = vi.hoisted(() => ({
   resetIdentity: vi.fn(),
   tracertEnabled: false,
 }));
-vi.mock("./WorkspaceFrame", () => ({
+vi.mock("./shell/frame", () => ({
   useWorkspaceChrome: () => ({
     openHome: vi.fn(),
     openLibrary: vi.fn(),

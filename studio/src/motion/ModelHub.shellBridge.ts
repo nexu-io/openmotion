@@ -8,4 +8,4 @@ export {
   openEntitlementModal,
   useCloudWebMode,
 } from "@/shell/billing";
-export { BackToExploreButton } from "@/shell/backToExplore";
+export { BackToExploreButton } from "./navigation/BackToExploreButton";

@@ -1,4 +1,4 @@
-import { WorkspaceBack } from "@/shell/workspaceBack";
+import { WorkspaceBack } from "./navigation/WorkspaceBack";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -18,7 +18,7 @@ import { matchesStory, modelStories } from "./exploreModelStories";
 import { sceneExamples } from "./sceneShowcase";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
 import type { WorkspaceSource } from "@/shell/history";
-import { WorkspaceBreadcrumb } from "@/shell/breadcrumb";
+import { WorkspaceBreadcrumb } from "./navigation/WorkspaceBreadcrumb";
 
 export function ModelOverview({
   id,

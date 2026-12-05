@@ -8,8 +8,8 @@ import {
   type ScenarioId,
 } from "../../../shared/scenarios";
 import { I18nProvider } from "../i18n/I18n";
-import { CreativeNavigation, type CreativeNavigationProps } from "./CreativeNavigation";
-import { selectMegaMenuRecentRuns } from "./ScenarioMegaMenu";
+import { CreativeNavigation, type CreativeNavigationProps } from "./navigation/CreativeNavigation";
+import { selectMegaMenuRecentRuns } from "./navigation/ScenarioMegaMenu";
 
 vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

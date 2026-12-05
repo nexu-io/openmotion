@@ -5,3 +5,4 @@ export {
   openEntitlementModal,
   useCloudWebMode,
 } from "../entitlementModalBus";
+export { EntitlementModalHost } from "../EntitlementModalHost";

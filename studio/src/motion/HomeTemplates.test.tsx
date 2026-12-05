@@ -22,7 +22,7 @@ const integration: IntegrationInfo = {
 };
 
 const state = vi.hoisted(() => ({ open: vi.fn(), disabled: false }));
-vi.mock("./WorkspaceFrame", () => ({
+vi.mock("./shell/frame", () => ({
   useWorkspaceChrome: () => ({
     workspace: { open: state.open },
     switchingDisabled: state.disabled,

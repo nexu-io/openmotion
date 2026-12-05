@@ -3,7 +3,7 @@ import { EditorOpeningHeadContext, InitialPreviewLeaseContext } from "./StudioHo
 import { Button } from "open-design-ui/button";
 import { Link } from "react-router";
 import { useI18n } from "@/shell/i18n";
-import { WorkspaceMenuButton, useWorkspaceChrome } from "@/shell/frame";
+import { WorkspaceMenuButton, useWorkspaceChrome } from "./navigation/WorkspaceFrame";
 import type { WorkspaceRoute } from "./workspaceRouting";
 import { ArtifactViewer } from "./ArtifactViewer";
 import { EditorOpeningGateHost } from "./editorOpeningGate";

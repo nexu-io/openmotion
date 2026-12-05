@@ -17,7 +17,7 @@ import { motionSkills, motionStudioCover } from "./skillCatalog";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
 import type { ScenarioId } from "../../../shared/scenarios";
 import aiInfluencerMarketing from "./scene-art/ai-influencer-marketing.webp";
-import "@/shell/scenarioNavigation.css";
+import "./navigation/scenarioNavigation.css";
 
 const track = (
   element: Parameters<typeof reportCreativeClick>[2],

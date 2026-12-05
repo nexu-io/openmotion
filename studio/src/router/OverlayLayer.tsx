@@ -1,9 +1,12 @@
 import { Suspense, type RefObject } from "react";
 import type { GalleryTemplate } from "../../../shared/catalog";
 import { useI18n } from "../i18n/I18n";
-import { SettingsSurfaceBoundary } from "../motion/SettingsSurfaceBoundary";
+import { SettingsSurfaceBoundary } from "../motion/navigation/SettingsSurfaceBoundary";
 import { prepareTemplateProject, TemplatePreparationBlockedError } from "../motion/templateHandoff";
-import { currentWorkspacePageHref, type WorkspacePage } from "../motion/workspacePageRouting";
+import {
+  currentWorkspacePageHref,
+  type WorkspacePage,
+} from "../motion/navigation/workspacePageRouting";
 import { writeWorkspaceHistory } from "../utils/workspaceHistory";
 import { LazyConnectionDialog, LazySkillsPage } from "./lazyPages";
 

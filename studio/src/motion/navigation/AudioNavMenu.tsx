@@ -1,16 +1,16 @@
 import { Button } from "open-design-ui/button";
 import type { CSSProperties } from "react";
-import type { Model } from "../../../shared/gateway";
-import { findMediaStudio } from "../../../shared/studio-catalog";
-import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
-import { studioScenes, supportsScene, type StudioDestination } from "./creativeStudios";
-import voiceSourceAvatar from "./scene-art/voice-source-avatar.webp";
-import voiceTargetAvatar from "./scene-art/voice-target-avatar.webp";
-import { ModelAvatar } from "./settingsPrimitives";
-import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from "./soundTabs";
-import type { useMediaCatalog } from "./useMediaCatalog";
+import type { Model } from "../../../../shared/gateway";
+import { findMediaStudio } from "../../../../shared/studio-catalog";
+import { Skeleton } from "../../components/ui/Skeleton";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import { studioScenes, supportsScene, type StudioDestination } from "../creativeStudios";
+import voiceSourceAvatar from "../scene-art/voice-source-avatar.webp";
+import voiceTargetAvatar from "../scene-art/voice-target-avatar.webp";
+import { ModelAvatar } from "@/shell/settings";
+import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from "../soundTabs";
+import type { useMediaCatalog } from "../useMediaCatalog";
 import "./audioNavMenu.css";
 
 const MAX_AUDIO_MENU_MODELS = 8;

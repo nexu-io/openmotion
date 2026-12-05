@@ -52,7 +52,7 @@ vi.mock("./assetClient", () => ({
 
 vi.mock("./useMediaCatalog", () => ({ useMediaCatalog: vi.fn() }));
 
-vi.mock("./WorkspaceFrame", () => ({
+vi.mock("./shell/frame", () => ({
   useWorkspaceChrome: () => chromeMocks,
 }));
 

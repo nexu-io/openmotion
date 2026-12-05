@@ -5,3 +5,4 @@ export {
   SettingsError,
   SettingsLoading,
 } from "../settingsPrimitives";
+export { settingsSectionLabel } from "../settingsMeta";

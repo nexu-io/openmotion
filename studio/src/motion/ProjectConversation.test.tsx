@@ -6,7 +6,7 @@ import { I18nProvider } from "../i18n/I18n";
 import { HomeComposer, ProjectConversation } from "./ProjectConversation";
 
 const state = vi.hoisted(() => ({ create: vi.fn(), disabled: false, open: vi.fn() }));
-vi.mock("./WorkspaceFrame", () => ({
+vi.mock("./shell/frame", () => ({
   useWorkspaceChrome: () => ({
     workspace: { startSession: state.create, status: { projectId: "project" } },
     switchingDisabled: state.disabled,

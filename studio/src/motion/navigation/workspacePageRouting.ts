@@ -1,16 +1,16 @@
-import { findTemplateCollection, type TemplateCollection } from "./templateCollections";
-import { skillCategories, type SkillCategory } from "./skillCategories";
-import { blackFridaySkillIds } from "../../../shared/black-friday-skills";
-import { isDesignScenario, type DesignScenarioId } from "../../../shared/design-project";
+import { findTemplateCollection, type TemplateCollection } from "../templateCollections";
+import { skillCategories, type SkillCategory } from "../skillCategories";
+import { blackFridaySkillIds } from "../../../../shared/black-friday-skills";
+import { isDesignScenario, type DesignScenarioId } from "../../../../shared/design-project";
 import {
   editorProjectIdFromPath,
   isNotFoundSpaPath,
   isSpaRoutePath,
   spaPathnameToSearch,
-} from "../../../shared/spa-routes";
-import { workspacePageName } from "../../../shared/workspace-url";
-import { isValidProjectId, parseProjectIdFromHash } from "../utils/projectRouting";
-import { mcpClients, type McpClient } from "./mcpClients";
+} from "../../../../shared/spa-routes";
+import { workspacePageName } from "../../../../shared/workspace-url";
+import { isValidProjectId, parseProjectIdFromHash } from "../../utils/projectRouting";
+import { mcpClients, type McpClient } from "../mcpClients";
 import {
   exploreCommunities,
   findLandingScene,
@@ -19,23 +19,23 @@ import {
   type ExploreCommunity,
   type TechniqueStudio,
   type StudioScene,
-} from "../../../shared/studio-catalog";
-import { findCinemaTemplate } from "./cinemaTemplates";
+} from "../../../../shared/studio-catalog";
+import { findCinemaTemplate } from "../cinemaTemplates";
 import {
   hasStudioHome,
   isStudioTechnique,
   sceneDestination,
   studioDestination,
   type StudioDestination,
-} from "./creativeStudios";
-import { findSoundTab, isExtendedSoundTab, type SoundTabId } from "./soundTabs";
+} from "../creativeStudios";
+import { findSoundTab, isExtendedSoundTab, type SoundTabId } from "../soundTabs";
 import {
   findScenario,
   findScenarioStep,
   scenarioCategories,
   type ScenarioCategory,
   type ScenarioId,
-} from "../../../shared/scenarios";
+} from "../../../../shared/scenarios";
 
 import { workspacePagePathname } from "@/shell/history";
 
@@ -73,7 +73,7 @@ export type ExploreFilters = {
   community: ExploreCommunity["id"] | null;
   medium: StudioScene["modality"] | null;
 };
-export { findTemplateCollection, type TemplateCollection } from "./templateCollections";
+export { findTemplateCollection, type TemplateCollection } from "../templateCollections";
 export const defaultDesignScene = "prototype";
 export type DesignSceneTarget = DesignScenarioId | "projects";
 export type ScenarioWorkspaceMode = "manual" | "agent";

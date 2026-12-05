@@ -6,13 +6,13 @@ import {
   scenarioCategories,
   scenariosByCategory,
   type ScenarioId,
-} from "../../../shared/scenarios";
-import type { ScenarioRunSummary } from "../../../shared/scenario-runs";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
-import { scenarioCover } from "../scenario/scenarioCovers";
-import { scenarioClient } from "../scenario/scenarioClient";
-import { ExploreCoverImage } from "./ExploreCoverImage";
+} from "../../../../shared/scenarios";
+import type { ScenarioRunSummary } from "../../../../shared/scenario-runs";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import { scenarioCover } from "../../scenario/scenarioCovers";
+import { scenarioClient } from "../../scenario/scenarioClient";
+import { ExploreCoverImage } from "../ExploreCoverImage";
 import "./scenarioNavigation.css";
 
 const MAX_MEGA_RECENT = 3;

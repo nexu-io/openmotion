@@ -14,7 +14,7 @@ import {
   readWorkspacePage,
   settingsSections,
   workspacePageHref,
-} from "./workspacePageRouting";
+} from "./navigation/workspacePageRouting";
 
 it.each(settingsSections)(
   "round-trips the %s destination without changing editor or host context",

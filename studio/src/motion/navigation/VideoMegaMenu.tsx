@@ -1,27 +1,27 @@
 import { Button } from "open-design-ui/button";
-import { openDesignVideoModels } from "../../../shared/video-features";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
+import { openDesignVideoModels } from "../../../../shared/video-features";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
 import {
   sceneDestination,
   studioScenes,
   supportsScene,
   type StudioDestination,
   type StudioScene,
-} from "./creativeStudios";
+} from "../creativeStudios";
 import {
   imageModelBadge,
   isOpenDesignProvider,
   menuFamilies,
   withOpenDesignModels,
-} from "./imageMenuModels";
+} from "../imageMenuModels";
 import { MegaMenuColumn } from "./ImageMegaMenu";
-import { isUnifiedCloudGateway } from "./ProviderSetupNotice";
-import { sceneExamples } from "./sceneShowcase";
-import { ModelAvatar } from "./settingsPrimitives";
-import type { useMediaCatalog } from "./useMediaCatalog";
-import speakerRoom from "./scene-art/speaker-room.webp";
-import speakerStudio from "./scene-art/speaker-studio.webp";
+import { isUnifiedCloudGateway } from "@/shell/modelSetup";
+import { sceneExamples } from "../sceneShowcase";
+import { ModelAvatar } from "@/shell/settings";
+import type { useMediaCatalog } from "../useMediaCatalog";
+import speakerRoom from "../scene-art/speaker-room.webp";
+import speakerStudio from "../scene-art/speaker-studio.webp";
 
 function MenuBadge({ label }: { label: string }) {
   const { t } = useI18n();

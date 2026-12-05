@@ -4,7 +4,7 @@ import { editorProjectIdFromPath } from "../../../shared/spa-routes";
 import { useI18n } from "../i18n/I18n";
 import { requestedProject } from "../motion/workspaceRouting";
 import { workspacePathname } from "../utils/workspaceHistory";
-import { readWorkspacePage } from "../motion/workspacePageRouting";
+import { readWorkspacePage } from "../motion/navigation/workspacePageRouting";
 
 export type WorkspaceBlockerOptions = {
   enabled: boolean;

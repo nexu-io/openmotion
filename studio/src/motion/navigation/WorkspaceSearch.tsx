@@ -1,17 +1,18 @@
 import { Button } from "open-design-ui/button";
 import { Suspense, useState } from "react";
-import type { CreativeStudio, ExploreCommunity } from "../../../shared/studio-catalog";
-import { Popover } from "../components/ui/Popover";
-import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
-import type { StudioDestination } from "./creativeStudios";
+import type { CreativeStudio, ExploreCommunity } from "../../../../shared/studio-catalog";
+import { Popover } from "../../components/ui/Popover";
+import type { PortalContainer } from "../../components/ui/Menu";
+import { Skeleton } from "../../components/ui/Skeleton";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import type { StudioDestination } from "../creativeStudios";
 
 import {
   WorkspaceSearchResults,
   loadWorkspaceSearchResults,
   preloadOnIntent,
-} from "./workspaceFeatureImports";
+} from "../workspaceFeatureImports";
 
 const warmResults = () => preloadOnIntent(loadWorkspaceSearchResults);
 
@@ -27,7 +28,10 @@ export type WorkspaceSearchProps = {
   onAccount: () => void;
 };
 
-export function WorkspaceSearch(props: WorkspaceSearchProps) {
+export function WorkspaceSearch({
+  container,
+  ...props
+}: WorkspaceSearchProps & { container?: PortalContainer }) {
   const { t } = useI18n();
   const { onChoose } = props;
   const [open, setOpen] = useState(false);
@@ -35,6 +39,7 @@ export function WorkspaceSearch(props: WorkspaceSearchProps) {
   const [offset, setOffset] = useState(0);
   return (
     <Popover
+      container={container}
       tooltip={onChoose ? undefined : t("Search workspace")}
       modal={false}
       open={open}

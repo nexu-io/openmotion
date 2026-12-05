@@ -1,1 +1,1 @@
-export { useCloudFeatureEnabled } from "../../utils/cloudFeatures";
+export { isCloudFeatureEnabled, useCloudFeatureEnabled } from "../../utils/cloudFeatures";

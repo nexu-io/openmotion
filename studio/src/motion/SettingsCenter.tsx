@@ -24,7 +24,7 @@ import { AgentSettings } from "./AgentSettings";
 import { DiagnosticExport, useDiagnosticExportAvailable } from "./DiagnosticExport";
 import { discord, feishu } from "./CommunityLink";
 import { GITHUB_REPOSITORY, repositorySupportLinks } from "./githubRepository";
-import { SettingsSurfaceBoundary } from "./SettingsSurfaceBoundary";
+import { SettingsSurfaceBoundary } from "./navigation/SettingsSurfaceBoundary";
 import { DesktopReleaseNotesDialog } from "./DesktopUpdatePrompt";
 import {
   getDesktopHostBridge,
@@ -41,8 +41,8 @@ import type {
   DesktopWritablePreferenceKey,
 } from "../../../shared/desktop-contract";
 
-import type { SettingsSection } from "./workspacePageRouting";
-export type { SettingsSection } from "./workspacePageRouting";
+import type { SettingsSection } from "./navigation/workspacePageRouting";
+export type { SettingsSection } from "./navigation/workspacePageRouting";
 import { settingsSectionLabel, visibleSettingsCenterSections } from "./settingsMeta";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 

@@ -1,5 +1,5 @@
 import type { CreativePage } from "../motion/exploreTracking";
-import type { WorkspacePage } from "../motion/workspacePageRouting";
+import type { WorkspacePage } from "../motion/navigation/workspacePageRouting";
 
 export type WorkspaceRouteId =
   | "templates"

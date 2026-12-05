@@ -34,7 +34,7 @@ vi.mock("../i18n/I18n", () => ({
     formatNumber: (value: number) => value.toLocaleString(),
   }),
 }));
-vi.mock("./WorkspaceFrame", () => ({ useWorkspaceChrome: () => chrome }));
+vi.mock("./shell/frame", () => ({ useWorkspaceChrome: () => chrome }));
 const model: Model = {
   id: "codex:image",
   provider: "codex",
@@ -1687,8 +1687,8 @@ it("chooses a provider, then any live gateway model for it in flagship order, ke
 it("shows all live OpenDesign image and video models from the gateway catalog without static allowlist filtering", async () => {
   const { findMediaStudio } = await import("../../../shared/studio-catalog");
   const { studioDestination } = await import("./creativeStudios");
-  const { ImageMegaMenu } = await import("./ImageMegaMenu");
-  const { VideoMegaMenu } = await import("./VideoMegaMenu");
+  const { ImageMegaMenu } = await import("./navigation/ImageMegaMenu");
+  const { VideoMegaMenu } = await import("./navigation/VideoMegaMenu");
   const imgBase = {
     provider: "opendesign",
     modality: "image" as const,
@@ -2603,7 +2603,7 @@ it("exposes the native audio toggle on Text to video and preserves user control 
 });
 
 it("renders VideoMegaMenu with open video scenes, Omni reference, Soon items, and OpenDesign video models", async () => {
-  const { VideoMegaMenu } = await import("./VideoMegaMenu");
+  const { VideoMegaMenu } = await import("./navigation/VideoMegaMenu");
   const navigate = vi.fn();
   const seedance: Model = {
     id: "opendesign:doubao-seedance-2-5-260628",

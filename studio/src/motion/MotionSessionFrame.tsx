@@ -14,7 +14,7 @@ import {
   type BrowserAction,
   type BrowserTab,
 } from "./artifactBrowser";
-import { useWorkspaceChrome, WorkspaceMenuButton } from "@/shell/frame";
+import { useWorkspaceChrome, WorkspaceMenuButton } from "./navigation/WorkspaceFrame";
 import { MotionIcon } from "./icons";
 import { usePlayerStore } from "../player/store/playerStore";
 import { sessionPath, workspacePresentation } from "../../../shared/workspace-url";

@@ -1,10 +1,10 @@
 import { IconButton } from "open-design-ui/icon-button";
-import { Tooltip } from "../components/ui/Tooltip";
+import { Tooltip } from "../../components/ui/Tooltip";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { POPUP_LAYER, popupSurface } from "../components/ui/Menu";
-import { MotionIcon } from "./icons";
-import { useI18n } from "../i18n/I18n";
+import { POPUP_LAYER, popupSurface } from "../../components/ui/Menu";
+import { MotionIcon } from "../icons";
+import { useI18n } from "@/shell/i18n";
 
 /** A transient project preview never changes the pinned navigation width. */
 export function WorkspaceProjectsButton({

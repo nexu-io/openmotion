@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { SkillsPage, skillSubmissionUrl } from "./SkillsPage";
 import { SkillMedia } from "./SkillMedia";
 import { motionSkills, skillPrompt, skillShortcut, studioSkillDefaults } from "./skillCatalog";
-import { readWorkspacePage, workspacePageHref } from "./workspacePageRouting";
+import { readWorkspacePage, workspacePageHref } from "./navigation/workspacePageRouting";
 import { findTechniqueStudio } from "../../../shared/studio-catalog";
 import { isWorkspaceSettingsPage } from "../../../shared/workspace-url";
 

@@ -8,7 +8,7 @@ import {
 } from "../../../shared/black-friday-collection";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { BackToExploreButton } from "@/shell/backToExplore";
+import { BackToExploreButton } from "./navigation/BackToExploreButton";
 import { BlackFridaySkillCarousel } from "./BlackFridaySkillCarousel";
 import { motionSkills } from "./skillCatalog";
 import { TemplateGalleryCard } from "./TemplateGalleryCard";

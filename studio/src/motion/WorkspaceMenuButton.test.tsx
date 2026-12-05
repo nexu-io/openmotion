@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { WorkspaceFrame, WorkspaceMenuButton } from "./WorkspaceFrame";
+import { WorkspaceFrame, WorkspaceMenuButton } from "./navigation/WorkspaceFrame";
 import { I18nProvider } from "../i18n/I18n";
 
 vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));

@@ -277,7 +277,7 @@ export async function checkRouting(): Promise<void> {
   // Positive traversal controls so a broken resolver cannot silently pass negative assertions.
   for (const expectedRel of [
     "motion/MotionApp.tsx",
-    "motion/WorkspaceFrame.tsx",
+    "motion/navigation/WorkspaceFrame.tsx",
     "router/RouteViewport.tsx",
   ]) {
     const fullPath = path.resolve(studioSrcDir, expectedRel);
@@ -321,7 +321,7 @@ export async function checkRouting(): Promise<void> {
     );
   }
 
-  const breadcrumbEntry = path.resolve(studioSrcDir, "motion/WorkspaceBreadcrumb.tsx");
+  const breadcrumbEntry = path.resolve(studioSrcDir, "motion/navigation/WorkspaceBreadcrumb.tsx");
   const settingsMetaPath = path.resolve(studioSrcDir, "motion/settingsMeta.ts");
   const settingsCenterPath = path.resolve(studioSrcDir, "motion/SettingsCenter.tsx");
   const breadcrumbGraph = collectStaticImportGraph(breadcrumbEntry);

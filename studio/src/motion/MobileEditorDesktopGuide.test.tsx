@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import { MobileEditorDesktopGuide } from "./MobileEditorDesktopGuide";
-import { WorkspaceFrame, useWorkspaceChrome } from "./WorkspaceFrame";
+import { WorkspaceFrame, useWorkspaceChrome } from "./navigation/WorkspaceFrame";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

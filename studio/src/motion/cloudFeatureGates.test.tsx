@@ -8,7 +8,7 @@ import { CLOUD_P1_FEATURES, setCloudFeatureOverridesForTest } from "../utils/clo
 import { providerSettingsPreview } from "../../../shared/workspace-url";
 import { MotionApp } from "./MotionApp";
 import { trackMotion } from "./tracking";
-import { useWorkspaceChrome } from "./WorkspaceFrame";
+import { useWorkspaceChrome } from "./navigation/WorkspaceFrame";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { AssetsPage } from "./AssetsPage";
 import { CaptionsPanel } from "./CaptionsPanel";

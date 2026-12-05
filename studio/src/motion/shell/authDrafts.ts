@@ -8,4 +8,5 @@ export {
   saveAuthPendingDraft,
   savePersistedStudioDraft,
 } from "../authRecoveryStore";
-export type { AuthRecoveryDetail } from "../authRecoveryStore";
+export type { AuthPendingDraft, AuthRecoveryDetail } from "../authRecoveryStore";
+export { currentReturnToPath } from "../authRecoveryStore";

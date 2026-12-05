@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { MotionApp } from "./MotionApp";
 import { I18nProvider } from "../i18n/I18n";
-import { WorkspaceFrame, useWorkspaceChrome } from "./WorkspaceFrame";
+import { WorkspaceFrame, useWorkspaceChrome } from "./navigation/WorkspaceFrame";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 
 const editor = vi.hoisted(() => ({ mounts: 0, unmounts: 0 }));

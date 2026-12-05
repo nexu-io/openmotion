@@ -1,4 +1,4 @@
-import { WorkspaceBack } from "@/shell/workspaceBack";
+import { WorkspaceBack } from "./navigation/WorkspaceBack";
 import { StudioComingSoon } from "./StudioComingSoon";
 import { studioComingSoon } from "./creativeStudios";
 import { Button } from "open-design-ui/button";
@@ -7,7 +7,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { WorkspaceResourceActions } from "./WorkspaceResourceActions";
-import { BackToExploreButton } from "@/shell/backToExplore";
+import { BackToExploreButton } from "./navigation/BackToExploreButton";
 import { AssetsPage } from "./AssetsPage";
 import type { CinemaTemplate } from "./cinemaTemplates";
 import type { AssetDraft } from "./AssetComposer";

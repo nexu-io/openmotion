@@ -6,7 +6,7 @@ import {
 import { useStudioHost } from "./StudioHost";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInRouterContext, useLocation } from "react-router";
-import { WorkspaceFrame } from "@/shell/frame";
+import { WorkspaceFrame } from "./navigation/WorkspaceFrame";
 import { requestedProject, validWorkspaceProject, type WorkspaceRoute } from "./workspaceRouting";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
@@ -25,7 +25,7 @@ import {
 } from "../../../shared/spa-routes";
 import { prehydrateMotionRoute } from "./storage";
 import { StudioRouterProvider } from "@/shell/router";
-import { readWorkspacePage } from "@/shell/routes";
+import { readWorkspacePage } from "./navigation/workspacePageRouting";
 import type { AuthRecoveryDetail } from "@/shell/authDrafts";
 
 import { MotionEditorEntry, type MotionRouteError } from "./MotionEditorEntry";
@@ -51,19 +51,19 @@ function classifyRouteError(err: unknown): MotionRouteError {
 }
 
 /** Resolve the native service before mounting any editor that could read or save files. */
-export function MotionApp() {
+export function MotionApp({ mounted = false }: { mounted?: boolean }) {
   const inRouter = useInRouterContext();
   if (!inRouter) {
     return (
       <StudioRouterProvider>
-        <MotionAppContent />
+        <MotionAppContent mounted={mounted} />
       </StudioRouterProvider>
     );
   }
-  return <MotionAppContent />;
+  return <MotionAppContent mounted={mounted} />;
 }
 
-function MotionAppContent() {
+function MotionAppContent({ mounted }: { mounted: boolean }) {
   const host = useStudioHost();
   const routerLocation = useLocation();
   const pathname = workspacePagePathname(routerLocation);
@@ -224,6 +224,7 @@ function MotionAppContent() {
   const shellLoading = !ready && !routeError && !libraryOnly && !settingsPage;
   return (
     <WorkspaceFrame
+      mounted={mounted}
       waitForSaves={noPendingSaves}
       projectId={ready?.artifact?.projectId ?? (routeError ? undefined : (projectId ?? undefined))}
       sessionId={libraryOnly ? undefined : (ready?.sessionId ?? sessionId ?? undefined)}

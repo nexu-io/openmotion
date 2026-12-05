@@ -18,7 +18,7 @@ import {
   type MediaStudio,
 } from "../../../shared/studio-catalog";
 import type { GalleryTemplate, TemplatePage } from "../../../shared/catalog";
-import type { ExploreFilters, TemplateCollection } from "@/shell/routes";
+import type { ExploreFilters, TemplateCollection } from "./navigation/workspacePageRouting";
 import { languages, useI18n, type Locale } from "@/shell/i18n";
 import { Select } from "../components/ui/Select";
 import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";

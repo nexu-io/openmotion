@@ -16,13 +16,15 @@ All workspace route registration, Data Router wiring, and lazy surface managemen
 - `studio/src/router/RouteViewport.tsx` — Renders the active workspace surface and KeepAlive slots inside a single always-mounted `<Suspense>` boundary (with per-route `SettingsSurfaceBoundary` error isolation). Keeping `<Suspense>` always mounted allows `WorkspaceFrame`'s `useTransition` to hold the currently visible page painted while the next lazy chunk resolves, eliminating blank screens and skeleton flashes during in-app navigation.
 - `studio/src/router/OverlayLayer.tsx` — Renders cross-cutting overlays (template library dialog and standalone card preview) inside an always-mounted `<Suspense fallback={null}>` without coupling them into `WorkspaceFrame.tsx`.
 
-`studio/src/motion/WorkspaceFrame.tsx` is strictly the **App Shell** (header, project sidebar, chrome context, toasts, and keyboard shortcuts). Never import feature pages statically into `WorkspaceFrame.tsx` or `studio/src/main.tsx`.
+`studio/src/motion/navigation/WorkspaceFrame.tsx` composes Motion's workspace frame, navigation, toasts, and keyboard shortcuts. Never import feature pages statically into `WorkspaceFrame.tsx` or `studio/src/main.tsx`.
 
 ## Motion product mount
 
 The repository's [product manifest](../open-design.json) declares the `./App` entry. The [Motion entry](../studio/src/motion/App.tsx) exports `mount(el, ctx)` and owns its React root and browser data router. The host supplies the basename, normally `/motion`. On mount, the router resolves legacy bookmarks at that base once. A direct project hash opens the editor. A bookmark with `?page=motion` opens Motion Studio and preserves its hash through template previews and history traversal. It covers the standalone MCP setup page and treats unmatched paths and incorrectly cased static paths as 404s.
 
 Product navigation uses the active router, including history replacement and traversal. Gateway destinations under `/auth`, `/mcp` and `/motion-api` stay at the origin root. Settings routes are available in the standalone SPA. The mounted entry disables campaigns and disposes its router when the host unmounts it.
+
+Motion renders its creative navigation, workspace search, and project navigation inside the mount. The standalone SPA includes the brand, account, and desktop actions in the header and displays the campaign banner during its scheduled window.
 
 ## Canonical URL contract
 

@@ -29,7 +29,7 @@ import {
   workspaceHistorySession,
   writeWorkspaceHistory,
 } from "@/shell/history";
-import { readWorkspacePage } from "@/shell/routes";
+import { readWorkspacePage } from "./navigation/workspacePageRouting";
 import {
   classifyAuthHttpError,
   clearAuthPendingDraft,

@@ -1,11 +1,16 @@
-import { McpClientAvatar } from "./McpClientAvatar";
+import { McpClientAvatar } from "../McpClientAvatar";
 import { Button } from "open-design-ui/button";
-import type { CreativeStudio, MediaStudio, TechniqueStudio } from "../../../shared/studio-catalog";
+import type {
+  CreativeStudio,
+  MediaStudio,
+  TechniqueStudio,
+} from "../../../../shared/studio-catalog";
 import { Suspense, useLayoutEffect, useId, useRef, useState, type ReactNode } from "react";
-import type { Modality } from "../../../shared/gateway";
-import { Popover } from "../components/ui/Popover";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
+import type { Modality } from "../../../../shared/gateway";
+import { Popover } from "../../components/ui/Popover";
+import type { PortalContainer } from "../../components/ui/Menu";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
 import {
   creativeStudios,
   studioIconTone,
@@ -13,19 +18,19 @@ import {
   sceneDestination,
   scenesForStudio,
   type StudioDestination,
-} from "./creativeStudios";
-import { mcpClients, cloudSetupClients, type McpClient } from "./mcpClients";
-import { useMediaCatalog } from "./useMediaCatalog";
+} from "../creativeStudios";
+import { mcpClients, cloudSetupClients, type McpClient } from "../mcpClients";
+import { useMediaCatalog } from "../useMediaCatalog";
 import {
   destinationTarget,
   reportCreativeClick,
   type CreativePage,
   type CreativeTarget,
-} from "./exploreTracking";
-import type { SoundTabId } from "./soundTabs";
-import type { ScenarioId } from "../../../shared/scenarios";
-import { preloadStudioRoute, preloadWorkspacePage } from "../router/lazyPages";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+} from "../exploreTracking";
+import type { SoundTabId } from "../soundTabs";
+import type { ScenarioId } from "../../../../shared/scenarios";
+import { preloadStudioRoute, preloadWorkspacePage } from "@/shell/pageLoader";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 import {
   AudioNavMenu,
@@ -34,8 +39,8 @@ import {
   ScenarioMegaMenu,
   preloadOnIntent,
   workspaceMenuImports,
-} from "./workspaceFeatureImports";
-import { Skeleton } from "../components/ui/Skeleton";
+} from "../workspaceFeatureImports";
+import { Skeleton } from "../../components/ui/Skeleton";
 
 export type CreativeNavigationProps = {
   onChooseStudio: (studio: CreativeStudio, kind?: Modality) => void;
@@ -72,8 +77,12 @@ export function CreativeNavigation({
   currentPage,
   onOpenPage,
   overflowActions,
+  portalContainer,
   trackingPage,
-}: CreativeNavigationProps & { overflowActions?: (close: () => void) => ReactNode }) {
+}: CreativeNavigationProps & {
+  overflowActions?: (close: () => void) => ReactNode;
+  portalContainer?: PortalContainer;
+}) {
   const { t } = useI18n();
   const [open, setOpen] = useState<Modality | "mcp" | "workflows" | null>(null);
   const [popupHost, setPopupHost] = useState<HTMLElement>();
@@ -229,7 +238,7 @@ export function CreativeNavigation({
     return (
       <div className="om-nav-row om-creative-split" data-active={Boolean(current)}>
         <Popover
-          container={popupHost}
+          container={portalContainer ?? popupHost}
           modal={false}
           openOnHover={!inPanel}
           open={expanded}
@@ -453,7 +462,7 @@ export function CreativeNavigation({
         ))}
         <div ref={more} data-stowed={!hasMore || undefined} inert={!hasMore}>
           <Popover
-            container={popupHost}
+            container={portalContainer ?? popupHost}
             modal={false}
             align="end"
             openOnHover

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useI18n } from "@/shell/i18n";
 import { HomeTemplates } from "./HomeTemplates";
 import { MotionIcon } from "./icons";
-import { useWorkspaceChrome, WorkspaceMenuButton } from "@/shell/frame";
+import { useWorkspaceChrome, WorkspaceMenuButton } from "./navigation/WorkspaceFrame";
 import { HomeComposer } from "./ProjectConversation";
 import type { GalleryTemplate } from "../../../shared/catalog";
 import { trackMotion, flushMotionTracking } from "@/shell/tracking";

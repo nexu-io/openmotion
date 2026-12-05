@@ -1,12 +1,11 @@
-import { workspacePathname } from "../utils/workspaceHistory";
-import { findScenario } from "../../../shared/scenarios";
-import { exploreCommunities } from "../../../shared/studio-catalog";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
-import { restoreWorkspaceSource, type WorkspaceSource } from "../utils/workspaceHistory";
-import { settingsSectionLabel } from "./settingsMeta";
+import { findScenario } from "../../../../shared/scenarios";
+import { exploreCommunities } from "../../../../shared/studio-catalog";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
+import { restoreWorkspaceSource, workspacePathname, type WorkspaceSource } from "@/shell/history";
+import { settingsSectionLabel } from "@/shell/settings";
 import { readWorkspacePage } from "./workspacePageRouting";
-import { modelHubLatestModel } from "./modelHubMeta";
+import { modelHubLatestModel } from "../modelHubMeta";
 
 function sourceLabel(href: string): string {
   const url = new URL(href);

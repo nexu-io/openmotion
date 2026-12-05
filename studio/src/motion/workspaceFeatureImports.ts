@@ -2,18 +2,18 @@ import { warmModule } from "@/shell/loader";
 import { preloadableComponent } from "../utils/preloadableComponent";
 
 export const { Component: WorkspaceSearchResults, load: loadWorkspaceSearchResults } =
-  preloadableComponent(() => import("@/shell/searchResults"));
+  preloadableComponent(() => import("./navigation/WorkspaceSearchResults"));
 export const { Component: ImageMegaMenu, load: loadCreativeMediaMenu } = preloadableComponent(() =>
-  import("@/shell/imageMenu").then((module) => ({ default: module.ImageMegaMenu })),
+  import("./navigation/ImageMegaMenu").then((module) => ({ default: module.ImageMegaMenu })),
 );
 const videoMenu = preloadableComponent(() =>
-  import("@/shell/videoMenu").then((module) => ({ default: module.VideoMegaMenu })),
+  import("./navigation/VideoMegaMenu").then((module) => ({ default: module.VideoMegaMenu })),
 );
 const audioMenu = preloadableComponent(() =>
-  import("@/shell/audioMenu").then((module) => ({ default: module.AudioNavMenu })),
+  import("./navigation/AudioNavMenu").then((module) => ({ default: module.AudioNavMenu })),
 );
 const workflowMenu = preloadableComponent(() =>
-  import("@/shell/scenarioMenu").then((module) => ({ default: module.ScenarioMegaMenu })),
+  import("./navigation/ScenarioMegaMenu").then((module) => ({ default: module.ScenarioMegaMenu })),
 );
 
 export const VideoMegaMenu = videoMenu.Component;

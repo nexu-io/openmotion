@@ -10,7 +10,8 @@ import { useCloudDisklessMode } from "@/shell/runtime";
 import { blocksProjectWork, readRenderStatus } from "../components/renders/renderQueueState";
 import { useStudioAutosave } from "../hooks/useStudioAutosave";
 import { StudioHostContext, type StudioHost } from "./StudioHost";
-import { WorkspaceFrame, useOptionalWorkspaceChrome } from "@/shell/frame";
+import { WorkspaceProjectNavigation } from "./navigation/WorkspaceProjectNavigation";
+import { WorkspaceFrame, useOptionalWorkspaceChrome } from "./navigation/WorkspaceFrame";
 import { MotionHistoryProvider, useMotionHistoryOperation } from "./MotionHistoryState";
 import { MediaGatewayProvider } from "./MediaGatewayContext";
 import { usePlayerStore } from "../player/store/playerStore";
@@ -185,10 +186,9 @@ function WorkspaceHistoryActions() {
 }
 
 function WorkspaceHeaderActions() {
-  const chrome = useOptionalWorkspaceChrome();
   return (
     <>
-      {chrome?.projectNavigation}
+      <WorkspaceProjectNavigation />
       <WorkspaceSaveStatus />
     </>
   );

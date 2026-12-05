@@ -1,6 +1,5 @@
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
-import type { ExploreCommunity } from "../../../shared/studio-catalog";
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { brand } from "../../../packages/design-system/index.js";
 import { RemixIcon } from "../icons/RemixIcons";
@@ -23,7 +22,6 @@ import {
   useDesktopUpdateState,
 } from "../utils/platformHost";
 import { HOST_CAPABILITIES } from "../../../shared/desktop-contract";
-import { useWorkspaceChrome } from "./WorkspaceFrame";
 import { buildLoginUrl, useAccountSummary } from "./AccountSettings";
 import { resolveDefaultConsoleUrl } from "./accountOffer";
 import {
@@ -40,11 +38,10 @@ import { clickMethod, clickOption, trackStudioClick } from "./editorTracking";
 import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from "./trackingIdentity";
 import { GitHubLink } from "./GitHubLink";
 import { repositorySupportLinks } from "./githubRepository";
-import type { SettingsSection } from "./workspacePageRouting";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { SettingsSection } from "./navigation/workspacePageRouting";
+import { useContext, useEffect } from "react";
 import { setObservabilityContext } from "@openmotion/observability/browser";
 
-import { CreativeNavigation, type CreativeNavigationProps } from "./CreativeNavigation";
 import type { CreativePage } from "./exploreTracking";
 import {
   AccountAvatar,
@@ -55,143 +52,97 @@ import {
 } from "./BalanceEntry";
 import balanceStyles from "./BalanceEntry.module.css";
 import { PricingEntry } from "./PricingEntry";
-import { WorkspaceResourceActions } from "./WorkspaceResourceActions";
-import { WorkspaceSearch } from "./WorkspaceSearch";
 import { preloadWorkspacePage } from "../router/lazyPages";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 
 const avatarSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const themeLabels = { light: "Light", dark: "Dark", system: "System" } as const;
 
-export function ApplicationHeader({
-  settings,
+export function StandaloneHeaderBrand({
   atExploreHome,
-  onSkill,
-  openAsset,
-  onCommunity,
-  openSettings,
-  ...navigation
-}: CreativeNavigationProps & {
-  onSkill: (id: string) => void;
+  openHome,
+}: {
   atExploreHome: boolean;
-  settings: SettingsSection | null;
-  openSettings: (section: SettingsSection) => void;
-  openAsset: (assetId: string, version: string) => void;
-  onCommunity: (community: ExploreCommunity) => void;
+  openHome: () => void;
 }) {
   const { t } = useI18n();
-  const brandKitEnabled = useCloudFeatureEnabled("brandKit");
-  const { openAssets, openHome } = useWorkspaceChrome();
   const homeHint = atExploreHome ? undefined : t("Back to Explore");
-  const header = useRef<HTMLElement>(null);
+  return (
+    <Tooltip label={homeHint} side="bottom">
+      <Button
+        variant="plain"
+        type="button"
+        className="om-nav-item om-app-brand"
+        onPointerEnter={() => preloadWorkspacePage("explore")}
+        onFocus={() => preloadWorkspacePage("explore")}
+        onClick={openHome}
+        aria-label={homeHint ? `${brand.editorName} · ${homeHint}` : brand.editorName}
+      >
+        <BrandLogo variant="editor" compact />
+      </Button>
+    </Tooltip>
+  );
+}
+
+export function StandaloneHeaderActions({
+  settings,
+  openSettings,
+  trackingPage,
+}: {
+  settings: SettingsSection | null;
+  openSettings: (section: SettingsSection) => void;
+  trackingPage: CreativePage;
+}) {
+  const { t } = useI18n();
   const desktopChrome = useDesktopChrome();
   const desktopBridge = getDesktopHostBridge();
-  const [compactActions, setCompactActions] = useState(false);
-  const desktopInsetTotal = desktopChrome ? desktopChrome.insetLeft + desktopChrome.insetRight : 0;
-  const compactActionThreshold = desktopInsetTotal > 0 ? 640 : 560;
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) =>
-      setCompactActions(entry.contentRect.width <= compactActionThreshold),
-    );
-    observer.observe(header.current!);
-    return () => observer.disconnect();
-  }, [compactActionThreshold]);
-
-  function workspaceActions(closeMenu?: () => void) {
-    return (
-      <>
-        <WorkspaceSearch
-          onChoose={closeMenu}
-          onSkill={onSkill}
-          destination={navigation.destination}
-          onLibrary={openAssets}
-          onAccount={() => openSettings("account")}
-          onAsset={openAsset}
-          onScene={navigation.onNavigate}
-          onStudio={navigation.onChooseStudio}
-          onCommunity={onCommunity}
-        />
-        <WorkspaceResourceActions
-          onBrandKit={brandKitEnabled ? () => openSettings("brand-kit") : undefined}
-          brandKitOpen={brandKitEnabled && settings === "brand-kit"}
-          closeMenu={closeMenu}
-        />
-      </>
-    );
-  }
-
   return (
-    <header ref={header} className="om-app-header">
-      <Tooltip label={homeHint} side="bottom">
-        <Button
-          variant="plain"
-          type="button"
-          className="om-nav-item om-app-brand"
-          onPointerEnter={() => preloadWorkspacePage("explore")}
-          onFocus={() => preloadWorkspacePage("explore")}
-          onClick={openHome}
-          aria-label={homeHint ? `${brand.editorName} · ${homeHint}` : brand.editorName}
-        >
-          <BrandLogo variant="editor" compact />
-        </Button>
-      </Tooltip>
-      <CreativeNavigation
-        {...navigation}
-        overflowActions={compactActions ? workspaceActions : undefined}
-      />
-      <div className="om-app-header-actions">
-        {!compactActions && workspaceActions()}
-        <div className="om-app-header-links">
-          <CommunityLink />
-          <GitHubLink />
-        </div>
-        <PricingEntry trackingPage={navigation.trackingPage} />
-        <ApplicationAccountMenu
-          settings={settings}
-          openSettings={openSettings}
-          trackingPage={navigation.trackingPage}
-        />
-        {desktopChrome?.customWindowControls && desktopBridge && (
-          <div
-            className="om-desktop-window-controls"
-            role="group"
-            aria-label={t("Window controls")}
-          >
-            <IconButton
-              variant="plain"
-              type="button"
-              className="om-nav-item"
-              aria-label={t("Minimize window")}
-              onClick={() => void desktopBridge.invoke(HOST_CAPABILITIES.WINDOW, "minimize")}
-              icon={<RemixIcon name="subtract-line" size={14} />}
-            />
-            <IconButton
-              variant="plain"
-              type="button"
-              className="om-nav-item"
-              aria-label={t(desktopChrome.maximized ? "Restore window" : "Maximize window")}
-              onClick={() => void desktopBridge.invoke(HOST_CAPABILITIES.WINDOW, "toggleMaximize")}
-              icon={
-                <RemixIcon
-                  name={
-                    desktopChrome.maximized ? "checkbox-multiple-blank-line" : "checkbox-blank-line"
-                  }
-                  size={13}
-                />
-              }
-            />
-            <IconButton
-              variant="plain"
-              type="button"
-              className="om-nav-item om-desktop-window-close"
-              aria-label={t("Close window")}
-              onClick={() => void desktopBridge.invoke(HOST_CAPABILITIES.WINDOW, "close")}
-              icon={<RemixIcon name="close-line" size={14} />}
-            />
-          </div>
-        )}
+    <>
+      <div className="om-app-header-links">
+        <CommunityLink />
+        <GitHubLink />
       </div>
-    </header>
+      <PricingEntry trackingPage={trackingPage} />
+      <ApplicationAccountMenu
+        settings={settings}
+        openSettings={openSettings}
+        trackingPage={trackingPage}
+      />
+      {desktopChrome?.customWindowControls && desktopBridge && (
+        <div className="om-desktop-window-controls" role="group" aria-label={t("Window controls")}>
+          <IconButton
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-label={t("Minimize window")}
+            onClick={() => void desktopBridge.invoke(HOST_CAPABILITIES.WINDOW, "minimize")}
+            icon={<RemixIcon name="subtract-line" size={14} />}
+          />
+          <IconButton
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-label={t(desktopChrome.maximized ? "Restore window" : "Maximize window")}
+            onClick={() => void desktopBridge.invoke(HOST_CAPABILITIES.WINDOW, "toggleMaximize")}
+            icon={
+              <RemixIcon
+                name={
+                  desktopChrome.maximized ? "checkbox-multiple-blank-line" : "checkbox-blank-line"
+                }
+                size={13}
+              />
+            }
+          />
+          <IconButton
+            variant="plain"
+            type="button"
+            className="om-nav-item om-desktop-window-close"
+            aria-label={t("Close window")}
+            onClick={() => void desktopBridge.invoke(HOST_CAPABILITIES.WINDOW, "close")}
+            icon={<RemixIcon name="close-line" size={14} />}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

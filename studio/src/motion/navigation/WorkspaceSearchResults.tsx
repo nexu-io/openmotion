@@ -1,26 +1,30 @@
 import { Button } from "open-design-ui/button";
 import { useEffect, useState, type ReactNode } from "react";
-import type { LibraryAsset } from "../../../shared/asset-library";
+import type { LibraryAsset } from "../../../../shared/asset-library";
 import type { WorkspaceSearchProps } from "./WorkspaceSearch";
-import type { Modality } from "../../../shared/gateway";
-import { creativeStudios, exploreCommunities, studioScenes } from "../../../shared/studio-catalog";
-import { useI18n } from "../i18n/I18n";
-import { Skeleton } from "../components/ui/Skeleton";
-import { RemixIcon } from "../icons/RemixIcons";
-import { escapeRegex } from "../utils/regex";
-import { assetRequest } from "./assetClient";
-import { creationKinds } from "./AssetCreationVisuals";
+import type { Modality } from "../../../../shared/gateway";
+import {
+  creativeStudios,
+  exploreCommunities,
+  studioScenes,
+} from "../../../../shared/studio-catalog";
+import { useI18n } from "@/shell/i18n";
+import { Skeleton } from "../../components/ui/Skeleton";
+import { RemixIcon } from "../../icons/RemixIcons";
+import { escapeRegex } from "../../utils/regex";
+import { assetRequest } from "../assetClient";
+import { creationKinds } from "../AssetCreationVisuals";
 import {
   mediaLabels,
   modelDestination,
   sceneDestination,
   studioIconTone,
   supportsScene,
-} from "./creativeStudios";
-import { motionSkills } from "./skillCatalog";
-import { ModelAvatar } from "./settingsPrimitives";
-import { useMediaCatalog } from "./useMediaCatalog";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+} from "../creativeStudios";
+import { motionSkills } from "../skillCatalog";
+import { ModelAvatar } from "@/shell/settings";
+import { useMediaCatalog } from "../useMediaCatalog";
+import { useCloudFeatureEnabled } from "@/shell/features";
 
 type Result = {
   id: string;

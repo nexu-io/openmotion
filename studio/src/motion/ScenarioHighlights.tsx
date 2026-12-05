@@ -5,7 +5,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { ScenarioCard } from "../scenario/ScenarioCard";
 import { HorizontalRail } from "./HorizontalRail";
 import { reportCreativeClick } from "./exploreTracking";
-import "@/shell/scenarioNavigation.css";
+import "./navigation/scenarioNavigation.css";
 
 export function ScenarioHighlights({
   onStartScenario,

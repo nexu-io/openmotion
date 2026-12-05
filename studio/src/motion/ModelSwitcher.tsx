@@ -11,7 +11,7 @@ import { gatewayRequest } from "./gatewayClient";
 import { useProviderDirectory, notifyProvidersChanged } from "@/shell/modelDirectory";
 import { modelKindLabel, typeIcons } from "@/shell/modelEditor";
 import { ModelAvatar, SettingsError, SettingsLoading } from "@/shell/settings";
-import { SettingsSurfaceBoundary } from "@/shell/settingsBoundary";
+import { SettingsSurfaceBoundary } from "./navigation/SettingsSurfaceBoundary";
 
 const cloudModelKinds = ["image", "video", "audio"] as const;
 type CloudModelKind = (typeof cloudModelKinds)[number];

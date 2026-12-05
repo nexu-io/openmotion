@@ -1,8 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "open-design-ui/button";
-import type { Model } from "../../../shared/gateway";
-import { useI18n } from "../i18n/I18n";
-import { RemixIcon } from "../icons/RemixIcons";
+import type { Model } from "../../../../shared/gateway";
+import { useI18n } from "@/shell/i18n";
+import { RemixIcon } from "../../icons/RemixIcons";
 import {
   sceneDestination,
   sceneFeature,
@@ -10,21 +10,21 @@ import {
   supportsScene,
   type StudioDestination,
   type StudioScene,
-} from "./creativeStudios";
-import { sceneExamples } from "./sceneShowcase";
+} from "../creativeStudios";
+import { sceneExamples } from "../sceneShowcase";
 import {
   editImageScene,
   imageMenuModels,
   imageModelBadge,
   imageScene,
   type ModelFamily,
-} from "./imageMenuModels";
-import { ModelAvatar } from "./settingsPrimitives";
-import type { useMediaCatalog } from "./useMediaCatalog";
-import sofaCutout from "./scene-art/sofa-cutout.webp";
-import sofaRelight from "./scene-art/sofa-relight.webp";
-import speakerRoom from "./scene-art/speaker-room.webp";
-import speakerStudio from "./scene-art/speaker-studio.webp";
+} from "../imageMenuModels";
+import { ModelAvatar } from "@/shell/settings";
+import type { useMediaCatalog } from "../useMediaCatalog";
+import sofaCutout from "../scene-art/sofa-cutout.webp";
+import sofaRelight from "../scene-art/sofa-relight.webp";
+import speakerRoom from "../scene-art/speaker-room.webp";
+import speakerStudio from "../scene-art/speaker-studio.webp";
 
 export function MegaMenuColumn({
   title,

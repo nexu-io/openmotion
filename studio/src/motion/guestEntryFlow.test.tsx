@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import { MotionStudioPage } from "./MotionStudioPage";
 import { TemplateLibraryDialog } from "./TemplateLibraryDialog";
-import { WorkspaceFrame } from "./WorkspaceFrame";
+import { WorkspaceFrame } from "./navigation/WorkspaceFrame";
 import { WorkspaceChromeContext, type WorkspaceChrome } from "./WorkspaceChromeContext";
 import {
   clearAuthPendingDraft,

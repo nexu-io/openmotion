@@ -33,7 +33,7 @@ function MountedMotion({ basename }: { basename: string }) {
   }
   return (
     <>
-      <MotionApp />
+      <MotionApp mounted />
       <Outlet />
     </>
   );

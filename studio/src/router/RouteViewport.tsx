@@ -11,20 +11,19 @@ import {
   motionStudio,
   type StudioDestination,
 } from "../motion/creativeStudios";
-import { reportCreativeClick } from "../motion/exploreTracking";
 import type { McpClient } from "../motion/mcpClients";
 import type { McpEntry } from "../motion/pageTracking";
-import { SettingsSurfaceBoundary } from "../motion/SettingsSurfaceBoundary";
+import { SettingsSurfaceBoundary } from "../motion/navigation/SettingsSurfaceBoundary";
 import type { SkillParameters } from "../motion/skillCatalog";
 import type { SoundTabId } from "../motion/soundTabs";
 import { reportBlackFridayEntry } from "../motion/templateLibraryTracking";
-import { WorkspaceBreadcrumb } from "../motion/WorkspaceBreadcrumb";
+import { WorkspaceBreadcrumb } from "../motion/navigation/WorkspaceBreadcrumb";
 import type { WorkspaceChrome } from "../motion/WorkspaceChromeContext";
 import type {
   ExploreFilters,
   SettingsSection,
   WorkspacePage,
-} from "../motion/workspacePageRouting";
+} from "../motion/navigation/workspacePageRouting";
 import type { WorkspaceSource } from "../utils/workspaceHistory";
 import {
   LazyAssetsPage,
@@ -109,6 +108,7 @@ export type RouteViewportProps = {
     fromPage?: boolean,
   ) => void;
   openStudioFromPage: (studio: StudioDestination, seed?: string | AssetDraft) => void;
+  openCinemaTemplate: (template: CinemaTemplate, position: number) => void;
   chooseStudio: (
     entry: CreativeStudio,
     kind?: "image" | "video" | "audio",
@@ -157,6 +157,7 @@ export function RouteViewport({
   closeSkills,
   openStudio,
   openStudioFromPage,
+  openCinemaTemplate,
   chooseStudio,
   openModelFromPage,
   openModelHub,
@@ -340,24 +341,7 @@ export function RouteViewport({
           <RouteSurface>
             <LazyCinemaStudioPage
               onStart={() => openStudio(mediaEditorDestination("text-to-video"), undefined, true)}
-              onTemplate={(template, position) => {
-                reportCreativeClick("creative_studio", "studio_bar", "try_prompt", {
-                  studio: "cinema",
-                  scene: template.scene,
-                  template: template.id,
-                  position,
-                });
-                navigatePage(
-                  {
-                    studio: mediaEditorDestination(template.scene),
-                    cinemaTemplate: template.id,
-                    templates: false,
-                    ...lastExplore,
-                  },
-                  false,
-                  "from-page",
-                );
-              }}
+              onTemplate={openCinemaTemplate}
             />
           </RouteSurface>
         </div>
