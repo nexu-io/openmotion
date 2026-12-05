@@ -102,12 +102,19 @@ export async function createStudioModuleResolver(studioDir: string) {
     preferRelative: true,
   });
   const resolvers = { module: modules, asset: assets, css: styles };
+  const resolvedReferences = new Map<string, string[]>();
+  const realFiles = new Map<string, string | undefined>();
 
   function realFile(id: string | undefined) {
     const file = id?.split(/[?#]/, 1)[0];
-    if (file && path.isAbsolute(file) && statSync(file, { throwIfNoEntry: false })?.isFile()) {
-      return realpathSync.native(file);
+    if (!file || !path.isAbsolute(file)) return;
+    if (!realFiles.has(file)) {
+      const actual = statSync(file, { throwIfNoEntry: false })?.isFile()
+        ? realpathSync.native(file)
+        : undefined;
+      realFiles.set(file, actual);
     }
+    return realFiles.get(file);
   }
 
   function rootedPattern(pattern: string, directory: string) {
@@ -145,8 +152,13 @@ export async function createStudioModuleResolver(studioDir: string) {
     ) {
       return [];
     }
+    const key = [kind, path.dirname(from), path.extname(from), specifier].join("\0");
+    const cached = resolvedReferences.get(key);
+    if (cached) return cached;
     const file = realFile(await resolvers[kind](client, specifier, from));
-    return file ? [file] : [];
+    const matches = file ? [file] : [];
+    resolvedReferences.set(key, matches);
+    return matches;
   };
 }
 
