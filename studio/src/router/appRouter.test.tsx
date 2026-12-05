@@ -102,6 +102,12 @@ describe.each(["/", "/motion"])("basename %s", (basename) => {
 
     const mountedCases: typeof cases = [
       ["/studios/game", "not-found", false, true],
+      ["/studios/gamemaker", "skills", false, true],
+      ["/studios/GaMe/a/b/c", "not-found", false, true],
+      ["/models/HuB/a/b/c/", "not-found", false, true],
+      ["/models/hub/a%2Fb", "model-hub", false, true],
+      ["/models/hubcap/a", "model-overview", false, true],
+      ["/settings/profile/advanced", "not-found", false, true],
       ["/studios/game/text-to-video", "not-found", false, true],
       ["/studios/Game", "not-found", false, true],
       ["/models/Hub", "not-found", false, true],
