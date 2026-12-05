@@ -66,6 +66,7 @@
     "/studio/src/i18n/editorErrors.ts",
     "/studio/src/i18n/importMessages.ts",
     "/studio/src/i18n/systemMessages.ts",
+    "/studio/src/motion/HubVideoWall.tsx",
     "/studio/src/motion/useNoticeShown.ts",
     "/studio/src/scenario/steps/stepTestHelpers.tsx"
   ]
