@@ -26,7 +26,30 @@ const gifWithComment = Buffer.concat([
   Buffer.from(token + "\0;"),
 ]);
 
-type Source = { file: string; body: string | Buffer; request?: string; count: number };
+function downloadPdf(title: string) {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>",
+    `<< /Title (${title}) >>`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((object, i) => {
+    const offset = Buffer.byteLength(pdf);
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return `${String(offset).padStart(10, "0")} 00000 n \n`;
+  });
+  return `${pdf}xref\n0 5\n0000000000 65535 f \n${offsets.join("")}trailer\n<< /Size 5 /Root 1 0 R /Info 4 0 R >>\nstartxref\n${Buffer.byteLength(pdf)}\n%%EOF\n`;
+}
+
+type Source = {
+  file: string;
+  body: string | Buffer;
+  request?: string;
+  count: number;
+  download?: boolean;
+};
+const pdfTitle = "var(--motion-audit-test)";
 const cases: Source[] = [
   { file: "plain.css", body: css, request: "", count: 1 },
   ...[
@@ -67,6 +90,29 @@ const cases: Source[] = [
   { file: "theme.txt", body: css, request: "?raw", count: 1 },
   { file: "toolbar.spec.css", body: css, request: "", count: 1 },
   { file: "icon.svg", body: `<svg><path fill="${token}"/></svg>`, request: "?url", count: 1 },
+  {
+    file: "image-url.css",
+    body: '.x{background-image:url("./css-icon.svg#icon")}',
+    request: "",
+    count: 0,
+  },
+  { file: "css-icon.svg", body: `<svg><path id="icon" fill="${token}"/></svg>`, count: 1 },
+  { file: "linked.css", body: "/*\0*/" + css, request: "?url&no-inline", count: 1 },
+  {
+    file: "manual-metadata.pdf",
+    body: downloadPdf(pdfTitle),
+    request: "?url",
+    count: 0,
+    download: true,
+  },
+  {
+    file: "manual-clean.pdf",
+    body: downloadPdf("z".repeat(pdfTitle.length)),
+    request: "?url",
+    count: 0,
+    download: true,
+  },
+  { file: "download.txt", body: token, request: "?url&no-inline", count: 0, download: true },
   { file: "two.css", body: `.x{color:${token};background:${token}}`, request: "", count: 2 },
   ...[
     "tokens",
@@ -125,14 +171,24 @@ describe("Motion token references in a tracked Studio project", () => {
   beforeAll(async () => {
     root = realpathSync(mkdtempSync(path.join(tmpdir(), "motion-token-project-")));
     const imports: string[] = [];
-    for (const { file, body, request } of cases) {
+    for (const { file, body, request, download } of cases) {
       put(`${motion}/${file}`, body);
       if (request !== undefined) {
         const module = JSON.stringify("./" + file + request);
-        if (request === "?raw" || request === "?inline") {
+        if (download) {
+          const name = "url" + imports.length;
+          imports.push(
+            `import ${name} from ${module}; { const a = document.createElement("a"); a.href = ${name}; a.download = ${JSON.stringify(file)}; document.body.append(a); }`,
+          );
+        } else if (request === "?raw" || request === "?inline") {
           const name = "sheet" + imports.length;
           imports.push(
             `import ${name} from ${module}; document.head.appendChild(document.createElement("style")).textContent = ${name};`,
+          );
+        } else if (request === "?url&no-inline" && file.endsWith(".css")) {
+          const name = "url" + imports.length;
+          imports.push(
+            `import ${name} from ${module}; { const link = document.createElement("link"); link.rel = "stylesheet"; link.href = ${name}; document.head.append(link); }`,
           );
         } else if (request || /\.[jt]sx?$/.test(file)) {
           const name = "value" + imports.length;
