@@ -4,6 +4,9 @@
   "ignorePatterns": [
     "*.md",
     "*.html",
+    "*.yml",
+    "*.yaml",
+    "*.toml",
     "*.json",
     "!package.json",
     "!tsconfig*.json",
