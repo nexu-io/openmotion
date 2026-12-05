@@ -15,6 +15,17 @@ export function resolveRelativeModule(fromFile: string, specifier: string): stri
   return resolveModuleFile(path.resolve(path.dirname(fromFile), specifier));
 }
 
+export function resolveStudioModule(studioDir: string, fromFile: string, specifier: string) {
+  const [modulePath] = specifier.split(/[?#]/, 1);
+  if (modulePath.startsWith("@/shell/")) {
+    return resolveModuleFile(path.join(studioDir, "src/motion", modulePath.slice(2)));
+  }
+  if (modulePath.startsWith("/src/")) {
+    return resolveModuleFile(path.join(studioDir, modulePath));
+  }
+  return resolveRelativeModule(fromFile, modulePath);
+}
+
 function resolveModuleFile(base: string): string | null {
   for (const ext of resolveExts) {
     const candidate = base + ext;
