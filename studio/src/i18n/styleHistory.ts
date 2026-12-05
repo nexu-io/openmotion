@@ -1,4 +1,4 @@
-import type { Translate } from "./messages";
+import type { Translate } from "@/shell/i18n";
 
 export const STYLE_HISTORY_PREFIX = "Edit layer style: ";
 const propertyLabels: Record<string, string> = {

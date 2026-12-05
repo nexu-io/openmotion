@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { useTimelineContext } from './TimelineProvider';
 import { MVP_LABEL_COL_W } from './timelineLayout';
 

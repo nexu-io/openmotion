@@ -1,5 +1,5 @@
 import { OverflowText } from "../ui/OverflowText";
-import { useI18n, translate, type Translate } from "../../i18n/I18n";
+import { useI18n, translate, type Translate } from "@/shell/i18n";
 import { scopedElementKey } from "../../hooks/gsapKeyframeCacheHelpers";
 import type { GsapAnimation } from "@hyperframes/core/gsap-parser";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";

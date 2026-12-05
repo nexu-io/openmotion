@@ -3,7 +3,7 @@
  * Pure over strings so the menu, the badges and an agent's hand edits all agree.
  */
 
-import type { Translate } from "../../i18n/messages";
+import type { Translate } from "@/shell/i18n";
 import {
   getAudioFxDef,
   parseAudioFxChain,

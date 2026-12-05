@@ -16,7 +16,7 @@
  * 2–20 kHz, and a linear ruler would crush six of the seven bands into a corner.
  */
 
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { audioBandAt, BANDS } from "@hyperframes/core/audio-fx-copy";
 
 const LOW = BANDS[0]?.from ?? 20;

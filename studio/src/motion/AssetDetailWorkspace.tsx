@@ -13,7 +13,7 @@ import {
   type AssetReference,
   type LibraryAsset,
 } from "../../../shared/asset-library";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { AssetPreview } from "./AssetBrowser";
 import { ResizablePane } from "./ResizablePane";

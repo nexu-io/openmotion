@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Check } from "../../icons/RemixIcons";
 import type { TimelineElement } from "../store/timelineElement";
 import { useTimelineEditContextOptional } from "../../contexts/TimelineEditContext";

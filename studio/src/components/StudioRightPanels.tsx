@@ -1,6 +1,6 @@
 import { ReviewCommentsPanel } from '../motion/ReviewCommentsPanel';
 import { ReviewCommentsListSlot } from '../motion/ReviewPlayerControls';
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, useCallback } from "react";
 import type { StudioRightPanelsProps } from "./StudioRightPanels.types";
 

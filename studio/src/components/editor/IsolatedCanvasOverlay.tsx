@@ -9,7 +9,7 @@ import { flushSync } from "react-dom";
 import { observeIsolatedSelection } from "../../player/isolatedSelectionPaint";
 import { useDomEditActionsContext, useDomEditSelectionContext } from "../../contexts/DomEditContext";
 import { useStudioShellContext } from "../../contexts/StudioContext";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { createPreviewAdapter, onPreviewDocumentLeft, type PreviewAdapter } from "../../player/lib/previewAdapter";
 import { projectPreviewAdapter } from "../../player/lib/projectPreviewAdapter";
 import { onPreviewPromoted, SCENE_GESTURE_REPLY_MS } from "../../player/sceneSwap";

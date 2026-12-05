@@ -1,5 +1,5 @@
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Fragment, memo, useContext, useEffect, useRef, useState, type MouseEvent } from "react";
 import { Camera } from "../icons/SystemIcons";
 import { useStudioShellContext } from "../contexts/StudioContext";

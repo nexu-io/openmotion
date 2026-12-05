@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { isEditableTemplate, type GalleryTemplate } from "../../../shared/catalog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tooltip } from "../components/ui/Tooltip";
 import { GithubLogo } from "@phosphor-icons/react";

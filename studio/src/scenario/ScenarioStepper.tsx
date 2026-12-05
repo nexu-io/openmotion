@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef } from "react";
 import type { ScenarioDefinition } from "../../../shared/scenarios";
 import type { ScenarioRun, ScenarioStepState } from "../../../shared/scenario-runs";
 import { Tab, Tabs, TabsList } from "../components/ui/Tabs";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { HorizontalRail } from "../motion/HorizontalRail";
 import { countStepPendingJobs } from "./useScenarioRun";

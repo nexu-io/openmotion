@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useRef, useState } from "react";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useToast } from "../../hooks/useToast";
 import { StudioToastViewport } from "../StudioToastViewport";
 import { RemixIcon } from "../../icons/RemixIcons";

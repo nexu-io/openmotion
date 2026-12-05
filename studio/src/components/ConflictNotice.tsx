@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { useRef, useState } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import type { ExternalFileChangeCoordinatorHandle } from "../hooks/useExternalFileChangeCoordinator";
 import { saveFailureFeedback } from "../utils/saveFailureFeedback";
 import { getStudioSaveStatusCode, getStudioSaveErrorMessage } from "../utils/studioSaveDiagnostics";

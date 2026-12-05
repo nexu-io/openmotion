@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStudioShellContext } from '../../contexts/StudioContext';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { useToast } from '../../hooks/useToast';
 import { transcriptRequest, downloadTranscript } from '../../motion/transcriptClient';
 import type { CaptionTrack } from '../../../../shared/transcript-captions';

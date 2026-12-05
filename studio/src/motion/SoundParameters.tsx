@@ -10,7 +10,7 @@ import {
 } from "../../../shared/generation-options";
 import { Select } from "../components/ui/Select";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 import {

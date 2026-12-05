@@ -4,7 +4,7 @@ import { designSystemAsset, platformIcons } from "../../../packages/design-syste
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useNearViewport } from "../hooks/useNearViewport";
 import { useToast } from "../hooks/useToast";
-import { useI18n, useRouteDocumentTitle } from "../i18n/I18n";
+import { useI18n, useRouteDocumentTitle } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { AssetHoverVideo } from "./AssetHoverVideo";
 import { McpClientAvatar } from "./McpClientAvatar";

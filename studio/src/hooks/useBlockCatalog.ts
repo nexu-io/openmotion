@@ -6,7 +6,7 @@ import {
   resolveBlockCategory,
 } from "../utils/blockCategories";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 
 type CatalogItem = RegistryItem & {
   category: BlockCategory;

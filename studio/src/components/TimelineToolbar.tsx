@@ -6,7 +6,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { MotionIcon } from "../motion/icons";
 import { trackStudioClick } from "../motion/editorTracking";
 import { useMvpEditor } from "../motion/StudioHost";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import {
   ArrowsOutLineHorizontal,

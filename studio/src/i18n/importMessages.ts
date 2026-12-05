@@ -1,4 +1,4 @@
-import type { Translate } from './I18n';
+import type { Translate } from '@/shell/i18n';
 
 // Keep diagnostics in the response/log; only actionable copy reaches the user.
 export function importValidationMessage(reason: string, t: Translate): string {

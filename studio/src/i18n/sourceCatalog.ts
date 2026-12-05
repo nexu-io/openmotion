@@ -12,7 +12,7 @@ import es from "./es.json";
 import ptBR from "./pt-BR.json";
 import it from "./it.json";
 import tr from "./tr.json";
-import type { Locale, Message, NonEnglishLocale } from "./manifest";
+import type { Locale, Message, NonEnglishLocale } from "@/shell/i18n";
 
 export const dictionaries: Record<NonEnglishLocale, Record<string, Message>> = {
   "zh-CN": zhCN,

@@ -5,7 +5,7 @@ import { IconButton, Tooltip } from "../components/ui";
 import { Menu, MenuItem } from "../components/ui/Menu";
 import { Checkbox } from "../components/ui/Checkbox";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { ReviewAnnotationGraphic } from "./ReviewAnnotationGraphic";
 import { reviewTime } from "./reviewCommentsClient";
 

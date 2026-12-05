@@ -29,7 +29,7 @@ import { togglePreviewFullscreen } from '../../player/lib/previewFullscreen';
 import { useWarmStudioFeatures } from "../../hooks/useWarmStudioFeatures";
 import { useToast } from '../../hooks/useToast';
 import { StudioToastViewport } from '../StudioToastViewport';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { useCloudFeatureEnabled } from '../../utils/cloudFeatures';
 
 // Clear the timeline selection when a pointer lands outside the composition

@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { FieldInput } from "../ui/FormField";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useEffect, useRef, useState } from "react";
 
 /** Editable slider values commit on Enter or blur. */

@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useMemo, useState, type RefObject } from "react";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { groupBrandSeries, rankDiscoverySeries } from "./brandStoryData";
 import { ExploreShelf } from "./ExploreShelf";

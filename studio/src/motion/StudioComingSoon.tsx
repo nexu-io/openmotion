@@ -1,6 +1,6 @@
 import type { CreativeStudio } from "../../../shared/studio-catalog";
 import { ComingSoonGuide } from "./ComingSoonGuide";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import threeDimensionalScene from "./scene-art/studio-glass-sculpture.avif";
 

@@ -4,7 +4,7 @@ import { usePreviewOverlayContext } from "../components/editor/PreviewOverlayPro
 import { useStudioPlaybackContext, useStudioShellContext } from "../contexts/StudioContext";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useReviewPresentationStore } from "./reviewPresentationStore";
 import { ReviewAnnotationGraphic } from "./ReviewAnnotationGraphic";
 import { reviewFrameMatches, useReviewMarkupStore } from "./reviewMarkupStore";

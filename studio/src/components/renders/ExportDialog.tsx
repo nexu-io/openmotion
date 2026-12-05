@@ -3,7 +3,7 @@ import { Suspense, type RefObject } from "react";
 import { RenderQueuePanel } from "../studioPanelImports";
 import { preloadableComponent } from "../../utils/preloadableComponent";
 import { warmModule } from "../../utils/chunkLoadRecovery";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { IconButton } from "open-design-ui/icon-button";
 import { Tabs, TabsList, Tab, TabPanel } from "../ui/Tabs";

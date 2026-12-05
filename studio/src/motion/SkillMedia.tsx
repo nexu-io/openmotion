@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import type { MotionSkill, SkillMotif } from "./skillCatalog";
 import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";

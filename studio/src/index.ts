@@ -1,7 +1,7 @@
 // UI primitives
 export * from "./ui";
-export { I18nProvider, useI18n, translate } from './i18n/I18n';
-export type { Locale, Translate } from './i18n/I18n';
+export { I18nProvider, useI18n, translate } from '@/shell/i18n';
+export type { Locale, Translate } from '@/shell/i18n';
 
 // NLE Layout
 export { EditorShell } from "./components/EditorShell";

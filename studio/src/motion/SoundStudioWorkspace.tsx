@@ -28,7 +28,7 @@ import { Menu, MenuItem, MenuSeparator } from "../components/ui/Menu";
 import { Select } from "../components/ui/Select";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { formatTime } from "../player/lib/time";
 import type { useAssetBrowser } from "./AssetBrowser";

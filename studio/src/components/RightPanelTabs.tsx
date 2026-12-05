@@ -1,4 +1,4 @@
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * The inspector tab strip on the shared Tabs primitive. The selected tab is derived from the
  * panel's state; in the legacy split inspector two can be open, only one holds `aria-selected`.

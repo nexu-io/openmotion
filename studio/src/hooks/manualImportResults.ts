@@ -1,5 +1,5 @@
 import { importValidationMessage } from '../i18n/importMessages';
-import type { Translate } from '../i18n/I18n';
+import type { Translate } from '@/shell/i18n';
 
 export type ManualImportStatus = 'pending' | 'imported' | 'failed' | 'unknown';
 export interface ManualImportItem {

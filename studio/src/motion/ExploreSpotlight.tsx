@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { ExploreCoverImage } from "./ExploreCoverImage";
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import {
   mediaEditorDestination,

@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { OverflowText } from "../ui/OverflowText";
 import { FieldInput, NativeSelect } from "../ui/FormField";
 import { systemMessage } from "../../i18n/systemMessages";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * Controls for one effect, generated from its registry entry.
  *

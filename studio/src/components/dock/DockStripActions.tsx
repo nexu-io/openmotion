@@ -1,7 +1,7 @@
 import { DockHeaderSlot } from "./DockHeaderSlots";
 import { DockSideActions } from "./DockSideActions";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { CornersIn, CornersOut, DotsThree, X } from "../../icons/RemixIcons";
 import type { IDockviewHeaderActionsProps } from "dockview-react";

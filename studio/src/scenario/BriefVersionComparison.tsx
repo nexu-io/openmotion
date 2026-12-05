@@ -1,5 +1,5 @@
 import type { ScenarioBriefField } from "../../../shared/scenarios";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { formatBriefFieldValue } from "./briefVersion";
 
 type TextPart = { kind: "same" | "removed" | "added"; text: string };

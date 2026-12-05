@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * The audio FX panel's bridge to the element/attribute world.
  *

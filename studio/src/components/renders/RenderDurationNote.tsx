@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 function formatEta(ms: number): string {
   const s = Math.round(ms / 1000);
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s`;

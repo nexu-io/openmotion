@@ -2,7 +2,7 @@ import { isolatedPreviewOrigin } from "../../player/lib/previewLease";
 import { IsolatedHoverPlayer } from "../../player/components/IsolatedHoverPlayer";
 import { IconButton } from "open-design-ui/icon-button";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent } from "react";
 import { useNearViewport } from "../../hooks/useNearViewport";

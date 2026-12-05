@@ -1,5 +1,5 @@
-import { isKnownMessage } from './messages';
-import type { Translate } from './I18n';
+import { isKnownMessage } from '@/shell/i18n';
+import type { Translate } from '@/shell/i18n';
 import { getStudioSaveStatusCode } from '../utils/studioSaveDiagnostics';
 
 export function historyFailureMessage(message: string, t: Translate): string {

@@ -1,7 +1,7 @@
 import { CAPTION_STYLES, type CaptionSettings } from "../../../shared/caption-style";
 import { Button } from "open-design-ui/button";
 import { Select } from "../components/ui/Select";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 
 /** Native caption artwork is previewed inside shared Studio controls. */
 export function CaptionAppearance({

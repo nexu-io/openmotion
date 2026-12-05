@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../ui/Skeleton";
 
 export function FileListLoading() {

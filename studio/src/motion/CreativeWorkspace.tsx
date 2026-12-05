@@ -4,7 +4,7 @@ import { studioComingSoon } from "./creativeStudios";
 import { Button } from "open-design-ui/button";
 import type { TechniqueStudio } from "../../../shared/studio-catalog";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { WorkspaceResourceActions } from "./WorkspaceResourceActions";
 import { BackToExploreButton } from "./BackToExploreButton";

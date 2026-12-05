@@ -21,7 +21,7 @@ import {
 } from "../../../shared/generation-options";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import type { AssetDraft } from "./AssetComposer";
 import { assetRequest } from "./assetClient";

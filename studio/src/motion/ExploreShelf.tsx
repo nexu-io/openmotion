@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "open-design-ui/button";
 import { CategoryStrip } from "./CategoryStrip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 
 export function ExploreShelf<T extends string>({

@@ -8,7 +8,7 @@ import type { PoolItem, ScenarioRun } from "../../../shared/scenario-runs";
 import { Skeleton } from "../components/ui/Skeleton";
 import { VideoFrameThumbnail } from "../components/ui/VideoFrameThumbnail";
 import { ScaledPreviewThumb } from "../design/ScaledPreviewThumb";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { AssetAudioPreview } from "../motion/AssetAudioPreview";
 import { AssetHoverVideo } from "../motion/AssetHoverVideo";

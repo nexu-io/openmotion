@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState } from "react";
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from "../components/ui/Tabs";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { McpCopyFallback } from "./McpCopyFallback";
 import {

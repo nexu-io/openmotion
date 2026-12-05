@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AssetVersion, LibraryAsset } from "../../../shared/asset-library";
 import { Menu, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { formatDuration } from "../components/sidebar/assetHelpers";
 import { formatTime } from "../player/lib/time";

@@ -1,5 +1,5 @@
 import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
-import type { Locale, Translate } from "../../i18n/I18n";
+import type { Locale, Translate } from "@/shell/i18n";
 import {
   BLACK_FRIDAY_CAMPAIGN,
   blackFridayActive,

@@ -48,7 +48,7 @@ import {
   type GalleryTemplate,
 } from "../../../shared/catalog";
 import { templatePrompt, type IntegrationInfo } from "../../../shared/integration";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { motionApi } from "./useWorkspace";
 import { MotionIcon } from "./icons";
 import { GalleryFilterPopover, GallerySortMenu, matchesGalleryFilters } from "./GalleryFilters";

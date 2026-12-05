@@ -9,7 +9,7 @@ import { triggerEditorAssetRetry } from "../EditorAssetLoadingOverlay";
 import { useDockPanelVisible } from "../dock/Dock";
 import { matchesFailedPreviewAsset } from "../../player/lib/previewAssetReadiness";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useState, useRef, useEffect, useCallback, useId } from "react";
 import { InlineAssetRename } from "./InlineAssetRename";
 import { ContextMenu } from "./AssetContextMenu";

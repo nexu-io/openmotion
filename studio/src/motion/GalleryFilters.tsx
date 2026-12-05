@@ -5,7 +5,7 @@ import { Popover } from "../components/ui/Popover";
 import { Tabs, TabsList, Tab, TabPanel } from "../components/ui/Tabs";
 import { Menu, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { MotionIcon } from "./icons";
 
 export type GalleryFilters = Partial<Record<string, string[]>>;

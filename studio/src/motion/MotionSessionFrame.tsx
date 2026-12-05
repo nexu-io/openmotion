@@ -1,7 +1,7 @@
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import type { SessionArtifact } from "../../../shared/session";
 import { ProjectConversation } from "./ProjectConversation";
 import {

@@ -1,5 +1,5 @@
 import { useFileManagerContextOptional } from '../contexts/FileManagerContext';
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { buildProjectApiPath } from "../utils/projectRouting";
 import { useEffect, useState } from "react";
 import { IMAGE_EXT, VIDEO_EXT, AUDIO_EXT } from "../utils/mediaTypes";

@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import type { GsapAnimation } from "@hyperframes/core/gsap-parser";
 import { Clock } from "../../icons/SystemIcons";
 import type { DomEditSelection } from "./domEditing";

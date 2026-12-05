@@ -4,7 +4,7 @@ import { Popover } from "../components/ui/Popover";
 import { IconButton } from "open-design-ui/icon-button";
 import { Tooltip } from "../components/ui/Tooltip";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useFileManagerContext } from "../contexts/FileManagerContext";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";

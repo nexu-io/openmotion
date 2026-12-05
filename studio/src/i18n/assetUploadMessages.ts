@@ -1,6 +1,6 @@
 import { assetUploadFormats } from "../../../shared/asset-library";
 import type { Modality } from "../../../shared/gateway";
-import type { Translate } from "./messages";
+import type { Translate } from "@/shell/i18n";
 import { AssetUploadError, type AssetUploadReason } from "../motion/assetUploadError";
 
 export interface AssetUploadSummary {

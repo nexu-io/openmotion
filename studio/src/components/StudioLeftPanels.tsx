@@ -1,6 +1,6 @@
 import { useMvpEditor } from "../motion/StudioHost";
 import { trackStudioClick } from "../motion/editorTracking";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { lazy, memo, Suspense, useCallback, type ReactNode } from "react";
 import { FileTree } from "./editor/FileTree";
 import { FileListError } from "./sidebar/FileListLoading";

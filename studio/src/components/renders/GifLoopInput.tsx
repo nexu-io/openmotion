@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 export function isInvalidGifLoop(format: string, value: string): boolean {
   return format === "gif" && !isValidGifLoop(value);
 }

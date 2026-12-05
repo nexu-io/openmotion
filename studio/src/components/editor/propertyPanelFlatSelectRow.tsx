@@ -3,7 +3,7 @@ import { NativeSelect } from "../ui/FormField";
 import { Select } from "../ui/Select";
 import { PropertyLabel } from "./PropertyLabel";
 import { SelectArrow } from "../ui/SelectArrow";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RotateCcw } from "../../icons/SystemIcons";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 import {

@@ -4,7 +4,7 @@ import { usePreviewOverlayContext } from "../components/editor/PreviewOverlayPro
 import { IconButton } from "../components/ui";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { usePlayerStore } from "../player/store/playerStore";
 import { reviewFrameMatches } from "./reviewMarkupStore";
 import { useReviewPresentationStore } from "./reviewPresentationStore";

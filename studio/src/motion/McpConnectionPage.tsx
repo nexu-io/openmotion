@@ -21,7 +21,7 @@ import { Tabs, TabsIndicator, TabsList, Tab } from "../components/ui/Tabs";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { copyTextToClipboard } from "../utils/clipboard";
 import { useToast } from "../hooks/useToast";
-import { useI18n, useRouteDocumentTitle } from "../i18n/I18n";
+import { useI18n, useRouteDocumentTitle } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 import { useCommunityLink } from "./CommunityLink";

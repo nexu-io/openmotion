@@ -6,7 +6,7 @@ import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GalleryIntro } from "./GalleryIntro";
 import { brandKitContributionUrl } from "./templateContribution";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ProgressBar } from "../../../packages/design-system/react/ProgressBar";

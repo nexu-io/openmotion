@@ -12,7 +12,7 @@ import { templateSubmissionPrompt } from './templateContribution';
 import type { GalleryTemplate } from '../../../shared/catalog';
 import styles from './TemplateLibraryDialog.module.css';
 import { StudioToastViewport } from '../components/StudioToastViewport';
-import { useI18n } from '../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import type { HubVideo } from './gemini4Videos';
 import { reportHubClick } from './exploreTracking';

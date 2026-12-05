@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { scenarioDefinitions, type ScenarioId } from "../../../shared/scenarios";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { ScenarioCard } from "../scenario/ScenarioCard";
 import { HorizontalRail } from "./HorizontalRail";

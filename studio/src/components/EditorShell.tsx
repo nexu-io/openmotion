@@ -1,6 +1,6 @@
 import { MVP_PANEL_IDS, PANEL_IDS } from "./dock/panelRegistry";
 import { failPendingAssetPreviews } from "../player/store/pendingAssetDrops";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, useCallback, useMemo, type ReactNode } from "react";
 import { matchesKey } from "../player/components/studioShortcuts";
 import { PreviewPane } from "./nle/PreviewPane";

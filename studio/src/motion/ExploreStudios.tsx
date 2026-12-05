@@ -19,7 +19,7 @@ import {
 } from "../../../shared/studio-catalog";
 import type { GalleryTemplate, TemplatePage } from "../../../shared/catalog";
 import type { ExploreFilters, TemplateCollection } from "./workspacePageRouting";
-import { languages, useI18n, type Locale } from "../i18n/I18n";
+import { languages, useI18n, type Locale } from "@/shell/i18n";
 import { Select } from "../components/ui/Select";
 import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
 import { ExploreCoverImage } from "./ExploreCoverImage";

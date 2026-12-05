@@ -12,7 +12,7 @@ import {
   type PointerEvent,
 } from "react";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import styles from "./ExploreBlackFridayHero.module.css";
 import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "../exploreModelLogos";
 import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from "./blackFridayCorridorArtworks";

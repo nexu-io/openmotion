@@ -7,7 +7,7 @@
  * grouping exists to prevent — that they are seven things to manage.
  */
 
-import { translate, type Translate } from "../../i18n/I18n";
+import { translate, type Translate } from "@/shell/i18n";
 import { HF_AUDIO_FX_DATA_KEY, parseAudioFxChain } from "@hyperframes/core/audio-fx";
 import type { DomEditSelection } from "./domEditingTypes";
 

@@ -26,7 +26,7 @@ import { PanelEmptyState } from "../../components/ui/PanelEmptyState";
 import { Skeleton } from "../../components/ui/Skeleton";
 import { designClient } from "../../design/designClient";
 import { ScaledPreviewThumb } from "../../design/ScaledPreviewThumb";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { useIntegrationInfo } from "../../motion/useIntegrationInfo";
 import { ScenarioApiError } from "../scenarioClient";

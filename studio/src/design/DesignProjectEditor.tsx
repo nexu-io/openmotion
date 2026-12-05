@@ -18,7 +18,7 @@ import { IconButton } from "open-design-ui/icon-button";
 import { Tooltip } from "../components/ui";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { ResizablePane } from "../motion/ResizablePane";
 import { ReviewAnnotationGraphic } from "../motion/ReviewAnnotationGraphic";
 import { useIntegrationInfo } from "../motion/useIntegrationInfo";

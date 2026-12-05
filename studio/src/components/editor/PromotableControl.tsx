@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * Wraps a Design-panel property control with the promote-to-variable gesture.
  * When a control can be promoted it shows a visible "◇ var" button; clicking it

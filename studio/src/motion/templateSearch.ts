@@ -8,7 +8,7 @@ import {
   type ParsedSearchQuery,
   type PreparedSearchDocument,
 } from "../../../shared/fuzzy-search";
-import type { Translate } from "../i18n/messages";
+import type { Translate } from "@/shell/i18n";
 import { motionSkills, type MotionSkill } from "./skillCatalog";
 import { facetValues, templateFacets } from "./templateDiscovery";
 

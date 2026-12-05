@@ -1,7 +1,7 @@
 import "./skills.css";
 import { Button } from "open-design-ui/button";
 import { GitHubMark } from "../../../packages/design-system/react/GitHubMark";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { GITHUB_REPOSITORY } from "./githubRepository";
 

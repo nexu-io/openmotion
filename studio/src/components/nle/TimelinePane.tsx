@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import type { ReactNode } from "react";
 import { Timeline, usePlayerStore } from "../../player";
 import type { TimelineElement, TimelineTimeRange } from "../../player";

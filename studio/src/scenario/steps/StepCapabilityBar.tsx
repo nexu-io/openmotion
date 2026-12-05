@@ -13,7 +13,7 @@ import { Select } from "../../components/ui";
 import { FilterChip } from "../../components/ui/FilterChip";
 import { FieldTextarea } from "../../components/ui/FormField";
 import { Skeleton } from "../../components/ui/Skeleton";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { providerDisplayName } from "../../motion/imageMenuModels";
 import { useIntegrationInfo } from "../../motion/useIntegrationInfo";

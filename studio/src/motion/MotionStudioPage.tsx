@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { useRef } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { MotionTemplateShelf } from "./MotionTemplateShelf";
 import { reportCreativeClick } from "./exploreTracking";

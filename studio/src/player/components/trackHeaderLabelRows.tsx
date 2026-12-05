@@ -1,5 +1,5 @@
 import { IconButton } from "open-design-ui/icon-button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * The rows a track header draws BELOW its own line: one per disclosed keyframe
  * property group, one per automation envelope.

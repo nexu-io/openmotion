@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { PreviewCard } from "@base-ui/react/preview-card";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { floatingMotion, POPUP_LAYER } from "../components/ui/Menu";
 import { Skeleton } from "../components/ui/Skeleton";
 import { TemplateGalleryCard, TemplatePoster } from "./TemplateGalleryCard";

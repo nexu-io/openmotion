@@ -2,7 +2,7 @@ import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Menu, MenuItem } from "../components/ui/Menu";
 import { Skeleton } from "../components/ui/Skeleton";

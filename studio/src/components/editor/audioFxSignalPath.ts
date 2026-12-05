@@ -15,7 +15,7 @@
  * names the group it feeds, "so the routing is readable from either end".
  */
 
-import type { Translate } from "../../i18n/I18n";
+import type { Translate } from "@/shell/i18n";
 import type { HfAudioGroup } from "@hyperframes/core/audio-groups";
 
 export interface AudioFxSignalPath {

@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, useCallback, useState, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { formatSyncOffset } from "@hyperframes/core/media-link";

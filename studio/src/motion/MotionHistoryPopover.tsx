@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { IconButton, Tooltip } from "../components/ui";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { MotionHistoryPanel } from "./MotionHistoryPanel";
 import { trackStudioClick } from "./editorTracking";
 

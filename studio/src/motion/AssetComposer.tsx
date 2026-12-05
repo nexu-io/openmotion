@@ -19,7 +19,7 @@ import {
 } from "../../../shared/asset-library";
 import { MAX_GENERATION_PROMPT_LENGTH } from "../../../shared/asset-limits";
 import { modelReferenceLimit, type GenerationJob } from "../../../shared/gateway";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { CreationModelPicker, GenerationModelPickers } from "./GenerationModelPickers";
 import { Skeleton } from "../components/ui/Skeleton";
 import { RemixIcon } from "../icons/RemixIcons";

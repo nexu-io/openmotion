@@ -9,7 +9,7 @@ import {
 import type { ScenarioRun, ScenarioRunSummary } from "../../../shared/scenario-runs";
 import { FieldInput } from "../components/ui/FormField";
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../components/ui/Menu";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 
 const QUICK_RUN_MENU_LIMIT = 5;

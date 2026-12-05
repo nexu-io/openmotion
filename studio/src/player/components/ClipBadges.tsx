@@ -1,6 +1,6 @@
 import { Tooltip } from "../../components/ui/Tooltip";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, type MouseEvent } from "react";
 import type { TimelineElement } from "../store/playerStore";
 import { clipVolumeBadge, readClipEffects } from "./clipToolAttrs";

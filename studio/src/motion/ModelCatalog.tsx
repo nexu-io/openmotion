@@ -3,7 +3,7 @@ import { IconButton } from "open-design-ui/icon-button";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useState, type ReactNode } from "react";
 import { modelKinds, type DirectoryModel } from "../../../shared/provider-directory";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { modelKindLabel } from "./ModelEditor";
 import { modelDisplayLabel } from "./modelMediaCapabilities";

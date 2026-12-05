@@ -1,6 +1,6 @@
 import { LAYER_OPACITY_PROPERTY, layerOpacityStyles, layerOpacityValue } from "./layerOpacity";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 // fallow-ignore-file code-duplication
 import { useEffect, useState } from "react";
 import { isTextEditableSelection, type DomEditSelection } from "./domEditing";

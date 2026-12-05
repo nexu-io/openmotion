@@ -1,7 +1,7 @@
 import { InitialPreviewLeaseContext } from "../../motion/StudioHost";
 import { forwardRef, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { applyPreviewVariablesToUrl } from "../../hooks/previewVariablesStore";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 import { createPreviewAdapter, observePreviewDocument } from "../lib/previewAdapter";

@@ -1,6 +1,6 @@
 import { MenuPanel } from "../ui/MenuPanel";
 import { FieldTrigger } from "../ui/FormField";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { evaluateSpringEase, parseSpringBounce } from "@hyperframes/core/spring-ease";
 import {

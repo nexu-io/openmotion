@@ -14,7 +14,7 @@ import {
   setupGuideUrl,
   supportsChatgptCloud,
 } from "../../../shared/integration";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Select } from "../components/ui/Select";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";

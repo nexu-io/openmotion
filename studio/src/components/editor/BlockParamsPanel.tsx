@@ -4,7 +4,7 @@ import { previewBlockColor } from "./blockColorDraft";
 import { ColorField } from "./propertyPanelColor";
 import { FieldInput, NativeSelect } from "../ui/FormField";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { systemMessage } from "../../i18n/systemMessages";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { BlockParam } from "@hyperframes/core/registry";

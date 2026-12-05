@@ -5,7 +5,7 @@ import { platformExportTargets } from "../../../shared/platform-export";
 import { isStreamableHttpTransport, type IntegrationInfo } from "../../../shared/integration";
 import { PlatformIcon } from "../../../packages/design-system/react/PlatformIcon";
 import { Tab, TabPanel, Tabs, TabsList } from "../components/ui/Tabs";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
 import { GITHUB_REPOSITORY } from "./githubRepository";

@@ -1,7 +1,7 @@
 import { ErrorNotice } from "../ui/ErrorNotice";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n, type Translate } from "../../i18n/I18n";
+import { useI18n, type Translate } from "@/shell/i18n";
 import { memo, useState, useRef, useEffect } from "react";
 import { CANVAS_DIMENSIONS } from "@hyperframes/parsers";
 import { RenderDurationNote } from "./RenderDurationNote";

@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { OverflowText } from "../ui/OverflowText";
-import { useI18n, type Translate } from "../../i18n/I18n";
+import { useI18n, type Translate } from "@/shell/i18n";
 import { useTrackDesignInput } from "../../contexts/DesignPanelInputContext";
 /**
  * The voiceover carve, as one module in the FX rack.

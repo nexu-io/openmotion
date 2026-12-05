@@ -2,7 +2,7 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { useFileManagerContextOptional } from '../../contexts/FileManagerContext';
 import { AssetPreviewDialog } from "./AssetPreviewDialog";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * Shared asset/catalog preview in an independent MVP dialog.
  * The composition remains mounted and pauses on entry; seeking its timeline

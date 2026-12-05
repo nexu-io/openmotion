@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { McpCopyFallback } from "./McpCopyFallback";
 import { McpTiltCard } from "./McpTiltCard";

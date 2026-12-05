@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { clickOption, trackStudioClick } from "../../motion/editorTracking";
 import { useState, memo } from "react";
 import { trackStudioEvent } from "../../utils/studioTelemetry";

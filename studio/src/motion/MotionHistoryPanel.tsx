@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { trackStudioClick, trackVersionHistoryResult } from "./editorTracking";
 import { Tooltip } from "../components/ui/Tooltip";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { historyEntryLabel } from "../i18n/historyMessages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HistoryListItem } from "@hyperframes/studio-server/history";

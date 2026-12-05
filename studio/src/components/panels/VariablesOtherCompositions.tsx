@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * Variables tab section for compositions OTHER than the active one. A variable
  * promoted into a sub-comp lives in that frame's file, not the active session —

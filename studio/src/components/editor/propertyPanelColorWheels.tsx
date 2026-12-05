@@ -1,6 +1,6 @@
 import { IconButton } from "open-design-ui/icon-button";
 import { OverflowText } from "../ui/OverflowText";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   getHfColorGradingCapabilities,

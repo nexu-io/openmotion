@@ -13,7 +13,7 @@ import { Popover } from "../components/ui/Popover";
 import { Select } from "../components/ui/Select";
 import { SelectArrow } from "../components/ui/SelectArrow";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { AccountOfferBadge } from "./AccountOfferBadge";
 import { ModelAvatar, ProviderAvatar } from "./settingsPrimitives";
 import {

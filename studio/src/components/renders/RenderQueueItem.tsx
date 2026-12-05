@@ -1,5 +1,5 @@
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 import { clickMethod, trackStudioClick } from "../../motion/editorTracking";
 import { memo, useCallback, useEffect, useId, useRef, useState } from "react";

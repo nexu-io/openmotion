@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { createPortal } from "react-dom";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { CaretDown } from "../../icons/RemixIcons";
 import { Menu, MenuRadioGroup, MenuRadioItem } from "../ui/Menu";

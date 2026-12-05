@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 
 export const EDITOR_ASSET_ESCAPE_HATCH_MS = 4_000;
 export const EDITOR_ASSET_AUTO_RELEASE_MS = 12_000;

@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { useState, type RefObject } from "react";
 import type { TechniqueStudio } from "../../../shared/studio-catalog";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n, type Locale } from "../i18n/I18n";
+import { useI18n, type Locale } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useExploreTemplates } from "./ExploreTemplates";
 import { TemplateGalleryCard } from "./TemplateGalleryCard";

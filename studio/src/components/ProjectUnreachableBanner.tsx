@@ -1,5 +1,5 @@
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { reportNoticeShown } from "../motion/editorTracking";
 import { useNoticeShown } from "../motion/useNoticeShown";
 import { useEffect, useState } from "react";

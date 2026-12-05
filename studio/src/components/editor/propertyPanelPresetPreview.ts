@@ -1,4 +1,4 @@
-import { translate, type Translate } from "../../i18n/I18n";
+import { translate, type Translate } from "@/shell/i18n";
 import type { NormalizedHfColorGrading } from "@hyperframes/core/color-grading";
 import type { ColorGradingPreviewOptions } from "./useColorGradingController";
 

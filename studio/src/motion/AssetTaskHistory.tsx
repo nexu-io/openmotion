@@ -3,7 +3,7 @@ import { Tooltip } from "../components/ui/Tooltip";
 import { useState, type ReactElement, type ComponentProps } from "react";
 import { Popover } from "../components/ui/Popover";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { creationKinds } from "./AssetCreationVisuals";
 import { isActiveAssetTask, taskStateIcon, taskStateLabel, type AssetTask } from "./assetTasks";
 

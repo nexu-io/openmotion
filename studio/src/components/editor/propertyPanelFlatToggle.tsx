@@ -1,5 +1,5 @@
 import { PropertyLabel } from "./PropertyLabel";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /* ------------------------------------------------------------------ */
 /*  FlatToggle — inspector switch row                                  */
 /*  (split out of propertyPanelFlatPrimitives.tsx to stay under the    */

@@ -3,7 +3,7 @@ import type { DirectoryModel } from "../../../shared/provider-directory";
 import type { TranscriptDocument, TranscriptionJob } from "../../../shared/transcript";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useFileManagerContext } from "../contexts/FileManagerContext";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Button } from "open-design-ui/button";
 import { Select } from "../components/ui/Select";
 import { Popover } from "../components/ui/Popover";

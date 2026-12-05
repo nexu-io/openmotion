@@ -13,7 +13,7 @@ import { aiTechnologyIndustry, purposeOrder } from "./templateDiscoveryTaxonomy"
 import { useCoveredTemplates } from "./useCoveredTemplates";
 import { useEffect, useMemo, useState } from "react";
 import type { GalleryTemplate, TemplatePage } from "../../../shared/catalog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { TemplateGalleryCard } from "./TemplateGalleryCard";
 import { motionApi } from "./useWorkspace";

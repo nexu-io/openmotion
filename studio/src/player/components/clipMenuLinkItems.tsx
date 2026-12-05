@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { usePlayerStore, type TimelineElement } from "../store/playerStore";
 import { keyHint } from "./studioShortcuts";
 import { useTimelineEditContextOptional } from "../../contexts/TimelineEditContext";

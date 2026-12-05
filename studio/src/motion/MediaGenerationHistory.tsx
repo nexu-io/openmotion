@@ -9,7 +9,7 @@ import {
   type LibraryAsset,
 } from "../../../shared/asset-library";
 import type { GenerationJob, Model } from "../../../shared/gateway";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
 import { Skeleton } from "../components/ui/Skeleton";

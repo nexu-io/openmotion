@@ -20,7 +20,7 @@ import { Popover } from "../components/ui/Popover";
 import { Select } from "../components/ui/Select";
 import { SelectArrow } from "../components/ui/SelectArrow";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 
 export type ParameterDraft = { values: Record<string, unknown>; advanced: string };
 export const emptyParameters: ParameterDraft = { values: {}, advanced: "{}" };

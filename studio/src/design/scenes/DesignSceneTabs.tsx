@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../../../../packages/design-system/react/RemixIcons";
 import { designScenarios, type DesignScenarioId } from "../../../../shared/design-project";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import "../design.css";
 
 export type DesignTabId = DesignScenarioId | "projects";

@@ -1,6 +1,6 @@
 import type { RemoteFileRead } from "./remoteFileReads";
 import { motionApi } from '../motion/useWorkspace';
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { importValidationMessage } from "../i18n/importMessages";
 import { useState, useCallback, useRef, useEffect } from "react";
 import type { EditingFile } from "../utils/studioHelpers";

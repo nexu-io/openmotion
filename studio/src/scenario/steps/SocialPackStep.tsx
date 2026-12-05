@@ -16,7 +16,7 @@ import { FilterChip } from "../../components/ui/FilterChip";
 import { FieldInput, FieldTextarea } from "../../components/ui/FormField";
 import { VideoFrameThumbnail } from "../../components/ui/VideoFrameThumbnail";
 import { useNearViewport } from "../../hooks/useNearViewport";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { useIntegrationInfo } from "../../motion/useIntegrationInfo";
 import { downloadText } from "../scenarioClient";

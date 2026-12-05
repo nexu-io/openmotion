@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { IDockviewHeaderActionsProps } from "dockview-react";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { IconButton, Tooltip } from "../ui";
 import { TAB_CLICKS, TAB_ICONS } from "./DockTab";
 import { clickMethod, trackStudioClick } from "../../motion/editorTracking";

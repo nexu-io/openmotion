@@ -1,5 +1,5 @@
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { sourceMessage } from "../i18n/messages";
+import { sourceMessage } from "@/shell/i18n";
 import purposeAliases from "./templatePurposeAliases.json";
 
 /** Discovery labels, not changes to the source catalog or its authored metadata. */

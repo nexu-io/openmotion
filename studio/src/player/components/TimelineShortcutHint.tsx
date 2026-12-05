@@ -1,5 +1,5 @@
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import type { TimelineTheme } from "./timelineTheme";
 
 interface TimelineShortcutHintProps {

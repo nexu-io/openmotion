@@ -1,5 +1,5 @@
 import { Tooltip } from "../../components/ui/Tooltip";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { memo, type CSSProperties, type ReactNode } from "react";
 import type { TimelineElement } from "../store/playerStore";

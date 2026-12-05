@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useToast } from "../../hooks/useToast";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { StudioToastViewport } from "../StudioToastViewport";
 import { IconButton, Tooltip } from "../ui";

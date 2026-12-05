@@ -1,7 +1,7 @@
 import { IconButton, Tooltip } from "../components/ui";
 import { Menu, MenuItem, MenuSeparator } from "../components/ui/Menu";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useReviewMarkupStore, type ReviewMarkupDraft } from "./reviewMarkupStore";
 import { useReviewPresentationStore } from "./reviewPresentationStore";
 

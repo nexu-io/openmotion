@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useMvpEditor } from "../../motion/StudioHost";
 /**
  * How many clips the track holds, shown next to the track's identity so a

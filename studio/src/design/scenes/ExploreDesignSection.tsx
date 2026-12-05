@@ -9,7 +9,7 @@ import {
 } from "../../../../shared/design-project";
 import { StudioToastViewport } from "../../components/StudioToastViewport";
 import { useToast } from "../../hooks/useToast";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { reportCreativeClick } from "../../motion/exploreTracking";
 import { useIntegrationInfo } from "../../motion/useIntegrationInfo";
 import { designClient } from "../designClient";

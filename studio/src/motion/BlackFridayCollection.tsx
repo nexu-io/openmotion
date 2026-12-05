@@ -6,7 +6,7 @@ import {
   blackFridayStages,
   type BlackFridayStageId,
 } from "../../../shared/black-friday-collection";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { BackToExploreButton } from "./BackToExploreButton";
 import { BlackFridaySkillCarousel } from "./BlackFridaySkillCarousel";

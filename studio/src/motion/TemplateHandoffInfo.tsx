@@ -6,7 +6,7 @@ import type { GalleryTemplate } from "../../../shared/catalog";
 import { cloudInstallGuideUrl } from "../../../shared/integration";
 import { newCampaignEntryId } from "./campaignAttribution";
 import { MotionIcon } from "./icons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import styles from "./TemplateLibraryDialog.module.css";
 
 const HANDOFF_DISMISSED_KEY = "openmotion.local-agent-handoff.dismissed";

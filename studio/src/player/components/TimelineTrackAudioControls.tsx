@@ -1,7 +1,7 @@
 import { IconButton } from 'open-design-ui/icon-button';
 import { Popover } from '@base-ui/react/popover';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { useTimelineEditContextOptional } from '../../contexts/TimelineEditContext';
 import { useStudioShellContextOptional } from '../../contexts/StudioContext';

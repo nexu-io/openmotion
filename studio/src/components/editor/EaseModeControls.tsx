@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * Ease editor mode primitives: the mode radio group and the preset grid.
  *

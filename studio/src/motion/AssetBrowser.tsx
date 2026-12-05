@@ -19,7 +19,7 @@ import {
   type AssetVersion,
 } from "../../../shared/asset-library";
 import type { AudioKind } from "../../../shared/audio-kind";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { VideoFrameThumbnail } from "../components/ui/VideoFrameThumbnail";

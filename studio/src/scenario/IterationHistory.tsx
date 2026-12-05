@@ -4,7 +4,7 @@ import type { ScenarioBriefField, ScenarioStepDefinition } from "../../../shared
 import type { ScenarioStepState, StepIteration } from "../../../shared/scenario-runs";
 import { FieldInput } from "../components/ui/FormField";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { BriefVersionComparison } from "./BriefVersionComparison";
 import { briefSnapshot } from "./briefVersion";

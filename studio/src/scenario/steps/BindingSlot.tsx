@@ -4,7 +4,7 @@ import { useId, useState, type DragEvent, type Ref } from "react";
 import { assetMediaUrl } from "../../../../shared/asset-library";
 import type { PoolItem } from "../../../../shared/scenario-runs";
 import type { PoolKind } from "../../../../shared/scenarios";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import type { StepProps } from "../stepContract";
 import {

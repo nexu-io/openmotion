@@ -13,7 +13,7 @@ import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { projectMediaPath } from "./timelineMediaSelection";
 import { useFileManagerContext } from "../contexts/FileManagerContext";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Button } from "open-design-ui/button";
 import { Checkbox } from "../components/ui/Checkbox";
 import { Select } from "../components/ui/Select";

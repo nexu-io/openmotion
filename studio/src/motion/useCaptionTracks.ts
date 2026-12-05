@@ -4,7 +4,7 @@ import type { CaptionSettings } from "../../../shared/caption-style";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { addExternalFileReloadListener } from "../hooks/externalFileReloadBus";
 import type { RemoteFileRead } from "../hooks/remoteFileReads";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import {
   editStudioCaptions,
   readStudioCaptionTracks,

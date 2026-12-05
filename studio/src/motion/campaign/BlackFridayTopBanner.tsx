@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { Button } from "open-design-ui/button";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import flameArtUrl from "./bf-dusk-flame.jpg";
 import styles from "./BlackFridayTopBanner.module.css";
 import {

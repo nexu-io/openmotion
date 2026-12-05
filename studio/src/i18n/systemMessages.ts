@@ -1,5 +1,5 @@
 import { historyFailureMessage } from "./editorErrors";
-import type { Translate } from './I18n';
+import type { Translate } from '@/shell/i18n';
 import { historyEntryLabel } from './historyMessages';
 import { formatStyleToast } from './styleHistory';
 import { assetUploadMessage, parseAssetUploadMessage } from './assetUploadMessages';

@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * The rack's own signal path: the carve, the Tone EQ modules, and every
  * hand-built effect or preset run in between — bracketed by the `In` / `Out`

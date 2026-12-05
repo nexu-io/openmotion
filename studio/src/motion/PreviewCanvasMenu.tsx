@@ -8,7 +8,7 @@ import {
 } from "../../../shared/composition-canvas";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useLivePreviewIframe } from "../player/store/previewIframeStore";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Button } from "open-design-ui/button";
 import { Menu, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "../components/ui/Menu";
 import { CaretDown } from "../icons/RemixIcons";

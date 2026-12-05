@@ -1,5 +1,5 @@
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { trackStudioClick } from "../../motion/editorTracking";
 /**
  * The FX entry point from the timeline (C1) — a track or group header button

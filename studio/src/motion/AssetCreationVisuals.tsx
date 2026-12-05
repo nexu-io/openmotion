@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { resumableJob, type GenerationJob, type Modality } from "../../../shared/gateway";
 import { assetMediaUrl } from "../../../shared/asset-library";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { isInsufficientBalanceError } from "./AccountSettings";
 import { isCloudWebMode } from "./entitlementModalBus";
 import { InsufficientBalanceFailureGate } from "./EntitlementTouchpointCards";

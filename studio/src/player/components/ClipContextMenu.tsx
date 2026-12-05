@@ -1,6 +1,6 @@
 import { useMvpEditor } from "../../motion/StudioHost";
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { usePlayerStore, type TimelineElement } from "../store/playerStore";

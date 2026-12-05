@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState } from "react";
 import { assetMediaUrl } from "../../../shared/asset-library";
 import { resumableJob, type GenerationJob, type Model } from "../../../shared/gateway";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Tooltip } from "../components/ui/Tooltip";
 import { WorkingIndicator } from "./AssetCreationVisuals";

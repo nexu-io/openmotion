@@ -6,7 +6,7 @@ import {
 } from "../../../shared/generation-options";
 import { openDesignModelLabel } from "../../../shared/opendesign-models";
 import type { DirectoryModel, ProviderProtocol } from "../../../shared/provider-directory";
-import type { Translate } from "../i18n/messages";
+import type { Translate } from "@/shell/i18n";
 import { imageModelLabel } from "./imageMenuModels";
 
 const mediaKinds = new Set<string>(["image", "video", "audio"]);

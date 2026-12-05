@@ -1,5 +1,5 @@
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useEffect } from "react";
 import type { ClipPathInsetSides } from "./clipPathHelpers";
 import { CROP_ASPECT_PRESETS, centredCropInsets } from "./cropPresets";

@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isDesktopApp } from "../utils/platformHost";
 import { MotionIcon } from "./icons";
 import { GitHubLink } from "./GitHubLink";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
 import { RemixIcon } from "../icons/RemixIcons";
 import { ModelAvatar } from "./settingsPrimitives";

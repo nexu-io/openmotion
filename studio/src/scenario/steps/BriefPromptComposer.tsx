@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { ScenarioBriefField, ScenarioDefinition } from "../../../../shared/scenarios";
 import { Select } from "../../components/ui";
 import { FilterChip } from "../../components/ui/FilterChip";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import {
   BRIEF_SENTENCE_TEMPLATES,

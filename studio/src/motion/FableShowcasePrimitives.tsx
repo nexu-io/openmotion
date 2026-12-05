@@ -1,7 +1,7 @@
 import "./fableSpotlight.css";
 import { Button } from "open-design-ui/button";
 import { memo, useEffect, useMemo } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { StoryCard } from "./ModelStoryGallery";
 import {

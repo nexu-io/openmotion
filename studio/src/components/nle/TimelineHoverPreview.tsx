@@ -6,7 +6,7 @@ import { usePlayerStore } from '../../player/store/playerStore';
 import { useTimelineHoverStore } from '../../player/store/timelineHoverStore';
 import { useCompositionFps } from '../../utils/linkedClipPreferences';
 import { formatTime } from '../../player/lib/time';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { Skeleton } from '../ui/Skeleton';
 import { useNLEContext } from './NLEContext';
 

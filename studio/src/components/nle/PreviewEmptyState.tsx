@@ -1,5 +1,5 @@
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useMediaGateway } from "../../motion/MediaGatewayContext";
 import { usePreviewReadOnly } from "../editor/previewReadOnlyContext";
 

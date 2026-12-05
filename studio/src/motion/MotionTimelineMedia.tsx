@@ -8,7 +8,7 @@ import { useMvpEditor } from "./StudioHost";
 import { useEffect, useRef } from "react";
 import { useMediaGateway } from "./MediaGatewayContext";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useStudioShellContextOptional } from "../contexts/StudioContext";
 import { useDomEditActionsContextOptional } from "../contexts/DomEditContext";
 import { buildDomEditPatchTarget } from "../components/editor/domEditing";

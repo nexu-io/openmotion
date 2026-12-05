@@ -2,7 +2,7 @@ import { subtitleLanguages } from '../../../../shared/subtitle-languages';
 import { useEffect, useRef, useState } from 'react';
 import { defaultPlatformExportTarget, platformExportGoals, platformExportPrompt, platformExportTargets, platformExportCanvases, platformExportDurations, platformExportCaptions, platformExportSettings, type PlatformExportOptions, type PlatformExportGoal, type PlatformExportTarget } from '../../../../shared/platform-export';
 import { useStudioShellContext } from '../../contexts/StudioContext';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { useToast } from '../../hooks/useToast';
 import { useWorkspaceChrome } from '../../motion/WorkspaceChromeContext';
 import { useIntegrationInfo } from '../../motion/useIntegrationInfo';

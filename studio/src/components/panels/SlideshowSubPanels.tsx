@@ -1,6 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * SlideshowSubPanels — internal sub-surface components for SlideshowPanel.
  * Not exported from the package index; used only by SlideshowPanel.tsx.

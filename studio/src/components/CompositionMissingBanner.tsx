@@ -1,4 +1,4 @@
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 interface CompositionMissingBannerProps {
   /** The composition this tab has open, that the server can no longer find. */
   path: string;

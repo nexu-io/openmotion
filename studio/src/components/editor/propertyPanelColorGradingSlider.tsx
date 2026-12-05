@@ -1,7 +1,7 @@
 import { IconButton } from "open-design-ui/icon-button";
 import { OverflowText } from "../ui/OverflowText";
 import { FieldInput } from "../ui/FormField";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Minus, Plus, RotateCcw, Settings } from "../../icons/SystemIcons";
 import { LABEL } from "./propertyPanelHelpers";

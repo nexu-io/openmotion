@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { ModelKind } from "../../../shared/provider-directory";
 import { Popover } from "../components/ui/Popover";
 import { Menu, MenuRadioGroup, MenuRadioItem } from "../components/ui/Menu";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";

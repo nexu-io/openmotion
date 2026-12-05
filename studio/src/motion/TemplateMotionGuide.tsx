@@ -6,7 +6,7 @@ import {
   handleGuideAction,
   validGuideRpc,
 } from "../template-guide/actions";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { isTemplateGuideEvent } from "../../../shared/template-guide";
 import { send } from "./reporting";
 

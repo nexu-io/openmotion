@@ -1,7 +1,7 @@
 import { IconButton } from "open-design-ui/icon-button";
 import { RemixIcon } from "../icons/RemixIcons";
 import { trackStudioClick } from "../motion/editorTracking";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useMvpEditor } from "../motion/StudioHost";
 import { useEffect, type ReactNode } from "react";
 import { ArrowLineLeft, ArrowLineRight, CaretDown } from "../icons/RemixIcons";

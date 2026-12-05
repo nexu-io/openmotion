@@ -1,4 +1,4 @@
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { Composition } from "@hyperframes/sdk";
 import type { MotionBlurSettings } from "@hyperframes/core/motion-blur-settings";

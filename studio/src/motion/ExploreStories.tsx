@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { HorizontalRail } from "./HorizontalRail";
 import { findTechniqueStudio, type CreativeStudio } from "../../../shared/studio-catalog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ModelStoryGallery, StoryCard } from "./ModelStoryGallery";

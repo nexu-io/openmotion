@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { assetVersion, type LibraryAsset } from "../../../shared/asset-library";
 import { assetPromptForReuse } from "./assetPromptForReuse";
 import { resumableJob, type GenerationJob } from "../../../shared/gateway";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";

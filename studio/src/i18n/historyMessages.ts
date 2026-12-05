@@ -1,4 +1,4 @@
-import type { Translate } from "./I18n";
+import type { Translate } from "@/shell/i18n";
 import { formatStyleHistoryLabel } from "./styleHistory";
 
 // Translate system descriptions without changing persisted history or file paths.

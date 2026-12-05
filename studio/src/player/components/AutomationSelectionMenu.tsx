@@ -1,5 +1,5 @@
 import { Button } from "open-design-ui/button";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 /**
  * Context menu for a right-click inside an automation time selection: the four
  * utility shapes, then Simplify. Portal + dismiss handling mirror

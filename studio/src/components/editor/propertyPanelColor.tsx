@@ -3,7 +3,7 @@ import { MenuPanel } from "../ui/MenuPanel";
 import { Popover } from "../ui/Popover";
 import { Select } from "../ui/Select";
 import { PropertyLabel } from "./PropertyLabel";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import {
   formatCssColor,

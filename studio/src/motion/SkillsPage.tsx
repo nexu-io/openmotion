@@ -4,7 +4,7 @@ import { CategoryStrip } from "./CategoryStrip";
 import { SkillSubmissionLink } from "./SkillSubmissionLink";
 import type { TechniqueStudio } from "../../../shared/studio-catalog";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";

@@ -1,6 +1,6 @@
 import type { StepIteration } from "../../../shared/scenario-runs";
 import type { ScenarioBriefField } from "../../../shared/scenarios";
-import type { Translate } from "../i18n/I18n";
+import type { Translate } from "@/shell/i18n";
 
 export function briefSnapshot(iteration: StepIteration | undefined) {
   return iteration?.outputs.find((output) => output.type === "brief")?.values;

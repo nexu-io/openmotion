@@ -7,7 +7,7 @@ import {
   platformExportTargets,
   type PlatformExportTarget,
 } from "../../../shared/platform-export";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../icons/RemixIcons";

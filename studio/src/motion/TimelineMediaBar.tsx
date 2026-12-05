@@ -10,7 +10,7 @@ import { useTimelineReadOnlyPress } from "../player/components/timelineReadOnly"
 import { RULER_H } from "../player/components/timelineLayout";
 import { usePlayerStore } from "../player/store/playerStore";
 import { useStudioShellContextOptional } from "../contexts/StudioContext";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { EditPopover } from "../player/components/EditModal";
 import { useArtifactViewActive } from "./ArtifactViewState";
 import { useMediaPopoverPosition } from "./useMediaPopoverPosition";

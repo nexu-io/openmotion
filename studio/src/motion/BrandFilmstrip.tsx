@@ -3,7 +3,7 @@ import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { MotionIcon } from "./icons";
 import { TemplatePoster } from "./TemplateGalleryCard";
 import { popupSurface, POPUP_LAYER } from "../components/ui/floatingSurface";

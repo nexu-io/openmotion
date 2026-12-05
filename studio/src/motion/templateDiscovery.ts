@@ -1,7 +1,7 @@
 import type { GalleryTemplate } from "../../../shared/catalog";
 import { formatAspectTag } from "./generationLabels";
 import { discoveryIndustries, discoveryPurposes } from "./templateDiscoveryTaxonomy";
-import { sourceMessage } from "../i18n/messages";
+import { sourceMessage } from "@/shell/i18n";
 
 export type Facet =
   | "brand"

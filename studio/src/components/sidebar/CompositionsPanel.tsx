@@ -1,7 +1,7 @@
 import { FileListError, FileListLoading } from "./FileListLoading";
 import { PanelEmptyState } from "../ui/PanelEmptyState";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useEmptyPreview } from "../nle/useEmptyPreview";
 import type { ComponentProps } from "react";
 import { resolveMasterCompositionPath } from "../../utils/studioUrlState";

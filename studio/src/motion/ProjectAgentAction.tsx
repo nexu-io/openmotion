@@ -6,7 +6,7 @@ import { Button } from "open-design-ui/button";
 import { IconButton, Tooltip } from "../components/ui";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useIntegrationInfo } from "./useIntegrationInfo";
 import { useMotionHistoryOperation } from "./MotionHistoryState";

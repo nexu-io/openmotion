@@ -6,7 +6,7 @@ import type { GameCard } from "../../../shared/game-contract";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useNearViewport } from "../hooks/useNearViewport";
 import { useToast } from "../hooks/useToast";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useAccountSummary } from "./AccountSettings";
 import { AssetHoverVideo } from "./AssetHoverVideo";

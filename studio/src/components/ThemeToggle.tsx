@@ -1,6 +1,6 @@
 import { RemixIcon } from "../icons/RemixIcons";
 import { createContext } from "react";
-import { useI18n } from '../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { setStudioTheme, studioUsesHostTheme, useShownStudioTheme } from "../utils/studioTheme";
 import { IconButton, Tooltip } from "./ui";
 

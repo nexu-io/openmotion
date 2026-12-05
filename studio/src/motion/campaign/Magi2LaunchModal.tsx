@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } f
 import { createPortal } from "react-dom";
 import { Button } from "open-design-ui/button";
 import { useDialogBehavior } from "../../components/ui/useDialogBehavior";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../../utils/platformHost";
 import { useAccountSummary } from "../AccountSettings";
 import magi2PosterUrl from "./black-friday-modal/magi2-planet-poster.webp";

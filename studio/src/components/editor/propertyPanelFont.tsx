@@ -6,7 +6,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { SearchInput } from "../ui/SearchInput";
 import { Popover } from "../ui/Popover";
 import type { ReactElement } from "react";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type ImportedFontAsset, type FontImportInput } from "./fontAssets";
 import {

@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { useMvpEditor } from "./StudioHost";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { useEffect, useRef, type ComponentProps } from "react";
 import { mountConnection } from "../../../web/connect";
 import connectionPage from "../../../web/connect.html?raw";

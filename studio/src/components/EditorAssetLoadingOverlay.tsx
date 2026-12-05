@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import {
   EDITOR_ASSET_AUTO_RELEASE_MS,
   EDITOR_ASSET_ESCAPE_HATCH_MS,
