@@ -339,7 +339,7 @@ function Library() {
         : overviewSections;
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = theme === "light" ? "paper" : "dark";
+    document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
   }, [theme]);
   useLayoutEffect(() => {

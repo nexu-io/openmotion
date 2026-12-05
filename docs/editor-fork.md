@@ -28,7 +28,7 @@ Localization covers editor labels, tooltips, placeholders, empty/error states an
 
 Header Export opens a compact, right-aligned popover below the button with settings and task history, replacing the MVP Renders tab. Opening it does not start a render; its Export action continues using the native render queue, retaining MP4/MOV/WebM/GIF, resolution, frame rate, quality, cancellation, progress, render history and download. GIF retains native loop-count controls and the 30 fps limit. Composition-row render actions and GPU controls are hidden. 一期插件 `openmotion_export_request` 仍提供独立的后台快照渲染，供 Agent 使用；不会替代界面的原生导出。
 
-品牌宿主隐藏上游桌面下载推广与反馈邀约，相关上游组件仍保留在源码中。Studio 的原生暗色/浅色偏好由 `hf-studio-ui-preferences` 管理；`data-theme="paper"` 为浅色，无属性为暗色。设计系统变量映射到这一机制，不再使用第二套编辑器主题状态。
+品牌宿主隐藏上游桌面下载推广与反馈邀约，相关上游组件仍保留在源码中。独立 Studio 使用 `hf-studio-ui-preferences` 保存外观偏好，并在 `<html>` 上设置 `data-theme="light"` 或 `"dark"`。由平台壳挂载时，Motion 在挂载根上同步壳的 `data-theme` 值，主题偏好由壳保存。设计系统变量跟随当前根的主题。
 
 前端可以直接修改。CLI 服务、core、parsers、player、SDK 与渲染器使用锁定的 0.9.7 npm 包，并未复制整个 monorepo。桌面端的宿主功能以开源 Studio 的实际能力为准。
 
