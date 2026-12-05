@@ -1,3 +1,5 @@
+import type { I18nTools, LanguageOption, MessageValues } from "@opendesignai/shell-sdk/react";
+
 export const languages = [
   { locale: "en", label: "English" },
   { locale: "zh-CN", label: "简体中文" },
@@ -10,12 +12,12 @@ export const languages = [
   { locale: "pt-BR", label: "Português (BR)" },
   { locale: "it", label: "Italiano" },
   { locale: "tr", label: "Türkçe" },
-] as const;
+] as const satisfies readonly LanguageOption[];
 
 export type Locale = (typeof languages)[number]["locale"];
 export type NonEnglishLocale = Exclude<Locale, "en">;
-export type MessageValues = Record<string, string | number>;
-export type Translate = (message: string, values?: MessageValues, context?: string) => string;
+export type { MessageValues };
+export type Translate = I18nTools<Locale, MessageValues>["t"];
 export type Message = string | Partial<Record<Intl.LDMLPluralRule, string>>;
 
 export const NON_ENGLISH_LOCALES: readonly NonEnglishLocale[] = [

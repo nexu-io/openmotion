@@ -1,3 +1,4 @@
+import type { FlushReceipt, TrackReceipt } from "@opendesignai/shell-sdk/react";
 import { createBrowserTracking } from "../../../tracking/browser.ts";
 import { deviceContext, validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
@@ -154,7 +155,7 @@ export function initializeTracking() {
 export async function trackMotion<E extends StudioEvent>(
   event: E,
   properties: EventFields<(typeof studioEvents)[E]>,
-) {
+): Promise<TrackReceipt> {
   await initializeTracking();
   if (configuration === "unavailable" && !isDoNotTrackEnabled())
     return "config_unavailable" as const;
@@ -208,7 +209,7 @@ export function getMotionTrackingDiagnostics() {
   };
 }
 
-export async function flushMotionTracking() {
+export async function flushMotionTracking(): Promise<FlushReceipt> {
   const tracertPromise = flushTracert();
   if (!posthogEnabled && isTracertEnabled()) {
     await tracertPromise;

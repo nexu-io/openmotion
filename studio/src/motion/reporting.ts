@@ -1,5 +1,6 @@
 // Shared building blocks for page-level reporting modules (template library, Skills, Brand Kit).
 // One implementation of the closed-field rules, so every page sends values the server admits.
+import type { Tracker } from "@opendesignai/shell-sdk/react";
 import { slug } from "../../../tracking/core.ts";
 import type { EventFields } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
@@ -16,7 +17,7 @@ export const loadReportingTransport = () =>
     transport = module;
     return module;
   });
-export const send = <E extends StudioEvent>(event: E, properties: Fields<E>) => {
+export const send: Tracker<{ [E in StudioEvent]: Fields<E> }>["send"] = (event, properties) => {
   try {
     if (transport) void transport.trackMotion(event, properties).catch(() => {});
     else

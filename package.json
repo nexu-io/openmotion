@@ -67,6 +67,8 @@
     "@hyperframes/shader-transitions": "0.9.7",
     "@hyperframes/studio-server": "0.9.7",
     "@modelcontextprotocol/server": "2.4.0",
+    "@opendesignai/contracts": "0.1.0-alpha.0",
+    "@opendesignai/shell-sdk": "0.1.0-alpha.0",
     "@powerformer/tracert": "0.8.0",
     "@zumer/snapdom": "^3.8.1",
     "acorn": "8.19.0",

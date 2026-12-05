@@ -6,8 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
+import type { ChromeV1 } from "@opendesignai/contracts";
+import type { I18nProviderProps, I18nTools } from "@opendesignai/shell-sdk/react";
 import {
   ensureLocaleLoaded,
   isLocale,
@@ -43,13 +44,15 @@ function languageTools(locale: Locale) {
 
 // Standalone upstream components keep English unless a product host provides a locale.
 const I18nContext = createContext({ ...languageTools("en"), setLocale: (_locale: Locale) => {} });
-export const useI18n = () => useContext(I18nContext);
+export const useI18n = (): I18nTools<Locale, MessageValues> => useContext(I18nContext);
 
 const routeTitleStack: Array<{ title: string }> = [];
 const routeTitleListeners = new Set<() => void>();
 
 /** Override document.title for a mounted route view and restore locale metadata on unmount. */
-export function useRouteDocumentTitle(title: string | null | undefined): void {
+export function useRouteDocumentTitle(
+  title: ChromeV1["methods"]["setTitle"]["params"]["title"] | undefined,
+): void {
   useEffect(() => {
     if (!title) return;
     const entry = { title };
@@ -63,13 +66,7 @@ export function useRouteDocumentTitle(title: string | null | undefined): void {
   }, [title]);
 }
 
-export function I18nProvider({
-  children,
-  initialLocale,
-}: {
-  children: ReactNode;
-  initialLocale?: Locale;
-}) {
+export function I18nProvider({ children, initialLocale }: I18nProviderProps<Locale>) {
   const [locale, updateLocale] = useState<Locale>(() => initialLocale ?? readLocale());
   const [loadedVersion, setLoadedVersion] = useState(0);
   const requestSeq = useRef(0);
