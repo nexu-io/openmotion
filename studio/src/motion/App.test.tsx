@@ -8,6 +8,7 @@ import { validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import manifest from "../../../open-design.json";
+import { whileScriptWrites } from "../player/previewReloading";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { StudioRouterProvider } from "../router/createAppRouter";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
@@ -123,6 +124,44 @@ it("mirrors the shell theme on the mounted root and releases its observer", asyn
     chrome.remove();
     scheme.remove();
     storage.removeItem(storageKey);
+  }
+});
+
+it("leaves host attributes alone when two pending writes finish after unmount", async () => {
+  history.replaceState(null, "", "/motion");
+  const html = document.documentElement;
+  const container = document.body.appendChild(document.createElement("div"));
+  const mutations: MutationRecord[] = [];
+  const observer = new MutationObserver((records) => mutations.push(...records));
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  let handle: MountHandle | undefined;
+  try {
+    await act(async () => {
+      handle = mount(container, createFakeHost({ product: "motion" }).context());
+    });
+    const firstWrite = whileScriptWrites(() => first.promise);
+    const secondWrite = whileScriptWrites(() => second.promise);
+    expect(container.querySelector(".om-root")?.hasAttribute("data-preview-changing")).toBe(true);
+    observer.observe(html, { attributes: true });
+    await act(async () => handle?.unmount());
+    handle = undefined;
+
+    first.resolve();
+    await firstWrite;
+    mutations.push(...observer.takeRecords());
+    expect.soft(mutations.map(({ attributeName }) => attributeName)).toEqual([]);
+
+    second.resolve();
+    await secondWrite;
+    mutations.push(...observer.takeRecords());
+    expect(mutations.map(({ attributeName }) => attributeName)).toEqual([]);
+  } finally {
+    first.resolve();
+    second.resolve();
+    await act(async () => handle?.unmount());
+    observer.disconnect();
+    container.remove();
   }
 });
 
