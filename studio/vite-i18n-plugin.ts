@@ -19,6 +19,18 @@ const RESOLVED_META_ID = "\0openmotion-i18n/meta.js";
 const VIRTUAL_LOCALE_PREFIX = "virtual:openmotion-i18n/locale/";
 const RESOLVED_LOCALE_PREFIX = "\0openmotion-i18n/locale-";
 
+const resolvedIds = new Map([
+  [VIRTUAL_META_ID, RESOLVED_META_ID],
+  ...NON_ENGLISH_LOCALES.map(
+    (locale) => [VIRTUAL_LOCALE_PREFIX + locale, RESOLVED_LOCALE_PREFIX + locale + ".js"] as const,
+  ),
+]);
+const publicIds = new Map([...resolvedIds].map(([name, id]) => [id, name]));
+
+export function publicI18nId(id: string) {
+  return resolvedIds.has(id) ? id : publicIds.get(id);
+}
+
 function readJson<T = Record<string, unknown>>(relativePath: string): T {
   const fullPath = path.resolve(repoRoot, relativePath);
   return JSON.parse(readFileSync(fullPath, "utf8")) as T;
@@ -136,14 +148,7 @@ export function openmotionI18nPlugin(): Plugin {
   return {
     name: "openmotion-i18n",
     resolveId(id) {
-      if (id === VIRTUAL_META_ID) return RESOLVED_META_ID;
-      if (id.startsWith(VIRTUAL_LOCALE_PREFIX)) {
-        const locale = id.slice(VIRTUAL_LOCALE_PREFIX.length) as NonEnglishLocale;
-        if (NON_ENGLISH_LOCALES.includes(locale)) {
-          return `${RESOLVED_LOCALE_PREFIX}${locale}.js`;
-        }
-      }
-      return null;
+      return resolvedIds.get(id) ?? null;
     },
     load(id) {
       if (id === RESOLVED_META_ID) {

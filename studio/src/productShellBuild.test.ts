@@ -145,6 +145,20 @@ const cases: Record<
     budget: 1,
     target: "messages.ts",
   },
+  "budget-build-only": {
+    js: 'import type { Translate } from "../../i18n/messages"; import(__BOUNDARY_TARGET__);',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "budget-build-only-same-kind": {
+    js: 'import("../../i18n/messages"); import(__BOUNDARY_TARGET__);',
+    budget: 1,
+    target: "messages.ts",
+  },
+  "budget-unrelated-dynamic-control": {
+    js: 'import("../../i18n/messages"); import(window.runtimePlugin);',
+    budget: 1,
+  },
   "virtual-interface-control": {
     js: 'export { translate } from "@/shell/i18n";',
   },
@@ -386,6 +400,7 @@ it.for(Object.entries(cases))(
     }
     const result = build({
       root: studio,
+      define: { __BOUNDARY_TARGET__: JSON.stringify("../../i18n/messages") },
       configFile: path.resolve(import.meta.dirname, "../vite.config.ts"),
       logLevel: "silent",
       resolve: {

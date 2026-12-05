@@ -12,7 +12,9 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, type TestContext } from "vitest";
-import { collectModuleReferences, createStudioModuleResolver } from "./shellBoundaryTestHelpers";
+import { resolvedModuleSites, studioModuleResolver } from "../../scripts/boundary/references";
+import { publicI18nId } from "../vite-i18n-plugin";
+import { resolveConfig } from "vite";
 
 import {
   baselineFile,
@@ -39,10 +41,15 @@ function git(...args: string[]) {
   });
 }
 
-let studioResolver: ReturnType<typeof createStudioModuleResolver> | undefined;
+let studioResolver: Promise<ReturnType<typeof studioModuleResolver>> | undefined;
 
 function getStudioResolver() {
-  return (studioResolver ??= createStudioModuleResolver(studioDir));
+  return (studioResolver ??= resolveConfig(
+    { configFile: path.join(studioDir, "vite.config.ts"), logLevel: "silent" },
+    "build",
+    "production",
+    "production",
+  ).then(studioModuleResolver));
 }
 
 async function scanProductImports(
@@ -65,10 +72,17 @@ async function scanProductImports(
     if (!sourcePattern.test(file) || testPattern.test(file)) continue;
     if (shellFiles.has(file) || nonProductFiles.has(file) || interfaces.has(file)) continue;
     const source = path.join(checkout, file);
-    for (const reference of collectModuleReferences(source)) {
-      for (const resolved of await resolve(source, reference)) {
+    for (const reference of await resolvedModuleSites(source, resolve)) {
+      for (const resolved of reference.targets) {
         const target = canonicalShellPaths.get(resolved);
+        const virtual = publicI18nId(resolved);
         const location = `${file}:${reference.line}`;
+        if (virtual) {
+          violations.push(
+            `${location} imports ${virtual}. Import the capability from @/shell/i18n.`,
+          );
+          continue;
+        }
         if (target && !consume(remaining, `${file}\t${target}`)) {
           violations.push(`${location} imports ${target}. ${fixImport(target)}`);
         }
@@ -135,6 +149,19 @@ function fixtureCheckout({ onTestFinished }: TestContext) {
 }
 
 describe("Studio product shell boundary regressions", () => {
+  it.for(["virtual:openmotion-i18n/meta", "virtual:openmotion-i18n/locale/ja"])(
+    "reports the private translation module %s in product source",
+    async (id, context) => {
+      const checkout = fixtureCheckout(context);
+      const file = "studio/src/product.ts";
+      writeFileSync(path.join(checkout, file), `import("${id}")`);
+      const result = await scanProductImports(checkout, new Set([file]), new Set(), new Set(), []);
+      expect(result.violations).toEqual([
+        `${file}:1 imports ${id}. Import the capability from @/shell/i18n.`,
+      ]);
+    },
+  );
+
   it.for([
     ["nonnull", "import(target!)"],
     ["assertion", "import(<string>target)"],
@@ -230,9 +257,7 @@ describe("Studio product shell boundary regressions", () => {
     }
     const resolve = await getStudioResolver();
     const from = path.join(checkout, "studio/src/main.ts");
-    expect(await resolve(from, { kind: "module", specifier: "./link.svg?raw", line: 1 })).toEqual([
-      asset,
-    ]);
+    expect(await resolve(from, { kind: "module", specifier: "./link.svg?raw" })).toEqual([asset]);
   });
 
   it("checks CSS declaration URLs alongside stylesheet imports", async (context) => {
@@ -324,9 +349,12 @@ describe("Studio product shell boundary regressions", () => {
         'export function format() { const require = named; return require("./shell"); }',
       ].join("\n"),
     );
-    expect(collectModuleReferences(file)).toEqual([
-      { kind: "module", specifier: "./shell", line: 2 },
-      { kind: "module", specifier: "./formatter", line: 3 },
+    const references = await resolvedModuleSites(file, async (_from, ref) =>
+      ref.kind === "module" ? [ref.specifier] : [],
+    );
+    expect(references.map(({ line, targets }) => [line, ...targets])).toEqual([
+      [2, "./shell"],
+      [3, "./formatter"],
     ]);
   });
 });
