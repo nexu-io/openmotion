@@ -1,0 +1,94 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { baselineFile, shellInventory, consume, listedFiles, occurrences } from "./policy.ts";
+
+function git(cwd: string, args: string[], index?: string) {
+  return execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+    env: index ? { GIT_INDEX_FILE: index } : undefined,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+function previousRows(checkout: string, ref: string, file: string) {
+  if (!git(checkout, ["ls-tree", "--name-only", ref, "--", file]).trim()) return;
+  return git(checkout, ["show", `${ref}:${file}`])
+    .split(/\r?\n/)
+    .filter(Boolean);
+}
+
+function renames(checkout: string, ref: string) {
+  const temporary = mkdtempSync(path.join(os.tmpdir(), "studio-shell-index-"));
+  const index = path.join(temporary, "index");
+  try {
+    git(checkout, ["read-tree", "HEAD"], index);
+    git(checkout, ["add", "--intent-to-add", "--all", "--", "."], index);
+    const records = git(
+      checkout,
+      ["diff", "--no-ext-diff", "-M30%", "-l0", "--diff-filter=R", "--name-status", "-z", ref],
+      index,
+    ).split("\0");
+    const moves = new Map<string, string>();
+    for (let i = 0; i + 2 < records.length; i += 3) moves.set(records[i + 1], records[i + 2]);
+    return moves;
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+export function inventoryProblems(checkout: string) {
+  const rows = listedFiles(checkout, shellInventory);
+  const shell = new Set(rows);
+  const baseline = listedFiles(checkout, baselineFile);
+  const problems = new Set<string>();
+  for (const [file, count] of occurrences(rows)) {
+    if (count > 1) problems.add(`Remove duplicate paths from ${shellInventory}: ${file}`);
+    if (!existsSync(path.join(checkout, file)))
+      problems.add(`Remove or update missing shell path ${file} in ${shellInventory}.`);
+  }
+  if (!existsSync(path.join(checkout, ".git"))) return [...problems];
+  const refs = new Set([
+    ...git(checkout, ["rev-list", "--first-parent", "-2", "HEAD"]).trim().split("\n"),
+    ...git(checkout, ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/pilot/mfe"])
+      .trim()
+      .split("\n")
+      .filter(Boolean),
+  ]);
+  for (const ref of refs) {
+    const priorShell = previousRows(checkout, ref, shellInventory) ?? [];
+    const priorBaseline = previousRows(checkout, ref, baselineFile);
+    const removed = priorShell.filter(
+      (file) => !shell.has(file) || !existsSync(path.join(checkout, file)),
+    );
+    const priorCounts = occurrences(priorBaseline ?? []);
+    const added = baseline.filter((row) => !consume(priorCounts, row));
+    if (!removed.length && (!priorBaseline || !added.length)) continue;
+    const moves = renames(checkout, ref);
+    for (const old of removed) {
+      const to = moves.get(old);
+      if (to && !shell.has(to))
+        problems.add(
+          `List the new path in ${shellInventory}: ${old} -> ${to}. Shell inventory moves require platform owner approval.`,
+        );
+      else if (!to && existsSync(path.join(checkout, old)))
+        problems.add(`Restore these existing shell files in ${shellInventory}: ${old}`);
+    }
+    if (!priorBaseline) continue;
+    const counts = occurrences(
+      priorBaseline.map((row) =>
+        row
+          .split("\t")
+          .map((file) => moves.get(file) ?? file)
+          .join("\t"),
+      ),
+    );
+    for (const row of baseline) {
+      if (!consume(counts, row)) problems.add(`Remove added entries from ${baselineFile}: ${row}`);
+    }
+  }
+  return [...problems];
+}

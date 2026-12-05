@@ -13,8 +13,10 @@ import {
 import { openmotionI18nPlugin } from "./vite-i18n-plugin.ts";
 import { studioPreviewAssets } from "../scripts/studio-preview-assets.ts";
 import { mediaOrigin, mediaPrefix } from "../shared/repository-media.ts";
+import { studioBoundaryPlugins } from "../scripts/boundary/build-graph.ts";
 
 const local = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+const boundary = studioBoundaryPlugins();
 const previewAssets = [...studioPreviewAssets(local(".."))];
 const skillPreviewHashes = Object.fromEntries(
   previewAssets
@@ -30,7 +32,9 @@ const modelHubPreviewHashes = Object.fromEntries(
 export default defineConfig({
   base: "/",
   root: local("./"),
+  worker: { plugins: boundary.worker },
   plugins: [
+    boundary.client,
     react(),
     tailwindcss(),
     openmotionI18nPlugin(),
