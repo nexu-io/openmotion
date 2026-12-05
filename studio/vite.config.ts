@@ -74,6 +74,7 @@ export default defineConfig({
   },
   resolve: {
     alias: [
+      { find: "@/shell", replacement: local("./src/motion/shell") },
       { find: "open-design-ui", replacement: local("../packages/open-design-ui") },
       {
         find: /^@openmotion\/observability\/(.+)$/,

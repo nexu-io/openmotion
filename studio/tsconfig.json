@@ -4,6 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "paths": {
+      "@/shell/*": ["./src/motion/shell/*"],
       "open-design-ui/*": ["../packages/open-design-ui/*"],
       "@openmotion/observability": ["../packages/observability/index.ts"],
       "@openmotion/observability/*": ["../packages/observability/*.ts"]
