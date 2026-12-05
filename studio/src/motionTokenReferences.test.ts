@@ -99,6 +99,14 @@ const cases: Source[] = [
   { file: "css-icon.svg", body: `<svg><path id="icon" fill="${token}"/></svg>`, count: 1 },
   { file: "linked.css", body: "/*\0*/" + css, request: "?url&no-inline", count: 1 },
   {
+    file: "preview.html",
+    body: `<!doctype html><body style="--motion-review:rgb(1,2,3)"><h1 style="color:${token}">Preview</h1>`,
+    request: "?url",
+    count: 1,
+  },
+  { file: "Theme.CSS", body: css, request: "?url&no-inline", count: 1 },
+  { file: "control.css", body: css, request: "?url&no-inline", count: 1 },
+  {
     file: "manual-metadata.pdf",
     body: downloadPdf(pdfTitle),
     request: "?url",
@@ -185,7 +193,12 @@ describe("Motion token references in a tracked Studio project", () => {
           imports.push(
             `import ${name} from ${module}; document.head.appendChild(document.createElement("style")).textContent = ${name};`,
           );
-        } else if (request === "?url&no-inline" && file.endsWith(".css")) {
+        } else if (request === "?url" && file.endsWith(".html")) {
+          const name = "url" + imports.length;
+          imports.push(
+            `import ${name} from ${module}; document.body.appendChild(document.createElement("iframe")).src = ${name};`,
+          );
+        } else if (request === "?url&no-inline" && /\.css$/i.test(file)) {
           const name = "url" + imports.length;
           imports.push(
             `import ${name} from ${module}; { const link = document.createElement("link"); link.rel = "stylesheet"; link.href = ${name}; document.head.append(link); }`,
