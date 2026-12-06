@@ -46,3 +46,11 @@ targetRules = ["generic-api-key"]
 paths = ['''(^|/)tests/cloud/(?:api-integration|auth-oidc-dev|infra-db|mcp-http|model-gateway)\.test\.ts$''']
 regexTarget = "secret"
 regexes = ['''^0123456789abcdef0123456789abcdef$''']
+
+[[allowlists]]
+description = "Motion product manifest legacy storage key for the campaign modal flag, not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''(^|/)studio/src/motion/open-design\.json$''']
+regexTarget = "secret"
+regexes = ['''^od_bf_magi2_modal_seen$''']
