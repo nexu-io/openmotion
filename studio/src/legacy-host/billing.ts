@@ -10,7 +10,6 @@ import { isEntitlementHookId } from "../../../shared/entitlement-hooks";
 import {
   getCachedAccountSummary,
   imageResolutionCap,
-  refreshAccountSummary,
   subscribeAccountSummary,
   type CloudAccountSummary,
 } from "../motion/AccountSettings";
@@ -25,7 +24,7 @@ import {
   markExternalCheckoutPending,
   openEntitlementModal,
 } from "../motion/entitlementModalBus";
-import { notifyProvidersChanged } from "../motion/useProviderDirectory";
+import { refreshExternalCheckout } from "../motion/EntitlementModalHost";
 import { legacyPricingPath } from "../motion/legacyPricingLinks";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
 
@@ -110,23 +109,17 @@ export function createLegacyBilling(
       const target = checkoutUrl(destination, entryId, readLocale());
       if (!target) return hostErr("POLICY_DENIED", "Untrusted billing URL");
       const knownHook = hookId && isEntitlementHookId(hookId) ? hookId : undefined;
-      if (knownHook === "header_pricing" || knownHook?.startsWith("bf_")) {
-        markExternalCheckoutPending(knownHook, entryId, attribution);
-        if (!isDesktopApp() && window.parent === window) {
-          window.location.assign(target);
-          return hostOk({ opened: true });
-        }
+      markExternalCheckoutPending(knownHook, entryId, attribution);
+      const pricingLink = knownHook === "header_pricing" || knownHook?.startsWith("bf_");
+      if (pricingLink && !isDesktopApp() && window.parent === window) {
+        window.location.assign(target);
+        return hostOk({ opened: true });
       }
       const revision = ++checkoutRevision;
       cancelCheckout?.();
-      const result = await openBillingAndRefreshOnFocus(
-        target,
-        async () => {
-          await refreshAccountSummary(true, { notifyAccountChanged: true });
-          notifyProvidersChanged();
-        },
-        { dispatchAccountChanged: false },
-      );
+      const result = await openBillingAndRefreshOnFocus(target, refreshExternalCheckout, {
+        dispatchAccountChanged: false,
+      });
       if (checkoutRevision === revision) cancelCheckout = result.cancel;
       else result.cancel();
       return hostOk({ opened: result.opened });

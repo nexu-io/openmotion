@@ -5,7 +5,7 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { openBillingCheckout } from "../billingSdk";
 import { useStandaloneSession } from "../sessionSdk";
-import { buildSubscriptionUrl } from "@/shell/pricing";
+import { buildSubscriptionUrl, markNativeCheckoutPending } from "@/shell/pricing";
 import * as tracking from "../pageTracking";
 
 export function ProviderSetupNotice({
@@ -76,8 +76,10 @@ export function CloudEmptyModelsNotice({
     if (
       href &&
       (event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
-    )
+    ) {
+      markNativeCheckoutPending("studio_free_gate", entryId);
       return;
+    }
     event.preventDefault();
     void openBillingCheckout({
       url: href,

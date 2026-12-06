@@ -16,7 +16,7 @@ import { mount } from "./App";
 import { MediaGatewayProvider, useMediaGateway } from "./MediaGatewayContext";
 import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";
 import { createLegacyHost } from "../legacy-host/bridge";
-import { subscribeEntitlementModal } from "./entitlementModalBus";
+import { consumeExternalCheckoutPending, subscribeEntitlementModal } from "./entitlementModalBus";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
 
 vi.mock("./MotionApp", () => ({ MotionApp: BillingSurface }));
@@ -215,7 +215,7 @@ it("maps the standalone bridge to the existing plan rules, modal and return refr
   }
 });
 
-it("opens and closes the existing model settings panel in the standalone mount", async () => {
+it("preserves standalone model settings and native checkout tracking", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response(null, { status: 404 })),
@@ -232,4 +232,15 @@ it("opens and closes the existing model settings panel in the standalone mount",
   expect(close).toBeDefined();
   await act(async () => close?.click());
   expect(buttons().some((button) => button.textContent === "Close model settings")).toBe(false);
+
+  const link = document.querySelector<HTMLAnchorElement>('[data-empty-models="true"] a');
+  expect(link).not.toBeNull();
+  link?.addEventListener("click", (event) => event.preventDefault(), { once: true });
+  const entryId = new URL(link!.href).searchParams.get("od_entry_id");
+  await act(async () => {
+    link!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }),
+    );
+  });
+  expect(consumeExternalCheckoutPending()).toMatchObject({ hookId: "studio_free_gate", entryId });
 });

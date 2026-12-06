@@ -30,41 +30,7 @@ export function EntitlementModalHost() {
   useEffect(() => {
     const onReturn = () => {
       if (document.visibilityState !== "visible") return;
-      const pending = consumeExternalCheckoutPending();
-      if (!pending) return;
-      void (async () => {
-        const reportRefresh = (outcome: "success" | "failure", planAfter?: string) => {
-          if (typeof window === "undefined") return;
-          const attr = entitlementAttributionFields(pending.attribution);
-          void import("./tracking").then(({ trackMotion }) =>
-            trackMotion("entitlement_refresh_result", {
-              outcome,
-              ...(pending.hookId ? { hook_id: pending.hookId } : {}),
-              ...(pending.entryId ? { entry_id: pending.entryId } : {}),
-              ...(attr.user_plan ? { plan_before: attr.user_plan } : {}),
-              ...(planAfter ? { plan_after: planAfter } : {}),
-              ...attr,
-            }),
-          );
-        };
-        try {
-          const summary = await refreshAccountSummary(true, { notifyAccountChanged: true });
-          notifyProvidersChanged();
-          const rawPlan = summary?.plan;
-          const normalized =
-            typeof rawPlan === "string" && rawPlan.trim()
-              ? rawPlan.trim().toLowerCase().replace(/\s+/g, "_")
-              : undefined;
-          const isPlaceholder = !normalized || normalized === "cloud" || normalized === "unknown";
-          if (summary?.billingUnavailable || isPlaceholder) {
-            reportRefresh("failure");
-          } else {
-            reportRefresh("success", normalized);
-          }
-        } catch {
-          reportRefresh("failure");
-        }
-      })();
+      void refreshExternalCheckout();
     };
     window.addEventListener("focus", onReturn);
     document.addEventListener("visibilitychange", onReturn);
@@ -93,4 +59,40 @@ export function EntitlementModalHost() {
       />
     </Suspense>
   );
+}
+
+export async function refreshExternalCheckout() {
+  const pending = consumeExternalCheckoutPending();
+  if (!pending) return;
+  const reportRefresh = (outcome: "success" | "failure", planAfter?: string) => {
+    if (typeof window === "undefined") return;
+    const attr = entitlementAttributionFields(pending.attribution);
+    void import("./tracking").then(({ trackMotion }) =>
+      trackMotion("entitlement_refresh_result", {
+        outcome,
+        ...(pending.hookId ? { hook_id: pending.hookId } : {}),
+        ...(pending.entryId ? { entry_id: pending.entryId } : {}),
+        ...(attr.user_plan ? { plan_before: attr.user_plan } : {}),
+        ...(planAfter ? { plan_after: planAfter } : {}),
+        ...attr,
+      }),
+    );
+  };
+  try {
+    const summary = await refreshAccountSummary(true, { notifyAccountChanged: true });
+    notifyProvidersChanged();
+    const rawPlan = summary?.plan;
+    const normalized =
+      typeof rawPlan === "string" && rawPlan.trim()
+        ? rawPlan.trim().toLowerCase().replace(/\s+/g, "_")
+        : undefined;
+    const isPlaceholder = !normalized || normalized === "cloud" || normalized === "unknown";
+    if (summary?.billingUnavailable || isPlaceholder) {
+      reportRefresh("failure");
+    } else {
+      reportRefresh("success", normalized);
+    }
+  } catch {
+    reportRefresh("failure");
+  }
 }
