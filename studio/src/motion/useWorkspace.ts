@@ -32,7 +32,7 @@ import {
   savePendingDraft,
   type MotionAuthFailure,
 } from "./sessionIntents";
-import { clearPrivateSwrCache, readSwrCache, writeSwrCache } from "./swrCache";
+import { captureSwrCache, clearPrivateSwrCache, readSwrCache, writeSwrCache } from "./swrCache";
 
 const WORKSPACE_CATALOG_CACHE_KEY = "workspace-catalog";
 
@@ -72,6 +72,7 @@ export async function motionApi<T>(
   projectId?: string,
 ): Promise<T> {
   const { suppressAuthRecovery, ...fetchInit } = init ?? {};
+  const isCurrentCache = captureSwrCache();
   const response = await diagnosticFetch(
     "/motion-api" +
       path +
@@ -87,7 +88,7 @@ export async function motionApi<T>(
     // Non-JSON error body.
   }
   if (!response.ok) {
-    if (response.status === 401) clearPrivateSwrCache();
+    if (response.status === 401 && isCurrentCache()) clearPrivateSwrCache();
     const message = typeof data.error === "string" ? data.error : "Workspace connection failed";
     const error = new Error(message) as Error & {
       status?: number;
@@ -223,27 +224,32 @@ export function useWorkspace(
     <T>(path: string, init?: MotionApiRequestInit) => motionApi<T>(path, init, effectiveProjectId),
     [effectiveProjectId],
   );
-  const updateCatalog = useCallback((catalog: ProjectCatalog) => {
-    // The catalog keeps project order; opening a project must not move its sidebar row.
-    const ordered = catalog.projects;
-    knownCatalog.current = ordered;
-    setActiveProjectId(catalog.activeId);
-    setProjects((previous) =>
-      JSON.stringify(previous) === JSON.stringify(ordered) ? previous : ordered,
-    );
-    const nextSessions = [...(catalog.sessions ?? [])].sort(
-      (a, b) => (b.openedAt ?? b.createdAt ?? 0) - (a.openedAt ?? a.createdAt ?? 0),
-    );
-    setSessions((previous) =>
-      JSON.stringify(previous) === JSON.stringify(nextSessions) ? previous : nextSessions,
-    );
-    writeSwrCache("private", WORKSPACE_CATALOG_CACHE_KEY, {
-      activeId: catalog.activeId,
-      projects: ordered,
-      sessions: nextSessions,
-      activeSessionId: catalog.activeSessionId,
-    });
-  }, []);
+  const [isCurrentCache] = useState(captureSwrCache);
+  const updateCatalog = useCallback(
+    (catalog: ProjectCatalog) => {
+      if (!isCurrentCache()) return;
+      // The catalog keeps project order; opening a project must not move its sidebar row.
+      const ordered = catalog.projects;
+      knownCatalog.current = ordered;
+      setActiveProjectId(catalog.activeId);
+      setProjects((previous) =>
+        JSON.stringify(previous) === JSON.stringify(ordered) ? previous : ordered,
+      );
+      const nextSessions = [...(catalog.sessions ?? [])].sort(
+        (a, b) => (b.openedAt ?? b.createdAt ?? 0) - (a.openedAt ?? a.createdAt ?? 0),
+      );
+      setSessions((previous) =>
+        JSON.stringify(previous) === JSON.stringify(nextSessions) ? previous : nextSessions,
+      );
+      writeSwrCache("private", WORKSPACE_CATALOG_CACHE_KEY, {
+        activeId: catalog.activeId,
+        projects: ordered,
+        sessions: nextSessions,
+        activeSessionId: catalog.activeSessionId,
+      });
+    },
+    [isCurrentCache],
+  );
   useEffect(() => {
     if (!onNavigate || externalHistoryGuard) return;
     nav.initializeWorkspaceHistory();

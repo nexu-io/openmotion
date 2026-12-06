@@ -2,7 +2,7 @@ import type { MountContext, SessionAccount, SignInRequest } from "@opendesignai/
 import { createShellSdk } from "@opendesignai/shell-sdk";
 import { useEffect, useSyncExternalStore } from "react";
 import { invalidateGatewayCache } from "./gatewayClient";
-import { setPrivateSwrIdentity } from "./swrCache";
+import { captureSwrCache, setPrivateSwrIdentity } from "./swrCache";
 
 const initial = { account: null, error: false };
 const empty = () => initial;
@@ -32,10 +32,11 @@ function createSessionBinding(
   let revision = 0;
   let pending: Promise<void> | undefined;
   let disposed = false;
+  const isCurrentCache = captureSwrCache();
 
   const publish = (account: SessionAccount | null, error = false) => {
     snapshot = { account: account && normalizeAccount(account), error };
-    if (snapshot.account) {
+    if (snapshot.account && isCurrentCache()) {
       const { state, user, workspace } = snapshot.account;
       setPrivateSwrIdentity(
         state === "signed-in"

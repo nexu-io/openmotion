@@ -30,7 +30,9 @@ import { mount } from "./App";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
 import { useMagi2ModalSignal as useModal } from "./campaign/magi2LaunchModalConfig";
 import { motionLocalStorage, usesShellStorage } from "./storage";
+import { readSwrCache, setSwrCacheEnabledForTests, writeSwrCache } from "./swrCache";
 import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
+import { motionApi } from "./useWorkspace";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -123,6 +125,87 @@ it("keeps only the latest overlapping mount and reuses its unmount promise", asy
       nextContainer.remove();
       safeLocalStorage()?.removeItem(HOME_DRAFT_STORAGE_KEY);
     }
+  }
+});
+
+it("keeps hosted SWR snapshots in mount memory and preserves standalone persistence", async () => {
+  const key = "mount-swr-test";
+  const disk = safeLocalStorage()!;
+  const storageKey = `om:swr:v1:public:${key}`;
+  const diskKey = "om:swr:v1:public:standalone-swr-test";
+  const container = document.body.appendChild(document.createElement("div"));
+  setSwrCacheEnabledForTests(true);
+  disk.setItem(
+    diskKey,
+    JSON.stringify({
+      v: 1,
+      expiresAt: Date.now() + 60_000,
+      data: "standalone",
+    }),
+  );
+  const host = createFakeHost({ product: "motion", basePath: "/motion" });
+  let handle: MountHandle | undefined;
+  try {
+    history.replaceState(null, "", "/motion");
+    await act(async () => {
+      handle = mount(container, host.context());
+    });
+    expect.soft(readSwrCache("public", "standalone-swr-test")).toBeNull();
+    writeSwrCache("public", key, "hosted");
+    expect.soft(readSwrCache("public", key)).toBe("hosted");
+    expect.soft(disk.getItem(storageKey)).toBeNull();
+    await act(async () => handle?.unmount());
+
+    await act(async () => {
+      handle = mount(container, host.context());
+    });
+    expect.soft(readSwrCache("public", key)).toBeNull();
+    await act(async () => handle?.unmount());
+
+    history.replaceState(null, "", "/");
+    await act(async () => {
+      handle = mountLegacyStudio(container);
+    });
+    expect.soft(readSwrCache("public", "standalone-swr-test")).toBe("standalone");
+    writeSwrCache("public", key, "standalone");
+    expect.soft(JSON.parse(disk.getItem(storageKey) ?? "null")?.data).toBe("standalone");
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+    disk.removeItem(diskKey);
+    disk.removeItem(storageKey);
+    setSwrCacheEnabledForTests(null);
+  }
+});
+
+it("leaves standalone SWR data intact when a hosted request fails after unmount", async () => {
+  history.replaceState(null, "", "/motion");
+  const container = document.body.appendChild(document.createElement("div"));
+  const disk = safeLocalStorage()!;
+  const key = "om:swr:v1:private:standalone:untouched";
+  const response = Promise.withResolvers<Response>();
+  const latePath = "/late-response";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      url.endsWith(latePath)
+        ? response.promise
+        : Response.json({ error: "Sign in required" }, { status: 401 }),
+    ),
+  );
+  disk.setItem(key, "standalone");
+  const handle = mount(container, createFakeHost({ product: "motion" }).context());
+  try {
+    await act(async () => handle.ready);
+    const request = motionApi(latePath).catch((error: Error) => error);
+    await act(async () => handle.unmount());
+    response.resolve(Response.json({ error: "Sign in required" }, { status: 401 }));
+    expect(await request).toMatchObject({ status: 401 });
+    expect(disk.getItem(key)).toBe("standalone");
+  } finally {
+    await act(async () => handle.unmount());
+    disk.removeItem(key);
+    container.remove();
   }
 });
 

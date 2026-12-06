@@ -14,9 +14,30 @@ const DEFAULT_PRIVATE_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_PUBLIC_BYTES = 512 * 1024;
 const MAX_PRIVATE_BYTES = 256 * 1024;
 
-const memoryCache = new Map<string, SwrEnvelope<unknown>>();
-let activePrivateScope: string | null | undefined = undefined;
+function createMemoryCache(persistent: boolean) {
+  return {
+    entries: new Map<string, SwrEnvelope<unknown>>(),
+    privateScope: undefined as string | null | undefined,
+    persistent,
+  };
+}
+
+const standaloneCache = createMemoryCache(true);
+let cache = standaloneCache;
+
+export function connectSwrCache(standalone: boolean): () => void {
+  const current = standalone ? standaloneCache : createMemoryCache(false);
+  cache = current;
+  return () => {
+    if (cache === current) cache = standaloneCache;
+  };
+}
 let testModeOverride: boolean | null = null;
+
+export function captureSwrCache() {
+  const current = cache;
+  return () => cache === current;
+}
 
 function isTestRuntime(): boolean {
   if (testModeOverride !== null) return !testModeOverride;
@@ -27,6 +48,7 @@ function isTestRuntime(): boolean {
 }
 
 function getStorage(): Storage | null {
+  if (!cache.persistent) return null;
   try {
     return typeof localStorage !== "undefined" ? localStorage : null;
   } catch {
@@ -35,15 +57,15 @@ function getStorage(): Storage | null {
 }
 
 export function getPrivateSwrIdentity(): string | null {
-  if (activePrivateScope !== undefined) {
-    return activePrivateScope;
+  if (cache.privateScope !== undefined) {
+    return cache.privateScope;
   }
   const storage = getStorage();
   if (!storage) return null;
   try {
     const persisted = storage.getItem(PRIVATE_SCOPE_STORAGE_KEY);
-    activePrivateScope = persisted && persisted.trim() ? persisted.trim() : null;
-    return activePrivateScope;
+    cache.privateScope = persisted && persisted.trim() ? persisted.trim() : null;
+    return cache.privateScope;
   } catch {
     return null;
   }
@@ -66,7 +88,7 @@ export function setPrivateSwrIdentity(
     return false;
   }
   clearSwrScope("private");
-  activePrivateScope = nextScope;
+  cache.privateScope = nextScope;
   const storage = getStorage();
   if (storage) {
     try {
@@ -100,10 +122,10 @@ export function readSwrCache<T>(scope: SwrCacheScope, key: string): T | null {
   const k = fullKey(scope, key);
   if (!k) return null;
   const now = Date.now();
-  const inMem = memoryCache.get(k);
+  const inMem = cache.entries.get(k);
   if (inMem) {
     if (inMem.expiresAt > now) return inMem.data as T;
-    memoryCache.delete(k);
+    cache.entries.delete(k);
   }
   const storage = getStorage();
   if (!storage) return null;
@@ -125,7 +147,7 @@ export function readSwrCache<T>(scope: SwrCacheScope, key: string): T | null {
       expiresAt: parsed.expiresAt,
       data: parsed.data as T,
     };
-    memoryCache.set(k, envelope);
+    cache.entries.set(k, envelope);
     return envelope.data;
   } catch {
     try {
@@ -151,7 +173,7 @@ export function writeSwrCache<T>(
     expiresAt: now + Math.max(1000, ttlMs),
     data,
   };
-  memoryCache.set(k, envelope);
+  cache.entries.set(k, envelope);
   const storage = getStorage();
   if (!storage) return;
   try {
@@ -166,8 +188,8 @@ export function writeSwrCache<T>(
 
 export function clearSwrScope(scope: SwrCacheScope): void {
   const prefix = `${STORAGE_PREFIX}${scope}:`;
-  for (const key of [...memoryCache.keys()]) {
-    if (key.startsWith(prefix)) memoryCache.delete(key);
+  for (const key of [...cache.entries.keys()]) {
+    if (key.startsWith(prefix)) cache.entries.delete(key);
   }
   const storage = getStorage();
   if (!storage) return;
@@ -185,7 +207,7 @@ export function clearSwrScope(scope: SwrCacheScope): void {
 
 export function clearPrivateSwrCache(): void {
   clearSwrScope("private");
-  activePrivateScope = null;
+  cache.privateScope = null;
   const storage = getStorage();
   if (storage) {
     try {

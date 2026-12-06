@@ -20,6 +20,7 @@ import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 import { MotionDomScope } from "../utils/motionDom";
 import { startMotionStorage } from "./storage";
+import { connectSwrCache } from "./swrCache";
 import { createStudioPendingEdits } from "../utils/studioPendingEdits";
 import { createWorkspaceHistory } from "@/shell/history";
 import { createMagi2ModalSignal } from "./campaign/magi2LaunchModalConfig";
@@ -72,6 +73,7 @@ export function mount(
   let rendered: MountHandle | undefined;
   let unmounting: Promise<void> | undefined;
   const storage = startMotionStorage(ctx.bridge, standalone?.watchStorage);
+  const disconnectSwrCache = connectSwrCache(Boolean(standalone));
   const disconnectRuntime = connectHostRuntime(ctx.env, !standalone, ctx.basePath);
   function unmount() {
     return (unmounting ??= (async () => {
@@ -79,6 +81,7 @@ export function mount(
         rendered?.unmount();
       } finally {
         disconnectRuntime();
+        disconnectSwrCache();
         await storage.unmount();
       }
     })());
