@@ -165,17 +165,14 @@ describe("Studio product shell boundary", () => {
     expect(stale, `Remove the unused occurrences from ${baselineFile}.`).toEqual([]);
   }, 30_000);
 
-  it("keeps project sidebar navigation out of the standalone application chrome", () => {
+  it("keeps project sidebar navigation out of the standalone application chrome", async () => {
     const sidebar = path.join(studioDir, "src/motion/navigation/WorkspaceProjectNavigation.tsx");
     const adapter = path.join(studioDir, "src/motion/shell/applicationChrome.ts");
     const chrome = path.join(studioDir, "src/motion/ApplicationChrome.tsx");
+    const references = await resolvedModuleSites(sidebar, await getStudioResolver());
     expect
-      .soft(
-        collectModuleReferences(sidebar).map(({ specifier }) =>
-          resolveStudioModule(studioDir, sidebar, specifier),
-        ),
-      )
-      .not.toContain(adapter);
+      .soft(references.flatMap(({ targets }) => targets))
+      .not.toContain(realpathSync.native(adapter));
     expect(readFileSync(adapter, "utf8") + readFileSync(chrome, "utf8")).not.toContain(
       "WorkspaceUtilityActions",
     );

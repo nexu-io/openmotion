@@ -11,7 +11,7 @@ import {
   workspacePagePathname,
 } from "../utils/workspaceHistory";
 import { mount } from "./App";
-import { currentWorkspacePageHref } from "./workspacePageRouting";
+import { currentWorkspacePageHref } from "./navigation/workspacePageRouting";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
