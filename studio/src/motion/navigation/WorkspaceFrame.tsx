@@ -77,11 +77,7 @@ import {
   savePendingDraft,
   type ResumableDraft,
 } from "../sessionIntents";
-import {
-  requestSignIn,
-  useAccountSummary as useSessionAccount,
-  useStandaloneSession,
-} from "../sessionSdk";
+import { requestSignIn, useAccountSummary, useStandaloneSession } from "../sessionSdk";
 import { buildLoginUrl, useLegacyBillingAccount } from "@/shell/session";
 import {
   changesWorkspaceDestination,
@@ -611,7 +607,8 @@ function WorkspaceFrameInner({
     return () => window.removeEventListener("keydown", key);
   }, [editorActive, chrome, toggleSidebar]);
   const standaloneSession = useStandaloneSession();
-  const { account: sessionAccount } = useSessionAccount({ eager: !standaloneSession });
+  const { account: sessionAccount } = useAccountSummary({ eager: !standaloneSession });
+  const hostedSignedIn = !standaloneSession && sessionAccount?.state === "signed-in";
   const guestMode = standaloneSession
     ? Boolean(workspace.authRequired)
     : sessionAccount?.state === "signed-out" && sessionAccount.guestMode === true;
@@ -699,9 +696,7 @@ function WorkspaceFrameInner({
   const [autoResumeRetry, setAutoResumeRetry] = useState(0);
   useEffect(() => () => window.clearTimeout(autoResumeTimer.current), []);
   const canResume =
-    Boolean(workspace.status) &&
-    !guestMode &&
-    (standaloneSession || sessionAccount?.state === "signed-in");
+    Boolean(workspace.status) && !guestMode && (standaloneSession || hostedSignedIn);
   const { busy, catalogLoaded } = workspace;
   useEffect(() => {
     if (!canResume || busy) return;
@@ -788,18 +783,11 @@ function WorkspaceFrameInner({
     }
   };
   const hostedArchiveCatalogAvailable =
-    !standaloneSession &&
-    sessionAccount?.state === "signed-in" &&
-    workspace.authRequired &&
-    workspace.catalogLoaded;
-  const archives = useProjectArchives(
-    workspace,
-    flushEdits,
-    libraryBusy || (workspaceUnavailable && !hostedArchiveCatalogAvailable),
-    () => {
-      if (narrow) setSidebarOpen(false);
-    },
-  );
+    hostedSignedIn && workspace.authRequired && workspace.catalogLoaded;
+  const archivesDisabled = libraryBusy || (workspaceUnavailable && !hostedArchiveCatalogAvailable);
+  const archives = useProjectArchives(workspace, flushEdits, archivesDisabled, () => {
+    if (narrow) setSidebarOpen(false);
+  });
   const reconnecting = Boolean(
     workspace.connectionError && isConnectionFailure(workspace.connectionError),
   );
@@ -1445,12 +1433,9 @@ export function WorkspaceGoogleOneTap({
         key: "onetap-go-login",
         label: t("Go to sign in"),
         onClick: () => {
-          const loginUrl = buildLoginUrl(undefined, { hookId: "header_signin" });
-          if (navigateToLogin) {
-            navigateToLogin(loginUrl);
-          } else {
-            void requestSignIn({ hookId: "header_signin" });
-          }
+          if (navigateToLogin)
+            navigateToLogin(buildLoginUrl(undefined, { hookId: "header_signin" }));
+          else void requestSignIn({ hookId: "header_signin" });
         },
       });
     },

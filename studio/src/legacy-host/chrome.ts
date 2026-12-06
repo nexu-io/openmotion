@@ -88,9 +88,7 @@ export function createLegacyChrome(
         const requestId = isPlainObject(params) ? params.requestId : undefined;
         if (typeof requestId !== "string" || !requestId)
           return hostErr("INVALID_PARAMS", "Missing leave request ID");
-        return leave.confirm(requestId)
-          ? hostOk(null)
-          : hostErr("CONFLICT", "Leave request ended");
+        return leave.confirm(requestId) ? hostOk(null) : hostErr("CONFLICT", "Leave request ended");
       },
     } satisfies Omit<CapabilityHandlers<ChromeV1>, "requestSignIn" | "setTitle">,
     projects: provideCapability("projects@1", {

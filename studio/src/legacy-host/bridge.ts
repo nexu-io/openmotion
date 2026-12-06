@@ -11,12 +11,12 @@ import { legacyTracking, standaloneHostInfo } from "./tracking";
 
 export function createLegacyHost(openModelsSettings?: () => void) {
   const i18n = createLegacyI18n();
-  const session = createLegacySession(openModelsSettings);
-  const billing = createLegacyBilling(session.refreshAccount, () => i18n.locale);
   const chrome = createLegacyChrome(
     (request) => host.emit("chrome@1", "leaveRequested", request),
     (project) => host.emit("projects@1", "activeChanged", project),
   );
+  const session = createLegacySession(openModelsSettings, chrome.navigate);
+  const billing = createLegacyBilling(session.refreshAccount, () => i18n.locale);
   const host: ReturnType<typeof createHostBridge> = createHostBridge({
     info: standaloneHostInfo,
     providers: [

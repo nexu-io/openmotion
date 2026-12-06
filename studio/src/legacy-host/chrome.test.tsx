@@ -6,6 +6,7 @@ import { ShellProvider, type ShellProviderProps } from "@opendesignai/shell-sdk/
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi, type TestContext } from "vitest";
+import { clearAuthPendingDraft } from "../motion/authRecoveryStore";
 import { useShellActiveProject, useShellLeaveGuard } from "../motion/shell/workspaceEdits";
 import { createLegacyHost } from "./bridge";
 
@@ -168,6 +169,45 @@ it("keeps dirty edits guarded after a stale leave and reflects changes during a 
   await vi.advanceTimersByTimeAsync(0);
   await expect(second).resolves.toBe(true);
   expect(cleared()).toHaveLength(1);
+});
+
+it("guards standalone sign-in navigation while preserving the session intent", async ({
+  onTestFinished,
+}) => {
+  const host = createLegacyHost();
+  const sdk = await connectShell(host.context.bridge);
+  const requested = vi.fn();
+  const unsubscribe = sdk.chrome.on("leaveRequested", requested);
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const navigate = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    unsubscribe();
+    host.dispose();
+    clearAuthPendingDraft();
+    ask.mockRestore();
+    navigate.mockRestore();
+    vi.useRealTimers();
+  });
+
+  await sdk.chrome.setLeaveGuard({ guard: { message: "Unsaved Motion edits" } });
+  const intent = {
+    action: "create_project",
+    returnTo: "/motion",
+    idempotencyKey: "create-1",
+    data: { autoResume: true, homeDraftSnapshot: "Draft project" },
+  };
+  const signIn = sdk.chrome.requestSignIn({ intent });
+  await vi.advanceTimersByTimeAsync(LEAVE_GUARD_TIMEOUT_MS);
+
+  expect(await signIn).toMatchObject({ ok: false, error: { code: "ABORTED" } });
+  expect(requested).toHaveBeenCalledExactlyOnceWith({
+    reason: "navigate",
+    requestId: expect.any(String),
+  });
+  expect(ask).toHaveBeenCalledExactlyOnceWith("Unsaved Motion edits");
+  expect(navigate).not.toHaveBeenCalled();
+  expect(await sdk.session.readPendingIntent()).toMatchObject({ ok: true, data: { intent } });
 });
 
 it("binds standalone settings and publishes changes to the active project", async ({

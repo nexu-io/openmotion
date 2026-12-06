@@ -221,7 +221,11 @@ it("sends mounted settings to the shell and opens Brand Kit within Motion", asyn
       expect.soft(location.pathname).toBe(editor);
     }
 
-    await act(async () => navigateWorkspaceHistory("/model-hub/gemini-4"));
+    await act(async () => {
+      shell.state.account = { state: "signed-out" };
+      shell.emit("session@1", "accountChanged", shell.state.account);
+      await navigateWorkspaceHistory("/model-hub/gemini-4");
+    });
     const modelSignIn = target.querySelector<HTMLButtonElement>(
       ".om-model-hub-hero button[data-primary]",
     );

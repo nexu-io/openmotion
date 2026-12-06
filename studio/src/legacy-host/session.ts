@@ -4,10 +4,11 @@ import {
   hostOk,
   isInAppPath,
   provideCapability,
-  type ChromeV1,
   type HostHandlerContext,
+  type HostInvokeResult,
   type PendingIntent,
   type SessionAccount,
+  type SignInRequest,
 } from "@opendesignai/contracts";
 import {
   buildLoginUrl,
@@ -93,13 +94,12 @@ function readIntent(): PendingIntent | null {
   };
 }
 
-async function requestSignIn({
-  mode,
-  returnTo,
-  intent,
-  hookId,
-  entryId,
-}: ChromeV1["methods"]["requestSignIn"]["params"]) {
+type SignInNavigation = (url: string) => Promise<HostInvokeResult<null>>;
+
+async function requestSignIn(
+  { mode, returnTo, intent, hookId, entryId }: SignInRequest,
+  navigate?: SignInNavigation,
+) {
   const target = returnTo ?? intent?.returnTo;
   if (target !== undefined && !isInAppPath(target)) {
     return hostErr("INVALID_PARAMS", "Invalid return path");
@@ -119,16 +119,28 @@ async function requestSignIn({
   }
   const loginUrl = buildLoginUrl(target, { hookId, entryId });
   if (isDesktopApp()) {
-    const result = await startDesktopBrowserLogin({ loginUrl, returnTo: target });
+    const result = await startDesktopBrowserLogin({
+      loginUrl,
+      returnTo: target,
+      navigate:
+        navigate &&
+        (async (url) => {
+          const navigation = await navigate(url);
+          if (!navigation.ok) throw new Error(navigation.error.message);
+        }),
+    });
     return result.ok
       ? hostOk({ started: true })
       : hostErr("INTERNAL_ERROR", result.error ?? "Sign-in failed");
   }
-  window.location.assign(loginUrl);
+  if (navigate) {
+    const navigation = await navigate(loginUrl);
+    if (!navigation.ok) return navigation;
+  } else window.location.assign(loginUrl);
   return hostOk({ started: true });
 }
 
-export function createLegacySession(openModelsSettings?: () => void) {
+export function createLegacySession(openModelsSettings?: () => void, navigate?: SignInNavigation) {
   let pendingRead: Promise<CloudAccountSummary | undefined> | undefined;
   function refreshAccount(force = false) {
     if (force) {
@@ -169,7 +181,7 @@ export function createLegacySession(openModelsSettings?: () => void) {
     provider,
     refreshAccount,
     chrome: {
-      requestSignIn,
+      requestSignIn: (request: SignInRequest) => requestSignIn(request, navigate),
       openSettings: ({ section }: Record<string, unknown>) => {
         if (section !== "models" || !openModelsSettings) {
           return hostErr("UNSUPPORTED", "Settings section unavailable");
