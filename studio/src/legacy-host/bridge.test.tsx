@@ -76,10 +76,11 @@ it("exposes the runtime context and the standalone language through i18n@1", asy
       methods: ["get", "set", "remove"],
     }),
     expect.objectContaining({ name: "session", version: "1.0.0", status: "available" }),
+    expect.objectContaining({ name: "billing", version: "1.0.0", status: "available" }),
     expect.objectContaining({
       name: "chrome",
       status: "degraded",
-      methods: ["setTitle", "requestSignIn"],
+      methods: ["setTitle", "requestSignIn", "openSettings"],
     }),
   ]);
   expect(await bridge.invoke("i18n@1", "listLocales")).toEqual({

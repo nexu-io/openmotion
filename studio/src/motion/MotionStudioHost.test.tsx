@@ -22,7 +22,10 @@ vi.mock("./assetClient", () => ({
   assetRequest: vi.fn(async () => ({ assets: [], total: 0, nextOffset: null })),
 }));
 vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
-vi.mock("./AccountSettings", () => ({ useAccountSummary: () => ({ account: null }) }));
+vi.mock("./AccountSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./AccountSettings")>()),
+  useAccountSummary: () => ({ account: null }),
+}));
 vi.mock("./ExploreStudios", async () => {
   const { useWorkspaceChrome } = await import("./WorkspaceChromeContext");
   return {

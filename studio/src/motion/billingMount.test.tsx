@@ -82,6 +82,7 @@ afterEach(async () => {
 it("routes mounted billing actions and saves browser diagnostics inside the mount", async () => {
   const host = createFakeHost({
     product: "motion",
+    env: { mode: "web", features: { diskless: false } },
     handlers: {
       "billing@1": { getResolutionCap: () => hostErr("UNSUPPORTED", "Cap unavailable") },
     },
@@ -154,6 +155,26 @@ it("routes mounted billing actions and saves browser diagnostics inside the moun
   await act(async () => handle?.unmount());
   handle = undefined;
   expect(host.activeSubscriptions()).toBe(0);
+});
+
+it("keeps standalone billing and sign-in available alongside window titles", async () => {
+  const title = document.title;
+  const standalone = createLegacyHost();
+  try {
+    const sdk = await connectShell(standalone.context.bridge);
+    expect(await sdk.chrome.requestSignIn({ returnTo: "//outside.example" })).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_PARAMS" },
+    });
+    expect(await sdk.billing.getResolutionCap({ modelId: "gpt-image-2" })).toMatchObject({
+      ok: true,
+    });
+    expect(await sdk.chrome.setTitle({ title: "Billing settings" })).toMatchObject({ ok: true });
+    expect(document.title).toBe("Billing settings");
+  } finally {
+    standalone.dispose();
+    document.title = title;
+  }
 });
 
 it("maps the standalone bridge to the existing plan rules, modal and return refresh", async () => {

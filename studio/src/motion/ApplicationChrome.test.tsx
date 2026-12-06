@@ -28,7 +28,8 @@ vi.mock("./shell/frame", () => ({
     navigationCollapsed: false,
   }),
 }));
-vi.mock("./AccountSettings", () => ({
+vi.mock("./AccountSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./AccountSettings")>()),
   useAccountSummary: () => ({
     account: accountHook.account,
     refresh: accountHook.refresh,
