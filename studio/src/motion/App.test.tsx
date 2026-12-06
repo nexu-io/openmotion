@@ -26,6 +26,8 @@ import {
 } from "../utils/workspaceHistory";
 import { mount } from "./App";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
+import { motionLocalStorage, usesShellStorage } from "./storage";
+import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -77,6 +79,47 @@ it.each([false, true])("waits for host storage before rendering (unmounted: %s)"
     pending.resolve(hostOk({ value: null }));
     await act(async () => handle.unmount());
     container.remove();
+  }
+});
+
+it("keeps only the latest overlapping mount and reuses its unmount promise", async () => {
+  history.replaceState(null, "", "/motion");
+  for (const sameBridge of [true, false]) {
+    const firstContainer = document.body.appendChild(document.createElement("div"));
+    const nextContainer = document.body.appendChild(document.createElement("div"));
+    const pending = Promise.withResolvers<ReturnType<typeof hostOk<{ value: null }>>>();
+    const firstHost = createFakeHost({
+      product: "motion",
+      handlers: { "storage@1": { get: () => pending.promise } },
+    });
+    const nextHost = sameBridge ? firstHost : createFakeHost({ product: "motion" });
+    const first = mount(firstContainer, firstHost.context());
+    await act(async () => {});
+    const next = mount(nextContainer, nextHost.context());
+    try {
+      if (sameBridge) await act(async () => first.unmount());
+      await act(async () => pending.resolve(hostOk({ value: null })));
+      expect.soft(firstContainer.childElementCount).toBe(0);
+      expect.soft(nextContainer.childElementCount).toBe(1);
+      if (!sameBridge) await act(async () => first.unmount());
+      expect.soft(usesShellStorage()).toBe(true);
+      await motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "host draft");
+      expect.soft(safeLocalStorage()?.getItem(HOME_DRAFT_STORAGE_KEY)).toBeNull();
+      await act(async () => {
+        const unmounting = next.unmount();
+        expect.soft(next.unmount()).toBe(unmounting);
+        await unmounting;
+      });
+    } finally {
+      pending.resolve(hostOk({ value: null }));
+      await act(async () => {
+        await first.unmount();
+        await next.unmount();
+      });
+      firstContainer.remove();
+      nextContainer.remove();
+      safeLocalStorage()?.removeItem(HOME_DRAFT_STORAGE_KEY);
+    }
   }
 });
 

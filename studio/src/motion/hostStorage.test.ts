@@ -77,6 +77,60 @@ it("restores static and route storage from the shell after remount", async () =>
   expect(motionSessionStorage.getItem(errorKey)).toBe("A session error");
 });
 
+it("drains in-flight and queued writes before hydrating a replacement mount", async () => {
+  for (const explicitUnmount of [false, true]) {
+    const values = new Map<unknown, string>();
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const get = vi.fn(({ key }) => hostOk({ value: values.get(key) ?? null }));
+    const previous = createFakeHost({
+      product: "motion",
+      handlers: {
+        "storage@1": {
+          set: async ({ key, value }) => {
+            if (value === "first draft") {
+              started.resolve();
+              await release.promise;
+            }
+            values.set(key, String(value));
+            return hostOk(null);
+          },
+        },
+      },
+    });
+    const next = createFakeHost({
+      product: "motion",
+      handlers: {
+        "storage@1": {
+          get,
+          set: async ({ key, value }) => {
+            values.set(key, String(value));
+            return hostOk(null);
+          },
+        },
+      },
+    });
+    await mountMotionStorage(previous.bridge);
+    const first = motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "first draft");
+    await started.promise;
+    const queued = motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "queued draft");
+    const stopped = explicitUnmount ? unmountMotionStorage() : undefined;
+    const ready = mountMotionStorage(next.bridge);
+    try {
+      expect.soft(get).not.toHaveBeenCalled();
+      release.resolve();
+      await ready;
+      expect.soft(motionLocalStorage.getItem(HOME_DRAFT_STORAGE_KEY)).toBe("queued draft");
+      await motionLocalStorage.setItem(HOME_DRAFT_STORAGE_KEY, "new draft");
+    } finally {
+      release.resolve();
+      await Promise.all([first, queued, stopped, ready]);
+      await unmountMotionStorage();
+    }
+    expect.soft(values.get(HOME_DRAFT_STORAGE_KEY)).toBe("new draft");
+  }
+});
+
 it("copies allowlisted legacy values in the fake shell once and retains the source", async () => {
   const host = createFakeHost({
     product: "motion",

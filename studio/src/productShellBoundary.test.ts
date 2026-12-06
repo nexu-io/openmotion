@@ -176,6 +176,25 @@ describe("Studio product shell boundary", () => {
     expect(stale, `Remove the unused occurrences from ${baselineFile}.`).toEqual([]);
   }, 30_000);
 
+  it("rejects direct product imports of the standalone storage provider", async (context) => {
+    const checkout = fixtureCheckout(context);
+    const product = "studio/src/template-guide/product.ts";
+    const provider = "studio/src/legacy-host/storage.ts";
+    for (const file of [product, provider]) {
+      mkdirSync(path.dirname(path.join(checkout, file)), { recursive: true });
+    }
+    writeFileSync(path.join(checkout, product), 'import "../legacy-host/storage";');
+    writeFileSync(path.join(checkout, provider), "export const provider = {};\n");
+    const { violations } = await scanProductImports(
+      checkout,
+      new Set([product, provider]),
+      shellFiles,
+      new Set(),
+      [],
+    );
+    expect(violations).toEqual([`${product}:1 imports ${provider}. ${fixImport(provider)}`]);
+  });
+
   it("keeps project sidebar navigation out of the standalone application chrome", async () => {
     const sidebar = path.join(studioDir, "src/motion/navigation/WorkspaceProjectNavigation.tsx");
     const adapter = path.join(studioDir, "src/motion/shell/applicationChrome.ts");
