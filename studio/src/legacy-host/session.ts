@@ -139,8 +139,10 @@ export function createLegacySession() {
 
   const provider = provideCapability("session@1", {
     async getAccount({ refresh: force }) {
-      const cached = getCachedAccountSummary();
-      return hostOk(toAccount(!force && cached ? cached : await refreshAccount(force)));
+      const account = force
+        ? await refreshAccount(true)
+        : (getCachedAccountSummary() ?? (await refreshAccount()));
+      return hostOk(toAccount(account ?? getCachedAccountSummary()));
     },
     reportAuthFailure({ status, code, message, returnTo }) {
       if (returnTo !== undefined && !isInAppPath(returnTo)) {

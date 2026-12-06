@@ -311,3 +311,32 @@ it("round-trips the existing pending intent and reports an auth failure through 
     error: { code: "INVALID_PARAMS" },
   });
 });
+
+it("returns the latest account when a legacy refresh overtakes the SDK read", async ({
+  onTestFinished,
+}) => {
+  const { connectShell } = await import("@opendesignai/shell-sdk");
+  const { refreshAccountSummary, resetAccountSummaryCacheForTest } =
+    await import("../motion/AccountSettings");
+  const { context, dispose } = createLegacyHost();
+  resetAccountSummaryCacheForTest();
+  const stale = Promise.withResolvers<Response>();
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockReturnValueOnce(stale.promise)
+    .mockResolvedValueOnce(Response.json({ state: "signed-in", user: { id: "current" } }));
+  onTestFinished(() => {
+    fetch.mockRestore();
+    resetAccountSummaryCacheForTest();
+    dispose();
+  });
+  const sdk = await connectShell(context.bridge);
+  const firstRead = sdk.session.getAccount();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+  await refreshAccountSummary(false);
+  stale.resolve(Response.json({ state: "signed-out" }));
+  expect(await firstRead).toMatchObject({
+    ok: true,
+    data: { state: "signed-in", user: { id: "current" } },
+  });
+});
