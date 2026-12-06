@@ -73,7 +73,10 @@ export function inventoryProblems(checkout: string) {
   const baseline = listedFiles(checkout, baselineFile);
   const problems = new Set<string>();
   const approvedMoves = new Set<string>();
-  for (const row of listedFiles(checkout, shellMovesFile)) {
+  const moveRows = existsSync(path.join(checkout, shellMovesFile))
+    ? listedFiles(checkout, shellMovesFile)
+    : [];
+  for (const row of moveRows) {
     const columns = row.split("\t");
     if (columns.length !== 2 || columns.some((column) => !column.trim())) {
       problems.add(`Expected two tab-separated paths in ${shellMovesFile}: ${JSON.stringify(row)}`);
