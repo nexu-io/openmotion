@@ -215,6 +215,49 @@ function fixtureCheckout({ onTestFinished }: TestContext) {
 }
 
 describe("Studio product shell boundary regressions", () => {
+  const from = "studio/src/shell.ts";
+  const to = "studio/src/product.ts";
+
+  it.for([
+    { name: "allows a registered shell rename", rows: [`${from}\t${to}`], allowed: true },
+    { name: "rejects an unregistered shell rename", rows: [], allowed: false },
+    {
+      name: "rejects a shell rename when only unrelated pairs are registered",
+      rows: [`${from}\tstudio/src/other-product.ts`, `studio/src/other-shell.ts\t${to}`],
+      allowed: false,
+    },
+  ])("$name", ({ rows, allowed }, context) => {
+    const checkout = fixtureCheckout(context);
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: checkout });
+    git("init", "-q");
+    mkdirSync(path.join(checkout, "scripts/boundary"), { recursive: true });
+    writeFileSync(path.join(checkout, shellInventory), from + "\n");
+    writeFileSync(path.join(checkout, baselineFile), "");
+    writeFileSync(path.join(checkout, from), "export const shell = true;\n");
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=Shell Inventory Test",
+      "-c",
+      "user.email=shell-test@example.com",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      "Add shell fixture",
+    );
+    git("mv", from, to);
+    writeFileSync(path.join(checkout, shellInventory), "");
+    writeFileSync(path.join(checkout, "scripts/boundary/shell-moves.txt"), rows.join("\n"));
+    expect(inventoryProblems(checkout)).toEqual(
+      allowed
+        ? []
+        : [
+            `List the new path in ${shellInventory}: ${from} -> ${to}. Shell inventory moves require platform owner approval.`,
+          ],
+    );
+  });
+
   it.for(["virtual:openmotion-i18n/meta", "virtual:openmotion-i18n/locale/ja"])(
     "reports the private translation module %s in product source",
     async (id, context) => {
