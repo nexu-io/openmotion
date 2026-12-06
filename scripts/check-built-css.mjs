@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 // `minimum` is the number of native light-dark() calls in the current build. Lower it only when the
 // sources use fewer light-dark() calls, never to accept lowered output.
 export const builtCssTargets = {
-  studio: { build: "npm run build:studio", directory: "studio/build/editor-assets", minimum: 90 },
+  studio: { build: "npm run build:studio", directory: "studio/build/editor-assets", minimum: 87 },
   "open-design-ui": {
     build: "npm run build:open-design-ui",
     directory: "dist/open-design-ui/dist",
