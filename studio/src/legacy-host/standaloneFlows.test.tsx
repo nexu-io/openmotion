@@ -7,13 +7,16 @@ import {
   buildBrowserTrackingRuntimeConfig,
   TRACKING_RUNTIME_CONFIG_ELEMENT_ID,
 } from "../../../shared/tracking-runtime-config";
-import { LOCALE_STORAGE_KEY } from "../i18n/localePreference";
-import { refreshAccountSummary, resetAccountSummaryCacheForTest } from "../motion/AccountSettings";
+import { LOCALE_STORAGE_KEY } from "../legacy-shell/i18n/localePreference";
+import {
+  refreshAccountSummary,
+  resetAccountSummaryCacheForTest,
+} from "../legacy-shell/settings/AccountSettings";
 import { openBillingCheckout, openBillingUpgrade, useBillingSummary } from "../motion/billingSdk";
 import {
   consumeExternalCheckoutPending,
   hasEntitlementModalListeners,
-} from "../motion/entitlementModalBus";
+} from "../motion/runtime/entitlementModalBus";
 import { runtimeMode } from "../motion/hostRuntime";
 import { MediaGatewayProvider } from "../motion/MediaGatewayContext";
 import { requestSignIn } from "../motion/sessionSdk";
@@ -21,10 +24,10 @@ import { useI18n } from "../motion/shell/i18n";
 import { flushMotionTracking, trackMotion } from "../motion/shell/tracking";
 import { motionLocalStorage, usesShellStorage } from "../motion/storage";
 import { HOME_DRAFT_STORAGE_KEY, STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
-import { resetMotionTrackingForTests } from "../motion/tracking";
+import { resetMotionTrackingForTests } from "../legacy-shell/tracking/tracking";
 import { safeLocalStorage, safeSessionStorage } from "../utils/safeStorage";
-import { isCloudFeatureEnabled } from "../utils/cloudFeatures";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { isCloudFeatureEnabled } from "../motion/runtime/cloudFeatures";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import {
   migrateStudioThemePreferences,
   readStudioThemePreferences,
