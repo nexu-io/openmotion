@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { findGlobalSelectors } from "@opendesignai/contracts/testing";
 import postcss from "postcss";
 import { describe, expect, test } from "vitest";
@@ -48,6 +49,30 @@ describe("motion CSS scope", () => {
     expect(css).toContain("@keyframes motion-spin { to { rotate: 1turn } }");
     expect(css).not.toContain("@layer properties");
     expect(css).not.toContain(":root");
+  });
+
+  test("preserves selector-list whitespace around scoped subjects and pseudo-elements", () => {
+    const anchor = ':where([data-od-product="motion"],[data-od-product="motion"] *)';
+    const input = '.a , .b { color: red } *, ::before, ::after { content: "" }';
+    const { css } = postcss([scopeMotionCss]).process(input, { from: undefined });
+
+    expect(css).toBe(
+      `.a${anchor} , .b${anchor} { color: red } *${anchor}, ${anchor}::before, ${anchor}::after { content: "" }`,
+    );
+  });
+
+  test("lets typography utilities override the product root child defaults", () => {
+    const source = readFileSync(new URL("../motion/theme.css", import.meta.url), "utf8");
+    const theme = postcss.parse(source);
+    const defaults = theme.nodes.find(
+      (node) => node.type === "atrule" && node.name === "layer" && node.params === "base",
+    );
+
+    expect(defaults).toMatchObject({
+      nodes: expect.arrayContaining([
+        expect.objectContaining({ selector: ':where([data-od-product="motion"]) > *' }),
+      ]),
+    });
   });
 });
 
@@ -114,6 +139,21 @@ describe("motion CSS namespace", () => {
         "b.css": "@keyframes motion-slide { to { opacity: 1 } }",
       }).validate(),
     ).toThrow("CSS namespace collision: motion-slide");
+  });
+
+  test("checks animation variables through chains of declarations in other stylesheets", () => {
+    const sheets = {
+      "entry.css": "@keyframes spin {} :root { --my-anim: motion-spin 1s linear infinite }",
+      "theme.css": ":root { --spinner: var(--my-anim) }",
+      "lazy.css": ".spinner { animation: var(--spinner) }",
+    };
+    expect(() => bundle(motionCssNamespace(), sheets).validate()).not.toThrow();
+    expect(() =>
+      bundle(motionCssNamespace(), {
+        ...sheets,
+        "override.css": ".fast { --my-anim: spin 200ms linear infinite }",
+      }).validate(),
+    ).toThrow("lazy.css: animation refers to undefined keyframes spin");
   });
 
   test.each([
