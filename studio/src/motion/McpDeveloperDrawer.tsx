@@ -7,8 +7,8 @@ import { PlatformIcon } from "../../../packages/design-system/react/PlatformIcon
 import { Tab, TabPanel, Tabs, TabsList } from "../components/ui/Tabs";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "@/shell/features";
-import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
+import { GITHUB_REPOSITORY } from "./runtime/githubRepository";
 import {
   filterMcpFaqEntries,
   mcpCapabilities,

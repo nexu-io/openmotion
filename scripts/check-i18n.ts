@@ -8,7 +8,7 @@ import {
   NON_ENGLISH_LOCALES,
   type Message,
   type NonEnglishLocale,
-} from "../studio/src/i18n/manifest.ts";
+} from "../studio/src/motion/i18n/manifest.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
@@ -108,7 +108,7 @@ export async function checkI18n(): Promise<void> {
     const rel = `studio/src/i18n/${entry}`;
     assert.ok(
       registeredPaths.has(rel),
-      `Unregistered i18n JSON file "${rel}". Add it to I18N_EXTENSION_SOURCES in studio/src/i18n/manifest.ts.`,
+      `Unregistered i18n JSON file "${rel}". Add it to I18N_EXTENSION_SOURCES in studio/src/motion/i18n/manifest.ts.`,
     );
   }
   for (const entry of await readdir(path.join(root, "studio/src/i18n/skill-library"))) {

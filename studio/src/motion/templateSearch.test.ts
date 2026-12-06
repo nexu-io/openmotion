@@ -9,7 +9,7 @@ import {
   validReferenceLink,
 } from "./templateSearch";
 import translations from "../i18n/template-search-ui.json";
-import { languages, translate } from "../i18n/messages";
+import { languages, translate } from "./i18n/messages";
 const t = (value: string) => value;
 const entry = (fields: Partial<GalleryTemplate>): GalleryTemplate => ({
   id: "reference-one",

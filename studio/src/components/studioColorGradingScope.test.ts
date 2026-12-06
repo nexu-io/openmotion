@@ -2,7 +2,7 @@
 import { expect, it, vi } from "vitest";
 import type { OrderedTextEditOperation } from "../../../shared/ordered-text-edits";
 import { applyTextPatch } from "../../../shared/text-patch";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { applyColorGradingScopeUpdate } from "./studioColorGradingScope";
 
 it("paints consecutive scope edits from a cold hosted source without waiting for earlier receipts", async () => {

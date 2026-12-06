@@ -6,7 +6,7 @@ import { orderedEditFixture } from '../../tests/orderedEditFixture';
 import { TimelineHistoryButtons } from '../components/TimelineHistoryButtons';
 import { mountedCanvasVersion } from '../components/editor/isolatedSourceTarget';
 import { usePlayerStore } from '../player/store/playerStore';
-import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { setCachedCloudDisklessMode } from '../motion/runtime/cloudRuntime';
 import { saveCloudTimeline } from '../utils/cloudTimelineEdit';
 import { submitStudioCommands } from '../utils/projectEditBatch';
 import { trackStudioPendingEdit } from '../utils/studioPendingEdits';

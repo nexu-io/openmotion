@@ -15,7 +15,7 @@ import type { IntegrationInfo } from "../shared/integration";
 import { mountTemplates } from "./template-gallery";
 import type { TemplateGalleryEvent } from "./template-gallery";
 import { localizeFragment } from "./i18n";
-import type { Locale, Translate } from "../studio/src/i18n/messages";
+import type { Locale, Translate } from "../studio/src/motion/i18n/messages";
 
 export function mountConnection(
   root: HTMLElement,

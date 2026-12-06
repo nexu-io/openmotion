@@ -3,7 +3,7 @@
 import { orderedEditFixture } from "../../tests/orderedEditFixture";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { usePlayerStore, type TimelineElement } from "../player";
 import { applyRippleShifts, useTimelineDeleteOps } from "./useTimelineDeleteOps";
 import { installReactActEnvironment, mountReactHarness } from "./domSelectionTestHarness";

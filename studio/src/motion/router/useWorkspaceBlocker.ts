@@ -1,10 +1,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useBlocker, useLocation } from "react-router";
-import { editorProjectIdFromPath } from "../../../shared/spa-routes";
-import { useI18n } from "../motion/shell/i18n";
-import { requestedProject } from "../motion/workspaceRouting";
-import { useWorkspaceHistory } from "../utils/workspaceHistory";
-import { readWorkspacePage } from "../motion/navigation/workspacePageRouting";
+import { editorProjectIdFromPath } from "../../../../shared/spa-routes";
+import { useI18n } from "../shell/i18n";
+import { requestedProject } from "../workspaceRouting";
+import { useWorkspaceHistory } from "../runtime/workspaceHistory";
+import { readWorkspacePage } from "../navigation/workspacePageRouting";
 
 export type WorkspaceBlockerOptions = {
   enabled: boolean;

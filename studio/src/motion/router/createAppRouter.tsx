@@ -7,7 +7,7 @@ import {
   parsePath,
   type RouteObject,
 } from "react-router";
-import { defaultWorkspaceHistory, type WorkspaceHistory } from "../utils/workspaceHistory";
+import { defaultWorkspaceHistory, type WorkspaceHistory } from "../runtime/workspaceHistory";
 import { resolveMountedBookmark, LegacyQueryRedirect } from "./LegacyQueryRedirect";
 import { getRouteDefinition, type WorkspaceRouteId } from "./routeRegistry";
 

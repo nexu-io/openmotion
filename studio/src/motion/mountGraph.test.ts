@@ -1,7 +1,9 @@
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveConfig } from "vite";
 import { expect, it } from "vitest";
+import { listedFiles, shellInventory } from "../../../scripts/boundary/policy";
 import { resolvedModuleSites, studioModuleResolver } from "../../../scripts/boundary/references";
 import viteConfig from "../../vite.config";
 
@@ -46,7 +48,7 @@ const legacyOnly = [
 ];
 
 it("keeps standalone SPA shell modules out of the Motion mount graph", async () => {
-  const root = fileURLToPath(new URL("../../../", import.meta.url));
+  const root = realpathSync(fileURLToPath(new URL("../../../", import.meta.url)));
   const studio = path.join(root, "studio/src");
   const entry = path.join(studio, "motion/App.tsx");
   const resolve = studioModuleResolver(
@@ -54,14 +56,14 @@ it("keeps standalone SPA shell modules out of the Motion mount graph", async () 
   );
   const chains = new Map([[entry, "motion/App.tsx"]]);
   for (const [file, chain] of chains) {
+    if (!/\.(?:[cm]?[jt]sx?|css)$/.test(file)) continue;
     const references = await resolvedModuleSites(file, resolve);
     for (const { usage, targets } of references) {
       if (usage === "type") continue;
       for (const target of targets) {
         if (
-          target.startsWith(root) &&
+          target.startsWith(root + path.sep) &&
           !target.includes(`${path.sep}node_modules${path.sep}`) &&
-          /\.(?:[cm]?[jt]sx?|css)$/.test(target) &&
           !chains.has(target)
         ) {
           chains.set(target, `${chain} → ${path.relative(studio, target)}`);
@@ -74,4 +76,7 @@ it("keeps standalone SPA shell modules out of the Motion mount graph", async () 
   expect(chains.has(path.join(studio, "motion/ExploreStudios.tsx"))).toBe(true);
   expect(chains.has(path.join(studio, "motion/shell/i18n.ts"))).toBe(true);
   expect(legacyOnly.flatMap((file) => chains.get(path.join(studio, file)) ?? [])).toEqual([]);
+  expect(
+    listedFiles(root, shellInventory).flatMap((file) => chains.get(path.join(root, file)) ?? []),
+  ).toEqual([]);
 }, 30_000);

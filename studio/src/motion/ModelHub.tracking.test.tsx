@@ -35,7 +35,7 @@ vi.mock("./useMediaCatalog", () => ({
 const { ModelHub, resetModelHubCaseImpressions } = await import("./ModelHub");
 const { I18nProvider } = await import("../i18n/I18n");
 const { findModelHub } = await import("./modelHubs");
-const { consumeExternalCheckoutPending } = await import("./entitlementModalBus");
+const { consumeExternalCheckoutPending } = await import("./runtime/entitlementModalBus");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { probeSourceElement, sourceProbeMessages } from "./probeSourceElement";
-import { languages, translate } from "../../i18n/messages";
+import { languages, translate } from "../../motion/i18n/messages";
 import { toastErrorMessage } from "../ui/toastErrorMessage";
 
 afterEach(() => vi.unstubAllGlobals());

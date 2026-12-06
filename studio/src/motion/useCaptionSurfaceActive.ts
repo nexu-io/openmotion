@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
 import { PANEL_DEFINITIONS } from "../components/dock/panelRegistry";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useOptionalWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 
 /** Hidden dock tabs retain editing state without doing background discovery. */
 export function useCaptionSurfaceActive(panel: "transcript" | "captions" | "timeline") {

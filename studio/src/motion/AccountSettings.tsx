@@ -31,7 +31,7 @@ import { StudioToastViewport } from "../components/StudioToastViewport";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
 import { useNotifyProvidersChanged } from "./useProviderDirectory";
 import { clearPrivateSwrCache, setPrivateSwrIdentity } from "./swrCache";
-import { markAuthenticatedSession } from "./authRecoveryStore";
+import { markAuthenticatedSession } from "./runtime/authRecoveryStore";
 import {
   markOdSilentSignInResolved,
   optOutOfOdSilentSignIn,
@@ -44,7 +44,7 @@ import {
   MULTIMODAL_CAPABILITIES,
   resolveDefaultConsoleUrl,
   subscriptionEntryId,
-} from "./accountOffer";
+} from "./runtime/accountOffer";
 import { isDisplayablePlan, planLabel } from "./BalanceEntry";
 import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive, useBlackFridayActive } from "./campaign";
 import { suppressOneTapAfterConfirmedLogout } from "./googleOneTap";

@@ -14,14 +14,14 @@ import { parseProjectIdFromHash } from "../utils/projectRouting";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
 import { useStudioLoadReport } from "./pageViews";
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
 import {
   editorProjectIdFromPath,
   isNotFoundSpaPath,
   isStandaloneSpaPath,
 } from "../../../shared/spa-routes";
 import { prehydrateMotionRoute } from "./storage";
-import { StudioRouterProvider } from "@/shell/router";
+import { StudioRouterProvider } from "./router/createAppRouter";
 import { readWorkspacePage } from "./navigation/workspacePageRouting";
 import type { MotionAuthFailure } from "./sessionIntents";
 

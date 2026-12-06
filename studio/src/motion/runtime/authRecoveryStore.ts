@@ -1,5 +1,5 @@
-import { motionLocalStorage } from "./storage";
-import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
+import { motionLocalStorage } from "../storage";
+import { HOME_DRAFT_STORAGE_KEY } from "../storageKeys";
 export const AUTH_PENDING_DRAFT_KEY = "openmotion.auth.pending-draft.v1";
 export { HOME_DRAFT_STORAGE_KEY };
 export const STUDIO_DRAFTS_STORAGE_KEY = "openmotion.studio.drafts.v1";

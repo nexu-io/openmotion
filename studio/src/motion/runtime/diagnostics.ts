@@ -1,4 +1,4 @@
-import { redactDiagnostic } from "../../../scripts/diagnostic-redaction.mjs";
+import { redactDiagnostic } from "../../../../scripts/diagnostic-redaction.mjs";
 
 const storageKey = "motion.local-diagnostics.v1";
 type DiagnosticEvent = { time: string; kind: string; message: string; stack: string };

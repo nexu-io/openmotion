@@ -7,7 +7,7 @@ import { AuthRecoveryNotice } from "../motion/authRecovery";
 import { DesktopUpdatePrompt } from "../motion/DesktopUpdatePrompt";
 import { EntitlementModalHost } from "../motion/EntitlementModalHost";
 import { StandaloneSlotsContext } from "../motion/StandaloneSlotsContext";
-import { lazyPage } from "../router/lazyPages";
+import { lazyPage } from "../motion/router/lazyPages";
 import { WorkspaceGoogleOneTap } from "./WorkspaceGoogleOneTap";
 
 export function LegacyMagi2Modal(props: ComponentProps<typeof Magi2LaunchModal>) {

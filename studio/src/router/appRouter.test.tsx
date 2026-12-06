@@ -7,11 +7,11 @@ import {
   StudioRouterProvider as AppStudioRouterProvider,
   createAppRouter,
   type AppRouteHandle,
-} from "./createAppRouter";
-import { resolveLegacyQueryRedirect } from "./LegacyQueryRedirect";
-import { KeepAliveSlot, useKeepAliveVisited } from "./KeepAliveOutlet";
-import { useWorkspaceBlocker } from "./useWorkspaceBlocker";
-import type { WorkspaceRouteId } from "./routeRegistry";
+} from "../motion/router/createAppRouter";
+import { resolveLegacyQueryRedirect } from "../motion/router/LegacyQueryRedirect";
+import { KeepAliveSlot, useKeepAliveVisited } from "../motion/router/KeepAliveOutlet";
+import { useWorkspaceBlocker } from "../motion/router/useWorkspaceBlocker";
+import type { WorkspaceRouteId } from "../motion/router/routeRegistry";
 import {
   navigateWorkspaceHistory,
   readLocationWorkspaceSource,
@@ -19,7 +19,7 @@ import {
   restoreWorkspaceSource,
   workspaceHistoryIndex,
   writeWorkspaceHistory,
-} from "../utils/workspaceHistory";
+} from "../motion/runtime/workspaceHistory";
 import { I18nProvider, ensureLocaleLoaded } from "../i18n/I18n";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

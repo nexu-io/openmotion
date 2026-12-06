@@ -1,4 +1,4 @@
-import type { SettingsSection } from "./navigation/workspacePageRouting";
+import type { SettingsSection } from "../navigation/workspacePageRouting";
 
 export type SettingsSectionMeta = {
   id: SettingsSection;

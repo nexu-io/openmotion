@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setCampaignsEnabled } from "./index";
 import { I18nProvider, translate } from "../../i18n/I18n";
 import campaignUi from "../../i18n/campaign-ui.json";
-import { languages, type Locale } from "../../i18n/manifest";
+import { languages, type Locale } from "../i18n/manifest";
 import {
   MAGI2_MODAL_COPY_MESSAGES,
   MAGI2_MODAL_COUNTDOWN_CONTEXT,
@@ -47,12 +47,12 @@ vi.mock("../AccountSettings", () => ({
   }),
 }));
 vi.mock("../tracking", () => ({ trackMotion: vi.fn() }));
-vi.mock("../entitlementModalBus", () => ({ markExternalCheckoutPending: vi.fn() }));
+vi.mock("../runtime/entitlementModalBus", () => ({ markExternalCheckoutPending: vi.fn() }));
 
 import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from "./ExploreBlackFridayHero";
 import { MAGI2_MODAL_EXIT_MS } from "./Magi2LaunchModal";
 import { LegacyMagi2Modal as Magi2LaunchModal } from "../../legacy-host/LegacyStudioSlots";
-import { markExternalCheckoutPending } from "../entitlementModalBus";
+import { markExternalCheckoutPending } from "../runtime/entitlementModalBus";
 import { trackMotion } from "../tracking";
 import "../../legacy-host/standaloneTracking.testHelpers";
 

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ cloud: true, desktop: false }));
-vi.mock("./entitlementModalBus", () => ({ isCloudWebMode: () => env.cloud }));
+vi.mock("./runtime/entitlementModalBus", () => ({ isCloudWebMode: () => env.cloud }));
 vi.mock("../utils/platformHost", () => ({ isDesktopApp: () => env.desktop }));
 
 import {

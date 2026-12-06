@@ -1,4 +1,4 @@
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";

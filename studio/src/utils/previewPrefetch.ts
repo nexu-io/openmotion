@@ -1,6 +1,6 @@
 import { applyPreviewVariablesToUrl } from "../hooks/previewVariablesStore";
 import { buildProjectApiPath, parseProjectIdFromHash } from "./projectRouting";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { isolatedPreviewOrigin } from "../player/lib/previewLease";
 import { studioApiFetch } from "./studioApiFetch";
 

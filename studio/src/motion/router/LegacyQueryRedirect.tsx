@@ -1,7 +1,7 @@
 import { Navigate, useLocation, type createBrowserRouter } from "react-router";
-import { isEditorSpaPath } from "../../../shared/spa-routes";
-import { findLandingScene } from "../../../shared/studio-catalog";
-import { workspacePageHref } from "../motion/navigation/workspacePageRouting";
+import { isEditorSpaPath } from "../../../../shared/spa-routes";
+import { findLandingScene } from "../../../../shared/studio-catalog";
+import { workspacePageHref } from "../navigation/workspacePageRouting";
 
 const WORKSPACE_ORIGIN = "http://workspace.local";
 

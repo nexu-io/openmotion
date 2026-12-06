@@ -43,7 +43,7 @@ import {
   resolveSpeechVoice,
   sanitizeSpeechVoiceParameters,
 } from "../../../shared/generation-options";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import { useSyncModels } from "./hostModelCatalog";
 import { useMediaCatalog } from "./useMediaCatalog";
 import type { StudioCreation } from "./CreativeWorkspace";

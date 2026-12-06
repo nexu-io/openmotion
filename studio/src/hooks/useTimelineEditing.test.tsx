@@ -7,7 +7,7 @@ import { applyTimelineCommand } from "../../../packages/edit-core/timeline-comma
 import React, { act, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useProjectFileWriter } from "./useProjectFileWriter";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { openComposition } from "@hyperframes/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePlayerStore, type TimelineElement } from "../player";

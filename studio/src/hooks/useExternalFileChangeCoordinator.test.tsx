@@ -16,7 +16,7 @@ import * as peer from "../player/peerTimingPreview";
 import * as remote from "./remoteFileReads";
 import { trackStudioPendingEdit } from "../utils/studioPendingEdits";
 import { rememberPreviewHtmlSources } from "../player/lib/previewHtmlSources";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import {
   clearClientCompositionCaptureCacheForTest,
   getCompositionCacheRevision,

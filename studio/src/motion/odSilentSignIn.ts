@@ -1,7 +1,7 @@
 import { motionPortalContainer, motionPortalSignal } from "../utils/motionDomTarget";
 import { useSyncExternalStore } from "react";
 import { isDesktopApp } from "../utils/platformHost";
-import { isCloudWebMode } from "./entitlementModalBus";
+import { isCloudWebMode } from "./runtime/entitlementModalBus";
 
 /**
  * Background OpenDesign session sync for hosted Studio.

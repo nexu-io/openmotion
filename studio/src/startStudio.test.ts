@@ -5,9 +5,9 @@ const { loadExplorePage, importLocaleChunk } = vi.hoisted(() => ({
   importLocaleChunk: vi.fn(() => new Promise(() => {})),
 }));
 vi.mock("./main", () => ({})); // The shell never mounts in this test.
-vi.mock("./router/pageImports", () => ({ loadExplorePage }));
+vi.mock("./motion/router/pageImports", () => ({ loadExplorePage }));
 vi.mock("./i18n/localePreference", () => ({ readLocale: () => "zh-CN" }));
-vi.mock("./i18n/importLocaleChunk", () => ({ importLocaleChunk }));
+vi.mock("./motion/i18n/importLocaleChunk", () => ({ importLocaleChunk }));
 
 async function start(url: string, saveData = false) {
   vi.resetModules();
@@ -61,8 +61,9 @@ it("leaves discovery to the normal lazy render when Save-Data is enabled", async
 });
 
 it("shares a pending route import and lets the lazy render retry a failed warm", async () => {
-  const { cachedPageImport } =
-    await vi.importActual<typeof import("./router/pageImports")>("./router/pageImports");
+  const { cachedPageImport } = await vi.importActual<typeof import("./motion/router/pageImports")>(
+    "./motion/router/pageImports",
+  );
   const importer = vi.fn(async () => ({})).mockRejectedValueOnce(new Error("offline"));
   const load = cachedPageImport(importer);
   const warm = load();

@@ -9,6 +9,7 @@
     "**/build/**",
     "**/vendor/**",
     "studio/src/i18n/**",
+    "studio/src/motion/i18n/**",
     "library/**",
     "templates/**",
     "template-library/**"

@@ -13,7 +13,7 @@ import type { CinemaTemplate } from "./cinemaTemplates";
 import type { AssetDraft } from "./AssetComposer";
 import { useMediaCatalog } from "./useMediaCatalog";
 import { guestMediaCatalog } from "./guestMediaCatalog";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useOptionalWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
 import {
   mediaEditorDestination,
@@ -30,8 +30,8 @@ import {
 import { DesignSceneTabs, type DesignTabId } from "../design/scenes/DesignSceneTabs";
 import { SoundSceneTabs } from "./SoundSceneTabs";
 import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from "./soundTabs";
-import { readPersistedStudioDrafts, savePersistedStudioDraft } from "@/shell/authDrafts";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { readPersistedStudioDrafts, savePersistedStudioDraft } from "./runtime/authRecoveryStore";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 
 export type StudioCreation = {
   guestPreview?: boolean;

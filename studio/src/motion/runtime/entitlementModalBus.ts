@@ -1,12 +1,12 @@
-import { getCachedCloudDisklessMode, useCloudDisklessMode } from "../utils/cloudRuntime";
-import { ENTITLEMENT_HOOK_IDS, type EntitlementHookId } from "../../../shared/entitlement-hooks";
+import { getCachedCloudDisklessMode, useCloudDisklessMode } from "./cloudRuntime";
+import { ENTITLEMENT_HOOK_IDS, type EntitlementHookId } from "../../../../shared/entitlement-hooks";
 
 export { ENTITLEMENT_HOOK_IDS, type EntitlementHookId };
 
 export type EntitlementModalMode = "guest" | "upgrade";
-import type { EntitlementAttributionContext } from "./entitlementAttribution";
-export { entitlementAttributionFields } from "./entitlementAttribution";
-export type { EntitlementAttributionContext } from "./entitlementAttribution";
+import type { EntitlementAttributionContext } from "../entitlementAttribution";
+export { entitlementAttributionFields } from "../entitlementAttribution";
+export type { EntitlementAttributionContext } from "../entitlementAttribution";
 
 export interface EntitlementModalRequest {
   mode: EntitlementModalMode;

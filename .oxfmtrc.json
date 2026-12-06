@@ -68,6 +68,10 @@
     "/studio/src/i18n/importMessages.ts",
     "/studio/src/i18n/systemMessages.ts",
     "/studio/src/motion/HubVideoWall.tsx",
+    "/studio/src/motion/runtime/chunkLoadRecovery.ts",
+    "/studio/src/motion/runtime/cloudFeatures.ts",
+    "/studio/src/motion/runtime/cloudRuntime.ts",
+    "/studio/src/motion/runtime/workspaceHistory.ts",
     "/studio/src/motion/useNoticeShown.ts",
     "/studio/src/scenario/steps/stepTestHelpers.tsx"
   ]

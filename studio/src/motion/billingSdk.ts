@@ -5,7 +5,7 @@ import type {
   UpgradeRequest,
 } from "@opendesignai/contracts";
 import { useEffect, useState } from "react";
-import { useCloudDisklessMode, getCachedCloudDisklessMode } from "@/shell/runtime";
+import { useCloudDisklessMode, getCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { getShellSdk, isStandaloneSession, useHostedDisklessMode, useShellSdk } from "./sessionSdk";
 
 export function useCloudWebMode() {

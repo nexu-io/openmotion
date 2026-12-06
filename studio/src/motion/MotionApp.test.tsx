@@ -13,12 +13,12 @@ import { isolatedPreviewOrigin } from "./hostRuntime";
 import { MotionApp } from "./MotionApp";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
 import { resolveWorkspaceProject } from "./resolveWorkspaceRoute";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { I18nProvider, translate } from "../i18n/I18n";
 import { trackMotion } from "./tracking";
-import { subscribeEntitlementModal } from "./entitlementModalBus";
+import { subscribeEntitlementModal } from "./runtime/entitlementModalBus";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
 import "../legacy-host/standaloneTracking.testHelpers";
 
 vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() }));

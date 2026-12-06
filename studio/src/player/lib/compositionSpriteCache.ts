@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { thumbnailRevisionOf } from "../store/thumbnailSlice";
 import { fetchRemoteCompositionFilmstrip } from "./remoteCompositionFilmstrip";
 import {

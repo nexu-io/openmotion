@@ -8,7 +8,7 @@ import { useExploreTemplates } from "./ExploreTemplates";
 import { TemplateGalleryCard } from "./TemplateGalleryCard";
 import { useTemplatePlayback } from "./useTemplatePlayback";
 import { useLoadMoreOnScroll } from "./useLoadMoreOnScroll";
-import { useWorkspaceChrome } from "@/shell/chrome";
+import { useWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 
 const collections = {
   shorts: "short-form",

@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { SettingsError } from "@/shell/settings";
-import { recordBrowserDiagnostic } from "@/shell/diagnostics";
+import { SettingsError } from "../billing/settingsPrimitives";
+import { recordBrowserDiagnostic } from "../runtime/diagnostics";
 
 /** Settings failures must not unmount the editor or discard staged edits. */
 export class SettingsSurfaceBoundary extends Component<

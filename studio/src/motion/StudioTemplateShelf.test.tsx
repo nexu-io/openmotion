@@ -19,7 +19,7 @@ const explore = {
 
 vi.mock("./ExploreTemplates", () => ({ useExploreTemplates: () => explore }));
 vi.mock("./useTemplatePlayback", () => ({ useTemplatePlayback: () => new Set<string>() }));
-vi.mock("./WorkspaceChromeContext", () => ({
+vi.mock("./runtime/WorkspaceChromeContext", () => ({
   useWorkspaceChrome: () => ({ openLibrary: vi.fn() }),
 }));
 

@@ -32,7 +32,7 @@ import { useAssetPreviewStore } from "../../utils/assetPreviewStore";
 import { findClipForAsset, isPointerClick } from "../../utils/assetClickBehavior";
 import { basename, ext, type CopyFeedback } from "./assetHelpers";
 import { resolveMediaPreviewUrl } from "../../player/components/thumbnailUtils";
-import { useCloudDisklessMode } from "@/shell/runtime";
+import { useCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { clearLocalUploadPreview, useLocalUploadPreview } from "../../utils/localUploadPreviewStore";
 
 /** Drag payload writer shared by the asset tile and the font row: copy effect

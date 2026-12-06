@@ -6,14 +6,14 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
 import { projectSourceReadUrl } from "../../../shared/project-source-url";
 import { testPattern } from "../../../scripts/boundary/policy";
-import { CLOUD_P1_FEATURES, isCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { CLOUD_P1_FEATURES, isCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import {
   ensureCloudDisklessMode,
   getCachedCloudDisklessMode,
   hasCloudShellSignal,
   setCachedCloudDisklessMode,
   warmCloudDisklessMode,
-} from "../utils/cloudRuntime";
+} from "./runtime/cloudRuntime";
 import { hasEditorOpeningPreload } from "../utils/editorOpeningValidation";
 import { buildProjectApiPath } from "../utils/projectRouting";
 import { studioApiFetch } from "../utils/studioApiFetch";
@@ -293,7 +293,7 @@ it("reads no openmotion meta tag while mounted in a product host", async () => {
   expect(selectors.some((selector) => selector.includes("openmotion-"))).toBe(true);
 });
 
-it("keeps openmotion meta reads out of Motion product sources", () => {
+it("limits openmotion meta reads to the standalone shell and its runtime entry points", () => {
   const root = path.resolve(import.meta.dirname, "../../..");
   const shell = new Set(
     ["scripts/boundary/shell-files.txt", "scripts/boundary/non-product-sources.txt"].flatMap(
@@ -311,14 +311,17 @@ it("keeps openmotion meta reads out of Motion product sources", () => {
 
   const allMeta = readers("runtime|preview-origin|console-url|pricing-url|game-play-origin");
   expect(allMeta.length).toBeGreaterThan(0);
-  expect(allMeta.filter((file) => !shell.has(file))).toEqual([]);
-  expect(readers("runtime|preview-origin")).toEqual(["studio/src/utils/cloudRuntime.ts"]);
+  expect(allMeta.filter((file) => !shell.has(file))).toEqual([
+    "studio/src/motion/runtime/accountOffer.ts",
+    "studio/src/motion/runtime/cloudRuntime.ts",
+  ]);
+  expect(readers("runtime|preview-origin")).toEqual(["studio/src/motion/runtime/cloudRuntime.ts"]);
   expect(
     sources
       .filter(({ text }) => /initBrowserObservability|__OPENMOTION_OBSERVABILITY__/.test(text))
       .map(({ file }) => file)
       .filter((file) => !shell.has(file)),
-  ).toEqual([]);
+  ).toEqual(["studio/src/motion/runtime/cloudRuntime.ts"]);
 });
 
 it("keeps the later mount's environment when an earlier mount with the same env disconnects", () => {

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { HistoryListItem, HistoryResult } from "@hyperframes/studio-server";
 import { studioFileContentVersion, studioWriteHeaders } from "../utils/studioFileVersion";
 import type { RestoreFiles } from "../utils/gsapUndoRestore";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { studioApiFetch } from "../utils/studioApiFetch";
 import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import type { RecordEditInput } from "../utils/studioFileHistory";

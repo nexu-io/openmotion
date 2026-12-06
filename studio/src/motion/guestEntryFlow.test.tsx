@@ -10,13 +10,13 @@ import { I18nProvider } from "../i18n/I18n";
 import { MotionStudioPage } from "./MotionStudioPage";
 import { TemplateLibraryDialog } from "./TemplateLibraryDialog";
 import { WorkspaceFrame } from "./navigation/WorkspaceFrame";
-import { WorkspaceChromeContext, type WorkspaceChrome } from "./WorkspaceChromeContext";
+import { WorkspaceChromeContext, type WorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 import {
   clearAuthPendingDraft,
   consumeAuthCancelledFromUrl,
   readAuthPendingDraft,
   saveAuthPendingDraft,
-} from "./authRecoveryStore";
+} from "./runtime/authRecoveryStore";
 import type { GalleryTemplate } from "../../../shared/catalog";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

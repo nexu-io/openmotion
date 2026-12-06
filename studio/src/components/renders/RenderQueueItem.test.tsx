@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RenderQueueItem } from "./RenderQueueItem";
 import type { RenderJob } from "./useRenderQueue";
 
-vi.mock('../../motion/diagnostics', () => ({ recordBrowserDiagnostic: vi.fn(), diagnosticsActive: () => false }));
+vi.mock('../../motion/runtime/diagnostics', () => ({ recordBrowserDiagnostic: vi.fn(), diagnosticsActive: () => false }));
 const io = vi.hoisted(() => ({ begin: vi.fn(), finish: vi.fn() }));
 const usage = vi.hoisted(() => ({ click: vi.fn() }));
 vi.mock('../../motion/editorTracking', () => ({ trackStudioClick: usage.click, clickMethod: (event: { detail: number }) => event.detail === 0 ? 'keyboard' : 'pointer' }));

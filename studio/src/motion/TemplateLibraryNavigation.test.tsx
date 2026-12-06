@@ -5,7 +5,7 @@ import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { MotionApp } from "./MotionApp";
 import { I18nProvider } from "../i18n/I18n";
 import { WorkspaceFrame, useWorkspaceChrome } from "./navigation/WorkspaceFrame";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
 
 const editor = vi.hoisted(() => ({ mounts: 0, unmounts: 0 }));
 vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { HistoryListItem } from "@hyperframes/studio-server/history";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { studioWriteHeaders } from "../utils/studioFileVersion";
-import { useCloudDisklessMode } from "@/shell/runtime";
+import { useCloudDisklessMode } from "./runtime/cloudRuntime";
 import { MotionIcon } from "./icons";
 import { useMotionHistoryOperation } from "./MotionHistoryState";
 import { subscribeProjectActivity } from "./workspaceRefresh";

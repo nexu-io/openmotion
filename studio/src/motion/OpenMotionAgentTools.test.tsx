@@ -3,7 +3,7 @@ import { StrictMode, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { OpenMotionAgentTools } from "./OpenMotionAgentTools";
-import { MotionAppShell } from "./MotionAppShell";
+import { MotionAppShell } from "./runtime/MotionAppShell";
 import { phase1Tools } from "../../../shared/phase1-tools";
 import { registerStudioTools } from "../webmcp/registrar";
 import { buildStudioTools, type StudioAgentToolsDeps } from "../webmcp/useStudioAgentTools";
@@ -12,7 +12,7 @@ import {
   type ModelContext,
   type ModelContextTool,
 } from "../webmcp/types";
-import { setCachedCloudDisklessMode, warmCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode, warmCloudDisklessMode } from "./runtime/cloudRuntime";
 
 const { loadPolyfill, request } = vi.hoisted(() => ({ loadPolyfill: vi.fn(), request: vi.fn() }));
 vi.mock("../webmcp/polyfill", () => ({ loadModelContextPolyfill: loadPolyfill }));

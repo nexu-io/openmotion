@@ -7,11 +7,11 @@ import { Outlet, RouterProvider, useLocation, useNavigate } from "react-router";
 import { MotionApp } from "./MotionApp";
 import { MotionShellProvider } from "./MotionShellProvider";
 import { createStudioLoad, StudioLoadContext } from "./pageViews";
-import { MotionAppShell } from "@/shell/frame";
+import { MotionAppShell } from "./runtime/MotionAppShell";
 import { I18nProvider } from "@/shell/i18n";
 import { tracker } from "@/shell/tracking";
 import { setCampaignsEnabled } from "./campaign";
-import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
+import { connectWorkspaceRouter, createAppRouter } from "./router/createAppRouter";
 import { MotionNotFoundPage } from "./navigation/MotionNotFoundPage";
 import { connectHostRuntime } from "./hostRuntime";
 import { bindMountedPreviewRoot } from "../player/previewReloading";
@@ -22,7 +22,7 @@ import { MotionDomScope } from "../utils/motionDom";
 import { startMotionStorage } from "./storage";
 import { connectSwrCache } from "./swrCache";
 import { createStudioPendingEdits } from "../utils/studioPendingEdits";
-import { createWorkspaceHistory } from "@/shell/history";
+import { createWorkspaceHistory } from "./runtime/workspaceHistory";
 import { createMagi2ModalSignal } from "./campaign/magi2LaunchModalConfig";
 
 function MotionNotFound() {

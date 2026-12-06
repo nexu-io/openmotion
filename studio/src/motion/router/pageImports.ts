@@ -10,5 +10,5 @@ export function cachedPageImport<T>(importer: () => Promise<T>) {
 }
 
 export const loadExplorePage = cachedPageImport(() =>
-  import("../motion/ExploreStudios").then((module) => ({ default: module.ExploreStudios })),
+  import("../ExploreStudios").then((module) => ({ default: module.ExploreStudios })),
 );

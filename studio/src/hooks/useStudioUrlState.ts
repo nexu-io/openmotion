@@ -3,7 +3,7 @@ import { usePlayerStore } from "../player";
 import { findElementForSelection, type DomEditSelection } from "../components/editor/domEditing";
 import { clampNumber, type RightPanelTab } from "../utils/studioHelpers";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
-import { useWorkspaceHistory, type WorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory, type WorkspaceHistory } from "../motion/runtime/workspaceHistory";
 import {
   buildStudioHash,
   parseStudioUrlStateFromHash,

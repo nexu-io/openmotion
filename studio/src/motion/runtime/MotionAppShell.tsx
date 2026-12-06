@@ -1,27 +1,27 @@
-import "./sceneDiscovery.css";
-import "../styles/studio.css";
-import "./styles/theme.css";
-import "./styles/workspace.css";
-import "../../../packages/design-system/studio-shell.css";
-import "./styles/application.css";
+import "../sceneDiscovery.css";
+import "../../styles/studio.css";
+import "../styles/theme.css";
+import "../styles/workspace.css";
+import "../../../../packages/design-system/studio-shell.css";
+import "../styles/application.css";
 import { lazy, useEffect, type ReactNode } from "react";
-import { StudioErrorBoundary } from "../components/StudioErrorBoundary";
-import { readStudioUiPreferences } from "../utils/studioUiPreferences";
-import { resolvePendingCloudDisklessMode } from "../utils/cloudRuntime";
-import { getNativeModelContext } from "../webmcp/types";
-import { installEditorTracking } from "./editorTracking";
+import { StudioErrorBoundary } from "../../components/StudioErrorBoundary";
+import { readStudioUiPreferences } from "../../utils/studioUiPreferences";
+import { resolvePendingCloudDisklessMode } from "./cloudRuntime";
+import { getNativeModelContext } from "../../webmcp/types";
+import { installEditorTracking } from "../editorTracking";
 import { useCloudWebMode } from "./entitlementModalBus";
-import { useI18n } from "./shell/i18n";
-import { StudioHostContext, type StudioHost } from "./StudioHost";
-import { trackMotion } from "./shell/tracking";
+import { useI18n } from "../shell/i18n";
+import { StudioHostContext, type StudioHost } from "../StudioHost";
+import { trackMotion } from "../shell/tracking";
 
 installEditorTracking(trackMotion);
 
 let editorHostPreload:
-  | Promise<{ default: typeof import("./MotionStudioHost").MotionEditorHost }>
+  | Promise<{ default: typeof import("../MotionStudioHost").MotionEditorHost }>
   | undefined;
 const loadMotionEditorHost = () => {
-  editorHostPreload ??= import("./MotionStudioHost")
+  editorHostPreload ??= import("../MotionStudioHost")
     .then(({ MotionEditorHost }) => ({ default: MotionEditorHost }))
     .catch((error) => {
       editorHostPreload = undefined;
@@ -52,9 +52,9 @@ function NativeWebMcpRegistrar() {
     if (!context) return;
     const controller = new AbortController();
     void Promise.all([
-      import("../../../shared/webmcp-tools"),
-      import("../webmcp/registrar"),
-      import("../utils/studioApiFetch"),
+      import("../../../../shared/webmcp-tools"),
+      import("../../webmcp/registrar"),
+      import("../../utils/studioApiFetch"),
       cloudMode ? Promise.resolve(true) : resolvePendingCloudDisklessMode(),
     ])
       .then(

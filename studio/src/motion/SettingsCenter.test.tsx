@@ -13,13 +13,13 @@ import {
 } from "../../../shared/desktop-contract";
 import { I18nProvider } from "../i18n/I18n";
 import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
-import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { invalidateHostCapabilities } from "../utils/platformHost";
 import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { SettingsCenter } from "./SettingsCenter";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
-import { subscribeEntitlementModal } from "./entitlementModalBus";
+import { subscribeEntitlementModal } from "./runtime/entitlementModalBus";
 import { RecoveryScreen } from "../components/RecoveryScreen";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

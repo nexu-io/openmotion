@@ -7,7 +7,7 @@ import type {
 } from "../../../shared/provider-directory";
 import type { GatewayStatus, Model } from "../../../shared/gateway";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
-import { resolveDefaultConsoleUrl } from "./accountOffer";
+import { resolveDefaultConsoleUrl } from "./runtime/accountOffer";
 import { useMotionShellSdk } from "./MotionShellProvider";
 import { useCatalogChanges, useGatewayCatalog } from "./hostModelCatalog";
 export { useNotifyProvidersChanged } from "./hostModelCatalog";

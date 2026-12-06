@@ -3,8 +3,8 @@ import type { MouseEvent, ReactNode } from "react";
 import type { GatewayStatus, Model, ProviderState } from "../../../shared/gateway";
 import { useI18n } from "../i18n/I18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { buildSubscriptionUrl, subscriptionEntryId } from "./accountOffer";
-import { markExternalCheckoutPending } from "./entitlementModalBus";
+import { buildSubscriptionUrl, subscriptionEntryId } from "./runtime/accountOffer";
+import { markExternalCheckoutPending } from "./runtime/entitlementModalBus";
 import * as tracking from "./pageTracking";
 
 export function ProviderSetupNotice({

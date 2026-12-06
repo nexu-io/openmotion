@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { languages, translate, isKnownMessage, sourceMessage } from "./messages";
+import { languages, translate, isKnownMessage, sourceMessage } from "../motion/i18n/messages";
 import { dictionaries, mvpMessages } from "./sourceCatalog";
 import mvpUi from "./mvp-ui.json";
 import errorUi from "./error-ui.json";

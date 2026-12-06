@@ -12,8 +12,8 @@ import { projectSourceReadUrl } from "../../../shared/project-source-url";
 import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
 import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";
 import { isPreviewChanging, whileScriptWrites } from "../player/previewReloading";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { buildProjectApiPath } from "../utils/projectRouting";
 import { safeLocalStorage } from "../utils/safeStorage";
 import { useStudioPendingEdits as usePendingEdits } from "../utils/studioPendingEdits";
@@ -25,10 +25,10 @@ import {
   replaceWorkspaceLocationState,
   workspaceHref,
   writeWorkspaceHistory,
-} from "../utils/workspaceHistory";
+} from "./runtime/workspaceHistory";
 import { mount } from "./App";
-import { notifyAuthRecovery } from "./authRecoveryStore";
-import { openEntitlementModal } from "./entitlementModalBus";
+import { notifyAuthRecovery } from "./runtime/authRecoveryStore";
+import { openEntitlementModal } from "./runtime/entitlementModalBus";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
 import { useMagi2ModalSignal as useModal } from "./campaign/magi2LaunchModalConfig";
 import { motionLocalStorage, usesShellStorage } from "./storage";

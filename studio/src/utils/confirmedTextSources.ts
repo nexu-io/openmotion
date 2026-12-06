@@ -1,5 +1,5 @@
 import { ORDERED_TEXT_EDITS_HEADER } from '../../../shared/ordered-text-edits';
-import { getCachedCloudDisklessMode } from '@/shell/runtime';
+import { getCachedCloudDisklessMode } from '../motion/runtime/cloudRuntime';
 import { studioFileContentVersion } from "./studioFileVersion";
 
 // Sources belong to the exact revision observed on a capability-advertising cloud read.

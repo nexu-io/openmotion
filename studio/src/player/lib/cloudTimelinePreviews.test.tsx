@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { emitMediaDerived } from "../../utils/mediaDerivedBus";
 import { MockResizeObserver } from "../../hooks/resizeObserverTestUtils";
 import {

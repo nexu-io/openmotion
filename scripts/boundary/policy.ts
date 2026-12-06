@@ -11,11 +11,9 @@ export const shellEntries: Record<string, string> = {
   "studio/src/components/StudioConnectionToast.tsx": "frameNotices",
   "studio/src/i18n/I18n.tsx": "i18n",
   "studio/src/i18n/localePreference.ts": "i18n",
-  "studio/src/i18n/messages.ts": "i18n",
   "studio/src/motion/AccountOfferBadge.tsx": "billingBadge",
   "studio/src/motion/AccountSettings.tsx": "session",
   "studio/src/motion/ApplicationChrome.tsx": "applicationChrome",
-  "studio/src/motion/CommunityLink.tsx": "community",
   "studio/src/motion/DesktopUpdatePrompt.tsx": "frameNotices",
   "studio/src/motion/DiagnosticExport.tsx": "diagnosticExport",
   "studio/src/motion/EntitlementModalHost.tsx": "billing",
@@ -23,41 +21,23 @@ export const shellEntries: Record<string, string> = {
   "studio/src/motion/GitHubLink.tsx": "githubLink",
   "studio/src/motion/ModelEditor.tsx": "modelEditor",
   "studio/src/motion/ModelSettings.tsx": "modelSettings",
-  "studio/src/motion/MotionAppShell.tsx": "frame",
   "studio/src/motion/ProviderSetupNotice.tsx": "modelSetup",
-  "studio/src/motion/WorkspaceChromeContext.ts": "chrome",
-  "studio/src/motion/accountOffer.ts": "pricing",
   "studio/src/motion/authRecovery.tsx": "frameNotices",
-  "studio/src/motion/authRecoveryStore.ts": "authDrafts",
-  "studio/src/motion/diagnosticRequests.ts": "diagnosticRequests",
-  "studio/src/motion/diagnostics.ts": "diagnostics",
-  "studio/src/motion/entitlementModalBus.ts": "billing",
-  "studio/src/motion/githubRepository.ts": "githubRepository",
   "studio/src/motion/googleOneTap.tsx": "frameNotices",
-  "studio/src/motion/legacyPricingLinks.ts": "pricing",
-  "studio/src/motion/reporting.ts": "reporting",
-  "studio/src/motion/settingsMeta.ts": "settings",
   "studio/src/motion/settingsPrimitives.tsx": "settings",
   "studio/src/motion/tracking.ts": "tracking",
   "studio/src/motion/useProviderDirectory.ts": "modelDirectory",
-  "studio/src/router/OverlayLayer.tsx": "viewport",
-  "studio/src/router/RouteViewport.tsx": "viewport",
-  "studio/src/router/createAppRouter.tsx": "router",
-  "studio/src/router/lazyPages.ts": "pageLoader",
-  "studio/src/router/routeRegistry.ts": "router",
-  "studio/src/router/useWorkspaceBlocker.ts": "router",
   "studio/src/styles/shellPrimitives.css": "theme.css",
-  "studio/src/utils/chunkLoadRecovery.ts": "loader",
-  "studio/src/utils/cloudFeatures.ts": "features",
-  "studio/src/utils/cloudRuntime.ts": "runtime",
   "studio/src/utils/platformHost.ts": "host",
-  "studio/src/utils/workspaceHistory.ts": "history",
 };
-export const interfaces = new Set(
-  Object.values(shellEntries).map(
+export const interfaces = new Set([
+  "studio/src/motion/i18n/importLocaleChunk.ts",
+  "studio/src/motion/i18n/messages.ts",
+  "studio/src/motion/runtime/authRecoveryStore.ts",
+  ...Object.values(shellEntries).map(
     (entry) => `studio/src/motion/shell/${entry.endsWith(".css") ? entry : `${entry}.ts`}`,
   ),
-);
+]);
 
 export function fixImport(target: string) {
   const entry = shellEntries[target];

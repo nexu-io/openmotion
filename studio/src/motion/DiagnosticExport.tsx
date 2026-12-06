@@ -5,12 +5,16 @@ import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
 import { useRef, useState } from "react";
 import { useI18n } from "../i18n/I18n";
-import { browserDiagnostics, nextDiagnosticRequest, recordBrowserDiagnostic } from "./diagnostics";
+import {
+  browserDiagnostics,
+  nextDiagnosticRequest,
+  recordBrowserDiagnostic,
+} from "./runtime/diagnostics";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { RemixIcon } from "../icons/RemixIcons";
 import { exportDesktopDiagnosticBundle, isDesktopApp } from "../utils/platformHost";
-import { useCloudDisklessMode } from "../utils/cloudRuntime";
+import { useCloudDisklessMode } from "./runtime/cloudRuntime";
 
 export function useDiagnosticExportAvailable() {
   const cloud = useCloudDisklessMode();

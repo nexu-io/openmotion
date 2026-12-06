@@ -5,6 +5,6 @@ export {
   optionId,
   searchKeyword,
   slugField,
-} from "../reporting";
-export type { Fields } from "../reporting";
+} from "../runtime/reporting";
+export type { Fields } from "../runtime/reporting";
 export { send } from "./tracking";

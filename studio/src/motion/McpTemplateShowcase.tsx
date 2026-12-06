@@ -1,4 +1,4 @@
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
 import { Dialog } from "../components/ui/Dialog";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";

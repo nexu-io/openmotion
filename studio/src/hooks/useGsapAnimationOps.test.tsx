@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DomEditSelection } from "../components/editor/domEditingTypes";
 import { patchElementInHtml } from "@hyperframes/studio-server/source-mutation";
 import { jsonResponse } from "./fetchStubTestUtils";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { useGsapAnimationOps } from "./useGsapAnimationOps";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

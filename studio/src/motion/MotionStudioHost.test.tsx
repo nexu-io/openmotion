@@ -9,15 +9,15 @@ import { WorkspaceFrame } from "./navigation/WorkspaceFrame";
 import { createMagi2ModalSignal } from "./campaign/magi2LaunchModalConfig";
 import * as studioContext from "../contexts/StudioContext";
 import { createStudioPendingEdits, useStudioPendingEdits } from "../utils/studioPendingEdits";
-import { createWorkspaceHistory } from "../utils/workspaceHistory";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
+import { createWorkspaceHistory } from "./runtime/workspaceHistory";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
 import { translate } from "../i18n/I18n";
 import englishReadme from "../../../README.md?raw";
 import chineseReadme from "../../../README.zh-CN.md?raw";
-import discordLogo from "./community-discord.svg";
+import discordLogo from "./runtime/community-discord.svg";
 import feishuLogo from "../../../packages/design-system/brand/community-feishu.svg";
-import { GITHUB_REPOSITORY } from "./githubRepository";
+import { GITHUB_REPOSITORY } from "./runtime/githubRepository";
 import { StudioHeader } from "../components/StudioHeader";
 import { useMotionHistoryOperation } from "./MotionHistoryState";
 import { trackMotion } from "./tracking";
@@ -34,7 +34,7 @@ vi.mock("./AccountSettings", async (importOriginal) => ({
   useAccountSummary: () => ({ account: null }),
 }));
 vi.mock("./ExploreStudios", async () => {
-  const { useWorkspaceChrome } = await import("./WorkspaceChromeContext");
+  const { useWorkspaceChrome } = await import("./runtime/WorkspaceChromeContext");
   return {
     ExploreStudios: () => {
       const { openLibrary } = useWorkspaceChrome();
@@ -76,8 +76,8 @@ const state = vi.hoisted(() => ({
     historyRestoreError: null as { requestId: string; message: string } | null,
   },
 }));
-vi.mock("./githubRepository", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./githubRepository")>()),
+vi.mock("./runtime/githubRepository", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./runtime/githubRepository")>()),
   readRepositoryStars: vi.fn(async () => 9796),
 }));
 vi.mock("../contexts/StudioContext", () => ({
@@ -107,7 +107,7 @@ vi.mock("../components/renders/RenderQueuePanel", () => ({
 vi.mock("../components/dock/Dock", () => ({
   Dock: { WindowMenu: () => <button>Window</button>, Panel: () => null },
 }));
-vi.mock("./diagnostics", () => ({
+vi.mock("./runtime/diagnostics", () => ({
   recordBrowserDiagnostic: vi.fn(),
   browserDiagnostics: () => [],
   nextDiagnosticRequest: () => "fixture-request",

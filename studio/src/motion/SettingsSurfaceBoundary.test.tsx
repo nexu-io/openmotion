@@ -3,7 +3,7 @@ import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { SettingsSurfaceBoundary } from "./navigation/SettingsSurfaceBoundary";
-vi.mock("./diagnostics", () => ({ recordBrowserDiagnostic: vi.fn() }));
+vi.mock("./runtime/diagnostics", () => ({ recordBrowserDiagnostic: vi.fn() }));
 
 it("contains a settings render failure without discarding the mounted editor and allows retry", async () => {
   const host = document.createElement("div");

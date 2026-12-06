@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import type { TimelineAtomicMoveEdit } from "../../hooks/timelineMoveAdapter";
 import type { DomEditPatchBatchesResult } from "../../hooks/domEditCommitTypes";
 

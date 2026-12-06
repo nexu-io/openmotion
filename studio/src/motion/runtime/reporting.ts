@@ -1,9 +1,9 @@
 // Shared building blocks for page-level reporting modules (template library, Skills, Brand Kit).
 // One implementation of the closed-field rules, so every page sends values the server admits.
-import { slug } from "../../../tracking/core.ts";
-import type { EventFields } from "../../../tracking/core.ts";
-import type { studioEvents } from "../../../tracking/events.ts";
-import type { StudioEvent } from "../../../tracking/events.ts";
+import { slug } from "../../../../tracking/core.ts";
+import type { EventFields } from "../../../../tracking/core.ts";
+import type { studioEvents } from "../../../../tracking/events.ts";
+import type { StudioEvent } from "../../../../tracking/events.ts";
 
 export type Fields<E extends StudioEvent> = EventFields<(typeof studioEvents)[E]>;
 

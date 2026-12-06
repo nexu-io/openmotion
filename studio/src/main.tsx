@@ -11,11 +11,11 @@ import {
   isExtensionOnlyStack,
 } from "./utils/rejectionTelemetry";
 import { prefetchPreviewForHash } from "./utils/previewPrefetch";
-import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnostics';
+import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/runtime/diagnostics';
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
 import { bindDesktopHost } from './utils/platformHost';
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
-import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
+import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './motion/runtime/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
 

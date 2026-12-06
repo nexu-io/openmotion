@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-let diagnostics: typeof import("./diagnostics");
-let request: typeof import("./diagnosticRequests");
+let diagnostics: typeof import("./runtime/diagnostics");
+let request: typeof import("./runtime/diagnosticRequests");
 let stop: () => void;
 beforeEach(async () => {
   vi.resetModules();
@@ -18,8 +18,8 @@ beforeEach(async () => {
     "fetch",
     vi.fn(async () => new Response("ok")),
   );
-  diagnostics = await import("./diagnostics");
-  request = await import("./diagnosticRequests");
+  diagnostics = await import("./runtime/diagnostics");
+  request = await import("./runtime/diagnosticRequests");
   stop = diagnostics.initializeDiagnostics();
   await diagnostics.flushBrowserDiagnostics();
   vi.clearAllMocks();
@@ -169,7 +169,7 @@ it("flushes pending records on page exit and reloads the bounded local fallback"
   expect(fetch).toHaveBeenCalledTimes(1);
   stop();
   vi.resetModules();
-  const reloaded = await import("./diagnostics");
+  const reloaded = await import("./runtime/diagnostics");
   expect(reloaded.browserDiagnostics().some((event) => event.kind === "failure")).toBe(true);
   expect(JSON.stringify(reloaded.browserDiagnostics())).not.toContain("fixture-secret");
 });

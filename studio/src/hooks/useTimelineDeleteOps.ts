@@ -1,5 +1,5 @@
 import { supportsOrderedTextEdits } from "../utils/confirmedTextSources";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { saveCloudTimeline } from "../utils/cloudTimelineEdit";
 import { projectPendingStructure } from "../player/lib/peerTimeline";
 import { scheduleCommittedTimelinePreview } from "../player/committedTimelinePreview";

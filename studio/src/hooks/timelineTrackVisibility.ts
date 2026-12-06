@@ -1,6 +1,6 @@
 import { projectTimelineControl } from "./timelineControlPreview";
 import { refreshCommittedTimeline } from "./timelineTimingSync";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { saveCloudTimeline } from "../utils/cloudTimelineEdit";
 import { useCallback } from "react";
 import { usePlayerStore, type TimelineElement } from "../player";

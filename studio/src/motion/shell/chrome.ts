@@ -3,7 +3,7 @@ export {
   useOptionalWorkspaceChrome,
   useWorkspaceChrome,
   useWorkspaceProjectState,
-} from "../WorkspaceChromeContext";
-export type { WorkspaceChrome } from "../WorkspaceChromeContext";
+} from "../runtime/WorkspaceChromeContext";
+export type { WorkspaceChrome } from "../runtime/WorkspaceChromeContext";
 
 export { useOpenProviderSettings } from "./chromeActions";

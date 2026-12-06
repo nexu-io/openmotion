@@ -261,7 +261,7 @@ function renderDomEditCommits(
 }
 
 it("chains a displayed canvas move and property edit in one ordered patch packet", async () => {
-  const { setCachedCloudDisklessMode } = await import("../utils/cloudRuntime");
+  const { setCachedCloudDisklessMode } = await import("../motion/runtime/cloudRuntime");
   const { observeSourceRead, forgetSource, confirmedSource } = await import("../utils/confirmedTextSources");
   const { applyTextPatch } = await import("../../../shared/text-patch");
   const path = "intro.html";

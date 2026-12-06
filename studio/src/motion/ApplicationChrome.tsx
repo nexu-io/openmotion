@@ -24,16 +24,16 @@ import {
 } from "../utils/platformHost";
 import { HOST_CAPABILITIES } from "../../../shared/desktop-contract";
 import { useAccountSummary } from "./AccountSettings";
-import { resolveDefaultConsoleUrl } from "./accountOffer";
+import { resolveDefaultConsoleUrl } from "./runtime/accountOffer";
 import { suppressOneTapAfterConfirmedLogout } from "./googleOneTap";
 import { clearPrivateSwrCache } from "./swrCache";
-import { markAuthenticatedSession } from "./authRecoveryStore";
+import { markAuthenticatedSession } from "./runtime/authRecoveryStore";
 import { optOutOfOdSilentSignIn, useOdSilentSignInPending } from "./odSilentSignIn";
-import { CommunityLink } from "./CommunityLink";
+import { CommunityLink } from "./runtime/CommunityLink";
 import { clickMethod, clickOption, trackStudioClick } from "./editorTracking";
 import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from "./trackingIdentity";
 import { GitHubLink } from "./GitHubLink";
-import { repositorySupportLinks } from "./githubRepository";
+import { repositorySupportLinks } from "./runtime/githubRepository";
 import type { SettingsSection } from "./navigation/workspacePageRouting";
 import { useContext, useEffect } from "react";
 import { setObservabilityContext } from "@openmotion/observability/browser";
@@ -48,7 +48,7 @@ import {
 } from "./BalanceEntry";
 import balanceStyles from "./BalanceEntry.module.css";
 import { PricingEntry } from "./PricingEntry";
-import { preloadWorkspacePage } from "../router/lazyPages";
+import { preloadWorkspacePage } from "./router/lazyPages";
 
 const avatarSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const themeLabels = { light: "Light", dark: "Dark", system: "System" } as const;

@@ -28,7 +28,7 @@ vi.mock("./useCoveredTemplates", () => ({
   useCoveredTemplates: () => ({ catalog, firstPage: null, failed: false, retry: vi.fn() }),
 }));
 vi.mock("./useTemplatePlayback", () => ({ useTemplatePlayback: () => new Set<string>() }));
-vi.mock("./WorkspaceChromeContext", () => ({
+vi.mock("./runtime/WorkspaceChromeContext", () => ({
   useWorkspaceChrome: () => ({
     openLibrary: vi.fn(),
     workspace: { create: vi.fn() },

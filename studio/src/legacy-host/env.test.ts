@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { legacyRuntimeEnv } from "./env";
 
 afterEach(() => {

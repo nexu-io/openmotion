@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { warmModule } from './chunkLoadRecovery';
+import { warmModule } from '../motion/runtime/chunkLoadRecovery';
 import { describe, expect, it, vi } from 'vitest';
 import { attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError } from './chunkReload';
 

@@ -6,7 +6,7 @@ import { ShellProvider, type ShellProviderProps } from "@opendesignai/shell-sdk/
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi, type TestContext } from "vitest";
-import { clearAuthPendingDraft } from "../motion/authRecoveryStore";
+import { clearAuthPendingDraft } from "../motion/runtime/authRecoveryStore";
 import { useShellActiveProject, useShellLeaveGuard } from "../motion/shell/workspaceEdits";
 import { createLegacyHost } from "./bridge";
 

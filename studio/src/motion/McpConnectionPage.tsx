@@ -1,5 +1,5 @@
 import { clickMotionDownload } from "../utils/motionDomTarget";
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Button } from "open-design-ui/button";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";

@@ -1,4 +1,4 @@
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "../runtime/workspaceHistory";
 import { openCampaignCheckout } from "../campaignAttribution";
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createMotionPortal } from "../../utils/motionDom";

@@ -18,7 +18,7 @@ import {
 import { animeOpeningScenario, mcpCapabilities } from "./mcpCapabilities";
 import { supportsScene, type StudioDestination } from "./creativeStudios";
 import { archivedSkillPoster } from "./skillCatalog";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 
 const sale = archivedSkillPoster("sale-countdown");
 const shorts = archivedSkillPoster("multi-clips-to-reels");

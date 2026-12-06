@@ -1,5 +1,5 @@
 import { preloadableComponent } from "../utils/preloadableComponent";
-import { warmModule } from "@/shell/loader";
+import { warmModule } from "../motion/runtime/chunkLoadRecovery";
 
 export const { Component: TranscriptPanel, load: loadTranscript } = preloadableComponent(
   () => import("../motion/TranscriptPanel").then(m => ({ default: m.TranscriptPanel })),

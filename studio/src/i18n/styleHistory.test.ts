@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { styleHistoryLabel } from "./styleHistory";
 import { historyEntryLabel } from "./historyMessages";
 import { systemMessage } from "./systemMessages";
-import { languages, translate } from "./messages";
+import { languages, translate } from "../motion/i18n/messages";
 
 const zh = (message: string, values?: Record<string, string | number>) =>
   translate("zh-CN", message, values);

@@ -1,6 +1,6 @@
 import { orderedEditFixture } from "../../tests/orderedEditFixture";
 import { describe, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "./cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { saveProjectFilesWithHistory, saveServerRewriteWithHistory, type StudioWriteHistory } from "./studioFileHistory";
 import { serializeStudioFileMutation } from "./studioFileMutationCoordinator";
 

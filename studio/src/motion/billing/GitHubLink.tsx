@@ -2,7 +2,7 @@ import { Tooltip } from "../../components/ui/Tooltip";
 import { useEffect, useState } from "react";
 import { GitHubMark } from "../../../../packages/design-system/react/GitHubMark";
 import { useI18n } from "@/shell/i18n";
-import { GITHUB_REPOSITORY, readRepositoryStars } from "@/shell/githubRepository";
+import { GITHUB_REPOSITORY, readRepositoryStars } from "../runtime/githubRepository";
 import styles from "./GitHubLink.module.css";
 
 export function GitHubLink({ className = "" }: { className?: string } = {}) {

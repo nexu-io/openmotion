@@ -138,7 +138,7 @@ export function privacyFindings(name, text, kind = "source") {
     "README.zh-CN.md",
     "docs/README.zh-CN.md",
     "docs/README.ja.md",
-    "studio/src/motion/CommunityLink.tsx",
+    "studio/src/motion/runtime/CommunityLink.tsx",
   ];
   // The npm installer archive keeps the same files under its single `package/` root.
   const publicCommunityFile = kind === "package" ? name.replace(/^package\//, "") : name;

@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   info: { name: 'OpenMotion', previewUrl: 'http://127.0.0.1:4567', dataDirectory: '/fixture/workspace', transport: { env: { SECRET: 'must-not-copy' } } },
 }));
 vi.mock('../../contexts/StudioContext', () => ({ useStudioShellContext: () => ({ projectId: state.projectId, renderQueue: { emptyComposition: state.empty } }) }));
-vi.mock('../../motion/WorkspaceChromeContext', () => ({ useWorkspaceChrome: () => ({
+vi.mock('../../motion/runtime/WorkspaceChromeContext', () => ({ useWorkspaceChrome: () => ({
   workspace: { status: { projectId: state.statusId }, projects: [{ id: state.projectId, title: `Title ${state.projectId}` }] },
   switchingDisabled: state.blocked, openConnections: state.connect,
 }) }));

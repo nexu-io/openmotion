@@ -4,10 +4,10 @@ import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
-import { readAuthPendingDraft, saveAuthPendingDraft } from "./authRecoveryStore";
+import { readAuthPendingDraft, saveAuthPendingDraft } from "./runtime/authRecoveryStore";
 import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { MotionApp } from "./MotionApp";
 

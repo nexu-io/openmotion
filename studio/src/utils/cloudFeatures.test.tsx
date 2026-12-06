@@ -2,14 +2,14 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setCachedCloudDisklessMode } from './cloudRuntime';
+import { setCachedCloudDisklessMode } from '../motion/runtime/cloudRuntime';
 import {
   CLOUD_P1_FEATURES,
   isCloudFeatureEnabled,
   setCloudFeatureOverridesForTest,
   useCloudFeatureEnabled,
   type CloudFeatureKey,
-} from './cloudFeatures';
+} from '../motion/runtime/cloudFeatures';
 import { useTranscriptServiceAvailable } from '../motion/useTranscriptServiceAvailable';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

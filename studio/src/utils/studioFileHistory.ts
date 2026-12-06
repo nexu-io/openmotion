@@ -4,7 +4,7 @@ import { confirmedSource, type ConfirmedSource } from "./confirmedTextSources";
 import { tryStudioTextEdit } from "./studioTextEdits";
 import type { RebasedFileEdit } from "./rebasedFileEdit";
 import type { ProjectEditCommand } from "../../../packages/edit-core/commands";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import type { HistoryTarget } from "@hyperframes/studio-server";
 import type { MutableRefObject } from "react";
 import { serializeStudioFileMutations } from "./studioFileMutationCoordinator";

@@ -24,8 +24,8 @@ import { Select } from "../components/ui/Select";
 import { CoverPlaceholder } from "../components/ui/CoverPlaceholder";
 import { ExploreCoverImage } from "./ExploreCoverImage";
 import { RemixIcon } from "../icons/RemixIcons";
-import { discord, feishu } from "@/shell/community";
-import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
+import { discord, feishu } from "./runtime/CommunityLink";
+import { GITHUB_REPOSITORY } from "./runtime/githubRepository";
 import { clickOption, trackStudioClick } from "./editorTracking";
 import {
   creativeStudios,
@@ -74,7 +74,7 @@ import { ExploreDesignSection } from "../design/scenes/ExploreDesignSection";
 import type { DesignTabId } from "../design/scenes/DesignSceneTabs";
 import { scenarioDefinitions, type ScenarioId } from "../../../shared/scenarios";
 import { ScenarioHighlights } from "./ScenarioHighlights";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import "./sceneDiscovery.css";
 
 type ExploreArea = Parameters<typeof reportCreativeClick>[1];

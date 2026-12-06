@@ -13,7 +13,7 @@ import {
   videoAudioAlwaysOn,
   type GenerationOption,
 } from "../../../shared/generation-options";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import { cn } from "../components/ui/cn";
 import { FieldTrigger } from "../components/ui/FormField";
 import { Popover } from "../components/ui/Popover";

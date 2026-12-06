@@ -6,13 +6,13 @@ import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TemplateMotionGuide } from "./TemplateMotionGuide";
 import { prepareMotionGuide, type GuideAppearance } from "./templateMotionGuideDocument";
-import * as workspaceChrome from "./WorkspaceChromeContext";
+import * as workspaceChrome from "./runtime/WorkspaceChromeContext";
 import {
   createWorkspaceHistory,
   registerWorkspaceHistoryBridge,
   navigateWorkspaceHistory,
   WorkspaceHistoryContext,
-} from "../utils/workspaceHistory";
+} from "./runtime/workspaceHistory";
 import * as guideActions from "../template-guide/actions";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

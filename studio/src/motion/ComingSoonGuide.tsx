@@ -3,7 +3,7 @@ import { Button } from "open-design-ui/button";
 import { GitHubMark } from "../../../packages/design-system/react/GitHubMark";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
+import { GITHUB_REPOSITORY } from "./runtime/githubRepository";
 
 export function ComingSoonGuide({
   description,

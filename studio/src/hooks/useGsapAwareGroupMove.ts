@@ -1,5 +1,5 @@
 import { useStudioPendingEdits } from "../utils/studioPendingEdits";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { editMoment } from "./editMoment";
 import { groupMemberVersion, stageCloudGroupOffset, type CanvasGroupWrite } from "./cloudGroupMove";
 import { gsapWriteFile } from "./gsapScriptCommitTypes";

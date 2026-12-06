@@ -10,7 +10,7 @@ import {
   hashMessageKey,
   type Message,
   type NonEnglishLocale,
-} from "./src/i18n/manifest.ts";
+} from "./src/motion/i18n/manifest.ts";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 

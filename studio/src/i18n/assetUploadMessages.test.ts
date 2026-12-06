@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { assetUploadMessage, parseAssetUploadMessage } from "./assetUploadMessages";
-import { languages, translate } from "./messages";
+import { languages, translate } from "../motion/i18n/messages";
 import { systemMessage } from "./systemMessages";
 import { toastErrorMessage } from "../components/ui/toastErrorMessage";
 import type { AssetUploadReason } from "../motion/assetUploadError";

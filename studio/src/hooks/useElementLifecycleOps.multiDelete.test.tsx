@@ -93,7 +93,7 @@ describe("useElementLifecycleOps — deleting a canvas multi-selection", () => {
   });
 
   it("projects a hosted multi-delete while saving and keeps the user's next selection on receipt", async () => {
-    const { setCachedCloudDisklessMode } = await import("../utils/cloudRuntime");
+    const { setCachedCloudDisklessMode } = await import("../motion/runtime/cloudRuntime");
     const { rememberSource, confirmedSource } = await import("../utils/confirmedTextSources");
     const project = "hosted-delete-selection", path = "index.html";
     rememberSource(project, path, {content: '<main data-composition-id="demo"><div id="a"></div><div id="b"></div><div id="c"></div></main>', version:"v0"});

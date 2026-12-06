@@ -8,7 +8,7 @@ import { RemixIcon } from "../../icons/RemixIcons";
 import { studioScenes, supportsScene, type StudioDestination } from "../creativeStudios";
 import voiceSourceAvatar from "../scene-art/voice-source-avatar.webp";
 import voiceTargetAvatar from "../scene-art/voice-target-avatar.webp";
-import { ModelAvatar } from "@/shell/settings";
+import { ModelAvatar } from "../billing/settingsPrimitives";
 import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from "../soundTabs";
 import type { useMediaCatalog } from "../useMediaCatalog";
 import "./audioNavMenu.css";

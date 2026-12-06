@@ -12,7 +12,7 @@ import { Select } from "../components/ui/Select";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import {
   durationUnitsPerSecond,
   requestParameters,

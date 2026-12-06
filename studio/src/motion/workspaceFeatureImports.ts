@@ -1,4 +1,4 @@
-import { warmModule } from "@/shell/loader";
+import { warmModule } from "./runtime/chunkLoadRecovery";
 import { preloadableComponent } from "../utils/preloadableComponent";
 
 export const { Component: WorkspaceSearchResults, load: loadWorkspaceSearchResults } =

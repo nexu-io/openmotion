@@ -17,9 +17,12 @@ import { MediaGatewayProvider, useMediaGateway } from "./MediaGatewayContext";
 import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";
 import { createLegacyHost } from "../legacy-host/bridge";
 import * as clipboard from "../utils/clipboard";
-import { consumeExternalCheckoutPending, subscribeEntitlementModal } from "./entitlementModalBus";
+import {
+  consumeExternalCheckoutPending,
+  subscribeEntitlementModal,
+} from "./runtime/entitlementModalBus";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
-import { buildSubscriptionUrl } from "./accountOffer";
+import { buildSubscriptionUrl } from "./runtime/accountOffer";
 import { buildMagi2ConsolePlanUrl } from "./campaign/magi2LaunchModalConfig";
 import { loadGateway } from "./gatewayClient";
 import { gemini4Videos } from "./gemini4Videos";

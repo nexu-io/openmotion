@@ -1,7 +1,7 @@
 import { useI18n } from "@/shell/i18n";
 import { MotionIcon } from "./icons";
 import { reportSkillSubmitClicked } from "./pageTracking";
-import { send } from "@/shell/reporting";
+import { send } from "./shell/tracking";
 
 /** The contribution guide section with the paste-ready Agent brief for a new library Skill. */
 export const skillSubmissionUrl =

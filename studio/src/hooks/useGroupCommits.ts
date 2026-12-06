@@ -13,7 +13,7 @@ import { scheduleCommittedPreview } from "../player/committedPreview";
 import { stageStructurePreview } from "../player/peerTimingPreview";
 import { projectLocalTimelineEdit } from "../player/lib/peerTimeline";
 import type { GroupSelectionResult, followGroupSelection } from "./groupResultSelection";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { saveOrderedTimeline } from "../utils/orderedTimelineEdits";
 import { isolatedSourceVersion, mountedCanvasVersion } from "../components/editor/isolatedSourceTarget";
 import { confirmedSource, type ConfirmedSource } from "../utils/confirmedTextSources";

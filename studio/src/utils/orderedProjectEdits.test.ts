@@ -4,7 +4,7 @@ import type { OrderedTextEditOperation } from '../../../shared/ordered-text-edit
 import { confirmedSource, observeEditAssets, observeSourceRead } from './confirmedTextSources';
 import { readStudioAssetVersion, saveOrderedStudioFile, tryStudioCommandPatches, tryStudioTextEdit } from './studioTextEdits';
 import { orderedEditFixture } from '../../tests/orderedEditFixture';
-import { setCachedCloudDisklessMode } from './cloudRuntime';
+import { setCachedCloudDisklessMode } from '../motion/runtime/cloudRuntime';
 import { applyTextPatch } from '../../../shared/text-patch';
 import { getStudioSaveSnapshot, trackStudioProjectSave } from './studioSaveState';
 import { RejectedCanvasGesture, StudioFileConflictError } from './studioSaveDiagnostics';

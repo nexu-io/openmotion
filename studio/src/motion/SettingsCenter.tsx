@@ -23,8 +23,8 @@ import { gatewayRequest } from "./gatewayClient";
 import { SettingsError, SettingsLoading, Toggle } from "./settingsPrimitives";
 import { AgentSettings } from "./AgentSettings";
 import { DiagnosticExport, useDiagnosticExportAvailable } from "./DiagnosticExport";
-import { discord, feishu } from "./CommunityLink";
-import { GITHUB_REPOSITORY, repositorySupportLinks } from "./githubRepository";
+import { discord, feishu } from "./runtime/CommunityLink";
+import { GITHUB_REPOSITORY, repositorySupportLinks } from "./runtime/githubRepository";
 import { SettingsSurfaceBoundary } from "./navigation/SettingsSurfaceBoundary";
 import { DesktopReleaseNotesDialog } from "./DesktopUpdatePrompt";
 import {
@@ -44,8 +44,8 @@ import type {
 
 import type { SettingsSection } from "./navigation/workspacePageRouting";
 export type { SettingsSection } from "./navigation/workspacePageRouting";
-import { settingsSectionLabel, visibleSettingsCenterSections } from "./settingsMeta";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { settingsSectionLabel, visibleSettingsCenterSections } from "./runtime/settingsMeta";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 
 const cloudModelKinds: ModelKind[] = ["image", "video", "audio"];
 

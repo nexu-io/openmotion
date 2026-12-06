@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { writeWorkspaceHistory } from "@/shell/history";
+import { writeWorkspaceHistory } from "../runtime/workspaceHistory";
 import { motionSessionStorage } from "../storage";
 import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
 import type { Locale, Translate } from "./campaign.shellBridge";

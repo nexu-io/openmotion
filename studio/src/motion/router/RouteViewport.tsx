@@ -1,33 +1,29 @@
-import { useShellChrome } from "../motion/shell/chromeActions";
-import type { ExploreCampaign } from "../motion/campaign";
+import { useShellChrome } from "../shell/chromeActions";
+import type { ExploreCampaign } from "../campaign";
 import { Suspense, useContext, type ReactNode, type RefObject } from "react";
-import type { CreativeStudio, TechniqueStudio } from "../../../shared/studio-catalog";
-import { findScenario, type ScenarioId } from "../../../shared/scenarios";
-import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n } from "../motion/shell/i18n";
-import { StandaloneSlotsContext } from "../motion/StandaloneSlotsContext";
-import { MotionNotFoundPage } from "../motion/navigation/MotionNotFoundPage";
-import type { AssetDraft } from "../motion/AssetComposer";
-import type { CinemaTemplate } from "../motion/cinemaTemplates";
-import {
-  mediaEditorDestination,
-  motionStudio,
-  type StudioDestination,
-} from "../motion/creativeStudios";
-import type { McpClient } from "../motion/mcpClients";
-import type { McpEntry } from "../motion/pageTracking";
-import { SettingsSurfaceBoundary } from "../motion/navigation/SettingsSurfaceBoundary";
-import type { SkillParameters } from "../motion/skillCatalog";
-import type { SoundTabId } from "../motion/soundTabs";
-import { reportBlackFridayEntry } from "../motion/templateLibraryTracking";
-import { WorkspaceBreadcrumb } from "../motion/navigation/WorkspaceBreadcrumb";
-import type { WorkspaceChrome } from "../motion/WorkspaceChromeContext";
+import type { CreativeStudio, TechniqueStudio } from "../../../../shared/studio-catalog";
+import { findScenario, type ScenarioId } from "../../../../shared/scenarios";
+import { Skeleton } from "../../components/ui/Skeleton";
+import { useI18n } from "../shell/i18n";
+import { StandaloneSlotsContext } from "../StandaloneSlotsContext";
+import { MotionNotFoundPage } from "../navigation/MotionNotFoundPage";
+import type { AssetDraft } from "../AssetComposer";
+import type { CinemaTemplate } from "../cinemaTemplates";
+import { mediaEditorDestination, motionStudio, type StudioDestination } from "../creativeStudios";
+import type { McpClient } from "../mcpClients";
+import type { McpEntry } from "../pageTracking";
+import { SettingsSurfaceBoundary } from "../navigation/SettingsSurfaceBoundary";
+import type { SkillParameters } from "../skillCatalog";
+import type { SoundTabId } from "../soundTabs";
+import { reportBlackFridayEntry } from "../templateLibraryTracking";
+import { WorkspaceBreadcrumb } from "../navigation/WorkspaceBreadcrumb";
+import type { WorkspaceChrome } from "../runtime/WorkspaceChromeContext";
 import type {
   ExploreFilters,
   SettingsSection,
   WorkspacePage,
-} from "../motion/navigation/workspacePageRouting";
-import type { WorkspaceSource } from "../utils/workspaceHistory";
+} from "../navigation/workspacePageRouting";
+import type { WorkspaceSource } from "../runtime/workspaceHistory";
 import {
   LazyAssetsPage,
   LazyBrandKitPage,
@@ -46,7 +42,7 @@ import {
 } from "./lazyPages";
 import { KeepAliveSlot, useKeepAliveVisited } from "./KeepAliveOutlet";
 import { resolveActiveWorkspaceRoute } from "./routeRegistry";
-import { useCloudFeatureEnabled } from "../utils/cloudFeatures";
+import { useCloudFeatureEnabled } from "../runtime/cloudFeatures";
 
 function RouteLoadingFallback() {
   return (

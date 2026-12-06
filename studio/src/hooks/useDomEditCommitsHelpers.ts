@@ -1,5 +1,5 @@
 import type { CompositionEdit } from "../../../packages/edit-core/commands";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import type { StudioWriteHistory } from "../utils/studioFileHistory";
 import { acknowledgeFileEdit, isolatedEditVersion } from "../utils/isolatedEditVersions";
 import {

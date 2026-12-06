@@ -1,5 +1,5 @@
 import { isInAppPath, type AuthFailure, type PendingIntent } from "@opendesignai/contracts";
-import type { AuthPendingDraft } from "@/shell/authDrafts";
+import type { AuthPendingDraft } from "./runtime/authRecoveryStore";
 import { getSessionClient } from "./sessionSdk";
 
 type DraftInput = Omit<AuthPendingDraft, "savedAt" | "returnTo" | "idempotencyKey"> & {

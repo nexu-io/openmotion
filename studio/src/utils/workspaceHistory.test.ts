@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest';
 import { currentWorkspacePageHref } from '../motion/navigation/workspacePageRouting';
-import { initializeWorkspaceHistory, registerWorkspaceHistoryBridge, workspaceHistoryIndex, workspaceHistorySession, workspaceHref, writeWorkspaceHistory } from './workspaceHistory';
+import { initializeWorkspaceHistory, registerWorkspaceHistoryBridge, workspaceHistoryIndex, workspaceHistorySession, workspaceHref, writeWorkspaceHistory } from '../motion/runtime/workspaceHistory';
 
 afterEach(() => { vi.restoreAllMocks(); history.replaceState(null, '', '/'); });
 

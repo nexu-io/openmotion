@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { resolveRouteArrival } from "@/shell/router";
+import { resolveRouteArrival } from "../router/routeRegistry";
 import { reportCreativePageView } from "../exploreTracking";
 import type { WorkspacePage } from "./workspacePageRouting";
 

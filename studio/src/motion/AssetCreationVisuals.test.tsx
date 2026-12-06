@@ -386,7 +386,7 @@ it("passes the native modelId (not composite catalogue id) to the insufficient-b
   onTestFinished,
 }) => {
   onTestFinished(connectLegacySessionForTest());
-  const { subscribeEntitlementModal } = await import("./entitlementModalBus");
+  const { subscribeEntitlementModal } = await import("./runtime/entitlementModalBus");
   const modalRequests: Array<{
     mode: string;
     hookId: string;

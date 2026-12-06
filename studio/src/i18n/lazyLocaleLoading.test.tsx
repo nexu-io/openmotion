@@ -19,7 +19,7 @@ import {
   isKnownMessage,
   preloadAllLocales,
   resetLoadedLocalesForTest,
-} from "./messages";
+} from "../motion/i18n/messages";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

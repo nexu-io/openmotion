@@ -5,7 +5,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockResizeObserver, reportResize } from "../../hooks/resizeObserverTestUtils";
-import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import {
   clearClientCompositionCaptureCacheForTest,
   peekCachedCompositionCapture,

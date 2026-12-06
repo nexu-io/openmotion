@@ -245,14 +245,14 @@ function checkSpaRoutePrefixes(routerLeafPrefixes: Set<string>): void {
 
     assert.ok(
       routerLeafPrefixes.has(prefix),
-      `SPA_ROUTE_PREFIXES entry "${prefix}" has no matching top-level leaf in studio/src/router/createAppRouter.tsx.`,
+      `SPA_ROUTE_PREFIXES entry "${prefix}" has no matching top-level leaf in studio/src/motion/router/createAppRouter.tsx.`,
     );
   }
 }
 
 export async function checkRouting(): Promise<void> {
-  const lazyPagesFile = path.resolve(studioSrcDir, "router/lazyPages.ts");
-  const routerFile = path.resolve(studioSrcDir, "router/createAppRouter.tsx");
+  const lazyPagesFile = path.resolve(studioSrcDir, "motion/router/lazyPages.ts");
+  const routerFile = path.resolve(studioSrcDir, "motion/router/createAppRouter.tsx");
   const [lazyPagesSource, routerSource] = await Promise.all([
     readFile(lazyPagesFile, "utf8"),
     readFile(routerFile, "utf8"),
@@ -261,14 +261,14 @@ export async function checkRouting(): Promise<void> {
   const routerLeafPrefixes = extractRouterLeafPrefixes(routerSource, routerFile);
   assert.ok(
     routerLeafPrefixes.size > 0,
-    "Failed to parse route leaves from studio/src/router/createAppRouter.tsx.",
+    "Failed to parse route leaves from studio/src/motion/router/createAppRouter.tsx.",
   );
   checkSpaRoutePrefixes(routerLeafPrefixes);
 
   const lazyPagePaths = extractLazyPageModulePaths(lazyPagesSource, lazyPagesFile);
   assert.ok(
     lazyPagePaths.length > 0,
-    "Failed to parse LAZY_PAGE_MODULE_PATHS from studio/src/router/lazyPages.ts.",
+    "Failed to parse LAZY_PAGE_MODULE_PATHS from studio/src/motion/router/lazyPages.ts.",
   );
 
   const mainEntry = path.resolve(studioSrcDir, "main.tsx");
@@ -278,7 +278,7 @@ export async function checkRouting(): Promise<void> {
   for (const expectedRel of [
     "motion/MotionApp.tsx",
     "motion/navigation/WorkspaceFrame.tsx",
-    "router/RouteViewport.tsx",
+    "motion/router/RouteViewport.tsx",
   ]) {
     const fullPath = path.resolve(studioSrcDir, expectedRel);
     assert.ok(
@@ -322,7 +322,7 @@ export async function checkRouting(): Promise<void> {
   }
 
   const breadcrumbEntry = path.resolve(studioSrcDir, "motion/navigation/WorkspaceBreadcrumb.tsx");
-  const settingsMetaPath = path.resolve(studioSrcDir, "motion/settingsMeta.ts");
+  const settingsMetaPath = path.resolve(studioSrcDir, "motion/runtime/settingsMeta.ts");
   const settingsCenterPath = path.resolve(studioSrcDir, "motion/SettingsCenter.tsx");
   const breadcrumbGraph = collectStaticImportGraph(breadcrumbEntry);
   assert.ok(

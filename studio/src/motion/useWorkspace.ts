@@ -20,10 +20,10 @@ import {
   watchWorkspaceRead,
 } from "./workspaceRefresh";
 import { getStudioSaveSnapshot, subscribeStudioSaves } from "../utils/studioSaveState";
-import { diagnosticFetch } from "@/shell/diagnosticRequests";
-import { useWorkspaceHistory, type WorkspaceHistory } from "@/shell/history";
+import { diagnosticFetch } from "./runtime/diagnosticRequests";
+import { useWorkspaceHistory, type WorkspaceHistory } from "./runtime/workspaceHistory";
 import { readWorkspacePage } from "./navigation/workspacePageRouting";
-import { hasCloudShellSignal } from "@/shell/runtime";
+import { hasCloudShellSignal } from "./runtime/cloudRuntime";
 import {
   classifyAuthFailure,
   clearPendingDraft,

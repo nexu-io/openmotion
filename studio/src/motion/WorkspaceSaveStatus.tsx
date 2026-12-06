@@ -3,7 +3,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
 import { Tooltip } from "../components/ui/Tooltip";
 import { getStudioSaveSnapshot, subscribeStudioSaves } from "../utils/studioSaveState";
-import { useWorkspaceChrome } from "@/shell/frame";
+import { useWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 
 export function WorkspaceSaveStatus() {
   const { t, locale } = useI18n();

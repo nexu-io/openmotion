@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { usePlayerStore, type TimelineElement } from "../store/playerStore";
 import { getTimelineElementIndexes } from "../lib/timelineElementIndexes";
 import { clampToHostStart } from "../store/timelineElement";

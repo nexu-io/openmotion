@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import { MotionHistoryPanel } from "./MotionHistoryPanel";
 import { notifyProjectActivity } from "./workspaceRefresh";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 
 const shell = vi.hoisted(() => ({
   projectId: "project",

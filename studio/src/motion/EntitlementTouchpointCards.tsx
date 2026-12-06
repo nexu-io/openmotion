@@ -9,7 +9,7 @@ import {
   openEntitlementModal,
   type EntitlementAttributionContext,
   type EntitlementHookId,
-} from "./entitlementModalBus";
+} from "./runtime/entitlementModalBus";
 import offerStyles from "./GenerationOffer.module.css";
 import "./billing/EntitlementTouchpointCards.css";
 

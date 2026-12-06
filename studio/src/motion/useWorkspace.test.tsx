@@ -3,12 +3,12 @@ import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { registerWorkspaceHistoryBridge } from "../utils/workspaceHistory";
+import { registerWorkspaceHistoryBridge } from "./runtime/workspaceHistory";
 import { observeStudioSavedAt } from "../utils/studioSaveState";
 import { useWorkspace } from "./useWorkspace";
 import { notifyProjectActivity } from "./workspaceRefresh";
 import { I18nProvider, useI18n } from "../i18n/I18n";
-import { languages, translate } from "../i18n/messages";
+import { languages, translate } from "./i18n/messages";
 import { connectMotionSession } from "./sessionSdk";
 
 const first = "11111111-1111-1111-1111-111111111111";

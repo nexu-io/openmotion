@@ -6,7 +6,7 @@ import {
   scenarioDefinitions,
   socialPlatforms,
 } from "../../../shared/scenarios";
-import { isKnownMessage, languages, translate } from "./messages";
+import { isKnownMessage, languages, translate } from "../motion/i18n/messages";
 import scenarioUi from "./scenario-ui.json";
 import studioNavigationUi from "./studio-navigation-ui.json";
 import mcpUi from "./mcp-ui.json";

@@ -8,7 +8,7 @@ import { assetRequest } from "./assetClient";
 import type { LibraryAsset } from "../../../shared/asset-library";
 
 const { waitForSaves } = vi.hoisted(() => ({ waitForSaves: vi.fn() }));
-vi.mock("./WorkspaceChromeContext", () => ({
+vi.mock("./runtime/WorkspaceChromeContext", () => ({
   useOptionalWorkspaceChrome: () => ({ switchingDisabled: false }),
 }));
 vi.mock("@/shell/i18n", async (importOriginal) => ({

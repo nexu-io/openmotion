@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
-import { consumeExternalCheckoutPending } from "./entitlementModalBus";
+import { consumeExternalCheckoutPending } from "./runtime/entitlementModalBus";
 import { setCampaignsEnabled } from "./campaign";
 import { campaignPricingUrl } from "./campaignAttribution";
 import { PricingEntry } from "./PricingEntry";

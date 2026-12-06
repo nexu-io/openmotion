@@ -8,7 +8,7 @@ import { entry as tidalManifestoTemplate } from "../../../library/templates/cata
 import { brandCatalogFile } from "../../../shared/brand-catalog";
 import { motionSkills } from "./skillCatalog";
 
-import { replaceWorkspaceLocationState, workspaceLocationState } from "@/shell/history";
+import { replaceWorkspaceLocationState, workspaceLocationState } from "./runtime/workspaceHistory";
 
 export const mcpGalleryCategories = [
   ["all", "All"],

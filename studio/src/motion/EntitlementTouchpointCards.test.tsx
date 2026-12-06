@@ -11,7 +11,10 @@ import {
 } from "./AccountSettings";
 import { AssetGenerationCard } from "./AssetCreationVisuals";
 import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
-import { subscribeEntitlementModal, type EntitlementModalRequest } from "./entitlementModalBus";
+import {
+  subscribeEntitlementModal,
+  type EntitlementModalRequest,
+} from "./runtime/entitlementModalBus";
 import { FreePlanGenerationGate } from "./EntitlementTouchpointCards";
 import type { GenerationJob } from "../../../shared/gateway";
 

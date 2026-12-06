@@ -4,7 +4,7 @@ declare module "virtual:openmotion-i18n/meta" {
 }
 
 declare module "virtual:openmotion-i18n/locale/*" {
-  import type { Message } from "./manifest";
+  import type { Message } from "../motion/i18n/manifest";
   const dictionary: Readonly<Record<string, Message>>;
   export default dictionary;
 }

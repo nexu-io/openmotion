@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "../i18n/I18n";
-import { useWorkspaceHistory } from "../utils/workspaceHistory";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
 import { buildLoginUrl } from "./AccountSettings";
 import * as tracking from "./pageTracking";
 import {
@@ -19,9 +19,9 @@ import {
   restoreHomeDraftIfMissing,
   saveAuthPendingDraft,
   type AuthRecoveryDetail,
-} from "./authRecoveryStore";
+} from "./runtime/authRecoveryStore";
 
-export * from "./authRecoveryStore";
+export * from "./runtime/authRecoveryStore";
 
 export interface AuthRecoveryNoticeProps {
   readonly signedIn?: boolean;

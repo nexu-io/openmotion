@@ -7,7 +7,7 @@ import { useMusicBeatAnalysis } from "./useMusicBeatAnalysis";
 import { notifyExternalFileReload } from "./externalFileReloadBus";
 import { usePlayerStore } from "../player/store/playerStore";
 import { observeSourceRead, trackSourceReadStream } from "../utils/confirmedTextSources";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { getStudioSaveSnapshot } from "../utils/studioSaveState";
 import { applyTextPatch } from "../../../shared/text-patch";
 import type { OrderedTextEditOperation } from "../../../shared/ordered-text-edits";

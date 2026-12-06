@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from "vitest";
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { motionApi } from "./useWorkspace";
 import {
   TemplatePreparationBlockedError,

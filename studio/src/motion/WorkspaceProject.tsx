@@ -1,7 +1,7 @@
 import { Tooltip } from "../components/ui/Tooltip";
 import { useRef, useState } from "react";
 import { useI18n } from "@/shell/i18n";
-import { useWorkspaceChrome } from "@/shell/frame";
+import { useWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 import { reportEdit } from "./editorTracking";
 
 export function WorkspaceProject() {

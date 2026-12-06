@@ -6,8 +6,8 @@ import englishReadme from "../../../README.md?raw";
 import chineseReadme from "../../../README.zh-CN.md?raw";
 import { I18nProvider, languages, translate, type Locale } from "../i18n/I18n";
 import { McpConnectionPage } from "./McpConnectionPage";
-import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import {
   formatMcpAgentPrompt,
   localizedMcpExample,

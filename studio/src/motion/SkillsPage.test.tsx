@@ -357,7 +357,7 @@ it("localizes every Skills string and instruction in all supported languages", a
     ]),
   ) as Record<string, Record<string, string>>;
   const { default: prompts } = await import("./skill-prompts.json");
-  const { languages } = await import("../i18n/messages");
+  const { languages } = await import("./i18n/messages");
   const placeholders = (text: string) =>
     [...text.matchAll(/\{\w+\}/g)].map((match) => match[0]).sort();
   const sources = Object.keys(skillsUi["zh-CN"]);

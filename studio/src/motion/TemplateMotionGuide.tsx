@@ -1,5 +1,5 @@
-import { useWorkspaceHistory } from "@/shell/history";
-import { useWorkspaceProjectState } from "@/shell/chrome";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
+import { useWorkspaceProjectState } from "./runtime/WorkspaceChromeContext";
 import { useEffect, useRef, useState } from "react";
 import { useShownStudioTheme } from "../utils/studioTheme";
 import { prepareMotionGuide, type GuideAppearance } from "./templateMotionGuideDocument";
@@ -10,7 +10,7 @@ import {
 } from "../template-guide/actions";
 import { useI18n } from "@/shell/i18n";
 import { isTemplateGuideEvent } from "../../../shared/template-guide";
-import { send } from "@/shell/reporting";
+import { send } from "./shell/tracking";
 
 export function TemplateMotionGuide({
   url,

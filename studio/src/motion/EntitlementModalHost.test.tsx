@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { validProperties } from "../../../tracking/core";
 import { omEvents } from "../../../tracking/events";
 import { EntitlementModalHost } from "./EntitlementModalHost";
-import { markExternalCheckoutPending } from "./entitlementModalBus";
+import { markExternalCheckoutPending } from "./runtime/entitlementModalBus";
 import { resetAccountSummaryCacheForTest, useAccountSummary } from "./AccountSettings";
 
 const mocks = vi.hoisted(() => ({

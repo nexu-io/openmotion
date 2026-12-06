@@ -1,4 +1,4 @@
-import type { Locale, MessageValues, Translate } from "../studio/src/i18n/messages";
+import type { Locale, MessageValues, Translate } from "../studio/src/motion/i18n/messages";
 
 /** Update only interface labels; keep live previews, form values and copied instructions intact. */
 export function localizeFragment(

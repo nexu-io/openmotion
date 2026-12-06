@@ -3,7 +3,7 @@ import {
   DEFAULT_OPENDESIGN_ORIGIN,
   deriveOpenDesignConsoleUrlFromOrigin,
   deriveOpenDesignPricingOrigin,
-} from "../../../shared/opendesign-urls";
+} from "../../../../shared/opendesign-urls";
 
 /** What the account page promises about multimodal generation, and the optional campaign shown beside it. */
 export const MULTIMODAL_CAPABILITIES = [

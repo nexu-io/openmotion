@@ -3,7 +3,7 @@ import { finishFileProjections, hasProjectedFile, presentAcceptedFiles, projecte
 import { hasRelativeLutSource } from '../../../packages/edit-core/color-grading';
 import type { CompositionEdit } from '../../../packages/edit-core/commands';
 import { enqueueProjectEdit, runOrderedProjectBarrier, type DraftSource, type EditFile } from './orderedProjectEdits';
-import { getCachedCloudDisklessMode } from '@/shell/runtime';
+import { getCachedCloudDisklessMode } from '../motion/runtime/cloudRuntime';
 import { contentDependencies, isContentCommand } from '../../../packages/edit-core/content-schema';
 import { confirmedSource, observedEditAsset, forgetSource, observePendingSourceRead, pendingSourceRead, rememberSource, supportsOrderedTextEdits, supportsProjectTextEdits, type ConfirmedSource } from './confirmedTextSources';
 import { acknowledgeFileEdit, isolatedEditVersion } from './isolatedEditVersions';

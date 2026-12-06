@@ -3,8 +3,8 @@ export {
   clearPersistedStudioDraft,
   readPersistedStudioDrafts,
   savePersistedStudioDraft,
-} from "@/shell/authDrafts";
-export { useCloudFeatureEnabled } from "@/shell/features";
+} from "./runtime/authRecoveryStore";
+export { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 export { useAccountSummary } from "@/shell/session";
 export { openBillingUpgrade, useCloudWebMode } from "./billingSdk";
 export { AssetsGuestEmptyState } from "./billing/AssetsGuestEmptyState";

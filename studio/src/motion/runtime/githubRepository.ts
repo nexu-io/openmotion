@@ -1,4 +1,4 @@
-import type { GalleryTemplate } from "../../../shared/catalog";
+import type { GalleryTemplate } from "../../../../shared/catalog";
 export const GITHUB_REPOSITORY = "https://github.com/nexu-io/openmotion";
 export const repositorySupportLinks = [
   { label: "What's new", href: `${GITHUB_REPOSITORY}/releases`, icon: "history-line" },

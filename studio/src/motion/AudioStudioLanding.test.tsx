@@ -6,7 +6,7 @@ import type { Model } from "../../../shared/gateway";
 import { I18nProvider, type Locale } from "../i18n/I18n";
 import { MotionApp } from "./MotionApp";
 import { sceneExamples } from "./sceneShowcase";
-import { savePersistedStudioDraft } from "./authRecoveryStore";
+import { savePersistedStudioDraft } from "./runtime/authRecoveryStore";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

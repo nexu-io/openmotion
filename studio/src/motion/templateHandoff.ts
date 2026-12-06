@@ -1,5 +1,5 @@
 import { motionSessionStorage } from "./storage";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { motionApi, type ProjectCatalog, type WorkspaceStatus } from "./useWorkspace";
 import { isEditableTemplate, type GalleryTemplate } from "../../../shared/catalog";
 import { formatLocalizedTemplateHandoff } from "../../../shared/template-prompts";

@@ -7,7 +7,7 @@ import {
   resolveDefaultPricingOrigin,
   subscriptionEntryId,
   type AccountOffer,
-} from "./accountOffer";
+} from "./runtime/accountOffer";
 import { campaignPricingUrl } from "./campaignAttribution";
 import { setCampaignsEnabled } from "./campaign";
 

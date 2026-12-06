@@ -2,7 +2,7 @@ import { supportsOrderedTextEdits } from "../utils/confirmedTextSources";
 import { holdIsolatedTimelineChanges } from "../player/lib/isolatedTimelineEdits";
 import { previewTimelinePaint } from "./timelinePaintPreview";
 import { saveCloudTimeline, timelineTimingEdits, type TimelinePaintPlan } from "../utils/cloudTimelineEdit";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { usePlayerStore } from "../player/store/playerStore";
 import { compactMainTrack } from "../player/components/timelineMainMagnet";
 // fallow-ignore-file code-duplication

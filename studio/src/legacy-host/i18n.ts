@@ -9,7 +9,7 @@ import {
 import { flushSync } from "react-dom";
 import { pageMetadata } from "../../../packages/design-system/metadata.js";
 import { browserLocale, LOCALE_STORAGE_KEY, readLocale } from "../i18n/localePreference";
-import { ensureLocaleLoaded, isLocale, languages, type Locale } from "../i18n/messages";
+import { ensureLocaleLoaded, isLocale, languages, type Locale } from "../motion/i18n/messages";
 import { syncDesktopLocale } from "../utils/platformHost";
 import { safeLocalStorage } from "../utils/safeStorage";
 

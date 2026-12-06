@@ -14,7 +14,7 @@ import {
   updateCachedCompositionRevisions,
 } from "../../player/lib/clientCompositionCapture";
 import { hasIndexSharedRenderContextChanged } from "../../../../shared/preview-impact";
-import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { clearCachedCompositionTimelinesForTest } from "../../player/lib/compositionTimelineCache";
 import { usePlayerStore } from "../../player/store/playerStore";
 import { renderPosterForNextOpen } from "../nle/PreviewPoster";

@@ -31,7 +31,7 @@ vi.mock("../contexts/StudioContext", () => ({
 vi.mock("./MotionHistoryState", () => ({
   useMotionHistoryOperation: () => ({ busy: state.restoring }),
 }));
-vi.mock("./WorkspaceChromeContext", () => ({
+vi.mock("./runtime/WorkspaceChromeContext", () => ({
   useWorkspaceChrome: () => ({
     workspace: {
       busy: state.workspaceBusy,

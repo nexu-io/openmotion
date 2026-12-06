@@ -5,7 +5,7 @@ import {
   createRepositoryStarsReader,
   GITHUB_REPOSITORY,
   templateRepositoryUrl,
-} from "./githubRepository";
+} from "./runtime/githubRepository";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => {

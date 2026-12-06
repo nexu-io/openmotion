@@ -12,7 +12,7 @@ import {
   resetBlackFridayImpression,
 } from "./BlackFridayTopBanner";
 import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from "./ExploreBlackFridayHero";
-import { consumeExternalCheckoutPending } from "../entitlementModalBus";
+import { consumeExternalCheckoutPending } from "../runtime/entitlementModalBus";
 import campaignUi from "../../i18n/campaign-ui.json";
 import {
   BLACK_FRIDAY_ENDS_AT,

@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { toAuthoredStart } from "../store/timelineElement";
 import type { TimelineElement } from "../store/playerStore";
 import { getTimelineEditCapabilities } from "./timelineEditing";

@@ -11,7 +11,7 @@ import {
   buildSubscriptionUrl,
   MULTIMODAL_CAPABILITIES,
   subscriptionEntryId,
-} from "./accountOffer";
+} from "./runtime/accountOffer";
 import { useSyncModels } from "./hostModelCatalog";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
 import * as tracking from "./pageTracking";
@@ -29,8 +29,8 @@ import {
 } from "./modelMediaCapabilities";
 import { ModelCatalog } from "./ModelCatalog";
 import { useAccountSummary } from "./AccountSettings";
-import { hasEntitlementModalListeners, useCloudWebMode } from "./entitlementModalBus";
-import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
+import { hasEntitlementModalListeners, useCloudWebMode } from "./runtime/entitlementModalBus";
+import { useOptionalWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 import { isDesktopApp } from "../utils/platformHost";
 
 export { kindLabels, modelKindLabel } from "./ModelEditor";

@@ -1,4 +1,4 @@
-import { isLocale, languages, type Locale } from "./manifest";
+import { isLocale, languages, type Locale } from "../motion/i18n/manifest";
 
 export const LOCALE_STORAGE_KEY = "motion.studio.locale";
 

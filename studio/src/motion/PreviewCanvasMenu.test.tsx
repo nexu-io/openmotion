@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { orderedEditFixture } from "../../tests/orderedEditFixture";
 import { I18nProvider } from "../i18n/I18n";
 import { PreviewCanvasMenu } from "./PreviewCanvasMenu";

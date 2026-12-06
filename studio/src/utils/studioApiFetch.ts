@@ -1,9 +1,9 @@
-import { workspaceEditorProjectId } from "@/shell/history";
-import { hasCloudShellSignal } from "@/shell/runtime";
+import { workspaceEditorProjectId } from "../motion/runtime/workspaceHistory";
+import { hasCloudShellSignal } from "../motion/runtime/cloudRuntime";
 import { STUDIO_API_SAME_ORIGIN_CREDENTIALS } from "../components/editor/manualEditingAvailability";
 import { projectSourceReadUrl } from '../../../shared/project-source-url';
 import { parseProjectIdFromHash } from './projectRouting';
-import { diagnosticFetch } from '@/shell/diagnosticRequests';
+import { diagnosticFetch } from '../motion/runtime/diagnosticRequests';
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const prefetched = new Map<string, { response: Promise<Response | undefined>; controller: AbortController }>();

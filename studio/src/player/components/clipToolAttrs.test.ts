@@ -1,4 +1,4 @@
-import { translate } from "../../i18n/messages";
+import { translate } from "../../motion/i18n/messages";
 import { describe, expect, it } from "vitest";
 import { parseAudioFxChain, serializeAudioFxChain } from "@hyperframes/core/audio-fx";
 import { normalizeHfColorGrading } from "@hyperframes/core/color-grading";

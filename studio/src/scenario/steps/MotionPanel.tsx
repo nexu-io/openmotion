@@ -18,7 +18,7 @@ import { useExploreTemplates } from "../../motion/ExploreTemplates";
 import { motionSkills } from "../../motion/skillCatalog";
 import { TemplateGalleryCard } from "../../motion/TemplateGalleryCard";
 import { useIntegrationInfo } from "../../motion/useIntegrationInfo";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useOptionalWorkspaceChrome } from "../../motion/runtime/WorkspaceChromeContext";
 import type { StepProps } from "../stepContract";
 import {
   buildStepAgentPrompt,

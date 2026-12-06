@@ -1,5 +1,5 @@
 import { saveLayerOrder } from "./orderedLayerReorder";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { submitIsolatedCanvasEdit } from "./submitIsolatedCanvasEdit";
 import type { SdkSessionHandle } from "./useSdkSession";

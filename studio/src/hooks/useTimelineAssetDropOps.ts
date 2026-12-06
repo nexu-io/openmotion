@@ -3,7 +3,7 @@ import { applyContentCommand, type ContentCommand } from "../../../packages/edit
 import { supportsOrderedTextEdits } from "../utils/confirmedTextSources";
 import { saveOrderedTimeline } from "../utils/orderedTimelineEdits";
 import { projectPendingStructure } from "../player/lib/peerTimeline";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { TimelineMediaActionError } from "../utils/timelineMediaActionError";
 // Asset-drop handlers for the timeline: drop an existing project asset at a
 // placement, or upload dragged-in OS files and place them sequentially.

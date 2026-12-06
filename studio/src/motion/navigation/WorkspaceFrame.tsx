@@ -50,8 +50,8 @@ import {
   openExternalUrl,
   subscribeDesktopMenuActions,
 } from "@/shell/host";
-import { discord, feishu } from "@/shell/community";
-import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
+import { discord, feishu } from "../runtime/CommunityLink";
+import { GITHUB_REPOSITORY } from "../runtime/githubRepository";
 import { setObservabilityContext } from "@openmotion/observability/browser";
 import { ApplicationHeader } from "./ApplicationHeader";
 import { BlackFridayTopBanner, useBlackFridayBanner, useExploreCampaign } from "../campaign";
@@ -79,22 +79,20 @@ import {
 } from "./workspacePageRouting";
 import type { SoundTabId } from "../soundTabs";
 import { useMotionEvents } from "../motionEvents";
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "../runtime/workspaceHistory";
 import { useToast } from "../../hooks/useToast";
 import { StudioToastViewport } from "../../components/StudioToastViewport";
 import { clickMethod, trackStudioClick } from "../editorTracking";
 import { reportCreativeClick } from "../exploreTracking";
 import { CreativeRouteArrival } from "./CreativeRouteArrival";
 import type { ScenarioId } from "../../../../shared/scenarios";
-import {
-  isWorkspacePageOpen,
-  resolveNavTrackingPage,
-  StudioRouterProvider,
-  useWorkspaceBlocker,
-} from "@/shell/router";
-import { OverlayLayer, RouteViewport } from "@/shell/viewport";
+import { isWorkspacePageOpen, resolveNavTrackingPage } from "../router/routeRegistry";
+import { StudioRouterProvider } from "../router/createAppRouter";
+import { useWorkspaceBlocker } from "../router/useWorkspaceBlocker";
+import { OverlayLayer } from "../router/OverlayLayer";
+import { RouteViewport } from "../router/RouteViewport";
 import { isNotFoundSpaPath } from "../../../../shared/spa-routes";
-import { isCloudFeatureEnabled, useCloudFeatureEnabled } from "@/shell/features";
+import { isCloudFeatureEnabled, useCloudFeatureEnabled } from "../runtime/cloudFeatures";
 import { parseProjectIdFromHash } from "../../utils/projectRouting";
 import { WorkspaceChromeContext, useWorkspaceChrome, type WorkspaceChrome } from "@/shell/chrome";
 import { useGuestSignIn, useShellChrome } from "../shell/chromeActions";

@@ -25,8 +25,8 @@ vi.mock("./useWorkspace", () => ({
 }));
 vi.mock("./AccountSettings", () => ({ useAccountSummary: () => ({ account: null }) }));
 vi.mock("./ModelSwitcher", () => ({ ModelSwitcher: () => null }));
-vi.mock("./githubRepository", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./githubRepository")>()),
+vi.mock("./runtime/githubRepository", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./runtime/githubRepository")>()),
   readRepositoryStars: vi.fn(async () => null),
 }));
 

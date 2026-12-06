@@ -3,14 +3,14 @@
 import { orderedEditFixture } from "../../tests/orderedEditFixture";
 import React, { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { useTimelineAssetDropOps } from "./useTimelineAssetDropOps";
 import { mountReactHarness } from "./domSelectionTestHarness";
 import { usePlayerStore } from "../player/store/playerStore";
 import type { TimelineElement } from "../player";
 import type { TimelineDropPlacement } from "../player/components/timelineCallbacks";
 import { useToast } from "./useToast";
-import { translate } from "../i18n/messages";
+import { translate } from "../motion/i18n/messages";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

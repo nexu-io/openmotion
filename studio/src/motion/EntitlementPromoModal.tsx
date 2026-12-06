@@ -10,7 +10,7 @@ import {
   type EntitlementAttributionContext,
   type EntitlementHookId,
   type EntitlementModalMode,
-} from "./entitlementModalBus";
+} from "./runtime/entitlementModalBus";
 import { PromoClip, usePromoPlayback } from "./EntitlementPromoMedia";
 import { trackMotion } from "./tracking";
 import productShowcase from "./scene-art/light-shadow-product.webp";

@@ -22,9 +22,9 @@ import {
   supportsScene,
 } from "../creativeStudios";
 import { motionSkills } from "../skillCatalog";
-import { ModelAvatar } from "@/shell/settings";
+import { ModelAvatar } from "../billing/settingsPrimitives";
 import { useMediaCatalog } from "../useMediaCatalog";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "../runtime/cloudFeatures";
 
 type Result = {
   id: string;

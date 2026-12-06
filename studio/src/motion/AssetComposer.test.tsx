@@ -10,8 +10,8 @@ import type { Model } from "../../../shared/gateway";
 import { imageFeaturePrompt } from "../../../shared/image-features";
 import { videoFeaturePrompt } from "../../../shared/video-features";
 import { assetPromptForReuse } from "./assetPromptForReuse";
-import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { localMotionEvents } from "./motionEvents";
 const { generate, loadGateway, gatewayRequest, chrome } = vi.hoisted(() => ({
   generate: vi.fn(),
@@ -3159,8 +3159,8 @@ it("focuses and pulses the prompt field when promptAppliedToken increments in vi
 });
 
 it("opens upgrade modal directly when a Plus user clicks 2K on a size-based hosted model and keeps 1K selected", async () => {
-  const { setCachedCloudDisklessMode } = await import("../utils/cloudRuntime");
-  const { subscribeEntitlementModal } = await import("./entitlementModalBus");
+  const { setCachedCloudDisklessMode } = await import("./runtime/cloudRuntime");
+  const { subscribeEntitlementModal } = await import("./runtime/entitlementModalBus");
   setCachedCloudDisklessMode(true);
   const modalRequests: Array<{ mode: string; hookId: string }> = [];
   const unsubscribe = subscribeEntitlementModal((req) => modalRequests.push(req));
@@ -3274,7 +3274,7 @@ it("opens upgrade modal directly when a Plus user clicks 2K on a size-based host
 it.each(["2K", "4K"])(
   "applies the Plus cap when submitting a %s gpt-image-2 draft",
   async (resolution) => {
-    const { subscribeEntitlementModal } = await import("./entitlementModalBus");
+    const { subscribeEntitlementModal } = await import("./runtime/entitlementModalBus");
     const tracking = vi
       .spyOn(await import("./pageTracking"), "reportAssetGenerationSubmit")
       .mockImplementation(() => {});
@@ -3320,8 +3320,8 @@ it.each(["2K", "4K"])(
 );
 
 it("gates an untouched Plus draft whose hosted model profile defaults to 2K and opens the upgrade modal instead of submitting", async () => {
-  const { setCachedCloudDisklessMode } = await import("../utils/cloudRuntime");
-  const { subscribeEntitlementModal } = await import("./entitlementModalBus");
+  const { setCachedCloudDisklessMode } = await import("./runtime/cloudRuntime");
+  const { subscribeEntitlementModal } = await import("./runtime/entitlementModalBus");
   setCachedCloudDisklessMode(true);
   const modalRequests: Array<{ mode: string; hookId: string }> = [];
   const unsubscribe = subscribeEntitlementModal((req) => modalRequests.push(req));
@@ -3661,8 +3661,8 @@ it("shows a non-blocking low-balance notice with Top up balance CTA when an enti
 
 it("keeps model picker and parameters visible for signed-in Free users without rendering duplicate setup notices above", async () => {
   const { mediaEditorDestination } = await import("./creativeStudios");
-  const { setCachedCloudDisklessMode } = await import("../utils/cloudRuntime");
-  const { subscribeEntitlementModal } = await import("./entitlementModalBus");
+  const { setCachedCloudDisklessMode } = await import("./runtime/cloudRuntime");
+  const { subscribeEntitlementModal } = await import("./runtime/entitlementModalBus");
   const existing = featureModels();
   setCachedCloudDisklessMode(true);
   const modalRequests: Array<{ mode: string; hookId: string }> = [];

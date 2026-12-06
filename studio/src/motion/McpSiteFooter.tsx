@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
+import { GITHUB_REPOSITORY } from "./runtime/githubRepository";
 
 export function McpSiteFooter({
   community,

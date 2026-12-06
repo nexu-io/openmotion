@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { isKnownMessage } from "./messages";
+import { isKnownMessage } from "../motion/i18n/messages";
 
 const cloudAccountAndGatewayMessages = [
   "OpenDesign Model Gateway",

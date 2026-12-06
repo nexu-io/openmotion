@@ -5,7 +5,8 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { openBillingCheckout } from "../billingSdk";
 import { useStandaloneSession } from "../sessionSdk";
-import { buildSubscriptionUrl, markNativeCheckoutPending } from "@/shell/pricing";
+import { buildSubscriptionUrl } from "../runtime/accountOffer";
+import { markExternalCheckoutPending as markNativeCheckoutPending } from "../runtime/entitlementModalBus";
 import * as tracking from "../pageTracking";
 
 export function ProviderSetupNotice({

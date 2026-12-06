@@ -10,7 +10,7 @@ import { useI18n } from "@/shell/i18n";
 import { MotionIcon } from "./icons";
 import { motionApi } from "./useWorkspace";
 import { sessionHref } from "./workspaceRouting";
-import { useWorkspaceChrome } from "@/shell/frame";
+import { useWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 import { ModePicker } from "./ModePicker";
 
 function useDraft(key: string) {

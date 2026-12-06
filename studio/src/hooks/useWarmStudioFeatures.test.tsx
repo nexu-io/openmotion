@@ -10,7 +10,7 @@ import { useWarmStudioFeatures } from "./useWarmStudioFeatures";
 
 installReactActEnvironment();
 vi.mock("../utils/idlePreload", () => ({ scheduleIdlePreloads: vi.fn(() => vi.fn()) }));
-vi.mock("../utils/cloudFeatures", () => ({ useCloudFeatureEnabled: () => false }));
+vi.mock("../motion/runtime/cloudFeatures", () => ({ useCloudFeatureEnabled: () => false }));
 afterEach(() => { usePlayerStore.getState().reset(); vi.clearAllMocks(); });
 
 it("waits for a real paint and timeline, cancels on leaving, and gates cloud-only or disabled features", () => {

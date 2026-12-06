@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { resolvePendingCloudDisklessMode } from "@/shell/runtime";
+import { resolvePendingCloudDisklessMode } from "./runtime/cloudRuntime";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";
 import { makeStudioDebugLogger } from "../utils/studioDebug";
 import { getModelContext, getNativeModelContext } from "../webmcp/types";

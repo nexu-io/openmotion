@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { studioApiFetch } from "./studioApiFetch";
+import { studioApiFetch } from "../../utils/studioApiFetch";
 
 export const RUNTIME_CONFIG_TIMEOUT_MS = 8000;
 

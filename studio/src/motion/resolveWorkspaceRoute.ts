@@ -1,5 +1,5 @@
 import type { CreativeSession } from "../../../shared/session";
-import { getCachedCloudDisklessMode, ensureCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode, ensureCloudDisklessMode } from "./runtime/cloudRuntime";
 import { isolatedPreviewOrigin } from "../player/lib/previewLease";
 import { motionApi, type ProjectCatalog } from "./useWorkspace";
 import {

@@ -1,9 +1,9 @@
-import type { SkillCategory } from "./skillCategories";
-import type { TemplateCollection } from "./navigation/workspacePageRouting";
+import type { SkillCategory } from "../skillCategories";
+import type { TemplateCollection } from "../navigation/workspacePageRouting";
 import { createContext, useContext } from "react";
-import type { useWorkspace } from "./useWorkspace";
-import type { GalleryTemplate } from "../../../shared/catalog";
-import type { McpEntry } from "./pageTracking";
+import type { useWorkspace } from "../useWorkspace";
+import type { GalleryTemplate } from "../../../../shared/catalog";
+import type { McpEntry } from "../pageTracking";
 
 export type WorkspaceChrome = {
   workspace: ReturnType<typeof useWorkspace>;

@@ -23,12 +23,12 @@ import {
   readAuthPendingDraft,
   saveAuthPendingDraft,
   type AuthPendingDraft,
-} from "../motion/authRecoveryStore";
+} from "../motion/runtime/authRecoveryStore";
 import {
   hasEntitlementModalListeners,
   isCloudWebMode,
   openEntitlementModal,
-} from "../motion/entitlementModalBus";
+} from "../motion/runtime/entitlementModalBus";
 import { readIntentData } from "../motion/sessionIntents";
 import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
 import { subscribeLegacyAccountChanges } from "./accountChanges";

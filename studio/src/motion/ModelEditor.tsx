@@ -12,7 +12,7 @@ import {
 } from "../../../shared/provider-directory";
 import { Select } from "../components/ui/Select";
 import { useI18n, type Locale } from "@/shell/i18n";
-import type { Translate } from "../i18n/messages";
+import type { Translate } from "./i18n/messages";
 import { RemixIcon } from "../icons/RemixIcons";
 import { resolveModelOptions, toGatewayModel } from "./modelMediaCapabilities";
 import { SettingsDialog } from "./settingsPrimitives";

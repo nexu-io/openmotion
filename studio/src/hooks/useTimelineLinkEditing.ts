@@ -1,7 +1,7 @@
 import { projectPendingStructure } from "../player/lib/peerTimeline";
 import { refreshCommittedTimeline } from "./timelineTimingSync";
 import { supportsOrderedTextEdits } from "../utils/confirmedTextSources";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { type TimelineFileEdit, saveCloudTimeline } from "../utils/cloudTimelineEdit";
 import { useCallback, type MutableRefObject } from "react";
 import { usePlayerStore, type TimelineElement } from "../player";

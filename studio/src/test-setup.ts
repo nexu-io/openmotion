@@ -1,5 +1,5 @@
 import { afterAll } from "vitest";
-import { preloadAllLocales } from "./i18n/messages";
+import { preloadAllLocales } from "./motion/i18n/messages";
 import { getModelContext, isPolyfilledModelContext } from "./webmcp/types";
 
 if (typeof globalThis.CSS === "undefined") {

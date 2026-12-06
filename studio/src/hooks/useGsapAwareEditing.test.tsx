@@ -1,4 +1,4 @@
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 // @vitest-environment happy-dom
 
 import React, { act } from "react";

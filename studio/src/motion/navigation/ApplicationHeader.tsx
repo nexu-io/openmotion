@@ -1,7 +1,7 @@
 import { useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ExploreCommunity } from "../../../../shared/studio-catalog";
 import { StandaloneSlotsContext } from "../StandaloneSlotsContext";
-import { useWorkspaceChrome } from "@/shell/chrome";
+import { useWorkspaceChrome } from "../runtime/WorkspaceChromeContext";
 import { useDesktopChrome } from "@/shell/host";
 import { WorkspaceResourceActions } from "../WorkspaceResourceActions";
 import { CreativeNavigation, type CreativeNavigationProps } from "./CreativeNavigation";

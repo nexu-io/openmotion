@@ -18,16 +18,16 @@ import {
   buildSubscriptionUrl,
   resolveDefaultConsoleUrl,
   resolveDefaultPricingOrigin,
-} from "../motion/accountOffer";
+} from "../motion/runtime/accountOffer";
 import {
   hasEntitlementModalListeners,
   isCloudWebMode,
   markExternalCheckoutPending,
   openEntitlementModal,
-} from "../motion/entitlementModalBus";
+} from "../motion/runtime/entitlementModalBus";
 import { refreshExternalCheckout } from "../motion/EntitlementModalHost";
 import { getGatewayConsoleUrl } from "../motion/gatewayClient";
-import { legacyPricingPath } from "../motion/legacyPricingLinks";
+import { legacyPricingPath } from "../motion/runtime/legacyPricingLinks";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
 
 function toSummary(account: CloudAccountSummary | null): BillingSummary {

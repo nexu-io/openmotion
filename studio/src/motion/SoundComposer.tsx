@@ -57,7 +57,7 @@ import {
 } from "./soundPresets";
 import { isSfxModel, type SoundLiveTabId } from "./soundTabs";
 import type { VoicePreviewController } from "./voicePreviews";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 
 export function resolveSoundModels(studio: StudioCreation, tabId: SoundLiveTabId) {
   const gateway = studio.catalog.catalog;

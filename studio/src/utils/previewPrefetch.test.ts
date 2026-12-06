@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { prefetchPreviewForHash } from "./previewPrefetch";
 
-import { ensureCloudDisklessMode, getCachedCloudDisklessMode, setCachedCloudDisklessMode, warmCloudDisklessMode } from "./cloudRuntime";
+import { ensureCloudDisklessMode, getCachedCloudDisklessMode, setCachedCloudDisklessMode, warmCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 
 describe("prefetchPreviewForHash", () => {
   afterEach(() => {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import { decodeImageThumbnail } from "./thumbnailImageDecoder";
 
 class TestImage {

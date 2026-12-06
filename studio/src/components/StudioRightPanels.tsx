@@ -30,7 +30,7 @@ import { timelineKeysForSelections } from "../utils/studioHelpers";
 import { canHideSelections } from "../utils/timelineInspector";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { useApplyColorGradingScope } from "../hooks/useApplyColorGradingScope";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "../motion/runtime/cloudFeatures";
 
 const SelectedPropertyPanel = lazyWithChunkReload(() => import("./editor/PropertyPanel").then(m => ({ default: m.PropertyPanel })));
 const SlideshowPanel = lazyWithChunkReload(() => import("./panels/SlideshowPanel").then(m => ({ default: m.SlideshowPanel })));

@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { connectWorkspaceRouter, createAppRouter } from "../router/createAppRouter";
+import { connectWorkspaceRouter, createAppRouter } from "../motion/router/createAppRouter";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { useServerConnection } from "./useServerConnection";
 

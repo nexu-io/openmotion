@@ -5,8 +5,8 @@ import { describe, expect, it } from "vitest";
 import { collectStaticImportGraph as collectRoutingGraph } from "../../scripts/check-routing";
 import { escapeRegex } from "./utils/regex";
 import { getHistoryShortcutLabel } from "./utils/historyShortcuts";
-import { settingsSectionLabel } from "./motion/settingsMeta";
-import { LAZY_PAGE_MODULE_PATHS } from "./router/lazyPages";
+import { settingsSectionLabel } from "./motion/runtime/settingsMeta";
+import { LAZY_PAGE_MODULE_PATHS } from "./motion/router/lazyPages";
 import { readWorkspacePage } from "./motion/navigation/workspacePageRouting";
 import {
   isWorkspacePageOpen,
@@ -14,7 +14,7 @@ import {
   resolveNavTrackingPage,
   resolveRouteArrival,
   workspaceRouteRegistry,
-} from "./router/routeRegistry";
+} from "./motion/router/routeRegistry";
 import {
   collectRuntimeSpecifiers,
   resolveRelativeModule,
@@ -83,7 +83,7 @@ describe("Studio entry shell dependency boundary", () => {
     for (const file of [
       "main.tsx",
       "motion/ExploreStudios.tsx",
-      "router/lazyPages.ts",
+      "motion/router/lazyPages.ts",
       "../../shared/studio-catalog.ts",
     ]) {
       expect(graph.files.has(path.resolve(studioSrcDir, file)), file).toBe(false);
@@ -100,7 +100,9 @@ describe("Studio entry shell dependency boundary", () => {
     expect(
       graph.files.has(path.resolve(studioSrcDir, "motion/navigation/WorkspaceFrame.tsx")),
     ).toBe(true);
-    expect(graph.files.has(path.resolve(studioSrcDir, "router/RouteViewport.tsx"))).toBe(true);
+    expect(graph.files.has(path.resolve(studioSrcDir, "motion/router/RouteViewport.tsx"))).toBe(
+      true,
+    );
     expect(graph.externals.has("react")).toBe(true);
 
     const forbiddenExternals = [
@@ -169,7 +171,9 @@ describe("Studio entry shell dependency boundary", () => {
     const breadcrumb = path.resolve(studioSrcDir, "motion/navigation/WorkspaceBreadcrumb.tsx");
     const settingsCenter = path.resolve(studioSrcDir, "motion/SettingsCenter.tsx");
     const graph = collectStaticImportGraph(breadcrumb);
-    expect(graph.files.has(path.resolve(studioSrcDir, "motion/settingsMeta.ts"))).toBe(true);
+    expect(graph.files.has(path.resolve(studioSrcDir, "motion/runtime/settingsMeta.ts"))).toBe(
+      true,
+    );
     expect(graph.files.has(settingsCenter)).toBe(false);
   });
 
@@ -203,7 +207,7 @@ describe("Studio entry shell dependency boundary", () => {
       'import { type Bar } from "inline-type-only-pkg";',
       'import { type Baz, realValue } from "mixed-pkg";',
       'export { helper } from "./utils/regex.js";',
-      'export type { SettingsSectionMeta } from "./motion/settingsMeta.js";',
+      'export type { SettingsSectionMeta } from "./motion/runtime/settingsMeta.js";',
     ].join("\n");
 
     expect(collectRuntimeSpecifiers(sample, "virtual.tsx")).toEqual([

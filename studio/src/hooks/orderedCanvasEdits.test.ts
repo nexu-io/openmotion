@@ -5,7 +5,7 @@ import { applyTextPatch } from "../../../shared/text-patch";
 import { parseGsapAnimationsFromHtml } from "../../../packages/edit-core/gsap-mutations";
 import { rememberSource, observeEditAssets } from "../utils/confirmedTextSources";
 import { projectedTimelineText } from "../utils/orderedTimelineEdits";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { makeSelection } from "./domSelectionTestHarness";
 import { saveOrderedGsapEdit } from "./orderedGsapEdits";
 import { savePreparedDomEdit } from "./orderedDomEdit";

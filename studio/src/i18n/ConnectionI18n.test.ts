@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import page from "../../../web/connect.html?raw";
 import { mountConnection } from "../../../web/connect";
-import { languages, translate, type Locale } from "./messages";
+import { languages, translate, type Locale } from "../motion/i18n/messages";
 import { dictionaries } from "./sourceCatalog";
 
 let controller: ReturnType<typeof mountConnection> | undefined;

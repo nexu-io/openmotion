@@ -15,8 +15,8 @@ import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness"
 import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { readWorkspacePage, settingsSections } from "./navigation/workspacePageRouting";
 import { editorProjectIdFromPath } from "../../../shared/spa-routes";
-import { workspaceHistoryIndex, writeWorkspaceHistory } from "../utils/workspaceHistory";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
+import { workspaceHistoryIndex, writeWorkspaceHistory } from "./runtime/workspaceHistory";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
 import { resetBannerDismissal, setCampaignsEnabled } from "./campaign";
 import "../legacy-host/standaloneTracking.testHelpers";
 

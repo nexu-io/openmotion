@@ -37,7 +37,7 @@ import {
   type ScenarioId,
 } from "../../../../shared/scenarios";
 
-import { workspacePagePathname } from "@/shell/history";
+import { workspacePagePathname } from "../runtime/workspaceHistory";
 
 const scenarioRunUuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 

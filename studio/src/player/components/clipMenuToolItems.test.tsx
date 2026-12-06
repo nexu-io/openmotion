@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { I18nProvider } from "../../i18n/I18n";
-import type { Locale } from "../../i18n/messages";
+import type { Locale } from "../../motion/i18n/messages";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

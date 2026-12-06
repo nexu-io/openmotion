@@ -6,7 +6,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import { BrandStoriesDialog } from "./BrandStories";
 import { groupBrandSeries } from "./brandStoryData";
-import { translate } from "../i18n/messages";
+import { translate } from "./i18n/messages";
 import type { GalleryTemplate } from "../../../shared/catalog";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

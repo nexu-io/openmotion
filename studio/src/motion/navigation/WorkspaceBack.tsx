@@ -1,7 +1,7 @@
 import { IconButton } from "open-design-ui/icon-button";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "../runtime/workspaceHistory";
 
 export function WorkspaceBack({
   fallback,

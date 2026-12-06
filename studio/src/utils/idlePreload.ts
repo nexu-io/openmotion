@@ -1,4 +1,4 @@
-import { warmModule } from "./chunkLoadRecovery";
+import { warmModule } from "../motion/runtime/chunkLoadRecovery";
 
 export type ModuleLoader = () => Promise<unknown>;
 

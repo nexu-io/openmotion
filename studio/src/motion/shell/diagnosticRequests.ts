@@ -1,1 +1,0 @@
-export { diagnosticFetch } from "../diagnosticRequests";

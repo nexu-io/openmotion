@@ -22,7 +22,7 @@ import { MotionIcon } from "./icons";
 import { usePlayerStore } from "../player/store/playerStore";
 import { sessionPath, workspacePresentation } from "../../../shared/workspace-url";
 import { artifactViewers } from "../../../shared/session";
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "./runtime/workspaceHistory";
 import { ArtifactViewActive } from "./ArtifactViewState";
 
 export function MotionSessionFrame({

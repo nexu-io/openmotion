@@ -10,7 +10,7 @@ import {
   type StudioDestination,
   type StudioScene,
 } from "./creativeStudios";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import { sceneExamples } from "./sceneShowcase";
 import { gemini4Spotlight as geminiHub } from "./gemini4Spotlight";
 import { motionSkills, motionStudioCover } from "./skillCatalog";

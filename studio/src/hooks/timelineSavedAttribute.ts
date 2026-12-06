@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { timelineAttributeCommand } from "../utils/cloudTimelineEdit";
 import { supportsOrderedTextEdits } from "../utils/confirmedTextSources";
 import { saveOrderedTimeline } from "../utils/orderedTimelineEdits";

@@ -7,7 +7,7 @@ import {
   browserDiagnostics,
   nextDiagnosticRequest,
   recordBrowserDiagnostic,
-} from "@/shell/diagnostics";
+} from "../runtime/diagnostics";
 import { useToast } from "../../hooks/useToast";
 import { StudioToastViewport } from "../../components/StudioToastViewport";
 import { RemixIcon } from "../../icons/RemixIcons";

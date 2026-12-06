@@ -1,15 +1,15 @@
 import { openBillingUpgrade } from "./billingSdk";
 import { isDesktopApp } from "@/shell/host";
 import { requestSignIn, useStandaloneSession } from "./sessionSdk";
-import { workspacePathname } from "@/shell/history";
+import { workspacePathname } from "./runtime/workspaceHistory";
 import { readWorkspacePage, type WorkspacePage } from "./navigation/workspacePageRouting";
 
 export { translate, useI18n, useRouteDocumentTitle } from "@/shell/i18n";
-export { useCloudFeatureEnabled } from "@/shell/features";
-export { useCommunityLink } from "@/shell/community";
+export { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
+export { useCommunityLink } from "./runtime/CommunityLink";
 export { SettingsError, SettingsLoading } from "./billing/settingsPrimitives";
 export type { WorkspacePage } from "./navigation/workspacePageRouting";
-export type { WorkspaceChrome } from "@/shell/chrome";
+export type { WorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 export { useAccountSummary } from "@/shell/session";
 export { useCloudWebMode } from "./billingSdk";
 

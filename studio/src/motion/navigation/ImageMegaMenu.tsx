@@ -19,7 +19,7 @@ import {
   imageScene,
   type ModelFamily,
 } from "../imageMenuModels";
-import { ModelAvatar } from "@/shell/settings";
+import { ModelAvatar } from "../billing/settingsPrimitives";
 import type { useMediaCatalog } from "../useMediaCatalog";
 import sofaCutout from "../scene-art/sofa-cutout.webp";
 import sofaRelight from "../scene-art/sofa-relight.webp";

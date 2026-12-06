@@ -2,7 +2,7 @@ import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 import { scenesForStudio, type StudioDestination } from "./creativeStudios";
 import soundStudioCover from "./scene-art/ambient-piano.webp";
 import type { SoundLiveTabId } from "./soundTabs";

@@ -1,13 +1,10 @@
 import { Suspense, type RefObject } from "react";
-import type { GalleryTemplate } from "../../../shared/catalog";
-import { useI18n } from "../motion/shell/i18n";
-import { SettingsSurfaceBoundary } from "../motion/navigation/SettingsSurfaceBoundary";
-import { prepareTemplateProject, TemplatePreparationBlockedError } from "../motion/templateHandoff";
-import {
-  currentWorkspacePageHref,
-  type WorkspacePage,
-} from "../motion/navigation/workspacePageRouting";
-import { useWorkspaceHistory } from "../utils/workspaceHistory";
+import type { GalleryTemplate } from "../../../../shared/catalog";
+import { useI18n } from "../shell/i18n";
+import { SettingsSurfaceBoundary } from "../navigation/SettingsSurfaceBoundary";
+import { prepareTemplateProject, TemplatePreparationBlockedError } from "../templateHandoff";
+import { currentWorkspacePageHref, type WorkspacePage } from "../navigation/workspacePageRouting";
+import { useWorkspaceHistory } from "../runtime/workspaceHistory";
 import { LazyConnectionDialog, LazySkillsPage } from "./lazyPages";
 
 export type OverlayLayerProps = {

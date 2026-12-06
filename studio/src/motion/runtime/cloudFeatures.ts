@@ -1,4 +1,4 @@
-import { CLOUD_P1_FEATURES, type CloudFeatureKey } from '../../../shared/cloud-features';
+import { CLOUD_P1_FEATURES, type CloudFeatureKey } from '../../../../shared/cloud-features';
 import { getCachedCloudDisklessMode, useCloudDisklessMode } from './cloudRuntime';
 
 export { CLOUD_P1_FEATURES, type CloudFeatureKey };

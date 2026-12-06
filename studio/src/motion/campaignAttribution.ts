@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { isDesktopApp } from "@/shell/host";
-import { markNativeCheckoutPending } from "@/shell/pricing";
+import { markExternalCheckoutPending as markNativeCheckoutPending } from "./runtime/entitlementModalBus";
 import type { EntitlementHookId } from "../../../shared/entitlement-hooks";
 import { openBillingCheckout } from "./billingSdk";
 import { getShellSdk, isStandaloneSession } from "./sessionSdk";
@@ -10,7 +10,7 @@ export {
   campaignPricingUrl,
   pricingLinkTargetProps,
   REGISTERED_ENTRY_SOURCE,
-} from "@/shell/pricing";
+} from "./runtime/legacyPricingLinks";
 
 export function newCampaignEntryId() {
   return crypto.randomUUID();

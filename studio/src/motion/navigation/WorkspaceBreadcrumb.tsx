@@ -2,8 +2,12 @@ import { findScenario } from "../../../../shared/scenarios";
 import { exploreCommunities } from "../../../../shared/studio-catalog";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useWorkspaceHistory, type WorkspaceHistory, type WorkspaceSource } from "@/shell/history";
-import { settingsSectionLabel } from "@/shell/settings";
+import {
+  useWorkspaceHistory,
+  type WorkspaceHistory,
+  type WorkspaceSource,
+} from "../runtime/workspaceHistory";
+import { settingsSectionLabel } from "../runtime/settingsMeta";
 import { readWorkspacePage } from "./workspacePageRouting";
 import { modelHubLatestModel } from "../modelHubMeta";
 

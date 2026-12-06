@@ -29,8 +29,8 @@ import {
 } from "../exploreTracking";
 import type { SoundTabId } from "../soundTabs";
 import type { ScenarioId } from "../../../../shared/scenarios";
-import { preloadStudioRoute, preloadWorkspacePage } from "@/shell/pageLoader";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { preloadStudioRoute, preloadWorkspacePage } from "../router/lazyPages";
+import { useCloudFeatureEnabled } from "../runtime/cloudFeatures";
 
 import {
   AudioNavMenu,

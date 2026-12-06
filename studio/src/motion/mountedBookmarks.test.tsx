@@ -3,13 +3,13 @@ import type { MountHandle } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { preloadAllWorkspacePages } from "../router/lazyPages";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { preloadAllWorkspacePages } from "./router/lazyPages";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import {
   navigateWorkspaceHistory,
   replaceWorkspaceLocationState,
   workspacePagePathname,
-} from "../utils/workspaceHistory";
+} from "./runtime/workspaceHistory";
 import { mount } from "./App";
 import { currentWorkspacePageHref } from "./navigation/workspacePageRouting";
 

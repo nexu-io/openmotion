@@ -19,7 +19,7 @@ import {
   saveAuthPendingDraft,
   savePersistedStudioDraft,
 } from "./authRecovery";
-import { navigateWorkspaceHistory } from "../utils/workspaceHistory";
+import { navigateWorkspaceHistory } from "./runtime/workspaceHistory";
 import { assetRequest } from "./assetClient";
 import { connectMotionSession } from "./sessionSdk";
 import { AssetBrowserContent, useAssetBrowser } from "./AssetBrowser";

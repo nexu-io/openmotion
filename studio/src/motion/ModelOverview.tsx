@@ -17,7 +17,7 @@ import { ModelStoryGallery } from "./ModelStoryGallery";
 import { matchesStory, modelStories } from "./exploreModelStories";
 import { sceneExamples } from "./sceneShowcase";
 import { destinationTarget, reportCreativeClick } from "./exploreTracking";
-import type { WorkspaceSource } from "@/shell/history";
+import type { WorkspaceSource } from "./runtime/workspaceHistory";
 import { WorkspaceBreadcrumb } from "./navigation/WorkspaceBreadcrumb";
 
 export function ModelOverview({

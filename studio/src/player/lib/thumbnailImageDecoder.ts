@@ -1,4 +1,4 @@
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../../motion/runtime/cloudRuntime";
 import type { ThumbnailLoadedResult } from "./thumbnailScheduler";
 import { TIMELINE_VIEWPORT_BUDGETS } from "./timelineViewportBudgets";
 

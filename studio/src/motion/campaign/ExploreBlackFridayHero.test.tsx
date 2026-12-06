@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setCampaignsEnabled } from "./index";
 import { I18nProvider } from "../../i18n/I18n";
-import { WorkspaceChromeContext, type WorkspaceChrome } from "../WorkspaceChromeContext";
+import { WorkspaceChromeContext, type WorkspaceChrome } from "../runtime/WorkspaceChromeContext";
 import {
   BLACK_FRIDAY_HERO_ENDS_AT,
   BLACK_FRIDAY_HERO_STARTS_AT,

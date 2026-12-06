@@ -1,7 +1,7 @@
-import { isDesktopApp } from "../utils/desktopHost";
-import { deriveOpenDesignPricingOrigin } from "../../../shared/opendesign-urls";
+import { isDesktopApp } from "../../utils/desktopHost";
+import { deriveOpenDesignPricingOrigin } from "../../../../shared/opendesign-urls";
 import { resolveDefaultPricingOrigin } from "./accountOffer";
-import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive } from "./campaign";
+import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive } from "../campaign";
 
 /**
  * Where the Pricing entry happened: the top campaign banner, the Explore hero, a model hub promo pill, the header

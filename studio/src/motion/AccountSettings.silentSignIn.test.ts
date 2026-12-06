@@ -4,8 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const hooks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("./gatewayClient", () => ({ gatewayRequest: hooks.request }));
 vi.mock("./useProviderDirectory", () => ({ useNotifyProvidersChanged: () => () => {} }));
-vi.mock("./entitlementModalBus", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./entitlementModalBus")>()),
+vi.mock("./runtime/entitlementModalBus", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./runtime/entitlementModalBus")>()),
   isCloudWebMode: () => true,
 }));
 

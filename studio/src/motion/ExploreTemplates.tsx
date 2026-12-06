@@ -17,7 +17,7 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { TemplateGalleryCard } from "./TemplateGalleryCard";
 import { motionApi } from "./useWorkspace";
-import { useWorkspaceChrome } from "@/shell/chrome";
+import { useWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 
 // Each Explore collection owns its loaded pages. New pages append to the existing collection.
 interface ExploreTemplateQuery {

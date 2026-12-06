@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { lazyWithChunkReload } from "../utils/chunkReload";
+import { lazyWithChunkReload } from "../../utils/chunkReload";
 import { cachedPageImport, loadExplorePage } from "./pageImports";
 
 /**
@@ -130,61 +130,63 @@ export function preloadAllWorkspacePages(): Promise<unknown[]> {
 export const LazyExploreStudios = registerPage("explore", loadExplorePage);
 
 export const LazyMotionStudioPage = lazyPage("motion", () =>
-  import("../motion/MotionStudioPage").then((module) => ({ default: module.MotionStudioPage })),
+  import("../MotionStudioPage").then((module) => ({ default: module.MotionStudioPage })),
 );
 
 export const LazyCinemaStudioPage = lazyPage("cinema", () =>
-  import("../motion/CinemaStudioPage").then((module) => ({ default: module.CinemaStudioPage })),
+  import("../CinemaStudioPage").then((module) => ({ default: module.CinemaStudioPage })),
 );
 
 export const LazyCreativeWorkspace = lazyPage("creative", () =>
-  import("../motion/CreativeWorkspace").then((module) => ({ default: module.CreativeWorkspace })),
+  import("../CreativeWorkspace").then((module) => ({ default: module.CreativeWorkspace })),
 );
 
 export const LazyDesignScenePage = lazyPage("design", () =>
-  import("../design/scenes/DesignScenePage").then((module) => ({
+  import("../../design/scenes/DesignScenePage").then((module) => ({
     default: module.DesignScenePage,
   })),
 );
 
 export const LazyDesignProjectEditor = lazyPage("designEditor", () =>
-  import("../design/DesignProjectEditor").then((module) => ({
+  import("../../design/DesignProjectEditor").then((module) => ({
     default: module.DesignProjectEditor,
   })),
 );
 
 export const LazyScenarioHub = lazyPage("scenarioHub", () =>
-  import("../scenario/ScenarioHub").then((module) => ({ default: module.ScenarioHub })),
+  import("../../scenario/ScenarioHub").then((module) => ({ default: module.ScenarioHub })),
 );
 
 export const LazyScenarioWorkspace = lazyPage("scenario", () =>
-  import("../scenario/ScenarioWorkspace").then((module) => ({ default: module.ScenarioWorkspace })),
+  import("../../scenario/ScenarioWorkspace").then((module) => ({
+    default: module.ScenarioWorkspace,
+  })),
 );
 
 export const LazyAssetsPage = lazyPage("assets", () =>
-  import("../motion/AssetsPage").then((module) => ({ default: module.AssetsPage })),
+  import("../AssetsPage").then((module) => ({ default: module.AssetsPage })),
 );
 
 export const LazySkillsPage = lazyPage("skills", () =>
-  import("../motion/SkillsPage").then((module) => ({ default: module.SkillsPage })),
+  import("../SkillsPage").then((module) => ({ default: module.SkillsPage })),
 );
 
 export const LazyModelOverview = lazyPage("modelOverview", () =>
-  import("../motion/ModelOverview").then((module) => ({ default: module.ModelOverview })),
+  import("../ModelOverview").then((module) => ({ default: module.ModelOverview })),
 );
 
 export const LazyModelHub = lazyPage("modelHub", () =>
-  import("../motion/ModelHub").then((module) => ({ default: module.ModelHub })),
+  import("../ModelHub").then((module) => ({ default: module.ModelHub })),
 );
 
 export const LazyMcpConnectionPage = lazyPage("mcp", () =>
-  import("../motion/McpConnectionPage").then((module) => ({ default: module.McpConnectionPage })),
+  import("../McpConnectionPage").then((module) => ({ default: module.McpConnectionPage })),
 );
 
 export const LazyBrandKitPage = lazyPage("brandKit", () =>
-  import("../motion/BrandKitPage").then((module) => ({ default: module.BrandKitPage })),
+  import("../BrandKitPage").then((module) => ({ default: module.BrandKitPage })),
 );
 
 export const LazyConnectionDialog = lazyPage("connectionDialog", () =>
-  import("../motion/ConnectionDialog").then((module) => ({ default: module.ConnectionDialog })),
+  import("../ConnectionDialog").then((module) => ({ default: module.ConnectionDialog })),
 );

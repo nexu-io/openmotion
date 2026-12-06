@@ -5,7 +5,7 @@ import { defaultPlatformExportTarget, platformExportGoals, platformExportPrompt,
 import { useStudioShellContext } from '../../contexts/StudioContext';
 import { useI18n } from '@/shell/i18n';
 import { useToast } from '../../hooks/useToast';
-import { useWorkspaceChrome } from '@/shell/chrome';
+import { useWorkspaceChrome } from '../../motion/runtime/WorkspaceChromeContext';
 import { useIntegrationInfo } from '../../motion/useIntegrationInfo';
 import { Skeleton } from '../ui/Skeleton';
 import { StudioToastViewport } from '../StudioToastViewport';

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, it, onTestFinished, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { orderedEditFixture } from "../../tests/orderedEditFixture";
 import type { StudioShellValue } from "../contexts/StudioContext";
 import { openTimelineSource } from "../player/lib/peerTimeline";

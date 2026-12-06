@@ -12,7 +12,7 @@ import { ensureHfIds } from "@hyperframes/parsers/hf-ids";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectEditCommand } from "../../../packages/edit-core/commands";
 import { applyContentCommand, isContentCommand, type ContentCommand } from "../../../packages/edit-core/content-commands";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import type { RecordEditInput } from "./timelineEditingHelpers";
 import { useClipboard } from "./useClipboard";
 import { usePlayerStore, type TimelineElement } from "../player";

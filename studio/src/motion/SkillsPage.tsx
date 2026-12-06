@@ -27,7 +27,7 @@ import {
   studioComingSoon,
   type StudioDestination,
 } from "./creativeStudios";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useOptionalWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
 import { StudioTemplateShelf } from "./StudioTemplateShelf";
 import { StudioLandingHero } from "./StudioLandingHero";
 import { SkillMedia } from "./SkillMedia";
@@ -40,7 +40,7 @@ import {
   setupGuideUrl,
   type IntegrationInfo,
 } from "../../../shared/integration";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { copyTextWithMethod } from "../utils/clipboard";
 import {
   hasDismissedLocalAgentHandoff,

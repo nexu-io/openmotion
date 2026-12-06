@@ -136,7 +136,7 @@ export function HubVideoWall({ hubId, signedIn, videos, title, query = '' }: { h
   </section>;
 }
 
-import { getCachedCloudDisklessMode } from '@/shell/runtime';
+import { getCachedCloudDisklessMode } from './runtime/cloudRuntime';
 
 /** Recreation brief in the same shape as template handoffs, pointing at the public post instead of a catalog resource. */
 export function hubVideoPrompt(video: HubVideo, model: string, locale: string) {

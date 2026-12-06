@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { editorProjectIdFromPath } from '../../../shared/spa-routes';
+import { editorProjectIdFromPath } from '../../../../shared/spa-routes';
 
 const entryKey = 'openmotionHistoryIndex';
 const sessionKey = 'openmotionHistorySession';

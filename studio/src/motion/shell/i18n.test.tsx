@@ -6,7 +6,7 @@ import { createFakeHost, type FakeHost } from "@opendesignai/contracts/testing";
 import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import manifest from "../open-design.json";
-import * as messages from "../../i18n/messages";
+import * as messages from "../i18n/messages";
 import { safeLocalStorage } from "../../utils/safeStorage";
 import { I18nProvider, languages, translate, useI18n, useRouteDocumentTitle } from "./i18n";
 

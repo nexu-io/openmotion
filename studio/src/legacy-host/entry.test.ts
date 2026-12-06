@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { LOCALE_STORAGE_KEY } from "../i18n/I18n";
 import { mount } from "../motion/App";
 import { mountMotionStorage, unmountMotionStorage } from "../motion/storage";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { safeLocalStorage } from "../utils/safeStorage";
 
 vi.mock("../motion/App", () => ({

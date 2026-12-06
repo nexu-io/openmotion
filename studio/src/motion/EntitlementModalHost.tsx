@@ -1,11 +1,11 @@
 import { Suspense, lazy, useEffect, useState } from "react";
-import { cancelAuthPendingIntent } from "./authRecoveryStore";
+import { cancelAuthPendingIntent } from "./runtime/authRecoveryStore";
 import {
   consumeExternalCheckoutPending,
   entitlementAttributionFields,
   subscribeEntitlementModal,
   type EntitlementModalRequest,
-} from "./entitlementModalBus";
+} from "./runtime/entitlementModalBus";
 import { refreshAccountSummary } from "./AccountSettings";
 import { useNotifyProvidersChanged } from "./useProviderDirectory";
 

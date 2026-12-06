@@ -3,8 +3,8 @@ import type { ComponentProps } from "react";
 import { Tooltip } from "../components/ui/Tooltip";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
-import { useWorkspaceChrome } from "@/shell/chrome";
-import { preloadWorkspacePage, type LazyPageKey } from "@/shell/pageLoader";
+import { useWorkspaceChrome } from "./runtime/WorkspaceChromeContext";
+import { preloadWorkspacePage, type LazyPageKey } from "./router/lazyPages";
 
 export function WorkspaceResourceActions({
   onBrandKit,

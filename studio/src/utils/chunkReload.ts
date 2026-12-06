@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
-import { attemptChunkReload, isChunkLoadError, type ReloadDeps } from './chunkLoadRecovery';
-export { attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError } from './chunkLoadRecovery';
+import { attemptChunkReload, isChunkLoadError, type ReloadDeps } from '../motion/runtime/chunkLoadRecovery';
+export { attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError } from '../motion/runtime/chunkLoadRecovery';
 
 export function lazyWithChunkReload<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>,

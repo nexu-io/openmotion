@@ -2,7 +2,7 @@ import { createShellSdk, type MountContext, type ShellSdk } from "@opendesignai/
 import { ShellProvider, useShellSdk } from "@opendesignai/shell-sdk/react";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { StudioPendingEditsContext, type StudioPendingEdits } from "../utils/studioPendingEdits";
-import { WorkspaceHistoryContext, type WorkspaceHistory } from "@/shell/history";
+import { WorkspaceHistoryContext, type WorkspaceHistory } from "./runtime/workspaceHistory";
 import {
   Magi2ModalSignalContext,
   type createMagi2ModalSignal,

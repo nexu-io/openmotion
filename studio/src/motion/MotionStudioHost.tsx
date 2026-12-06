@@ -13,7 +13,7 @@ import { useStudioShellContext } from "../contexts/StudioContext";
 import { TimelineHistoryButtons } from "../components/TimelineHistoryButtons";
 import { MotionHistoryPopover } from "./MotionHistoryPopover";
 import { useStudioPendingEdits } from "../utils/studioPendingEdits";
-import { useCloudDisklessMode } from "@/shell/runtime";
+import { useCloudDisklessMode } from "./runtime/cloudRuntime";
 import { blocksProjectWork, readRenderStatus } from "../components/renders/renderQueueState";
 import { useStudioAutosave } from "../hooks/useStudioAutosave";
 import { StudioHostContext, type StudioHost } from "./StudioHost";

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import recoveryUi from "./import-recovery-ui.json";
-import { languages, translate } from "./messages";
+import { languages, translate } from "../motion/i18n/messages";
 
 it("localizes manual-import recovery in every supported language with intact file identities and counts", () => {
   const keys = Object.keys(recoveryUi["zh-CN"]);

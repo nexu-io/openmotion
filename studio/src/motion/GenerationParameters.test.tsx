@@ -16,10 +16,10 @@ import {
   sanitizeSpeechVoiceParameters,
 } from "../../../shared/generation-options";
 import type { Model } from "../../../shared/gateway";
-import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { toastErrorMessage } from "../components/ui/toastErrorMessage";
-import { languages, translate } from "../i18n/messages";
+import { languages, translate } from "./i18n/messages";
 import { ResizablePane, readPaneWidth } from "./ResizablePane";
 vi.mock("@/shell/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shell/i18n")>()),

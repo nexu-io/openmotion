@@ -4,7 +4,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
 import { useReviewPresentationStore } from "./reviewPresentationStore";
 import { ReviewCommentsAction } from "./ReviewCommentsAction";
-import { useCloudFeatureEnabled } from "@/shell/features";
+import { useCloudFeatureEnabled } from "./runtime/cloudFeatures";
 
 export function ReviewCommentsListSlot() {
   return <div ref={useReviewPresentationStore.getState().setListHost} className="h-full min-h-0" />;

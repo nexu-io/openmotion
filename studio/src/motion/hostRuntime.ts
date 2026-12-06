@@ -1,10 +1,10 @@
 import type { RuntimeEnv } from "@opendesignai/contracts";
-import { workspacePathname } from "@/shell/history";
+import { workspacePathname } from "./runtime/workspaceHistory";
 import {
   declareCloudDisklessMode,
   legacyPreviewOrigin,
   RUNTIME_CONFIG_TIMEOUT_MS,
-} from "@/shell/runtime";
+} from "./runtime/cloudRuntime";
 import { MOTION_RUNTIME_CONFIG_ROUTE, isEditorSpaPath } from "../../../shared/spa-routes";
 import { prefetchEditorBootstrap } from "../utils/editorOpeningValidation";
 import { studioApiFetch } from "../utils/studioApiFetch";

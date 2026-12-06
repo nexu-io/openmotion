@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OrderedTextEditOperation } from "../../../shared/ordered-text-edits";
 import { applyTextPatch } from "../../../shared/text-patch";
 import { compositionInsertionFailureMessage } from "../i18n/editorErrors";
-import { setCachedCloudDisklessMode } from "./cloudRuntime";
+import { setCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { observeSourceRead } from "./confirmedTextSources";
 import { saveOrderedTimeline } from "./orderedTimelineEdits";
 import { commitTimelineCompositionInsertion } from "./timelineCompositionInsert";

@@ -2,7 +2,7 @@ import { motionLocalStorage } from "../../motion/storage";
 import { hiddenRendersKey } from "../../motion/storageKeys";
 import { useEmptyPreview } from "../nle/useEmptyPreview";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useWorkspaceProjectState } from "@/shell/chrome";
+import { useWorkspaceProjectState } from "../../motion/runtime/WorkspaceChromeContext";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { CanvasResolution } from "@hyperframes/parsers";

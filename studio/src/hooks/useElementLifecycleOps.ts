@@ -1,6 +1,6 @@
 import type { TimelineAtomicMoveEdit } from "./timelineMoveAdapter";
 import { isolatedSourceVersion, mountedCanvasVersion } from "../components/editor/isolatedSourceTarget";
-import { getCachedCloudDisklessMode } from "@/shell/runtime";
+import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
 import { acknowledgeFileEdit, isolatedEditVersion } from "../utils/isolatedEditVersions";
 import { buildProjectApiPath } from "../utils/projectRouting";
 import { useCallback, type RefObject } from "react";

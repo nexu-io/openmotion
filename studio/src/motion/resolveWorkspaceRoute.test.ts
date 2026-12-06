@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
 
 const projectId = "11111111-1111-1111-1111-111111111111";

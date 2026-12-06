@@ -2,7 +2,7 @@ import { ScopedPopover as Popover } from "../ui/ScopedPopover";
 import { Suspense, type RefObject } from "react";
 import { RenderQueuePanel } from "../studioPanelImports";
 import { preloadableComponent } from "../../utils/preloadableComponent";
-import { warmModule } from "@/shell/loader";
+import { warmModule } from "../../motion/runtime/chunkLoadRecovery";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { IconButton } from "open-design-ui/icon-button";

@@ -166,7 +166,7 @@ test("the shared Studio community link may carry the same approved invitation in
   for (const kind of ["source", "package"]) {
     const prefix = kind === "package" ? "package/" : "";
     for (const name of [
-      "studio/src/motion/CommunityLink.tsx",
+      "studio/src/motion/runtime/CommunityLink.tsx",
       "studio/build/editor-assets/index-9f1c2d3e.js",
     ]) {
       assert.deepEqual(
@@ -183,7 +183,7 @@ test("the shared Studio community link may carry the same approved invitation in
       "studio/src/motion/Other.tsx",
       "studio/build/index.js",
       "studio/build/editor-assets/index-9f1c2d3e.css",
-      "nested/studio/src/motion/CommunityLink.tsx",
+      "nested/studio/src/motion/runtime/CommunityLink.tsx",
       "nested/package/studio/build/editor-assets/index-9f1c2d3e.js",
     ]) {
       assert(

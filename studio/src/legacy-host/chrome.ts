@@ -13,7 +13,7 @@ import {
   moveWorkspaceHistory,
   navigateWorkspaceHistory,
   workspaceHistoryIndex,
-} from "@/shell/history";
+} from "../motion/runtime/workspaceHistory";
 import { isSpaRoutePath } from "../../../shared/spa-routes";
 import { createLegacyLeave } from "./leave";
 

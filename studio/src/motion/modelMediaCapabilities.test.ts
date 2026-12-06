@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DirectoryModel } from "../../../shared/provider-directory";
-import { translate } from "../i18n/messages";
+import { translate } from "./i18n/messages";
 import {
   modelDisplayLabel,
   modelMediaCapabilities,

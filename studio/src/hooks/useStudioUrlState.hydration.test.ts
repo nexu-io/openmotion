@@ -2,7 +2,7 @@
 import { act, createElement, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { connectWorkspaceRouter, createAppRouter } from "../router/createAppRouter";
+import { connectWorkspaceRouter, createAppRouter } from "../motion/router/createAppRouter";
 import { resolveUrlSelections, useStudioUrlState } from "./useStudioUrlState";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

@@ -6,7 +6,7 @@ import { trackStudioEvent } from "../utils/studioTelemetry";
 import { CrashFeedbackPrompt } from "./feedback/CrashFeedbackPrompt";
 import { RecoveryScreen } from './RecoveryScreen';
 import { captureReactBoundaryError } from '@openmotion/observability/browser';
-import { recordBrowserDiagnostic } from '@/shell/diagnostics';
+import { recordBrowserDiagnostic } from '../motion/runtime/diagnostics';
 
 interface Props {
   children: ReactNode;

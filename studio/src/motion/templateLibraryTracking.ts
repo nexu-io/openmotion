@@ -8,10 +8,11 @@ import { isEditableTemplate, type GalleryTemplate } from "../../../shared/catalo
 import type { CopyMethod } from "../utils/clipboard";
 import type { MotionSkill } from "./skillCatalog";
 import { skillCategoryId } from "./pageTracking";
-import { optionId, send, slugField, searchKeyword } from "@/shell/reporting";
+import { optionId, slugField, searchKeyword } from "./runtime/reporting";
+import { send } from "./shell/tracking";
 import type { AssetUploadReason } from "./assetUploadError";
 
-import type { Fields } from "@/shell/reporting";
+import type { Fields } from "./runtime/reporting";
 type Click = Fields<"ui_click">;
 export type Placement = NonNullable<Click["placement"]>;
 export type Sort = NonNullable<Click["sort"]>;
@@ -38,7 +39,7 @@ export type DetailView = {
 /** Timeline actions have a series view, without inventing a template detail view. */
 export type ActionView = DetailView | { series: SeriesAttribution };
 
-export { newTrackingId, optionId, searchKeyword } from "@/shell/reporting";
+export { newTrackingId, optionId, searchKeyword } from "./runtime/reporting";
 const SORTS: readonly string[] = studioEvents.ui_click.fields.sort;
 export const asSort = (value: string): Sort =>
   SORTS.includes(value) ? (value as Sort) : "recommended";
