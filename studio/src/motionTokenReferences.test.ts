@@ -337,3 +337,27 @@ describe("Motion token references in a tracked Studio project", () => {
     expect(() => checkMotionTokenCount(5241, 5241, [5240])).toThrow("Restore it to 5240");
   });
 });
+
+describe("Motion token baseline after shell moves", () => {
+  const target = "studio/src/motion/navigation/menu.css";
+  const move = `studio/src/motion/menu.css\t${target}`;
+  const migration = { moves: [move], references: new Map([[target, 2]]) };
+
+  it("allows references counted in newly registered shell move targets", () => {
+    expect(checkMotionTokenCount(5242, 5242, [5240], migration)).toBeUndefined();
+  });
+
+  it("rejects a baseline increase for references outside registered shell move targets", () => {
+    const references = new Map([...migration.references, ["studio/src/motion/unmoved.css", 1]]);
+    expect(() => checkMotionTokenCount(5243, 5243, [5240], { ...migration, references })).toThrow(
+      "Restore it to 5242",
+    );
+  });
+
+  it("rejects using a shell move already in the comparison base to increase the baseline", () => {
+    const previous = [5240, { count: 5242, moves: [move] }];
+    expect(() => checkMotionTokenCount(5243, 5243, previous, migration)).toThrow(
+      "Restore it to 5242",
+    );
+  });
+});

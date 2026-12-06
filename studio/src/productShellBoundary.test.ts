@@ -24,6 +24,7 @@ import { resolveConfig } from "vite";
 import {
   baselineFile,
   shellInventory,
+  shellMovesFile,
   nonProductInventory,
   interfaces,
   testPattern,
@@ -217,45 +218,80 @@ function fixtureCheckout({ onTestFinished }: TestContext) {
 describe("Studio product shell boundary regressions", () => {
   const from = "studio/src/shell.ts";
   const to = "studio/src/product.ts";
+  const untouched = "studio/src/untouched-shell.ts";
+  const move = `${from}\t${to}`;
+  const wrongPaths = [`${from}\tstudio/src/other-product.ts`, `studio/src/other-shell.ts\t${to}`];
+  const unusedMoves = [
+    `${untouched}\tstudio/src/untouched-product.ts`,
+    "studio/src/missing-shell.ts\tstudio/src/missing-product.ts",
+  ];
+  const unregistered = `List the new path in ${shellInventory}: ${from} -> ${to}. Shell inventory moves require platform owner approval.`;
+  const unmatched = (row: string) => `Unmatched move in ${shellMovesFile}: ${row}`;
 
   it.for([
-    { name: "allows a registered shell rename", rows: [`${from}\t${to}`], allowed: true },
-    { name: "rejects an unregistered shell rename", rows: [], allowed: false },
+    { name: "allows a registered shell rename", rows: [move], expected: [] },
+    { name: "rejects an unregistered shell rename", rows: [], expected: [unregistered] },
     {
       name: "rejects a shell rename when only unrelated pairs are registered",
-      rows: [`${from}\tstudio/src/other-product.ts`, `studio/src/other-shell.ts\t${to}`],
-      allowed: false,
+      rows: wrongPaths,
+      expected: [unregistered, ...wrongPaths.map(unmatched)],
     },
-  ])("$name", ({ rows, allowed }, context) => {
+    {
+      name: "rejects unused entries alongside a registered shell rename",
+      rows: [move, ...unusedMoves],
+      expected: unusedMoves.map(unmatched),
+    },
+    {
+      name: "rejects a registered shell move when git sees a deletion and addition",
+      rows: [move],
+      expected: [unmatched(move)],
+      replace: true,
+    },
+    {
+      name: "ignores registered shell moves already in the comparison base",
+      rows: [move],
+      expected: [],
+      historical: true,
+    },
+  ])("$name", ({ rows, expected, replace, historical }, context) => {
     const checkout = fixtureCheckout(context);
     const git = (...args: string[]) => execFileSync("git", args, { cwd: checkout });
+    const commitFixture = (message: string) => {
+      git("add", ".");
+      git(
+        "-c",
+        "user.name=Shell Inventory Test",
+        "-c",
+        "user.email=shell-test@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        message,
+      );
+    };
     git("init", "-q");
     mkdirSync(path.join(checkout, "scripts/boundary"), { recursive: true });
-    writeFileSync(path.join(checkout, shellInventory), from + "\n");
+    writeFileSync(path.join(checkout, shellInventory), `${from}\n${untouched}\n`);
     writeFileSync(path.join(checkout, baselineFile), "");
     writeFileSync(path.join(checkout, from), "export const shell = true;\n");
-    git("add", ".");
-    git(
-      "-c",
-      "user.name=Shell Inventory Test",
-      "-c",
-      "user.email=shell-test@example.com",
-      "-c",
-      "commit.gpgsign=false",
-      "commit",
-      "-qm",
-      "Add shell fixture",
-    );
-    git("mv", from, to);
-    writeFileSync(path.join(checkout, shellInventory), "");
-    writeFileSync(path.join(checkout, "scripts/boundary/shell-moves.txt"), rows.join("\n"));
-    expect(inventoryProblems(checkout)).toEqual(
-      allowed
-        ? []
-        : [
-            `List the new path in ${shellInventory}: ${from} -> ${to}. Shell inventory moves require platform owner approval.`,
-          ],
-    );
+    writeFileSync(path.join(checkout, untouched), "export const untouched = true;\n");
+    commitFixture("Add shell fixture");
+    if (replace) {
+      git("rm", "-q", from);
+      writeFileSync(path.join(checkout, to), "function createProject() { return 42; }\n");
+    } else {
+      git("mv", from, to);
+    }
+    writeFileSync(path.join(checkout, shellInventory), `${untouched}\n`);
+    writeFileSync(path.join(checkout, shellMovesFile), rows.join("\n"));
+    if (historical) {
+      commitFixture("Register shell move");
+      git("update-ref", "refs/remotes/origin/pilot/mfe", "HEAD");
+      git("rm", "-q", to);
+      commitFixture("Remove the former shell file");
+    }
+    expect(inventoryProblems(checkout)).toEqual(expected);
   });
 
   it.for(["virtual:openmotion-i18n/meta", "virtual:openmotion-i18n/locale/ja"])(
