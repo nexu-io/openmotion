@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
+import { esmExternalRequirePlugin } from "rolldown/plugins";
 import ts from "typescript-5";
 import { defineConfig, type Plugin } from "vite";
 import { createStudioBrowserConfig } from "../../studio/vite.config.ts";
 import pkg from "./package.json" with { type: "json" };
 
 const entry = fileURLToPath(new URL("./src/App.ts", import.meta.url));
-const peers = Object.keys(pkg.peerDependencies);
-const isPeer = (id: string) => peers.some((peer) => id === peer || id.startsWith(peer + "/"));
+const peers = Object.keys(pkg.peerDependencies).map((peer) => new RegExp(`^${peer}(?:/|$)`));
+const isPeer = (id: string) => peers.some((peer) => peer.test(id));
 
 function packageEntry(): Plugin {
   return {
@@ -62,13 +63,12 @@ const shared = createStudioBrowserConfig();
 export default defineConfig({
   ...shared,
   publicDir: false,
-  plugins: [...shared.plugins, packageEntry()],
+  plugins: [...shared.plugins, esmExternalRequirePlugin({ external: peers }), packageEntry()],
   build: {
     lib: { entry: { App: entry }, formats: ["es"] },
     outDir: fileURLToPath(new URL("./dist", import.meta.url)),
     emptyOutDir: true,
     cssCodeSplit: true,
     chunkSizeWarningLimit: 4500,
-    rolldownOptions: { external: isPeer },
   },
 });
