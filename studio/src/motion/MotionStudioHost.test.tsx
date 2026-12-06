@@ -1,8 +1,15 @@
 // @vitest-environment happy-dom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { createFakeHost, requestFakeLeave } from "@opendesignai/contracts/testing";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { MotionEditorFrame, MotionStudioHost } from "./MotionStudioHost";
+import { MotionShellProvider } from "./MotionShellProvider";
+import { WorkspaceFrame } from "./navigation/WorkspaceFrame";
+import { createMagi2ModalSignal } from "./campaign/magi2LaunchModalConfig";
+import * as studioContext from "../contexts/StudioContext";
+import { createStudioPendingEdits, useStudioPendingEdits } from "../utils/studioPendingEdits";
+import { createWorkspaceHistory } from "../utils/workspaceHistory";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { translate } from "../i18n/I18n";
@@ -232,6 +239,81 @@ function openSidebar() {
 }
 const button = (text: string) =>
   [...container.querySelectorAll("button")].find((el) => el.textContent === text)!;
+
+it("arms and flushes the leave guard for the editor in each live mount", async () => {
+  const studio = studioContext.useStudioShellContext();
+  const readStudio = vi.spyOn(studioContext, "useStudioShellContext").mockImplementation(() => {
+    const edits = useStudioPendingEdits();
+    const waitForPendingDomEditSaves = React.useCallback(async () => {
+      const result = await edits.flushStudioPendingEdits({ blur: false });
+      if (result.status !== "clean") throw result.error;
+    }, [edits]);
+    return { ...studio, waitForPendingDomEditSaves };
+  });
+  const editors = [1, 2].map(() => {
+    const element = document.body.appendChild(document.createElement("div"));
+    const host = createFakeHost({ product: "motion" });
+    const scope = {
+      edits: createStudioPendingEdits(element),
+      history: createWorkspaceHistory(),
+      modal: createMagi2ModalSignal(),
+    };
+    const save = Promise.withResolvers<void>();
+    const flush = vi.fn(() => save.promise);
+    const unsubscribe = scope.edits.addStudioPendingEditFlushListener(flush);
+    return { element, host, scope, save, flush, unsubscribe, root: createRoot(element) };
+  });
+  const [first, second] = editors;
+  const fallback = vi.fn(async () => {});
+  try {
+    await act(async () => {
+      for (const editor of editors) {
+        editor.root.render(
+          <MotionShellProvider context={editor.host.context()} scope={editor.scope}>
+            <WorkspaceFrame projectId="demo" onNavigate={vi.fn()} waitForSaves={fallback}>
+              <MotionEditorFrame>{null}</MotionEditorFrame>
+            </WorkspaceFrame>
+          </MotionShellProvider>,
+        );
+      }
+    });
+    await act(async () => {
+      first.scope.edits.trackStudioPendingEdit(first.save.promise);
+    });
+    expect(first.host.state.leaveGuards?.size).toBe(1);
+    expect(second.host.state.leaveGuards?.size ?? 0).toBe(0);
+    await act(async () => {
+      second.scope.edits.trackStudioPendingEdit(second.save.promise);
+    });
+    const left = vi.fn();
+    let leaving!: Promise<boolean>;
+    await act(async () => {
+      leaving = requestFakeLeave(first.host);
+      void leaving.then(left);
+    });
+    expect(first.flush).toHaveBeenCalledTimes(1);
+    expect(second.flush).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+    expect(left).not.toHaveBeenCalled();
+    await act(async () => {
+      first.save.resolve();
+      expect(await leaving).toBe(true);
+    });
+    expect(first.host.state.leaveGuards?.size).toBe(0);
+    expect(second.host.state.leaveGuards?.size).toBe(1);
+  } finally {
+    await act(async () => {
+      for (const editor of editors) {
+        editor.save.resolve();
+        editor.root.unmount();
+        editor.unsubscribe();
+        editor.scope.edits.dispose();
+        editor.element.remove();
+      }
+    });
+    readStudio.mockRestore();
+  }
+});
 
 it("shows a restore failure once in its own project through the shared toast", () => {
   const message =

@@ -1,7 +1,14 @@
 import { EditorLayoutMenu } from "./EditorLayoutMenu";
 import { StudioErrorBoundary } from "../components/StudioErrorBoundary";
 import { I18nProvider, useI18n } from "@/shell/i18n";
-import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { TimelineHistoryButtons } from "../components/TimelineHistoryButtons";
 import { MotionHistoryPopover } from "./MotionHistoryPopover";

@@ -137,11 +137,11 @@ export function useWorkspace(
   },
 ) {
   const nav = useWorkspaceHistory();
-  const navigate = useCallback<Navigate>(
-    (url, replace, opened) =>
-      onNavigate ? onNavigate(url, replace, opened) : navigateWorkspace(nav, url, replace),
-    [nav, onNavigate],
+  const navigateWithinWorkspace = useCallback<Navigate>(
+    (url, replace) => navigateWorkspace(nav, url, replace),
+    [nav],
   );
+  const navigate = onNavigate ?? navigateWithinWorkspace;
   const externalHistoryGuard = Boolean(options?.externalHistoryGuard);
   const allowUnscopedStatusFallbackRef = useRef(Boolean(options?.allowUnscopedStatusFallback));
   allowUnscopedStatusFallbackRef.current = Boolean(options?.allowUnscopedStatusFallback);
