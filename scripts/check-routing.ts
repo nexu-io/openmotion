@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,9 +13,11 @@ import {
   SPA_ROUTE_PREFIXES,
   isSpaRoutePath,
 } from "../shared/spa-routes.ts";
+import { resolveStudioModule } from "./boundary/resolve-studio-module.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const studioSrcDir = path.resolve(root, "studio/src");
+const studioDir = path.resolve(root, "studio");
+const studioSrcDir = path.join(studioDir, "src");
 
 const REQUIRED_RESERVED_BACKEND_PREFIXES = [
   "/api",
@@ -49,38 +51,6 @@ const FORBIDDEN_SHELL_STATIC_MODULES = [
   "i18n/sourceCatalog.ts",
   "i18n/skill-library/index.ts",
 ] as const;
-
-const RESOLVE_EXTS = ["", ".ts", ".tsx", ".js", ".jsx", "/index.ts", "/index.tsx"] as const;
-const JS_TO_TS_SWAPS: readonly [RegExp, readonly string[]][] = [
-  [/\.jsx$/i, [".tsx", ".ts"]],
-  [/\.js$/i, [".ts", ".tsx"]],
-  [/\.mjs$/i, [".mts", ".ts"]],
-  [/\.cjs$/i, [".cts", ".ts"]],
-];
-
-function resolveStudioModule(fromFile: string, specifier: string): string | null {
-  const [modulePath] = specifier.split(/[?#]/, 1);
-  let base: string;
-  if (modulePath.startsWith("@/shell/")) {
-    base = path.join(studioSrcDir, "motion", modulePath.slice(2));
-  } else if (modulePath.startsWith(".")) {
-    base = path.resolve(path.dirname(fromFile), modulePath);
-  } else {
-    return null;
-  }
-  for (const ext of RESOLVE_EXTS) {
-    const candidate = base + ext;
-    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-  }
-  for (const [pattern, replacements] of JS_TO_TS_SWAPS) {
-    if (!pattern.test(base)) continue;
-    for (const replacement of replacements) {
-      const candidate = base.replace(pattern, replacement);
-      if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
-    }
-  }
-  return null;
-}
 
 function isTypeOnlyImport(clause: ts.ImportClause | undefined): boolean {
   if (!clause) return false;
@@ -127,7 +97,7 @@ function collectRuntimeSpecifiers(sourceText: string, fileName: string): string[
   return specifiers;
 }
 
-function collectStaticImportGraph(entryFile: string): {
+export function collectStaticImportGraph(entryFile: string): {
   files: Set<string>;
   externals: Set<string>;
   fileChain: Map<string, string[]>;
@@ -146,7 +116,7 @@ function collectStaticImportGraph(entryFile: string): {
     const chain = fileChain.get(current)!;
 
     for (const specifier of collectRuntimeSpecifiers(source, current)) {
-      const resolved = resolveStudioModule(current, specifier);
+      const resolved = resolveStudioModule(studioDir, current, specifier);
       if (resolved) {
         if (!files.has(resolved)) {
           files.add(resolved);
