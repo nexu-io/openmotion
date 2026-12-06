@@ -14,7 +14,7 @@ import { Skeleton } from "../../components/ui/Skeleton";
 
 // Version media-model artwork with the Studio bundle, including on already-running editor servers.
 const modelArtwork = import.meta.glob<string>(
-  "../../../packages/design-system/providers/models/*.svg",
+  "../../../../packages/design-system/providers/models/*.svg",
   {
     eager: true,
     import: "default",
@@ -133,7 +133,8 @@ export function ProviderAvatar({
         ]
       : undefined;
   const src = icon?.file
-    ? (modelArtwork[`../../../packages/design-system/${icon.file}`] ?? designSystemAsset(icon.file))
+    ? (modelArtwork[`../../../../packages/design-system/${icon.file}`] ??
+      designSystemAsset(icon.file))
     : undefined;
   return (
     <span
