@@ -1,14 +1,17 @@
-import { mapStartTagsAndStyles } from "@hyperframes/core/compiler/html-document";
 import { Scanner } from "@tailwindcss/oxide";
 import { isUtf8 } from "node:buffer";
 import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { build, isCSSRequest, mergeConfig, type InlineConfig, type Plugin } from "vite";
 import { transform as parseStylesheet } from "lightningcss";
 import { buildBrowserExport } from "../build-browser-export.mjs";
 import { buildTemplateGuide, guideStylesheet } from "../build-template-guide.mjs";
 
+const { DomUtils, parseDocument } = createRequire(
+  import.meta.resolve("@hyperframes/lint/package.json"),
+)("htmlparser2") as typeof import("htmlparser2");
 const needle = "var(--motion-";
 const gameCatalogs = new Set([
   "studio/src/i18n/game-studio-ui.json",
@@ -202,21 +205,21 @@ export async function motionTokenReferences(
     return Array.from(source.matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g), (hit) => hit[1]);
   }
   function htmlNames(source: string) {
-    const styles: string[] = [];
-    mapStartTagsAndStyles(source, {
-      tag(tag) {
-        const attributes = /\s+([^\s=/<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-        for (const [, name, doubleQuoted, singleQuoted, unquoted] of tag.matchAll(attributes))
-          if (name.toLowerCase() === "style")
-            styles.push(doubleQuoted ?? singleQuoted ?? unquoted ?? "");
-        return tag;
-      },
-      style(css) {
-        styles.push(css);
-        return css;
-      },
-    });
-    return styles.flatMap(names);
+    const document = parseDocument(source, { withStartIndices: true, withEndIndices: true });
+    const examples = DomUtils.filter((node) => {
+      if (node.type !== "text") return false;
+      for (let parent = node.parent; parent?.type === "tag"; parent = parent.parent)
+        if (parent.name === "pre" || parent.name === "code") return true;
+      return false;
+    }, document);
+    let countable = "";
+    let cursor = 0;
+    for (const { startIndex, endIndex } of examples) {
+      if (startIndex === null || endIndex === null) continue;
+      countable += source.slice(cursor, startIndex);
+      cursor = endIndex + 1;
+    }
+    return names(countable + source.slice(cursor));
   }
   for (const absolute of [...new Set([...text, ...modules, ...tailwind])].sort()) {
     const file = path.relative(root, absolute).split(path.sep).join("/");

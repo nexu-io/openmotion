@@ -29,7 +29,7 @@ The [Studio boundary test](../studio/src/productShellBoundary.test.ts) caps lite
 
 ### Known boundaries
 
-The guard can miss styles imported in a Worker and sent to the page via `postMessage`, styles loaded through resource URLs that Vite inlines as data URLs, and resources fetched as text and inserted into the page as styles. Reviewers check changes that use these paths for new legacy references. Remove the entire guard after the `--motion-*` rename is complete.
+The guard can miss styles imported in a Worker and sent to the page via `postMessage`, styles loaded through resource URLs that Vite inlines as data URLs, and resources fetched as text and inserted into the page as styles. Reviewers check changes that use these paths for new legacy references. HTML references are counted across the full source, excluding example text inside `<pre>` and `<code>` elements. Remove the entire guard after the `--motion-*` rename is complete.
 
 ## Visual foundation
 
