@@ -5,19 +5,10 @@ import type { useWorkspace } from "./useWorkspace";
 import type { GalleryTemplate } from "../../../shared/catalog";
 import type { McpEntry } from "./pageTracking";
 
-export type GuestSignInIntent = {
-  action: "use_template" | "create_project" | "open_editor" | "open_template_project";
-  templateId?: string;
-  projectId?: string;
-  instruction?: string;
-  idempotencyKey?: string;
-};
-
 export type WorkspaceChrome = {
   workspace: ReturnType<typeof useWorkspace>;
   switchingDisabled: boolean;
   guestMode?: boolean;
-  startGuestSignIn?: (intent: GuestSignInIntent) => void;
   saveState: string;
   openLibrary: (
     trigger?: HTMLElement,
@@ -27,10 +18,6 @@ export type WorkspaceChrome = {
   ) => void;
   /** Opens the MCP connection page; `entry` records which control opened it. */
   openConnections: (entry: McpEntry) => void;
-  openModelSettings: () => void;
-  openProviderSettings?: (provider: string) => void;
-  openAccountSettings?: () => void;
-  openSubscriptionSettings?: () => void;
   openHome: () => void;
   openAssets: () => void;
   assetsOpen: boolean;
@@ -40,14 +27,6 @@ export type WorkspaceChrome = {
   sidebarOpen: boolean;
   navigationCollapsed: boolean;
   settingsOpen?: boolean;
-  registerEditor: (guard: EditorGuard | null) => void;
-  beforeViewChange: () => Promise<void>;
-};
-export type EditorGuard = {
-  waitForSaves: () => Promise<void>;
-  blocked: boolean;
-  saveState: string;
-  message: string;
 };
 export const WorkspaceChromeContext = createContext<WorkspaceChrome | null>(null);
 export const useOptionalWorkspaceChrome = () => useContext(WorkspaceChromeContext);
@@ -56,3 +35,5 @@ export function useWorkspaceChrome() {
   if (!value) throw new Error("Workspace controls require WorkspaceFrame");
   return value;
 }
+
+export const useWorkspaceProjectState = () => useOptionalWorkspaceChrome()?.workspace;

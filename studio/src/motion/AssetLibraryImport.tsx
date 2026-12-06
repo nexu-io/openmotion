@@ -1,3 +1,4 @@
+import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { useRef, useState } from "react";
 import type { AssetReference } from "../../../shared/asset-library";
 import { AssetPicker } from "./AssetBrowser";
@@ -69,6 +70,7 @@ function ProjectAssetImportMenu({
   const { t } = useI18n(),
     chrome = useOptionalWorkspaceChrome(),
     toast = useToast();
+  const edits = useWorkspaceEdits();
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false);
   const working = useRef(false),
@@ -95,7 +97,7 @@ function ProjectAssetImportMenu({
     const attempt = attempts.current.get(key) ?? { requestId: crypto.randomUUID() };
     attempts.current.set(key, attempt);
     try {
-      await chrome.beforeViewChange();
+      await edits?.flush();
       if (!mounted.current) return;
       if (!attempt.paths) {
         const result = await assetRequest<ImportResult>({

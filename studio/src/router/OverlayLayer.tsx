@@ -31,7 +31,7 @@ export type OverlayLayerProps = {
     replace?: boolean,
     mode?: "from-page" | "keep",
   ) => void;
-  beforeViewChange: () => Promise<void>;
+  flushEdits: () => Promise<void>;
   closeStandalonePreview: () => void;
   returnToExplore: () => void;
   openSkill: (skill: string) => void;
@@ -57,7 +57,7 @@ export function OverlayLayer({
   libraryTrigger,
   collectionSkillTrigger,
   navigatePage,
-  beforeViewChange,
+  flushEdits,
   closeStandalonePreview,
   returnToExplore,
   openSkill,
@@ -150,7 +150,7 @@ export function OverlayLayer({
             }
             onPrepareTemplate={async (template, requestId) => {
               try {
-                await beforeViewChange();
+                await flushEdits();
               } catch (error) {
                 throw new TemplatePreparationBlockedError(
                   error instanceof Error ? error.message : t("Working…"),

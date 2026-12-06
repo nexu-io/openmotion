@@ -1,3 +1,4 @@
+import { useGuestSignIn, useShellChrome } from "../shell/chromeActions";
 import { createContext, useContext, type ComponentProps, type RefObject } from "react";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
@@ -78,7 +79,9 @@ export function WorkspaceSidebar({
   portalContainer?: RefObject<HTMLDivElement | null>;
 }) {
   const { t } = useI18n();
-  const { workspace, switchingDisabled, guestMode, startGuestSignIn } = useWorkspaceChrome();
+  const { workspace, switchingDisabled, guestMode } = useWorkspaceChrome();
+  const signInAsGuest = useGuestSignIn();
+  const chrome = useShellChrome();
   const projects = workspace.projects;
   const filtered = projects.filter((project) =>
     project.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
@@ -147,8 +150,8 @@ export function WorkspaceSidebar({
                   element: "new_creation",
                   interaction_method: event.detail === 0 ? "keyboard" : "pointer",
                 });
-                if (guestMode && startGuestSignIn) {
-                  startGuestSignIn({ action: "create_project" });
+                if (guestMode) {
+                  void signInAsGuest({ action: "create_project" });
                 } else {
                   void workspace.create();
                 }
@@ -193,14 +196,14 @@ export function WorkspaceSidebar({
         {guestMode && !filtered.length && (
           <div className="motion-session-empty" data-testid="project-list-guest">
             <p>{t("Sign in with OpenDesign to view your projects.")}</p>
-            {startGuestSignIn && (
+            {chrome && (
               <Button
                 variant="ghost"
                 type="button"
                 className="om-button h-auto"
                 data-primary
                 onClick={() => {
-                  startGuestSignIn({ action: "open_editor" });
+                  void signInAsGuest({ action: "open_editor" });
                   onNavigate?.();
                 }}
               >

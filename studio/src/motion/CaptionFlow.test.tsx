@@ -36,7 +36,7 @@ vi.mock("../contexts/FileManagerContext", () => ({
   useFileManagerContext: () => ({ uploadProjectFiles: state.upload }),
 }));
 vi.mock("./WorkspaceChromeContext", () => ({
-  useOptionalWorkspaceChrome: () => ({ openModelSettings: state.settings }),
+  useOptionalWorkspaceChrome: () => ({}),
 }));
 vi.mock("./useTranscriptRecorder", () => ({
   useTranscriptRecorder: () => ({
@@ -324,3 +324,7 @@ it("opens cloud transcription and the recording controls without calling a defer
   expect(addToTimeline).toHaveBeenCalledWith("assets/recording.wav");
   expect(state.calls).toEqual([]);
 });
+
+vi.mock("./shell/chromeActions", () => ({
+  useShellChrome: () => ({ openSettings: state.settings }),
+}));

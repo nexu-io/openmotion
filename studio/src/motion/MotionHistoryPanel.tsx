@@ -52,8 +52,6 @@ export async function historyRequest<T>(
   return data as T;
 }
 
-const reloadProject = () => window.location.reload();
-
 /** Reads and restores Studio's own history; no parallel snapshot store or undo stack. */
 type HistoryPanelProps = { onRestored?: () => void; compact?: boolean; allowPinning?: boolean };
 export function MotionHistoryPanel(props: HistoryPanelProps) {
@@ -62,7 +60,7 @@ export function MotionHistoryPanel(props: HistoryPanelProps) {
 }
 
 function ProjectHistoryPanel({
-  onRestored = reloadProject,
+  onRestored,
   compact = false,
   allowPinning = true,
 }: HistoryPanelProps) {
@@ -219,7 +217,10 @@ function ProjectHistoryPanel({
       await waitForPendingDomEditSaves();
       await historyRequest(projectId, "/checkpoint", {});
       await historyRequest(projectId, "/restore", { point: entry.id });
-      if (mounted.current) onRestored();
+      if (mounted.current) {
+        if (onRestored) onRestored();
+        else showToast(t("Refresh this page in your browser."), "info");
+      }
     }, "restore");
 
   const shown = [...entries]

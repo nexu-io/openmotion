@@ -1,3 +1,4 @@
+import { useGuestSignIn } from "./shell/chromeActions";
 import { Button } from "open-design-ui/button";
 import { useMemo, useState, type RefObject } from "react";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -34,8 +35,8 @@ export function MotionTemplateShelf({
   active: boolean;
 }) {
   const { locale, t } = useI18n();
-  const { openLibrary, workspace, switchingDisabled, guestMode, startGuestSignIn } =
-    useWorkspaceChrome();
+  const { openLibrary, workspace, switchingDisabled, guestMode } = useWorkspaceChrome();
+  const signInAsGuest = useGuestSignIn();
   const { catalog, firstPage, failed, retry } = useCoveredTemplates(locale, true, {
     showFirstPage: true,
     covered: false,
@@ -184,8 +185,8 @@ export function MotionTemplateShelf({
                   element: "new_creation",
                   interaction_method: event.detail === 0 ? "keyboard" : "pointer",
                 });
-                if (guestMode && startGuestSignIn) {
-                  startGuestSignIn({ action: "create_project" });
+                if (guestMode) {
+                  void signInAsGuest({ action: "create_project" });
                 } else {
                   void workspace.create();
                 }

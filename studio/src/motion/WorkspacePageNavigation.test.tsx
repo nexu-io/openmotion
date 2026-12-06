@@ -11,8 +11,8 @@ import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from
 import type { StudioCreation } from "./CreativeWorkspace";
 import { MotionApp } from "./MotionApp";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
-import { I18nProvider } from "../i18n/I18n";
-import { useWorkspaceChrome } from "./navigation/WorkspaceFrame";
+import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
+import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { readWorkspacePage, settingsSections } from "./navigation/workspacePageRouting";
 import { editorProjectIdFromPath } from "../../../shared/spa-routes";
 import { workspaceHistoryIndex, writeWorkspaceHistory } from "../utils/workspaceHistory";
@@ -30,20 +30,20 @@ vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() })
 vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("./ArtifactViewer", () => ({
   ArtifactViewer: ({ artifact }: { artifact: { projectId: string } }) => {
-    const { registerEditor } = useWorkspaceChrome();
+    const report = useWorkspaceEdits()!.report;
     useEffect(() => {
       editor.mounts++;
-      registerEditor({
+      return report({
+        dirty: false,
         blocked: editor.blocked,
         saveState: "",
         message: editor.blocked ? "Auto-save paused" : "",
-        waitForSaves: async () => {
+        flush: async () => {
           await editor.wait();
           if (editor.fail) throw new Error("Unsaved edit");
         },
       });
-      return () => registerEditor(null);
-    }, [registerEditor]);
+    }, [report]);
     return (
       <input
         aria-label="Editor draft"
@@ -146,9 +146,9 @@ const returnThroughBreadcrumb = async (label: string) => {
 async function mount(key = 0) {
   await act(async () =>
     root.render(
-      <I18nProvider initialLocale="en">
+      <LegacyChromeTestHarness initialLocale="en">
         <MotionApp key={key} />
-      </I18nProvider>,
+      </LegacyChromeTestHarness>,
     ),
   );
 }
@@ -2922,9 +2922,9 @@ it("lists each primary destination once in order, with the Image mega menu and t
 it("localizes every top navigation Studio label in Chinese while keeping English badges", async () => {
   await act(async () =>
     root.render(
-      <I18nProvider initialLocale="zh-CN">
+      <LegacyChromeTestHarness initialLocale="zh-CN">
         <MotionApp />
-      </I18nProvider>,
+      </LegacyChromeTestHarness>,
     ),
   );
   const nav = container.querySelector(".om-app-header nav.om-creative-navigation")!;

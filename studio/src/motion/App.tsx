@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { createRoot, type Root, type RootOptions } from "react-dom/client";
 import { IconContext } from "@phosphor-icons/react";
+import { createShellSdk } from "@opendesignai/shell-sdk";
 import type { MountContext, MountHandle } from "@opendesignai/contracts";
 import { Outlet, RouterProvider, useLocation, useNavigate } from "react-router";
 import { MotionApp } from "./MotionApp";
@@ -150,7 +151,7 @@ function renderMotion(
   try {
     disconnect = connectWorkspaceRouter(
       router,
-      standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
+      { product, nativeHistoryFallback: false, chrome: createShellSdk(ctx.bridge, []).chrome },
       scope.history,
     );
     disconnectTracker = tracker.connect(ctx);

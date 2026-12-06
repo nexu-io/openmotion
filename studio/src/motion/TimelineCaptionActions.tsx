@@ -12,7 +12,7 @@ import { usePlayerStore } from "../player/store/playerStore";
 import { useTranscriptRecorder } from "./useTranscriptRecorder";
 import { downloadTranscript, transcriptRequest } from "./transcriptClient";
 import { useCaptionWorkspace } from "./captionWorkspace";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useShellChrome } from "./shell/chromeActions";
 import { useTranscriptServiceAvailable } from "./useTranscriptServiceAvailable";
 import type { DirectoryModel } from "../../../shared/provider-directory";
 
@@ -32,7 +32,7 @@ function RecordingActions({
   const { t } = useI18n(),
     shell = useStudioShellContext(),
     files = useFileManagerContext(),
-    chrome = useOptionalWorkspaceChrome();
+    chrome = useShellChrome();
   const error = useCallback(
     (message: string) => shell.showToast(t(message), "error"),
     [shell.showToast, t],
@@ -98,7 +98,7 @@ function RecordingActions({
   async function add(transcribe = false) {
     if (!recorder.file || locked.current || disabled) return;
     if (transcribe && !model) {
-      chrome?.openModelSettings();
+      void chrome?.openSettings({ section: "providers" });
       return;
     }
     const file = recorder.file,

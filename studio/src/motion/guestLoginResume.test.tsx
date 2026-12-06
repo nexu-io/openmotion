@@ -4,11 +4,11 @@ import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
 import { readAuthPendingDraft, saveAuthPendingDraft } from "./authRecoveryStore";
+import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { MotionApp } from "./MotionApp";
 
 vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() }));
@@ -89,9 +89,9 @@ async function mountApp() {
   root = createRoot(host);
   await act(async () =>
     root.render(
-      <I18nProvider initialLocale="en">
+      <LegacyChromeTestHarness initialLocale="en">
         <MotionApp />
-      </I18nProvider>,
+      </LegacyChromeTestHarness>,
     ),
   );
   await settle();

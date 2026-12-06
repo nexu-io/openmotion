@@ -1,3 +1,4 @@
+import { usePricingNavigation } from "./shell/chromeActions";
 import { motionPortalContainer } from "../utils/motionDomTarget";
 import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
 import { useEffect, useRef, useState } from "react";
@@ -656,10 +657,6 @@ export interface UseMotionGoogleOneTapOptions {
   exchangeTimeoutMs?: number;
 }
 
-function navigateCurrentTab(url: string): void {
-  window.location.assign(url);
-}
-
 function currentPageAgeMs(): number {
   return typeof performance === "undefined" ? Number.POSITIVE_INFINITY : performance.now();
 }
@@ -673,7 +670,7 @@ export function useMotionGoogleOneTap({
   onError,
   onSuccess,
   locale = "en",
-  navigateToPricing = navigateCurrentTab,
+  navigateToPricing,
   pageAgeMs = currentPageAgeMs,
   delayMs = MOTION_ONETAP_DELAY_MS,
   loadTimeoutMs = GOOGLE_GIS_LOAD_TIMEOUT_MS,
@@ -691,8 +688,9 @@ export function useMotionGoogleOneTap({
   accountRef.current = account;
   const localeRef = useRef(locale);
   localeRef.current = locale;
-  const navigateToPricingRef = useRef(navigateToPricing);
-  navigateToPricingRef.current = navigateToPricing;
+  const navigate = usePricingNavigation();
+  const navigateToPricingRef = useRef(navigateToPricing ?? navigate);
+  navigateToPricingRef.current = navigateToPricing ?? navigate;
   const pageAgeRef = useRef(pageAgeMs);
   pageAgeRef.current = pageAgeMs;
   const [retrySeq, setRetrySeq] = useState(0);

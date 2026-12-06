@@ -54,6 +54,7 @@ export type HostCapabilitiesState = {
 export type DesktopBrowserLoginOptions = {
   loginUrl?: string;
   returnTo?: string;
+  navigate?: (url: string) => void | Promise<void>;
 };
 
 export type DesktopBrowserLoginResult = {
@@ -821,8 +822,7 @@ function resolveAbsoluteUrl(rawUrl: string): string {
 
 /**
  * Start desktop system-browser login via the `account` capability when running inside
- * the Electron thin shell, falling back gracefully to external browser open or standard
- * web navigation when unavailable.
+ * the Electron thin shell, with external browser and optional web navigation fallbacks.
  */
 export async function startDesktopBrowserLogin(
   options?: DesktopBrowserLoginOptions,
@@ -886,9 +886,9 @@ export async function startDesktopBrowserLogin(
     }
   }
 
-  if (typeof window !== 'undefined' && typeof window.location?.assign === 'function') {
+  if (options?.navigate) {
     try {
-      window.location.assign(targetUrl);
+      await options.navigate(targetUrl);
       return { ok: true, mode: 'web-redirect', url: targetUrl };
     } catch (error) {
       return {

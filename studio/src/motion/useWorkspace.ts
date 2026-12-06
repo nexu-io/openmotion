@@ -21,7 +21,7 @@ import {
 } from "./workspaceRefresh";
 import { getStudioSaveSnapshot, subscribeStudioSaves } from "../utils/studioSaveState";
 import { diagnosticFetch } from "@/shell/diagnosticRequests";
-import { useWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory, type WorkspaceHistory } from "@/shell/history";
 import { readWorkspacePage } from "./navigation/workspacePageRouting";
 import { hasCloudShellSignal } from "@/shell/runtime";
 import {
@@ -114,11 +114,8 @@ export async function motionApi<T>(
   }
   return data as T;
 }
-export function navigateWorkspace(url: string, replace = false) {
-  // A document navigation releases every old edit session, observer and upload handler.
-  const target = preservePresentation(url, location.search);
-  if (replace) window.location.replace(target);
-  else window.location.assign(target);
+export function navigateWorkspace(nav: WorkspaceHistory, url: string, replace = false) {
+  void nav.navigateWorkspaceHistory(preservePresentation(url, location.search), replace);
 }
 const jsonBody = (body: unknown) => ({
   headers: { "Content-Type": "application/json" },
@@ -132,7 +129,7 @@ export function useWorkspace(
   waitForSaves: () => Promise<void>,
   projectId?: string,
   sessionId?: string,
-  navigate: Navigate = navigateWorkspace,
+  onNavigate?: Navigate,
   options?: {
     externalHistoryGuard?: boolean;
     allowUnscopedStatusFallback?: boolean;
@@ -140,6 +137,11 @@ export function useWorkspace(
   },
 ) {
   const nav = useWorkspaceHistory();
+  const navigate = useCallback<Navigate>(
+    (url, replace, opened) =>
+      onNavigate ? onNavigate(url, replace, opened) : navigateWorkspace(nav, url, replace),
+    [nav, onNavigate],
+  );
   const externalHistoryGuard = Boolean(options?.externalHistoryGuard);
   const allowUnscopedStatusFallbackRef = useRef(Boolean(options?.allowUnscopedStatusFallback));
   allowUnscopedStatusFallbackRef.current = Boolean(options?.allowUnscopedStatusFallback);
@@ -243,7 +245,7 @@ export function useWorkspace(
     });
   }, []);
   useEffect(() => {
-    if (navigate === navigateWorkspace || externalHistoryGuard) return;
+    if (!onNavigate || externalHistoryGuard) return;
     nav.initializeWorkspaceHistory();
     let previousUrl = location.href,
       previousIndex = nav.workspaceHistoryIndex(),
@@ -309,7 +311,7 @@ export function useWorkspace(
       unsubscribeLocation();
       window.removeEventListener("popstate", restore);
     };
-  }, [nav, navigate, projectId, sessionId, waitForSaves, externalHistoryGuard]);
+  }, [nav, navigate, onNavigate, projectId, sessionId, waitForSaves, externalHistoryGuard]);
   // The project list belongs to the workspace. Keep its in-flight read and refresh
   // schedule when switching between projects in the same mounted workspace.
   const editingProject = Boolean(effectiveProjectId);
@@ -491,7 +493,7 @@ export function useWorkspace(
           return true;
         }
         // A supporting cloud server checks the source and activates the target in one request.
-        if (route.existing && navigate !== navigateWorkspace && hasCloudShellSignal("editorOpen")) {
+        if (route.existing && onNavigate && hasCloudShellSignal("editorOpen")) {
           const opened = await request<OpenedPreview>(path + "?view=editor", {
             method: "POST",
             suppressAuthRecovery: true,
@@ -565,7 +567,7 @@ export function useWorkspace(
         setBusy(false);
       }
     },
-    [waitForSaves, effectiveProjectId, request, navigate],
+    [waitForSaves, effectiveProjectId, request, navigate, onNavigate],
   );
   const open = useCallback(
     (kind: "templates" | "projects", id: string) =>

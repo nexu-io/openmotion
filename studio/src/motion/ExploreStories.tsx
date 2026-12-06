@@ -1,3 +1,4 @@
+import { useShellChrome } from "./shell/chromeActions";
 import { Button } from "open-design-ui/button";
 import { HorizontalRail } from "./HorizontalRail";
 import { findTechniqueStudio, type CreativeStudio } from "../../../shared/studio-catalog";
@@ -6,7 +7,6 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ModelStoryGallery, StoryCard } from "./ModelStoryGallery";
 import { ProviderAvatar } from "./billing/settingsPrimitives";
-import { useWorkspaceChrome } from "@/shell/chrome";
 import type { useMediaCatalog } from "./useMediaCatalog";
 import {
   floatingCity,
@@ -105,8 +105,8 @@ export function ModelCollection({
   story: ModelStory;
   gateway: ReturnType<typeof useMediaCatalog>;
 } & Pick<StoryActions, "onNavigate" | "onModel">) {
-  const { t } = useI18n(),
-    { openModelSettings } = useWorkspaceChrome();
+  const { t } = useI18n();
+  const chrome = useShellChrome();
   const models = storyModels(story, gateway.catalog);
   const loading = !gateway.catalog && !gateway.failed;
   const featured =
@@ -133,7 +133,11 @@ export function ModelCollection({
             type="button"
             variant="secondary"
             className="om-button"
-            onClick={featured ? () => onModel(featured.id) : openModelSettings}
+            onClick={
+              featured
+                ? () => onModel(featured.id)
+                : () => void chrome?.openSettings({ section: "providers" })
+            }
           >
             {t(featured ? "Model details" : "Manage providers")}
             <RemixIcon name="arrow-right-line" size={16} />

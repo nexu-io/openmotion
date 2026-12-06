@@ -1,3 +1,4 @@
+import { writeWorkspaceHistory } from "@/shell/history";
 import { useEffect, useRef, useState } from "react";
 import { useShownStudioTheme } from "../utils/studioTheme";
 import { prepareMotionGuide, type GuideAppearance } from "./templateMotionGuideDocument";
@@ -82,7 +83,7 @@ export function TemplateMotionGuide({
           "*",
         );
         if (message.action === "library" && result && typeof result === "object" && "url" in result)
-          location.assign(String(result.url));
+          writeWorkspaceHistory(String(result.url));
         if (
           message.action === "open" &&
           result &&
@@ -98,7 +99,7 @@ export function TemplateMotionGuide({
             outcome: "success",
             project_id: String(result.projectId),
           });
-          location.assign(String(result.url));
+          writeWorkspaceHistory(String(result.url));
         }
       } catch (error) {
         if (active) {

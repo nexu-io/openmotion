@@ -23,10 +23,10 @@ export type ReloadDeps = {
  * recently for the same URL (preventing reload loops when offline).
  */
 export function attemptChunkReload(deps: ReloadDeps = {}): boolean {
-  if (typeof window === 'undefined' && !deps.reload) return false;
+  const reload = deps.reload;
+  if (!reload) return false;
   const href = deps.href ?? window.location.href;
   const now = (deps.now ?? Date.now)();
-  const reload = deps.reload ?? (() => window.location.reload());
 
   let storage: Pick<Storage, 'getItem' | 'setItem'> | null = null;
   if ('storage' in deps) {

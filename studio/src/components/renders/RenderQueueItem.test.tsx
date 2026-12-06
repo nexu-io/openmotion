@@ -126,10 +126,7 @@ describe('export task recovery', () => {
     expect(io.begin).not.toHaveBeenCalled();
     expect(button('Copy diagnostics')).not.toBeUndefined();
     expect(button('Remove')).not.toBeUndefined();
-    act(() => button('Reload editor').click());
-    expect(reload).toHaveBeenCalledOnce();
-    expect(io.begin).toHaveBeenCalledExactlyOnceWith('reload_editor');
-    expect(io.finish).toHaveBeenCalledExactlyOnceWith({ outcome: 'unknown' });
+    expect(button('Reload editor')).toBeUndefined();
     render({ status: 'unknown', nativeJobId: 'native-1', requestNotFound: true });
     expect(button('Reload editor')).toBeUndefined();
     expect(button('Cancel')).toBeUndefined();

@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 vi.mock('../../contexts/StudioContext', () => ({ useStudioShellContext: () => ({ projectId: state.projectId, renderQueue: { emptyComposition: state.empty } }) }));
 vi.mock('../../motion/WorkspaceChromeContext', () => ({ useWorkspaceChrome: () => ({
   workspace: { status: { projectId: state.statusId }, projects: [{ id: state.projectId, title: `Title ${state.projectId}` }] },
-  switchingDisabled: state.blocked, beforeViewChange: state.save, openConnections: state.connect,
+  switchingDisabled: state.blocked, openConnections: state.connect,
 }) }));
 vi.mock('../../motion/useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: state.loading || state.failed ? null : state.info, failed: state.failed, retry: state.retry }) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -114,3 +114,5 @@ it('updates platform defaults while preserving an explicit canvas and clears sta
   await act(async () => document.querySelector<HTMLElement>('[role=radio][aria-label=Douyin]')!.click());
   expect(document.querySelector('[data-testid=platform-export-summary]')?.textContent).toContain('1080 × 1080');
 });
+
+vi.mock("../../motion/shell/workspaceEdits", () => ({ useWorkspaceEdits: () => ({ flush: state.save }) }));

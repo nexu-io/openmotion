@@ -1,4 +1,4 @@
-import { useStandaloneSession } from "./sessionSdk";
+import { requestSignIn, useStandaloneSession } from "./sessionSdk";
 import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
@@ -19,18 +19,12 @@ import { setStudioTheme, StudioThemeRoot, useStudioThemePreference } from "../ut
 import {
   getDesktopHostBridge,
   isDesktopApp,
-  startDesktopBrowserLogin,
   useDesktopChrome,
   useDesktopUpdateState,
 } from "../utils/platformHost";
 import { HOST_CAPABILITIES } from "../../../shared/desktop-contract";
-import { buildLoginUrl, useAccountSummary } from "./AccountSettings";
+import { useAccountSummary } from "./AccountSettings";
 import { resolveDefaultConsoleUrl } from "./accountOffer";
-import {
-  hasEntitlementModalListeners,
-  openEntitlementModal,
-  useCloudWebMode,
-} from "./entitlementModalBus";
 import { suppressOneTapAfterConfirmedLogout } from "./googleOneTap";
 import { clearPrivateSwrCache } from "./swrCache";
 import { markAuthenticatedSession } from "./authRecoveryStore";
@@ -197,7 +191,6 @@ export function ApplicationAccountMenu({
       document.removeEventListener("visibilitychange", onReturn);
     };
   }, [signedIn, refresh]);
-  const cloudWeb = useCloudWebMode();
   const mountRoot = useContext(StudioThemeRoot);
   const theme = useStudioThemePreference();
   const desktopApp = isDesktopApp();
@@ -449,18 +442,7 @@ export function ApplicationAccountMenu({
             </MenuItem>
           ) : (
             <MenuItem
-              onClick={() => {
-                const loginUrl = buildLoginUrl(undefined, { hookId: "header_signin" });
-                if (isDesktopApp()) {
-                  void startDesktopBrowserLogin({ loginUrl });
-                  return;
-                }
-                if (cloudWeb && hasEntitlementModalListeners()) {
-                  openEntitlementModal({ mode: "guest", hookId: "header_signin" });
-                  return;
-                }
-                window.location.assign(loginUrl);
-              }}
+              onClick={() => void requestSignIn({ mode: "guest", hookId: "header_signin" })}
             >
               <span className="om-menu-label">
                 <RemixIcon name="login-box-line" size={16} />

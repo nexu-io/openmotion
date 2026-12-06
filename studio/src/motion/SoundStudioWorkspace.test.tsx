@@ -40,9 +40,6 @@ if (!("ResizeObserver" in globalThis)) {
 
 const assetRequestMock = vi.hoisted(() => vi.fn());
 const chromeMocks = vi.hoisted(() => ({
-  openModelSettings: vi.fn(),
-  openProviderSettings: vi.fn(),
-  openAccountSettings: vi.fn(),
   openSubscriptionSettings: vi.fn(),
 }));
 
@@ -52,8 +49,9 @@ vi.mock("./assetClient", () => ({
 
 vi.mock("./useMediaCatalog", () => ({ useMediaCatalog: vi.fn() }));
 
-vi.mock("./shell/frame", () => ({
-  useWorkspaceChrome: () => chromeMocks,
+vi.mock("./shell/chromeActions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./shell/chromeActions")>()),
+  useOpenSubscriptionSettings: () => chromeMocks.openSubscriptionSettings,
 }));
 
 function withOptions(model: Model): Model {

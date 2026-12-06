@@ -8,7 +8,7 @@ import { CLOUD_P1_FEATURES, setCloudFeatureOverridesForTest } from "../utils/clo
 import { providerSettingsPreview } from "../../../shared/workspace-url";
 import { MotionApp } from "./MotionApp";
 import { trackMotion } from "./tracking";
-import { useWorkspaceChrome } from "./navigation/WorkspaceFrame";
+import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { AssetsPage } from "./AssetsPage";
 import { CaptionsPanel } from "./CaptionsPanel";
@@ -34,11 +34,12 @@ vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() })
 vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("./ArtifactViewer", () => ({
   ArtifactViewer: ({ artifact }: { artifact: { projectId: string } }) => {
-    const { registerEditor } = useWorkspaceChrome();
-    useEffect(() => {
-      registerEditor({ blocked: false, saveState: "", message: "", waitForSaves: async () => {} });
-      return () => registerEditor(null);
-    }, [registerEditor]);
+    const report = useWorkspaceEdits()!.report;
+    useEffect(
+      () =>
+        report({ dirty: false, blocked: false, saveState: "", message: "", flush: async () => {} }),
+      [report],
+    );
     return <div data-project={artifact.projectId} />;
   },
 }));

@@ -1,3 +1,6 @@
+import { useToast } from "../hooks/useToast";
+import { StudioToastViewport } from "../components/StudioToastViewport";
+import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { motionLocalStorage, motionSessionStorage } from "./storage";
 import { sessionErrorKey } from "./storageKeys";
 import { IconButton } from "open-design-ui/icon-button";
@@ -58,7 +61,9 @@ function SessionBrowser({
 }) {
   const { workspaceHref, writeWorkspaceHistory } = useWorkspaceHistory();
   const { t } = useI18n();
-  const { workspace, switchingDisabled, beforeViewChange } = useWorkspaceChrome();
+  const { workspace, switchingDisabled } = useWorkspaceChrome();
+  const edits = useWorkspaceEdits();
+  const toast = useToast();
   const presentation = workspacePresentation(location.search);
   const [state, setState] = useState(() => {
     const saved = motionLocalStorage.getItem(browserKey(sessionId));
@@ -150,7 +155,7 @@ function SessionBrowser({
     acting.current = true;
     setError("");
     try {
-      await beforeViewChange();
+      await edits?.flush();
       const next = browserReducer(state, action),
         tab = next.tabs.find((item) => item.id === next.activeId);
       const artifact =
@@ -179,8 +184,8 @@ function SessionBrowser({
   async function reloadArtifact() {
     try {
       if (activeArtifact) {
-        await beforeViewChange();
-        location.reload();
+        await edits?.flush();
+        toast.showToast(t("Refresh this page in your browser."), "info", "feedback");
       }
     } catch (reason) {
       setError((reason as Error).message);
@@ -366,6 +371,7 @@ function SessionBrowser({
               />
             </div>
           </div>
+          <StudioToastViewport {...toast} />
           <div className="motion-browser-address" hidden={presentation.embedded}>
             <div className="motion-browser-navigation">
               <IconButton

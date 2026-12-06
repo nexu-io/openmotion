@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "Refresh this page in your browser.": "请在浏览器中刷新此页面。",
+    "Leave this page? Some changes may be lost.": "要离开此页面吗？部分更改可能会丢失。",
     "Preparing project assets": "正在准备项目素材",
     "Still loading media…": "仍在加载素材…",
     "Enter editor now": "先进入编辑器",
@@ -22,6 +24,8 @@
     "Reloading…": "正在重新加载…"
   },
   "ja": {
+    "Refresh this page in your browser.": "ブラウザーでこのページを再読み込みしてください。",
+    "Leave this page? Some changes may be lost.": "このページを離れますか？一部の変更が失われる可能性があります。",
     "Preparing project assets": "プロジェクト素材を準備中",
     "Still loading media…": "メディアを読み込み中…",
     "Enter editor now": "エディターを開く",
@@ -44,6 +48,8 @@
     "Reloading…": "再読み込み中…"
   },
   "ko": {
+    "Refresh this page in your browser.": "브라우저에서 이 페이지를 새로고침하세요.",
+    "Leave this page? Some changes may be lost.": "이 페이지에서 나가시겠어요? 일부 변경 사항이 사라질 수 있습니다.",
     "Preparing project assets": "프로젝트 에셋 준비 중",
     "Still loading media…": "미디어를 불러오는 중…",
     "Enter editor now": "지금 편집기로 이동",
@@ -66,6 +72,8 @@
     "Reloading…": "다시 불러오는 중…"
   },
   "de": {
+    "Refresh this page in your browser.": "Aktualisieren Sie diese Seite in Ihrem Browser.",
+    "Leave this page? Some changes may be lost.": "Diese Seite verlassen? Einige Änderungen gehen möglicherweise verloren.",
     "Preparing project assets": "Projektmedien werden vorbereitet",
     "Still loading media…": "Medien werden noch geladen…",
     "Enter editor now": "Jetzt zum Editor",
@@ -88,6 +96,8 @@
     "Reloading…": "Wird neu geladen…"
   },
   "fr": {
+    "Refresh this page in your browser.": "Actualisez cette page dans votre navigateur.",
+    "Leave this page? Some changes may be lost.": "Quitter cette page ? Certaines modifications pourraient être perdues.",
     "Preparing project assets": "Préparation des médias du projet",
     "Still loading media…": "Chargement des médias en cours…",
     "Enter editor now": "Accéder à l’éditeur",
@@ -110,6 +120,8 @@
     "Reloading…": "Rechargement…"
   },
   "ru": {
+    "Refresh this page in your browser.": "Обновите эту страницу в браузере.",
+    "Leave this page? Some changes may be lost.": "Покинуть эту страницу? Некоторые изменения могут быть потеряны.",
     "Preparing project assets": "Подготовка материалов проекта",
     "Still loading media…": "Загрузка материалов…",
     "Enter editor now": "Перейти в редактор",
@@ -132,6 +144,8 @@
     "Reloading…": "Перезагрузка…"
   },
   "es": {
+    "Refresh this page in your browser.": "Actualiza esta página en tu navegador.",
+    "Leave this page? Some changes may be lost.": "¿Quieres salir de esta página? Es posible que se pierdan algunos cambios.",
     "Preparing project assets": "Preparando los recursos del proyecto",
     "Still loading media…": "Aún cargando medios…",
     "Enter editor now": "Entrar al editor ahora",
@@ -154,6 +168,8 @@
     "Reloading…": "Recargando…"
   },
   "pt-BR": {
+    "Refresh this page in your browser.": "Atualize esta página no navegador.",
+    "Leave this page? Some changes may be lost.": "Sair desta página? Algumas alterações podem ser perdidas.",
     "Preparing project assets": "Preparando os recursos do projeto",
     "Still loading media…": "Ainda carregando mídia…",
     "Enter editor now": "Entrar no editor agora",
@@ -176,6 +192,8 @@
     "Reloading…": "Recarregando…"
   },
   "it": {
+    "Refresh this page in your browser.": "Aggiorna questa pagina nel browser.",
+    "Leave this page? Some changes may be lost.": "Vuoi uscire da questa pagina? Alcune modifiche potrebbero andare perse.",
     "Preparing project assets": "Preparazione delle risorse del progetto",
     "Still loading media…": "Caricamento dei media in corso…",
     "Enter editor now": "Entra nell’editor ora",
@@ -198,6 +216,8 @@
     "Reloading…": "Ricaricamento…"
   },
   "tr": {
+    "Refresh this page in your browser.": "Bu sayfayı tarayıcınızda yenileyin.",
+    "Leave this page? Some changes may be lost.": "Bu sayfadan ayrılmak istiyor musunuz? Bazı değişiklikler kaybolabilir.",
     "Preparing project assets": "Proje varlıkları hazırlanıyor",
     "Still loading media…": "Medya hâlâ yükleniyor…",
     "Enter editor now": "Editöre şimdi geç",

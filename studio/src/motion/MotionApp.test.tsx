@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import type { MountHandle } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
+import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { mount } from "./App";
 import { isolatedPreviewOrigin } from "./hostRuntime";
 import { MotionApp } from "./MotionApp";
@@ -352,9 +353,9 @@ it.each([
     try {
       await act(async () =>
         root.render(
-          <I18nProvider initialLocale="en">
+          <LegacyChromeTestHarness initialLocale="en">
             <MotionApp />
-          </I18nProvider>,
+          </LegacyChromeTestHarness>,
         ),
       );
       await act(async () => {

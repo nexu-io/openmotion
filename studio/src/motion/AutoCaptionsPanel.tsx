@@ -8,7 +8,7 @@ import { useI18n } from "@/shell/i18n";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { useFileManagerContext } from "../contexts/FileManagerContext";
 import { usePlayerStore } from "../player/store/playerStore";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useShellChrome } from "./shell/chromeActions";
 import { useNativeCaptionWrite } from "./useNativeCaptionWrite";
 import { transcriptRequest } from "./transcriptClient";
 import { gatewayRequest } from "./gatewayClient";
@@ -26,7 +26,7 @@ export function AutoCaptionsPanel({ visible = true }: { visible?: boolean }) {
   const { t } = useI18n(),
     shell = useStudioShellContext(),
     files = useFileManagerContext(),
-    chrome = useOptionalWorkspaceChrome();
+    chrome = useShellChrome();
   const { write, disabled: writeDisabled } = useNativeCaptionWrite();
   const [sources, setSources] = useState<{ path: string }[]>([]),
     [source, setSource] = useState("");
@@ -270,7 +270,7 @@ export function AutoCaptionsPanel({ visible = true }: { visible?: boolean }) {
   const submit = () =>
     act(async () => {
       if (!model) {
-        chrome?.openModelSettings();
+        void chrome?.openSettings({ section: "providers" });
         return;
       }
       const clip =
@@ -448,7 +448,11 @@ export function AutoCaptionsPanel({ visible = true }: { visible?: boolean }) {
                     onCommit={setModel}
                   />
                 )}
-                <Button size="sm" disabled={disabled} onClick={() => chrome?.openModelSettings()}>
+                <Button
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => void chrome?.openSettings({ section: "providers" })}
+                >
                   {t(model ? "Model settings" : "Connect speech model")}
                 </Button>
                 <p className="text-step-11 text-text-3">

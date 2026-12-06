@@ -2,7 +2,8 @@ import {
   hostErr,
   hostOk,
   provideCapability,
-  type CapabilityHandler,
+  type CapabilityHandlers,
+  type ChromeV1,
   type HostHandlerContext,
 } from "@opendesignai/contracts";
 import { flushSync } from "react-dom";
@@ -71,7 +72,7 @@ export function createLegacyI18n() {
     void switchTo(isLocale(event.newValue) ? event.newValue : (browserLocale() ?? "zh-CN"), false);
   }
 
-  const setTitle: CapabilityHandler = ({ title: next }) => {
+  const setTitle: CapabilityHandlers<ChromeV1>["setTitle"] = ({ title: next }) => {
     if (next !== null && typeof next !== "string") {
       return hostErr("INVALID_PARAMS", "title must be a string or null");
     }

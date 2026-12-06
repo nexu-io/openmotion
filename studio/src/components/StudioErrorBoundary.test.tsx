@@ -64,7 +64,7 @@ describe("StudioErrorBoundary", () => {
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Error details"]')!.click());
     expect(container.querySelector("pre")?.textContent).toBe("timeline exploded");
     expect(container.textContent).toContain("Try again");
-    expect(container.textContent).toContain("Reload Studio");
+    expect(container.textContent).toContain("Refresh this page in your browser.");
   });
 
   it("asks what the user was doing, since the stack trace cannot say", () => {
@@ -116,7 +116,7 @@ it("localizes crash recovery inside the product host and respects its feedback s
   }
   act(() => root.render(<Product />));
   expect(container.textContent).toContain(translate('ja', 'Something went wrong'));
-  expect(container.textContent).toContain(translate('ja', 'Reload Studio'));
+  expect(container.textContent).toContain(translate('ja', 'Refresh this page in your browser.'));
   expect(container.textContent).not.toContain('timeline exploded');
   act(() => container.querySelector<HTMLButtonElement>(`[aria-label="${translate('ja', 'Error details')}"]`)!.click());
   expect(container.querySelector('pre')?.textContent).toBe('timeline exploded');

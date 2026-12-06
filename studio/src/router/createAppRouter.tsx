@@ -133,7 +133,11 @@ export function connectWorkspaceRouter(
     memory = false,
     product = false,
     nativeHistoryFallback,
-  }: Pick<AppRouterOptions, "memory" | "product"> & { nativeHistoryFallback?: boolean } = {},
+    chrome,
+  }: Pick<AppRouterOptions, "memory" | "product"> & {
+    nativeHistoryFallback?: boolean;
+    chrome?: import("@opendesignai/shell-sdk").ShellSdk["chrome"];
+  } = {},
   workspace = defaultWorkspaceHistory,
 ): () => void {
   const target = product && resolveMountedBookmark(router);
@@ -167,6 +171,7 @@ export function connectWorkspaceRouter(
     basename: router.basename,
     product,
     nativeHistoryFallback,
+    chrome,
     locationEvents: workspace.locationEvents,
     navigate: (to, options) =>
       typeof to === "number" ? router.navigate(to) : router.navigate(to, options),

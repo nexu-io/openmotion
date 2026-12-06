@@ -1,3 +1,4 @@
+import { useOpenSubscriptionSettings, useShellChrome } from "./shell/chromeActions";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import {
@@ -56,7 +57,6 @@ import {
 } from "./soundPresets";
 import { isSfxModel, type SoundLiveTabId } from "./soundTabs";
 import type { VoicePreviewController } from "./voicePreviews";
-import { useWorkspaceChrome } from "@/shell/frame";
 import { useCloudFeatureEnabled } from "@/shell/features";
 
 export function resolveSoundModels(studio: StudioCreation, tabId: SoundLiveTabId) {
@@ -147,8 +147,8 @@ export function SoundComposer({
 }) {
   const { t, locale } = useI18n();
   const customVoiceIdEnabled = useCloudFeatureEnabled("customVoiceId");
-  const { openModelSettings, openProviderSettings, openAccountSettings, openSubscriptionSettings } =
-    useWorkspaceChrome();
+  const chrome = useShellChrome();
+  const openProviders = () => void chrome?.openSettings({ section: "providers" });
   const modelId = studio.destination.model;
   const promptId = useId();
   const { failed, retry } = studio.catalog;
@@ -178,7 +178,7 @@ export function SoundComposer({
   const openGuest = () =>
     void openBillingUpgrade(
       { mode: "guest", hookId: "studio_generate" },
-      openAccountSettings ?? openModelSettings,
+      () => void chrome?.openSettings({ section: "account" }),
     );
   const cloudGuestSubmit = cloudWeb && sessionAccount?.state === "signed-out";
   const selectedServerEntitled = Boolean(
@@ -197,7 +197,7 @@ export function SoundComposer({
     accountPrompt ?? (cloudGuestSubmit ? "sign-in" : hostedPlanUpgrade ? "upgrade" : undefined);
   const entitlementGate = hostedPlanUpgrade ? (
     <FreePlanGenerationGate
-      onOpenProviders={cloudWeb ? undefined : openModelSettings}
+      onOpenProviders={cloudWeb ? undefined : openProviders}
       hookId="studio_free_gate"
       attribution={{
         modelId: selected?.modelId,
@@ -210,8 +210,7 @@ export function SoundComposer({
   ) : null;
   const cloudEmptyCatalog = isCloudEmptyCatalog(gateway, compatible.length);
   const unifiedCloudOnly = isUnifiedCloudGateway(gateway?.status.providers);
-  const openSubscription = () =>
-    (openSubscriptionSettings ?? openAccountSettings ?? openModelSettings)();
+  const openSubscription = useOpenSubscriptionSettings();
   const unconfiguredPreferred = Boolean(
     gateway && preferred && !selected && preferredProvider && !preferredProvider.available,
   );
@@ -309,7 +308,7 @@ export function SoundComposer({
         variant="plain"
         className="om-nav-item om-sound-reset-icon"
         aria-label={t("Model providers")}
-        onClick={openModelSettings}
+        onClick={openProviders}
         icon={<RemixIcon name="settings-3-line" size={14} />}
       />
     </Tooltip>
@@ -493,13 +492,11 @@ export function SoundComposer({
                 modelHeading={<span className="om-eyebrow">{t("Model")}</span>}
                 disabled={busy}
                 onChoose={(model) => studio.chooseModel(model)}
-                onManageProviders={openModelSettings}
+                onManageProviders={openProviders}
                 onConfigureProvider={(providerId) =>
                   providerId === "account"
-                    ? (openAccountSettings ?? openModelSettings)()
-                    : openProviderSettings
-                      ? openProviderSettings(providerId)
-                      : openModelSettings()
+                    ? void chrome?.openSettings({ section: "account" })
+                    : void chrome?.openSettings({ section: "providers", provider: providerId })
                 }
               />
             ) : (
@@ -554,7 +551,7 @@ export function SoundComposer({
                       type="button"
                       variant="ghost"
                       className="om-button h-auto"
-                      onClick={openModelSettings}
+                      onClick={openProviders}
                     >
                       {t("Model gateway")}
                     </Button>
@@ -574,9 +571,10 @@ export function SoundComposer({
                       variant="ghost"
                       className="om-button h-auto"
                       onClick={() =>
-                        tabId === "sfx" && openProviderSettings
-                          ? openProviderSettings("fal")
-                          : openModelSettings()
+                        void chrome?.openSettings({
+                          section: "providers",
+                          provider: tabId === "sfx" ? "fal" : undefined,
+                        })
                       }
                     >
                       {tabId === "sfx"
@@ -606,10 +604,11 @@ export function SoundComposer({
                   className="om-button h-auto"
                   onClick={() =>
                     preferredProvider!.id === "account"
-                      ? (openAccountSettings ?? openModelSettings)()
-                      : openProviderSettings
-                        ? openProviderSettings(preferredProvider!.id)
-                        : openModelSettings()
+                      ? void chrome?.openSettings({ section: "account" })
+                      : void chrome?.openSettings({
+                          section: "providers",
+                          provider: preferredProvider!.id,
+                        })
                   }
                 >
                   {preferredProvider!.id === "account"
@@ -632,7 +631,7 @@ export function SoundComposer({
                 type="button"
                 variant="ghost"
                 className="om-button h-auto"
-                onClick={openModelSettings}
+                onClick={openProviders}
               >
                 {t("Configure a provider or sign in to use media models.")}
               </Button>

@@ -1,3 +1,4 @@
+import { useRequestSignIn } from "./shell/chromeActions";
 import { Button } from "open-design-ui/button";
 import { useState, type MouseEvent } from "react";
 import type { DirectoryModel, ProviderConnection } from "../../../shared/provider-directory";
@@ -27,14 +28,10 @@ import {
   shouldShowInlineModelId,
 } from "./modelMediaCapabilities";
 import { ModelCatalog } from "./ModelCatalog";
-import { buildLoginUrl, useAccountSummary } from "./AccountSettings";
-import {
-  hasEntitlementModalListeners,
-  openEntitlementModal,
-  useCloudWebMode,
-} from "./entitlementModalBus";
+import { useAccountSummary } from "./AccountSettings";
+import { hasEntitlementModalListeners, useCloudWebMode } from "./entitlementModalBus";
 import { useOptionalWorkspaceChrome } from "./WorkspaceChromeContext";
-import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
+import { isDesktopApp } from "../utils/platformHost";
 
 export { kindLabels, modelKindLabel } from "./ModelEditor";
 
@@ -230,23 +227,19 @@ export function useModelSettingsSignedOut(catalogAuthRequired: boolean): boolean
 }
 
 export function ModelSettingsSignInGuide({ openAccount }: { openAccount?: () => void }) {
+  const requestSignIn = useRequestSignIn();
   const { t } = useI18n();
   const cloudWeb = useCloudWebMode();
   const startSignIn = () => {
     if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-      openEntitlementModal({ mode: "guest", hookId: "settings_signin" });
+      void requestSignIn({ mode: "guest", hookId: "settings_signin" });
       return;
     }
     if (openAccount) {
       openAccount();
       return;
     }
-    const loginUrl = buildLoginUrl();
-    if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl });
-      return;
-    }
-    window.location.assign(loginUrl);
+    void requestSignIn();
   };
   return (
     <div className="om-empty om-asset-empty" data-guest-auth-guide="true">

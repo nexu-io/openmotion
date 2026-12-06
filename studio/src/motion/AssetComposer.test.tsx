@@ -17,12 +17,7 @@ const { generate, loadGateway, gatewayRequest, chrome } = vi.hoisted(() => ({
   generate: vi.fn(),
   loadGateway: vi.fn(),
   gatewayRequest: vi.fn(),
-  chrome: {
-    openModelSettings: vi.fn(),
-    openProviderSettings: vi.fn(),
-    openAccountSettings: vi.fn(),
-    openSubscriptionSettings: vi.fn(),
-  },
+  chrome: { openSettings: vi.fn() },
 }));
 vi.mock("./assetClient", () => ({ assetRequest: generate }));
 vi.mock("./gatewayClient", async (importOriginal) => ({
@@ -36,7 +31,7 @@ vi.mock("@/shell/i18n", () => ({
     formatNumber: (value: number) => value.toLocaleString(),
   }),
 }));
-vi.mock("./shell/frame", () => ({ useWorkspaceChrome: () => chrome }));
+vi.mock("./shell/chromeActions", () => ({ useShellChrome: () => chrome }));
 const model: Model = {
   id: "codex:image",
   provider: "codex",
@@ -879,7 +874,7 @@ it("shows a non-blocking subscription prompt for Free/Go OpenDesign accounts whi
     (node) => node.textContent === "Manage subscription",
   )!;
   await act(async () => manage.click());
-  expect(chrome.openSubscriptionSettings).toHaveBeenCalledTimes(1);
+  expect(chrome.openSettings).toHaveBeenCalledExactlyOnceWith({ section: "subscription" });
 });
 
 it("explains empty cloud image descriptions and enables generation after text is entered", async () => {
@@ -969,11 +964,12 @@ it("disables image generation and keeps setup actions in the provider picker", a
   expect(submit().textContent).toBe("Generate image");
   expect(submit().disabled).toBe(true);
   await act(async () => submit().click());
-  expect(chrome.openProviderSettings).not.toHaveBeenCalled();
+  expect(chrome.openSettings).not.toHaveBeenCalled();
   await act(async () => setup.querySelector<HTMLButtonElement>("button")!.click());
-  expect(chrome.openProviderSettings).toHaveBeenCalledExactlyOnceWith("fal");
+  const falSettings = { section: "providers", provider: "fal" };
+  expect(chrome.openSettings).toHaveBeenCalledExactlyOnceWith(falSettings);
   await openSetup("fal.ai");
-  expect(chrome.openProviderSettings).toHaveBeenCalledTimes(2);
+  expect(chrome.openSettings.mock.calls).toEqual([[falSettings], [falSettings]]);
 
   await act(async () =>
     root.render(
@@ -998,7 +994,7 @@ it("disables image generation and keeps setup actions in the provider picker", a
     container.querySelector('.om-provider-setup [data-remix-icon="information-line"]'),
   ).not.toBeNull();
   await openSetup("OpenDesign");
-  expect(chrome.openAccountSettings).toHaveBeenCalledTimes(1);
+  expect(chrome.openSettings).toHaveBeenNthCalledWith(3, { section: "account" });
   expect(generate).not.toHaveBeenCalled();
 });
 
@@ -1669,7 +1665,10 @@ it("chooses a provider, then any live gateway model for it in flagship order, ke
   expect(options()[1].disabled).toBe(true);
   expect(options()[1].textContent).toContain("API key required");
   await act(async () => document.querySelector<HTMLButtonElement>(".om-picker-setup")!.click());
-  expect(chrome.openProviderSettings).toHaveBeenCalledExactlyOnceWith("opendesign");
+  expect(chrome.openSettings).toHaveBeenCalledExactlyOnceWith({
+    section: "providers",
+    provider: "opendesign",
+  });
   await act(async () =>
     container.querySelector<HTMLButtonElement>('button[aria-label="Generation model"]')!.click(),
   );
@@ -1990,7 +1989,7 @@ it("offers only OpenDesign providers for feature entries and keeps the prompt wh
   expect(submit.textContent).toBe("Relight");
   expect(submit.disabled).toBe(true);
   await act(async () => submit.click());
-  expect(chrome.openProviderSettings).not.toHaveBeenCalled();
+  expect(chrome.openSettings).not.toHaveBeenCalled();
   expect(container.querySelector<HTMLTextAreaElement>(".om-image-prompt")!.value).toBe(
     "Neon skyline",
   );
@@ -3432,7 +3431,7 @@ it("hides placeholder model dropdowns and shows Cloud upgrade guidance across im
     ["text-to-video", "video", null],
     ["video-multi-shot", "video", null],
   ] as const) {
-    chrome.openSubscriptionSettings.mockClear();
+    chrome.openSettings.mockClear();
     await act(async () =>
       root.render(
         <AssetComposer
@@ -3473,7 +3472,7 @@ it("hides placeholder model dropdowns and shows Cloud upgrade guidance across im
     )!;
     expect(checkPlanBtn).toBeTruthy();
     await act(async () => checkPlanBtn.click());
-    expect(chrome.openSubscriptionSettings).toHaveBeenCalledTimes(1);
+    expect(chrome.openSettings).toHaveBeenCalledExactlyOnceWith({ section: "subscription" });
 
     const submit = container.querySelector<HTMLButtonElement>(".om-creation-submit-button")!;
     expect(submit.disabled).toBe(true);
@@ -3563,7 +3562,7 @@ it("shows feature-specific cloud unavailability with Model gateway action when u
     ["relight", "image"],
     ["video-multi-shot", "video"],
   ] as const) {
-    chrome.openModelSettings.mockClear();
+    chrome.openSettings.mockClear();
     await act(async () =>
       root.render(
         <AssetComposer
@@ -3593,7 +3592,7 @@ it("shows feature-specific cloud unavailability with Model gateway action when u
     ].find((btn) => btn.textContent?.trim() === "Model gateway")!;
     expect(gatewayBtn, sceneId).toBeTruthy();
     await act(async () => gatewayBtn.click());
-    expect(chrome.openModelSettings).toHaveBeenCalledTimes(1);
+    expect(chrome.openSettings).toHaveBeenCalledExactlyOnceWith({ section: "providers" });
 
     const submit = container.querySelector<HTMLButtonElement>(".om-creation-submit-button")!;
     expect(submit.disabled).toBe(true);
@@ -3631,7 +3630,7 @@ it("shows a non-blocking low-balance notice with Top up balance CTA when an enti
     },
     mode: "opendesign" as const,
   };
-  chrome.openSubscriptionSettings.mockClear();
+  chrome.openSettings.mockClear();
   await act(async () =>
     root.render(
       <AssetComposer
@@ -3653,7 +3652,7 @@ it("shows a non-blocking low-balance notice with Top up balance CTA when an enti
   )!;
   expect(topUpBtn).toBeTruthy();
   await act(async () => topUpBtn.click());
-  expect(chrome.openSubscriptionSettings).toHaveBeenCalledTimes(1);
+  expect(chrome.openSettings).toHaveBeenCalledExactlyOnceWith({ section: "subscription" });
   // Keep submit enabled so the user can retry immediately after topping up in another tab.
   expect(container.querySelector<HTMLButtonElement>(".om-creation-submit-button")?.disabled).toBe(
     false,

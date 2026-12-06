@@ -48,7 +48,7 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { AssetPicker } from "../motion/AssetBrowser";
 import { uploadLibraryAsset } from "../motion/assetClient";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useWorkspaceProjectState } from "@/shell/chrome";
 import { downloadText } from "./scenarioClient";
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from "./PoolItemPreview";
 import { isScenarioConflictError, triggerUrlDownload } from "./steps/stepUtils";
@@ -196,7 +196,7 @@ export function AssetPoolPanel({
   const { t } = useI18n();
   const uploadHintId = useId();
   const uploadHint = assetUploadFormatsHint(t);
-  const chrome = useOptionalWorkspaceChrome();
+  const workspace = useWorkspaceProjectState();
   const layoutMode = usePoolLayoutMode();
 
   const [browseFilters, setBrowseFilters] = useState(EMPTY_POOL_FILTERS);
@@ -743,8 +743,8 @@ export function AssetPoolPanel({
   };
 
   const motionProjects = useMemo(
-    () => (chrome?.workspace.projects ?? []).filter((project) => !project.trashedAt),
-    [chrome?.workspace.projects],
+    () => (workspace?.projects ?? []).filter((project) => !project.trashedAt),
+    [workspace?.projects],
   );
 
   const hasActiveFilters = kindFilter !== "all" || stepFilters.length > 0;

@@ -2,5 +2,8 @@ export {
   WorkspaceChromeContext,
   useOptionalWorkspaceChrome,
   useWorkspaceChrome,
+  useWorkspaceProjectState,
 } from "../WorkspaceChromeContext";
-export type { EditorGuard, GuestSignInIntent, WorkspaceChrome } from "../WorkspaceChromeContext";
+export type { WorkspaceChrome } from "../WorkspaceChromeContext";
+
+export { useOpenProviderSettings } from "./chromeActions";

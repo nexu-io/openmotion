@@ -9,7 +9,7 @@ import { isInsufficientBalanceError } from "./billingRules";
 import { isCloudWebMode } from "./billingSdk";
 import { InsufficientBalanceFailureGate } from "./billing/InsufficientBalanceFailureGate";
 import { formatGenerationJobError, jobBillingAction } from "./jobErrors";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useShellChrome } from "./shell/chromeActions";
 
 export const creationKinds = [
   {
@@ -93,9 +93,9 @@ export function AssetGenerationCard({
   onOpenBilling?: () => void;
 }) {
   const { t } = useI18n();
-  const chrome = useOptionalWorkspaceChrome();
+  const chrome = useShellChrome();
   const openBilling =
-    onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
+    onOpenBilling ?? (chrome && (() => void chrome.openSettings({ section: "subscription" })));
   const billingAction = jobBillingAction(job);
   const working = job.state === "queued" || job.state === "running",
     done = job.state === "completed";

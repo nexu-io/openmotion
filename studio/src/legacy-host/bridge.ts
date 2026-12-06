@@ -1,5 +1,6 @@
-import { createHostBridge, type MountContext } from "@opendesignai/contracts";
+import { createHostBridge, provideCapability, type MountContext } from "@opendesignai/contracts";
 import { createLegacyBilling } from "./billing";
+import { createLegacyChrome } from "./chrome";
 import { legacyRuntimeEnv } from "./env";
 import { bindLegacyAccountCatalog, legacyEvents } from "./events";
 import { createLegacyI18n } from "./i18n";
@@ -12,7 +13,11 @@ export function createLegacyHost(openModelsSettings?: () => void) {
   const i18n = createLegacyI18n();
   const session = createLegacySession(openModelsSettings);
   const billing = createLegacyBilling(session.refreshAccount, () => i18n.locale);
-  const host = createHostBridge({
+  const chrome = createLegacyChrome(
+    (request) => host.emit("chrome@1", "leaveRequested", request),
+    (project) => host.emit("projects@1", "activeChanged", project),
+  );
+  const host: ReturnType<typeof createHostBridge> = createHostBridge({
     info: standaloneHostInfo,
     providers: [
       legacyModels,
@@ -22,7 +27,16 @@ export function createLegacyHost(openModelsSettings?: () => void) {
       legacyStorageProvider(),
       session.provider,
       billing.provider,
-      { id: "chrome@1", status: "degraded", methods: { ...i18n.chrome, ...session.chrome } },
+      provideCapability("chrome@1", {
+        ...i18n.chrome,
+        ...session.chrome,
+        ...chrome.methods,
+        openSettings: (request) =>
+          request.section === "models" && openModelsSettings
+            ? session.chrome.openSettings(request)
+            : chrome.methods.openSettings(request),
+      }),
+      chrome.projects,
     ],
   });
   const context: MountContext = {
@@ -37,8 +51,10 @@ export function createLegacyHost(openModelsSettings?: () => void) {
   const unbindBilling = billing.bind(host.emit);
   return {
     context,
+    bindSettings: chrome.bindSettings,
     dispose() {
       unbindAccountCatalog();
+      chrome.dispose();
       unbind();
       unbindSession();
       unbindBilling();

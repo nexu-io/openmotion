@@ -16,6 +16,7 @@ import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
 import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { invalidateHostCapabilities } from "../utils/platformHost";
+import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { SettingsCenter } from "./SettingsCenter";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
 import { subscribeEntitlementModal } from "./entitlementModalBus";
@@ -338,7 +339,9 @@ it("guides users to check account & plan in Default models when no media models 
   await act(async () =>
     root!.render(
       <I18nProvider initialLocale="zh-CN">
-        <SettingsCenter section="models" onSection={onSection} openConnections={() => {}} />
+        <LegacyChromeTestHarness>
+          <SettingsCenter section="models" onSection={onSection} openConnections={() => {}} />
+        </LegacyChromeTestHarness>
       </I18nProvider>,
     ),
   );
@@ -517,7 +520,9 @@ it.each([
       await act(async () =>
         root!.render(
           <I18nProvider initialLocale="zh-CN">
-            <SettingsCenter section="models" onSection={onSection} openConnections={() => {}} />
+            <LegacyChromeTestHarness>
+              <SettingsCenter section="models" onSection={onSection} openConnections={() => {}} />
+            </LegacyChromeTestHarness>
           </I18nProvider>,
         ),
       );

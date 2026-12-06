@@ -1,3 +1,4 @@
+import { useShellChrome } from "./shell/chromeActions";
 import type { PreparedPreviewLease } from "../player/lib/previewLease";
 import { EditorOpeningHeadContext, InitialPreviewLeaseContext } from "./StudioHost";
 import { Button } from "open-design-ui/button";
@@ -164,7 +165,7 @@ function ProjectAuthUnavailableScreen({ onRetry }: { onRetry: () => void }) {
 
 function ProjectWorkspaceNotFoundScreen({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
-  const { openAccountSettings } = useWorkspaceChrome();
+  const chrome = useShellChrome();
   return (
     <>
       <div className="motion-home-navigation">
@@ -181,12 +182,12 @@ function ProjectWorkspaceNotFoundScreen({ onRetry }: { onRetry: () => void }) {
               )}
             </p>
             <div className="om-recovery-actions">
-              {openAccountSettings && (
+              {chrome && (
                 <Button
                   variant="ghost"
                   className="om-button h-auto"
                   data-primary
-                  onClick={openAccountSettings}
+                  onClick={() => void chrome.openSettings({ section: "account" })}
                 >
                   {t("Account settings")}
                 </Button>

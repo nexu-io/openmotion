@@ -9,7 +9,7 @@ import type { LibraryAsset } from "../../../shared/asset-library";
 
 const { waitForSaves } = vi.hoisted(() => ({ waitForSaves: vi.fn() }));
 vi.mock("./WorkspaceChromeContext", () => ({
-  useOptionalWorkspaceChrome: () => ({ beforeViewChange: waitForSaves, switchingDisabled: false }),
+  useOptionalWorkspaceChrome: () => ({ switchingDisabled: false }),
 }));
 vi.mock("@/shell/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shell/i18n")>()),
@@ -342,3 +342,5 @@ it("extracts structured cloud item error messages without turning them into [obj
   expect(calls()[1].requestId).not.toBe(calls()[0].requestId);
   expect(listing().textContent).toContain("pinned-image.png");
 });
+
+vi.mock("./shell/workspaceEdits", () => ({ useWorkspaceEdits: () => ({ flush: waitForSaves }) }));

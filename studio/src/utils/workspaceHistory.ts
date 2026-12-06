@@ -14,6 +14,7 @@ export type WorkspaceLocationState = {
 };
 
 type RouterHistoryBridge = {
+  chrome?: import("@opendesignai/shell-sdk").ShellSdk["chrome"];
   basename?: string;
   product?: boolean;
   nativeHistoryFallback?: boolean;
@@ -187,12 +188,16 @@ export function createWorkspaceHistory() {
     if (!activeBridge && !nativeHistoryEnabled) return Promise.resolve();
     const url = new URL(typeof target === 'string' ? workspaceHref(target) : target, location.href);
     if (url.origin !== location.origin) throw new Error('Workspace navigation must stay on this origin');
-    if (isGatewayPath(url.pathname)) {
-      if (replace) location.replace(url);
-      else location.assign(url);
-      return Promise.resolve();
-    }
     const pathname = workspacePathname(url.pathname);
+    if (
+      isGatewayPath(url.pathname) ||
+      (activeBridge?.product && activeBridge.basename !== '/' &&
+        pathname === url.pathname && url.pathname !== activeBridge.basename)
+    ) {
+      return Promise.resolve(
+        activeBridge?.chrome?.navigate({ to: url.pathname + url.search + url.hash, replace }),
+      ).then(() => {});
+    }
     const relativeTarget = `${pathname}${url.search}${url.hash}`;
 
     if (activeBridge) {

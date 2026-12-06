@@ -1,7 +1,7 @@
+import { useRequestSignIn } from "./shell/chromeActions";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "../i18n/I18n";
-import { buildLoginUrl } from "./AccountSettings";
 import { useBlackFridayActive } from "./campaign";
 import { campaignPricingUrl, newCampaignEntryId } from "./campaignAttribution";
 import {
@@ -78,6 +78,7 @@ export function EntitlementPromoModal({
   onClose,
 }: EntitlementPromoModalProps) {
   const { t, locale } = useI18n();
+  const requestSignIn = useRequestSignIn();
   const blackFridayActive = useBlackFridayActive();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [entryId, setEntryId] = useState(() => initialEntryId ?? newCampaignEntryId());
@@ -137,7 +138,9 @@ export function EntitlementPromoModal({
       ...attrFields,
     });
     if (isGuest) {
-      window.location.assign(buildLoginUrl(returnTo, { hookId, entryId }));
+      void requestSignIn({ returnTo, hookId, entryId })?.then((result) => {
+        if (!result.ok || !result.data.started) setBusy(false);
+      });
       return;
     }
     markExternalCheckoutPending(hookId, entryId, attribution);

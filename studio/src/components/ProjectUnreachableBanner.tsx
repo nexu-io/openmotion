@@ -1,4 +1,3 @@
-import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { reportNoticeShown } from "../motion/editorTracking";
 import { useNoticeShown } from "../motion/useNoticeShown";
@@ -75,17 +74,7 @@ export function ProjectUnreachableBanner({ projectId }: ProjectUnreachableBanner
             {t("This Studio is serving")}{" "}<strong>{servedLabel}</strong>{t(". This tab was opened for")}{" "}
             <strong>{projectId}</strong>.
           </span>
-          {/* Reloading re-runs the mount-time hash check, which rewrites the hash
-              to the project this server actually serves. That is the same
-              fallback a fresh load performs, so the button promises nothing
-              beyond what a reload already does. */}
-          <Button variant="plain"
-            type="button"
-            onClick={() => window.location.reload()}
-            className="shrink-0 rounded-sm border border-amber-300/20 px-2 py-1 text-[11px] text-amber-100 transition-colors hover:bg-amber-400/10 active:scale-[0.98]"
-          >
-            {t("Open")}{" "}{servedLabel}
-          </Button>
+          <span>{t("Refresh this page in your browser.")}</span>
         </>
       ) : (
         <span>{t("Couldn't open this project. It may have been renamed, moved, or deleted.")}</span>

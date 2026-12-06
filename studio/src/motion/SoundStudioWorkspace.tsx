@@ -29,7 +29,7 @@ import { Select } from "../components/ui/Select";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useI18n, AssetsGuestEmptyState } from "./SoundStudioWorkspace.shellBridge";
-import { openBillingUpgrade, useWorkspaceChrome } from "./SoundStudioWorkspace.shellBridge";
+import { openBillingUpgrade, useOpenBilling } from "./SoundStudioWorkspace.shellBridge";
 import { useCloudFeatureEnabled } from "./SoundStudioWorkspace.shellBridge";
 import { RemixIcon } from "../icons/RemixIcons";
 import { formatTime } from "../player/lib/time";
@@ -253,8 +253,7 @@ function SoundFailedRow({
   onDismiss: () => void;
 }) {
   const { t } = useI18n();
-  const { openSubscriptionSettings, openAccountSettings, openModelSettings } = useWorkspaceChrome();
-  const openBilling = openSubscriptionSettings ?? openAccountSettings ?? openModelSettings;
+  const openBilling = useOpenBilling();
   const billingAction = jobBillingAction(job);
   const [retrying, setRetrying] = useState(false);
   const [showError, setShowError] = useState(false);

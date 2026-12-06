@@ -1,7 +1,7 @@
 import { EditorLayoutMenu } from "./EditorLayoutMenu";
 import { StudioErrorBoundary } from "../components/StudioErrorBoundary";
 import { I18nProvider, useI18n } from "@/shell/i18n";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { TimelineHistoryButtons } from "../components/TimelineHistoryButtons";
 import { MotionHistoryPopover } from "./MotionHistoryPopover";
@@ -12,6 +12,7 @@ import { useStudioAutosave } from "../hooks/useStudioAutosave";
 import { StudioHostContext, type StudioHost } from "./StudioHost";
 import { WorkspaceProjectNavigation } from "./navigation/WorkspaceProjectNavigation";
 import { WorkspaceFrame, useOptionalWorkspaceChrome } from "./navigation/WorkspaceFrame";
+import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { MotionHistoryProvider, useMotionHistoryOperation } from "./MotionHistoryState";
 import { MediaGatewayProvider } from "./MediaGatewayContext";
 import { usePlayerStore } from "../player/store/playerStore";
@@ -52,15 +53,31 @@ function hasActiveBrowserLocalRender(jobs: unknown): boolean {
   });
 }
 
+function subscribeToPendingEdits(
+  edits: ReturnType<typeof useStudioPendingEdits>,
+  listener: () => void,
+) {
+  const unsubscribe = edits.subscribeStudioEditSaving(listener);
+  const onBlur = () => queueMicrotask(listener);
+  document.addEventListener("focusin", listener);
+  document.addEventListener("focusout", onBlur);
+  return () => {
+    unsubscribe();
+    document.removeEventListener("focusin", listener);
+    document.removeEventListener("focusout", onBlur);
+  };
+}
+
 export function MotionEditorFrame({ children }: { children: ReactNode }) {
-  const { isStudioEditSaving, subscribeStudioEditSaving } = useStudioPendingEdits();
+  const edits = useStudioPendingEdits();
+  const { isStudioEditSaving, subscribeStudioEditSaving, hasStudioPendingEdits } = edits;
   const { t } = useI18n();
   const { projectId, waitForPendingDomEditSaves, writeBlockedReason, renderQueue } =
     useStudioShellContext();
   const cloudDiskless = useCloudDisklessMode();
   const historyOperation = useMotionHistoryOperation();
   const chrome = useOptionalWorkspaceChrome();
-  const register = chrome?.registerEditor;
+  const report = useWorkspaceEdits()?.report;
   useEffect(() => {
     if (chrome?.settingsOpen) usePlayerStore.getState().requestPlayback(false);
   }, [chrome?.settingsOpen]);
@@ -129,15 +146,22 @@ export function MotionEditorFrame({ children }: { children: ReactNode }) {
             ? "Saving…"
             : "",
   );
-  useEffect(() => {
-    register?.({
-      waitForSaves: waitForPendingDomEditSaves,
-      blocked,
-      saveState,
-      message: writeBlockedReason || "",
-    });
-    return () => register?.(null);
-  }, [register, waitForPendingDomEditSaves, blocked, saveState, writeBlockedReason]);
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeToPendingEdits(edits, listener),
+    [edits],
+  );
+  const dirty = useSyncExternalStore(subscribe, hasStudioPendingEdits, () => false) || saving;
+  useLayoutEffect(
+    () =>
+      report?.({
+        flush: waitForPendingDomEditSaves,
+        blocked,
+        dirty,
+        saveState,
+        message: writeBlockedReason || "",
+      }),
+    [report, waitForPendingDomEditSaves, blocked, dirty, saveState, writeBlockedReason],
+  );
   const editor = (
     <MediaGatewayProvider>
       <HistoryRestoreFeedback />
@@ -150,6 +174,7 @@ export function MotionEditorFrame({ children }: { children: ReactNode }) {
       projectId={projectId}
       waitForSaves={waitForPendingDomEditSaves}
       blocked={blocked}
+      dirty={dirty}
       message={writeBlockedReason || ""}
       saveState={saveState}
     >

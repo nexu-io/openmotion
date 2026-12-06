@@ -2,6 +2,7 @@ import {
   notifyLegacyAccountChanged,
   subscribeLegacyAccountChanges,
 } from "../legacy-host/accountChanges";
+import { requestSignIn } from "./sessionSdk";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import * as tracking from "./pageTracking";
@@ -52,11 +53,7 @@ import offerStyles from "./GenerationOffer.module.css";
 import { useShownStudioTheme } from "../utils/studioTheme";
 // Same watercolor as the OpenDesign console plan card (AMR seats-plan-background), so both surfaces match.
 import planCardBackground from "./scene-art/plan-card-background.webp";
-import {
-  isDesktopApp,
-  openBillingAndRefreshOnFocus,
-  startDesktopBrowserLogin,
-} from "../utils/platformHost";
+import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
 
 export interface CloudWorkspaceSummary {
   id: string;
@@ -701,16 +698,11 @@ export function AccountSettings({
 
   function signInWithOidc() {
     tracking.reportSettingsClick("account", "sign_in", { hook_id: "settings_signin" });
-    const loginUrl = buildLoginUrl(undefined, { hookId: "settings_signin" });
-    if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl }).then((result) => {
-        if (!result.ok) {
-          toast.showToast(result.error || t("Could not start sign-in"), "error", "feedback");
-        }
-      });
-      return;
-    }
-    window.location.assign(loginUrl);
+    void requestSignIn({ hookId: "settings_signin" })?.then((result) => {
+      if (!result.ok || !result.data.started) {
+        toast.showToast(t("Could not start sign-in"), "error", "feedback");
+      }
+    });
   }
 
   async function signOut() {

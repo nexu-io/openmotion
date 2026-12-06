@@ -1,3 +1,4 @@
+import { useShellChrome } from "./shell/chromeActions";
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
 import { Tooltip } from "../components/ui/Tooltip";
@@ -44,7 +45,6 @@ import {
 } from "../../../shared/generation-options";
 import { useCloudFeatureEnabled } from "@/shell/features";
 import { useSyncModels } from "./hostModelCatalog";
-import { useWorkspaceChrome } from "@/shell/frame";
 import { useMediaCatalog } from "./useMediaCatalog";
 import type { StudioCreation } from "./CreativeWorkspace";
 import { studioExamples } from "./sceneShowcase";
@@ -159,9 +159,9 @@ export function AssetComposer({
   onError: (message: string) => void;
   onClose: () => void;
 }) {
-  const { t, formatNumber } = useI18n(),
-    { openModelSettings, openProviderSettings, openAccountSettings, openSubscriptionSettings } =
-      useWorkspaceChrome();
+  const { t, formatNumber } = useI18n();
+  const chrome = useShellChrome();
+  const openProviders = () => void chrome?.openSettings({ section: "providers" });
   const scene = studio?.destination.scene;
   const imageWorkspace = studio?.destination.studio.id === "design" && scene?.modality === "image";
   const videoLanding = Boolean(studio?.destination.landing && scene?.modality === "video");
@@ -559,7 +559,7 @@ export function AssetComposer({
       variant="plain"
       className="om-nav-item"
       aria-label={t("Model providers")}
-      onClick={openModelSettings}
+      onClick={openProviders}
       icon={<RemixIcon name="settings-3-line" size={15} />}
     />
   );
@@ -667,17 +667,14 @@ export function AssetComposer({
   const { account: sessionAccount } = useAccountSummary({ eager: cloudWeb });
   const account = useBillingSummary();
   const billingAvailable = useBillingAvailable();
-  const openAccount = openAccountSettings ?? openModelSettings;
+  const openAccount = () => void chrome?.openSettings({ section: "account" });
   const openGuest = () =>
     void openBillingUpgrade({ mode: "guest", hookId: "studio_generate" }, openAccount);
   const configureProvider = (providerId: string) =>
     providerId === "account"
       ? (cloudWeb ? openGuest : openAccount)()
-      : openProviderSettings
-        ? openProviderSettings(providerId)
-        : openModelSettings();
-  const openSubscription = () =>
-    (openSubscriptionSettings ?? openAccountSettings ?? openModelSettings)();
+      : void chrome?.openSettings({ section: "providers", provider: providerId });
+  const openSubscription = () => void chrome?.openSettings({ section: "subscription" });
   const providerSetupMessage = t(
     unifiedCloudOnly
       ? "No models available"
@@ -690,7 +687,7 @@ export function AssetComposer({
     "This feature uses OpenDesign models. Add an OpenDesign Cloud API key or sign in to continue.",
   );
   const manageProviders = (
-    <Button variant="ghost" className="om-button h-auto" onClick={openModelSettings}>
+    <Button variant="ghost" className="om-button h-auto" onClick={openProviders}>
       {t(unifiedCloudOnly ? "Model gateway" : "Model providers")}
     </Button>
   );
@@ -797,7 +794,7 @@ export function AssetComposer({
         disabled={busy}
         onChoose={chooseModel}
         popupClassName={imagePopupClass}
-        onManageProviders={openModelSettings}
+        onManageProviders={openProviders}
         onConfigureProvider={configureProvider}
       />
     ) : (
@@ -910,7 +907,7 @@ export function AssetComposer({
   };
   const entitlementGate = hostedPlanUpgrade ? (
     <FreePlanGenerationGate
-      onOpenProviders={cloudWeb ? undefined : openModelSettings}
+      onOpenProviders={cloudWeb ? undefined : openProviders}
       hookId="studio_free_gate"
       attribution={{
         modelId: selected?.modelId,
@@ -952,7 +949,7 @@ export function AssetComposer({
           (imageWorkspace ? (
             manageProvidersNotice
           ) : (
-            <Button variant="ghost" className="om-button h-auto" onClick={openModelSettings}>
+            <Button variant="ghost" className="om-button h-auto" onClick={openProviders}>
               {t("Configure a provider or sign in to use media models.")}
             </Button>
           ))}

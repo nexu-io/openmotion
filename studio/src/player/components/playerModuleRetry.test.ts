@@ -21,7 +21,7 @@ describe("loadPlayerModule", () => {
     expect(state.attempts).toBe(1);
   });
 
-  it("replaces a failed player download with the editor reload action", async () => {
+  it("replaces a failed player download with browser refresh guidance", async () => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
     const host = document.createElement("div");
     const root = createRoot(host);
@@ -30,10 +30,10 @@ describe("loadPlayerModule", () => {
       await act(async () => root.render(createElement(Player, {
         projectId: "project", showInitialLoading: true, onLoad: vi.fn(),
       })));
-      await vi.waitFor(() => expect(host.textContent).toContain("Reload editor"));
+      await vi.waitFor(() => expect(host.textContent).toContain("Refresh this page in your browser."));
       expect(host.querySelector('[data-testid="composition-loading-overlay"]')).toBeNull();
-      act(() => host.querySelector("button")!.click());
-      expect(reload).toHaveBeenCalledOnce();
+      expect(host.querySelector("button")).toBeNull();
+      expect(reload).not.toHaveBeenCalled();
     } finally {
       act(() => root.unmount());
       reload.mockRestore();

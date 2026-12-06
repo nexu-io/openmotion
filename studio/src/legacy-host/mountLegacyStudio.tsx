@@ -4,6 +4,7 @@ import type { MountHandle } from "@opendesignai/contracts";
 import { ShowThemeToggle } from "../components/ThemeToggle";
 import { mount } from "../motion/App";
 import { ModelSettingsOutlet } from "../motion/modelSettingsOutlet";
+import { LegacySettingsBinding } from "../motion/shell/legacySettings";
 import { createLegacyHost } from "./bridge";
 import { watchLegacyStorage } from "./storage";
 
@@ -38,7 +39,7 @@ export function mountLegacyStudio(
     ) : null;
   }
 
-  const { context, dispose } = createLegacyHost(() => setSettingsOpen(true));
+  const { context, bindSettings, dispose } = createLegacyHost(() => setSettingsOpen(true));
   let disposed = false;
   const release = () => {
     if (disposed) return;
@@ -52,11 +53,13 @@ export function mountLegacyStudio(
       beforeRender,
       wrapRoot: (app) => (
         <StrictMode>
-          <ShowThemeToggle.Provider value>
-            <ModelSettingsOutlet.Provider value={<ModelsSettingsBinding />}>
-              {app}
-            </ModelSettingsOutlet.Provider>
-          </ShowThemeToggle.Provider>
+          <LegacySettingsBinding.Provider value={bindSettings}>
+            <ShowThemeToggle.Provider value>
+              <ModelSettingsOutlet.Provider value={<ModelsSettingsBinding />}>
+                {app}
+              </ModelSettingsOutlet.Provider>
+            </ShowThemeToggle.Provider>
+          </LegacySettingsBinding.Provider>
         </StrictMode>
       ),
       overlay: inspector,

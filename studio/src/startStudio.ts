@@ -4,7 +4,9 @@ import { bindVitePreloadErrorReload, warmModule } from "./utils/chunkLoadRecover
 import { isInitialExplore } from "./router/initialExplore";
 import { loadExplorePage } from "./router/pageImports";
 
-const unbindPreloadErrorReload = bindVitePreloadErrorReload();
+const unbindPreloadErrorReload = bindVitePreloadErrorReload(window, {
+  reload: () => window.location.reload(),
+});
 import.meta.hot?.dispose(unbindPreloadErrorReload);
 
 // Discover the shell, selected dictionary and confirmed landing route together.

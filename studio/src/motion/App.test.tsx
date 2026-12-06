@@ -352,10 +352,11 @@ describe.each(["/", "/motion"])("browser host at %s", (basePath) => {
     document.body.append(container);
     const added = vi.spyOn(window, "addEventListener");
     const removed = vi.spyOn(window, "removeEventListener");
+    const host = createFakeHost({ product: "motion", basePath });
     let handle: MountHandle | undefined;
     try {
       await act(async () => {
-        handle = mountAt(container, basePath);
+        handle = basePath === "/" ? mountAt(container, basePath) : mount(container, host.context());
       });
       expect(campaignsEnabled()).toBe(basePath === "/");
       expect(container.querySelector(".om-mcp-page")).not.toBeNull();
@@ -389,7 +390,11 @@ describe.each(["/", "/motion"])("browser host at %s", (basePath) => {
         for (const gatewayPath of ["/auth/upgrade-handoff", "/mcp/guide"]) {
           expect(workspaceHref(gatewayPath)).toBe(gatewayPath);
           await navigateWorkspaceHistory(gatewayPath);
-          expect(fullPage).toHaveBeenLastCalledWith(new URL(gatewayPath, location.origin));
+          expect(host.state.chrome.at(-1)).toEqual({
+            method: "navigate",
+            params: { to: gatewayPath, replace: false },
+          });
+          expect(fullPage).not.toHaveBeenCalled();
           expect(location.pathname + location.search).toBe(path("/mcp-setup?host=codex"));
         }
       }

@@ -1,3 +1,4 @@
+import { useWorkspaceEdits } from "../../motion/shell/workspaceEdits";
 import { subtitleLanguages } from '../../../../shared/subtitle-languages';
 import { useEffect, useRef, useState } from 'react';
 import { defaultPlatformExportTarget, platformExportGoals, platformExportPrompt, platformExportTargets, platformExportCanvases, platformExportDurations, platformExportCaptions, platformExportSettings, type PlatformExportOptions, type PlatformExportGoal, type PlatformExportTarget } from '../../../../shared/platform-export';
@@ -22,7 +23,8 @@ export function PlatformExportPanel({ onClose }: { onClose: () => void }) {
 
 function PlatformExportContent({ projectId, onClose }: { projectId: string | null; onClose: () => void }) {
   const { t, locale } = useI18n(), toast = useToast();
-  const { workspace, switchingDisabled, beforeViewChange, openConnections } = useWorkspaceChrome();
+  const { workspace, switchingDisabled, openConnections } = useWorkspaceChrome();
+  const edits = useWorkspaceEdits();
   const { renderQueue } = useStudioShellContext();
   const { info, failed, retry } = useIntegrationInfo();
   const [target, setTarget] = useState<PlatformExportTarget>(() => defaultPlatformExportTarget(locale));
@@ -45,7 +47,7 @@ function PlatformExportContent({ projectId, onClose }: { projectId: string | nul
     if (!info || !projectId || !availableNow.current || busy.current) return;
     busy.current = true; setCopying(true); setManualCopy('');
     try {
-      await beforeViewChange();
+      await edits?.flush();
       if (!alive.current || !availableNow.current) return;
       const prompt = platformExportPrompt({ target, goal, locale, notes, languages: settings.captions === 'none' ? '' : languages, options, context: { info, project: { id: projectId, title } } });
       try {

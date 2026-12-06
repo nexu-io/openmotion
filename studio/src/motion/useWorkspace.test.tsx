@@ -3,6 +3,7 @@ import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { registerWorkspaceHistoryBridge } from "../utils/workspaceHistory";
 import { observeStudioSavedAt } from "../utils/studioSaveState";
 import { useWorkspace } from "./useWorkspace";
 import { notifyProjectActivity } from "./workspaceRefresh";
@@ -22,14 +23,27 @@ let workspace: ReturnType<typeof useWorkspace>;
 let root: Root;
 let container: HTMLDivElement;
 let fetcher: ReturnType<typeof vi.fn>;
-let navigate: ReturnType<typeof vi.spyOn>;
+let navigate: ReturnType<typeof vi.fn>;
+let replace: ReturnType<typeof vi.fn>;
+let disconnect: () => void;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeEach(() => {
   history.replaceState(null, "", "/");
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  navigate = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+  navigate = vi.fn();
+  replace = vi.fn();
+  disconnect = registerWorkspaceHistoryBridge({
+    navigate: (to, options) => {
+      if (options?.replace && typeof to === "string") {
+        replace(to);
+        history.replaceState(null, "", to);
+      } else navigate(to);
+    },
+    getLocationState: () => null,
+    getIndex: () => null,
+  });
   fetcher = vi.fn(
     async (url: string, init?: RequestInit) =>
       new Response(
@@ -46,6 +60,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => root.unmount());
+  disconnect();
   container.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -259,7 +274,7 @@ it("keeps connection state independent of operation errors and clearing them", a
   }
 });
 
-it("waits for saves, deduplicates rapid actions and opens the new project in a new document", async () => {
+it("waits for saves, deduplicates rapid actions and opens the new project through the router", async () => {
   let saved!: () => void;
   const pending = new Promise<void>((resolve) => {
     saved = resolve;
@@ -316,16 +331,17 @@ it("a rejected switch stays in the original session and can be retried", async (
   expect(navigate).not.toHaveBeenCalled();
 });
 it("home stays home when another client switches the active project", async () => {
-  const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+  replace.mockClear();
   await mount(async () => {});
   expect(workspace.status?.projectId).toBe(first);
   expect(replace).not.toHaveBeenCalled();
   await act(() => workspace.home());
-  expect(navigate).toHaveBeenCalledWith("/");
+  expect(navigate).not.toHaveBeenCalled();
+  expect(location.pathname).toBe("/");
   expect(writes()).toHaveLength(0);
 });
 it("an existing project page polls its own project without following another client", async () => {
-  const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+  replace.mockClear();
   fetcher.mockImplementation(async (url: string) =>
     Response.json(
       url.endsWith("/projects")
@@ -346,7 +362,7 @@ it("an existing project page polls its own project without following another cli
 });
 it("an empty conversation opens its own first artifact even when another project is globally active", async () => {
   history.replaceState(null, "", "/editor?session=conversation");
-  const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+  replace.mockClear();
   fetcher.mockImplementation(async (url: string) =>
     Response.json(
       url.endsWith("/projects")
@@ -408,7 +424,7 @@ it("creates the conversation before generating an artifact and retains it when g
 });
 it("activates the viewer when an external Agent produces an artifact for an open empty conversation", async () => {
   history.replaceState(null, "", "/editor?session=conversation");
-  const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+  replace.mockClear();
   const original = fetcher.getMockImplementation()!;
   fetcher.mockImplementation(async (url: string, init?: RequestInit) =>
     url.endsWith("/projects")
@@ -454,7 +470,7 @@ it.each([
   "keeps migrated standalone path %s open when a retained session gains an artifact",
   async (standaloneHref) => {
     history.replaceState(null, "", standaloneHref);
-    const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+    replace.mockClear();
     const onNavigate = vi.fn();
     const original = fetcher.getMockImplementation()!;
     fetcher.mockImplementation(async (url: string, init?: RequestInit) =>
@@ -749,7 +765,7 @@ it("keeps finding artifacts for a long-idle empty conversation at a bounded slow
           : status,
       ),
     );
-    const replace = vi.spyOn(window.location, "replace").mockImplementation(() => {});
+    replace.mockClear();
     await mount(async () => {}, undefined, "conversation");
     await advance(31_000);
     const reads = countReads().catalog;

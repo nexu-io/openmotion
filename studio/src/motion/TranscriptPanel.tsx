@@ -10,7 +10,7 @@ import { Popover } from "../components/ui/Popover";
 import { Menu, MenuItem } from "../components/ui/Menu";
 import { TranscriptToolbar, type TranscriptView } from "./TranscriptToolbar";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useShellChrome } from "./shell/chromeActions";
 import { transcriptRequest, type TranscriptList } from "./transcriptClient";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
@@ -45,7 +45,7 @@ function TranscriptContent({
   const { t } = useI18n(),
     shell = useStudioShellContext(),
     files = useFileManagerContext(),
-    chrome = useOptionalWorkspaceChrome();
+    chrome = useShellChrome();
   const [sources, setSources] = useState<Source[]>([]),
     [source, setSource] = useState("");
   const [models, setModels] = useState<DirectoryModel[]>([]),
@@ -259,7 +259,7 @@ function TranscriptContent({
       return;
     }
     if (!configured) {
-      chrome?.openModelSettings();
+      void chrome?.openSettings({ section: "providers" });
       return;
     }
     await act(async () => {
@@ -422,7 +422,7 @@ function TranscriptContent({
           size="sm"
           onClick={() => {
             setSettings(false);
-            chrome?.openModelSettings();
+            void chrome?.openSettings({ section: "providers" });
           }}
         >
           {t(configured ? "Model settings" : "Connect speech model")}
@@ -658,7 +658,7 @@ function TranscriptContent({
                       <Button
                         size="sm"
                         variant="primary"
-                        onClick={() => chrome?.openModelSettings()}
+                        onClick={() => void chrome?.openSettings({ section: "providers" })}
                       >
                         {t("Connect speech model")}
                       </Button>

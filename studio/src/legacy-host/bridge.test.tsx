@@ -79,9 +79,10 @@ it("exposes the runtime context and the standalone language through i18n@1", asy
     expect.objectContaining({ name: "billing", version: "1.0.0", status: "available" }),
     expect.objectContaining({
       name: "chrome",
-      status: "degraded",
-      methods: ["setTitle", "requestSignIn", "openSettings"],
+      status: "available",
+      methods: expect.arrayContaining(["setTitle", "requestSignIn", "openSettings", "navigate"]),
     }),
+    expect.objectContaining({ name: "projects", status: "available" }),
   ]);
   expect(await bridge.invoke("i18n@1", "listLocales")).toEqual({
     ok: true,
@@ -169,10 +170,6 @@ it("shows the product title and falls back to the localized default title", asyn
   expect(await bridge.invoke("chrome@1", "setTitle", { title: 3 })).toMatchObject({
     ok: false,
     error: { code: "INVALID_PARAMS" },
-  });
-  expect(await bridge.invoke("chrome@1", "navigate", { to: "/skills" })).toMatchObject({
-    ok: false,
-    error: { code: "UNSUPPORTED" },
   });
 });
 

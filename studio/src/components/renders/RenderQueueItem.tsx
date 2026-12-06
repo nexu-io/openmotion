@@ -388,11 +388,6 @@ export const RenderQueueItem = memo(function RenderQueueItem({
             ? 'No active worker is attached. A new export keeps this unknown record.'
             : 'The export result is not confirmed. Recheck the original task.')}</p>
         <div className="flex flex-wrap gap-1.5 mt-1">
-          {job.requestNotFound && !job.nativeJobId && <Button size="sm" variant="secondary" onClick={() => {
-            const finish = beginStudioIo('reload_editor');
-            finish({ outcome: 'unknown' });
-            window.location.reload();
-          }}>{t('Reload editor')}</Button>}
           <Button size="sm" variant="ghost" onClick={() => void copyDiagnostic()}>{t('Copy diagnostics')}</Button>
           <Button size="sm" variant="ghost" aria-expanded={showDiagnostic} aria-controls={diagnosticId} onClick={() => setShowDiagnostic(value => !value)}>{t(showDiagnostic ? 'Hide diagnostics' : 'Diagnostic information')}</Button>
         </div>

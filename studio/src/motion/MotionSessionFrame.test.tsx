@@ -20,7 +20,6 @@ const artifacts = [
 vi.mock("./navigation/WorkspaceFrame", () => ({
   WorkspaceMenuButton: () => <button className="motion-workspace-menu">Sidebar</button>,
   useWorkspaceChrome: () => ({
-    beforeViewChange: state.wait,
     switchingDisabled: state.blocked,
     workspace: {
       session: { id: "session", title: "My conversation", artifacts },
@@ -217,3 +216,5 @@ it("switches narrow conversation and browser panes from their own headers while 
   expect(container.querySelector<HTMLElement>(".motion-artifact-browser")!.hidden).toBe(false);
   expect(container.querySelector("[data-editor]")).toBe(editor);
 });
+
+vi.mock("./shell/workspaceEdits", () => ({ useWorkspaceEdits: () => ({ flush: state.wait }) }));

@@ -8,7 +8,7 @@ import { Tooltip } from "../components/ui/Tooltip";
 import { WorkingIndicator } from "./AssetCreationVisuals";
 import { formatElapsed, modelDisplayLabel } from "./generationLabels";
 import { formatGenerationJobError, jobBillingAction } from "./jobErrors";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useShellChrome } from "./shell/chromeActions";
 
 function useElapsedLabel(startedAt: number, active: boolean): string {
   const [now, setNow] = useState(() => Date.now());
@@ -55,9 +55,9 @@ export function AssetGenerationPlaceholder({
   onOpenBilling?: () => void;
 }) {
   const { t } = useI18n();
-  const chrome = useOptionalWorkspaceChrome();
+  const chrome = useShellChrome();
   const openBilling =
-    onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
+    onOpenBilling ?? (chrome && (() => void chrome.openSettings({ section: "subscription" })));
   const billingAction = jobBillingAction(job);
   const working = job.state === "queued" || job.state === "running";
   const done = job.state === "completed";

@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { createFakeHost } from "@opendesignai/contracts/testing";
+import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -67,6 +69,7 @@ describe("Guest creation entry points (OPEND-5648)", () => {
     const startGuestSignIn = vi.fn();
     const onOpenEditor = vi.fn(() => startGuestSignIn({ action: "open_editor" }));
     const create = vi.fn();
+    const shell = createFakeHost({ product: "motion" });
 
     const chrome = {
       workspace: {
@@ -98,11 +101,9 @@ describe("Guest creation entry points (OPEND-5648)", () => {
       },
       switchingDisabled: false,
       guestMode: true,
-      startGuestSignIn,
       saveState: "",
       openLibrary: vi.fn(),
       openConnections: vi.fn(),
-      openModelSettings: vi.fn(),
       openHome: vi.fn(),
       openAssets: vi.fn(),
       assetsOpen: false,
@@ -111,16 +112,16 @@ describe("Guest creation entry points (OPEND-5648)", () => {
       toggleSidebar: vi.fn(),
       sidebarOpen: false,
       navigationCollapsed: true,
-      registerEditor: vi.fn(),
-      beforeViewChange: async () => {},
     } as unknown as WorkspaceChrome;
 
     await act(async () => {
       root.render(
         <I18nProvider initialLocale="zh-CN">
-          <WorkspaceChromeContext.Provider value={chrome}>
-            <MotionStudioPage active editorDisabled={false} onOpenEditor={onOpenEditor} />
-          </WorkspaceChromeContext.Provider>
+          <ShellProvider context={shell.context()}>
+            <WorkspaceChromeContext.Provider value={chrome}>
+              <MotionStudioPage active editorDisabled={false} onOpenEditor={onOpenEditor} />
+            </WorkspaceChromeContext.Provider>
+          </ShellProvider>
         </I18nProvider>,
       );
     });
@@ -142,7 +143,15 @@ describe("Guest creation entry points (OPEND-5648)", () => {
     await act(async () => {
       newProjectBtn!.click();
     });
-    expect(startGuestSignIn).toHaveBeenCalledWith({ action: "create_project" });
+    expect(shell.state.chrome).toEqual([
+      expect.objectContaining({
+        method: "requestSignIn",
+        params: expect.objectContaining({
+          mode: "guest",
+          intent: expect.objectContaining({ action: "create_project" }),
+        }),
+      }),
+    ]);
     expect(create).not.toHaveBeenCalled();
   });
 

@@ -1,3 +1,4 @@
+import { useShellChrome } from "../motion/shell/chromeActions";
 import type { ExploreCampaign } from "../motion/campaign";
 import { Suspense, type ReactNode, type RefObject } from "react";
 import type { CreativeStudio, TechniqueStudio } from "../../../shared/studio-catalog";
@@ -89,8 +90,6 @@ export type RouteViewportProps = {
   skillBriefs: RefObject<Map<string, SkillParameters>>;
   libraryTrigger: RefObject<HTMLElement | null>;
   openLibrary: WorkspaceChrome["openLibrary"];
-  openModelSettings: () => void;
-  openProviderSettings?: (provider: string) => void;
   navigatePage: (
     patch: Partial<WorkspacePage>,
     replace?: boolean,
@@ -146,8 +145,6 @@ export function RouteViewport({
   skillBriefs,
   libraryTrigger,
   openLibrary,
-  openModelSettings,
-  openProviderSettings,
   navigatePage,
   openHome,
   openSettings,
@@ -178,6 +175,9 @@ export function RouteViewport({
     ...(page.explore && !templatesPage ? (["explore"] as const) : []),
     ...(assetsOpen && !settings && !templatesPage ? (["assets"] as const) : []),
   ]);
+  const chrome = useShellChrome();
+  const openProviders = (provider?: string) =>
+    void chrome?.openSettings({ section: "providers", provider });
   const mcpPage = settings === "mcp" && (
     <LazyMcpConnectionPage
       entry={connectionEntry}
@@ -185,9 +185,7 @@ export function RouteViewport({
       hasProject={Boolean(projectId)}
       previewsEnabled={!connectionsOpen}
       openLibrary={openLibrary}
-      openProviders={(provider) =>
-        provider && openProviderSettings ? openProviderSettings(provider) : openModelSettings()
-      }
+      openProviders={(provider) => openProviders(provider)}
       route={page}
       onRouteChange={navigatePage}
       inSettings={page.mcpInSettings}
@@ -327,8 +325,7 @@ export function RouteViewport({
               onOpenTemplateLibrary={(trigger) => openLibrary(trigger)}
               onOpenStudioScene={(target, prompt) => openStudioFromPage(target, prompt)}
               onOpenProviders={(provider) => {
-                if (provider && openProviderSettings) openProviderSettings(provider);
-                else openModelSettings();
+                openProviders(provider);
               }}
               onOpenMcp={(example) => openMcp(undefined, example, true)}
             />

@@ -49,7 +49,7 @@ import {
   type SkillCategory,
   type MotionSkill,
 } from "./skillCatalog";
-import { useWorkspaceChrome } from "@/shell/chrome";
+import { useOpenProviderSettings, useWorkspaceChrome } from "@/shell/chrome";
 import {
   ExploreActionLabel,
   ExploreTemplateCard,
@@ -587,8 +587,9 @@ function CapabilityIndex({
   | "onOpenScenarioHub"
 >) {
   const { t, locale, setLocale } = useI18n(),
-    { openAssets, openModelSettings, openLibrary, openSkills } = useWorkspaceChrome();
-  const designStudioEnabled = useCloudFeatureEnabled("designStudio");
+    { openAssets, openLibrary, openSkills } = useWorkspaceChrome(),
+    openProviders = useOpenProviderSettings(),
+    designStudioEnabled = useCloudFeatureEnabled("designStudio");
   const indexedStudios = creativeStudios.filter(
     (studio) => designStudioEnabled || studio.id !== "design",
   );
@@ -654,7 +655,7 @@ function CapabilityIndex({
               }}
               openProviders={() => {
                 track("capability_index", "open_providers", { medium: kind });
-                openModelSettings();
+                openProviders();
               }}
             />
           </div>
@@ -764,7 +765,7 @@ function CapabilityIndex({
                   className="om-nav-item"
                   onClick={() => {
                     track("capability_index", "open_providers");
-                    openModelSettings();
+                    openProviders();
                   }}
                 >
                   {t("Model providers")}
@@ -925,7 +926,6 @@ function CapabilityIndex({
     </footer>
   );
 }
-
 function ExploreCollection({
   community,
   root,

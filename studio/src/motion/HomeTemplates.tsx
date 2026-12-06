@@ -1,3 +1,4 @@
+import { useGuestSignIn } from "./shell/chromeActions";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { useEffect, useRef, useState } from "react";
@@ -31,7 +32,8 @@ const categories = [
 
 export function HomeTemplates({ onSelect }: { onSelect?: (template: GalleryTemplate) => void }) {
   const { t, locale } = useI18n();
-  const { workspace, switchingDisabled, guestMode, startGuestSignIn } = useWorkspaceChrome();
+  const { workspace, switchingDisabled, guestMode } = useWorkspaceChrome();
+  const signInAsGuest = useGuestSignIn();
   const [category, setCategory] = useState<string>("builtin");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -175,8 +177,8 @@ export function HomeTemplates({ onSelect }: { onSelect?: (template: GalleryTempl
     if (isEditableTemplate(template)) {
       if (!switchingDisabled) {
         setPreview(null);
-        if (guestMode && startGuestSignIn) {
-          startGuestSignIn({ action: "use_template", templateId: template.id });
+        if (guestMode) {
+          void signInAsGuest({ action: "use_template", templateId: template.id });
         } else {
           void workspace.open("templates", template.id);
         }

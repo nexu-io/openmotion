@@ -738,12 +738,15 @@ const SameOriginPlayer = forwardRef<HTMLIFrameElement, PlayerProps>(
             <div className="max-w-sm">
               <p className="text-sm font-semibold text-white">{t("Preview failed to load")}</p>
               <p className="mt-1 text-xs text-neutral-400">{t(previewError)}</p>
-              <Button variant="plain"
-                type="button"
-                className="mt-4 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-black transition-colors hover:bg-neutral-200"
-                onClick={() => previewError === PLAYER_MODULE_ERROR ? window.location.reload() : retryPreviewRef.current?.()}
-              >
-                {t(previewError === PLAYER_MODULE_ERROR ? "Reload editor" : "Retry preview")}</Button>
+              {previewError === PLAYER_MODULE_ERROR ? (
+                <p className="mt-4">{t("Refresh this page in your browser.")}</p>
+              ) : (
+                <Button variant="plain"
+                  type="button"
+                  className="mt-4 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-black transition-colors hover:bg-neutral-200"
+                  onClick={() => retryPreviewRef.current?.()}
+                >{t("Retry preview")}</Button>
+              )}
             </div>
           </div>
         )}

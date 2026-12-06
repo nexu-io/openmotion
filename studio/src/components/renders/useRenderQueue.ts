@@ -2,7 +2,7 @@ import { motionLocalStorage } from "../../motion/storage";
 import { hiddenRendersKey } from "../../motion/storageKeys";
 import { useEmptyPreview } from "../nle/useEmptyPreview";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { useOptionalWorkspaceChrome } from "@/shell/chrome";
+import { useWorkspaceProjectState } from "@/shell/chrome";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import type { CanvasResolution } from "@hyperframes/parsers";
@@ -109,11 +109,11 @@ export function useRenderQueue(
   activeCompPathRef: { current: string | null },
 ) {
   const mvp = useMvpEditor();
-  const workspaceChrome = useOptionalWorkspaceChrome();
+  const workspace = useWorkspaceProjectState();
   const projectTitleRef = useRef<string | undefined>(undefined);
   projectTitleRef.current =
-    workspaceChrome?.workspace.projects.find((item) => item.id === projectId)?.title ||
-    workspaceChrome?.workspace.status?.projectTitle ||
+    workspace?.projects.find((item) => item.id === projectId)?.title ||
+    workspace?.status?.projectTitle ||
     undefined;
   const emptyComposition = useEmptyPreview(projectId ?? "", mvp);
   const currentProject = useRef(projectId);

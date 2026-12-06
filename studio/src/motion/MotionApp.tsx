@@ -223,6 +223,7 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
     <WorkspaceFrame
       mounted={mounted}
       waitForSaves={noPendingSaves}
+      openedProject={ready?.artifact}
       projectId={ready?.artifact?.projectId ?? (routeError ? undefined : (projectId ?? undefined))}
       sessionId={libraryOnly ? undefined : (ready?.sessionId ?? sessionId ?? undefined)}
       onNavigate={onNavigate}
