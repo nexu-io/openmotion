@@ -61,7 +61,7 @@ function registerPage<T extends ComponentType<any>>(
   return lazyWithChunkReload(load);
 }
 
-function lazyPage<T extends ComponentType<any>>(
+export function lazyPage<T extends ComponentType<any>>(
   key: LazyPageKey,
   importer: () => Promise<{ default: T }>,
 ) {
@@ -177,10 +177,6 @@ export const LazyModelHub = lazyPage("modelHub", () =>
   import("../motion/ModelHub").then((module) => ({ default: module.ModelHub })),
 );
 
-export const LazySettingsCenter = lazyPage("settings", () =>
-  import("../motion/SettingsCenter").then((module) => ({ default: module.SettingsCenter })),
-);
-
 export const LazyMcpConnectionPage = lazyPage("mcp", () =>
   import("../motion/McpConnectionPage").then((module) => ({ default: module.McpConnectionPage })),
 );
@@ -191,8 +187,4 @@ export const LazyBrandKitPage = lazyPage("brandKit", () =>
 
 export const LazyConnectionDialog = lazyPage("connectionDialog", () =>
   import("../motion/ConnectionDialog").then((module) => ({ default: module.ConnectionDialog })),
-);
-
-export const LazyNotFoundPage = lazyPage("notFound", () =>
-  import("../motion/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),
 );

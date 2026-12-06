@@ -1,4 +1,4 @@
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Tooltip } from "../components/ui/Tooltip";
 import discordLogo from "./community-discord.svg";
 import feishuLogo from "../../../packages/design-system/brand/community-feishu.svg";

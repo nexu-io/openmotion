@@ -11,6 +11,7 @@ import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
 import { navigateWorkspaceHistory } from "../../utils/workspaceHistory";
 import { mount } from "../App";
 import { resetBannerDismissal, setCampaignsEnabled } from "../campaign";
+import { LegacyStudioSlots } from "../../legacy-host/LegacyStudioSlots";
 import { MotionApp } from "../MotionApp";
 import { MotionAppShell } from "../MotionAppShell";
 import { trackMotion } from "../tracking";
@@ -80,7 +81,9 @@ it.each([
           <StrictMode>
             <MotionAppShell>
               <StudioRouterProvider>
-                <MotionApp />
+                <LegacyStudioSlots>
+                  <MotionApp />
+                </LegacyStudioSlots>
               </StudioRouterProvider>
             </MotionAppShell>
           </StrictMode>,

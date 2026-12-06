@@ -16,7 +16,7 @@ import {
   withOpenDesignModels,
 } from "../imageMenuModels";
 import { MegaMenuColumn } from "./ImageMegaMenu";
-import { isUnifiedCloudGateway } from "@/shell/modelSetup";
+import { isUnifiedCloudGateway } from "../billing/ProviderSetupNotice";
 import { sceneExamples } from "../sceneShowcase";
 import { ModelAvatar } from "@/shell/settings";
 import type { useMediaCatalog } from "../useMediaCatalog";

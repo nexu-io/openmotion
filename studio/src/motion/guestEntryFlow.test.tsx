@@ -5,6 +5,7 @@ import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LegacyStudioSlots } from "../legacy-host/LegacyStudioSlots";
 import { I18nProvider } from "../i18n/I18n";
 import { MotionStudioPage } from "./MotionStudioPage";
 import { TemplateLibraryDialog } from "./TemplateLibraryDialog";
@@ -384,9 +385,11 @@ describe("Guest creation entry points (OPEND-5648)", () => {
     await act(async () => {
       root.render(
         <I18nProvider initialLocale="en">
-          <WorkspaceFrame sessionId="sess-1" waitForSaves={async () => {}} onNavigate={vi.fn()}>
-            <div>Editor</div>
-          </WorkspaceFrame>
+          <LegacyStudioSlots>
+            <WorkspaceFrame sessionId="sess-1" waitForSaves={async () => {}} onNavigate={vi.fn()}>
+              <div>Editor</div>
+            </WorkspaceFrame>
+          </LegacyStudioSlots>
         </I18nProvider>,
       );
     });

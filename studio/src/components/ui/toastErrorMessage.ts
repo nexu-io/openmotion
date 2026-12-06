@@ -1,4 +1,4 @@
-import { isKnownMessage, sourceMessage } from '../../i18n/messages';
+import { isKnownMessage, sourceMessage } from '@/shell/i18n';
 import { parseAssetUploadMessage } from '../../i18n/assetUploadMessages';
 
 /** Toasts show recognized causes, never raw diagnostics or a details affordance. */

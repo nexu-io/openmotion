@@ -1,7 +1,7 @@
 import type { KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { useI18n } from "../../i18n/I18n";
+import { useI18n } from "@/shell/i18n";
 import { Tooltip } from "./Tooltip";
 
 export interface ItemLoadErrorBadgeProps {

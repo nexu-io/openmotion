@@ -1,6 +1,6 @@
 import { Suspense, type RefObject } from "react";
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "../motion/shell/i18n";
 import { SettingsSurfaceBoundary } from "../motion/navigation/SettingsSurfaceBoundary";
 import { prepareTemplateProject, TemplatePreparationBlockedError } from "../motion/templateHandoff";
 import {

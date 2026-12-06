@@ -57,6 +57,8 @@ flowchart LR
   CS --> S3
 ```
 
+The standalone SPA supplies its header, Settings center, 404 and account notices to Motion at mount. External hosts provide shell actions through `chrome@1`. Hosted Motion keeps its revalidation cache in memory for the lifetime of the mount. The standalone SPA can also restore that cache from browser storage.
+
 ### Process Roles
 
 | Role | Entrypoint / Mode | Responsibility | Scaling & Runtime Notes |

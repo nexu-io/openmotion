@@ -2,6 +2,7 @@
 import { act, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LegacyStudioSlots } from "../legacy-host/LegacyStudioSlots";
 import { I18nProvider } from "../i18n/I18n";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { CLOUD_P1_FEATURES, setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
@@ -205,7 +206,9 @@ async function mountApp(path: string, key = 0) {
   await act(async () =>
     root.render(
       <I18nProvider initialLocale="en">
-        <MotionApp key={key} />
+        <LegacyStudioSlots>
+          <MotionApp key={key} />
+        </LegacyStudioSlots>
       </I18nProvider>,
     ),
   );

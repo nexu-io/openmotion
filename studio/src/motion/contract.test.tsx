@@ -39,21 +39,10 @@ it("checks the hosted Motion platform contract", async () => {
       expect(element.querySelector(".om-root")?.getAttribute("lang")).toBe("ja");
     },
   });
-  const failed = ({ status, severity }: { status: string; severity: string }) =>
-    status === "fail" && severity === "error";
-  expect(report.checks.filter(failed)).toEqual([]);
-  expect(
-    report.runtimeChecks
-      ?.filter(failed)
-      .map(({ id, details }) => ({ id, details: details.toSorted() })),
-  ).toEqual([
-    { id: "globals.storage", details: ["localStorage.removeItem()", "localStorage.setItem()"] },
-    {
-      id: "unmount.releases-listeners",
-      details: ["document: visibilitychange", "window: pagehide"],
-    },
-  ]);
-  expect(() => assertContract(report)).toThrow("contract check for motion: FAILED");
+  assertContract(report);
+  expect(report.runtimeChecks).toContainEqual(
+    expect.objectContaining({ id: "mount.remount", status: "pass" }),
+  );
 }, 15_000);
 
 it("declares Motion's mount entry and storage migration keys", () => {

@@ -27,6 +27,8 @@ import {
   writeWorkspaceHistory,
 } from "../utils/workspaceHistory";
 import { mount } from "./App";
+import { notifyAuthRecovery } from "./authRecoveryStore";
+import { openEntitlementModal } from "./entitlementModalBus";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
 import { useMagi2ModalSignal as useModal } from "./campaign/magi2LaunchModalConfig";
 import { motionLocalStorage, usesShellStorage } from "./storage";
@@ -620,6 +622,59 @@ it("opens Settings from a standalone bookmark", async () => {
     });
     expect(location.pathname).toBe("/settings/general");
     expect(container.querySelector(".om-settings-main")).not.toBeNull();
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+  }
+});
+
+it("keeps the standalone 404, pricing, auth recovery and entitlement actions available", async () => {
+  history.replaceState(null, "", "/404");
+  const container = document.body.appendChild(document.createElement("div"));
+  let handle: MountHandle | undefined;
+  try {
+    await act(async () => {
+      handle = mountLegacyStudio(container);
+    });
+    await vi.waitFor(() =>
+      expect(container.querySelector(".om-not-found-code")?.textContent).toBe("404"),
+    );
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>(".om-not-found-action")?.click(),
+    );
+    expect(location.pathname).toBe("/explore");
+
+    const pricing = container.querySelector<HTMLAnchorElement>('a[aria-label^="Pricing"]');
+    expect(pricing?.pathname).toBe("/auth/upgrade-handoff");
+
+    await act(async () =>
+      notifyAuthRecovery({
+        kind: "auth_unavailable",
+        status: 503,
+        message: "Try again",
+      }),
+    );
+    const recovery = container.querySelector('[role="alert"][data-kind="auth_unavailable"]');
+    expect(recovery?.textContent).toContain("Temporarily unable to verify your login status");
+    const retry = [...(recovery?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent === "Retry",
+    );
+    expect(retry).toBeDefined();
+    await act(async () => retry?.click());
+    expect(container.querySelector('[data-kind="auth_unavailable"]')).toBeNull();
+
+    await act(async () => openEntitlementModal({ mode: "guest", hookId: "header_signin" }));
+    await vi.waitFor(() =>
+      expect(document.querySelector("#om-epm-title")?.textContent).toContain("Sign in to continue"),
+    );
+    await act(async () =>
+      document
+        .querySelector<HTMLButtonElement>(
+          '[role="dialog"][aria-labelledby="om-epm-title"] button[aria-label="Close"]',
+        )
+        ?.click(),
+    );
+    expect(document.querySelector("#om-epm-title")).toBeNull();
   } finally {
     await act(async () => handle?.unmount());
     container.remove();

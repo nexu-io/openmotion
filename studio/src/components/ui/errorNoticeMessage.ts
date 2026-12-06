@@ -1,4 +1,4 @@
-import { isKnownMessage, sourceMessage } from '../../i18n/messages';
+import { isKnownMessage, sourceMessage } from '@/shell/i18n';
 
 export type ErrorContext = 'operation' | 'export';
 

@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ExploreCommunity } from "../../../../shared/studio-catalog";
-import { StandaloneHeaderActions, StandaloneHeaderBrand } from "@/shell/applicationChrome";
+import { StandaloneSlotsContext } from "../StandaloneSlotsContext";
 import { useWorkspaceChrome } from "@/shell/chrome";
 import { useDesktopChrome } from "@/shell/host";
 import { WorkspaceResourceActions } from "../WorkspaceResourceActions";
@@ -9,7 +9,6 @@ import { WorkspaceSearch } from "./WorkspaceSearch";
 import type { SettingsSection } from "./workspacePageRouting";
 
 export function ApplicationHeader({
-  mounted,
   portalContainer,
   settings,
   atExploreHome,
@@ -22,7 +21,6 @@ export function ApplicationHeader({
 }: CreativeNavigationProps & {
   onSkill: (id: string) => void;
   atExploreHome: boolean;
-  mounted: boolean;
   portalContainer?: RefObject<HTMLDivElement | null>;
   settings: SettingsSection | null;
   openSettings: (section: SettingsSection) => void;
@@ -32,10 +30,11 @@ export function ApplicationHeader({
 }) {
   const { openAssets, openHome } = useWorkspaceChrome();
   const header = useRef<HTMLElement>(null);
-  const desktopChrome = useDesktopChrome();
+  const { headerBrand: HeaderBrand, headerActions: HeaderActions } =
+    useContext(StandaloneSlotsContext);
+  const desktopChrome = useDesktopChrome(Boolean(HeaderActions));
   const [compactActions, setCompactActions] = useState(false);
-  const desktopInsetTotal =
-    !mounted && desktopChrome ? desktopChrome.insetLeft + desktopChrome.insetRight : 0;
+  const desktopInsetTotal = desktopChrome ? desktopChrome.insetLeft + desktopChrome.insetRight : 0;
   const compactActionThreshold = desktopInsetTotal > 0 ? 640 : 560;
   useLayoutEffect(() => {
     const observer = new ResizeObserver(([entry]) =>
@@ -72,7 +71,7 @@ export function ApplicationHeader({
 
   return (
     <header ref={header} className="om-app-header">
-      {!mounted && <StandaloneHeaderBrand atExploreHome={atExploreHome} openHome={openHome} />}
+      {HeaderBrand && <HeaderBrand atExploreHome={atExploreHome} openHome={openHome} />}
       <CreativeNavigation
         {...navigation}
         portalContainer={portalContainer}
@@ -80,8 +79,8 @@ export function ApplicationHeader({
       />
       <div className="om-app-header-actions">
         {!compactActions && workspaceActions()}
-        {!mounted && (
-          <StandaloneHeaderActions
+        {HeaderActions && (
+          <HeaderActions
             settings={settings}
             openSettings={openSettings}
             trackingPage={navigation.trackingPage}

@@ -12,7 +12,7 @@ import { I18nProvider } from "@/shell/i18n";
 import { tracker } from "@/shell/tracking";
 import { setCampaignsEnabled } from "./campaign";
 import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
-import { LazyNotFoundPage } from "@/shell/pageLoader";
+import { MotionNotFoundPage } from "./navigation/MotionNotFoundPage";
 import { connectHostRuntime } from "./hostRuntime";
 import { bindMountedPreviewRoot } from "../player/previewReloading";
 import { connectMotionSession } from "./sessionSdk";
@@ -29,7 +29,7 @@ function MotionNotFound() {
   const navigate = useNavigate();
   return (
     <Suspense fallback={null}>
-      <LazyNotFoundPage onExplore={() => void navigate("/explore", { replace: true })} />
+      <MotionNotFoundPage onExplore={() => void navigate("/explore", { replace: true })} />
     </Suspense>
   );
 }

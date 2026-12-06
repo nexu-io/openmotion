@@ -7,6 +7,7 @@ import { ModelSettingsOutlet } from "../motion/modelSettingsOutlet";
 import { LegacySettingsBinding } from "../motion/shell/legacySettings";
 import { createLegacyHost } from "./bridge";
 import { watchLegacyStorage } from "./storage";
+import { LegacyStudioSlots } from "./LegacyStudioSlots";
 
 const ModelSettings = lazy(() =>
   import("../motion/ModelSettings").then(({ ModelSettings }) => ({ default: ModelSettings })),
@@ -56,7 +57,7 @@ export function mountLegacyStudio(
           <LegacySettingsBinding.Provider value={bindSettings}>
             <ShowThemeToggle.Provider value>
               <ModelSettingsOutlet.Provider value={<ModelsSettingsBinding />}>
-                {app}
+                <LegacyStudioSlots>{app}</LegacyStudioSlots>
               </ModelSettingsOutlet.Provider>
             </ShowThemeToggle.Provider>
           </LegacySettingsBinding.Provider>

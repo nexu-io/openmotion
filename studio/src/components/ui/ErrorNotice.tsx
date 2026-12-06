@@ -2,7 +2,7 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useId, useState } from 'react';
 import { recordBrowserDiagnostic } from '../../motion/diagnostics';
-import { useI18n } from '../../i18n/I18n';
+import { useI18n } from '@/shell/i18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { errorNoticeMessage, type ErrorContext } from './errorNoticeMessage';
 import './errorNotice.css';

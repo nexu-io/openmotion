@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useBlocker, useLocation } from "react-router";
 import { editorProjectIdFromPath } from "../../../shared/spa-routes";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "../motion/shell/i18n";
 import { requestedProject } from "../motion/workspaceRouting";
 import { useWorkspaceHistory } from "../utils/workspaceHistory";
 import { readWorkspacePage } from "../motion/navigation/workspacePageRouting";

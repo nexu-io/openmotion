@@ -39,13 +39,6 @@ import { MotionIcon } from "../icons";
 import { navigateWorkspace, useWorkspace } from "../useWorkspace";
 import { Tooltip } from "../../components/ui/Tooltip";
 import { Dialog } from "../../components/ui/Dialog";
-import {
-  AuthRecoveryNotice,
-  DesktopUpdatePrompt,
-  MotionGoogleOneTap,
-  StudioConnectionToast,
-  type RegisteredLoginErrorCode,
-} from "@/shell/frameNotices";
 import { ErrorNotice } from "../../components/ui/ErrorNotice";
 import { isConnectionFailure } from "../../components/ui/errorNoticeMessage";
 import { preservePresentation, workspacePresentation } from "../../../../shared/workspace-url";
@@ -61,12 +54,7 @@ import { discord, feishu } from "@/shell/community";
 import { GITHUB_REPOSITORY } from "@/shell/githubRepository";
 import { setObservabilityContext } from "@openmotion/observability/browser";
 import { ApplicationHeader } from "./ApplicationHeader";
-import {
-  BlackFridayTopBanner,
-  Magi2LaunchModal,
-  useBlackFridayBanner,
-  useExploreCampaign,
-} from "../campaign";
+import { BlackFridayTopBanner, useBlackFridayBanner, useExploreCampaign } from "../campaign";
 import type { McpEntry } from "../pageTracking";
 import { WorkspaceProjectNavigationContext, WorkspaceSidebar } from "./WorkspaceProjectNavigation";
 import { MobileEditorDesktopGuide } from "../MobileEditorDesktopGuide";
@@ -77,8 +65,8 @@ import {
   savePendingDraft,
   type ResumableDraft,
 } from "../sessionIntents";
-import { requestSignIn, useAccountSummary, useStandaloneSession } from "../sessionSdk";
-import { buildLoginUrl, useLegacyBillingAccount } from "@/shell/session";
+import { useAccountSummary, useStandaloneSession } from "../sessionSdk";
+import { StandaloneSlotsContext } from "../StandaloneSlotsContext";
 import {
   changesWorkspaceDestination,
   currentWorkspacePageHref,
@@ -105,7 +93,6 @@ import {
   useWorkspaceBlocker,
 } from "@/shell/router";
 import { OverlayLayer, RouteViewport } from "@/shell/viewport";
-import { EntitlementModalHost } from "@/shell/billing";
 import { isNotFoundSpaPath } from "../../../../shared/spa-routes";
 import { isCloudFeatureEnabled, useCloudFeatureEnabled } from "@/shell/features";
 import { parseProjectIdFromHash } from "../../utils/projectRouting";
@@ -166,6 +153,13 @@ function WorkspaceFrameInner({
   onInvalidProject,
 }: WorkspaceFrameProps) {
   const nav = useWorkspaceHistory();
+  const {
+    authNotice: AuthNotice,
+    entitlementHost: EntitlementHost,
+    frameOverlays: FrameOverlays,
+    googleOneTap: GoogleOneTap,
+    magi2Modal: Magi2Modal,
+  } = useContext(StandaloneSlotsContext);
 
   const currentPageHref = useCallback(
     (patch: Partial<WorkspacePage>) => currentWorkspacePageHref(patch, nav.workspacePagePathname()),
@@ -1137,10 +1131,10 @@ function WorkspaceFrameInner({
       navigationToast.showToast(t("Refresh this page in your browser."), "info", "feedback");
     }
   };
-  useEffect(
-    () => subscribeDesktopMenuActions((action) => desktopMenuHandlerRef.current(action)),
-    [],
-  );
+  useEffect(() => {
+    if (FrameOverlays)
+      return subscribeDesktopMenuActions((action) => desktopMenuHandlerRef.current(action));
+  }, [FrameOverlays]);
   const visibleSettings = templatesPage || standaloneMcp ? null : settings;
   const showStudioBackToExplore =
     page.studio?.scene.modality === "image" &&
@@ -1206,8 +1200,8 @@ function WorkspaceFrameInner({
         templatesPage={templatesPage}
         hasProject={Boolean(projectId)}
       />
-      {standaloneSession && (
-        <WorkspaceGoogleOneTap
+      {standaloneSession && GoogleOneTap && (
+        <GoogleOneTap
           bfBannerVisible={bfBannerVisible}
           hostChrome={hostChrome}
           showToast={navigationToast.showToast}
@@ -1215,8 +1209,7 @@ function WorkspaceFrameInner({
         />
       )}
       <StudioToastViewport {...navigationToast} />
-      <StudioConnectionToast reconnecting={reconnecting} />
-      <DesktopUpdatePrompt />
+      {FrameOverlays && <FrameOverlays reconnecting={reconnecting} />}
       {archives.manager}
       <Dialog.Root
         open={sidebarOpen && narrow && editorActive && !mobileEditorGate}
@@ -1238,7 +1231,6 @@ function WorkspaceFrameInner({
             />
           )}
           <ApplicationHeader
-            mounted={mounted}
             portalContainer={mounted ? applicationRef : undefined}
             atExploreHome={page.explore && !page.community && !page.medium && !connectionsOpen}
             specialty={page.specialty}
@@ -1271,12 +1263,14 @@ function WorkspaceFrameInner({
             onNavigate={openStudio}
             onNavigateSound={openAudioNav}
           />
-          <AuthRecoveryNotice
-            signedIn={canResume}
-            onRetry={workspace.retryConnection}
-            onResumePendingDraft={resumePendingDraft}
-            pendingRevision={autoResumeRetry}
-          />
+          {AuthNotice && (
+            <AuthNotice
+              signedIn={canResume}
+              onRetry={workspace.retryConnection}
+              onResumePendingDraft={resumePendingDraft}
+              pendingRevision={autoResumeRetry}
+            />
+          )}
           <div className="motion-workspace">
             {isRoutePending && (
               <div className="motion-route-progress" role="progressbar" aria-hidden="true" />
@@ -1381,84 +1375,16 @@ function WorkspaceFrameInner({
         </div>
       </Dialog.Root>
       <OverlayLayer {...overlaySharedProps} placement="portal" />
-      {standaloneSession && <EntitlementModalHost />}
-      <Magi2LaunchModal
-        trackingPage={navTrackingPage}
-        suppressed={hostChrome || presentation.embedded}
-      />
+      {standaloneSession && EntitlementHost && <EntitlementHost />}
+      {Magi2Modal && (
+        <Magi2Modal
+          trackingPage={navTrackingPage}
+          suppressed={hostChrome || presentation.embedded}
+        />
+      )}
     </WorkspaceChromeContext.Provider>
   );
   return <WorkspaceEditsContext.Provider value={edits}>{frame}</WorkspaceEditsContext.Provider>;
-}
-
-export function WorkspaceGoogleOneTap({
-  bfBannerVisible,
-  hostChrome,
-  showToast,
-  dismissToast,
-  navigateToLogin,
-}: {
-  bfBannerVisible: boolean;
-  hostChrome: boolean;
-  showToast: ReturnType<typeof useToast>["showToast"];
-  dismissToast: ReturnType<typeof useToast>["dismissToast"];
-  navigateToLogin?: (url: string) => void;
-}) {
-  const { locale, t } = useI18n();
-  const { account, error, refresh } = useLegacyBillingAccount();
-  const oneTapErrorToastIdRef = useRef<number | null>(null);
-  const handleOneTapError = useCallback(
-    (_errorMessage: string, errorCode?: RegisteredLoginErrorCode) => {
-      if (oneTapErrorToastIdRef.current !== null) {
-        dismissToast(oneTapErrorToastIdRef.current);
-        oneTapErrorToastIdRef.current = null;
-      }
-      const displayMessage =
-        errorCode === "ACCOUNT_BANNED"
-          ? t(
-              "Account temporarily suspended. We detected abnormal payment risk on this account and have temporarily suspended account access. If you believe this is a mistake, please contact support@open-design.ai and we will help investigate.",
-            )
-          : errorCode === "ACCOUNT_FROZEN"
-            ? t("This account is frozen or scheduled for deletion.")
-            : errorCode === "LINK_CONFIRM_REQUIRED"
-              ? t(
-                  "An account with this email already exists. Sign in with your existing method to verify and link your account.",
-                )
-              : errorCode === "EMAIL_DOMAIN_BLOCKED"
-                ? t(
-                    "This email domain is not eligible for quick sign-in. Please sign in with another method.",
-                  )
-                : t("Sign-in failed. Please try again or choose another sign-in method.");
-      oneTapErrorToastIdRef.current = showToast(displayMessage, "error", "feedback", {
-        key: "onetap-go-login",
-        label: t("Go to sign in"),
-        onClick: () => {
-          if (navigateToLogin)
-            navigateToLogin(buildLoginUrl(undefined, { hookId: "header_signin" }));
-          else void requestSignIn({ hookId: "header_signin" });
-        },
-      });
-    },
-    [dismissToast, showToast, t, navigateToLogin],
-  );
-  const handleOneTapSuccess = useCallback(() => {
-    if (oneTapErrorToastIdRef.current !== null) {
-      dismissToast(oneTapErrorToastIdRef.current);
-      oneTapErrorToastIdRef.current = null;
-    }
-  }, [dismissToast]);
-  return (
-    <MotionGoogleOneTap
-      account={account}
-      accountError={error}
-      bfBannerVisible={bfBannerVisible}
-      hostChrome={hostChrome}
-      refreshAccount={() => refresh(false)}
-      onError={handleOneTapError}
-      onSuccess={handleOneTapSuccess}
-      locale={locale}
-    />
-  );
 }
 
 export function WorkspaceMenuButton() {

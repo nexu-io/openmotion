@@ -11,6 +11,7 @@ import {
 import { useToast } from "../../hooks/useToast";
 import { StudioToastViewport } from "../../components/StudioToastViewport";
 import { RemixIcon } from "../../icons/RemixIcons";
+import { exportDesktopDiagnosticBundle } from "@/shell/host";
 import { useCloudWebMode } from "../billingSdk";
 import { useMotionPortalContainer } from "../../utils/motionDom";
 
@@ -18,7 +19,7 @@ export function useDiagnosticExportAvailable() {
   return !useCloudWebMode();
 }
 
-export function DiagnosticExport() {
+export function DiagnosticExport({ desktop = false }: { desktop?: boolean } = {}) {
   const { t } = useI18n();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -28,6 +29,33 @@ export function DiagnosticExport() {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
+    if (desktop) {
+      try {
+        const result = await exportDesktopDiagnosticBundle();
+        if (result.ok) {
+          toast.showToast(t("Diagnostic logs exported"), "info", "feedback");
+        } else if (!result.canceled) {
+          toast.showToast(
+            result.error ||
+              t("Could not export diagnostics. Use the command line if Studio cannot connect."),
+            "error",
+            "feedback",
+          );
+        }
+      } catch (error) {
+        toast.showToast(
+          error instanceof Error
+            ? error.message
+            : t("Could not export diagnostics. Use the command line if Studio cannot connect."),
+          "error",
+          "feedback",
+        );
+      } finally {
+        pending.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     const request = nextDiagnosticRequest(),
       start = performance.now();
     recordBrowserDiagnostic("activity_diagnostic_export", `request=${request} outcome=started`);

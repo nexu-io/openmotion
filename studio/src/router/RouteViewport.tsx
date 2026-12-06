@@ -1,10 +1,12 @@
 import { useShellChrome } from "../motion/shell/chromeActions";
 import type { ExploreCampaign } from "../motion/campaign";
-import { Suspense, type ReactNode, type RefObject } from "react";
+import { Suspense, useContext, type ReactNode, type RefObject } from "react";
 import type { CreativeStudio, TechniqueStudio } from "../../../shared/studio-catalog";
 import { findScenario, type ScenarioId } from "../../../shared/scenarios";
 import { Skeleton } from "../components/ui/Skeleton";
-import { useI18n } from "../i18n/I18n";
+import { useI18n } from "../motion/shell/i18n";
+import { StandaloneSlotsContext } from "../motion/StandaloneSlotsContext";
+import { MotionNotFoundPage } from "../motion/navigation/MotionNotFoundPage";
 import type { AssetDraft } from "../motion/AssetComposer";
 import type { CinemaTemplate } from "../motion/cinemaTemplates";
 import {
@@ -38,10 +40,8 @@ import {
   LazyModelHub,
   LazyModelOverview,
   LazyMotionStudioPage,
-  LazyNotFoundPage,
   LazyScenarioHub,
   LazyScenarioWorkspace,
-  LazySettingsCenter,
   LazySkillsPage,
 } from "./lazyPages";
 import { KeepAliveSlot, useKeepAliveVisited } from "./KeepAliveOutlet";
@@ -176,6 +176,7 @@ export function RouteViewport({
     ...(assetsOpen && !settings && !templatesPage ? (["assets"] as const) : []),
   ]);
   const chrome = useShellChrome();
+  const { settingsPage: SettingsPage } = useContext(StandaloneSlotsContext);
   const openProviders = (provider?: string) =>
     void chrome?.openSettings({ section: "providers", provider });
   const mcpPage = settings === "mcp" && (
@@ -260,7 +261,7 @@ export function RouteViewport({
       {page.notFound && !templatesPage && !settings && (
         <div className="om-explore-host">
           <RouteSurface>
-            <LazyNotFoundPage onExplore={openHome} />
+            <MotionNotFoundPage onExplore={openHome} />
           </RouteSurface>
         </div>
       )}
@@ -582,9 +583,10 @@ export function RouteViewport({
         </SettingsSurfaceBoundary>
       ) : (
         visibleSettings &&
-        visibleSettings !== "brand-kit" && (
+        visibleSettings !== "brand-kit" &&
+        SettingsPage && (
           <SettingsSurfaceBoundary key="settings">
-            <LazySettingsCenter
+            <SettingsPage
               hasProject={Boolean(projectId)}
               section={visibleSettings}
               onBack={closeSettings}

@@ -1,6 +1,5 @@
 import { useId, type ReactNode } from 'react';
 import { isDesktopApp } from '@/shell/host';
-import { DiagnosticExport as DesktopDiagnosticExport } from '@/shell/diagnosticExport';
 import { useHostedMotion } from '../utils/motionDom';
 import { ErrorNotice } from './ui/ErrorNotice';
 import { DiagnosticExport, useDiagnosticExportAvailable } from '../motion/billing/DiagnosticExport';
@@ -18,7 +17,7 @@ export function RecoveryScreen({ title, message, children, feedback, fullscreen 
       <h1 className="om-title" id={id}>{title}</h1>
       <ErrorNotice message={message} />
       <div className="om-recovery-actions">{children}</div>
-      {showDiagnostics && <div className="om-recovery-diagnostics">{desktop ? <DesktopDiagnosticExport /> : <DiagnosticExport />}</div>}
+      {showDiagnostics && <div className="om-recovery-diagnostics"><DiagnosticExport desktop={desktop} /></div>}
       {feedback && <div className="om-recovery-feedback">{feedback}</div>}
     </div></div>
   </section>;

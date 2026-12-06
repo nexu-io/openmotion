@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import type { MountHandle } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
+import { LegacyStudioSlots } from "../legacy-host/LegacyStudioSlots";
 import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { mount } from "./App";
 import { isolatedPreviewOrigin } from "./hostRuntime";
@@ -74,7 +75,9 @@ it.each(["/templates", "/?templates=1&embed=1"])(
       await act(async () =>
         root.render(
           <I18nProvider initialLocale="en">
-            <MotionApp />
+            <LegacyStudioSlots>
+              <MotionApp />
+            </LegacyStudioSlots>
           </I18nProvider>,
         ),
       );
@@ -128,7 +131,9 @@ it.each([
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="en">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -242,7 +247,9 @@ it.each([
       await act(async () =>
         root.render(
           <I18nProvider initialLocale="en">
-            <MotionApp />
+            <LegacyStudioSlots>
+              <MotionApp />
+            </LegacyStudioSlots>
           </I18nProvider>,
         ),
       );
@@ -470,7 +477,9 @@ it.each([false, true])(
       await act(async () =>
         root.render(
           <I18nProvider initialLocale="en">
-            <MotionApp />
+            <LegacyStudioSlots>
+              <MotionApp />
+            </LegacyStudioSlots>
           </I18nProvider>,
         ),
       );
@@ -578,7 +587,9 @@ it("mounts a cloud bookmark while the independent sidebar catalog is still pendi
     await act(async () =>
       root.render(
         <I18nProvider>
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -616,7 +627,9 @@ it("skips speculative editor loading on a template link with a retained project"
     await act(async () =>
       root.render(
         <I18nProvider>
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -664,7 +677,9 @@ it("records an explicit editor visit as Studio after its active project resolves
     await act(async () =>
       root.render(
         <I18nProvider>
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -819,7 +834,9 @@ it.each(["deleted project", "empty session"])(
       await act(async () =>
         root.render(
           <I18nProvider initialLocale="zh-CN">
-            <MotionApp />
+            <LegacyStudioSlots>
+              <MotionApp />
+            </LegacyStudioSlots>
           </I18nProvider>,
         ),
       );
@@ -859,7 +876,9 @@ it("shows the brand while opening and exposes failures instead of leaving the sp
     await act(async () =>
       root.render(
         <I18nProvider>
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -949,7 +968,9 @@ it("keeps chrome, sidebar search and geometry mounted while replacing only the p
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="en">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1054,7 +1075,9 @@ it("uses the authorized sidebar activation to mount its target without another p
     await act(async () =>
       root.render(
         <I18nProvider>
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1112,7 +1135,9 @@ it.each([
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="en">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1160,7 +1185,9 @@ it("renders /404 directly with only the Back to Explore action and without loadi
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="en">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1206,7 +1233,9 @@ it("shows the desktop guide on narrow mobile viewports when opening an editor ro
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="en">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1275,7 +1304,9 @@ it("shows a localized sign-in gate without generic failure or English auth error
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="zh-CN">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1327,7 +1358,9 @@ it("shows localized workspace-mismatch guidance when an authenticated user opens
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="zh-CN">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );
@@ -1378,7 +1411,9 @@ it("preserves auth_unavailable recovery banner and retry UI when /preview/open r
     await act(async () =>
       root.render(
         <I18nProvider initialLocale="zh-CN">
-          <MotionApp />
+          <LegacyStudioSlots>
+            <MotionApp />
+          </LegacyStudioSlots>
         </I18nProvider>,
       ),
     );

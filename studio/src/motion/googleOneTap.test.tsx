@@ -25,7 +25,7 @@ import {
   type GoogleAccountsIdInitializeConfig,
   type GooglePromptMomentNotification,
 } from "./googleOneTap";
-import { WorkspaceGoogleOneTap } from "./navigation/WorkspaceFrame";
+import { WorkspaceGoogleOneTap } from "../legacy-host/WorkspaceGoogleOneTap";
 import { OD_SILENT_SIGNIN_OPT_OUT_KEY } from "./odSilentSignIn";
 
 const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];

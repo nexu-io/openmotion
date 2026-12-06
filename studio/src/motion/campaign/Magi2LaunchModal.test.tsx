@@ -50,7 +50,8 @@ vi.mock("../tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("../entitlementModalBus", () => ({ markExternalCheckoutPending: vi.fn() }));
 
 import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from "./ExploreBlackFridayHero";
-import { MAGI2_MODAL_EXIT_MS, Magi2LaunchModal } from "./Magi2LaunchModal";
+import { MAGI2_MODAL_EXIT_MS } from "./Magi2LaunchModal";
+import { LegacyMagi2Modal as Magi2LaunchModal } from "../../legacy-host/LegacyStudioSlots";
 import { markExternalCheckoutPending } from "../entitlementModalBus";
 import { trackMotion } from "../tracking";
 import "../../legacy-host/standaloneTracking.testHelpers";

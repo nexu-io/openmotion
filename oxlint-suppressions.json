@@ -5647,7 +5647,7 @@
   },
   "studio/src/utils/platformHost.ts": {
     "od/no-swallowed-catch": {
-      "count": 23
+      "count": 16
     }
   },
   "studio/src/utils/previewCompositionSize.ts": {

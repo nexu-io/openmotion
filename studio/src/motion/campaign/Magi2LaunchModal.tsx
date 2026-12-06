@@ -5,7 +5,6 @@ import { createMotionPortal } from "../../utils/motionDom";
 import { Button } from "open-design-ui/button";
 import { useDialogBehavior } from "../../components/ui/useDialogBehavior";
 import { useI18n } from "./campaign.shellBridge";
-import { useAccountSummary } from "./campaign.shellBridge";
 import { trackMotion } from "./campaign.shellBridge";
 import magi2PosterUrl from "./black-friday-modal/magi2-planet-poster.webp";
 import { blackFridayActive } from "./campaignWindow";
@@ -37,9 +36,11 @@ function prefersReducedMotion(): boolean {
 }
 
 export function Magi2LaunchModal({
+  consoleUrl,
   trackingPage,
   suppressed = false,
 }: {
+  consoleUrl?: string;
   trackingPage: CreativePage;
   suppressed?: boolean;
 }) {
@@ -60,7 +61,6 @@ export function Magi2LaunchModal({
 
   const externallySuppressed = suppressed || (!forcePreview && !blackFridayActive());
   const canOpen = !dismissed && !externallySuppressed;
-  const { account } = useAccountSummary({ eager: false });
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -272,7 +272,7 @@ export function Magi2LaunchModal({
   }
 
   const copy = resolveMagi2ModalCopy(locale, t, arm);
-  const ctaHref = buildMagi2ConsolePlanUrl(entryId, { consoleUrl: account?.consoleUrl });
+  const ctaHref = buildMagi2ConsolePlanUrl(entryId, { consoleUrl: consoleUrl });
   const [initH, initM, initS, initCs] = readMagi2CountdownParts(Date.now(), forcePreview);
 
   const handleCtaClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -287,7 +287,7 @@ export function Magi2LaunchModal({
       hook_id: hookId,
       interaction_method: method,
     });
-    const targetUrl = buildMagi2ConsolePlanUrl(clickedEntryId, { consoleUrl: account?.consoleUrl });
+    const targetUrl = buildMagi2ConsolePlanUrl(clickedEntryId, { consoleUrl: consoleUrl });
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
     openCampaignCheckout(event, hookId, clickedEntryId, MAGI2_MODAL_CAMPAIGN_ID);

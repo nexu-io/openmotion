@@ -1,16 +1,14 @@
-import { isDesktopApp as isDesktopShell } from "../../utils/platformHost";
+import { isDesktopApp as isDesktopShell } from "../../utils/desktopHost";
 import { runtimeMode } from "../hostRuntime";
 
 export {
   exportDesktopDiagnosticBundle,
   getDesktopHostBridge,
-  openBillingAndRefreshOnFocus,
   openExternalUrl,
-  startDesktopBrowserLogin,
   subscribeDesktopMenuActions,
   syncDesktopTheme,
   useDesktopChrome,
-} from "../../utils/platformHost";
+} from "../../utils/desktopHost";
 
 export function isDesktopApp(): boolean {
   const mode = runtimeMode();

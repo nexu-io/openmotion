@@ -4,5 +4,5 @@ export {
   SettingsDialog,
   SettingsError,
   SettingsLoading,
-} from "../settingsPrimitives";
+} from "../billing/settingsPrimitives";
 export { settingsSectionLabel } from "../settingsMeta";

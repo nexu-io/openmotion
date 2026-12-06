@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { LegacySettingsBinding } from "../motion/shell/legacySettings";
 import type { Locale } from "../i18n/I18n";
+import { LegacyStudioSlots } from "./LegacyStudioSlots";
 import { standaloneLanguage } from "./standaloneTestHelpers";
 
 export function LegacyChromeTestHarness({
@@ -17,7 +18,7 @@ export function LegacyChromeTestHarness({
   return (
     <ShellProvider context={host.context}>
       <LegacySettingsBinding.Provider value={host.bindSettings}>
-        {children}
+        <LegacyStudioSlots>{children}</LegacyStudioSlots>
       </LegacySettingsBinding.Provider>
     </ShellProvider>
   );

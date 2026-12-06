@@ -10,8 +10,8 @@ import { assetRequest, uploadLibraryAsset } from "./assetClient";
 import { AssetUploadError } from "./assetUploadError";
 import { assetMediaUrl, type LibraryAsset } from "../../../shared/asset-library";
 import { resetVideoFrameThumbnailLoaderForTests } from "../components/ui/videoFrameThumbnailLoader";
-
-vi.mock("@/shell/i18n", () => ({
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({
     t: (text: string, values?: Record<string, string | number>) =>
       text.replace(/\{(\w+)\}/g, (match, key) => String(values?.[key] ?? match)),
