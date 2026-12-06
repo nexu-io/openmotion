@@ -30,7 +30,7 @@ export function EntitlementModalHost() {
   useEffect(() => {
     const onReturn = () => {
       if (document.visibilityState !== "visible") return;
-      void refreshExternalCheckout();
+      void refreshExternalCheckout(notifyProvidersChanged);
     };
     window.addEventListener("focus", onReturn);
     document.addEventListener("visibilitychange", onReturn);
@@ -61,7 +61,7 @@ export function EntitlementModalHost() {
   );
 }
 
-export async function refreshExternalCheckout() {
+export async function refreshExternalCheckout(notifyProvidersChanged?: () => void) {
   const pending = consumeExternalCheckoutPending();
   if (!pending) return;
   const reportRefresh = (outcome: "success" | "failure", planAfter?: string) => {
@@ -80,7 +80,7 @@ export async function refreshExternalCheckout() {
   };
   try {
     const summary = await refreshAccountSummary(true, { notifyAccountChanged: true });
-    notifyProvidersChanged();
+    notifyProvidersChanged?.();
     const rawPlan = summary?.plan;
     const normalized =
       typeof rawPlan === "string" && rawPlan.trim()
