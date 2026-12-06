@@ -1,5 +1,6 @@
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
+import { useArrival } from "./pageViews";
 import type { McpEntry } from "./pageTracking";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ModelKind } from "../../../shared/provider-directory";
@@ -84,9 +85,7 @@ export function SettingsCenter({
     t(item.label).toLowerCase().includes(search.toLowerCase()),
   );
   // One view per section shown; the section is remounted for each route.
-  useEffect(() => {
-    tracking.reportSettingsPageView(effectiveSection, hasProject);
-  }, [effectiveSection]);
+  useArrival(effectiveSection, () => tracking.reportSettingsPageView(effectiveSection, hasProject));
   const onSection = (next: SettingsSection) => {
     if (next !== effectiveSection)
       tracking.reportSettingsClick("settings_nav", "section_select", { settings_section: next });

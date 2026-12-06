@@ -1,5 +1,6 @@
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
+import { useArrival } from "./pageViews";
 import { destinationTarget, reportCreativePageView } from "./exploreTracking";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { assetVersion, type LibraryAsset } from "../../../shared/asset-library";
@@ -206,20 +207,17 @@ export function AssetsPage({
   const soundEffectsEnabled = useCloudFeatureEnabled("soundEffects");
   // One page view each time the library is shown; the page stays mounted while hidden. Inside a Design, Cinema or
   // Sound Studio the same page is that Studio's form, so it reports the Studio and scene instead of the library.
-  useEffect(() => {
-    if (!active) return;
+  const arrival = studio
+    ? `${studio.destination.studio.id}/${studio.destination.scene.id}/${Boolean(studio.destination.landing)}`
+    : "assets";
+  useArrival(active ? arrival : null, () => {
     if (studio)
       reportCreativePageView("creative_studio", hasProject, {
         ...destinationTarget(studio.destination),
         landing: Boolean(studio.destination.landing),
       });
     else tracking.reportAssetsPageView(hasProject);
-  }, [
-    active,
-    studio?.destination.studio.id,
-    studio?.destination.scene.id,
-    studio?.destination.landing,
-  ]);
+  });
   const audioStudio = studio?.openCreate ? studio : undefined;
   const hasGuide = Boolean(
     studio?.destination.landing || layout === "workbench" || draft.guideExample,

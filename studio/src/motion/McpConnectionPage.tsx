@@ -61,6 +61,7 @@ import {
 import { readMcpGalleryPosition } from "./mcpGallery";
 import { mcpAdvantagePillars, mcpQuickFaq, type McpCaseTarget } from "./mcpShowcaseData";
 import * as tracking from "./pageTracking";
+import { useArrival } from "./pageViews";
 import {
   localizedSkillPrompt,
   motionSkills,
@@ -146,9 +147,7 @@ export function McpConnectionPage({
   }, [client.id]);
 
   // One page view per opening, with the control that opened it and the client tab it opened on.
-  useEffect(() => {
-    tracking.reportMcpPageView(entry, clientKey, hasProject);
-  }, []);
+  useArrival("mcp", () => tracking.reportMcpPageView(entry, clientKey, hasProject));
 
   useEffect(() => {
     if (!setupResult?.copied) return;

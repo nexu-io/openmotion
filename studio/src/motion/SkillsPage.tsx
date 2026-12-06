@@ -53,6 +53,7 @@ import { Popover } from "../components/ui/Popover";
 import { Tooltip } from "../components/ui/Tooltip";
 import { Collapsible } from "@base-ui/react/collapsible";
 import * as tracking from "./pageTracking";
+import { useArrival } from "./pageViews";
 import { useSkillLayoutMotion } from "./useSkillLayoutMotion";
 import "./skills.css";
 
@@ -236,9 +237,7 @@ export function SkillsPage({
     setParameters(next);
   };
   // One page view per visit; one detail view per opened Skill; one search result per settled query (500 ms after typing stops).
-  useEffect(() => {
-    if (!detailOnly) tracking.reportSkillsPageView(hasProject);
-  }, []);
+  useArrival(detailOnly ? null : "skills", () => tracking.reportSkillsPageView(hasProject));
   const detailView = useRef<string | undefined>(undefined),
     searchId = useRef<string | undefined>(undefined);
   useEffect(() => {

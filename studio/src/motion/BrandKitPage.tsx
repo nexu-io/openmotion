@@ -31,6 +31,7 @@ import {
   type BrandKit,
 } from "./brandKitClient";
 import * as tracking from "./pageTracking";
+import { useArrival } from "./pageViews";
 import { isDeferredP2Error } from "./p2Deferred";
 import "./brand-kits.css";
 
@@ -176,9 +177,7 @@ export function BrandKitPage({
   );
   const selected = kits?.find((kit) => kit.id === detailId);
   // One page view per visit; one detail view per opened kit, reported once its record is loaded.
-  useEffect(() => {
-    tracking.reportBrandKitPageView(collection, hasProject);
-  }, []);
+  useArrival("brand-kit", () => tracking.reportBrandKitPageView(collection, hasProject));
   const detailView = useRef<string | undefined>(undefined);
   useEffect(() => {
     detailView.current = selected ? tracking.newTrackingId() : undefined;

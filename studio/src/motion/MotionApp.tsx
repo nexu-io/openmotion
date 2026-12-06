@@ -4,14 +4,14 @@ import {
   type PreparedPreviewLease,
 } from "../player/lib/previewLease";
 import { useStudioHost } from "./StudioHost";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useInRouterContext, useLocation } from "react-router";
 import { WorkspaceFrame } from "./navigation/WorkspaceFrame";
 import { requestedProject, validWorkspaceProject, type WorkspaceRoute } from "./workspaceRouting";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
-import { trackMotion } from "@/shell/tracking";
+import { useStudioLoadReport } from "./pageViews";
 import {
   workspaceHref,
   workspacePagePathname,
@@ -111,27 +111,12 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
       opened,
     });
   }, []);
-  const view = useRef({ id: crypto.randomUUID(), started: performance.now(), sent: false });
-  useEffect(() => {
-    if (view.current.sent || (!ready && !routeError && !libraryOnly)) return;
-    view.current.sent = true;
-    const embedded = new URLSearchParams(location.search).get("embed") === "1";
-    if (ready || libraryOnly)
-      void trackMotion("page_view", {
-        page_name: "studio",
-        view_id: view.current.id,
-        embedded,
-        has_project: Boolean(ready?.artifact),
-      });
-    if (routeError && routeError.kind !== "auth_required") {
-      void trackMotion("studio_load_result", {
-        load_id: view.current.id,
-        outcome: "failure",
-        embedded,
-        duration_ms: Math.min(86_400_000, Math.round(performance.now() - view.current.started)),
-      });
-    }
-  }, [projectId, sessionId, ready, routeError, libraryOnly]);
+  useStudioLoadReport({
+    ready: Boolean(ready),
+    libraryOnly,
+    hasProject: Boolean(ready?.artifact),
+    routeError,
+  });
   useEffect(() => {
     const onAccountChanged = () => {
       setRoute((previous) => (previous.opened ? { ...previous, opened: undefined } : previous));
