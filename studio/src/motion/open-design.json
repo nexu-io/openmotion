@@ -18,6 +18,166 @@
     ],
     "optionalCapabilities": ["models@1"],
     "tracking": { "product": "openmotion" },
+    "storage": {
+      "schemaVersion": 1,
+      "legacyKeys": [
+        { "key": "hf-studio-debug", "legacy": "hf-studio-debug", "area": "local" },
+        {
+          "key": "hf-studio-browser-export",
+          "legacy": "hf-studio-browser-export",
+          "area": "local"
+        },
+        {
+          "key": "hf-studio-render-settings",
+          "legacy": "hf-studio-render-settings",
+          "area": "local"
+        },
+        {
+          "key": "hf-studio-ui-preferences",
+          "legacy": "hf-studio-ui-preferences",
+          "area": "local"
+        },
+        { "key": "hf-thumbnails-index", "legacy": "hf-thumbnails-index", "area": "local" },
+        {
+          "key": "hyperframes-studio:feedbackAnsweredAt",
+          "legacy": "hyperframes-studio:feedbackAnsweredAt",
+          "area": "local"
+        },
+        {
+          "key": "hyperframes-studio:feedbackDismissedAt",
+          "legacy": "hyperframes-studio:feedbackDismissedAt",
+          "area": "local"
+        },
+        {
+          "key": "hyperframes-studio:telemetryDisabled",
+          "legacy": "hyperframes-studio:telemetryDisabled",
+          "area": "local"
+        },
+        {
+          "key": "hyperframes-studio:telemetryNoticeShown",
+          "legacy": "hyperframes-studio:telemetryNoticeShown",
+          "area": "local"
+        },
+        {
+          "key": "motion-asset-filmstrip-width",
+          "legacy": "motion-asset-filmstrip-width",
+          "area": "local"
+        },
+        {
+          "key": "motion-asset-inspector-width",
+          "legacy": "motion-asset-inspector-width",
+          "area": "local"
+        },
+        {
+          "key": "motion-assets-creator-width",
+          "legacy": "motion-assets-creator-width",
+          "area": "local"
+        },
+        {
+          "key": "motion-studio-controls-width",
+          "legacy": "motion-studio-controls-width",
+          "area": "local"
+        },
+        { "key": "motion.home.draft.v1", "legacy": "motion.home.draft.v1", "area": "local" },
+        { "key": "motion.mvp.dock.v1", "legacy": "motion.mvp.dock.v1", "area": "local" },
+        { "key": "motion.studio.locale", "legacy": "motion.studio.locale", "area": "local" },
+        { "key": "om.design.sidebar", "legacy": "om.design.sidebar", "area": "local" },
+        {
+          "key": "opendesign.scenario.poolCollapsed",
+          "legacy": "opendesign.scenario.poolCollapsed",
+          "area": "local"
+        },
+        {
+          "key": "opendesign.scenario.poolWidth",
+          "legacy": "opendesign.scenario.poolWidth",
+          "area": "local"
+        },
+        {
+          "key": "opendesign.scenario.workbenchWidth",
+          "legacy": "opendesign.scenario.workbenchWidth",
+          "area": "local"
+        },
+        {
+          "key": "openmotion.black-friday-banner.dismissed-on",
+          "legacy": "openmotion.black-friday-banner.dismissed-on",
+          "area": "local"
+        },
+        {
+          "key": "openmotion.export-upsell.dismissed",
+          "legacy": "openmotion.export-upsell.dismissed",
+          "area": "local"
+        },
+        {
+          "key": "openmotion.local-agent-handoff.dismissed",
+          "legacy": "openmotion.local-agent-handoff.dismissed",
+          "area": "local"
+        },
+        {
+          "key": "hf-studio-hidden-renders:*",
+          "legacy": "hf-studio-hidden-renders:*",
+          "area": "local"
+        },
+        {
+          "key": "hf-studio-ui-preferences:*",
+          "legacy": "hf-studio-ui-preferences:*",
+          "area": "local"
+        },
+        { "key": "motion.mvp.dock.v1:*", "legacy": "motion.mvp.dock.v1:*", "area": "local" },
+        {
+          "key": "motion.conversation.draft.v1:*",
+          "legacy": "motion.conversation.draft.v1:*",
+          "area": "local"
+        },
+        { "key": "om:multipart:v1:*", "legacy": "om:multipart:v1:*", "area": "local" },
+        {
+          "key": "opendesign.artifact-browser.v1:*",
+          "legacy": "opendesign.artifact-browser.v1:*",
+          "area": "local"
+        },
+        {
+          "key": "openmotion.template-guide.v1:*",
+          "legacy": "openmotion.template-guide.v1:*",
+          "area": "local"
+        },
+        {
+          "key": "hyperframes-studio:feedbackAskedThisSession",
+          "legacy": "hyperframes-studio:feedbackAskedThisSession",
+          "area": "session"
+        },
+        {
+          "key": "hyperframes-studio:sessionStartFired",
+          "legacy": "hyperframes-studio:sessionStartFired",
+          "area": "session"
+        },
+        {
+          "key": "motion.template-handoff.pending",
+          "legacy": "motion.template-handoff.pending",
+          "area": "session"
+        },
+        {
+          "key": "motion.template-handoff.preview",
+          "legacy": "motion.template-handoff.preview",
+          "area": "session"
+        },
+        {
+          "key": "motion.template-handoff.results",
+          "legacy": "motion.template-handoff.results",
+          "area": "session"
+        },
+        { "key": "od_bf_magi2_modal_seen", "legacy": "od_bf_magi2_modal_seen", "area": "session" },
+        {
+          "key": "openmotion-brand-story-review",
+          "legacy": "openmotion-brand-story-review",
+          "area": "session"
+        },
+        { "key": "hf-edit-draft:*", "legacy": "hf-edit-draft:*", "area": "session" },
+        {
+          "key": "opendesign.session-error:*",
+          "legacy": "opendesign.session-error:*",
+          "area": "session"
+        }
+      ]
+    },
     "app": {
       "mount": { "expose": "./App", "version": "1" },
       "nav": [
