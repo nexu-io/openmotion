@@ -1,6 +1,7 @@
 import { createHostBridge, type MountContext } from "@opendesignai/contracts";
 import { legacyRuntimeEnv } from "./env";
 import { createLegacyI18n } from "./i18n";
+import { legacyStorageProvider } from "./storage";
 import { legacyTracking, standaloneHostInfo } from "./tracking";
 
 export function createLegacyHost() {
@@ -10,6 +11,7 @@ export function createLegacyHost() {
     providers: [
       i18n.provider,
       legacyTracking,
+      legacyStorageProvider(),
       { id: "chrome@1", status: "degraded", methods: i18n.chrome },
     ],
   });

@@ -65,6 +65,12 @@ it("exposes the runtime context and the standalone language through i18n@1", asy
   expect(await bridge.capabilities()).toEqual([
     expect.objectContaining({ name: "i18n", version: "1.0.0", status: "available" }),
     expect.objectContaining({ name: "tracking", version: "1.0.0", status: "available" }),
+    expect.objectContaining({
+      name: "storage",
+      version: "1.0.0",
+      status: "available",
+      methods: ["get", "set", "remove"],
+    }),
     expect.objectContaining({ name: "chrome", status: "degraded", methods: ["setTitle"] }),
   ]);
   expect(await bridge.invoke("i18n@1", "listLocales")).toEqual({
