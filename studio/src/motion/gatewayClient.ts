@@ -1,5 +1,5 @@
 import type { GatewayStatus, Model, GenerationJob, GenerateInput } from "../../../shared/gateway";
-import { classifyAuthHttpError, notifyAuthRecovery } from "@/shell/authDrafts";
+import { classifyAuthFailure, reportAuthFailure } from "./sessionIntents";
 export type {
   GatewayStatus,
   Model,
@@ -44,7 +44,6 @@ function ensureGatewayInvalidationListener(): void {
   if (gatewayListenerRegistered || typeof window === "undefined") return;
   gatewayListenerRegistered = true;
   window.addEventListener("motion:gateway-changed", invalidateGatewayCache);
-  window.addEventListener("motion:account-changed", invalidateGatewayCache);
 }
 
 export async function gatewayRequest<T>(
@@ -87,13 +86,13 @@ export async function gatewayRequest<T>(
     if (code) error.code = code;
     if (typeof data.errorCode === "string") error.errorCode = data.errorCode;
     if (data.applied === false) error.applied = false;
-    const authRecovery = classifyAuthHttpError(response.status, data, message);
+    const authRecovery = classifyAuthFailure(response.status, data, message, code);
     const isMutating = method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD";
     if (
       authRecovery &&
       (authRecovery.kind === "auth_unavailable" || (isMutating && !options?.suppressAuthRecovery))
     ) {
-      notifyAuthRecovery(authRecovery);
+      void reportAuthFailure(authRecovery);
     }
     throw error;
   }

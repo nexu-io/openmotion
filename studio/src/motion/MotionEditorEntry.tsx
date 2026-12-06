@@ -9,8 +9,7 @@ import { ArtifactViewer } from "./ArtifactViewer";
 import { EditorOpeningGateHost } from "./editorOpeningGate";
 import { RecoveryScreen } from "../components/RecoveryScreen";
 import { RemixIcon } from "../icons/RemixIcons";
-import { buildLoginUrl } from "@/shell/session";
-import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
+import { requestSignIn } from "./sessionSdk";
 
 export type MotionRouteError =
   | { kind: "auth_required"; sessionExpired: boolean }
@@ -87,14 +86,9 @@ export function MotionEditorEntry({
 function ProjectAuthRequiredScreen({ sessionExpired }: { sessionExpired: boolean }) {
   const { t } = useI18n();
   const handleSignIn = () => {
-    const loginUrl = buildLoginUrl(undefined, {
+    void requestSignIn({
       hookId: sessionExpired ? "session_expired_401" : "header_signin",
     });
-    if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl });
-      return;
-    }
-    window.location.assign(loginUrl);
   };
   return (
     <>

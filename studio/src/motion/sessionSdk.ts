@@ -1,0 +1,137 @@
+import type { MountContext, SessionAccount, SignInRequest } from "@opendesignai/contracts";
+import { createShellSdk } from "@opendesignai/shell-sdk";
+import { useEffect, useSyncExternalStore } from "react";
+import { invalidateGatewayCache } from "./gatewayClient";
+import { setPrivateSwrIdentity } from "./swrCache";
+
+const initial = { account: null, error: false };
+const empty = () => initial;
+const noop = () => {};
+const subscribeEmpty = () => noop;
+
+function normalizeAccount(account: SessionAccount): SessionAccount {
+  switch (account.state) {
+    case "signed-in":
+    case "signed-out":
+    case "reauth-required":
+    case "unavailable":
+      return account;
+    default:
+      return { state: "unavailable" };
+  }
+}
+
+function createSessionBinding(bridge: MountContext["bridge"], standalone: boolean) {
+  const sdk = createShellSdk(bridge, []);
+  const listeners = new Set<() => void>();
+  let snapshot: { account: SessionAccount | null; error: boolean } = initial;
+  let revision = 0;
+  let pending: Promise<void> | undefined;
+  let disposed = false;
+
+  const publish = (account: SessionAccount | null, error = false) => {
+    snapshot = { account: account && normalizeAccount(account), error };
+    if (snapshot.account) {
+      const { state, user, workspace } = snapshot.account;
+      setPrivateSwrIdentity(
+        state === "signed-in"
+          ? { userId: user?.id ?? "signed-in", workspaceId: workspace?.id ?? "default" }
+          : null,
+      );
+    }
+    for (const listener of listeners) listener();
+  };
+  const unsubscribe = sdk.session.on("accountChanged", (account) => {
+    revision++;
+    invalidateGatewayCache();
+    publish(account);
+  });
+
+  return {
+    sdk,
+    standalone,
+    snapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    load() {
+      if (snapshot.account || pending) return;
+      const requested = revision;
+      pending = sdk.session.getAccount().then((result) => {
+        pending = undefined;
+        if (disposed || requested !== revision) return;
+        if (result.ok) publish(result.data);
+        else publish(null, true);
+      });
+    },
+    dispose() {
+      disposed = true;
+      listeners.clear();
+      unsubscribe();
+    },
+  };
+}
+
+const bindings = new Set<ReturnType<typeof createSessionBinding>>();
+const subscribers = new Set<() => void>();
+const notify = () => {
+  for (const subscriber of subscribers) subscriber();
+};
+
+export function connectMotionSession(bridge: MountContext["bridge"], standalone: boolean) {
+  const binding = createSessionBinding(bridge, standalone);
+  bindings.add(binding);
+  notify();
+  return () => {
+    bindings.delete(binding);
+    binding.dispose();
+    invalidateGatewayCache();
+    notify();
+  };
+}
+
+function currentBinding() {
+  return bindings.size === 1 ? bindings.values().next().value : undefined;
+}
+
+function subscribeBinding(listener: () => void) {
+  subscribers.add(listener);
+  return () => {
+    subscribers.delete(listener);
+  };
+}
+
+function useBinding() {
+  return useSyncExternalStore(subscribeBinding, currentBinding);
+}
+
+export function useAccountSummary({ eager = true } = {}) {
+  const binding = useBinding();
+  const account = useSyncExternalStore(
+    binding?.subscribe ?? subscribeEmpty,
+    binding?.snapshot ?? empty,
+  );
+  useEffect(() => {
+    if (eager) binding?.load();
+  }, [binding, eager]);
+  return account;
+}
+
+export function useStandaloneSession() {
+  return useBinding()?.standalone ?? true;
+}
+
+export function useSessionClient() {
+  return useBinding()?.sdk.session;
+}
+
+export function getSessionClient() {
+  return currentBinding()?.sdk.session;
+}
+
+export function requestSignIn(request: SignInRequest = {}) {
+  return currentBinding()?.sdk.chrome.requestSignIn(request);
+}

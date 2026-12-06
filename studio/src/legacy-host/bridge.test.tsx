@@ -7,6 +7,7 @@ import { pageMetadata } from "../../../packages/design-system/metadata.js";
 import { I18nProvider, LOCALE_STORAGE_KEY, languages, useI18n } from "../i18n/I18n";
 import * as localeChunks from "../i18n/importLocaleChunk";
 import { preloadAllLocales, resetLoadedLocalesForTest } from "../i18n/messages";
+import * as recoveryStore from "../motion/authRecoveryStore";
 import { safeLocalStorage } from "../utils/safeStorage";
 import { createLegacyHost } from "./bridge";
 
@@ -71,7 +72,12 @@ it("exposes the runtime context and the standalone language through i18n@1", asy
       status: "available",
       methods: ["get", "set", "remove"],
     }),
-    expect.objectContaining({ name: "chrome", status: "degraded", methods: ["setTitle"] }),
+    expect.objectContaining({ name: "session", version: "1.0.0", status: "available" }),
+    expect.objectContaining({
+      name: "chrome",
+      status: "degraded",
+      methods: ["setTitle", "requestSignIn"],
+    }),
   ]);
   expect(await bridge.invoke("i18n@1", "listLocales")).toEqual({
     ok: true,
@@ -267,4 +273,41 @@ it("keeps the new host's locale and preference after an unmounted host finishes 
   expect(changed).toHaveBeenCalledExactlyOnceWith({ locale: "ja" });
   expect(document.documentElement.lang).toBe("ja");
   expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe("ja");
+});
+
+it("round-trips the existing pending intent and reports an auth failure through the session SDK", async ({
+  onTestFinished,
+}) => {
+  const { connectShell } = await import("@opendesignai/shell-sdk");
+  const { context, dispose } = createLegacyHost();
+  onTestFinished(dispose);
+  const sdk = await connectShell(context.bridge);
+  const recovery = vi.spyOn(recoveryStore, "notifyAuthRecovery");
+  onTestFinished(() => recovery.mockRestore());
+  const intent = {
+    action: "use_template",
+    returnTo: "/explore?template=sample",
+    idempotencyKey: "request-1",
+    data: { templateId: "sample", autoResume: true },
+  };
+  expect(await sdk.session.savePendingIntent({ intent })).toEqual({ ok: true, data: null });
+  expect(await sdk.session.readPendingIntent()).toMatchObject({ ok: true, data: { intent } });
+  expect(await sdk.session.reportAuthFailure({ status: 401, code: "auth_required" })).toMatchObject(
+    {
+      ok: true,
+      data: { handled: true, kind: "auth_required" },
+    },
+  );
+  expect(recovery).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      draft: expect.objectContaining({ idempotencyKey: "request-1" }),
+      kind: "auth_required",
+    }),
+  );
+  expect(await sdk.session.clearPendingIntent()).toEqual({ ok: true, data: null });
+  expect(await sdk.session.readPendingIntent()).toEqual({ ok: true, data: { intent: null } });
+  expect(await sdk.chrome.requestSignIn({ returnTo: "//outside.example" })).toMatchObject({
+    ok: false,
+    error: { code: "INVALID_PARAMS" },
+  });
 });

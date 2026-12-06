@@ -19,7 +19,8 @@ const catalogState = vi.hoisted(() => ({
   catalog: defaultCatalog as typeof defaultCatalog | undefined,
   failed: false,
 }));
-vi.mock("./AccountSettings", () => ({
+vi.mock("./sessionSdk", async (original) => ({
+  ...(await original<typeof import("./sessionSdk")>()),
   useAccountSummary: () => ({ account: { state: account.state } }),
 }));
 vi.mock("./useMediaCatalog", () => ({

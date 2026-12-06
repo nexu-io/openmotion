@@ -18,7 +18,10 @@ vi.mock("./tracking", () => ({
     return "queued";
   }),
 }));
-vi.mock("./AccountSettings", () => ({ useAccountSummary: () => accountSummaryMock }));
+vi.mock("./sessionSdk", async (original) => ({
+  ...(await original<typeof import("./sessionSdk")>()),
+  useAccountSummary: () => accountSummaryMock,
+}));
 vi.mock("./useMediaCatalog", () => ({
   useMediaCatalog: () => ({
     catalog: {

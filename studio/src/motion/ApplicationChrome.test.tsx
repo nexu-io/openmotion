@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { subscribeLegacyAccountChanges } from "../legacy-host/accountChanges";
 import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupMounted, mountHost, trackedRoot } from "../components/ui/mountHost.testHelpers";
@@ -221,10 +222,10 @@ it("checks response.ok before suppressing One Tap and broadcasting sign-out from
   };
   const openSettings = vi.fn();
   const accountChanged = vi.fn();
-  window.addEventListener("motion:account-changed", accountChanged);
+  const unsubscribe = subscribeLegacyAccountChanges(accountChanged);
 
   try {
-    // 1. Failed logout (HTTP 500) must NOT suppress One Tap or dispatch motion:account-changed
+    // 1. Failed logout (HTTP 500) must NOT suppress One Tap or notify account subscribers
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify({ error: "failed" }), { status: 500 })),
@@ -244,7 +245,7 @@ it("checks response.ok before suppressing One Tap and broadcasting sign-out from
     expect(accountChanged).not.toHaveBeenCalled();
     expect(openSettings).toHaveBeenCalledWith("account");
 
-    // 2. Confirmed logout (HTTP 200) writes od_onetap_suppressed_once, disables auto-select, and dispatches motion:account-changed
+    // 2. Confirmed logout (HTTP 200) writes od_onetap_suppressed_once, disables auto-select, and notifies account subscribers
     openSettings.mockClear();
     vi.stubGlobal(
       "fetch",
@@ -257,7 +258,9 @@ it("checks response.ok before suppressing One Tap and broadcasting sign-out from
     await click(signOutOk);
     expect(sessionStorage.getItem("od_onetap_suppressed_once")).toBe("1");
     expect(disableAutoSelect).toHaveBeenCalledTimes(1);
-    expect(accountChanged).toHaveBeenCalledTimes(1);
+    expect(accountChanged).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ state: "signed-out" }),
+    );
     expect(openSettings).not.toHaveBeenCalled();
     // The header switches to signed-out in the same step (no flash) and the browser stays opted out of
     // background OpenDesign sync and One Tap until the next sign-in.
@@ -266,7 +269,7 @@ it("checks response.ok before suppressing One Tap and broadcasting sign-out from
     );
     expect(localStorage.getItem("om_od_silent_signin_opt_out")).toBe("1");
   } finally {
-    window.removeEventListener("motion:account-changed", accountChanged);
+    unsubscribe();
   }
 });
 

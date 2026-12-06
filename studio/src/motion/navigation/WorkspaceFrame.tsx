@@ -45,9 +45,7 @@ import { HOST_CAPABILITIES } from "../../../../shared/desktop-contract";
 import {
   exportDesktopDiagnosticBundle,
   getDesktopHostBridge,
-  isDesktopApp,
   openExternalUrl,
-  startDesktopBrowserLogin,
   subscribeDesktopMenuActions,
 } from "@/shell/host";
 import { discord, feishu } from "@/shell/community";
@@ -64,13 +62,19 @@ import type { McpEntry } from "../pageTracking";
 import { WorkspaceProjectNavigationContext, WorkspaceSidebar } from "./WorkspaceProjectNavigation";
 import { MobileEditorDesktopGuide } from "../MobileEditorDesktopGuide";
 import {
-  clearAuthPendingDraft,
-  currentReturnToPath,
-  readAuthPendingDraft,
-  saveAuthPendingDraft,
-  type AuthPendingDraft,
-} from "@/shell/authDrafts";
-import { buildLoginUrl, useAccountSummary } from "@/shell/session";
+  pendingIntent,
+  readMotionDraft,
+  readPendingIntent,
+  clearPendingDraft,
+  savePendingDraft,
+  type ResumableDraft,
+} from "../sessionIntents";
+import {
+  requestSignIn,
+  useAccountSummary as useSessionAccount,
+  useStandaloneSession,
+} from "../sessionSdk";
+import { buildLoginUrl, useLegacyBillingAccount } from "@/shell/session";
 import {
   changesWorkspaceDestination,
   defaultDesignScene,
@@ -109,12 +113,7 @@ import {
   useWorkspaceBlocker,
 } from "@/shell/router";
 import { OverlayLayer, RouteViewport } from "@/shell/viewport";
-import {
-  EntitlementModalHost,
-  hasEntitlementModalListeners,
-  openEntitlementModal,
-  useCloudWebMode,
-} from "@/shell/billing";
+import { EntitlementModalHost } from "@/shell/billing";
 import { isNotFoundSpaPath } from "../../../../shared/spa-routes";
 import { isCloudFeatureEnabled, useCloudFeatureEnabled } from "@/shell/features";
 import { parseProjectIdFromHash } from "../../utils/projectRouting";
@@ -581,8 +580,12 @@ function WorkspaceFrameInner({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [editorActive, openSettings, toggleSidebar]);
-  const cloudWeb = useCloudWebMode();
-  const guestMode = Boolean(workspace.authRequired);
+  const standaloneSession = useStandaloneSession();
+  const { account: sessionAccount } = useSessionAccount({ eager: !standaloneSession });
+  const guestMode = standaloneSession
+    ? Boolean(workspace.authRequired)
+    : sessionAccount?.state === "signed-out" && sessionAccount.guestMode === true;
+
   useEffect(() => {
     if (!guestMode || typeof window === "undefined") return;
     if (!window.location.hash.startsWith("#project/")) return;
@@ -604,41 +607,21 @@ function WorkspaceFrameInner({
     page.assets,
     page.studio,
   ]);
-  const startGuestSignIn = useCallback(
-    (intent: GuestSignInIntent) => {
-      const returnTo = currentReturnToPath();
-      saveAuthPendingDraft({
-        action: intent.action,
-        templateId: intent.templateId,
-        projectId: intent.projectId,
-        instruction: intent.instruction,
-        idempotencyKey: intent.idempotencyKey,
-        returnTo,
-        autoResume: true,
-      });
-      const fallbackHook =
-        intent.action === "use_template" || intent.action === "open_template_project"
-          ? "template_use"
-          : "header_signin";
-      if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-        openEntitlementModal({
-          mode: "guest",
-          hookId: fallbackHook,
-          returnTo,
-        });
-        return;
-      }
-      const loginUrl = buildLoginUrl(returnTo, { hookId: fallbackHook });
-      if (isDesktopApp()) {
-        void startDesktopBrowserLogin({ loginUrl, returnTo });
-      } else {
-        window.location.assign(loginUrl);
-      }
-    },
-    [cloudWeb],
-  );
+  const startGuestSignIn = useCallback((intent: GuestSignInIntent) => {
+    const hookId =
+      intent.action === "use_template" || intent.action === "open_template_project"
+        ? "template_use"
+        : "header_signin";
+    void readPendingIntent().then((previous) =>
+      requestSignIn({
+        mode: "guest",
+        hookId,
+        intent: pendingIntent({ ...intent, autoResume: true }, previous),
+      }),
+    );
+  }, []);
   const resumePendingDraft = useCallback(
-    async (draft: AuthPendingDraft): Promise<boolean> => {
+    async (draft: ResumableDraft): Promise<boolean> => {
       if (draft.action === "open_template_project") {
         return draft.projectId ? workspace.open("projects", draft.projectId) : false;
       }
@@ -696,35 +679,37 @@ function WorkspaceFrameInner({
   const autoResumeTimer = useRef<number | undefined>(undefined);
   const [autoResumeRetry, setAutoResumeRetry] = useState(0);
   useEffect(() => () => window.clearTimeout(autoResumeTimer.current), []);
+  const canResume =
+    Boolean(workspace.status) &&
+    !guestMode &&
+    (standaloneSession || sessionAccount?.state === "signed-in");
   useEffect(() => {
-    if (!workspace.status || guestMode || workspace.busy) return;
-    const pending = readAuthPendingDraft();
-    if (!pending?.autoResume) return;
-    if (pending.action === "open_editor" && !workspace.catalogLoaded) return;
-    const previous =
-      autoResumeRef.current?.key === pending.idempotencyKey ? autoResumeRef.current : null;
-    if (previous?.waiting) return;
-    const attempt = {
-      key: pending.idempotencyKey,
-      failures: previous?.failures ?? 0,
-      waiting: true,
-    };
-    autoResumeRef.current = attempt;
-    // A finished chain must not block a later sign-in that re-saves the same intent and key.
-    const release = () => {
-      if (autoResumeRef.current === attempt) autoResumeRef.current = null;
-    };
-    void resumePendingDraft(pending).then((ok) => {
-      const latest = readAuthPendingDraft();
-      if (!latest || latest.idempotencyKey !== pending.idempotencyKey) {
+    if (!canResume || workspace.busy) return;
+    let cancelled = false;
+    void readPendingIntent().then(async (pending) => {
+      const draft = readMotionDraft(pending);
+      if (cancelled || !draft?.autoResume) return;
+      if (draft.action === "open_editor" && !workspace.catalogLoaded) return;
+      const previous =
+        autoResumeRef.current?.key === draft.idempotencyKey ? autoResumeRef.current : null;
+      if (previous?.waiting) return;
+      const attempt = {
+        key: draft.idempotencyKey,
+        failures: previous?.failures ?? 0,
+        waiting: true,
+      };
+      autoResumeRef.current = attempt;
+      const release = () => {
+        if (autoResumeRef.current === attempt) autoResumeRef.current = null;
+      };
+      const ok = await resumePendingDraft(draft);
+      const latest = readMotionDraft(await readPendingIntent());
+      if (!latest || latest.idempotencyKey !== draft.idempotencyKey) {
         release();
-        return;
-      }
-      if (ok) {
+      } else if (ok) {
         release();
-        clearAuthPendingDraft();
+        await clearPendingDraft();
       } else if (latest.autoResume && attempt.failures < AUTO_RESUME_RETRY_DELAYS_MS.length) {
-        // A sign-in failure replaces the intent without autoResume, so only other failures retry here.
         autoResumeTimer.current = window.setTimeout(() => {
           attempt.failures += 1;
           attempt.waiting = false;
@@ -732,30 +717,17 @@ function WorkspaceFrameInner({
         }, AUTO_RESUME_RETRY_DELAYS_MS[attempt.failures]);
       } else {
         release();
-        saveAuthPendingDraft({
-          action: latest.action,
-          returnTo: latest.returnTo,
-          idempotencyKey: latest.idempotencyKey,
-          templateId: latest.templateId,
-          instruction: latest.instruction,
-          projectId: latest.projectId,
-          homeDraftSnapshot: latest.homeDraftSnapshot,
-          autoResume: false,
-        });
-        // The template detail is a modal dialog that makes the Continue prompt behind it inert.
+        await savePendingDraft({ ...latest, autoResume: false });
+        setAutoResumeRetry((value) => value + 1);
         if (readWorkspacePage(location.search, location.hash, workspacePathname()).template) {
           writeWorkspaceHistory(currentWorkspacePageHref({ template: null }), true);
         }
       }
     });
-  }, [
-    workspace.status,
-    workspace.catalogLoaded,
-    guestMode,
-    workspace.busy,
-    resumePendingDraft,
-    autoResumeRetry,
-  ]);
+    return () => {
+      cancelled = true;
+    };
+  }, [canResume, workspace.catalogLoaded, workspace.busy, resumePendingDraft, autoResumeRetry]);
   const libraryBusy = workspace.busy || blocked || Boolean(editorState?.blocked);
   const switchingDisabled = libraryBusy || (!workspace.status && !guestMode);
   const canReturnToBlockedEditor = Boolean(
@@ -1227,12 +1199,14 @@ function WorkspaceFrameInner({
         templatesPage={templatesPage}
         hasProject={Boolean(projectId)}
       />
-      <WorkspaceGoogleOneTap
-        bfBannerVisible={bfBannerVisible}
-        hostChrome={hostChrome}
-        showToast={navigationToast.showToast}
-        dismissToast={navigationToast.dismissToast}
-      />
+      {standaloneSession && (
+        <WorkspaceGoogleOneTap
+          bfBannerVisible={bfBannerVisible}
+          hostChrome={hostChrome}
+          showToast={navigationToast.showToast}
+          dismissToast={navigationToast.dismissToast}
+        />
+      )}
       <StudioToastViewport {...navigationToast} />
       <StudioConnectionToast reconnecting={reconnecting} />
       <DesktopUpdatePrompt />
@@ -1290,9 +1264,10 @@ function WorkspaceFrameInner({
             onNavigateSound={openAudioNav}
           />
           <AuthRecoveryNotice
-            signedIn={!guestMode && Boolean(workspace.status)}
+            signedIn={canResume}
             onRetry={workspace.retryConnection}
             onResumePendingDraft={resumePendingDraft}
+            pendingRevision={autoResumeRetry}
           />
           <div className="motion-workspace">
             {isRoutePending && (
@@ -1423,7 +1398,7 @@ export function WorkspaceGoogleOneTap({
   navigateToLogin?: (url: string) => void;
 }) {
   const { locale, t } = useI18n();
-  const { account, error, refresh } = useAccountSummary();
+  const { account, error, refresh } = useLegacyBillingAccount();
   const oneTapErrorToastIdRef = useRef<number | null>(null);
   const handleOneTapError = useCallback(
     (_errorMessage: string, errorCode?: RegisteredLoginErrorCode) => {

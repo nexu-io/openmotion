@@ -1,5 +1,6 @@
-import { findMediaStudio, findTechniqueStudio } from "../../../shared/studio-catalog";
 // @vitest-environment happy-dom
+import { installLegacySessionTestHooks } from "./sessionTestHelpers";
+import { findMediaStudio, findTechniqueStudio } from "../../../shared/studio-catalog";
 import { act, useState, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -67,6 +68,7 @@ const props: ComponentProps<typeof AssetComposer> = {
   onError: vi.fn(),
   onClose: vi.fn(),
 };
+installLegacySessionTestHooks();
 beforeEach(() => {
   vi.clearAllMocks();
   gatewayRequest.mockReset();
@@ -218,7 +220,6 @@ it("sends one reference to an account image model that reports editing support",
     }),
   );
 });
-
 it.each(["image", "video"] as const)(
   "uses the model reference contract for Cloud %s",
   async (modality) => {
@@ -2835,7 +2836,6 @@ it("uses action-verb CTAs for remove-background and relight, exposes full picker
       providers: [{ id: "opendesign", label: "OpenDesign Cloud", available: true }],
     },
   };
-
   for (const [sceneId, expectedAction] of [
     ["remove-background", "Remove background"],
     ["relight", "Relight"],

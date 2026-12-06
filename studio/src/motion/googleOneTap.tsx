@@ -1,4 +1,5 @@
 import { motionPortalContainer } from "../utils/motionDomTarget";
+import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
 import { useEffect, useRef, useState } from "react";
 import { normalizeDesktopHandoffPlanTier } from "../../../shared/desktop-auth-handoff";
 import { isDesktopApp } from "../utils/platformHost";
@@ -1073,10 +1074,8 @@ export function useMotionGoogleOneTap({
             onSuccessRef.current?.();
             clearPrivateSwrCache();
             await refreshRef.current();
-            window.dispatchEvent(new Event("motion:account-changed"));
+            notifyLegacyAccountChanged();
 
-            // The refreshed signed-in account ends this prompt run, so only a logout since it started cancels
-            // the Pricing redirect. The page is refreshed first so Back from Pricing shows the signed-in state.
             if (!redirectToPricing || generationAtStart !== oneTapGeneration) return;
             await successTracked.catch(() => undefined);
             if (generationAtStart !== oneTapGeneration) return;

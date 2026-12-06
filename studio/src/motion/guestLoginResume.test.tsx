@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
+import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -44,6 +46,7 @@ let assign: ReturnType<typeof vi.spyOn>;
 
 beforeAll(() => preloadAllWorkspacePages());
 
+installLegacySessionTestHooks();
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
@@ -440,7 +443,7 @@ it("resumes again when a later sign-in in the same page re-saves the same intent
   });
   expect(again.idempotencyKey).toBe(intent.idempotencyKey);
   await act(async () => {
-    window.dispatchEvent(new Event("motion:account-changed"));
+    notifyLegacyAccountChanged();
   });
   await settle(
     () => api.createdProjects().length > 0 && location.pathname.startsWith("/editor/"),

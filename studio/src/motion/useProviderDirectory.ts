@@ -1,3 +1,4 @@
+import { useSessionClient } from "./sessionSdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   DirectoryModel,
@@ -148,13 +149,14 @@ export function useProviderDirectory() {
       active = false;
     };
   }, [revision]);
+  const session = useSessionClient();
   useEffect(() => {
     window.addEventListener("motion:gateway-changed", refresh);
-    window.addEventListener("motion:account-changed", refresh);
+    const unsubscribe = session?.on("accountChanged", refresh);
     return () => {
       window.removeEventListener("motion:gateway-changed", refresh);
-      window.removeEventListener("motion:account-changed", refresh);
+      unsubscribe?.();
     };
-  }, [refresh]);
+  }, [refresh, session]);
   return { data, error, authRequired, refresh };
 }

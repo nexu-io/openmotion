@@ -1,3 +1,7 @@
+import {
+  notifyLegacyAccountChanged,
+  subscribeLegacyAccountChanges,
+} from "../legacy-host/accountChanges";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import * as tracking from "./pageTracking";
@@ -64,6 +68,7 @@ export interface CloudWorkspaceSummary {
 
 export interface CloudAccountSummary extends AccountSummary {
   userId?: string;
+  user?: AccountSummary["user"] & { avatarUrl?: string };
   appUserId?: string | null;
   authMode?: "oidc" | "dev";
   authMethod?: "session_cookie" | "pat" | "oauth_bearer" | "oidc_jwt" | "dev_bypass";
@@ -169,6 +174,7 @@ function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSumm
         ? {
             name: raw.user.name ?? raw.user.displayName ?? undefined,
             email: raw.user.email ?? undefined,
+            avatarUrl: raw.user.avatarUrl ?? undefined,
           }
         : undefined,
       plan: raw.plan,
@@ -197,6 +203,7 @@ function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSumm
       ? {
           name: raw.user.displayName ?? raw.user.name ?? undefined,
           email: raw.user.email ?? undefined,
+          avatarUrl: raw.user.avatarUrl ?? undefined,
         }
       : undefined,
     plan,
@@ -313,6 +320,7 @@ export function isInsufficientBalanceError(error: string | null | undefined): bo
 }
 
 let cachedAccountSummary: CloudAccountSummary | null = null;
+export const getCachedAccountSummary = () => cachedAccountSummary;
 const accountSummaryListeners = new Set<(value: CloudAccountSummary | null) => void>();
 let accountRequestSequence = 0;
 let lastPublishedRequest = 0;
@@ -366,7 +374,9 @@ export async function refreshAccountSummary(
       consoleUrl: resolveDefaultConsoleUrl(),
       authMode: "oidc",
     } as const;
+    const changed = cachedAccountSummary && cachedAccountSummary.state !== "signed-out";
     publishAccountSummary(signedOut, request);
+    if (changed || options?.notifyAccountChanged) notifyLegacyAccountChanged(signedOut);
     return signedOut;
   }
   if (obsolete()) return;
@@ -384,12 +394,9 @@ export async function refreshAccountSummary(
         }
       : null,
   );
+  const changed = cachedAccountSummary && cachedAccountSummary.state !== account.state;
   publishAccountSummary(account, request);
-  if (scopeChanged || options?.notifyAccountChanged) {
-    window.dispatchEvent(
-      new CustomEvent("motion:account-changed", { detail: { accountSynced: true } }),
-    );
-  }
+  if (changed || scopeChanged || options?.notifyAccountChanged) notifyLegacyAccountChanged(account);
   return account;
 }
 
@@ -402,12 +409,9 @@ export function useAccountSummary(options?: { eager?: boolean }) {
     if (cachedAccountSummary !== null) {
       updateAccountState(cachedAccountSummary);
     }
-    const listener = (value: CloudAccountSummary | null) => {
-      updateAccountState(value);
-    };
-    accountSummaryListeners.add(listener);
+    accountSummaryListeners.add(updateAccountState);
     return () => {
-      accountSummaryListeners.delete(listener);
+      accountSummaryListeners.delete(updateAccountState);
     };
   }, []);
   const [error, setError] = useState(false);
@@ -434,18 +438,12 @@ export function useAccountSummary(options?: { eager?: boolean }) {
   );
   useEffect(() => {
     if (eager) void refresh();
-    const update = (event: Event) => {
-      if (
-        event instanceof CustomEvent &&
-        (event.detail as { accountSynced?: boolean } | null)?.accountSynced
-      )
-        return;
-      void refresh();
-    };
-    window.addEventListener("motion:account-changed", update);
+    const unsubscribe = subscribeLegacyAccountChanges((summary) => {
+      if (!summary) void refresh();
+    });
     return () => {
       request.current++;
-      window.removeEventListener("motion:account-changed", update);
+      unsubscribe();
     };
   }, [eager, refresh]);
   return { account, error, refresh, setAccount };
@@ -779,7 +777,7 @@ export function AccountSettings({
       clearPrivateSwrCache();
       resetMotionTrackingIdentity();
       notifyProvidersChanged();
-      window.dispatchEvent(new Event("motion:account-changed"));
+      notifyLegacyAccountChanged(getCachedAccountSummary() ?? undefined);
       toast.showToast(t("Signed out"), "info");
     } catch (error) {
       toast.showToast(

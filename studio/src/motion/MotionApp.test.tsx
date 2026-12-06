@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,6 +39,7 @@ vi.mock("./googleOneTap", async (importOriginal) => ({
 const id = "11111111-1111-1111-1111-111111111111";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 beforeAll(() => preloadAllWorkspacePages());
+installLegacySessionTestHooks();
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(preloadMotionProjectEditor).mockClear();

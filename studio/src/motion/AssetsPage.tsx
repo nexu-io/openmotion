@@ -1,3 +1,4 @@
+import { useSessionClient } from "./sessionSdk";
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
 import { useArrival } from "./pageViews";
@@ -100,6 +101,7 @@ export function AssetsPage({
   const { t } = useI18n(),
     toast = useToast();
   const cloudWeb = useCloudWebMode();
+  const session = useSessionClient();
   const { account } = useAccountSummary({ eager: cloudWeb });
   const isCloudGuest = studio?.guestPreview || (cloudWeb && account?.state === "signed-out");
   const cloudGuestAssets = !studio && isCloudGuest;
@@ -401,17 +403,14 @@ export function AssetsPage({
       void poll();
       timer = setInterval(() => void poll(), 2500);
     };
-    const onAccountChanged = () => {
-      if (!cancelled) startPolling();
-    };
     startPolling();
-    window.addEventListener("motion:account-changed", onAccountChanged);
+    const unsubscribe = session?.on("accountChanged", startPolling);
     return () => {
       cancelled = true;
       stopPolling();
-      window.removeEventListener("motion:account-changed", onAccountChanged);
+      unsubscribe?.();
     };
-  }, [active, refresh, historyRetry]);
+  }, [active, refresh, historyRetry, session]);
   useEffect(() => {
     if (!active || !selected) return;
     let cancelled = false;

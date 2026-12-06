@@ -1,3 +1,4 @@
+import { useSessionClient } from "./sessionSdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadGateway } from "./gatewayClient";
 
@@ -15,14 +16,15 @@ export function useMediaCatalog(active: boolean) {
     setFailed(false);
     setAttempt((value) => value + 1);
   }, []);
+  const session = useSessionClient();
   useEffect(() => {
     window.addEventListener("motion:gateway-changed", retry);
-    window.addEventListener("motion:account-changed", retry);
+    const unsubscribe = session?.on("accountChanged", retry);
     return () => {
       window.removeEventListener("motion:gateway-changed", retry);
-      window.removeEventListener("motion:account-changed", retry);
+      unsubscribe?.();
     };
-  }, [retry]);
+  }, [retry, session]);
   useEffect(() => {
     setFailed(false);
     setCatalog(undefined);

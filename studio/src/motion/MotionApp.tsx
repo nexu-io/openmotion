@@ -1,3 +1,4 @@
+import { useSessionClient } from "./sessionSdk";
 import {
   isolatedPreviewOrigin,
   preparePreviewLease,
@@ -27,7 +28,7 @@ import {
 import { prehydrateMotionRoute } from "./storage";
 import { StudioRouterProvider } from "@/shell/router";
 import { readWorkspacePage } from "./navigation/workspacePageRouting";
-import type { AuthRecoveryDetail } from "@/shell/authDrafts";
+import type { MotionAuthFailure } from "./sessionIntents";
 
 import { MotionEditorEntry, type MotionRouteError } from "./MotionEditorEntry";
 
@@ -36,7 +37,7 @@ const noPendingSaves = async () => {};
 function classifyRouteError(err: unknown): MotionRouteError {
   const apiErr = err as Error & {
     status?: number;
-    authRecovery?: AuthRecoveryDetail;
+    authRecovery?: MotionAuthFailure;
   };
   const message = apiErr?.message || "Workspace connection failed";
   if (apiErr?.authRecovery?.kind === "auth_required") {
@@ -65,6 +66,7 @@ export function MotionApp({ mounted = false }: { mounted?: boolean }) {
 }
 
 function MotionAppContent({ mounted }: { mounted: boolean }) {
+  const session = useSessionClient();
   const host = useStudioHost();
   const routerLocation = useLocation();
   const pathname = workspacePagePathname(routerLocation);
@@ -125,9 +127,8 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
       setRouteError(null);
       retry((value) => value + 1);
     };
-    window.addEventListener("motion:account-changed", onAccountChanged);
-    return () => window.removeEventListener("motion:account-changed", onAccountChanged);
-  }, []);
+    return session?.on("accountChanged", onAccountChanged);
+  }, [session]);
   useEffect(() => {
     if (ready || settingsPage) return;
     const controller = new AbortController();

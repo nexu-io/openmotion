@@ -34,7 +34,7 @@ import {
   isCloudEmptyCatalog,
   isUnifiedCloudGateway,
 } from "@/shell/modelSetup";
-import { upgradePlan, useAccountSummary } from "@/shell/session";
+import { upgradePlan, useComposerAccount } from "@/shell/session";
 import {
   hasEntitlementModalListeners,
   openEntitlementModal,
@@ -170,8 +170,8 @@ export function SoundComposer({
   }, []);
 
   const cloudWeb = useCloudWebMode();
-  const { account } = useAccountSummary({ eager: cloudWeb });
-  const cloudGuestSubmit = cloudWeb && account?.state === "signed-out";
+  const { account, sessionAccount } = useComposerAccount(cloudWeb);
+  const cloudGuestSubmit = cloudWeb && sessionAccount?.state === "signed-out";
   const selectedServerEntitled = Boolean(
     selected &&
     isOpenDesignProvider(selected.provider) &&

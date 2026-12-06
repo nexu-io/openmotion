@@ -21,8 +21,7 @@ import { AssetGenerationPlaceholder } from "./AssetGenerationPlaceholder";
 import { hasSavedGeneration } from "./assetTasks";
 import { GallerySearchField } from "./GalleryFilters";
 import type { useAssetBrowser } from "./AssetBrowser";
-import { buildLoginUrl } from "@/shell/session";
-import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
+import { requestSignIn } from "./sessionSdk";
 import {
   dayKey,
   formatAspectTag,
@@ -873,14 +872,7 @@ export function MediaGenerationHistory({
               variant="ghost"
               className="om-button h-auto"
               data-primary
-              onClick={() => {
-                const loginUrl = buildLoginUrl();
-                if (isDesktopApp()) {
-                  void startDesktopBrowserLogin({ loginUrl });
-                  return;
-                }
-                window.location.assign(loginUrl);
-              }}
+              onClick={() => void requestSignIn()}
             >
               <RemixIcon name="login-box-line" size={16} />
               {t("Sign in with OpenDesign")}

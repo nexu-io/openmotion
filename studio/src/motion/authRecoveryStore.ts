@@ -166,7 +166,7 @@ export function hasPersistedStudioDraft(): boolean {
 
 export function hasPreservedUnsavedDraft(
   detail?: AuthRecoveryDetail | null,
-  pendingDraft?: AuthPendingDraft | null,
+  pendingDraft?: Pick<AuthPendingDraft, "instruction" | "templateId" | "homeDraftSnapshot"> | null,
 ): boolean {
   if (detail?.hasDraft) return true;
   if (pendingDraft?.instruction?.trim()) return true;

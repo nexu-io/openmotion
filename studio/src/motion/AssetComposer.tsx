@@ -78,7 +78,7 @@ import {
   exceedsResolutionCap,
   imageResolutionCap,
   upgradePlan,
-  useAccountSummary,
+  useComposerAccount,
 } from "@/shell/session";
 import {
   hasEntitlementModalListeners,
@@ -666,7 +666,7 @@ export function AssetComposer({
   );
 
   const cloudWeb = useCloudWebMode();
-  const { account } = useAccountSummary({ eager: cloudWeb });
+  const { account, sessionAccount } = useComposerAccount(cloudWeb);
   const configureProvider = (providerId: string) =>
     providerId === "account"
       ? cloudWeb && hasEntitlementModalListeners()
@@ -752,7 +752,7 @@ export function AssetComposer({
     if (studio) studio.chooseModel(model);
   };
   const cloudGuestSubmit =
-    Boolean(studio?.guestPreview) || (cloudWeb && account?.state === "signed-out");
+    Boolean(studio?.guestPreview) || (cloudWeb && sessionAccount?.state === "signed-out");
   const guestModelNotice = (
     <div className="om-creation-setup" role="status" data-guest-model-guide="true">
       <RemixIcon name="lock-line" size={18} />

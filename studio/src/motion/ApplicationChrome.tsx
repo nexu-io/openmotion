@@ -1,3 +1,5 @@
+import { useStandaloneSession } from "./sessionSdk";
+import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
@@ -93,6 +95,7 @@ export function StandaloneHeaderActions({
   trackingPage: CreativePage;
 }) {
   const { t } = useI18n();
+  const standaloneSession = useStandaloneSession();
   const desktopChrome = useDesktopChrome();
   const desktopBridge = getDesktopHostBridge();
   return (
@@ -102,11 +105,13 @@ export function StandaloneHeaderActions({
         <GitHubLink />
       </div>
       <PricingEntry trackingPage={trackingPage} />
-      <ApplicationAccountMenu
-        settings={settings}
-        openSettings={openSettings}
-        trackingPage={trackingPage}
-      />
+      {standaloneSession && (
+        <ApplicationAccountMenu
+          settings={settings}
+          openSettings={openSettings}
+          trackingPage={trackingPage}
+        />
+      )}
       {desktopChrome?.customWindowControls && desktopBridge && (
         <div className="om-desktop-window-controls" role="group" aria-label={t("Window controls")}>
           <IconButton
@@ -229,14 +234,15 @@ export function ApplicationAccountMenu({
       markAuthenticatedSession(false);
       // Publish the signed-out account before clearing private data so every surface switches in one render
       // instead of briefly showing emptied signed-in pages (the sign-out flash).
-      setAccount({
+      const signedOut = {
         state: "signed-out",
         consoleUrl: account?.consoleUrl || resolveDefaultConsoleUrl(),
         authMode: account?.authMode ?? "oidc",
-      });
+      } as const;
+      setAccount(signedOut);
       clearPrivateSwrCache();
       resetMotionTrackingIdentity();
-      window.dispatchEvent(new Event("motion:account-changed"));
+      notifyLegacyAccountChanged(signedOut);
     } catch {
       openSettings("account");
     }

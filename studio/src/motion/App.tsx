@@ -14,6 +14,7 @@ import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
 import { LazyNotFoundPage } from "@/shell/pageLoader";
 import { connectHostRuntime } from "./hostRuntime";
 import { bindMountedPreviewRoot } from "../player/previewReloading";
+import { connectMotionSession } from "./sessionSdk";
 import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 import { MotionDomScope } from "../utils/motionDom";
@@ -127,11 +128,13 @@ function renderMotion(
       mountRoot.remove();
     };
   }
+  const disconnectSession = connectMotionSession(ctx.bridge, !product);
   let root: Root | undefined;
   function unmount() {
     try {
       root?.unmount();
     } finally {
+      disconnectSession();
       unbindMountRoot?.();
       disconnectTracker();
       disconnect();

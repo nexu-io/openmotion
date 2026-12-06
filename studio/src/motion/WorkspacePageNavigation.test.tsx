@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
+import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
+import { connectLegacySessionForTest } from "./sessionTestHelpers";
 import { skillCategories } from "./skillCategories";
 import { skillSubmissionUrl } from "./SkillSubmissionLink";
 import { templateContributionUrl } from "./templateContribution";
 import { act, useEffect } from "react";
 import { gemini4Videos } from "./gemini4Videos";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { StudioCreation } from "./CreativeWorkspace";
 import { MotionApp } from "./MotionApp";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
@@ -325,7 +327,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   history.replaceState(null, "", "/");
 });
-
 it("cold-loads whitelisted semantic SPA path URLs directly into the requested surface", async () => {
   history.replaceState(null, "", "/settings/providers");
   await mount(0);
@@ -353,7 +354,6 @@ it("cold-loads whitelisted semantic SPA path URLs directly into the requested su
   await mount(4);
   expect(container.querySelector("[data-project]")?.getAttribute("data-project")).toBe(second);
 });
-
 it("redirects legacy Phase 4a, 4b, and 4c query bookmarks to canonical semantic paths via replace while preserving orthogonal params", async () => {
   const cases = [
     ["/?page=brand-kit&kit=mine&embed=1#project/" + first, "/brand-kit/mine", "embed=1"],
@@ -426,7 +426,6 @@ it.each(settingsSections)("restores a copied %s page on a fresh mount", async (s
     expect(location.hash).toContain("t=12");
   }
 });
-
 it("keeps the Brand Kit collection in browser history and copied URLs", async () => {
   history.replaceState(null, "", firstUrl.replace("#", "&page=brand-kit#"));
   const activeTab = () =>
@@ -3939,6 +3938,7 @@ it("lets Open Motion Editor return to a mounted editor even when its write guard
 });
 
 it("clears a stale #project hash after switching accounts or workspaces on /motion", async () => {
+  onTestFinished(connectLegacySessionForTest());
   let switched = false;
   history.replaceState(null, "", `/motion#project/${first}`);
   const fallback = fetcher.getMockImplementation()!;
@@ -3970,7 +3970,7 @@ it("clears a stale #project hash after switching accounts or workspaces on /moti
 
   switched = true;
   await act(async () => {
-    window.dispatchEvent(new Event("motion:account-changed"));
+    notifyLegacyAccountChanged();
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 

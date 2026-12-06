@@ -3093,9 +3093,6 @@
     "od/no-raw-fetch": {
       "count": 1
     },
-    "od/no-window-bus": {
-      "count": 4
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
@@ -3120,25 +3117,17 @@
       "count": 6
     },
     "od/no-window-bus": {
-      "count": 3
+      "count": 1
     }
   },
   "studio/src/motion/ApplicationChrome.tsx": {
     "od/no-raw-fetch": {
-      "count": 1
-    },
-    "od/no-window-bus": {
       "count": 1
     }
   },
   "studio/src/motion/ArtifactViewer.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
-    }
-  },
-  "studio/src/motion/AssetBrowser.tsx": {
-    "od/no-window-bus": {
-      "count": 2
     }
   },
   "studio/src/motion/AssetComposer.test.tsx": {
@@ -3181,9 +3170,6 @@
     },
     "od/no-error-message-match": {
       "count": 1
-    },
-    "od/no-window-bus": {
-      "count": 2
     },
     "react-hooks/exhaustive-deps": {
       "count": 9
@@ -3500,9 +3486,6 @@
     "od/no-swallowed-catch": {
       "count": 1
     },
-    "od/no-window-bus": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
@@ -3585,9 +3568,6 @@
   "studio/src/motion/ProviderSetupNotice.test.tsx": {
     "od/no-api-path-literal": {
       "count": 2
-    },
-    "od/no-window-bus": {
-      "count": 1
     }
   },
   "studio/src/motion/RelatedTemplatePreviews.test.tsx": {
@@ -3793,9 +3773,6 @@
     "od/no-raw-storage": {
       "count": 3
     },
-    "od/no-window-bus": {
-      "count": 1
-    },
     "typescript/no-non-null-asserted-optional-chain": {
       "count": 1
     }
@@ -3837,9 +3814,6 @@
   "studio/src/motion/authRecovery.tsx": {
     "od/no-error-message-match": {
       "count": 1
-    },
-    "od/no-window-bus": {
-      "count": 2
     }
   },
   "studio/src/motion/authRecoveryStore.ts": {
@@ -4003,7 +3977,7 @@
       "count": 1
     },
     "od/no-window-bus": {
-      "count": 2
+      "count": 1
     }
   },
   "studio/src/motion/githubRepository.test.ts": {
@@ -4027,7 +4001,7 @@
       "count": 12
     },
     "od/no-window-bus": {
-      "count": 3
+      "count": 1
     }
   },
   "studio/src/motion/googleOneTap.tsx": {
@@ -4041,7 +4015,7 @@
       "count": 12
     },
     "od/no-window-bus": {
-      "count": 4
+      "count": 3
     },
     "unicorn/no-useless-spread": {
       "count": 2
@@ -4061,9 +4035,6 @@
     },
     "od/no-raw-storage": {
       "count": 5
-    },
-    "od/no-window-bus": {
-      "count": 1
     }
   },
   "studio/src/motion/motionDocument.ts": {
@@ -4250,7 +4221,7 @@
   },
   "studio/src/motion/useMediaCatalog.ts": {
     "od/no-window-bus": {
-      "count": 4
+      "count": 2
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -4261,7 +4232,7 @@
       "count": 1
     },
     "od/no-window-bus": {
-      "count": 5
+      "count": 3
     }
   },
   "studio/src/motion/useReviewComments.ts": {
@@ -4310,9 +4281,6 @@
     },
     "od/no-swallowed-catch": {
       "count": 1
-    },
-    "od/no-window-bus": {
-      "count": 2
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -5225,15 +5193,12 @@
       "count": 4
     },
     "od/no-window-bus": {
-      "count": 4
+      "count": 2
     }
   },
   "studio/src/utils/platformHost.ts": {
     "od/no-swallowed-catch": {
-      "count": 22
-    },
-    "od/no-window-bus": {
-      "count": 1
+      "count": 21
     }
   },
   "studio/src/utils/previewPrefetch.test.ts": {

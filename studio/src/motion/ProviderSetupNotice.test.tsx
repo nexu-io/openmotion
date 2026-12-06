@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { createFakeHost } from "@opendesignai/contracts/testing";
+import { connectMotionSession } from "./sessionSdk";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -89,7 +91,11 @@ it("shows Sync models instead of Upgrade to Plus when the workspace plan already
   expect(onSyncModels).toHaveBeenCalledOnce();
 });
 
-it("reloads useMediaCatalog with ?refresh=true on motion:account-changed when switching from Free to Plus", async () => {
+it("reloads useMediaCatalog with ?refresh=true on accountChanged when switching from Free to Plus", async ({
+  onTestFinished,
+}) => {
+  const host = createFakeHost({ product: "motion" });
+  onTestFinished(connectMotionSession(host.bridge, false));
   const { useMediaCatalog } = await import("./useMediaCatalog");
   let plus = false;
   const requestedUrls: string[] = [];
@@ -156,9 +162,7 @@ it("reloads useMediaCatalog with ?refresh=true on motion:account-changed when sw
     plus = true;
     requestedUrls.length = 0;
     await act(async () => {
-      window.dispatchEvent(
-        new CustomEvent("motion:account-changed", { detail: { accountSynced: true } }),
-      );
+      host.emit("session@1", "accountChanged", { state: "signed-in", user: { id: "user" } });
     });
     expect(container.firstElementChild?.getAttribute("data-count")).toBe("1");
     expect(container.firstElementChild?.getAttribute("data-plan")).toBe("plus");

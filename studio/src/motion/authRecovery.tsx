@@ -1,8 +1,9 @@
+import { requestSignIn, useSessionClient, useStandaloneSession } from "./sessionSdk";
+import { readMotionDraft, type ResumableDraft } from "./sessionIntents";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "../i18n/I18n";
-import { isDesktopApp, startDesktopBrowserLogin } from "../utils/platformHost";
 import { WORKSPACE_LOCATION_CHANGED } from "../utils/workspaceHistory";
 import { buildLoginUrl } from "./AccountSettings";
 import * as tracking from "./pageTracking";
@@ -17,7 +18,6 @@ import {
   readAuthPendingDraft,
   restoreHomeDraftIfMissing,
   saveAuthPendingDraft,
-  type AuthPendingDraft,
   type AuthRecoveryDetail,
 } from "./authRecoveryStore";
 
@@ -26,7 +26,8 @@ export * from "./authRecoveryStore";
 export interface AuthRecoveryNoticeProps {
   readonly signedIn?: boolean;
   readonly onRetry?: () => void;
-  readonly onResumePendingDraft?: (draft: AuthPendingDraft) => Promise<boolean> | boolean;
+  readonly onResumePendingDraft?: (draft: ResumableDraft) => Promise<boolean> | boolean;
+  readonly pendingRevision?: number;
   readonly onLoginNavigate?: (url: string) => void;
 }
 
@@ -52,10 +53,14 @@ export function AuthRecoveryNotice({
   onRetry,
   onResumePendingDraft,
   onLoginNavigate,
+  pendingRevision,
 }: AuthRecoveryNoticeProps) {
+  const session = useSessionClient();
+  const standalone = useStandaloneSession();
   const { t } = useI18n();
   const [recovery, setRecovery] = useState<AuthRecoveryDetail | null>(null);
-  const [pendingDraft, setPendingDraft] = useState<AuthPendingDraft | null>(() => {
+  const [pendingDraft, setPendingDraft] = useState<ResumableDraft | null>(() => {
+    if (!standalone) return null;
     const draft = readAuthPendingDraft();
     restoreHomeDraftIfMissing(draft);
     return draft;
@@ -63,14 +68,15 @@ export function AuthRecoveryNotice({
   const [resuming, setResuming] = useState(false);
 
   useEffect(() => {
-    if (consumeAuthCancelledFromUrl()) {
+    if (standalone && consumeAuthCancelledFromUrl()) {
       tracking.reportSettingsClick("account", "cancel_sign_in");
       setRecovery(null);
       setPendingDraft(readAuthPendingDraft());
     }
-  }, []);
+  }, [standalone]);
 
   useEffect(() => {
+    if (!standalone) return;
     const onRecovery = (event: Event) => {
       const detail = (event as CustomEvent<AuthRecoveryDetail>).detail;
       if (!detail) return;
@@ -94,18 +100,38 @@ export function AuthRecoveryNotice({
       setPendingDraft(draft);
     };
     window.addEventListener(AUTH_RECOVERY_EVENT, onRecovery);
-    window.addEventListener("motion:account-changed", onAccountChanged);
+    const unsubscribe = session?.on("accountChanged", onAccountChanged);
     window.addEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
     window.addEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
     window.addEventListener("popstate", onLocationChanged);
     return () => {
       window.removeEventListener(AUTH_RECOVERY_EVENT, onRecovery);
-      window.removeEventListener("motion:account-changed", onAccountChanged);
+      unsubscribe?.();
       window.removeEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
       window.removeEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
       window.removeEventListener("popstate", onLocationChanged);
     };
-  }, []);
+  }, [session, standalone]);
+
+  useEffect(() => {
+    if (standalone || !session || !signedIn) return;
+    let active = true;
+    let revision = 0;
+    const read = () => {
+      const requested = ++revision;
+      void session.readPendingIntent().then((result) => {
+        if (active && requested === revision) {
+          setPendingDraft(result.ok ? readMotionDraft(result.data.intent) : null);
+        }
+      });
+    };
+    const unsubscribe = session.on("accountChanged", read);
+    read();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [pendingRevision, session, signedIn, standalone]);
 
   const handleSignIn = useCallback(() => {
     const targetReturnTo = recovery?.returnTo ?? pendingDraft?.returnTo ?? currentReturnToPath();
@@ -119,13 +145,10 @@ export function AuthRecoveryNotice({
       });
     }
     const hookId = isRecoverySessionExpired(recovery) ? "session_expired_401" : "header_signin";
-    const url = buildLoginUrl(targetReturnTo, { hookId });
     if (onLoginNavigate) {
-      onLoginNavigate(url);
-    } else if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl: url, returnTo: targetReturnTo });
+      onLoginNavigate(buildLoginUrl(targetReturnTo, { hookId }));
     } else {
-      window.location.assign(url);
+      void requestSignIn({ returnTo: targetReturnTo, hookId });
     }
   }, [recovery, pendingDraft, onLoginNavigate]);
 
@@ -146,18 +169,20 @@ export function AuthRecoveryNotice({
     try {
       const ok = onResumePendingDraft ? await onResumePendingDraft(pendingDraft) : true;
       if (ok) {
-        clearAuthPendingDraft();
+        if (standalone) clearAuthPendingDraft();
+        else await session?.clearPendingIntent();
         setPendingDraft(null);
       }
     } finally {
       setResuming(false);
     }
-  }, [pendingDraft, resuming, onResumePendingDraft]);
+  }, [pendingDraft, resuming, onResumePendingDraft, session, standalone]);
 
   const handleDiscardDraft = useCallback(() => {
-    clearAuthPendingDraft();
+    if (standalone) clearAuthPendingDraft();
+    else void session?.clearPendingIntent();
     setPendingDraft(null);
-  }, []);
+  }, [session, standalone]);
 
   if (recovery) {
     const isUnavailable = recovery.kind === "auth_unavailable";

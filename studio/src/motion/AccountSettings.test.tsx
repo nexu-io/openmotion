@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { subscribeLegacyAccountChanges } from "../legacy-host/accountChanges";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -160,7 +161,9 @@ async function submitToken(page: HTMLElement, name: string) {
   );
 }
 
-it("switches once through the workspace dropdown and updates the active workspace after refresh", async () => {
+it("switches once through the workspace dropdown and updates the active workspace after refresh", async ({
+  onTestFinished,
+}) => {
   const page = await open(cookieAccount);
   const section = page.querySelector<HTMLElement>('section[aria-label="Workspaces"]')!;
   const trigger = section.querySelector<HTMLButtonElement>(
@@ -182,7 +185,8 @@ it("switches once through the workspace dropdown and updates the active workspac
   const [target] = await workspaceOptions(trigger);
   const change = Promise.withResolvers<void>();
   hooks.request.mockReturnValueOnce(change.promise);
-  const dispatch = vi.spyOn(window, "dispatchEvent");
+  const onAccountChanged = vi.fn();
+  onTestFinished(subscribeLegacyAccountChanges(onAccountChanged));
   await act(async () => {
     target.click();
     target.click();
@@ -199,8 +203,8 @@ it("switches once through the workspace dropdown and updates the active workspac
   expect(hooks.request).toHaveBeenCalledWith("account/summary?refresh=true");
   expect(getPrivateSwrIdentity()).toBe("u1:ws-2");
   expect(notifyProvidersChanged).toHaveBeenCalledOnce();
-  expect(dispatch).toHaveBeenCalledWith(
-    expect.objectContaining({ type: "motion:account-changed" }),
+  expect(onAccountChanged).toHaveBeenCalledWith(
+    expect.objectContaining({ activeWorkspace: studioB }),
   );
   expect(trigger.disabled).toBe(false);
   expect(trigger.textContent).toBe("Studio B");

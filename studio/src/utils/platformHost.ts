@@ -1,3 +1,4 @@
+import { notifyLegacyAccountChanged } from "../legacy-host/accountChanges";
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { setObservabilityContext } from '@openmotion/observability/browser';
 import {
@@ -938,11 +939,7 @@ export async function openBillingAndRefreshOnFocus(
     if (finished) return;
     cancel();
     if (options?.dispatchAccountChanged !== false) {
-      try {
-        window.dispatchEvent(new Event('motion:account-changed'));
-      } catch {
-        // Ignore synthetic event dispatch errors in restricted environments.
-      }
+      notifyLegacyAccountChanged();
     }
     if (onRefresh) {
       void Promise.resolve()

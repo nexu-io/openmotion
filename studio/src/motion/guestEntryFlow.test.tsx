@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { installLegacySessionTestHooks } from "./sessionTestHelpers";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -43,6 +44,7 @@ const editableTemplate: GalleryTemplate = {
 let host: HTMLDivElement;
 let root: Root;
 
+installLegacySessionTestHooks();
 beforeEach(() => {
   window.sessionStorage.clear();
   window.localStorage.clear();

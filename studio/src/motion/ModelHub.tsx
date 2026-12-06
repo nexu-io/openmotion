@@ -207,7 +207,7 @@ export function ModelHub({
   const { catalog, failed, retry } = useMediaCatalog(Boolean(hub));
   const account = useAccountSummary();
   const signedIn = account.account?.state === "signed-in";
-  const activeWorkspaceId = account.account?.activeWorkspace?.id;
+  const activeWorkspaceId = account.account?.workspace?.id;
   useEffect(() => {
     if (!signedIn) {
       setMcpConnected(false);
@@ -241,7 +241,7 @@ export function ModelHub({
     return () => {
       controller.abort();
     };
-  }, [signedIn, activeWorkspaceId]);
+  }, [signedIn, activeWorkspaceId, account.account?.user?.id]);
   const viewed = useRef(false);
   const accountKnown = account.account !== null || account.error;
   useEffect(() => {

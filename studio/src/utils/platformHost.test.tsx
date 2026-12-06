@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { subscribeLegacyAccountChanges } from "../legacy-host/accountChanges";
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -394,7 +395,7 @@ describe('platformHost universal bridge', () => {
 
     const onRefresh = vi.fn();
     const accountEventSpy = vi.fn();
-    window.addEventListener('motion:account-changed', accountEventSpy);
+    const unsubscribe = subscribeLegacyAccountChanges(accountEventSpy);
 
     const handle = await openBillingAndRefreshOnFocus('https://open-design.ai/dashboard?billing=plan', onRefresh);
     expect(handle.opened).toBe(true);
@@ -409,7 +410,7 @@ describe('platformHost universal bridge', () => {
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(accountEventSpy).toHaveBeenCalledTimes(1);
 
-    window.removeEventListener('motion:account-changed', accountEventSpy);
+    unsubscribe();
   });
 });
 

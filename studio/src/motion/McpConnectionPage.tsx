@@ -23,11 +23,11 @@ import { StudioToastViewport } from "../components/StudioToastViewport";
 import { copyTextToClipboard } from "../utils/clipboard";
 import { useToast } from "../hooks/useToast";
 import { translate, useI18n, useRouteDocumentTitle } from "./McpConnectionPage.shellBridge";
-import { isDesktopApp, useCloudFeatureEnabled } from "./McpConnectionPage.shellBridge";
+import { useCloudFeatureEnabled } from "./McpConnectionPage.shellBridge";
 import { useCommunityLink, readCurrentWorkspacePage } from "./McpConnectionPage.shellBridge";
 import { SettingsError, SettingsLoading } from "./McpConnectionPage.shellBridge";
-import { useAccountSummary, hasEntitlementModalListeners } from "./McpConnectionPage.shellBridge";
-import { openEntitlementModal, useCloudWebMode } from "./McpConnectionPage.shellBridge";
+import { useAccountSummary, useMcpSignIn } from "./McpConnectionPage.shellBridge";
+import { useCloudWebMode } from "./McpConnectionPage.shellBridge";
 import type { WorkspaceChrome, WorkspacePage } from "./McpConnectionPage.shellBridge";
 import { RemixIcon } from "../icons/RemixIcons";
 import { HorizontalRail } from "./HorizontalRail";
@@ -199,6 +199,7 @@ export function McpConnectionPage({
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary({ eager: cloudWeb });
   const signedIn = account?.state === "signed-in";
+  const signIn = useMcpSignIn(cloudWeb);
   const [galleryPosition] = useState(readMcpGalleryPosition);
   const example = (route ?? localRoute).mcpExample;
   const matchedExample = example
@@ -494,10 +495,7 @@ export function McpConnectionPage({
             className="om-mcp-entitlement-cta"
             onClick={() => {
               click("mcp_resources", "sign_in");
-              if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-                openEntitlementModal({ mode: "guest", hookId: "mcp_oauth" });
-                return;
-              }
+              if (signIn()) return;
               changeRoute({ settings: "account", assets: false, skills: false, templates: false });
             }}
           >

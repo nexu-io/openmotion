@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { subscribeLegacyAccountChanges } from "../legacy-host/accountChanges";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -174,7 +175,7 @@ it("prefetches the challenge and fixed GIS URL at once, prompts 2000ms after pag
 
   const refreshAccount = vi.fn(async () => {});
   const accountChanged = vi.fn();
-  window.addEventListener("motion:account-changed", accountChanged);
+  const unsubscribe = subscribeLegacyAccountChanges(accountChanged);
   const navigateToPricing = vi.fn((url: string) => {
     expect(accountChanged).toHaveBeenCalledTimes(1);
     expect(tracked.at(-1)?.event).toBe("onetap_login_success");
@@ -272,7 +273,7 @@ it("prefetches the challenge and fixed GIS URL at once, prompts 2000ms after pag
   // Trigger FedCM-compatible moment notification (no reason -> 'unknown')
   promptListener?.({ isDismissedMoment: () => true });
 
-  // Trigger GIS credential callback -> POST /auth/one-tap -> refreshes account/summary + dispatches motion:account-changed
+  // Trigger GIS credential callback -> POST /auth/one-tap -> refreshes account/summary + notifies account subscribers
   // -> Free account continues to Pricing through the signed-in upgrade handoff.
   await act(async () => {
     initConfig!.callback({ credential: "jwt_google_token", select_by: "user" });
@@ -332,7 +333,7 @@ it("prefetches the challenge and fixed GIS URL at once, prompts 2000ms after pag
     utm_campaign: "opengame",
   });
 
-  window.removeEventListener("motion:account-changed", accountChanged);
+  unsubscribe();
   expect(container).toBeTruthy();
 });
 

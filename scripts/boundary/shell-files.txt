@@ -13,10 +13,12 @@ studio/src/i18n/messages.ts
 studio/src/i18n/settings-ui.json
 studio/src/i18n/studio-navigation-ui.json
 studio/src/i18n/virtual.d.ts
+studio/src/legacy-host/accountChanges.ts
 studio/src/legacy-host/bridge.ts
 studio/src/legacy-host/env.ts
 studio/src/legacy-host/i18n.ts
 studio/src/legacy-host/mountLegacyStudio.tsx
+studio/src/legacy-host/session.ts
 studio/src/legacy-host/storage.ts
 studio/src/legacy-host/templateGuide.ts
 studio/src/legacy-host/tracking.ts

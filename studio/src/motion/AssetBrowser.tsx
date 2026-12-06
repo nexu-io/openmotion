@@ -30,9 +30,8 @@ import { AssetAudioPreview } from "./AssetAudioPreview";
 import { AssetHoverVideo } from "./AssetHoverVideo";
 import { SettingsDialog } from "@/shell/settings";
 import { assetRequest } from "./assetClient";
-import { buildLoginUrl } from "@/shell/session";
+import { requestSignIn, useSessionClient } from "./sessionSdk";
 import { readSwrCache, writeSwrCache } from "./swrCache";
-import { isDesktopApp, startDesktopBrowserLogin } from "@/shell/host";
 export const assetKinds = [
   { id: "all", label: "All assets", icon: "folder-open-line" },
   { id: "image", label: "Images", icon: "image-line" },
@@ -271,17 +270,16 @@ export function useAssetBrowser({
     setPrevious(signature);
     setPage(0);
   }
-  const hasVisibleResultRef = useRef(Boolean(data));
-  hasVisibleResultRef.current = Boolean(data);
+  const session = useSessionClient();
   useEffect(() => {
     const onAccountChanged = () => {
+      setResult(undefined);
       setAuthRequired(false);
       setError(false);
       setRetry((v) => v + 1);
     };
-    window.addEventListener("motion:account-changed", onAccountChanged);
-    return () => window.removeEventListener("motion:account-changed", onAccountChanged);
-  }, []);
+    return session?.on("accountChanged", onAccountChanged);
+  }, [session]);
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
@@ -296,8 +294,6 @@ export function useAssetBrowser({
         prev && prev.key === requestKey ? prev : { ...cached, key: requestKey },
       );
       setLoading(false);
-    } else if (!hasVisibleResultRef.current) {
-      setLoading(true);
     } else {
       setLoading(true);
     }
@@ -435,14 +431,7 @@ export function AssetBrowserContent({
     setPage,
     retry,
   } = browser;
-  const startSignIn = () => {
-    const loginUrl = buildLoginUrl(undefined, { hookId: "assets_empty" });
-    if (isDesktopApp()) {
-      void startDesktopBrowserLogin({ loginUrl });
-      return;
-    }
-    window.location.assign(loginUrl);
-  };
+  const startSignIn = () => void requestSignIn({ hookId: "assets_empty" });
   const [previewId, setPreviewId] = useState<string>();
   const canPreview = hoverPreview && !compact && !loading;
   useEffect(() => {
