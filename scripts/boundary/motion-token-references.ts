@@ -1,3 +1,4 @@
+import { mapStartTagsAndStyles } from "@hyperframes/core/compiler/html-document";
 import { Scanner } from "@tailwindcss/oxide";
 import { isUtf8 } from "node:buffer";
 import { execFileSync } from "node:child_process";
@@ -200,6 +201,23 @@ export async function motionTokenReferences(
   function names(source: string) {
     return Array.from(source.matchAll(/var\((--motion-[a-zA-Z0-9-]+)/g), (hit) => hit[1]);
   }
+  function htmlNames(source: string) {
+    const styles: string[] = [];
+    mapStartTagsAndStyles(source, {
+      tag(tag) {
+        const attributes = /\s+([^\s=/<>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+        for (const [, name, doubleQuoted, singleQuoted, unquoted] of tag.matchAll(attributes))
+          if (name.toLowerCase() === "style")
+            styles.push(doubleQuoted ?? singleQuoted ?? unquoted ?? "");
+        return tag;
+      },
+      style(css) {
+        styles.push(css);
+        return css;
+      },
+    });
+    return styles.flatMap(names);
+  }
   for (const absolute of [...new Set([...text, ...modules, ...tailwind])].sort()) {
     const file = path.relative(root, absolute).split(path.sep).join("/");
     if (!tracked.has(file) || !lstatSync(absolute, { throwIfNoEntry: false })?.isFile()) continue;
@@ -208,7 +226,7 @@ export async function motionTokenReferences(
     if (!text.has(absolute) && (!isUtf8(bytes) || bytes.some(isBinaryDataByte))) continue;
     const source = bytes.toString("utf8");
     const loaded = text.has(absolute) || modules.has(absolute);
-    if (loaded) references.set(file, names(source));
+    if (loaded) references.set(file, /\.html?$/i.test(file) ? htmlNames(source) : names(source));
     if (tailwind.has(absolute)) {
       const candidates = scanner.getCandidatesWithPositions({
         content: source,
