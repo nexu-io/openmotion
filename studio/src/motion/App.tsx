@@ -67,11 +67,13 @@ export function mount(
   let rendered: MountHandle | undefined;
   let unmounting: Promise<void> | undefined;
   const storage = startMotionStorage(ctx.bridge, standalone?.watchStorage);
+  const disconnectRuntime = connectHostRuntime(ctx.env, !standalone, ctx.basePath);
   function unmount() {
     return (unmounting ??= (async () => {
       try {
         rendered?.unmount();
       } finally {
+        disconnectRuntime();
         await storage.unmount();
       }
     })());
@@ -109,7 +111,6 @@ function renderMotion(
     standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
   );
   const disconnectTracker = tracker.connect(ctx);
-  const disconnectRuntime = connectHostRuntime(ctx.env, product);
   const mountRoot = standalone ? el : el.ownerDocument.createElement("div");
   let unbindMountRoot: (() => void) | undefined;
   if (!standalone) {
@@ -132,7 +133,6 @@ function renderMotion(
       root?.unmount();
     } finally {
       unbindMountRoot?.();
-      disconnectRuntime();
       disconnectTracker();
       disconnect();
     }

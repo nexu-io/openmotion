@@ -52,8 +52,8 @@ function requestDescriptor(runtime: HostedRuntime): Promise<RuntimeDescriptor | 
 const storedId = (id: string | null): id is string =>
   !!id && id !== "project" && validWorkspaceProject(id);
 
-function directEditorProject(): string | null {
-  const pathname = workspacePathname();
+function directEditorProject(basePath?: string): string | null {
+  const pathname = workspacePathname(location.pathname, basePath);
   const { search, hash } = location;
   const query = new URLSearchParams(search);
   const projectId = requestedProject(search, hash, pathname);
@@ -91,7 +91,11 @@ export function afterHostRuntime(callback: () => void): void {
   });
 }
 
-export function connectHostRuntime(env: RuntimeEnv, product: boolean): () => void {
+export function connectHostRuntime(
+  env: RuntimeEnv,
+  product: boolean,
+  basePath?: string,
+): () => void {
   mountedEnv = env;
   if (!product) {
     return () => {
@@ -107,7 +111,7 @@ export function connectHostRuntime(env: RuntimeEnv, product: boolean): () => voi
   hosted = runtime;
   if (diskless === false) runtime.descriptor = { previewOrigin: null };
   else void requestDescriptor(runtime);
-  const projectId = directEditorProject();
+  const projectId = directEditorProject(basePath);
   const releaseBootstrap = projectId ? prefetchEditorBootstrap(projectId) : undefined;
   return () => {
     releaseBootstrap?.();

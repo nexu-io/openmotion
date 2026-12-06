@@ -27,8 +27,10 @@ let activeBridge: RouterHistoryBridge | null = null;
 let nativeHistoryEnabled = true;
 let fallbackSessionCounter = 0;
 
-export function workspacePathname(pathname = location.pathname): string {
-  const basename = activeBridge?.basename;
+export function workspacePathname(
+  pathname = location.pathname,
+  basename = activeBridge?.basename,
+): string {
   if (!basename || basename === '/') return pathname;
   if (pathname === basename) return '/';
   return pathname.startsWith(basename + '/') ? pathname.slice(basename.length) : pathname;
