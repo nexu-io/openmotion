@@ -32,7 +32,7 @@ Core product principles:
 
 ## 2. Container-First Runtime Topology
 
-OpenMotion compiles to a single backend codebase (`src/`) and one static Studio SPA bundle (`studio/build/`), deployed via workload-split process roles from a single container image (local Docker Compose via [`deploy/README.md`](../../deploy/README.md) or Kubernetes):
+The cloud deployment ships the backend (`src/`) and the standalone Studio SPA bundle (`studio/build/`) in one container image with workload-split process roles (local Docker Compose via [`deploy/README.md`](../../deploy/README.md) or Kubernetes):
 
 ```mermaid
 flowchart LR
@@ -57,7 +57,7 @@ flowchart LR
   CS --> S3
 ```
 
-The standalone SPA supplies its header, Settings center, 404 and account notices to Motion at mount. External hosts provide shell actions through `chrome@1`. Hosted Motion keeps its revalidation cache in memory for the lifetime of the mount. The standalone SPA can also restore that cache from browser storage.
+The private [Motion package](../routing.md#motion-product-mount) builds from the same Studio sources and exposes a mount entry and manifest for host composition at build time. The standalone SPA supplies its header, Settings center, 404 and account notices to Motion at mount. External hosts provide shell actions through `chrome@1`. Hosted Motion keeps its revalidation cache in memory for the lifetime of the mount. The standalone SPA can also restore that cache from browser storage.
 
 ### Process Roles
 

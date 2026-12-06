@@ -1,0 +1,24 @@
+{
+  "name": "@opendesignai/motion",
+  "version": "0.1.0",
+  "private": true,
+  "files": [
+    "dist",
+    "open-design.json"
+  ],
+  "type": "module",
+  "exports": {
+    "./App": {
+      "types": "./dist/App.d.ts",
+      "import": "./dist/App.js"
+    },
+    "./open-design.json": "./open-design.json"
+  },
+  "peerDependencies": {
+    "@opendesignai/contracts": "0.1.0-alpha.1",
+    "@opendesignai/shell-sdk": "0.1.0-alpha.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router": "^8.5.0"
+  }
+}

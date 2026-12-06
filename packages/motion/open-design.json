@@ -1,5 +1,5 @@
 {
-  "$schema": "../../../node_modules/@opendesignai/contracts/schema/product-manifest.v1.json",
+  "$schema": "../../node_modules/@opendesignai/contracts/schema/product-manifest.v1.json",
   "specVersion": "1",
   "name": "motion",
   "title": "OpenMotion",

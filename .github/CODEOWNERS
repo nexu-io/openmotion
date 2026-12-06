@@ -36,7 +36,7 @@
 /.gitattributes @heggria
 /.node-version @heggria
 /.github/workflows/harness.yml @heggria
-/studio/src/motion/open-design.json @heggria
+/packages/motion/open-design.json @heggria
 /scripts/boundary/ @heggria
 /packages/design-system/ @heggria
 /scripts/export-adapters.ts @heggria

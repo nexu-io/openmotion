@@ -7,7 +7,7 @@ import { hostOk, validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { isBrowserObservabilityEnabled } from "@openmotion/observability/browser";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import manifest from "./open-design.json";
+import manifest from "../../../packages/motion/open-design.json";
 import { projectSourceReadUrl } from "../../../shared/project-source-url";
 import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
 import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";

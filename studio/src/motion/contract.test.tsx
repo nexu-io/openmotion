@@ -3,7 +3,7 @@ import { storageKey } from "@opendesignai/contracts";
 import { assertContract, checkProduct } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import manifest from "./open-design.json";
+import manifest from "../../../packages/motion/open-design.json";
 import { HOME_DRAFT_STORAGE_KEY, MOTION_STORAGE_MIGRATION_KEYS } from "./storageKeys";
 
 afterEach(() => {
@@ -22,7 +22,7 @@ it("checks the hosted Motion platform contract", async () => {
   const draft = "Saved draft";
   const report = await checkProduct({
     manifest,
-    load: () => import("./App"),
+    load: () => import("../../../packages/motion/src/App"),
     host: {
       env: { features: { diskless: true } },
       state: { storage: { local: new Map([[HOME_DRAFT_STORAGE_KEY, draft]]) } },

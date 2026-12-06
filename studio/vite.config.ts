@@ -1,6 +1,4 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import tailwindcss from "@tailwindcss/vite";
 import { Features } from "lightningcss";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
@@ -10,38 +8,44 @@ import {
   createSentryVitePlugins,
   resolveStudioSourcemapOption,
 } from "../packages/observability/vite.ts";
-import { openmotionI18nPlugin } from "./vite-i18n-plugin.ts";
-import { studioPreviewAssets } from "../scripts/studio-preview-assets.ts";
-import { mediaOrigin, mediaPrefix } from "../shared/repository-media.ts";
 import { studioBoundaryPlugins } from "../scripts/boundary/build-graph.ts";
-import { scopeMotionCss } from "./motion-css-scope.mjs";
-import { motionCssNamespace } from "./motion-css-namespace.mjs";
+import { createStudioViteConfig } from "./vite-shared.ts";
 
 const local = (file: string) => fileURLToPath(new URL(file, import.meta.url));
+export function createStudioBrowserConfig(disableHyperframesTelemetry = true) {
+  const shared = createStudioViteConfig(disableHyperframesTelemetry);
+  return {
+    ...shared,
+    resolve: {
+      alias: [
+        ...shared.resolve.alias,
+        { find: "canvas", replacement: local("./src/shims/canvasBrowserStub.js") },
+      ],
+    },
+    css: {
+      ...shared.css,
+      // Vite 8 minifies CSS with Lightning CSS, which lowers light-dark() for the default cssTarget
+      // (Chrome 111 / Safari 16.4) into --lightningcss-light/--lightningcss-dark variables set next to
+      // the color-scheme declarations it processed. Dockview pins color-scheme: dark on .dv-shell and
+      // dock.css resets it with `inherit`, but the generated variables do not follow `inherit`, so the
+      // light theme would render dock panels with dark values. Keep light-dark() native by excluding
+      // that lowering; whether to raise the browser floor (cssTarget) is decided separately.
+      // scripts/check-built-css.mjs checks the built CSS for this.
+      lightningcss: { exclude: Features.LightDark },
+    },
+  };
+}
+
 const boundary = studioBoundaryPlugins();
-const cssNamespace = motionCssNamespace();
-const previewAssets = [...studioPreviewAssets(local(".."))];
-const skillPreviewHashes = Object.fromEntries(
-  previewAssets
-    .filter(([name]) => !name.startsWith("hub-"))
-    .map(([name, { lock }]) => [name, lock.sha256]),
-);
-const modelHubPreviewHashes = Object.fromEntries(
-  previewAssets
-    .filter(([name]) => name.startsWith("hub-"))
-    .map(([name, { lock }]) => [name, lock.sha256]),
-);
+const shared = createStudioBrowserConfig(!process.env.VITEST);
 
 export default defineConfig({
   base: "/",
-  root: local("./"),
+  ...shared,
   worker: { plugins: boundary.worker },
   plugins: [
     boundary.client,
-    react(),
-    tailwindcss(),
-    cssNamespace.vite,
-    openmotionI18nPlugin(),
+    ...shared.plugins,
     {
       name: "openmotion-design-system",
       configureServer(server) {
@@ -71,42 +75,6 @@ export default defineConfig({
     },
     ...createSentryVitePlugins(process.env),
   ],
-  define: {
-    __STUDIO_VERSION__: JSON.stringify("0.9.7"),
-    __STUDIO_PREVIEW_BASE__: JSON.stringify(`${mediaOrigin}/${mediaPrefix}`),
-    __STUDIO_PREVIEW_HASHES__: JSON.stringify(skillPreviewHashes),
-    __MODEL_HUB_PREVIEW_HASHES__: JSON.stringify(modelHubPreviewHashes),
-    ...(!process.env.VITEST
-      ? { "import.meta.env.VITE_HYPERFRAMES_NO_TELEMETRY": JSON.stringify("1") }
-      : {}),
-  },
-  resolve: {
-    alias: [
-      { find: "@/shell", replacement: local("./src/motion/shell") },
-      { find: "open-design-ui", replacement: local("../packages/open-design-ui") },
-      {
-        find: /^@openmotion\/observability\/(.+)$/,
-        replacement: local("../packages/observability/$1.ts"),
-      },
-      {
-        find: "@openmotion/observability",
-        replacement: local("../packages/observability/index.ts"),
-      },
-      { find: "canvas", replacement: local("./src/shims/canvasBrowserStub.js") },
-      { find: /^\/design-system\//, replacement: local("../packages/design-system/") },
-    ],
-  },
-  css: {
-    postcss: { plugins: [scopeMotionCss, cssNamespace.postcss] },
-    // Vite 8 minifies CSS with Lightning CSS, which lowers light-dark() for the default cssTarget
-    // (Chrome 111 / Safari 16.4) into --lightningcss-light/--lightningcss-dark variables set next to
-    // the color-scheme declarations it processed. Dockview pins color-scheme: dark on .dv-shell and
-    // dock.css resets it with `inherit`, but the generated variables do not follow `inherit`, so the
-    // light theme would render dock panels with dark values. Keep light-dark() native by excluding
-    // that lowering; whether to raise the browser floor (cssTarget) is decided separately.
-    // scripts/check-built-css.mjs checks the built CSS for this.
-    lightningcss: { exclude: Features.LightDark },
-  },
   build: {
     outDir: "build",
     assetsDir: "editor-assets",

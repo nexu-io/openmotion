@@ -129,6 +129,7 @@ jobs:
           npm run design:test
           node --test tests/source-build-state.test.ts
           npm run typecheck:studio
+          npm run typecheck:motion
           npm run typecheck:backend
           npm run typecheck:cloud
       - name: Measure component adoption and detached styles
@@ -188,6 +189,11 @@ jobs:
       - name: Install locked Motion dependencies
         if: steps.scope.outputs.full == 'true'
         run: npm ci --no-audit --no-fund
+      - name: Build and verify the Motion package
+        if: steps.scope.outputs.full == 'true' && matrix.shard == 1
+        run: |
+          npm run build:motion
+          npm run test:motion
       - name: Studio regression
         if: steps.scope.outputs.full == 'true'
         run: npm run test:studio -- --maxWorkers=2 --shard=${{ matrix.shard }}/2

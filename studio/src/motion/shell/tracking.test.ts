@@ -2,7 +2,7 @@
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, expect, it, vi } from "vitest";
 import { studioEvents } from "../../../../tracking/events.ts";
-import manifest from "../open-design.json";
+import manifest from "../../../../packages/motion/open-design.json";
 import { flushMotionTracking, send, trackMotion, tracker } from "./tracking";
 
 const disconnects: (() => void)[] = [];
