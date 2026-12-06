@@ -729,7 +729,8 @@ function WorkspaceFrameInner({
     };
   }, [canResume, workspace.catalogLoaded, workspace.busy, resumePendingDraft, autoResumeRetry]);
   const libraryBusy = workspace.busy || blocked || Boolean(editorState?.blocked);
-  const switchingDisabled = libraryBusy || (!workspace.status && !guestMode);
+  const workspaceUnavailable = !workspace.status && !guestMode;
+  const switchingDisabled = libraryBusy || workspaceUnavailable;
   const canReturnToBlockedEditor = Boolean(
     editorState?.blocked && projectId && !workspace.busy && !blocked,
   );
@@ -766,9 +767,19 @@ function WorkspaceFrameInner({
       navigationToast.showToast(t("Could not open project"), "error", "feedback");
     }
   };
-  const archives = useProjectArchives(workspace, beforeViewChange, switchingDisabled, () => {
-    if (narrow) setSidebarOpen(false);
-  });
+  const hostedArchiveCatalogAvailable =
+    !standaloneSession &&
+    sessionAccount?.state === "signed-in" &&
+    workspace.authRequired &&
+    workspace.catalogLoaded;
+  const archives = useProjectArchives(
+    workspace,
+    beforeViewChange,
+    libraryBusy || (workspaceUnavailable && !hostedArchiveCatalogAvailable),
+    () => {
+      if (narrow) setSidebarOpen(false);
+    },
+  );
   const reconnecting = Boolean(
     workspace.connectionError && isConnectionFailure(workspace.connectionError),
   );
