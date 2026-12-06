@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { GenerationJob } from "../../../shared/gateway";
+import { connectLegacySessionForTest } from "./sessionTestHelpers";
 import { AssetGenerationCard } from "./AssetCreationVisuals";
 import { AssetGenerationPlaceholder } from "./AssetGenerationPlaceholder";
 vi.mock("@/shell/i18n", async (importOriginal) => ({
@@ -381,7 +382,10 @@ it("hides Check original task on terminal balance/entitlement failures and shows
   expect(container.textContent).toContain("Manage subscription");
 });
 
-it("passes the native modelId (not composite catalogue id) to the insufficient-balance failure gate", async () => {
+it("passes the native modelId (not composite catalogue id) to the insufficient-balance failure gate", async ({
+  onTestFinished,
+}) => {
+  onTestFinished(connectLegacySessionForTest());
   const { subscribeEntitlementModal } = await import("./entitlementModalBus");
   const modalRequests: Array<{
     mode: string;
