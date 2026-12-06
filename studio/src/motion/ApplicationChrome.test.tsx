@@ -56,7 +56,10 @@ vi.mock("./tracertClient", () => ({
 }));
 vi.mock("./ModelSwitcher", () => ({ ModelSwitcher: () => null }));
 vi.mock("./GitHubLink", () => ({ GitHubLink: () => null }));
-vi.mock("./gatewayClient", () => ({ gatewayRequest: vi.fn(async () => ({ version: "test" })) }));
+vi.mock("./gatewayClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./gatewayClient")>()),
+  gatewayRequest: vi.fn(async () => ({ version: "test" })),
+}));
 
 beforeEach(() => {
   accountHook.account = null;
