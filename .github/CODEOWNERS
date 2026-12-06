@@ -33,6 +33,7 @@
 /.oxlintrc.json @heggria
 /oxlint-suppressions.json @heggria
 /.harness/ @heggria
+/.gitattributes @heggria
 /.node-version @heggria
 /.github/workflows/harness.yml @heggria
 /studio/src/motion/open-design.json @heggria
