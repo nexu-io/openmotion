@@ -1,4 +1,5 @@
 import { workspaceEditorProjectId } from "@/shell/history";
+import { hasCloudShellSignal } from "@/shell/runtime";
 import { STUDIO_API_SAME_ORIGIN_CREDENTIALS } from "../components/editor/manualEditingAvailability";
 import { projectSourceReadUrl } from '../../../shared/project-source-url';
 import { parseProjectIdFromHash } from './projectRouting';
@@ -11,8 +12,7 @@ function studioApiCredentials(): RequestCredentials {
   const host = globalThis.location?.hostname;
   if (host && !LOOPBACK_HOSTS.has(host)) return "same-origin";
   // The cloud shell also authenticates with same-origin cookies when served locally.
-  const cloudShell = globalThis.document?.head?.querySelector('meta[name="openmotion-runtime"][content="cloud-diskless"]');
-  return cloudShell ? "same-origin" : "omit";
+  return hasCloudShellSignal("session") ? "same-origin" : "omit";
 }
 
 /** New cloud hosts advertise an extensionless route for current file responses.
@@ -20,7 +20,7 @@ function studioApiCredentials(): RequestCredentials {
 function hostedFileReadUrl(input: string, method = "GET"): string {
   if (!/^(GET|HEAD)$/i.test(method)) return input;
   const match = /^\/api\/projects\/([^/?#]+)\/files\/([^?#]+)(?:\?([^#]*))?$/.exec(input);
-  if (!match || !globalThis.document?.head?.querySelector?.('meta[name="openmotion-runtime"][data-file-source="query"]')) return input;
+  if (!match || !hasCloudShellSignal("fileSource")) return input;
   try {
     const read = projectSourceReadUrl(decodeURIComponent(match[1]), decodeURIComponent(match[2]));
     return match[3] ? read + "&" + match[3] : read;

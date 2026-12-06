@@ -1,6 +1,7 @@
 import { PreviewCompositionLoading } from "./PreviewCompositionLoading";
 import { IsolatedPlayer } from "./IsolatedPlayer";
 import { isolatedPreviewOrigin } from "../lib/previewLease";
+import { afterHostRuntime } from "../../motion/hostRuntime";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { buildProjectApiPath } from "../../utils/projectRouting";
@@ -34,7 +35,11 @@ export function loadPlayerModule(): Promise<unknown> {
 }
 
 // The cloud preview runs its own player on the preview origin.
-if (typeof window !== "undefined" && !isolatedPreviewOrigin()) void loadPlayerModule().catch(() => {});
+function preloadSameOriginPlayer() {
+  if (!isolatedPreviewOrigin()) void loadPlayerModule().catch(() => {});
+}
+
+if (typeof window !== "undefined") afterHostRuntime(preloadSameOriginPlayer);
 
 if (typeof window !== "undefined") installAcceleratedCanvasTracker();
 

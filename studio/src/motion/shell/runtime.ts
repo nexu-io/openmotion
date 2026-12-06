@@ -1,6 +1,9 @@
 export {
+  declareCloudDisklessMode,
   ensureCloudDisklessMode,
   getCachedCloudDisklessMode,
+  hasCloudShellSignal,
+  legacyPreviewOrigin,
   resolvePendingCloudDisklessMode,
   setCachedCloudDisklessMode,
   useCloudDisklessMode,

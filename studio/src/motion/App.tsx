@@ -12,6 +12,7 @@ import { tracker } from "@/shell/tracking";
 import { setCampaignsEnabled } from "./campaign";
 import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
 import { LazyNotFoundPage } from "@/shell/pageLoader";
+import { connectHostRuntime } from "./hostRuntime";
 import { bindMountedPreviewRoot } from "../player/previewReloading";
 import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
@@ -75,6 +76,7 @@ export function mount(
     standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
   );
   const disconnectTracker = tracker.connect(ctx);
+  const disconnectRuntime = connectHostRuntime(ctx.env, product);
   const mountRoot = standalone ? el : el.ownerDocument.createElement("div");
   let unbindMountRoot: (() => void) | undefined;
   if (!standalone) {
@@ -97,6 +99,7 @@ export function mount(
       root?.unmount();
     } finally {
       unbindMountRoot?.();
+      disconnectRuntime();
       disconnectTracker();
       disconnect();
     }

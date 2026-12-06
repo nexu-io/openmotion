@@ -3,6 +3,7 @@ import {
   preparePreviewLease,
   type PreparedPreviewLease,
 } from "../player/lib/previewLease";
+import { afterHostRuntime, pendingHostRuntime } from "./hostRuntime";
 import { useStudioHost } from "./StudioHost";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useInRouterContext, useLocation } from "react-router";
@@ -137,6 +138,8 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
         route.opened ??
         (await resolveWorkspaceRoute(projectId, sessionId, libraryOnly, controller.signal));
       if (!resolved || controller.signal.aborted) return;
+      const runtime = projectId || sessionId ? pendingHostRuntime() : undefined;
+      if (runtime) await runtime;
       await prehydrateMotionRoute(
         resolved.artifact?.projectId ?? projectId,
         resolved.sessionId ?? sessionId,
@@ -168,8 +171,11 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
       new URLSearchParams(location.search).get("templates") !== "1"
     ) {
       // Start the small route and grant requests before the editor chunks fill the connection.
-      const origin = isolatedPreviewOrigin();
-      if (origin) previewLease = preparePreviewLease(projectId, origin, controller.signal);
+      afterHostRuntime(() => {
+        const origin = isolatedPreviewOrigin();
+        if (origin && !controller.signal.aborted)
+          previewLease = preparePreviewLease(projectId, origin, controller.signal);
+      });
       preloadMotionProjectEditor();
       void host?.preloadEditorHost?.().catch(() => {}); // The mounted host retries the import.
     }

@@ -1,9 +1,6 @@
 import { studioApiFetch } from "../../utils/studioApiFetch";
 
-export function isolatedPreviewOrigin(): string | undefined {
-  return typeof document === "undefined" ? undefined :
-    document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')?.content;
-}
+export { isolatedPreviewOrigin } from "../../motion/hostRuntime";
 
 type Grant = { previewOrigin?: string; token: string; expiresAt?: string; assetLease?: string };
 type GrantResponse = { status: number; grant: Grant | null };

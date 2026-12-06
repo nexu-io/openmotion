@@ -30,6 +30,7 @@ import {
   writeWorkspaceHistory,
 } from "@/shell/history";
 import { readWorkspacePage } from "./navigation/workspacePageRouting";
+import { hasCloudShellSignal } from "@/shell/runtime";
 import {
   classifyAuthHttpError,
   clearAuthPendingDraft,
@@ -495,11 +496,7 @@ export function useWorkspace(
           return true;
         }
         // A supporting cloud server checks the source and activates the target in one request.
-        if (
-          route.existing &&
-          navigate !== navigateWorkspace &&
-          document.head.querySelector('meta[name="openmotion-runtime"][data-editor-open="1"]')
-        ) {
+        if (route.existing && navigate !== navigateWorkspace && hasCloudShellSignal("editorOpen")) {
           const opened = await request<OpenedPreview>(path + "?view=editor", {
             method: "POST",
             ...jsonBody(options ?? {}),
