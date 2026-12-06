@@ -7,6 +7,7 @@ import { connectShell } from "@opendesignai/shell-sdk";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18n";
 import { createLegacyHost } from "../legacy-host/bridge";
+import * as gatewayClient from "./gatewayClient";
 import { ModelSwitcher } from "./ModelSwitcher";
 import { MotionShellProvider } from "./MotionShellProvider";
 import { useMediaCatalog } from "./useMediaCatalog";
@@ -170,6 +171,53 @@ it("keeps an unavailable optional catalog from falling back to the product model
   );
   expect(container.querySelector("output")?.dataset.failed).toBe("true");
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("keeps host models from providers missing from gateway status unavailable", async ({
+  onTestFinished,
+}) => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const other = { ...image, id: "other:image", provider: "other" };
+  const host = createFakeHost({
+    product: "motion",
+    state: { models: { ...catalog, models: [image, other] } },
+  });
+  const available = {
+    id: image.provider,
+    label: "OpenDesign",
+    enabled: true,
+    configured: true,
+    available: true,
+    credentialSource: "none",
+    verification: "unverified",
+    reason: "",
+  } as const;
+  const load = vi.spyOn(gatewayClient, "loadGateway").mockResolvedValue({
+    status: { providers: [available], agents: [], capabilities: [], routes: catalog.defaults },
+    models: [],
+  });
+  let result: gatewayClient.GatewayCatalog | undefined;
+  function Reader() {
+    const { catalog } = useMediaCatalog(true);
+    useEffect(() => {
+      result = catalog;
+    }, [catalog]);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    load.mockRestore();
+  });
+  await act(async () =>
+    root.render(
+      <MotionShellProvider context={host.context()}>
+        <Reader />
+      </MotionShellProvider>,
+    ),
+  );
+  expect(result?.models.map(({ id }) => id)).toEqual([image.id, other.id]);
+  expect(result?.status.providers).toEqual([available]);
 });
 
 it("refreshes the mounted model catalog when the host account changes", async ({

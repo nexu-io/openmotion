@@ -1,4 +1,4 @@
-import { writeWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { useWorkspaceProjectState } from "@/shell/chrome";
 import { useEffect, useRef, useState } from "react";
 import { useShownStudioTheme } from "../utils/studioTheme";
@@ -24,6 +24,7 @@ export function TemplateMotionGuide({
   onEscape?: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const { writeWorkspaceHistory } = useWorkspaceHistory();
   const openProject = useWorkspaceProjectState()?.open;
   const theme = useShownStudioTheme();
   const { locale } = useI18n();
@@ -137,7 +138,7 @@ export function TemplateMotionGuide({
       active = false;
       window.removeEventListener("message", receive);
     };
-  }, [url, locale, openProject]);
+  }, [url, locale, openProject, writeWorkspaceHistory]);
   useEffect(() => {
     if (!expanded || !onEscape) return;
     function receiveEscape(event: MessageEvent) {

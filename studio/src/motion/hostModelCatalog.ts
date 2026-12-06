@@ -67,9 +67,11 @@ export function useGatewayCatalog(): CatalogLoader | undefined {
           modality: model.kind,
         });
         if (!providers.has(model.provider)) {
-          providers.set(
-            model.provider,
-            details?.status.providers.find(({ id }) => id === model.provider) ?? {
+          const status = details?.status.providers.find(({ id }) => id === model.provider);
+          if (status) {
+            providers.set(model.provider, status);
+          } else if (!details) {
+            providers.set(model.provider, {
               id: model.provider,
               label: model.provider,
               enabled: true,
@@ -78,8 +80,8 @@ export function useGatewayCatalog(): CatalogLoader | undefined {
               credentialSource: "none",
               verification: "unverified",
               reason: "",
-            },
-          );
+            });
+          }
         }
       }
       if (models.length === 0 && details) {

@@ -8,8 +8,10 @@ import { TemplateMotionGuide } from "./TemplateMotionGuide";
 import { prepareMotionGuide, type GuideAppearance } from "./templateMotionGuideDocument";
 import * as workspaceChrome from "./WorkspaceChromeContext";
 import {
+  createWorkspaceHistory,
   registerWorkspaceHistoryBridge,
   navigateWorkspaceHistory,
+  WorkspaceHistoryContext,
 } from "../utils/workspaceHistory";
 import * as guideActions from "../template-guide/actions";
 
@@ -321,4 +323,78 @@ it("opens the library and the created project inside both Motion mounts", async 
       disconnect();
     }
   }
+});
+
+it("opens the library in the guide's own mount before and after another mount unmounts", async ({
+  onTestFinished,
+}) => {
+  const id = "motion-demo";
+  const library = `/?templates=1&template=${id}`;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("<h1>Guide</h1>", { headers: { "content-type": "text/html" } })),
+  );
+  vi.spyOn(guideActions, "handleGuideAction").mockResolvedValue({ url: location.origin + library });
+  const secondHost = document.body.appendChild(document.createElement("div"));
+  const secondRoot = createRoot(secondHost);
+  onTestFinished(async () => {
+    await act(async () => secondRoot.unmount());
+    secondHost.remove();
+  });
+  const [first, second] = [root, secondRoot].map((mount, index) => {
+    const workspace = createWorkspaceHistory();
+    const navigate = vi.fn();
+    const bridge = {
+      basename: `/motion-${index}`,
+      product: true,
+      navigate,
+      getLocationState: () => null,
+      getIndex: () => 0,
+    };
+    const unregister = workspace.registerWorkspaceHistoryBridge(bridge);
+    const unregisterDefault = registerWorkspaceHistoryBridge(bridge);
+    const disconnect = () => {
+      unregister();
+      unregisterDefault();
+    };
+    onTestFinished(disconnect);
+    return {
+      navigate,
+      disconnect,
+      render: () =>
+        mount.render(
+          <WorkspaceHistoryContext.Provider value={workspace}>
+            <TemplateMotionGuide expanded url={guidePreviewUrl(id)} title="Guide" />
+          </WorkspaceHistoryContext.Provider>,
+        ),
+    };
+  });
+  await act(async () => {
+    first.render();
+    second.render();
+  });
+  const guideWindow = host.querySelector("iframe")!.contentWindow!;
+  expect(guideWindow).toBeTruthy();
+  expect(guideWindow).not.toBe(secondHost.querySelector("iframe")!.contentWindow);
+  const openLibrary = (requestId: string) =>
+    act(async () =>
+      dispatchGuideAction(guideWindow, {
+        type: "openmotion:guide-action",
+        templateId: id,
+        viewId: crypto.randomUUID(),
+        requestId,
+        action: "library",
+        locale: "en",
+      }),
+    );
+
+  await openLibrary("with-sibling");
+  expect.soft(first.navigate).toHaveBeenCalledExactlyOnceWith(library, expect.any(Object));
+  expect.soft(second.navigate).not.toHaveBeenCalled();
+
+  await act(async () => secondRoot.render(null));
+  second.disconnect();
+  first.navigate.mockClear();
+  await openLibrary("after-sibling");
+  expect(first.navigate).toHaveBeenCalledExactlyOnceWith(library, expect.any(Object));
 });
