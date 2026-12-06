@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -18,6 +18,14 @@ const readOutput = (file) => readFileSync(join(fileURLToPath(dist), file), "utf8
 
 test("the manifest resolves to the built mount and its declarations", () => {
   assert.deepEqual(validateManifest(manifest), []);
+  const installed = new URL(
+    "../../node_modules/@opendesignai/motion/open-design.json",
+    import.meta.url,
+  );
+  assert.ok(
+    existsSync(new URL(manifest.$schema, installed)),
+    "$schema must resolve from the installed package",
+  );
   const expose = manifest.od.app.mount.expose;
   assert.ok(Object.hasOwn(pkg.exports, expose));
   const target = pkg.exports[expose];
@@ -39,6 +47,15 @@ test("the entry imports only eager CSS and the package styles honor Motion scope
   assert.ok(entryImports.length < cssFiles.length, "lazy CSS should stay out of the entry");
   assert.ok(readFileSync(entry, "utf8").startsWith(entryImports[0][0]));
   for (const [, file] of entryImports) assert.ok(cssFiles.includes(file.slice(2)));
+  const chunkImports = new Set(
+    files
+      .filter((file) => file.endsWith(".js"))
+      .flatMap((file) =>
+        [...readOutput(file).matchAll(/^import "\.\/([^"]+\.css)";$/gm)].map(([, css]) => css),
+      ),
+  );
+  for (const file of cssFiles)
+    assert.ok(chunkImports.has(file), `${file} is not imported by any chunk`);
 
   const window = new Window({ url: "http://localhost/motion" });
   try {
