@@ -3,7 +3,7 @@ import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
 import { openBillingUpgrade } from "../billingSdk";
-import "@/shell/billingCards.css";
+import "./EntitlementTouchpointCards.css";
 import {
   type EntitlementAttributionContext,
   type EntitlementHookId,

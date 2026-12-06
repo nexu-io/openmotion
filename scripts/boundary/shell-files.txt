@@ -42,9 +42,7 @@ studio/src/motion/EntitlementModalHost.tsx
 studio/src/motion/EntitlementPromoMedia.tsx
 studio/src/motion/EntitlementPromoModal.css
 studio/src/motion/EntitlementPromoModal.tsx
-studio/src/motion/EntitlementTouchpointCards.css
 studio/src/motion/EntitlementTouchpointCards.tsx
-studio/src/motion/GitHubLink.module.css
 studio/src/motion/GitHubLink.tsx
 studio/src/motion/ModelEditor.tsx
 studio/src/motion/ModelSettings.tsx
@@ -57,7 +55,6 @@ studio/src/motion/ProviderSetupNotice.tsx
 studio/src/motion/SettingsCenter.tsx
 studio/src/motion/WorkspaceChromeContext.ts
 studio/src/motion/accountOffer.ts
-studio/src/motion/application.css
 studio/src/motion/authRecovery.tsx
 studio/src/motion/authRecoveryStore.ts
 studio/src/motion/community-discord.svg
@@ -75,13 +72,11 @@ studio/src/motion/reporting.ts
 studio/src/motion/settingsMeta.ts
 studio/src/motion/settingsPrimitives.tsx
 studio/src/motion/settingsValidation.ts
-studio/src/motion/theme.css
 studio/src/motion/tracertClient.ts
 studio/src/motion/tracking.ts
 studio/src/motion/trackingDeviceId.ts
 studio/src/motion/trackingIdentity.ts
 studio/src/motion/useProviderDirectory.ts
-studio/src/motion/workspace.css
 studio/src/router/KeepAliveOutlet.tsx
 studio/src/router/LegacyQueryRedirect.tsx
 studio/src/router/OverlayLayer.tsx

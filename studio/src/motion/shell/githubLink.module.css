@@ -1,6 +1,0 @@
-.link {
-  composes: link from "../GitHubLink.module.css";
-}
-.count {
-  composes: count from "../GitHubLink.module.css";
-}

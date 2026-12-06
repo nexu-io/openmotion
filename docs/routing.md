@@ -69,7 +69,7 @@ Every workspace destination has a canonical semantic pathname. Do not add new `/
    - `/editor-assets`, `/guide-assets`, `/design-system`, `/web`
    - `/.well-known`, `/__hyperframes_config`
 7. **Root-relative asset paths.** `studio/vite.config.ts` pins `base: '/'`. Keep all HTML, CSS, font, and fetch URLs root-relative (`/...`) rather than relative (`./...`) so nested path routes resolve assets identically.
-8. **Shared vs. route-scoped stylesheets.** Cross-page workspace host stylesheets (`studio/src/motion/skills.css`, `sceneDiscovery.css`, `assets.css`) are imported eagerly in `studio/src/main.tsx` ahead of `studio.css` and `application.css` so every lazy route gets identical layout and cascade order on cold direct load. Keep page-specific CSS strictly prefixed to that page and import it in the page module itself.
+8. **Shared vs. route-scoped stylesheets.** `studio/src/motion/MotionAppShell.tsx` loads shared workspace styles eagerly, including `styles/theme.css`, `styles/workspace.css`, and `styles/application.css` in cascade order. The standalone entry also loads `studio/src/styles/legacyShell.css` for its account, settings, and header controls. Keep page-specific CSS strictly prefixed to that page and import it in the page module itself.
 
 ## Verification checklist
 

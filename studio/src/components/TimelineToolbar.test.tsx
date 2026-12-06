@@ -535,7 +535,7 @@ describe("TimelineToolbar tool menu", () => {
     style.textContent = [
       "../../../packages/design-system/tokens.css",
       "../../../packages/design-system/studio/editor-workspace.css",
-      "../motion/theme.css",
+      "../motion/styles/theme.css",
     ].map(path => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
     document.head.append(style);
     const { host, root } = renderToolbar();

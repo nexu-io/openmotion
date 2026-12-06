@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { GitHubMark } from "../../../packages/design-system/react/GitHubMark";
 import { useI18n } from "../i18n/I18n";
 import { GITHUB_REPOSITORY, readRepositoryStars } from "./githubRepository";
-import styles from "./GitHubLink.module.css";
+import styles from "./billing/GitHubLink.module.css";
 
 export function GitHubLink({ className = "" }: { className?: string } = {}) {
   const { t, formatNumber } = useI18n();

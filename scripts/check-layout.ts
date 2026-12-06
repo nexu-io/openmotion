@@ -158,14 +158,17 @@ export async function checkLayout(): Promise<void> {
   }
 
   // 3. .om-application must remain a flex column (never a fixed-row CSS Grid that breaks on banners).
-  const appCss = await readFile(path.join(root, "studio/src/motion/application.css"), "utf8");
+  const appCss = await readFile(
+    path.join(root, "studio/src/motion/styles/application.css"),
+    "utf8",
+  );
   const appBlocks = parseCssRuleBlocks(appCss);
   for (const block of appBlocks) {
     if (/(?:^|[\s,])\.om-application(?:\[[^\]]*\])?(?:$|[\s,])/.test(block.selector)) {
       assert.doesNotMatch(
         block.body,
         /\bgrid-template-rows\s*:/,
-        `studio/src/motion/application.css:${block.line}: .om-application must use flex-column instead of fixed grid-template-rows so optional banners (promo/auth) stack cleanly.`,
+        `studio/src/motion/styles/application.css:${block.line}: .om-application must use flex-column instead of fixed grid-template-rows so optional banners (promo/auth) stack cleanly.`,
       );
     }
   }

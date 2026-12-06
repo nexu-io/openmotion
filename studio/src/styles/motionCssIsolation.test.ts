@@ -62,7 +62,7 @@ describe("motion CSS scope", () => {
   });
 
   test("lets typography utilities override the product root child defaults", () => {
-    const source = readFileSync(new URL("../motion/theme.css", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../motion/styles/theme.css", import.meta.url), "utf8");
     const theme = postcss.parse(source);
     const defaults = theme.nodes.find(
       (node) => node.type === "atrule" && node.name === "layer" && node.params === "base",

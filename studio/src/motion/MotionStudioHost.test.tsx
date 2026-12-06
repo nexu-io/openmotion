@@ -543,7 +543,7 @@ it.each([true, false])(
     layoutStyle = document.createElement("style");
     layoutStyle.textContent = [
       "../../../packages/design-system/studio/application.css",
-      "./application.css",
+      "./styles/application.css",
     ]
       .map((path) => readFileSync(new URL(path, import.meta.url), "utf8"))
       .join("\n");

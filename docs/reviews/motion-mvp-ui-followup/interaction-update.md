@@ -92,7 +92,7 @@ Export records omit elapsed render duration. Titles change from 11px to 12px med
 | Empty/loading/import/encoding and agent workflows | Not applicable | No changes to their data or state transitions. No new assets, exports, or timeline/media/volume edits were performed. |
 | Older browser without Popover API | Unverified | The modal-parent fallback is source-inspected; browser verification used a host supporting native popovers. |
 
-The assembled PR checkout passed `npm run check`, Studio typecheck, production build, 63 targeted tests in five files and `git diff --check`. The main checkout passed its typecheck, build and 62 targeted tests; its broader design check still reports existing raw UI colors in `studio/src/motion/theme.css`, outside this change. Main-checkout uncommitted work is retained. The PR increment preserves its newer privacy settings, community links, catalog implementation, translations and tests instead of replacing whole files from the older main checkout.
+The assembled PR checkout passed `npm run check`, Studio typecheck, production build, 63 targeted tests in five files and `git diff --check`. The main checkout passed its typecheck, build and 62 targeted tests; its broader design check still reports existing raw UI colors in `studio/src/motion/styles/theme.css`, outside this change. Main-checkout uncommitted work is retained. The PR increment preserves its newer privacy settings, community links, catalog implementation, translations and tests instead of replacing whole files from the older main checkout.
 
 
 ## MVP GIF looping (2026-11-12)

@@ -1,9 +1,9 @@
 import "./sceneDiscovery.css";
 import "../styles/studio.css";
-import "./theme.css";
-import "./workspace.css";
+import "./styles/theme.css";
+import "./styles/workspace.css";
 import "../../../packages/design-system/studio-shell.css";
-import "./application.css";
+import "./styles/application.css";
 import { lazy, useEffect, type ReactNode } from "react";
 import { StudioErrorBoundary } from "../components/StudioErrorBoundary";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";

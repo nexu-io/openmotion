@@ -44,7 +44,7 @@ Model configuration and media generation are hidden in the MVP editor. `MediaGat
 
 | 需求 | 入口 |
 | --- | --- |
-| Direct editor route and project sidebar | `studio/src/motion/MotionApp.tsx`、`MotionHome.tsx`、`WorkspaceFrame.tsx`、`workspace.css` |
+| Direct editor route and project sidebar | `studio/src/motion/MotionApp.tsx`、`MotionHome.tsx`、`WorkspaceFrame.tsx`、`studio/src/motion/styles/workspace.css` |
 | Save guards and template entry | `studio/src/motion/MotionStudioHost.tsx`、`WorkspaceFrame.tsx`、`useWorkspace.ts` |
 | Retained browser runtime (hidden in MVP) | `browser.ts`、`shared/browser.ts`、`studio/src/motion/WebBrowser.tsx`；见 [浏览器架构](browser-runtime.md) |
 | Retained session/conversation modules (hidden in MVP) | `studio/src/motion/MotionSessionFrame.tsx`、`ProjectConversation.tsx`、`artifactBrowser.ts`、`shared/session.ts`、`shared/conversation.ts` |
@@ -58,7 +58,7 @@ Model configuration and media generation are hidden in the MVP editor. `MediaGat
 | 内置原生模板与工程副本 | `template-library.ts`、`template-library/` |
 | MCP 与模板统一弹框、配置下载与 Agent 指引 | `studio/src/motion/ConnectionDialog.tsx`、`web/connect.*`、`shared/integration.ts` |
 | 设计变量 | `packages/design-system/tokens.json`，执行 `npm run design:tokens` |
-| 编辑器主题 | `studio/src/motion/theme.css` |
+| 编辑器主题 | `studio/src/motion/styles/theme.css` |
 | Dock 与面板注册 | `studio/src/components/dock/` |
 | Legacy preview/layout presets (hidden in MVP) | `studio/src/motion/MotionLayoutControls.tsx` |
 | Version-history popover and retained native history API | `studio/src/motion/MotionHistoryPopover.tsx`, `MotionHistoryPanel.tsx` |

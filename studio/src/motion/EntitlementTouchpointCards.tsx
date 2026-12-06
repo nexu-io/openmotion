@@ -11,7 +11,7 @@ import {
   type EntitlementHookId,
 } from "./entitlementModalBus";
 import offerStyles from "./GenerationOffer.module.css";
-import "./EntitlementTouchpointCards.css";
+import "./billing/EntitlementTouchpointCards.css";
 
 function trackGateClick(
   payload: {

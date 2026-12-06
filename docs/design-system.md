@@ -114,8 +114,8 @@ packages/design-system/
   fonts/         字体与授权文件
 packages/design-system/studio.css      Shared Studio presentation
 packages/design-system/tailwind.css    Generated semantic utility adapter
-studio/src/motion/theme.css             Editor layout and token-based details
-studio/src/motion/workspace.css         首页、共享侧栏、创作会话、模板卡片与窄屏适配
+studio/src/motion/styles/theme.css     Editor layout and token-based details
+studio/src/motion/styles/workspace.css 首页、共享侧栏、创作会话、模板卡片与窄屏适配
 studio/src/motion/MotionStudioHost.tsx  顶栏品牌、工程、MCP 与模板插槽
 studio/src/motion/ConnectionDialog.tsx  MCP 与模板统一弹框
 web/connect.*                          接入页面、配置下载与指南
