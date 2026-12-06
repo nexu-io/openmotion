@@ -565,3 +565,52 @@ it("requests the runtime descriptor and editor bootstrap at mount without readin
     document.head.replaceChildren();
   }
 });
+
+it.each([
+  { state: "signed-out", guestMode: false },
+  { state: "signed-out", guestMode: true },
+  { state: "signed-in", user: { id: "initial-user" } },
+] as const)(
+  "refreshes the account UI when a host changes from $state ($guestMode)",
+  async (account) => {
+    history.replaceState(null, "", "/motion/mcp-setup/claude");
+    const container = document.body.appendChild(document.createElement("div"));
+    const host = createFakeHost({ product: "motion", state: { account } });
+    let handle: MountHandle | undefined;
+    try {
+      await act(async () => {
+        handle = mount(container, host.context());
+      });
+      const signIn = () => container.querySelector<HTMLButtonElement>(".om-mcp-entitlement-cta");
+      expect(Boolean(signIn())).toBe(account.state === "signed-out");
+      expect(host.calls).toContainEqual(
+        expect.objectContaining({
+          kind: "invoke",
+          capability: "session@1",
+          method: "getAccount",
+        }),
+      );
+
+      const switched =
+        account.state === "signed-in"
+          ? ({ state: "signed-out", guestMode: true } as const)
+          : ({ state: "signed-in", user: { id: "next-user" } } as const);
+      await act(async () => {
+        host.state.account = switched;
+        host.emit("session@1", "accountChanged", switched);
+      });
+      expect(Boolean(signIn())).toBe(switched.state === "signed-out");
+      if (switched.state === "signed-out") {
+        await act(async () => signIn()!.click());
+        expect(host.state.chrome).toContainEqual({
+          method: "requestSignIn",
+          params: { hookId: "mcp_oauth" },
+        });
+      }
+    } finally {
+      await act(async () => handle?.unmount());
+      container.remove();
+    }
+    expect(host.activeSubscriptions()).toBe(0);
+  },
+);

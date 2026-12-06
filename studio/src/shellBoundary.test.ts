@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -53,6 +53,17 @@ function collectStaticImportGraph(entryFile: string): {
 }
 
 describe("Studio entry shell dependency boundary", () => {
+  it("uses the host session event for account changes", () => {
+    const files = globSync("**/*.{ts,tsx}", {
+      cwd: studioSrcDir,
+      exclude: ["**/*.test.{ts,tsx}"],
+    });
+    const offenders = files.filter((file) =>
+      readFileSync(path.join(studioSrcDir, file), "utf8").includes("motion:account-changed"),
+    );
+    expect(offenders).toEqual([]);
+  });
+
   it("resolves Studio-root imports in both static graphs", () => {
     const fixtureDir = mkdtempSync(path.join(tmpdir(), "studio-shell-graph-"));
     try {

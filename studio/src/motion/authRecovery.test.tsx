@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +20,7 @@ import {
 } from "./authRecovery";
 import { WORKSPACE_LOCATION_CHANGED } from "../utils/workspaceHistory";
 import { assetRequest } from "./assetClient";
+import { connectMotionSession } from "./sessionSdk";
 import { AssetBrowserContent, useAssetBrowser } from "./AssetBrowser";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,6 +43,39 @@ afterEach(() => {
 });
 
 describe("authRecovery (A01 / A03)", () => {
+  it("resumes a manual draft from the host with its original request id", async ({
+    onTestFinished,
+  }) => {
+    const pendingIntent = {
+      action: "use_template",
+      returnTo: "/motion/explore",
+      idempotencyKey: "original-request",
+      data: { templateId: "sample" },
+    };
+    const fakeHost = createFakeHost({ product: "motion", state: { pendingIntent } });
+    onTestFinished(connectMotionSession(fakeHost.bridge, false));
+    const resume = vi.fn(async () => true);
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <AuthRecoveryNotice onResumePendingDraft={resume} />
+        </I18nProvider>,
+      );
+    });
+    const button = [...host.querySelectorAll("button")].find(
+      (item) => item.textContent === "Continue",
+    );
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+    expect(resume).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        templateId: "sample",
+        idempotencyKey: "original-request",
+      }),
+    );
+    expect(fakeHost.state.pendingIntent).toBeNull();
+  });
+
   it("classifies 401 auth_required and 503 auth_unavailable distinctly", () => {
     expect(
       classifyAuthHttpError(401, { code: "UNAUTHORIZED", errorCode: "auth_required" })?.kind,
