@@ -129,7 +129,11 @@ type WorkspaceRouter = ReturnType<typeof createBrowserRouter>;
 
 export function connectWorkspaceRouter(
   router: WorkspaceRouter,
-  { memory = false, product = false }: Pick<AppRouterOptions, "memory" | "product"> = {},
+  {
+    memory = false,
+    product = false,
+    nativeHistoryFallback,
+  }: Pick<AppRouterOptions, "memory" | "product"> & { nativeHistoryFallback?: boolean } = {},
 ): () => void {
   const target = product && resolveMountedBookmark(router);
   if (target) {
@@ -161,6 +165,7 @@ export function connectWorkspaceRouter(
   const unregister = registerWorkspaceHistoryBridge({
     basename: router.basename,
     product,
+    nativeHistoryFallback,
     navigate: (to, options) =>
       typeof to === "number" ? router.navigate(to) : router.navigate(to, options),
     isLegacyRootEntry: () => product && resolveMountedBookmark(router) === null,

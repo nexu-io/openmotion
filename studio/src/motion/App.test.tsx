@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { StrictMode, act } from "react";
-import { createRoot } from "react-dom/client";
+import { act } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
 import { validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import manifest from "../../../open-design.json";
+import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";
 import { isPreviewChanging, whileScriptWrites } from "../player/previewReloading";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
-import { StudioRouterProvider } from "../router/createAppRouter";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { safeLocalStorage } from "../utils/safeStorage";
 import {
@@ -22,11 +21,15 @@ import {
   writeWorkspaceHistory,
 } from "../utils/workspaceHistory";
 import { mount } from "./App";
-import { MotionApp } from "./MotionApp";
-import { MotionAppShell } from "./MotionAppShell";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+function mountAt(container: HTMLElement, basePath: string) {
+  return basePath === "/"
+    ? mountLegacyStudio(container)
+    : mount(container, createFakeHost({ product: "motion", basePath }).context());
+}
 
 beforeAll(() => preloadAllWorkspacePages());
 beforeEach(() => {
@@ -216,21 +219,7 @@ describe.each(["/", "/motion"])("browser host at %s", (basePath) => {
     let handle: MountHandle | undefined;
     try {
       await act(async () => {
-        if (basePath === "/") {
-          const root = createRoot(container);
-          handle = { unmount: () => root.unmount() };
-          root.render(
-            <StrictMode>
-              <MotionAppShell>
-                <StudioRouterProvider>
-                  <MotionApp />
-                </StudioRouterProvider>
-              </MotionAppShell>
-            </StrictMode>,
-          );
-        } else {
-          handle = mount(container, createFakeHost({ product: "motion", basePath }).context());
-        }
+        handle = mountAt(container, basePath);
       });
       expect(campaignsEnabled()).toBe(basePath === "/");
       expect(container.querySelector(".om-mcp-page")).not.toBeNull();
@@ -332,14 +321,16 @@ it.each([
 });
 
 it.each(["/", "/motion"])("leaves host history alone after unmount at %s", async (basePath) => {
-  history.replaceState(null, "", basePath === "/" ? "/explore" : "/motion/explore");
+  history.replaceState(null, "", basePath === "/" ? "/" : "/motion/explore");
   const container = document.createElement("div");
   document.body.append(container);
   let handle: MountHandle | undefined;
   try {
     await act(async () => {
-      handle = mount(container, createFakeHost({ product: "motion", basePath }).context());
+      handle = mountAt(container, basePath);
     });
+    expect(location.pathname).toBe(basePath === "/" ? "/explore" : "/motion/explore");
+    expect(container.querySelector(".om-explore-host .om-explore")).not.toBeNull();
   } finally {
     await act(async () => handle?.unmount());
     container.remove();
@@ -364,29 +355,47 @@ it.each(["/", "/motion"])("leaves host history alone after unmount at %s", async
   expect(history.state).toEqual({ idx: 3, usr: { host: true } });
 });
 
-it("opens the explicit project from a mounted editor deep link", async () => {
-  const projectId = "11111111-1111-4111-8111-111111111111";
-  history.replaceState(null, "", `/motion/editor/${projectId}`);
-  setCachedCloudDisklessMode(true);
-  const fetcher = vi.fn(async (_url: string) =>
-    Response.json({ error: "Sign in required", errorCode: "auth_required" }, { status: 401 }),
-  );
-  vi.stubGlobal("fetch", fetcher);
+it.each(["/", "/motion"])(
+  "opens the explicit project from an editor deep link at %s",
+  async (basePath) => {
+    const projectId = "11111111-1111-4111-8111-111111111111";
+    const pathname = `${basePath === "/" ? "" : basePath}/editor/${projectId}`;
+    history.replaceState(null, "", pathname);
+    setCachedCloudDisklessMode(true);
+    const fetcher = vi.fn(async (_url: string) =>
+      Response.json({ error: "Sign in required", errorCode: "auth_required" }, { status: 401 }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const container = document.createElement("div");
+    document.body.append(container);
+    let handle: MountHandle | undefined;
+    try {
+      await act(async () => {
+        handle = mountAt(container, basePath);
+      });
+      expect(container.querySelector('[data-testid="project-auth-required"]')).not.toBeNull();
+      expect(
+        fetcher.mock.calls.some(([url]) => url.endsWith(`/preview/open?projectId=${projectId}`)),
+      ).toBe(true);
+      expect(location.pathname).toBe(pathname);
+    } finally {
+      await act(async () => handle?.unmount());
+      container.remove();
+    }
+  },
+);
+
+it("opens Settings from a standalone bookmark", async () => {
+  history.replaceState(null, "", "/?page=settings&section=general");
   const container = document.createElement("div");
   document.body.append(container);
   let handle: MountHandle | undefined;
   try {
     await act(async () => {
-      handle = mount(
-        container,
-        createFakeHost({ product: "motion", basePath: "/motion" }).context(),
-      );
+      handle = mountLegacyStudio(container);
     });
-    expect(container.querySelector('[data-testid="project-auth-required"]')).not.toBeNull();
-    expect(
-      fetcher.mock.calls.some(([url]) => url.endsWith(`/preview/open?projectId=${projectId}`)),
-    ).toBe(true);
-    expect(location.pathname).toBe(`/motion/editor/${projectId}`);
+    expect(location.pathname).toBe("/settings/general");
+    expect(container.querySelector(".om-settings-main")).not.toBeNull();
   } finally {
     await act(async () => handle?.unmount());
     container.remove();

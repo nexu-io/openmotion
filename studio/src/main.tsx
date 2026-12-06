@@ -1,14 +1,7 @@
-import { StrictMode, Suspense } from "react";
-import { createRoot } from "react-dom/client";
-import { IconContext } from "@phosphor-icons/react";
-import {
-  createReactRootErrorHandlers,
-  initBrowserObservability,
-} from "@openmotion/observability/browser";
-import { MotionApp } from "./motion/MotionApp";
-import { setCampaignsEnabled } from "./motion/campaign";
-import { ShowThemeToggle } from "./components/ThemeToggle";
-import { readIconTokens } from "./styles/iconTokens";
+import { Suspense } from "react";
+import type { MountHandle } from "@opendesignai/contracts";
+import { initBrowserObservability } from "@openmotion/observability/browser";
+import { mountLegacyStudio } from "./legacy-host/mountLegacyStudio";
 import { trackStudioEvent } from "./utils/studioTelemetry";
 import {
   errorProps,
@@ -16,8 +9,6 @@ import {
   isExtensionOnlyStack,
 } from "./utils/rejectionTelemetry";
 import { prefetchPreviewForHash } from "./utils/previewPrefetch";
-import { MotionAppShell } from "./motion/MotionAppShell";
-import { StudioRouterProvider } from "./router/createAppRouter";
 import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnostics';
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
 import { bindDesktopHost } from './utils/platformHost';
@@ -26,27 +17,43 @@ import { warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
 import { mountMotionStorage, unmountMotionStorage } from "./motion/storage";
-import { MotionDomScope } from "./utils/motionDom";
 
-setCampaignsEnabled(true);
 warmCloudDisklessMode();
 
 initBrowserObservability();
+
+const entryLifetime = new AbortController();
+const listenerOptions = { signal: entryLifetime.signal };
 
 const ComponentInspector = new URLSearchParams(location.search).get('debug') === 'ui'
   ? lazyWithChunkReload(() => import('./components/ComponentInspector'))
   : null;
 
 const unbindHostTheme = bindEmbeddedStudioTheme();
-import.meta.hot?.dispose(unbindHostTheme);
-
 const unbindDesktopHost = bindDesktopHost();
-import.meta.hot?.dispose(unbindDesktopHost);
+let stopDiagnostics: (() => void) | undefined;
+let studio: MountHandle | undefined;
+
+import.meta.hot?.dispose(async () => {
+  entryLifetime.abort();
+  try {
+    await studio?.unmount();
+  } finally {
+    stopDiagnostics?.();
+    unmountMotionStorage();
+    unbindDesktopHost();
+    unbindHostTheme();
+  }
+});
 
 void bootstrapStudioPairingFromHash();
 
 prefetchPreviewForHash(window.location.hash);
-window.addEventListener("hashchange", () => prefetchPreviewForHash(window.location.hash));
+window.addEventListener(
+  "hashchange",
+  () => prefetchPreviewForHash(window.location.hash),
+  listenerOptions,
+);
 
 const ERROR_CAP = 50;
 let errorCount = 0;
@@ -78,7 +85,7 @@ window.addEventListener("error", (event) => {
     colno: event.colno,
   });
   recordBrowserDiagnostic('unhandled_error', event.message, event.error?.stack);
-});
+}, listenerOptions);
 
 let filteredAssetErrorCount = 0;
 let filteredAbortCount = 0;
@@ -136,28 +143,7 @@ window.addEventListener("unhandledrejection", (event) => {
 
   trackStudioEvent("unhandled_promise_rejection", props);
   recordBrowserDiagnostic('unhandled_rejection', props.error_message, props.stack_trace ?? '');
-});
-
-function mountStudio() {
-  createRoot(document.getElementById("root")!, createReactRootErrorHandlers()).render(
-    <StrictMode>
-      {/* One icon size and weight for the whole app, taken from the theme file.
-          Icons that pass their own size or weight still win. */}
-      <IconContext.Provider value={readIconTokens()}>
-        <ShowThemeToggle.Provider value>
-          <MotionDomScope>
-            <MotionAppShell>
-              <StudioRouterProvider>
-                <MotionApp />
-              </StudioRouterProvider>
-              {ComponentInspector && <Suspense fallback={null}><ComponentInspector /></Suspense>}
-            </MotionAppShell>
-          </MotionDomScope>
-        </ShowThemeToggle.Provider>
-      </IconContext.Provider>
-    </StrictMode>,
-  );
-}
+}, listenerOptions);
 
 async function startStudio() {
   const initialLocale = readLocale();
@@ -165,10 +151,12 @@ async function startStudio() {
     mountMotionStorage(),
     isLocaleLoaded(initialLocale) ? undefined : ensureLocaleLoaded(initialLocale).catch(() => {}),
   ]);
-  const stopDiagnostics = initializeDiagnostics();
-  import.meta.hot?.dispose(stopDiagnostics);
-  import.meta.hot?.dispose(unmountMotionStorage);
+  if (entryLifetime.signal.aborted) return;
+  stopDiagnostics = initializeDiagnostics();
   trackStudioEvent("session_start");
-  mountStudio();
+  studio = mountLegacyStudio(
+    document.getElementById("root")!,
+    ComponentInspector && <Suspense fallback={null}><ComponentInspector /></Suspense>,
+  );
 }
 void startStudio();

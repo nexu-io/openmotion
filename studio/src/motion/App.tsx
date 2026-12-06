@@ -1,5 +1,5 @@
-import { Suspense } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import { Suspense, type ReactNode } from "react";
+import { createRoot, type Root, type RootOptions } from "react-dom/client";
 import { IconContext } from "@phosphor-icons/react";
 import type { MountContext, MountHandle } from "@opendesignai/contracts";
 import { Outlet, RouterProvider, useLocation, useNavigate } from "react-router";
@@ -39,34 +39,70 @@ function MountedMotion({ basename }: { basename: string }) {
   );
 }
 
-export function mount(el: HTMLElement, ctx: MountContext): MountHandle {
-  setCampaignsEnabled(false);
+type StandaloneMountOptions = {
+  rootOptions: RootOptions;
+  wrapRoot: (app: ReactNode) => ReactNode;
+  overlay: ReactNode;
+};
+
+export function mount(
+  el: HTMLElement,
+  ctx: MountContext,
+  standalone?: StandaloneMountOptions,
+): MountHandle {
+  const product = !standalone;
+  setCampaignsEnabled(!product);
   const router = createAppRouter(<MountedMotion basename={ctx.basePath} />, {
     basename: ctx.basePath,
-    product: true,
+    product,
     notFound: <MotionNotFound />,
   });
-  const disconnect = connectWorkspaceRouter(router, { product: true });
-  const mountRoot = el.ownerDocument.createElement("div");
-  mountRoot.className = "om-root";
-  mountRoot.style.height = "100%";
-  mountRoot.dataset.motionUi = "";
-  mountRoot.dataset.motionStudio = "";
-  const unbindTheme = bindMountedStudioTheme(mountRoot);
-  const unbindPreviewRoot = bindMountedPreviewRoot(mountRoot);
+  const disconnect = connectWorkspaceRouter(
+    router,
+    standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
+  );
+  const mountRoot = standalone ? el : el.ownerDocument.createElement("div");
+  let unbindMountRoot: (() => void) | undefined;
+  if (!standalone) {
+    mountRoot.className = "om-root";
+    mountRoot.style.height = "100%";
+    mountRoot.dataset.motionUi = "";
+    mountRoot.dataset.motionStudio = "";
+    const unbindTheme = bindMountedStudioTheme(mountRoot);
+    const unbindPreviewRoot = bindMountedPreviewRoot(mountRoot);
+    unbindMountRoot = () => {
+      unbindTheme();
+      unbindPreviewRoot();
+      mountRoot.remove();
+    };
+  }
   let root: Root | undefined;
   function unmount() {
     try {
       root?.unmount();
     } finally {
-      unbindTheme();
-      unbindPreviewRoot();
-      mountRoot.remove();
+      unbindMountRoot?.();
       disconnect();
     }
   }
 
   try {
+    if (standalone) {
+      root = createRoot(el, standalone.rootOptions);
+      root.render(
+        standalone.wrapRoot(
+          <IconContext.Provider value={readIconTokens()}>
+            <MotionDomScope>
+              <MotionAppShell>
+                <RouterProvider router={router} />
+                {standalone.overlay}
+              </MotionAppShell>
+            </MotionDomScope>
+          </IconContext.Provider>,
+        ),
+      );
+      return { unmount };
+    }
     el.append(mountRoot);
     root = createRoot(mountRoot);
     root.render(

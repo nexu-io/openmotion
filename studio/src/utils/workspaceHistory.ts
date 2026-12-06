@@ -16,6 +16,7 @@ export type WorkspaceLocationState = {
 type RouterHistoryBridge = {
   basename?: string;
   product?: boolean;
+  nativeHistoryFallback?: boolean;
   navigate: (to: string | number, options?: { replace?: boolean; state?: WorkspaceLocationState }) => Promise<void> | void;
   isLegacyRootEntry?: () => boolean;
   getLocationState: () => unknown;
@@ -93,7 +94,7 @@ function generateSessionToken(): string {
  */
 export function registerWorkspaceHistoryBridge(bridge: RouterHistoryBridge | null): () => void {
   activeBridge = bridge;
-  if (bridge) nativeHistoryEnabled = !bridge.product;
+  if (bridge) nativeHistoryEnabled = bridge.nativeHistoryFallback ?? !bridge.product;
   return () => {
     if (activeBridge === bridge) activeBridge = null;
   };
