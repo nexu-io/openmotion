@@ -12,10 +12,7 @@ import {
   type HfColorGradingTarget,
   type NormalizedHfColorGrading,
 } from "@hyperframes/core/color-grading";
-import {
-  addStudioPendingEditFlushListener,
-  trackStudioPendingEdit,
-} from "../../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import type { DomEditSelection } from "./domEditing";
 import { selectionIdentityKey, stripQueryAndHash } from "./propertyPanelHelpers";
 import { bumpDomEditCommitVersion } from "../../hooks/domEditCommitRunner";
@@ -206,6 +203,7 @@ export function useColorGradingController({
     value: string | null,
   ) => Promise<{ changedFiles: number; changedElements: number }>;
 }): ColorGradingControllerState {
+  const { addStudioPendingEditFlushListener, trackStudioPendingEdit } = useStudioPendingEdits();
   const [grading, setGrading] = useState(() => readColorGradingFromElement(element));
   const [compareEnabled, setCompareEnabled] = useState(false);
   const [applyScope, setApplyScope] = useState<"source-file" | "project">("source-file");
@@ -371,7 +369,7 @@ export function useColorGradingController({
         ),
       );
     },
-    [],
+    [trackStudioPendingEdit],
   );
 
   const flushPendingPersist = useCallback(() => {
@@ -396,7 +394,7 @@ export function useColorGradingController({
     );
   }, [onSetAttributeLive, persistColorGradingValue]);
 
-  useEffect(() => addStudioPendingEditFlushListener(flushPendingPersist), [flushPendingPersist]);
+  useEffect(() => addStudioPendingEditFlushListener(flushPendingPersist), [addStudioPendingEditFlushListener, flushPendingPersist]);
 
   useEffect(() => {
     return () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sanitizeRichTextChildren } from "@hyperframes/core/rich-text-sanitize";
 import { usePreviewReadOnly } from "../components/editor/previewReadOnlyContext";
-import { trackStudioPendingEdit } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import {
   beginStudioManualEditGesture,
   endStudioManualEditGesture,
@@ -100,6 +100,7 @@ export function useInlineTextEdit({
   /** Stop playback, so the element is not animating under the caret. */
   onPause?: () => void;
 }): InlineTextEditControls {
+  const { trackStudioPendingEdit } = useStudioPendingEdits();
   const readOnly = usePreviewReadOnly();
   const [session, setSession] = useState<InlineTextEditSession | null>(null);
   // The teardown reads this rather than the state, so an exit path that runs
@@ -190,7 +191,7 @@ export function useInlineTextEdit({
       return onCommit({ element: open.element, html, previousHtml: open.original });
     };
     save(countStudioManualEditSave(open.element, commitText));
-  }, [onCommit, teardown]);
+  }, [trackStudioPendingEdit, onCommit, teardown]);
 
   const cancel = useCallback(() => {
     const open = openRef.current;

@@ -1,4 +1,4 @@
-import { trackStudioPendingEdit, type StudioEditScope } from "../../utils/studioPendingEdits";
+import { useStudioPendingEdits, type StudioEditScope } from "../../utils/studioPendingEdits";
 import { IsolatedCanvasContextMenu, type CanvasMenuPick } from "./IsolatedCanvasContextMenu";
 import { useIsolatedInlineText } from "./useIsolatedInlineText";
 import { isIsolatedSourceTarget, isolatedPatchTarget, isolatedSourceVersion, type IsolatedSourceTarget } from "./isolatedSourceTarget";
@@ -80,6 +80,7 @@ function positionPatch(result: DragResult) {
 
 /** Input and persistence stay in Studio. The scoped frame only measures and previews layout. */
 export function IsolatedCanvasOverlay() {
+  const { trackStudioPendingEdit } = useStudioPendingEdits();
   const { t } = useI18n();
   const { commitDomEditPatchBatches, clearDomSelection, applyDomSelection } = useDomEditActionsContext();
   const { previewIframeRef, projectId, showToast, writeBlockedReason } = useStudioShellContext();

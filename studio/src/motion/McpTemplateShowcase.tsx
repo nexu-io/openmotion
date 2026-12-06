@@ -1,3 +1,4 @@
+import { useWorkspaceHistory } from "@/shell/history";
 import { Dialog } from "../components/ui/Dialog";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
@@ -54,6 +55,7 @@ export function McpTemplateShowcase({
   onPreview: (id: string) => void;
 }) {
   const { t, locale } = useI18n();
+  const { replaceWorkspaceLocationState } = useWorkspaceHistory();
   const [selectedCategory, setCategory] = useState(initialCategory);
   const category = !brandKitEnabled && selectedCategory === "brandkit" ? "all" : selectedCategory;
   const [preview, setPreview] = useState<McpGalleryCard | null>(null);
@@ -275,12 +277,13 @@ export function McpTemplateShowcase({
                         variant="plain"
                         className="om-mcp-demo-copy"
                         onClick={() => {
-                          void recordMcpGalleryPosition({ category, cardId: preview.id }).then(
-                            () => {
-                              setPreview(null);
-                              onOpenTarget(target);
-                            },
-                          );
+                          void recordMcpGalleryPosition(
+                            { category, cardId: preview.id },
+                            replaceWorkspaceLocationState,
+                          ).then(() => {
+                            setPreview(null);
+                            onOpenTarget(target);
+                          });
                         }}
                       >
                         {target.kind === "skill" ? t("Open Skill") : t("Browse Brand Kits")}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { createTypingSave } from "../utils/typingSave";
-import { addStudioPendingEditFlushListener } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { saveProjectFilesWithHistory } from "../utils/studioFileHistory";
 import {
   StudioFileConflictError,
@@ -62,6 +62,7 @@ export function useEditorSave({
   setRefreshKey,
   showToast,
 }: UseEditorSaveOptions): EditorSaveHandle {
+  const { addStudioPendingEditFlushListener } = useStudioPendingEdits();
   const refreshRafRef = useRef<number | null>(null);
   // One error toast per burst of failures — every keystroke retries the save,
   // and error toasts persist until dismissed, so don't stack duplicates.
@@ -182,7 +183,7 @@ export function useEditorSave({
   useEffect(() => addStudioPendingEditFlushListener(() => {
     if (!getPendingCandidate()) return;
     return flushPendingSave().then(result => { if (result.status !== 'clean') throw result.error; });
-  }), [flushPendingSave, getPendingCandidate]);
+  }), [addStudioPendingEditFlushListener, flushPendingSave, getPendingCandidate]);
 
   const acknowledgeSource = useCallback((pid: string, path: string, submitted: string, accepted: string) => {
     const session = sessions.current.get(JSON.stringify([pid, path]));

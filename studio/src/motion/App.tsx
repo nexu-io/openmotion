@@ -19,6 +19,9 @@ import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 import { MotionDomScope } from "../utils/motionDom";
 import { startMotionStorage } from "./storage";
+import { createStudioPendingEdits } from "../utils/studioPendingEdits";
+import { createWorkspaceHistory } from "@/shell/history";
+import { createMagi2ModalSignal } from "./campaign/magi2LaunchModalConfig";
 
 function MotionNotFound() {
   const navigate = useNavigate();
@@ -107,11 +110,6 @@ function renderMotion(
       notFound: <MotionNotFound />,
     },
   );
-  const disconnect = connectWorkspaceRouter(
-    router,
-    standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
-  );
-  const disconnectTracker = tracker.connect(ctx);
   const mountRoot = standalone ? el : el.ownerDocument.createElement("div");
   let unbindMountRoot: (() => void) | undefined;
   if (!standalone) {
@@ -128,25 +126,40 @@ function renderMotion(
       mountRoot.remove();
     };
   }
-  const disconnectSession = connectMotionSession(ctx.bridge, !product);
+  const scope = {
+    edits: createStudioPendingEdits(mountRoot),
+    history: createWorkspaceHistory(),
+    modal: createMagi2ModalSignal(),
+  };
+  let disconnect = () => router.dispose();
+  let disconnectTracker: (() => void) | undefined;
+  let disconnectSession: (() => void) | undefined;
   let root: Root | undefined;
   function unmount() {
     try {
       root?.unmount();
     } finally {
-      disconnectSession();
+      scope.edits.dispose();
       unbindMountRoot?.();
-      disconnectTracker();
+      disconnectSession?.();
+      disconnectTracker?.();
       disconnect();
     }
   }
 
   try {
+    disconnect = connectWorkspaceRouter(
+      router,
+      standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
+      scope.history,
+    );
+    disconnectTracker = tracker.connect(ctx);
+    disconnectSession = connectMotionSession(ctx.bridge, !product);
     if (standalone) {
       root = createRoot(el, standalone.rootOptions);
       root.render(
         standalone.wrapRoot(
-          <MotionShellProvider context={ctx}>
+          <MotionShellProvider context={ctx} scope={scope}>
             <I18nProvider>
               <IconContext.Provider value={readIconTokens()}>
                 <MotionDomScope>
@@ -165,7 +178,7 @@ function renderMotion(
     el.append(mountRoot);
     root = createRoot(mountRoot);
     root.render(
-      <MotionShellProvider context={ctx}>
+      <MotionShellProvider context={ctx} scope={scope}>
         <I18nProvider>
           <StudioThemeRoot.Provider value={mountRoot}>
             <IconContext.Provider value={readIconTokens(mountRoot)}>

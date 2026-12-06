@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 /**
  * Manages gesture recording state and commit logic for the Studio.
  * Extracted from App.tsx to keep file sizes under the 600-line limit.
@@ -124,6 +125,7 @@ export function useGestureCommit({
   isGestureRecordingRef,
   readOnlyPreview,
 }: UseGestureCommitParams): UseGestureCommitResult {
+  const { adoptingStudioPendingEdit } = useStudioPendingEdits();
   const gestureRecording = useGestureRecording();
   const [gestureState, setGestureState] = useState<"idle" | "recording">("idle");
   const gestureStateRef = useRef<"idle" | "recording">("idle");
@@ -227,7 +229,7 @@ export function useGestureCommit({
       if (liveSession.commitMutation) {
         const writer = liveSession.commitMutation;
         const outcome = observeGsapGesture((_selection, mutation, options) =>
-          writer(mutation, options, sel),
+          writer(mutation, options, sel), adoptingStudioPendingEdit(),
         );
         const commit = (mutation: Record<string, unknown>, options: CommitMutationOptions) =>
           outcome.commit!(sel, mutation, options);
@@ -385,7 +387,7 @@ export function useGestureCommit({
       setGestureState("idle");
       commitInFlightRef.current = false;
     }
-  }, [gestureRecording, showToast, isGestureRecordingRef, domEditSessionRef]);
+  }, [adoptingStudioPendingEdit, gestureRecording, showToast, isGestureRecordingRef, domEditSessionRef]);
 
   const armAutoStop = useCallback(
     (elementEnd: number | undefined) => {

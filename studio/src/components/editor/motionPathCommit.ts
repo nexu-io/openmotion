@@ -1,3 +1,4 @@
+import type { StudioEditInFlight } from "../../utils/studioPendingEdits";
 import type { CommitMutationOptions } from "../../hooks/gsapScriptCommitTypes";
 import { trackPreviewFeatureUsed, type PreviewMethod } from "../../utils/previewFeatureUsage";
 /**
@@ -69,11 +70,11 @@ export function nodeDropLabel(ref: MotionNodeRef): string {
 
 /** A dropped keyframe goes through the layer drag's writer, GSAP's live values backfilling others
  *  (auto-keyframe off, #1808: the whole path shifts); a waypoint moves in place. */
-export function commitNodeDrop(drop: NodeDrop): Promise<void> {
+export function commitNodeDrop(drop: NodeDrop, edit?: StudioEditInFlight | null): Promise<void> {
   const { ref, at, anim, selection, iframe, commitMutation } = drop;
   if (ref.type !== "keyframe" || !anim || !selection)
     return commitNode(ref, at.x, at.y, drop.animId, commitMutation);
-  const writes = observeGsapGesture((_sel, mutation, options) => commitMutation(mutation, options));
+  const writes = observeGsapGesture((_sel, mutation, options) => commitMutation(mutation, options), edit);
   const callbacks = { commitMutation: writes.commit! };
   let done: Promise<unknown>;
   const store = usePlayerStore.getState();

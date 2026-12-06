@@ -80,27 +80,12 @@ import {
   defaultDesignScene,
   isLegacyWorkspaceHref,
   readWorkspacePage,
-  currentWorkspacePageHref,
   type SettingsSection,
   type WorkspacePage,
 } from "./workspacePageRouting";
 import type { SoundTabId } from "../soundTabs";
 import { useMotionEvents } from "../motionEvents";
-import {
-  subscribeWorkspaceLocation,
-  initializeWorkspaceHistory,
-  navigateWorkspaceHistory,
-  readLocationWorkspaceSource,
-  restoreWorkspaceSource,
-  workspaceHistoryIndex,
-  moveWorkspaceHistory,
-  workspaceHref,
-  workspacePagePathname,
-  workspacePathname,
-  workspaceHistorySource,
-  workspaceSettingsSource,
-  writeWorkspaceHistory,
-} from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { useToast } from "../../hooks/useToast";
 import { StudioToastViewport } from "../../components/StudioToastViewport";
 import { clickMethod, trackStudioClick } from "../editorTracking";
@@ -168,6 +153,13 @@ function WorkspaceFrameInner({
   onNavigate,
   onInvalidProject,
 }: WorkspaceFrameProps) {
+  const nav = useWorkspaceHistory();
+
+  const currentPageHref = useCallback(
+    (patch: Partial<WorkspacePage>) => currentWorkspacePageHref(patch, nav.workspacePagePathname()),
+    [nav],
+  );
+
   const { t, locale } = useI18n();
   const localAgentsEnabled = useCloudFeatureEnabled("localAgents");
   const modelProvidersEnabled = useCloudFeatureEnabled("modelProviders");
@@ -176,16 +168,16 @@ function WorkspaceFrameInner({
   const brandKitEnabled = useCloudFeatureEnabled("brandKit");
   const soundEffectsEnabled = useCloudFeatureEnabled("soundEffects");
   const routerLocation = useLocation();
-  const pathname = workspacePagePathname(routerLocation);
+  const pathname = nav.workspacePagePathname(routerLocation);
   const [page, setPage] = useState(() =>
     readWorkspacePage(routerLocation.search, routerLocation.hash, pathname),
   );
-  const [source, setSource] = useState(() => readLocationWorkspaceSource(routerLocation.state));
+  const [source, setSource] = useState(() => nav.readLocationWorkspaceSource(routerLocation.state));
   const [isRoutePending, startRouteTransition] = useTransition();
   const sourceUrl = source ? new URL(source.href) : null;
   const sourcePage =
     sourceUrl &&
-    readWorkspacePage(sourceUrl.search, sourceUrl.hash, workspacePathname(sourceUrl.pathname));
+    readWorkspacePage(sourceUrl.search, sourceUrl.hash, nav.workspacePathname(sourceUrl.pathname));
   const fromExplore = sourcePage?.explore && !sourcePage.templates && !sourcePage.template;
   const { settings, assets: assetsOpen, skills: skillsOpen, templates: libraryRequested } = page;
   const standaloneMcp = settings === "mcp" && !page.mcpInSettings;
@@ -214,8 +206,8 @@ function WorkspaceFrameInner({
       libraryOpen.current = next.templates;
       const nextSource =
         locationState !== undefined
-          ? readLocationWorkspaceSource(locationState)
-          : workspaceHistorySource();
+          ? nav.readLocationWorkspaceSource(locationState)
+          : nav.workspaceHistorySource();
       startRouteTransition(() => {
         setPage((previous) =>
           JSON.stringify(previous) === JSON.stringify(next) ? previous : next,
@@ -228,32 +220,33 @@ function WorkspaceFrameInner({
       });
     };
     sync(routerLocation.search, routerLocation.hash, pathname, routerLocation.state);
-    const onLocationChanged = () => sync(location.search, location.hash, workspacePagePathname());
-    return subscribeWorkspaceLocation(onLocationChanged);
-  }, [routerLocation, pathname]);
+    const onLocationChanged = () =>
+      sync(location.search, location.hash, nav.workspacePagePathname());
+    return nav.subscribeWorkspaceLocation(onLocationChanged);
+  }, [nav, routerLocation, pathname]);
   useEffect(() => {
-    if (isLegacyWorkspaceHref(location.search, page, workspacePathname())) {
-      writeWorkspaceHistory(currentWorkspacePageHref({ studio: page.studio }), true);
+    if (isLegacyWorkspaceHref(location.search, page, nav.workspacePathname())) {
+      nav.writeWorkspaceHistory(currentPageHref({ studio: page.studio }), true);
     }
-  }, [page]);
+  }, [nav, currentPageHref, page]);
   const navigatePage = useCallback(
     (patch: Partial<WorkspacePage>, replace = false, mode?: "from-page" | "keep") => {
       const current = new URL(location.href);
-      const target = new URL(workspaceHref(currentWorkspacePageHref(patch)), current);
-      initializeWorkspaceHistory();
-      const index = workspaceHistoryIndex();
+      const target = new URL(nav.workspaceHref(currentPageHref(patch)), current);
+      nav.initializeWorkspaceHistory();
+      const index = nav.workspaceHistoryIndex();
       const origin =
         !replace && index !== null && target.href !== current.href
           ? { href: current.href, index }
           : null;
-      let nextSource = workspaceHistorySource();
+      let nextSource = nav.workspaceHistorySource();
       if (mode === "from-page") {
         if (origin) nextSource = origin;
       } else if (mode !== "keep" && changesWorkspaceDestination(patch)) {
         nextSource = null;
       }
       const isSettingsCenter = (url: URL) => {
-        const parsed = readWorkspacePage(url.search, url.hash, workspacePathname(url.pathname));
+        const parsed = readWorkspacePage(url.search, url.hash, nav.workspacePathname(url.pathname));
         return (
           Boolean(parsed.settings) &&
           parsed.settings !== "brand-kit" &&
@@ -262,11 +255,14 @@ function WorkspaceFrameInner({
       };
       let settingsSource = null;
       if (isSettingsCenter(target)) {
-        settingsSource = isSettingsCenter(current) ? workspaceSettingsSource() : origin;
+        settingsSource = isSettingsCenter(current) ? nav.workspaceSettingsSource() : origin;
       }
-      writeWorkspaceHistory(target, replace, { page: nextSource, settings: settingsSource });
+      nav.writeWorkspaceHistory(target, replace, {
+        page: nextSource,
+        settings: settingsSource,
+      });
     },
-    [],
+    [nav, currentPageHref],
   );
   useEffect(() => {
     if (isNotFoundSpaPath(pathname, routerLocation.search, routerLocation.hash)) {
@@ -349,11 +345,11 @@ function WorkspaceFrameInner({
         return;
       }
       const target = preservePresentation(url, location.search);
-      void navigateWorkspaceHistory(target, replace).then(() => {
+      void nav.navigateWorkspaceHistory(target, replace).then(() => {
         onNavigate(target, opened);
       });
     },
-    [onNavigate],
+    [nav, onNavigate],
   );
   const workspace = useWorkspace(beforeViewChange, projectId, sessionId, navigate, {
     externalHistoryGuard: Boolean(onNavigate),
@@ -400,8 +396,8 @@ function WorkspaceFrameInner({
   const cardPreview = useRef<{ template: GalleryTemplate; locale: string } | null>(null);
   const closeStandalonePreview = () => {
     // A card pushes one preview entry. Copied links start a new history session at index zero.
-    if (onNavigate && (workspaceHistoryIndex() ?? 0) > 0) moveWorkspaceHistory(-1);
-    else writeWorkspaceHistory(currentWorkspacePageHref({ template: null }), true);
+    if (onNavigate && (nav.workspaceHistoryIndex() ?? 0) > 0) nav.moveWorkspaceHistory(-1);
+    else nav.writeWorkspaceHistory(currentPageHref({ template: null }), true);
   };
   const collectionSkillTrigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -534,8 +530,8 @@ function WorkspaceFrameInner({
     );
   }, [navigatePage]);
   const closeSettings = () => {
-    const settingsSource = workspaceSettingsSource();
-    if (!settingsSource || !restoreWorkspaceSource(settingsSource)) openHome();
+    const settingsSource = nav.workspaceSettingsSource();
+    if (!settingsSource || !nav.restoreWorkspaceSource(settingsSource)) openHome();
   };
   const events = useMotionEvents();
   useEffect(() => {
@@ -597,8 +593,9 @@ function WorkspaceFrameInner({
     }
     const url = new URL(window.location.href);
     url.hash = "";
-    writeWorkspaceHistory(url, true);
+    nav.writeWorkspaceHistory(url, true);
   }, [
+    nav,
     guestMode,
     onInvalidProject,
     page.explore,
@@ -719,15 +716,23 @@ function WorkspaceFrameInner({
         release();
         await savePendingDraft({ ...latest, autoResume: false });
         setAutoResumeRetry((value) => value + 1);
-        if (readWorkspacePage(location.search, location.hash, workspacePathname()).template) {
-          writeWorkspaceHistory(currentWorkspacePageHref({ template: null }), true);
+        if (readWorkspacePage(location.search, location.hash, nav.workspacePathname()).template) {
+          nav.writeWorkspaceHistory(currentPageHref({ template: null }), true);
         }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [canResume, workspace.catalogLoaded, workspace.busy, resumePendingDraft, autoResumeRetry]);
+  }, [
+    nav,
+    currentPageHref,
+    canResume,
+    workspace.catalogLoaded,
+    workspace.busy,
+    resumePendingDraft,
+    autoResumeRetry,
+  ]);
   const libraryBusy = workspace.busy || blocked || Boolean(editorState?.blocked);
   const workspaceUnavailable = !workspace.status && !guestMode;
   const switchingDisabled = libraryBusy || workspaceUnavailable;
@@ -868,10 +873,10 @@ function WorkspaceFrameInner({
   };
   const selectAssetRoute = useCallback(
     (assetId: string | null, assetVersion: string | null) => {
-      if (readWorkspacePage(location.search, location.hash, workspacePathname()).assets)
+      if (readWorkspacePage(location.search, location.hash, nav.workspacePathname()).assets)
         navigatePage({ assetId, assetVersion });
     },
-    [navigatePage],
+    [nav, navigatePage],
   );
   const openStudio = (
     studio: StudioDestination | null,
@@ -1068,7 +1073,7 @@ function WorkspaceFrameInner({
   // Where the top navigation is shown, so its clicks segment by the page the user was on.
   const navTrackingPage = resolveNavTrackingPage(page, { templatesPage, standaloneMcp });
   const returnToExplore = () => {
-    if (source && fromExplore && restoreWorkspaceSource(source)) return;
+    if (source && fromExplore && nav.restoreWorkspaceSource(source)) return;
     const filters =
       page.motion ||
       page.cinemaLanding ||

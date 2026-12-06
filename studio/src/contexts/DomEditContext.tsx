@@ -2,7 +2,7 @@
 import type { useDomEditSession } from "../hooks/useDomEditSession";
 import { useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
 import { createStableContext } from "../utils/hmrStableContext";
-import { trackedStudioEdit } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits, type StudioPendingEdits } from "../utils/studioPendingEdits";
 
 type DomEditValue = ReturnType<typeof useDomEditSession>;
 
@@ -104,7 +104,7 @@ export interface DomEditSelectionValue extends Pick<
   | "agentPromptSelectionContext"
 > {}
 
-function trackEditCommits(actions: DomEditActionsValue): DomEditActionsValue {
+function trackEditCommits(actions: DomEditActionsValue, trackedStudioEdit: StudioPendingEdits["trackedStudioEdit"]): DomEditActionsValue {
   const tracked: Record<string, unknown> = { ...actions };
   for (const key of Object.keys(SAVES_AN_EDIT) as Array<keyof typeof SAVES_AN_EDIT>) {
     if (!SAVES_AN_EDIT[key]) continue;
@@ -423,7 +423,8 @@ export function DomEditProvider({
     ],
   );
 
-  const actions = useMemo(() => trackEditCommits(untrackedActions), [untrackedActions]);
+  const { trackedStudioEdit } = useStudioPendingEdits();
+  const actions = useMemo(() => trackEditCommits(untrackedActions, trackedStudioEdit), [untrackedActions, trackedStudioEdit]);
 
   const selection = useMemo<DomEditSelectionValue>(
     () => ({

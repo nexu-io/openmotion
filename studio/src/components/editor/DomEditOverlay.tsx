@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n } from "@/shell/i18n";
 import type { DomSelectionResult } from "../../hooks/useDomSelectionTypes";
@@ -279,6 +280,7 @@ export const DomEditOverlay = memo(function DomEditOverlay({
     activeCompositionPath,
   });
 
+  const pendingEdits = useStudioPendingEdits();
   const gestures = createDomEditOverlayGestureHandlers({
     activeCompositionPathRef,
     overlayRef,
@@ -305,7 +307,7 @@ export const DomEditOverlay = memo(function DomEditOverlay({
     onCanvasPointerMoveRef,
     onCanvasMouseDown,
     snapGuidesRef,
-  });
+  }, pendingEdits);
 
   useEffect(() => {
     if (readOnly) gestures.clearPointerState(selectionRef, true);

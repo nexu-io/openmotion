@@ -18,7 +18,7 @@ import {
   startGroupDrag as _startGroupDrag,
 } from "./domEditOverlayStartGesture";
 import { giveUpOnPreviewChange, isPreviewChanging } from "../../player/previewReloading";
-import { setStudioWaitingPressCancel } from "../../utils/studioPendingEdits";
+import { defaultStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { playheadMoment } from "../../hooks/editMoment";
 import type { EditMoment } from "./manualEditsTypes";
 
@@ -29,6 +29,7 @@ export function createPreviewGestureStarts(
   opts: UseDomEditOverlayGesturesOptions,
   moveActiveGesture: (e: React.PointerEvent<HTMLDivElement>) => void,
   releaseActiveGesture: (e: React.PointerEvent<HTMLDivElement>) => void,
+  setStudioWaitingPressCancel = defaultStudioPendingEdits.setStudioWaitingPressCancel,
 ) {
   /** Points Cmd+Z at the newest released press still waiting, if any. */
   const offerUndo = () => {

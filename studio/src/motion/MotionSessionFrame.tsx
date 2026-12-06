@@ -19,7 +19,7 @@ import { MotionIcon } from "./icons";
 import { usePlayerStore } from "../player/store/playerStore";
 import { sessionPath, workspacePresentation } from "../../../shared/workspace-url";
 import { artifactViewers } from "../../../shared/session";
-import { workspaceHref, writeWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { ArtifactViewActive } from "./ArtifactViewState";
 
 export function MotionSessionFrame({
@@ -56,6 +56,7 @@ function SessionBrowser({
   projectId?: string;
   artifacts: SessionArtifact[];
 }) {
+  const { workspaceHref, writeWorkspaceHistory } = useWorkspaceHistory();
   const { t } = useI18n();
   const { workspace, switchingDisabled, beforeViewChange } = useWorkspaceChrome();
   const presentation = workspacePresentation(location.search);

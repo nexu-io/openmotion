@@ -10,10 +10,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { useMountEffect } from "../../hooks/useMountEffect";
 import { ownsPlainKeys } from "../../utils/typingTarget";
 import { acquireCanvasNudgeKeys } from "../../utils/canvasNudgeGate";
-import {
-  addStudioPendingEditFlushListener,
-  beginStudioPendingEdit,
-} from "../../utils/studioPendingEdits";
+import { useStudioPendingEdits, type StudioPendingEdits } from "../../utils/studioPendingEdits";
 import type { DomEditSelection } from "./domEditing";
 import {
   type GroupOverlayItem,
@@ -49,7 +46,7 @@ interface NudgeSession {
   /** Accumulated delta of the burst, in composition px. */
   accum: { x: number; y: number };
   timer: ReturnType<typeof setTimeout> | null;
-  edit: ReturnType<typeof beginStudioPendingEdit>;
+  edit: ReturnType<StudioPendingEdits["beginStudioPendingEdit"]>;
 }
 
 export interface UseDomEditNudgeParams {
@@ -143,6 +140,7 @@ function shouldIgnoreNudgeKey(p: UseDomEditNudgeParams, event: KeyboardEvent): b
 }
 
 export function useDomEditNudge(params: UseDomEditNudgeParams): { flushNudge: () => void } {
+  const { addStudioPendingEditFlushListener, beginStudioPendingEdit } = useStudioPendingEdits();
   const sessionRef = useRef<NudgeSession | null>(null);
   const paramsRef = useRef(params);
   paramsRef.current = params;

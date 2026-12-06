@@ -1,4 +1,4 @@
-import { workspacePathname } from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -82,6 +82,7 @@ export function MediaGenerator({
   onClose: () => void;
   onSettings: () => void;
 }) {
+  const { workspacePathname } = useWorkspaceHistory();
   const { t } = useI18n();
   const toast = useToast();
   const editing = request.intent === "edit" && request.selection?.modality === "image";

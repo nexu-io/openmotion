@@ -1,6 +1,6 @@
 import { saveLayerOrder } from "./orderedLayerReorder";
 import { getCachedCloudDisklessMode } from "@/shell/runtime";
-import { trackStudioPendingEdit } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { submitIsolatedCanvasEdit } from "./submitIsolatedCanvasEdit";
 import type { SdkSessionHandle } from "./useSdkSession";
 import { cloudHistoryForWrite } from "../utils/studioFileHistory";
@@ -106,6 +106,7 @@ export function useDomEditCommits({
   onReorderShadow,
   readOnlyPreview,
 }: UseDomEditCommitsParams) {
+  const { trackStudioPendingEdit } = useStudioPendingEdits();
   const resolveImportedFontAsset = useCallback(
     (fontFamilyValue: string): ImportedFontAsset | null => {
       const family = primaryFontFamilyValue(fontFamilyValue);
@@ -267,7 +268,7 @@ export function useDomEditCommits({
       return saved;
     },
     [
-      activeCompPath,
+      trackStudioPendingEdit, activeCompPath,
       editHistory,
       forceReloadSdkSession,
       previewIframeRef,

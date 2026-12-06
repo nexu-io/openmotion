@@ -1,5 +1,5 @@
 import { studioFileRevision } from "../../utils/studioFileVersion";
-import { isStudioEditSaving } from "../../utils/studioPendingEdits";
+import { defaultStudioPendingEdits, studioPendingEditsForElement, type StudioPendingEdits } from "../../utils/studioPendingEdits";
 import { notePeerPreviewChange, previewContentGeneration } from "../sceneSwap";
 import { usePlayerStore } from "../store/playerStore";
 import { holdHistoryTimelineUntilPreviewReplaced } from "../timelineRestorePending";
@@ -27,13 +27,14 @@ interface ActiveTimeline {
   generation: number;
   baseline?: Baseline;
   readOrder: number;
+  pendingEdits: StudioPendingEdits;
 }
 
 let active: ActiveTimeline | null = null;
 
 /** NLE owns the currently displayed composition. Leaving it invalidates every outstanding read. */
-export function openTimelineSource(projectId: string, path: string): () => void {
-  const scope = { projectId, path, generation: 0, readOrder: 0 };
+export function openTimelineSource(projectId: string, path: string, pendingEdits = defaultStudioPendingEdits): () => void {
+  const scope = { projectId, path, generation: 0, readOrder: 0, pendingEdits };
   active = scope;
   if (usePlayerStore.getState().timelineSourceProjected) usePlayerStore.setState({ timelineSourceProjected: false, authoredTimelinePath: null });
   return () => {
@@ -57,7 +58,7 @@ export function rememberHistoryTimelineBase(projectId: string, path: string, con
  * A late read must never overwrite rows discovered by the runtime or a pending local edit. */
 function projectOpeningSource(projectId: string, path: string, content: string, version?: string | null, parsed?: Projection) {
   const state = usePlayerStore.getState();
-  if (!version || state.timelineReady || state.clipManifest || state.elements.length || isStudioEditSaving()) return;
+  if (!version || state.timelineReady || state.clipManifest || state.elements.length || active?.pendingEdits.isStudioEditSaving()) return;
   const confirmed = confirmedSource(projectId, path);
   if (confirmed?.version !== version || confirmed.content !== content) return;
   const rows = parsed ?? parseAuthoredTimeline(content, path, projectId);
@@ -201,6 +202,7 @@ export function beginPeerTimelineUpdate(projectId: string, path: string, oldFram
   const previous = scope.baseline;
   const revision = studioFileRevision();
   const staleBaseline = previous?.writeRevision !== revision || previous.refreshTiming === true;
+  const { isStudioEditSaving } = oldFrame ? studioPendingEditsForElement(oldFrame) : scope.pendingEdits;
   const wasSaving = isStudioEditSaving();
   const contentGeneration = oldFrame ? previewContentGeneration(oldFrame) : null;
   const document = oldFrame?.contentDocument;

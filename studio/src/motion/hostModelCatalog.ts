@@ -5,6 +5,7 @@ import { useMotionShellSdk } from "./MotionShellProvider";
 import { useMotionEvents, usePublishMotionEvent } from "./motionEvents";
 import {
   gatewayRequest,
+  invalidateGatewayCache,
   loadGateway,
   subscribeGatewayAccountChange,
   type CloudApiError,
@@ -113,6 +114,7 @@ export function useCatalogChanges(onChange: () => void) {
       queueMicrotask(() => {
         notified = false;
       });
+      invalidateGatewayCache();
       onChange();
     };
     const offEvent = events.on("motion:gateway-changed", refresh);

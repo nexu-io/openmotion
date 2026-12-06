@@ -14,12 +14,7 @@ import { parseProjectIdFromHash } from "../utils/projectRouting";
 import { resolveWorkspaceRoute } from "./resolveWorkspaceRoute";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
 import { useStudioLoadReport } from "./pageViews";
-import {
-  workspaceHref,
-  workspacePagePathname,
-  workspacePathname,
-  writeWorkspaceHistory,
-} from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import {
   editorProjectIdFromPath,
   isNotFoundSpaPath,
@@ -67,6 +62,8 @@ export function MotionApp({ mounted = false }: { mounted?: boolean }) {
 
 function MotionAppContent({ mounted }: { mounted: boolean }) {
   const session = useSessionClient();
+  const { workspaceHref, workspacePagePathname, workspacePathname, writeWorkspaceHistory } =
+    useWorkspaceHistory();
   const host = useStudioHost();
   const routerLocation = useLocation();
   const pathname = workspacePagePathname(routerLocation);
@@ -101,19 +98,25 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
   }, [ready]);
   const [routeError, setRouteError] = useState<MotionRouteError | null>(null);
   const [attempt, retry] = useState(0);
-  const onNavigate = useCallback((targetHref?: string, opened?: WorkspaceRoute) => {
-    const target = new URL(targetHref ? workspaceHref(targetHref) : location.href, location.origin);
-    const path = workspacePathname(target.pathname);
-    const nextPage = readWorkspacePage(target.search, target.hash, path);
-    setReady(null);
-    setRouteError(null);
-    setLibraryOnly(nextPage.templates);
-    setRoute({
-      projectId: editorProjectIdFromPath(path) ?? requestedProject(target.search, target.hash),
-      sessionId: target.searchParams.get("session"),
-      opened,
-    });
-  }, []);
+  const onNavigate = useCallback(
+    (targetHref?: string, opened?: WorkspaceRoute) => {
+      const target = new URL(
+        targetHref ? workspaceHref(targetHref) : location.href,
+        location.origin,
+      );
+      const path = workspacePathname(target.pathname);
+      const nextPage = readWorkspacePage(target.search, target.hash, path);
+      setReady(null);
+      setRouteError(null);
+      setLibraryOnly(nextPage.templates);
+      setRoute({
+        projectId: editorProjectIdFromPath(path) ?? requestedProject(target.search, target.hash),
+        sessionId: target.searchParams.get("session"),
+        opened,
+      });
+    },
+    [workspaceHref, workspacePathname],
+  );
   useStudioLoadReport({
     ready: Boolean(ready),
     libraryOnly,
@@ -180,38 +183,41 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
       void host?.preloadEditorHost?.().catch(() => {}); // The mounted host retries the import.
     }
     return () => controller.abort();
-  }, [route, attempt, libraryOnly, settingsPage, host]);
+  }, [workspaceHref, writeWorkspaceHistory, route, attempt, libraryOnly, settingsPage, host]);
   const closeLibrary = () => {
     setLibraryOnly(false);
   };
-  const onInvalidProject = useCallback((staleId: string) => {
-    setRoute((previous) =>
-      previous.projectId === staleId
-        ? { ...previous, projectId: null, opened: undefined }
-        : previous,
-    );
-    setReady((previous) => (previous?.artifact?.projectId === staleId ? null : previous));
-    if (typeof window === "undefined") return;
-    const url = new URL(location.href);
-    if (
-      !isStandaloneSpaPath(workspacePathname(url.pathname), url.search, url.hash) &&
-      !isNotFoundSpaPath(workspacePathname(url.pathname), url.search, url.hash)
-    ) {
-      return;
-    }
-    let changed = false;
-    if (url.searchParams.get("project") === staleId) {
-      url.searchParams.delete("project");
-      changed = true;
-    }
-    if (parseProjectIdFromHash(url.hash) === staleId) {
-      url.hash = "";
-      changed = true;
-    }
-    if (changed) {
-      writeWorkspaceHistory(url, true);
-    }
-  }, []);
+  const onInvalidProject = useCallback(
+    (staleId: string) => {
+      setRoute((previous) =>
+        previous.projectId === staleId
+          ? { ...previous, projectId: null, opened: undefined }
+          : previous,
+      );
+      setReady((previous) => (previous?.artifact?.projectId === staleId ? null : previous));
+      if (typeof window === "undefined") return;
+      const url = new URL(location.href);
+      if (
+        !isStandaloneSpaPath(workspacePathname(url.pathname), url.search, url.hash) &&
+        !isNotFoundSpaPath(workspacePathname(url.pathname), url.search, url.hash)
+      ) {
+        return;
+      }
+      let changed = false;
+      if (url.searchParams.get("project") === staleId) {
+        url.searchParams.delete("project");
+        changed = true;
+      }
+      if (parseProjectIdFromHash(url.hash) === staleId) {
+        url.hash = "";
+        changed = true;
+      }
+      if (changed) {
+        writeWorkspaceHistory(url, true);
+      }
+    },
+    [workspacePathname, writeWorkspaceHistory],
+  );
   const shellLoading = !ready && !routeError && !libraryOnly && !settingsPage;
   return (
     <WorkspaceFrame

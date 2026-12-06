@@ -567,8 +567,11 @@ export function workspacePageHref(href: string, patch: Partial<WorkspacePage>): 
   return url.pathname + url.search + url.hash;
 }
 
-export function currentWorkspacePageHref(patch: Partial<WorkspacePage>): string {
+export function currentWorkspacePageHref(
+  patch: Partial<WorkspacePage>,
+  pathname = workspacePagePathname(),
+): string {
   const url = new URL(location.href);
-  url.pathname = workspacePagePathname();
+  url.pathname = pathname;
   return workspacePageHref(url.href, patch);
 }

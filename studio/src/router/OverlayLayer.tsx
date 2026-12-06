@@ -7,7 +7,7 @@ import {
   currentWorkspacePageHref,
   type WorkspacePage,
 } from "../motion/navigation/workspacePageRouting";
-import { writeWorkspaceHistory } from "../utils/workspaceHistory";
+import { useWorkspaceHistory } from "../utils/workspaceHistory";
 import { LazyConnectionDialog, LazySkillsPage } from "./lazyPages";
 
 export type OverlayLayerProps = {
@@ -66,6 +66,7 @@ export function OverlayLayer({
   openTemplate,
   placement,
 }: OverlayLayerProps) {
+  const { writeWorkspaceHistory, workspacePagePathname } = useWorkspaceHistory();
   const { t } = useI18n();
   const inWorkspaceOverlay = templatesPage || detailOnly;
   const shouldRenderLibrary =
@@ -128,7 +129,10 @@ export function OverlayLayer({
             onTemplateChange={(template) => {
               if (!detailOnly) navigatePage({ template });
               else if (template)
-                writeWorkspaceHistory(currentWorkspacePageHref({ template }), true);
+                writeWorkspaceHistory(
+                  currentWorkspacePageHref({ template }, workspacePagePathname()),
+                  true,
+                );
               else closeStandalonePreview();
             }}
             busy={libraryBusy}

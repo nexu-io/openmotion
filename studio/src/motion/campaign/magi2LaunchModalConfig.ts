@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { writeWorkspaceHistory } from "@/shell/history";
 import { motionSessionStorage } from "../storage";
 import type { EntitlementHookId } from "../../../../shared/entitlement-hooks";
@@ -13,7 +14,6 @@ export const MAGI2_MODAL_CAMPAIGN_ID = BLACK_FRIDAY_CAMPAIGN;
 export const MAGI2_MODAL_SEEN_COOKIE = "od_bf_magi2_modal_seen";
 export const MAGI2_MODAL_SEEN_PARAM = "od_bf_seen";
 export const MAGI2_MODAL_DISMISSED_STORAGE_NAME = MAGI2_MODAL_SEEN_COOKIE;
-const magi2ModalChanges = new EventTarget();
 export const DEFAULT_CONSOLE_PLAN_URL = "https://open-design.ai/cloud/dashboard?billing=plan";
 export const MAGI2_MODAL_VIDEO_URL =
   "https://open-design.ai/black-friday-modal/magi2-planet-6s.mp4";
@@ -253,7 +253,7 @@ export function writeMagi2SeenCookie(): void {
   }
 }
 
-export function isMagi2SuppressedByFatigue(): boolean {
+export function isMagi2SuppressedByFatigue(writeHistory = writeWorkspaceHistory): boolean {
   if (typeof window === "undefined") return false;
   let fromParam = false;
   try {
@@ -261,7 +261,7 @@ export function isMagi2SuppressedByFatigue(): boolean {
     if (here.searchParams.get(MAGI2_MODAL_SEEN_PARAM) === "1") {
       fromParam = true;
       here.searchParams.delete(MAGI2_MODAL_SEEN_PARAM);
-      writeWorkspaceHistory(here, true);
+      writeHistory(here, true);
     }
   } catch {
     // Ignore URL/history failures.
@@ -293,25 +293,29 @@ export function markMagi2ModalSeen(): void {
   }
 }
 
-export function isMagi2ModalOpen(): boolean {
-  return (
-    typeof document !== "undefined" && document.documentElement.dataset.magi2ModalOpen === "true"
-  );
+export function createMagi2ModalSignal() {
+  const changes = new EventTarget();
+  let open = false;
+  return {
+    isMagi2ModalOpen: () => open,
+    setMagi2ModalOpenSignal(next: boolean) {
+      if (open === next) return;
+      open = next;
+      changes.dispatchEvent(new CustomEvent("change", { detail: open }));
+    },
+    subscribeMagi2ModalChange(onChange: (open: boolean) => void) {
+      const listener = (event: Event) => onChange((event as CustomEvent<boolean>).detail);
+      changes.addEventListener("change", listener);
+      return () => changes.removeEventListener("change", listener);
+    },
+  };
 }
 
-export function setMagi2ModalOpenSignal(open: boolean): void {
-  if (typeof document !== "undefined") {
-    if (open) document.documentElement.dataset.magi2ModalOpen = "true";
-    else delete document.documentElement.dataset.magi2ModalOpen;
-  }
-  magi2ModalChanges.dispatchEvent(new CustomEvent("change", { detail: open }));
-}
-
-export function subscribeMagi2ModalChange(onChange: (open: boolean) => void): () => void {
-  const listener = (event: Event) => onChange((event as CustomEvent<boolean>).detail);
-  magi2ModalChanges.addEventListener("change", listener);
-  return () => magi2ModalChanges.removeEventListener("change", listener);
-}
+const defaultMagi2ModalSignal = createMagi2ModalSignal();
+export const { isMagi2ModalOpen, setMagi2ModalOpenSignal, subscribeMagi2ModalChange } =
+  defaultMagi2ModalSignal;
+export const Magi2ModalSignalContext = createContext(defaultMagi2ModalSignal);
+export const useMagi2ModalSignal = () => useContext(Magi2ModalSignalContext);
 
 /**
  * Pure read-only check used by ExploreBlackFridayHero to skip the full-screen-to-compact intro

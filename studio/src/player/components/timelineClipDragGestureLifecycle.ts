@@ -1,3 +1,4 @@
+import type { StudioPendingEdits } from "../../utils/studioPendingEdits";
 import type { TimelineTrackInsertLayout } from "./timelineTrackInsertLayout";
 import { matchesKey } from "./studioShortcuts";
 import type { Dispatch, RefObject, SetStateAction } from "react";
@@ -39,6 +40,7 @@ interface TimelineGestureCommit {
 type UpdateElement = ReturnType<typeof usePlayerStore.getState>["updateElement"];
 
 interface TimelineClipDragGestureLifecycleInput {
+  pendingEdits?: StudioPendingEdits;
   commitGestureRef?: RefObject<() => void>;
   trackInsertLayoutRef?: RefObject<TimelineTrackInsertLayout | undefined>;
   lifecycleRef: RefObject<TimelineGestureLifecycle>;
@@ -83,6 +85,7 @@ interface TimelineClipDragGestureLifecycleInput {
 }
 
 export function mountTimelineClipDragGestureLifecycle({
+  pendingEdits,
   // The explicit destructuring mirrors the single call site's dependency object by design.
   // fallow-ignore-next-line code-duplication
   commitGestureRef,
@@ -326,6 +329,7 @@ export function mountTimelineClipDragGestureLifecycle({
     clearSuppressedClick();
     if (drag.invalidDrop) return;
     commitDraggedClipMove(drag, {
+      pendingEdits,
       elements: elementsRef.current,
       trackOrder: trackOrderRef.current,
       trackInsertLayout: trackInsertLayoutRef?.current,

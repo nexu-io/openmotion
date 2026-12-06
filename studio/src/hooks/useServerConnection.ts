@@ -4,7 +4,7 @@ import { buildProjectHash, parseProjectIdFromHash } from "../utils/projectRoutin
 import { useMountEffect } from "./useMountEffect";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { workspaceEditorProjectId, workspaceHref, workspacePathname, writeWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory, type WorkspaceHistory } from "@/shell/history";
 
 interface ServerConnectionState {
   projectId: string | null;
@@ -63,7 +63,7 @@ async function resolveHashProject(id: string): Promise<ProjectHashVerdict> {
  * whole fallback and push again, leaving a trail of dead ids the user cannot
  * escape with the Back button.
  */
-function replaceProjectHash(projectId: string): void {
+function replaceProjectHash(projectId: string, { workspaceHref, workspacePathname, writeWorkspaceHistory }: WorkspaceHistory): void {
   const hash = buildProjectHash(projectId);
   const url = new URL(window.location.href);
   const path = workspacePathname(url.pathname);
@@ -87,7 +87,7 @@ function replaceProjectHash(projectId: string): void {
  * Keep `/editor/:projectId` (and any legacy `?project=`) in sync when a valid
  * `hashchange` switches projects, preserving existing hash query parameters.
  */
-function syncEditorPath(projectId: string): void {
+function syncEditorPath(projectId: string, { workspaceHref, workspacePathname, writeWorkspaceHistory }: WorkspaceHistory): void {
   const url = new URL(window.location.href);
   const currentPathId = editorProjectIdFromPath(workspacePathname(url.pathname));
   const hasQueryProject = url.searchParams.has("project");
@@ -130,6 +130,7 @@ function reportHashVerdict(stage: "mount" | "hashchange", verdict: ProjectHashVe
 }
 
 export function useServerConnection(resolvedProjectId?: string): ServerConnectionState {
+  const workspaceHistory = useWorkspaceHistory();
   const [projectId, setProjectId] = useState<string | null>(resolvedProjectId ?? null);
   const [resolving, setResolving] = useState(!resolvedProjectId);
   const [waitingForServer, setWaitingForServer] = useState(false);
@@ -137,7 +138,7 @@ export function useServerConnection(resolvedProjectId?: string): ServerConnectio
   useMountEffect(() => {
     if (resolvedProjectId) return;
     const hashProjectId =
-      workspaceEditorProjectId() ??
+      workspaceHistory.workspaceEditorProjectId() ??
       (new URLSearchParams(window.location.search).get("project") || null) ??
       parseProjectIdFromHash(window.location.hash);
     let cancelled = false;
@@ -179,7 +180,7 @@ export function useServerConnection(resolvedProjectId?: string): ServerConnectio
           if (first) {
             setProjectId(first.id);
             setWaitingForServer(false);
-            replaceProjectHash(first.id);
+            replaceProjectHash(first.id, workspaceHistory);
           } else {
             scheduleRetry();
           }
@@ -219,19 +220,19 @@ export function useServerConnection(resolvedProjectId?: string): ServerConnectio
         reportHashVerdict("hashchange", verdict);
         if (verdict.outcome !== "missing") {
           setProjectId(next);
-          syncEditorPath(next);
+          syncEditorPath(next, workspaceHistory);
           return;
         }
         const fallbackId = await firstProjectId();
         if (parseProjectIdFromHash(window.location.hash) !== next) return;
         if (!fallbackId) return;
         setProjectId(fallbackId);
-        replaceProjectHash(fallbackId);
+        replaceProjectHash(fallbackId, workspaceHistory);
       })();
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
-  }, [projectId, resolvedProjectId]);
+  }, [workspaceHistory, projectId, resolvedProjectId]);
 
   return { projectId, resolving, waitingForServer };
 }

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { ModelCatalog } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
@@ -200,7 +200,10 @@ it("loads fresh generation metadata when the host catalog changes during a refre
   });
   let models: ReturnType<typeof useMediaCatalog>["catalog"];
   function Reader() {
-    models = useMediaCatalog(true).catalog;
+    const { catalog } = useMediaCatalog(true);
+    useEffect(() => {
+      models = catalog;
+    }, [catalog]);
     return null;
   }
   const root = createRoot(document.createElement("div"));

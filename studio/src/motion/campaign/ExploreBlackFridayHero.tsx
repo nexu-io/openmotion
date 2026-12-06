@@ -22,11 +22,7 @@ import {
   readBlackFridayCountdown,
 } from "./campaignWindow";
 import * as attribution from "../campaignAttribution";
-import {
-  subscribeMagi2ModalChange,
-  isMagi2ModalOpen,
-  shouldSkipExploreHeroIntro,
-} from "./magi2LaunchModalConfig";
+import { useMagi2ModalSignal } from "./magi2LaunchModalConfig";
 
 let heroImpressionReported = false;
 /** Test hook: clear the page-load impression guard between renders. */
@@ -425,12 +421,13 @@ export function ExploreBlackFridayHero({
       hook_id: "bf_hero",
     });
   }, [active]);
+  const { isMagi2ModalOpen, subscribeMagi2ModalChange } = useMagi2ModalSignal();
   const [startedCollapsed] = useState(
     () =>
       (typeof window !== "undefined" &&
         typeof window.matchMedia === "function" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
-      shouldSkipExploreHeroIntro(),
+      isMagi2ModalOpen(),
   );
   const [magi2ModalOpen, setMagi2ModalOpen] = useState(() => isMagi2ModalOpen());
   const [collapsed, setCollapsed] = useState(startedCollapsed);
@@ -471,7 +468,7 @@ export function ExploreBlackFridayHero({
     };
     if (isMagi2ModalOpen()) applyModalState(true);
     return subscribeMagi2ModalChange(applyModalState);
-  }, []);
+  }, [isMagi2ModalOpen, subscribeMagi2ModalChange]);
 
   // Trigger the full-screen opening choreography the first time Explore actually becomes active,
   // instead of burning through the intro/auto-collapse timer while Explore sits mounted behind another tab.

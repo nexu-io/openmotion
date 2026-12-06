@@ -1,4 +1,4 @@
-import { workspaceHref } from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -34,6 +34,7 @@ type HomeReference = { home: true; titleId: string; onClose: () => void };
 
 /** The library prepares a request. Only the user can send it in their own chat. */
 export function TemplateSearchRecovery(props: RequestCallbacks & (SearchRecovery | HomeReference)) {
+  const { workspaceHref } = useWorkspaceHistory();
   const { t } = useI18n(),
     recoveryId = useId();
   const { onActivity, showToast } = props;

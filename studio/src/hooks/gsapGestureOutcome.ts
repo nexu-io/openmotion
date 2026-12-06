@@ -21,8 +21,7 @@ export function duringGsapGesture<T>(run: () => Promise<T>): Promise<T> {
   return getCachedCloudDisklessMode() ? run() : whileScriptWrites(run);
 }
 
-export function observeGsapGesture(writer: CommitMutation | null) {
-  const edit = adoptingStudioPendingEdit();
+export function observeGsapGesture(writer: CommitMutation | null, edit = adoptingStudioPendingEdit()) {
   const join = <T>(run: () => T): T => (edit ? edit.within(run) : run());
   let changed = false;
   let pendingResults = 0;

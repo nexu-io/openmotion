@@ -1,4 +1,4 @@
-import { workspaceEditorProjectId } from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
@@ -28,8 +28,7 @@ const authLabel = {
   unknown: "Sign-in managed by Agent",
 };
 const agentIcon = (agent: LocalAgent) => ({ id: agent.icon, custom: false });
-const projectScope = () => {
-  const pathId = workspaceEditorProjectId();
+const projectScope = (pathId: string | null) => {
   if (pathId) return `?projectId=${encodeURIComponent(pathId)}`;
   const query = new URLSearchParams(location.search).get("project");
   if (query) return `?projectId=${encodeURIComponent(query)}`;
@@ -507,8 +506,9 @@ export function AgentLaunchDialog({
     [failed, setFailed] = useState(false),
     [busy, setBusy] = useState(false),
     [attempt, setAttempt] = useState(0);
+  const { workspaceEditorProjectId } = useWorkspaceHistory();
   const body = { ...choice, action },
-    scope = projectScope();
+    scope = projectScope(workspaceEditorProjectId());
   useEffect(() => {
     let active = true;
     setFailed(false);

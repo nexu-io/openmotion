@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { isStudioEditSaving } from '../utils/studioPendingEdits';
+import { useStudioPendingEdits } from '../utils/studioPendingEdits';
 
 export const STUDIO_AUTOSAVE_INTERVAL_MS = 15_000;
 
@@ -9,6 +9,7 @@ export function useStudioAutosave({ projectId, blocked, flush }: {
   blocked: boolean;
   flush: () => Promise<void>;
 }) {
+  const { isStudioEditSaving } = useStudioPendingEdits();
   const current = useRef({ blocked, flush });
   current.current = { blocked, flush };
   useEffect(() => {
@@ -28,5 +29,5 @@ export function useStudioAutosave({ projectId, blocked, flush }: {
     const onVisibility = () => { if (document.visibilityState === 'hidden') void save(); };
     document.addEventListener('visibilitychange', onVisibility);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
-  }, [projectId]);
+  }, [isStudioEditSaving, projectId]);
 }

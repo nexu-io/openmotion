@@ -7,7 +7,7 @@ import {
   parsePath,
   type RouteObject,
 } from "react-router";
-import { registerWorkspaceHistoryBridge } from "../utils/workspaceHistory";
+import { defaultWorkspaceHistory, type WorkspaceHistory } from "../utils/workspaceHistory";
 import { resolveMountedBookmark, LegacyQueryRedirect } from "./LegacyQueryRedirect";
 import { getRouteDefinition, type WorkspaceRouteId } from "./routeRegistry";
 
@@ -134,6 +134,7 @@ export function connectWorkspaceRouter(
     product = false,
     nativeHistoryFallback,
   }: Pick<AppRouterOptions, "memory" | "product"> & { nativeHistoryFallback?: boolean } = {},
+  workspace = defaultWorkspaceHistory,
 ): () => void {
   const target = product && resolveMountedBookmark(router);
   if (target) {
@@ -162,20 +163,27 @@ export function connectWorkspaceRouter(
       })
     : null;
 
-  const unregister = registerWorkspaceHistoryBridge({
+  const bridge: NonNullable<Parameters<WorkspaceHistory["registerWorkspaceHistoryBridge"]>[0]> = {
     basename: router.basename,
     product,
     nativeHistoryFallback,
+    locationEvents: workspace.locationEvents,
     navigate: (to, options) =>
       typeof to === "number" ? router.navigate(to) : router.navigate(to, options),
     isLegacyRootEntry: () => product && resolveMountedBookmark(router) === null,
     getLocationState: () => router.state.location.state,
     getIndex: () => (memory ? memoryIdx : (history.state?.idx ?? 0)),
-  });
+  };
+  const unregister = workspace.registerWorkspaceHistoryBridge(bridge);
+  const unregisterDefault =
+    workspace === defaultWorkspaceHistory
+      ? undefined
+      : defaultWorkspaceHistory.registerWorkspaceHistoryBridge(bridge);
 
   return () => {
     unsubscribe?.();
     unregister();
+    unregisterDefault?.();
     router.dispose();
   };
 }

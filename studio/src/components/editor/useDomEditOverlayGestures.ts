@@ -56,7 +56,7 @@ import { logResize, logResizeMove, logResizeSettle } from "../../utils/resizeDeb
 import { logDrag, logDragSettle, readDragPositions } from "../../utils/dragDebug";
 import { createGroupDragMover } from "./groupDragMove";
 import { DomEditSaveQueueOpenError } from "../../utils/domEditSaveQueue";
-import { beginStudioPendingEdit } from "../../utils/studioPendingEdits";
+import { defaultStudioPendingEdits } from "../../utils/studioPendingEdits";
 
 function isTap(g: { startX: number; startY: number; travelled?: boolean }, e: React.PointerEvent) {
   return (
@@ -70,7 +70,8 @@ function logGestureCommitFailure(message: string, error: unknown): void {
   console.error(message, error);
 }
 
-export function createDomEditOverlayGestureHandlers(opts: UseDomEditOverlayGesturesOptions) {
+export function createDomEditOverlayGestureHandlers(opts: UseDomEditOverlayGesturesOptions, pendingEdits = defaultStudioPendingEdits) {
+  const { beginStudioPendingEdit, setStudioWaitingPressCancel } = pendingEdits;
   const setDraftOverlayRect = (next: OverlayRect) => {
     if (!opts.waitingPressRef.current) opts.setOverlayRect(next);
   };
@@ -100,6 +101,7 @@ export function createDomEditOverlayGestureHandlers(opts: UseDomEditOverlayGestu
       opts,
       (event) => moveActiveGesture(event),
       (event) => releaseActiveGesture(event),
+      setStudioWaitingPressCancel,
     );
 
   // A press on a box that cannot move says why at once.

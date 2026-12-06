@@ -26,6 +26,6 @@ export function useMcpSignIn(cloudWeb: boolean) {
   };
 }
 
-export function readCurrentWorkspacePage() {
-  return readWorkspacePage(location.search, location.hash, workspacePathname());
+export function readCurrentWorkspacePage(pathname = workspacePathname()) {
+  return readWorkspacePage(location.search, location.hash, pathname);
 }

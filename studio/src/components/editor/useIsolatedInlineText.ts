@@ -7,7 +7,7 @@ import { useLivePreviewIframe } from "../../player/store/previewIframeStore";
 import { useStudioShellContext } from "../../contexts/StudioContext";
 import { inlineTextBatches, isInlineTextTarget, type InlineTextTarget } from "./isolatedInlineTextPatch";
 import { beginStudioManualEditGesture, endStudioManualEditGesture, countStudioManualEditSave, scopeStudioManualEditGesture } from "./manualEditsDom";
-import { trackStudioPendingEdit } from "../../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 
 interface TextSession {
   id: string;
@@ -23,6 +23,7 @@ function isCurrentFrame(session: TextSession, frame: HTMLIFrameElement | null) {
 export function useIsolatedInlineText(
   preview: RefObject<HTMLIFrameElement | null>, projectId: string | null, enabled: boolean,
 ) {
+  const { trackStudioPendingEdit } = useStudioPendingEdits();
   const { commitDomEditPatchBatches } = useDomEditActionsContext();
   const { showToast } = useStudioShellContext();
   const liveFrame = useLivePreviewIframe();
@@ -69,7 +70,7 @@ export function useIsolatedInlineText(
     }
     window.addEventListener("message", finish);
     return () => window.removeEventListener("message", finish);
-  }, [close, commitDomEditPatchBatches, enabled, preview, projectId, showToast]);
+  }, [trackStudioPendingEdit, close, commitDomEditPatchBatches, enabled, preview, projectId, showToast]);
 
   async function open(event: MouseEvent) {
     const iframe = preview.current;

@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from "react";
 import { usePlayerStore, type TimelineElement } from "../store/playerStore";
 import type { DragCommitDeps } from "./timelineClipDragCommit";
@@ -55,6 +56,7 @@ export function useTrackGapMenu({
   onMoveElement: DragCommitDeps["onMoveElement"];
   onMoveElements: DragCommitDeps["onMoveElements"];
 }) {
+  const pendingEdits = useStudioPendingEdits();
   const updateElement = usePlayerStore((s) => s.updateElement);
   const sessionEpoch = usePlayerStore((s) => s.timelineSessionEpoch);
   const [gapContextMenu, setGapContextMenu] = useState<TrackGapMenuAnchor | null>(null);
@@ -111,6 +113,7 @@ export function useTrackGapMenu({
     )
       return;
     commitCloseTrackGap(gapMenuLaneElements, gapContextMenu.time, {
+      pendingEdits,
       elements: expandedElementsRef.current,
       trackOrder: trackOrderRef.current,
       updateElement,
@@ -118,7 +121,7 @@ export function useTrackGapMenu({
       onMoveElements,
     });
   }, [
-    gapContextMenu,
+    pendingEdits, gapContextMenu,
     gapMenuLaneElements,
     expandedElementsRef,
     trackOrderRef,

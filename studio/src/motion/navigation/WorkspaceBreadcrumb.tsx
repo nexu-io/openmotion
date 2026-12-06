@@ -2,12 +2,15 @@ import { findScenario } from "../../../../shared/scenarios";
 import { exploreCommunities } from "../../../../shared/studio-catalog";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../../icons/RemixIcons";
-import { restoreWorkspaceSource, workspacePathname, type WorkspaceSource } from "@/shell/history";
+import { useWorkspaceHistory, type WorkspaceHistory, type WorkspaceSource } from "@/shell/history";
 import { settingsSectionLabel } from "@/shell/settings";
 import { readWorkspacePage } from "./workspacePageRouting";
 import { modelHubLatestModel } from "../modelHubMeta";
 
-function sourceLabel(href: string): string {
+function sourceLabel(
+  href: string,
+  workspacePathname: WorkspaceHistory["workspacePathname"],
+): string {
   const url = new URL(href);
   const page = readWorkspacePage(url.search, url.hash, workspacePathname(url.pathname));
   if (page.creators) return "Creators";
@@ -40,6 +43,7 @@ export function WorkspaceBreadcrumb({
   destination: string;
 }) {
   const { t } = useI18n();
+  const { restoreWorkspaceSource, workspacePathname } = useWorkspaceHistory();
   return (
     <nav className="om-workspace-breadcrumb om-breadcrumb" aria-label={t("Breadcrumb")}>
       <a
@@ -57,7 +61,7 @@ export function WorkspaceBreadcrumb({
           if (restoreWorkspaceSource(source)) event.preventDefault();
         }}
       >
-        {t(sourceLabel(source.href))}
+        {t(sourceLabel(source.href, workspacePathname))}
       </a>
       <RemixIcon name="arrow-right-s-line" size={14} aria-hidden="true" />
       <span aria-current="page">{destination}</span>

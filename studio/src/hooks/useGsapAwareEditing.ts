@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import type { CanvasGroupWrite } from "./cloudGroupMove";
 import { useGsapAwareGroupMove } from "./useGsapAwareGroupMove";
 import { duringGsapGesture, observeGsapGesture } from "./gsapGestureOutcome";
@@ -135,6 +136,7 @@ export function useGsapAwareEditing({
   setArcPath,
   updateArcSegment,
 }: UseGsapAwareEditingParams) {
+  const { adoptingStudioPendingEdit } = useStudioPendingEdits();
   // ── GSAP-aware geometry commits ──
 
   const getGsapAnimationsForSelection = useCallback(
@@ -151,7 +153,7 @@ export function useGsapAwareEditing({
       next: { x: number; y: number },
       modifiers?: MoveCommitOptions,
     ) => {
-      const writes = observeGsapGesture(gsapCommitMutation);
+      const writes = observeGsapGesture(gsapCommitMutation, adoptingStudioPendingEdit());
       if (modifiers?.plainTranslate ?? editsPlainCss(selection.element, "move")) {
         const result = await stageElementPositionOffset(selection, next, true).save();
         return writes.finish(result?.changed === true);
@@ -188,7 +190,7 @@ export function useGsapAwareEditing({
       });
     },
     [
-      gsapCommitMutation,
+      adoptingStudioPendingEdit, gsapCommitMutation,
       previewIframeRef,
       makeFetchFallback,
       trackGsapInteractionFailure,
@@ -216,7 +218,7 @@ export function useGsapAwareEditing({
       restore: () => void = () => undefined,
       route?: { plainTranslate: boolean },
     ) => {
-      const writes = observeGsapGesture(gsapCommitMutation);
+      const writes = observeGsapGesture(gsapCommitMutation, adoptingStudioPendingEdit());
       if (route?.plainTranslate ?? editsPlainCss(selection.element, "resize")) {
         const result = await handleDomBoxSizeCommit(selection, next, offset, restore);
         return writes.finish(result?.changed === true);
@@ -365,7 +367,7 @@ export function useGsapAwareEditing({
       });
     },
     [
-      handleDomBoxSizeCommit,
+      adoptingStudioPendingEdit, handleDomBoxSizeCommit,
       commitPositionPatchToHtml,
       stageElementPositionOffset,
       gsapCommitMutation,
@@ -378,7 +380,7 @@ export function useGsapAwareEditing({
 
   const handleGsapAwareRotationCommit = useCallback(
     async (selection: DomEditSelection, next: RotationCommit) => {
-      const writes = observeGsapGesture(gsapCommitMutation);
+      const writes = observeGsapGesture(gsapCommitMutation, adoptingStudioPendingEdit());
       if (next.plain === undefined ? editsPlainCss(selection.element, "rotate") : next.plain) {
         const result = await handleDomRotationCommit(selection, next);
         return writes.finish(result?.changed === true);
@@ -408,7 +410,7 @@ export function useGsapAwareEditing({
       });
     },
     [
-      gsapCommitMutation,
+      adoptingStudioPendingEdit, gsapCommitMutation,
       previewIframeRef,
       makeFetchFallback,
       trackGsapInteractionFailure,

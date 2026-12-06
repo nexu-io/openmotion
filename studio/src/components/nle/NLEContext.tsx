@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { beginTimelineSourceRead, openTimelineSource } from "../../player/lib/peerTimeline";
 import { readCurrentProjectSource } from "../../utils/readCurrentProjectSource";
 import { buildProjectApiPath } from "../../utils/projectRouting";
@@ -187,7 +188,8 @@ export function NLEProvider({
   });
 
   const activeSource = compositionStack.length > 1 ? compositionStack[compositionStack.length - 1]!.id : "index.html";
-  useLayoutEffect(() => openTimelineSource(projectId, activeSource), [projectId, activeSource]);
+  const pendingEdits = useStudioPendingEdits();
+  useLayoutEffect(() => openTimelineSource(projectId, activeSource, pendingEdits), [projectId, activeSource, pendingEdits]);
 
   // Wrap handleDrillDown to also scan the iframe DOM for data-composition-src
   const iframeRef_ = iframeRef;

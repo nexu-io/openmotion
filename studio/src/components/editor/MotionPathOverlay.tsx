@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { scopedElementKey } from "../../hooks/gsapKeyframeCacheHelpers";
 import { memo, useEffect, useRef, useState, type RefObject } from "react";
 import type { DomEditSelection } from "./domEditing";
@@ -85,6 +86,7 @@ export const MotionPathOverlay = memo(function MotionPathOverlay({
   compositionSize,
   isPlaying,
 }: MotionPathOverlayProps) {
+  const { adoptingStudioPendingEdit } = useStudioPendingEdits();
   const {
     commitMutation,
     selectedGsapAnimations,
@@ -390,7 +392,7 @@ export const MotionPathOverlay = memo(function MotionPathOverlay({
       selection,
       iframe: iframeRef.current,
       commitMutation,
-    }).catch((error: unknown) => reportFailure(error, selection, "drag", label));
+    }, adoptingStudioPendingEdit()).catch((error: unknown) => reportFailure(error, selection, "drag", label));
     // Park on the edited keyframe, or a playhead before the tween hides the edit.
     if (d.ref.type === "keyframe" && anim) {
       parkPlayheadOnKeyframe(anim, d.ref.pct);

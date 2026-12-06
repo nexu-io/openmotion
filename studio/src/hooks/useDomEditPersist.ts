@@ -9,7 +9,7 @@ import { submitIsolatedCanvasEdit } from "./submitIsolatedCanvasEdit";
 import type { SdkSessionHandle } from "./useSdkSession";
 import { useCallback, useRef } from "react";
 import { findUnsafeDomPatchValues } from "@hyperframes/core/studio-api/finite-mutation";
-import { trackStudioPendingEdit } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import { buildDomEditPatchTarget, type DomEditSelection } from "../components/editor/domEditing";
 import type { PersistDomEditOperations } from "./domEditCommitTypes";
@@ -72,6 +72,7 @@ export function useDomEditPersist({
   forceReloadSdkSession,
   onTrySdkPersist,
 }: UseDomEditPersistParams): PersistDomEditOperations {
+  const { trackStudioPendingEdit } = useStudioPendingEdits();
   const reportedUnresolvableRef = useRef(new Set<string>());
 
   // fallow-ignore-next-line complexity
@@ -321,7 +322,7 @@ export function useDomEditPersist({
       };
       return selection.element ? countStudioManualEditSave(selection.element, save) : save();
     },
-    [performPersistDomEditOperations, projectIdRef, queueDomEditSave],
+    [trackStudioPendingEdit, performPersistDomEditOperations, projectIdRef, queueDomEditSave],
   );
 
   return persistDomEditOperations;

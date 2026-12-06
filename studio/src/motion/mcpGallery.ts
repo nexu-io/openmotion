@@ -22,10 +22,10 @@ export type McpGalleryCategory = (typeof mcpGalleryCategories)[number][0];
 
 export type McpGalleryPosition = { category: McpGalleryCategory; cardId: string };
 
-export function readMcpGalleryPosition(): McpGalleryPosition | null {
-  const position = workspaceLocationState().openmotionMcpGalleryPosition as
-    | McpGalleryPosition
-    | undefined;
+export function readMcpGalleryPosition(
+  readState = workspaceLocationState,
+): McpGalleryPosition | null {
+  const position = readState().openmotionMcpGalleryPosition as McpGalleryPosition | undefined;
   if (!position) return null;
   const card = mcpGalleryCards.find((item) => item.id === position.cardId);
   return card && (position.category === "all" || position.category === card.category)
@@ -33,8 +33,11 @@ export function readMcpGalleryPosition(): McpGalleryPosition | null {
     : null;
 }
 
-export function recordMcpGalleryPosition(position: McpGalleryPosition) {
-  return replaceWorkspaceLocationState({ openmotionMcpGalleryPosition: position });
+export function recordMcpGalleryPosition(
+  position: McpGalleryPosition,
+  replaceState = replaceWorkspaceLocationState,
+) {
+  return replaceState({ openmotionMcpGalleryPosition: position });
 }
 
 export type McpGalleryCard = {

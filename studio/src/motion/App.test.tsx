@@ -16,10 +16,10 @@ import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { buildProjectApiPath } from "../utils/projectRouting";
 import { safeLocalStorage } from "../utils/safeStorage";
-import * as pendingEdits from "../utils/studioPendingEdits";
-import * as workspaceHistory from "../utils/workspaceHistory";
+import { useStudioPendingEdits as usePendingEdits } from "../utils/studioPendingEdits";
 import {
   initializeWorkspaceHistory,
+  useWorkspaceHistory as useHistory,
   moveWorkspaceHistory,
   navigateWorkspaceHistory,
   replaceWorkspaceLocationState,
@@ -28,7 +28,7 @@ import {
 } from "../utils/workspaceHistory";
 import { mount } from "./App";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
-import * as modalSignal from "./campaign/magi2LaunchModalConfig";
+import { useMagi2ModalSignal as useModal } from "./campaign/magi2LaunchModalConfig";
 import { motionLocalStorage, usesShellStorage } from "./storage";
 import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
 
@@ -279,10 +279,7 @@ it("clears the new preview marker when a write from the previous mount finishes 
 });
 
 it("isolates private editor, workspace and modal signals across live mounts", async () => {
-  history.replaceState(null, "", "/motion");
-  const usePendingEdits = pendingEdits.useStudioPendingEdits ?? (() => pendingEdits);
-  const useHistory = workspaceHistory.useWorkspaceHistory ?? (() => workspaceHistory);
-  const useModal = modalSignal.useMagi2ModalSignal ?? (() => modalSignal);
+  history.replaceState(null, "", "/motion?embed=1");
   const calls = () => ({ flush: vi.fn(), location: vi.fn(), modal: vi.fn() });
   const first = calls();
   const second = calls();

@@ -3,7 +3,7 @@ import { usePlayerStore } from "../player";
 import { findElementForSelection, type DomEditSelection } from "../components/editor/domEditing";
 import { clampNumber, type RightPanelTab } from "../utils/studioHelpers";
 import { parseProjectIdFromHash } from "../utils/projectRouting";
-import { workspaceEditorProjectId, writeWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceHistory, type WorkspaceHistory } from "@/shell/history";
 import {
   buildStudioHash,
   parseStudioUrlStateFromHash,
@@ -86,7 +86,7 @@ function toPersistedSelection(
   };
 }
 
-function replaceHash(nextHash: string) {
+function replaceHash(nextHash: string, { workspaceEditorProjectId, writeWorkspaceHistory }: WorkspaceHistory) {
   if (typeof window === "undefined") return;
   if (window.location.hash === nextHash) return;
   // A browser project navigation can be waiting for saves. The departing
@@ -185,6 +185,7 @@ export function useStudioUrlState({
   setRightPanelTab,
   initialState,
 }: UseStudioUrlStateParams) {
+  const workspaceHistory = useWorkspaceHistory();
   const currentTime = usePlayerStore((s) => s.currentTime);
   const hydratedSeekRef = useRef(initialState.currentTime == null);
   const hydratedInitialTimeRef = useRef(initialState.currentTime == null);
@@ -339,17 +340,17 @@ export function useStudioUrlState({
     if (!projectId || isPlaying) return;
     const handle = window.setTimeout(() => {
       stableTimeRef.current = clampNumber(currentTime, 0, Math.max(0, duration));
-      replaceHash(buildStudioHash(projectId, buildUrlState()));
+      replaceHash(buildStudioHash(projectId, buildUrlState()), workspaceHistory);
     }, 200);
 
     return () => window.clearTimeout(handle);
-  }, [activeCompPathHydrated, buildUrlState, currentTime, duration, isPlaying, projectId]);
+  }, [workspaceHistory, activeCompPathHydrated, buildUrlState, currentTime, duration, isPlaying, projectId]);
 
   useEffect(() => {
     if (!activeCompPathHydrated) return;
     if (!projectId) return;
-    replaceHash(buildStudioHash(projectId, buildUrlState()));
-  }, [activeCompPathHydrated, buildUrlState, projectId]);
+    replaceHash(buildStudioHash(projectId, buildUrlState()), workspaceHistory);
+  }, [workspaceHistory, activeCompPathHydrated, buildUrlState, projectId]);
 
   // Re-apply URL state when the hash changes externally (pasting a new link,
   // back/forward) AFTER initial load. The app only reads the URL once on mount

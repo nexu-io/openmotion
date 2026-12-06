@@ -5,7 +5,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { TimelineHistoryButtons } from "../components/TimelineHistoryButtons";
 import { MotionHistoryPopover } from "./MotionHistoryPopover";
-import { isStudioEditSaving, subscribeStudioEditSaving } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { useCloudDisklessMode } from "@/shell/runtime";
 import { blocksProjectWork, readRenderStatus } from "../components/renders/renderQueueState";
 import { useStudioAutosave } from "../hooks/useStudioAutosave";
@@ -53,6 +53,7 @@ function hasActiveBrowserLocalRender(jobs: unknown): boolean {
 }
 
 export function MotionEditorFrame({ children }: { children: ReactNode }) {
+  const { isStudioEditSaving, subscribeStudioEditSaving } = useStudioPendingEdits();
   const { t } = useI18n();
   const { projectId, waitForPendingDomEditSaves, writeBlockedReason, renderQueue } =
     useStudioShellContext();

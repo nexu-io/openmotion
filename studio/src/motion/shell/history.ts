@@ -1,4 +1,7 @@
 export {
+  createWorkspaceHistory,
+  WorkspaceHistoryContext,
+  useWorkspaceHistory,
   subscribeWorkspaceLocation,
   initializeWorkspaceHistory,
   moveWorkspaceHistory,
@@ -17,4 +20,4 @@ export {
   workspaceSettingsSource,
   writeWorkspaceHistory,
 } from "../../utils/workspaceHistory";
-export type { WorkspaceSource } from "../../utils/workspaceHistory";
+export type { WorkspaceHistory, WorkspaceSource } from "../../utils/workspaceHistory";

@@ -29,7 +29,7 @@ import { planTimelineLanePersistence, withPersistedTimelineLanes } from "./timel
 import { isPendingTimelineRow } from "./timelinePendingRows";
 import { authoredTrackForLane } from "./timelineAuthoredTrack";
 import { resolveGroupMovers } from "./timelineMultiDragPreview";
-import { beginStudioPendingEdit } from "../../utils/studioPendingEdits";
+import { defaultStudioPendingEdits, type StudioPendingEdits } from "../../utils/studioPendingEdits";
 import { batchElementUpdates } from "../store/batchElementUpdates";
 import { roundTo3 } from "../../utils/rounding";
 
@@ -45,6 +45,7 @@ export interface TimelineMoveEdit extends TimelineAtomicMoveEdit {
 }
 
 export interface DragCommitDeps {
+  pendingEdits?: StudioPendingEdits;
   elements: TimelineElement[];
   trackOrder: number[];
   trackInsertLayout?: TimelineTrackInsertLayout;
@@ -130,7 +131,7 @@ export function persistMoveEdits(
     const start = clampToHostStart(e.element, e.updates.start);
     return start === e.updates.start ? e : { ...e, updates: { ...e.updates, start } };
   });
-  const { updateElement, onMoveElement, onMoveElements } = deps;
+  const { updateElement, onMoveElement, onMoveElements, pendingEdits = defaultStudioPendingEdits } = deps;
   if (!onMoveElements) {
     console.warn(
       onMoveElement
@@ -216,7 +217,7 @@ export function persistMoveEdits(
     }, layout);
   // Cmd+Z while the save is in flight shows the old lanes at once; the returned fn re-applies the move.
   const saving = onMoveElements
-    ? beginStudioPendingEdit(() => {
+    ? pendingEdits.beginStudioPendingEdit(() => {
         restorePrev();
         return () => applyEdits(true);
       })

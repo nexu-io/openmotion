@@ -1,3 +1,4 @@
+import { useWorkspaceHistory } from "@/shell/history";
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createMotionPortal } from "../../utils/motionDom";
 import { Button } from "open-design-ui/button";
@@ -20,7 +21,7 @@ import {
   readMagi2CountdownParts,
   resolveMagi2ModalArm,
   resolveMagi2ModalCopy,
-  setMagi2ModalOpenSignal,
+  useMagi2ModalSignal,
 } from "./magi2LaunchModalConfig";
 import styles from "./Magi2LaunchModal.module.css";
 
@@ -42,12 +43,14 @@ export function Magi2LaunchModal({
   suppressed?: boolean;
 }) {
   const { locale, t } = useI18n();
+  const { writeWorkspaceHistory } = useWorkspaceHistory();
   const forcePreview = isMagi2PreviewForced();
   const [initiallySuppressed] = useState(() =>
-    forcePreview ? false : isMagi2SuppressedByFatigue(),
+    forcePreview ? false : isMagi2SuppressedByFatigue(writeWorkspaceHistory),
   );
   const [dismissed, setDismissed] = useState(initiallySuppressed);
   const [mounted, setMounted] = useState(false);
+  const { setMagi2ModalOpenSignal } = useMagi2ModalSignal();
   const [open, setOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [entryId, setEntryId] = useState(newCampaignEntryId);
@@ -170,7 +173,7 @@ export function Magi2LaunchModal({
   useEffect(() => {
     setMagi2ModalOpenSignal(mounted);
     return () => setMagi2ModalOpenSignal(false);
-  }, [mounted]);
+  }, [mounted, setMagi2ModalOpenSignal]);
 
   useEffect(() => {
     if (!mounted) return;

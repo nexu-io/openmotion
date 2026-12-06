@@ -9,7 +9,7 @@ import {
 } from "../utils/gsapSoftReload";
 import { trackKeyframeCommit } from "../utils/keyframeUsage";
 import { serializeStudioFileMutation } from "../utils/studioFileMutationCoordinator";
-import { trackedStudioEdit } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import {
   getStudioSaveErrorMessage,
   isStudioSaveErrorAlreadyToasted,
@@ -171,6 +171,7 @@ function batchPreviewOptions(calls: CommitMutationCall[], options: CommitMutatio
 // oxfmt-ignore
 // fallow-ignore-next-line complexity
 export function useGsapScriptCommits({ projectIdRef, activeCompPath, previewIframeRef, editHistory, reloadPreview, onCacheInvalidate, onFileContentChanged, showToast, sdkSession, publishSdkSession, writeProjectFile, forceReloadSdkSession }: GsapScriptCommitsParams) {
+  const { trackedStudioEdit } = useStudioPendingEdits();
   const activeProjectId = projectIdRef.current;
   const activeCompPathRef = useRef(activeCompPath);
   activeCompPathRef.current = activeCompPath;
@@ -364,7 +365,7 @@ export function useGsapScriptCommits({ projectIdRef, activeCompPath, previewIfra
       );
     });
     return commit;
-  }, [runCommit, runBatchCommit, runOrderedCommit, activeCompPath, activeProjectId, writeProjectFile]);
+  }, [trackedStudioEdit, runCommit, runBatchCommit, runOrderedCommit, activeCompPath, activeProjectId, writeProjectFile]);
   const trackGsapSaveFailure = useGsapSaveFailureTelemetry(activeCompPath);
   const handleGsapSaveFailure = useCallback(
     (

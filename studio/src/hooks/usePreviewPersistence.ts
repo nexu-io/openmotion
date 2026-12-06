@@ -13,11 +13,7 @@ import {
 import { STUDIO_MOTION_PATH } from "../components/editor/studioMotion";
 import { markScenesStale } from "../player/sceneSwap";
 import { createDomEditSaveQueue, type DomEditSaveDrainResult } from "../utils/domEditSaveQueue";
-import {
-  flushStudioPendingEdits,
-  hasStudioPendingEdits,
-  type StudioPendingEditsDrainResult,
-} from "../utils/studioPendingEdits";
+import { useStudioPendingEdits, type StudioPendingEditsDrainResult } from "../utils/studioPendingEdits";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import {
   applyUndoRestoreToPreview,
@@ -130,6 +126,7 @@ export function usePreviewPersistence({
   reloadPreview,
   invalidateHistoryCompositions,
 }: UsePreviewPersistenceParams) {
+  const { flushStudioPendingEdits, hasStudioPendingEdits } = useStudioPendingEdits();
   void _recordEdit;
 
   const [domEditSaveQueuePaused, setDomEditSaveQueuePaused] = useState<string | null>(null);
@@ -172,7 +169,7 @@ export function usePreviewPersistence({
     return drainStudioSaveQueues(() => flushStudioPendingEdits(options), async () => {
       return (await domEditSaveQueueRef.current?.waitForIdle()) ?? { status: "clean" as const };
     });
-  }, []);
+  }, [flushStudioPendingEdits]);
 
   const waitForPendingDomEditSaves = useCallback(async (options?: { blur?: boolean }): Promise<void> => {
     const result = await drainPendingDomEditSaves(options);
@@ -183,7 +180,7 @@ export function usePreviewPersistence({
     const queued = domEditSaveQueueRef.current?.waitForIdle();
     await flushStudioPendingEdits({ onlyCurrent: true });
     await queued;
-  }, []);
+  }, [flushStudioPendingEdits]);
 
   const resetDomEditSaveQueueBreaker = useCallback(() => {
     domEditSaveQueueRef.current?.reset();
@@ -311,7 +308,7 @@ export function usePreviewPersistence({
       for (const {path, versions} of mounts) recordMountedCanvasRestore(doc!, projectId!, path, versions.restored);
       syncRestoredTimelineFromPreview(previewIframeRef.current?.contentDocument);
     },
-    [previewIframeRef, activeCompPathRef, reloadPreview, invalidateHistoryCompositions, heldPreviewDoc],
+    [hasStudioPendingEdits, previewIframeRef, activeCompPathRef, reloadPreview, invalidateHistoryCompositions, heldPreviewDoc],
   );
 
   // A restore the server has not confirmed yet: in place now, or not at all. A GSAP script re-run is not
@@ -369,7 +366,7 @@ export function usePreviewPersistence({
         } else void syncHistoryPreviewAfterApply({ paths: Object.keys(files) });
       };
     },
-    [previewIframeRef, activeCompPathRef, syncHistoryPreviewAfterApply, heldPreviewDoc],
+    [hasStudioPendingEdits, previewIframeRef, activeCompPathRef, syncHistoryPreviewAfterApply, heldPreviewDoc],
   );
 
   // ── Migrate legacy studio-motion.json ──

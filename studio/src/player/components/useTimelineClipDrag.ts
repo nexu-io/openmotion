@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { useRef, useState, useCallback, useMemo, useEffect } from "react";
 import { matchesKey } from "./studioShortcuts";
 import { useMountEffect } from "../../hooks/useMountEffect";
@@ -116,6 +117,7 @@ export function useTimelineClipDrag({
   refreshAfterLaneMove,
   sessionEpoch = 0,
 }: UseTimelineClipDragInput) {
+  const pendingEdits = useStudioPendingEdits();
   const getClipCapabilities = useTimelineClipCapabilities();
   const commitGestureRef = useRef<() => void>(() => {});
   const updateElement = usePlayerStore((s) => s.updateElement);
@@ -462,6 +464,7 @@ export function useTimelineClipDrag({
 
   useMountEffect(() =>
     mountTimelineClipDragGestureLifecycle({
+      pendingEdits,
       trackInsertLayoutRef,
       commitGestureRef,
       onStackingPatchesRef,

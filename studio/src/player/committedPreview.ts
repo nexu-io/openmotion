@@ -1,7 +1,7 @@
 import { studioManualEditGestureFiles, subscribeStudioGestureRelease } from "../components/editor/manualEditsDom";
 import { STUDIO_MANUAL_EDIT_GESTURE_ATTR } from "../components/editor/manualEditsTypes";
 import { confirmedSource, type ConfirmedSource } from "../utils/confirmedTextSources";
-import { isStudioEditSaving, studioPendingEditBlocks, subscribeStudioEditSaving } from "../utils/studioPendingEdits";
+import { studioPendingEditsForElement } from "../utils/studioPendingEdits";
 import { applyCommittedPeerChanges, hasPeerLiveEdit, hasPeerTimingDocument, mountedPeerFileVersion, reconcileMountedHistoryDraft, refreshPeerScenes, tryRefreshParkedPeerScene, type PeerApplyOutcome } from "./peerTimingPreview";
 import { areIndependentPreviewFiles } from "./lib/previewHtmlSources";
 import { previewDocumentIdentity } from "./lib/previewAdapter";
@@ -73,7 +73,7 @@ async function applyChange(frame: HTMLIFrameElement, change: Change, sent: Sessi
 
 // Isolated canvas drags and inline text hold the iframe from pointer-down through commit handoff.
 function busy(frame: HTMLIFrameElement) {
-  return frame.hasAttribute(STUDIO_MANUAL_EDIT_GESTURE_ATTR) || isStudioEditSaving();
+  return frame.hasAttribute(STUDIO_MANUAL_EDIT_GESTURE_ATTR) || studioPendingEditsForElement(frame).isStudioEditSaving();
 }
 
 /** Only a pinned, disjoint scene revision may attempt an in-place paint during local input. */
@@ -81,7 +81,7 @@ export function canPresentDuringStudioEdit(frame: HTMLIFrameElement, project: st
   const independent = (paths?: readonly string[]) => areIndependentPreviewFiles(frame, project, path, paths);
   return busy(frame) && !!mountedPeerFileVersion(frame, path) &&
     (!frame.hasAttribute(STUDIO_MANUAL_EDIT_GESTURE_ATTR) || independent(studioManualEditGestureFiles(frame))) &&
-    !studioPendingEditBlocks(scope => scope.frame === frame && independent(scope.paths));
+    !studioPendingEditsForElement(frame).studioPendingEditBlocks(scope => scope.frame === frame && independent(scope.paths));
 }
 
 function canAttempt(frame: HTMLIFrameElement, session: Session, change: Change) {
@@ -148,7 +148,7 @@ async function present(frame: HTMLIFrameElement, session: Session) {
     if ([...session.pending.values()].some(change => canAttempt(frame, session, change))) schedule(frame, session);
     else {
       const wake = () => schedule(frame, session);
-      const stopSaving = subscribeStudioEditSaving(wake);
+      const stopSaving = studioPendingEditsForElement(frame).subscribeStudioEditSaving(wake);
       const stopGestures = subscribeStudioGestureRelease(frame.ownerDocument, wake);
       const stopScripts = subscribePreviewScriptWrites(wake);
       session.stopWaiting = () => { stopSaving(); stopGestures(); stopScripts(); };

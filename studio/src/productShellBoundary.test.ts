@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import ts from "typescript-5";
 import { describe, expect, it, vi, type TestContext } from "vitest";
 import {
   checkMotionTokenCount,
@@ -108,39 +109,108 @@ async function scanProductImports(
 
 const sessionMigrationEvents = new Set(["motion:account-changed"]);
 const namespacedEvent = /^(?:motion:|om:|hf-studio-)/;
-const eventConstant = /\b(?:const|let|var)\s+([\w$]+)\s*=\s*["'`]([^"'`\s]+)["'`]/g;
-const eventArgument = String.raw`\(\s*([\w$]+|["'\`][^"'\`]*["'\`])`;
-const windowEventSite = new RegExp(
-  String.raw`\b(?:window|globalThis|self|document)\s*\.\s*(?:add|remove)EventListener` +
-    eventArgument +
-    String.raw`|\bnew\s+(?:Custom)?Event\s*(?:<[^>]*>)?` +
-    eventArgument,
-  "g",
-);
+const globalEventTargets = new Set(["window", "globalThis", "self", "document"]);
+const globalEventMethods = new Set(["addEventListener", "removeEventListener", "dispatchEvent"]);
+
+function eventExpression(
+  input: ts.Expression | undefined,
+  checker: ts.TypeChecker,
+  seen = new Set<ts.Declaration>(),
+): ts.Expression | undefined {
+  if (!input) return undefined;
+  if (
+    ts.isParenthesizedExpression(input) ||
+    ts.isAsExpression(input) ||
+    ts.isTypeAssertionExpression(input) ||
+    ts.isNonNullExpression(input) ||
+    ts.isSatisfiesExpression(input)
+  )
+    return eventExpression(input.expression, checker, seen);
+  if (!ts.isIdentifier(input) && !ts.isPropertyAccessExpression(input)) return input;
+  let symbol = checker.getSymbolAtLocation(ts.isIdentifier(input) ? input : input.name);
+  if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+  const declaration = symbol?.valueDeclaration;
+  if (!declaration || seen.has(declaration)) return undefined;
+  if (
+    !ts.isPropertyAssignment(declaration) &&
+    !(ts.isVariableDeclaration(declaration) && declaration.parent.flags & ts.NodeFlags.Const)
+  )
+    return undefined;
+  seen.add(declaration);
+  return eventExpression(declaration.initializer, checker, seen);
+}
+
+function globalEventMethod(callee: ts.Expression, checker: ts.TypeChecker): string | undefined {
+  if (ts.isIdentifier(callee)) {
+    if (globalEventMethods.has(callee.text) && !checker.getSymbolAtLocation(callee))
+      return callee.text;
+  } else if (ts.isPropertyAccessExpression(callee) && globalEventMethods.has(callee.name.text)) {
+    const receiver = callee.expression;
+    if (
+      ts.isIdentifier(receiver) &&
+      globalEventTargets.has(receiver.text) &&
+      !checker.getSymbolAtLocation(receiver)?.declarations?.length
+    )
+      return callee.name.text;
+  }
+  return undefined;
+}
 
 function windowEventSites(
   checkout: string,
   files: Iterable<string>,
   isProduct: (file: string) => boolean,
 ) {
-  const sources = new Map(
-    [...files]
-      .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !testPattern.test(file))
-      .map((file) => [file, readFileSync(path.join(checkout, file), "utf8")]),
+  const sources = [...files].filter(
+    (file) => /\.[cm]?[jt]sx?$/.test(file) && !testPattern.test(file),
   );
-  const constants = new Map<string, string>();
-  for (const source of sources.values())
-    for (const [, name, value] of source.matchAll(eventConstant))
-      if (namespacedEvent.test(value)) constants.set(name, value);
+  const paths = new Set(sources.map((file) => path.join(checkout, file)));
+  const options: ts.CompilerOptions = {
+    allowJs: true,
+    noLib: true,
+    types: [],
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    moduleDetection: ts.ModuleDetectionKind.Force,
+    jsx: ts.JsxEmit.Preserve,
+    paths: { "@/shell/*": [path.join(checkout, "studio/src/motion/shell/*")] },
+  };
+  const host = ts.createCompilerHost(options);
+  host.fileExists = (file) => paths.has(file);
+  const program = ts.createProgram([...paths], options, host);
+  const checker = program.getTypeChecker();
   const sites: string[] = [];
-  for (const [file, source] of sources) {
+  for (const file of sources) {
     if (!isProduct(file)) continue;
-    for (const match of source.matchAll(windowEventSite)) {
-      const argument = match[1] ?? match[2];
-      const event = /^["'`]/.test(argument) ? argument.slice(1, -1) : constants.get(argument);
-      if (!event || !namespacedEvent.test(event) || sessionMigrationEvents.has(event)) continue;
-      sites.push(`${file}:${source.slice(0, match.index).split("\n").length} ${event}`);
-    }
+    const source = program.getSourceFile(path.join(checkout, file))!;
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node)) {
+        const method = globalEventMethod(node.expression, checker);
+        if (method) {
+          let event = eventExpression(node.arguments[0], checker);
+          if (method === "dispatchEvent") {
+            event =
+              event &&
+              ts.isNewExpression(event) &&
+              ts.isIdentifier(event.expression) &&
+              /^(?:Custom)?Event$/.test(event.expression.text)
+                ? eventExpression(event.arguments?.[0], checker)
+                : undefined;
+          }
+          if (
+            event &&
+            ts.isStringLiteralLike(event) &&
+            namespacedEvent.test(event.text) &&
+            !sessionMigrationEvents.has(event.text)
+          ) {
+            const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+            sites.push(`${file}:${line + 1} ${event.text}`);
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
   }
   return sites;
 }

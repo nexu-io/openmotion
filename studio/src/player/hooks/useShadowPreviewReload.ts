@@ -22,7 +22,7 @@ import {
 import type { IframeWindow, PlaybackAdapter } from "../lib/playbackTypes";
 import { setPreviewReloading } from "../previewReloading";
 import { announcePreviewPromoted, previewSourceRevision } from "../sceneSwap";
-import { afterStudioPendingEdits, isStudioEditSaving } from "../../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import { liveTime as playerLiveTime, usePlayerStore } from "../store/playerStore";
 import { READY_TIMEOUT_CAUSE, useShadowReloadRetry } from "./useShadowReloadRetry";
 
@@ -102,6 +102,7 @@ export function useShadowPreviewReload({
   onReloadFailed,
   handOverPlayback,
 }: UseShadowPreviewReloadParams) {
+  const { afterStudioPendingEdits, isStudioEditSaving } = useStudioPendingEdits();
   const shadowIframeRef = useRef<HTMLIFrameElement | null>(null);
   const shadowProbeIntervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   // Invalidation counter, separate from the live slot's key: bumping it never remounts the live Player.
@@ -219,7 +220,7 @@ export function useShadowPreviewReload({
       beginShadowReloadRef.current(url.toString());
       return true;
     },
-    [iframeRef, gestureSavesOnScreen, waitThenRetry],
+    [isStudioEditSaving, afterStudioPendingEdits, iframeRef, gestureSavesOnScreen, waitThenRetry],
   );
 
   const shadowReadyToPromote = useCallback((gen: number) => {
@@ -426,7 +427,7 @@ export function useShadowPreviewReload({
       // Thumbnails of the edit wait for the new preview instead of competing with it.
       setPreviewReloading(true);
     },
-    [retry, stopPendingShadow, armReadyTimer, gestureSavesOnScreen],
+    [isStudioEditSaving, retry, stopPendingShadow, armReadyTimer, gestureSavesOnScreen],
   );
   beginShadowReloadRef.current = beginShadowReload;
 

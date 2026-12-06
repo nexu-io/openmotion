@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "../i18n/I18n";
-import { subscribeWorkspaceLocation } from "../utils/workspaceHistory";
+import { useWorkspaceHistory } from "../utils/workspaceHistory";
 import { buildLoginUrl } from "./AccountSettings";
 import * as tracking from "./pageTracking";
 import {
@@ -55,6 +55,7 @@ export function AuthRecoveryNotice({
   onLoginNavigate,
   pendingRevision,
 }: AuthRecoveryNoticeProps) {
+  const { subscribeWorkspaceLocation } = useWorkspaceHistory();
   const session = useSessionClient();
   const standalone = useStandaloneSession();
   const { t } = useI18n();
@@ -111,7 +112,7 @@ export function AuthRecoveryNotice({
       unsubscribeLocation();
       window.removeEventListener("popstate", onLocationChanged);
     };
-  }, [session, standalone]);
+  }, [session, standalone, subscribeWorkspaceLocation]);
 
   useEffect(() => {
     if (standalone) return;

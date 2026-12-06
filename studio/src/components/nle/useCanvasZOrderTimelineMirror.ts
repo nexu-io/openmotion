@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../../utils/studioPendingEdits";
 import type { CommitLayerOrder } from "./zLaneGesture";
 import { useCallback, useRef } from "react";
 import { usePlayerStore } from "../../player";
@@ -142,6 +143,7 @@ function useMirrorLaneMoveCommit(): (
   const elementsRef = useRef(elements);
   elementsRef.current = elements;
   const { onMoveElements } = useTimelineEditContextOptional();
+  const pendingEdits = useStudioPendingEdits();
 
   return useCallback(
     (selectionKey, coalesceKey, resolveMove, commitTogether) => {
@@ -159,6 +161,7 @@ function useMirrorLaneMoveCommit(): (
         move,
         {
           elements: els,
+          pendingEdits,
           trackOrder: timelineTrackOrder(els),
           updateElement: usePlayerStore.getState().updateElement,
           onMoveElements: commitTogether ?? onMoveElements,
@@ -169,6 +172,6 @@ function useMirrorLaneMoveCommit(): (
         onlyZ,
       );
     },
-    [onMoveElements],
+    [onMoveElements, pendingEdits],
   );
 }

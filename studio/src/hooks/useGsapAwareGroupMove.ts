@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { editMoment } from "./editMoment";
 import { groupMemberVersion, stageCloudGroupOffset, type CanvasGroupWrite } from "./cloudGroupMove";
@@ -43,12 +44,13 @@ export function useGsapAwareGroupMove({
   | "stageElementPositionOffset"
   | "showToast"
 >) {
+  const { adoptingStudioPendingEdit } = useStudioPendingEdits();
   const handleGsapAwareGroupPathOffsetCommit = useCallback(
     async (
       updates: DomEditGroupPathOffsetCommit[],
       options: { refusalToast?: boolean } = {},
     ): Promise<GeometryCommitResult> => {
-      const writes = observeGsapGesture(gsapCommitMutation);
+      const writes = observeGsapGesture(gsapCommitMutation, adoptingStudioPendingEdit());
       const writer = writes.commit;
       if (!writer) return { ok: true, changed: false };
       const scripted = updates.some(
@@ -245,7 +247,7 @@ export function useGsapAwareGroupMove({
       return scripted ? duringGsapGesture(commitGroup) : commitGroup();
     },
     [
-      commitCanvasGroup,
+      adoptingStudioPendingEdit, commitCanvasGroup,
       gsapCommitMutation,
       activeCompPath,
       previewIframeRef,

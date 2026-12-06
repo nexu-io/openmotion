@@ -21,15 +21,7 @@ import {
 } from "./workspaceRefresh";
 import { getStudioSaveSnapshot, subscribeStudioSaves } from "../utils/studioSaveState";
 import { diagnosticFetch } from "@/shell/diagnosticRequests";
-import {
-  initializeWorkspaceHistory,
-  moveWorkspaceHistory,
-  workspacePathname,
-  subscribeWorkspaceLocation,
-  workspaceHistoryIndex,
-  workspaceHistorySession,
-  writeWorkspaceHistory,
-} from "@/shell/history";
+import { useWorkspaceHistory } from "@/shell/history";
 import { readWorkspacePage } from "./navigation/workspacePageRouting";
 import { hasCloudShellSignal } from "@/shell/runtime";
 import {
@@ -147,6 +139,7 @@ export function useWorkspace(
     onStaleProjectId?: (projectId: string) => void;
   },
 ) {
+  const nav = useWorkspaceHistory();
   const externalHistoryGuard = Boolean(options?.externalHistoryGuard);
   const allowUnscopedStatusFallbackRef = useRef(Boolean(options?.allowUnscopedStatusFallback));
   allowUnscopedStatusFallbackRef.current = Boolean(options?.allowUnscopedStatusFallback);
@@ -251,26 +244,26 @@ export function useWorkspace(
   }, []);
   useEffect(() => {
     if (navigate === navigateWorkspace || externalHistoryGuard) return;
-    initializeWorkspaceHistory();
+    nav.initializeWorkspaceHistory();
     let previousUrl = location.href,
-      previousIndex = workspaceHistoryIndex(),
-      previousSession = workspaceHistorySession();
+      previousIndex = nav.workspaceHistoryIndex(),
+      previousSession = nav.workspaceHistorySession();
     let cancelled = false,
       generation = 0;
     let restoringUrl: string | null = null;
     const accepted = () => {
       previousUrl = location.href;
-      previousIndex = workspaceHistoryIndex();
-      previousSession = workspaceHistorySession();
+      previousIndex = nav.workspaceHistoryIndex();
+      previousSession = nav.workspaceHistorySession();
       generation++;
     };
     const restore = async () => {
       const target = location.href,
-        targetIndex = workspaceHistoryIndex(),
+        targetIndex = nav.workspaceHistoryIndex(),
         attempt = ++generation;
       if (target === restoringUrl) {
         restoringUrl = null;
-        writeWorkspaceHistory(target, true);
+        nav.writeWorkspaceHistory(target, true);
         return;
       }
       const previous = new URL(previousUrl),
@@ -291,32 +284,32 @@ export function useWorkspace(
           await waitForSaves();
         if (cancelled || attempt !== generation || location.href !== target) return;
         setNavigationError(null);
-        if (sameProject) writeWorkspaceHistory(target, true);
+        if (sameProject) nav.writeWorkspaceHistory(target, true);
         else navigate(target, true);
       } catch (err) {
         if (cancelled || attempt !== generation || location.href !== target) return;
         // Restore our entry without truncating Forward history. Older/external
         // entries have no index, so replace only that unknown entry as a fallback.
         if (
-          previousSession === workspaceHistorySession() &&
+          previousSession === nav.workspaceHistorySession() &&
           previousIndex !== null &&
           targetIndex !== null &&
           previousIndex !== targetIndex
         ) {
           restoringUrl = previousUrl;
-          moveWorkspaceHistory(previousIndex - targetIndex);
-        } else writeWorkspaceHistory(previousUrl, true);
+          nav.moveWorkspaceHistory(previousIndex - targetIndex);
+        } else nav.writeWorkspaceHistory(previousUrl, true);
         setNavigationError({ message: (err as Error).message });
       }
     };
-    const unsubscribeLocation = subscribeWorkspaceLocation(accepted);
+    const unsubscribeLocation = nav.subscribeWorkspaceLocation(accepted);
     window.addEventListener("popstate", restore);
     return () => {
       cancelled = true;
       unsubscribeLocation();
       window.removeEventListener("popstate", restore);
     };
-  }, [navigate, projectId, sessionId, waitForSaves, externalHistoryGuard]);
+  }, [nav, navigate, projectId, sessionId, waitForSaves, externalHistoryGuard]);
   // The project list belongs to the workspace. Keep its in-flight read and refresh
   // schedule when switching between projects in the same mounted workspace.
   const editingProject = Boolean(effectiveProjectId);
@@ -350,8 +343,8 @@ export function useWorkspace(
         updateCatalog(catalog);
         const awaitingArtifact =
           sessionWithoutProject &&
-          !isStandaloneSpaPath(workspacePathname(), location.search, location.hash) &&
-          !isNotFoundSpaPath(workspacePathname(), location.search, location.hash);
+          !isStandaloneSpaPath(nav.workspacePathname(), location.search, location.hash) &&
+          !isNotFoundSpaPath(nav.workspacePathname(), location.search, location.hash);
         if (awaitingArtifact) {
           const saved = catalog.sessions?.find((item) => item.id === sessionWithoutProject);
           const session =
@@ -384,7 +377,7 @@ export function useWorkspace(
       controller.abort();
       refreshWorkspaceCatalog.current = null;
     };
-  }, [editingProject, sessionWithoutProject, updateCatalog, connectionCheck, navigate]);
+  }, [nav, editingProject, sessionWithoutProject, updateCatalog, connectionCheck, navigate]);
 
   useEffect(() => {
     const controller = new AbortController();

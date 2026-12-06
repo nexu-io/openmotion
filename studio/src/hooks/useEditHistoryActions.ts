@@ -5,12 +5,7 @@ import { STYLE_HISTORY_PREFIX } from "../i18n/styleHistory";
 import { serializeStudioFileMutations } from "../utils/studioFileMutationCoordinator";
 import type { RestoreFiles } from "../utils/gsapUndoRestore";
 import { whileScriptWrites } from "../player/previewReloading";
-import {
-  beginStudioShownRestore,
-  cancelNewestStudioWaitingPress,
-  hasStudioPendingEdits,
-  paintBackNewestStudioPendingEdit,
-} from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import { reportHistoryStep, takeHistoryTrigger } from "../motion/editorTracking";
 import type { HistoryStepGuard } from "../../../shared/ordered-text-edits";
 
@@ -86,6 +81,7 @@ export function useEditHistoryActions({
   forceReloadSdkSession,
   projectId,
 }: UseEditHistoryActionsOptions) {
+  const { beginStudioShownRestore, cancelNewestStudioWaitingPress, hasStudioPendingEdits, paintBackNewestStudioPendingEdit } = useStudioPendingEdits();
   const queue = useMemo(() => ({ tail: null as Promise<void> | null, stopWatching: undefined as (() => void) | undefined }), [projectId]);
   const activeQueue = useRef<typeof queue | null>(queue);
   activeQueue.current = queue;
@@ -225,7 +221,7 @@ export function useEditHistoryActions({
       }
     },
     [
-      editHistory,
+      beginStudioShownRestore, hasStudioPendingEdits, cancelNewestStudioWaitingPress, paintBackNewestStudioPendingEdit, editHistory,
       queue,
       readHistoryFile,
       showToast,

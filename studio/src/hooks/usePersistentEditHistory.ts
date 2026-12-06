@@ -5,7 +5,7 @@ import { studioFileContentVersion, studioWriteHeaders } from "../utils/studioFil
 import type { RestoreFiles } from "../utils/gsapUndoRestore";
 import { getCachedCloudDisklessMode } from "@/shell/runtime";
 import { studioApiFetch } from "../utils/studioApiFetch";
-import { setStudioPendingEditClaimClock } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import type { RecordEditInput } from "../utils/studioFileHistory";
 import { generateId } from "../utils/generateId";
 import { reportManualEdit, setTrackedProject, watchEditSurface } from "../motion/editorTracking";
@@ -230,6 +230,7 @@ function redoneAt(view: HistoryView): number | null {
 
 /** Cloud history steps the project head. Legacy file histories can target a claimed local edit. */
 export function usePersistentEditHistory({ projectId }: UsePersistentEditHistoryOptions) {
+  const { setStudioPendingEditClaimClock } = useStudioPendingEdits();
   const [view, setView] = useState<HistoryView>(EMPTY);
   const viewRef = useRef(view);
   const projectWide = view.currentSeq !== undefined || getCachedCloudDisklessMode();
@@ -295,7 +296,7 @@ export function usePersistentEditHistory({ projectId }: UsePersistentEditHistory
   useEffect(() => {
     setStudioPendingEditClaimClock(own.claimCount);
     return () => setStudioPendingEditClaimClock(null);
-  }, [own]);
+  }, [setStudioPendingEditClaimClock, own]);
 
   // A single cloud commit can deliver both a file event and a history event.
   useEffect(() => () => clearTimeout(historyTimer.current), [projectId]);

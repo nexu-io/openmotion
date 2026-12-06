@@ -1,4 +1,5 @@
 import { clickMotionDownload } from "../utils/motionDomTarget";
+import { useWorkspaceHistory } from "@/shell/history";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Button } from "open-design-ui/button";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -70,7 +71,6 @@ import {
 } from "./skillCatalog";
 import { useIntegrationInfo } from "./useIntegrationInfo";
 import "./McpConnectionPage.css";
-
 const DSH_PLUGIN_URL = "https://github.com/nexu-io/openmotion/tree/main/integrations/dsh";
 
 export function McpConnectionPage({
@@ -110,7 +110,8 @@ export function McpConnectionPage({
       ? [...cloudSetupClients, ...clients.filter((item) => item.host === "chatgpt")]
       : clients.filter(supportsLocalConnection);
   const [manualScenario, setManualScenario] = useState<{ id: string; text: string } | null>(null);
-  const [localRoute, setLocalRoute] = useState(readCurrentWorkspacePage);
+  const { workspacePathname, workspaceLocationState } = useWorkspaceHistory();
+  const [localRoute, setLocalRoute] = useState(() => readCurrentWorkspacePage(workspacePathname()));
   const [setupResult, setSetupResult] = useState<{
     clientId: McpClient;
     fallbackPrompt?: string;
@@ -193,14 +194,13 @@ export function McpConnectionPage({
     ) =>
     () =>
       click(area, "view_documentation", { doc_id: doc });
-
   const page = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary({ eager: cloudWeb });
   const signedIn = account?.state === "signed-in";
   const signIn = useMcpSignIn(cloudWeb);
-  const [galleryPosition] = useState(readMcpGalleryPosition);
+  const [galleryPosition] = useState(() => readMcpGalleryPosition(workspaceLocationState));
   const example = (route ?? localRoute).mcpExample;
   const matchedExample = example
     ? (mcpScenarios.find((item) => item.id === example) ??

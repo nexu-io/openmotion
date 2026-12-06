@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
-import { addStudioPendingEditFlushListener } from "../utils/studioPendingEdits";
+import { useStudioPendingEdits } from "../utils/studioPendingEdits";
 import type { Composition } from "@hyperframes/sdk";
 import { parseGsapScriptAcorn } from "@hyperframes/core/gsap-parser-acorn";
 import type { DomEditSelection } from "../components/editor/domEditingTypes";
@@ -59,6 +59,7 @@ export function useGsapPropertyDebounce(
   commitMutationSafely: SafeGsapCommitMutation,
   sdk?: SdkPropertyDeps,
 ) {
+  const { addStudioPendingEditFlushListener } = useStudioPendingEdits();
   const pendingPropertyEditRef = useRef<{
     selection: DomEditSelection;
     animationId: string;
@@ -140,7 +141,7 @@ export function useGsapPropertyDebounce(
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
     debounceTimerRef.current = null;
     return flushPendingPropertyEdit();
-  }), [flushPendingPropertyEdit]);
+  }), [addStudioPendingEditFlushListener, flushPendingPropertyEdit]);
 
   useEffect(() => {
     return () => {

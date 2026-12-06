@@ -5,7 +5,7 @@ import { hasPeerLiveEdit, hasPeerTimingDocument, hasScriptedStylePreview, mounte
 import { isPreviewChanging } from "../player/previewReloading";
 import { announcePreviewScenesSwapped, notePeerPreviewChange, previewSourceRevision } from "../player/sceneSwap";
 import { usePlayerStore } from "../player/store/playerStore";
-import { isStudioEditSaving } from "../utils/studioPendingEdits";
+import { studioPendingEditsForElement } from "../utils/studioPendingEdits";
 import type { RemoteFileRead } from "./remoteFileReads";
 import { studioApiFetch } from "../utils/studioApiFetch";
 import { buildProjectApiPath } from "../utils/projectRouting";
@@ -58,6 +58,7 @@ export function syncPeerComposition(
   previous: KnownCompositionSource | null, changedVersion?: string, batch?: VersionedFiles,
 ): Promise<boolean> | undefined {
   const frame = frameRef.current;
+  const { isStudioEditSaving } = studioPendingEditsForElement(frame);
   const changed = paths?.length === 1 ? paths[0] : undefined;
   const versions = batch?.versions;
   if (frame && !frame.contentDocument && batch && versions && paths?.length &&
@@ -85,6 +86,7 @@ function syncMountedComposition(
   read: RemoteFileRead, frameRef: RefObject<HTMLIFrameElement | null>, previous: KnownCompositionSource | null, timelineOnly = false,
 ): Promise<boolean> | undefined {
   const frame = frameRef.current;
+  const { isStudioEditSaving } = studioPendingEditsForElement(frame);
   const apply = path && (!paths || paths.includes(path)) && beginPeerTimelineUpdate(projectId, path, frame);
   if (!apply) notePeerPreviewChange();
   const changedPath = paths?.length === 1 ? paths[0] : undefined;
