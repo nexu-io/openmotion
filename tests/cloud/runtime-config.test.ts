@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../shared/spa-routes.ts";
 import type { StoragePort } from "../../src/contracts/storage.ts";
 import type { Database } from "../../src/db/client.ts";
 import {
@@ -47,11 +48,17 @@ describe("Studio runtime descriptor", () => {
   ] as const) {
     it(`reports the preview origin with ${setting}`, async () => {
       const app = createApp(previewOrigin);
-      const response = await app.request("/__hyperframes_config");
-      assert.equal(response.status, 200);
-      const body = (await response.json()) as { diskless?: unknown; previewOrigin?: unknown };
-      assert.equal(body.diskless, true);
-      assert.equal(body.previewOrigin, expected);
+      for (const route of ["/__hyperframes_config", MOTION_RUNTIME_CONFIG_ROUTE]) {
+        const response = await app.request(route);
+        assert.equal(response.status, 200, route);
+        const body = (await response.json()) as { diskless?: unknown; previewOrigin?: unknown };
+        assert.equal(body.diskless, true, route);
+        assert.equal(body.previewOrigin, expected, route);
+      }
     });
   }
+
+  it("serves the descriptor under the Motion API path", () => {
+    assert.match(MOTION_RUNTIME_CONFIG_ROUTE, /^\/api\/motion\/[^/]+$/);
+  });
 });

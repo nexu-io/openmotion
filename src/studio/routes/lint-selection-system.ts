@@ -10,6 +10,7 @@ import type { AuthContext } from "../../contracts/auth.ts";
 import type { ProjectEvent, SelectionEvent } from "../../contracts/events.ts";
 import { projectChannel, selectionChannel, workspaceCatalogChannel } from "../../infra/redis.ts";
 import { isUuid } from "../../../shared/project-validation.ts";
+import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes.ts";
 import {
   extractWildcardPath,
   getAuthContext,
@@ -481,19 +482,21 @@ export function createStudioSystemRoutes(
     });
   });
 
-  // GET /__hyperframes_config — Studio runtime configuration descriptor.
-  app.get("/__hyperframes_config", async (c) => {
-    const projectId = c.req.query("projectId");
-    return c.json({
-      isHyperframes: true,
-      version: studioVersion,
-      mode: "cloud-diskless",
-      diskless: true,
-      multiProject: true,
-      projectDir: projectId ? `/virtual/${projectId}` : "/virtual",
-      previewOrigin,
+  // GET /__hyperframes_config and MOTION_RUNTIME_CONFIG_ROUTE — Studio runtime descriptor.
+  for (const route of ["/__hyperframes_config", MOTION_RUNTIME_CONFIG_ROUTE]) {
+    app.get(route, async (c) => {
+      const projectId = c.req.query("projectId");
+      return c.json({
+        isHyperframes: true,
+        version: studioVersion,
+        mode: "cloud-diskless",
+        diskless: true,
+        multiProject: true,
+        projectDir: projectId ? `/virtual/${projectId}` : "/virtual",
+        previewOrigin,
+      });
     });
-  });
+  }
 
   // GET /api/environment/ffmpeg — Reads Redis `om:workers:render:health` heartbeat (never spawns local ffmpeg!).
   app.get("/api/environment/ffmpeg", async (c) => {

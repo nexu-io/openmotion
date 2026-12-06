@@ -22,6 +22,8 @@ export const RESERVED_BACKEND_PREFIXES = [
   "/__hyperframes_config",
 ] as const;
 
+export const MOTION_RUNTIME_CONFIG_ROUTE = "/api/motion/runtime-config";
+
 /**
  * Explicit allowlist of Studio SPA route prefixes served with `studio/build/index.html`.
  * Keeping an allowlist (instead of a blind wildcard) guarantees unknown backend routes,

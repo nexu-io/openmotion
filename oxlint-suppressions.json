@@ -1204,7 +1204,7 @@
   },
   "shared/spa-routes.ts": {
     "od/no-api-path-literal": {
-      "count": 2
+      "count": 3
     }
   },
   "shared/studio-fonts.ts": {
