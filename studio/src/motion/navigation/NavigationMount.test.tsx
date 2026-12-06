@@ -182,7 +182,11 @@ async function withMountedEditor(check: (target: HTMLDivElement) => Promise<void
     await act(async () => {
       unmount = mount(
         target,
-        createFakeHost({ product: "motion", basePath: "/motion" }).context(),
+        createFakeHost({
+          product: "motion",
+          basePath: "/motion",
+          env: { features: { diskless: false } },
+        }).context(),
       ).unmount;
     });
     await check(target);

@@ -4,6 +4,7 @@ export {
   getCachedCloudDisklessMode,
   hasCloudShellSignal,
   legacyPreviewOrigin,
+  RUNTIME_CONFIG_TIMEOUT_MS,
   resolvePendingCloudDisklessMode,
   setCachedCloudDisklessMode,
   useCloudDisklessMode,

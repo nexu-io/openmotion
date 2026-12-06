@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { studioApiFetch } from "./studioApiFetch";
 
+export const RUNTIME_CONFIG_TIMEOUT_MS = 8000;
+
 let cachedCloudMode: boolean | null = null;
 let declaration: { diskless: boolean } | null = null;
 let inflightDetection: Promise<boolean> | null = null;
@@ -103,7 +105,7 @@ export function ensureCloudDisklessMode(): Promise<boolean> {
     .catch(() => false);
   let deadline: ReturnType<typeof setTimeout> | undefined;
   inflightDetection = Promise.race([probe, new Promise<boolean>((resolve) => {
-    deadline = setTimeout(resolve, 8000, false);
+    deadline = setTimeout(resolve, RUNTIME_CONFIG_TIMEOUT_MS, false);
   })])
     .then((isCloud) => {
       clearTimeout(deadline);

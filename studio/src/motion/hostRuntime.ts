@@ -1,6 +1,10 @@
 import type { RuntimeEnv } from "@opendesignai/contracts";
 import { workspacePathname } from "@/shell/history";
-import { declareCloudDisklessMode, legacyPreviewOrigin } from "@/shell/runtime";
+import {
+  declareCloudDisklessMode,
+  legacyPreviewOrigin,
+  RUNTIME_CONFIG_TIMEOUT_MS,
+} from "@/shell/runtime";
 import { MOTION_RUNTIME_CONFIG_ROUTE, isEditorSpaPath } from "../../../shared/spa-routes";
 import { prefetchEditorBootstrap } from "../utils/editorOpeningValidation";
 import { studioApiFetch } from "../utils/studioApiFetch";
@@ -22,7 +26,7 @@ function requestDescriptor(runtime: HostedRuntime): Promise<RuntimeDescriptor | 
   runtime.controller = controller;
   const timeout = setTimeout(() => {
     controller.abort(new DOMException("Motion runtime descriptor timed out", "TimeoutError"));
-  }, 8000);
+  }, RUNTIME_CONFIG_TIMEOUT_MS);
   runtime.request = studioApiFetch(MOTION_RUNTIME_CONFIG_ROUTE, { signal: controller.signal })
     .then(async (response) => {
       if (!response.ok) throw new Error(`Motion runtime descriptor returned ${response.status}`);
