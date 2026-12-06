@@ -14,9 +14,12 @@ import { openmotionI18nPlugin } from "./vite-i18n-plugin.ts";
 import { studioPreviewAssets } from "../scripts/studio-preview-assets.ts";
 import { mediaOrigin, mediaPrefix } from "../shared/repository-media.ts";
 import { studioBoundaryPlugins } from "../scripts/boundary/build-graph.ts";
+import { scopeMotionCss } from "./motion-css-scope.mjs";
+import { motionCssNamespace } from "./motion-css-namespace.mjs";
 
 const local = (file: string) => fileURLToPath(new URL(file, import.meta.url));
 const boundary = studioBoundaryPlugins();
+const cssNamespace = motionCssNamespace();
 const previewAssets = [...studioPreviewAssets(local(".."))];
 const skillPreviewHashes = Object.fromEntries(
   previewAssets
@@ -37,6 +40,7 @@ export default defineConfig({
     boundary.client,
     react(),
     tailwindcss(),
+    cssNamespace.vite,
     openmotionI18nPlugin(),
     {
       name: "openmotion-design-system",
@@ -93,6 +97,7 @@ export default defineConfig({
     ],
   },
   css: {
+    postcss: { plugins: [scopeMotionCss, cssNamespace.postcss] },
     // Vite 8 minifies CSS with Lightning CSS, which lowers light-dark() for the default cssTarget
     // (Chrome 111 / Safari 16.4) into --lightningcss-light/--lightningcss-dark variables set next to
     // the color-scheme declarations it processed. Dockview pins color-scheme: dark on .dv-shell and
