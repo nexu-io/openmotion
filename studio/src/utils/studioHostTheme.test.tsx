@@ -7,7 +7,6 @@ import { bindEmbeddedStudioTheme, shownStudioTheme, setStudioTheme, savedStudioT
 import { STUDIO_THEME_PREFERENCES_KEY } from "./studioThemePreferences";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { cleanupMounted, mountHost } from "../components/ui/mountHost.testHelpers";
-import { safeLocalStorage } from "./safeStorage";
 
 const KEY = "hf-studio-ui-preferences";
 const boot = readFileSync(path.join(__dirname, "../../index.html"), "utf8")
