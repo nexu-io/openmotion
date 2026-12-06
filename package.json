@@ -104,7 +104,7 @@
     "@mcp-b/global": "5.0.1",
     "@modelcontextprotocol/ext-apps": "2.0.4",
     "@opendesignai/contracts": "0.1.0-alpha.1",
-    "@opendesignai/harness": "0.3.0-alpha.0",
+    "@opendesignai/harness": "0.4.0-alpha.0",
     "@opendesignai/shell-sdk": "0.1.0-alpha.1",
     "@phosphor-icons/react": "2.1.10",
     "@sentry/react": "11.16.0",

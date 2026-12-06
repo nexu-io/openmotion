@@ -118,7 +118,8 @@
         "config": "studio/vitest.config.ts",
         "glob": "studio/src/**/!(*.browser).test.{ts,tsx}",
         "paths": ["studio/src/**", "packages/edit-core/**", "packages/open-design-ui/**", "shared/**"],
-        "roots": ["studio/src"]
+        "roots": ["studio/src"],
+        "run": "npm run test:studio -- --maxWorkers=2"
       },
       {
         "id": "cloud",
@@ -149,7 +150,14 @@
       {
         "id": "agent-instructions",
         "run": "od-harness agents sync --check && od-harness agents size",
-        "when": ["**/AGENTS.md", "**/CLAUDE.md", "**/SKILL.md", ".harness/config.json", "package.json"],
+        "when": [
+          "**/AGENTS.md",
+          "**/CLAUDE.md",
+          "**/SKILL.md",
+          ".agents/contributor-guides.md",
+          ".harness/config.json",
+          "package.json"
+        ],
         "quick": true
       }
     ]
