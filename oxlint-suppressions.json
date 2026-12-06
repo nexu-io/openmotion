@@ -4268,7 +4268,7 @@
   },
   "studio/src/player/committedPreview.ts": {
     "od/no-swallowed-catch": {
-      "count": 2
+      "count": 1
     }
   },
   "studio/src/player/components/BeatStrip.test.tsx": {

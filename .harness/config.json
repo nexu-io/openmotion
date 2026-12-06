@@ -27,7 +27,131 @@
       "**/templates/**"
     ]
   },
+  "agents": {
+    "exclude": ["integrations/adapters/**"]
+  },
+  "agentsDocs": {
+    "ignore": [
+      "SHA256SUMS.txt",
+      "gateway/catalog.ts",
+      "gateway/connections.ts",
+      "gateway/media-use.ts",
+      "gateway/providers.ts",
+      "gateway/service.ts",
+      "gateway/settings.ts",
+      "references/jobs.md",
+      "studio/src/motion/DesktopConnectPanel.test.tsx",
+      "test-mac.yml",
+      "tests/byok-browser.mjs",
+      "tests/byok.test.ts",
+      "tests/npm-package.test.ts",
+      "tests/workflow.test.ts"
+    ]
+  },
   "verify": {
-    "base": "origin/pilot/mfe"
+    "base": "origin/pilot/mfe",
+    "clones": false,
+    "unused": false,
+    "typecheck": [
+      {
+        "id": "studio",
+        "run": "npm run typecheck:studio",
+        "paths": [
+          "studio/src/**/*",
+          "studio/tsconfig.json",
+          "packages/design-system/**/*.ts",
+          "packages/edit-core/**/*.ts",
+          "packages/open-design-ui/**/*.ts*",
+          "packages/design-system/**/*.js",
+          "packages/observability/**/*.ts",
+          "shared/**/*.ts",
+          "tracking/**/*.ts",
+          "package.json",
+          "package-lock.json"
+        ]
+      },
+      {
+        "id": "backend",
+        "run": "npm run typecheck:backend",
+        "paths": [
+          "*.ts",
+          "tsconfig.backend.json",
+          "src/**/*.ts",
+          "shared/**/*.ts",
+          "gateway/**/*.ts",
+          "tracking/**/*.ts",
+          "scripts/**/*.ts",
+          "packages/design-system/*.js",
+          "packages/edit-core/**/*.ts",
+          "packages/motion-package/*.mjs",
+          "packages/observability/*.ts",
+          "package.json",
+          "package-lock.json"
+        ]
+      },
+      {
+        "id": "cloud",
+        "run": "npm run typecheck:cloud",
+        "paths": [
+          "*.ts",
+          "tsconfig.backend.json",
+          "tsconfig.cloud.json",
+          "src/**/*.ts",
+          "gateway/**/*.ts",
+          "scripts/**/*.ts",
+          "shared/**/*.ts",
+          "tracking/**/*.ts",
+          "packages/design-system/*.js",
+          "packages/edit-core/**/*.ts",
+          "packages/motion-package/*.mjs",
+          "packages/observability/*.ts",
+          "tests/cloud/**/*.ts",
+          "package.json",
+          "package-lock.json"
+        ]
+      }
+    ],
+    "tests": [
+      {
+        "id": "studio",
+        "runner": "vitest",
+        "config": "studio/vitest.config.ts",
+        "glob": "studio/src/**/!(*.browser).test.{ts,tsx}",
+        "paths": ["studio/src/**", "packages/edit-core/**", "packages/open-design-ui/**", "shared/**"],
+        "roots": ["studio/src"]
+      },
+      {
+        "id": "cloud",
+        "runner": "node-test",
+        "glob": "tests/cloud/*.test.ts",
+        "paths": ["src/**", "gateway/**", "packages/edit-core/**", "shared/**", "tests/cloud/**"],
+        "roots": ["tests/cloud"],
+        "run": "if [ \"$GITHUB_ACTIONS\" = true ] && ! (command -v ffmpeg && command -v ffprobe); then sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; fi\nnpm run test:cloud"
+      }
+    ],
+    "agentsDocs": {},
+    "extra": [
+      {
+        "id": "agent-hooks",
+        "run": "od-harness init --check",
+        "when": [
+          ".agents/**",
+          ".claude/**",
+          ".codex/**",
+          ".gitattributes",
+          ".github/CODEOWNERS",
+          "CLAUDE.md",
+          "package.json",
+          "package-lock.json"
+        ],
+        "quick": true
+      },
+      {
+        "id": "agent-instructions",
+        "run": "od-harness agents sync --check && od-harness agents size",
+        "when": ["**/AGENTS.md", "**/CLAUDE.md", "**/SKILL.md", ".harness/config.json", "package.json"],
+        "quick": true
+      }
+    ]
   }
 }
