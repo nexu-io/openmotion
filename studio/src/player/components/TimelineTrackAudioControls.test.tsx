@@ -2,6 +2,7 @@
 import { act, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mountHost, cleanupMounted } from '../../components/ui/mountHost.testHelpers';
+import { hostDocumentState, mountHostedMotion, settleOverlays } from '../../utils/motionDom.testHelpers';
 import { TimelineEditProvider } from '../../contexts/TimelineEditContext';
 import { TimelineTrackAudioControls } from './TimelineTrackAudioControls';
 import { usePlayerStore } from '../store/playerStore';
@@ -160,4 +161,29 @@ it('skips probing bare relative video paths until timelineProjectId is set', asy
   });
   expect(probe).toHaveBeenCalledWith('/api/projects/proj-1/preview/assets/clip.mp4');
   usePlayerStore.setState({ timelineProjectId: null });
+});
+
+it('keeps the track volume slider inside a mounted Motion root on focus and hover', async () => {
+  const hosted = mountHostedMotion(<TimelineEditProvider value={{ onSetElementsAttributeQuiet: write }}>
+    <TimelineTrackAudioControls elements={[audio]} trackLabel="Track" isAudioOnly hidden={false} onUnhide={() => {}} />
+  </TimelineEditProvider>);
+  const button = hosted.el.querySelector<HTMLButtonElement>('[aria-label="Mute audio · Track"]')!;
+  const slider = () => document.querySelector('input[aria-label="Volume"]');
+  await act(async () => button.focus());
+  await settleOverlays();
+  expect(hosted.el.contains(slider())).toBe(true);
+  expect(hostDocumentState()).toEqual(hosted.before);
+  act(() => { button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  await settleOverlays();
+  expect(slider()).toBeNull();
+  expect(document.activeElement).toBe(button);
+
+  await act(async () => {
+    button.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false }));
+    button.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 200));
+  });
+  expect(hosted.el.contains(slider())).toBe(true);
+  expect(hostDocumentState()).toEqual(hosted.before);
+  expect(await hosted.unmount()).toEqual({ ...hosted.before, leftovers: 0 });
 });
