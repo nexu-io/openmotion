@@ -53,9 +53,14 @@ it("finds head elements outside SVG", () => {
   expect(
     headElements(
       "sample.tsx",
-      'const a = <div><title>Page</title><svg><title>Icon</title></svg><meta name="x" /></div>;\nReact.createElement("title");',
+      'const a = <div><title>Page</title><svg><title>Icon</title></svg><meta name="x" /></div>;\nReact.createElement("title");\ndocument.createElement("META");',
     ),
-  ).toEqual(["sample.tsx:1 <title>", "sample.tsx:1 <meta>", "sample.tsx:2 <title>"]);
+  ).toEqual([
+    "sample.tsx:1 <title>",
+    "sample.tsx:1 <meta>",
+    "sample.tsx:2 <title>",
+    "sample.tsx:3 <META>",
+  ]);
 });
 
 it("keeps title and meta elements out of Motion; the shell owns the document head", () => {
