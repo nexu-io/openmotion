@@ -104,6 +104,19 @@ const cases: Source[] = [
     request: "?url",
     count: 1,
   },
+  {
+    file: "readme.html",
+    body: "<title>Example</title><pre>var(--motion-card)</pre>",
+    request: "?url&no-inline",
+    count: 0,
+    download: true,
+  },
+  {
+    file: "preview-with-example.html",
+    body: `<!doctype html><h1 style="color:${token}">Preview</h1><code>${token}</code>`,
+    request: "?url",
+    count: 1,
+  },
   { file: "Theme.CSS", body: css, request: "?url&no-inline", count: 1 },
   { file: "control.css", body: css, request: "?url&no-inline", count: 1 },
   {
