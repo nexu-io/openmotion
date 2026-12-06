@@ -75,10 +75,15 @@ test("the entry imports only eager CSS and the package styles honor Motion scope
   t.diagnostic(`${cssFiles.length} CSS files, 0 scope violations`);
 });
 
-test("the package imports the host React, DOM renderer and router", () => {
+test("the package imports shared dependencies as ESM", () => {
+  const peers = Object.keys(pkg.peerDependencies);
+  const cjsRequire = new RegExp(
+    "Calling `require`|" + String.raw`\b(?:__)?require\(\s*["'](?:${peers.join("|")})(?=[/"'])`,
+  );
   const imports = new Set();
   for (const file of files.filter((file) => file.endsWith(".js"))) {
     const code = readOutput(file);
+    assert.equal(code.match(cjsRequire)?.[0], undefined, `CommonJS require in ${file}`);
     const { body } = parseAst(code);
     for (const node of body) {
       if (node.type === "ImportDeclaration") imports.add(node.source.value);
@@ -87,7 +92,7 @@ test("the package imports the host React, DOM renderer and router", () => {
     assert.doesNotMatch(code, /react\.transitional\.element|Minified React error #/);
     assert.doesNotMatch(code, /useNavigate\(\) may be used only in the context of a <Router>/);
   }
-  for (const peer of ["react", "react/jsx-runtime", "react-dom/client", "react-router"]) {
+  for (const peer of [...peers, "react/jsx-runtime", "react-dom/client"]) {
     assert.ok(imports.has(peer), `missing external import: ${peer}`);
   }
 });
