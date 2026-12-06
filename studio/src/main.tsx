@@ -13,7 +13,7 @@ import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnos
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
 import { bindDesktopHost } from './utils/platformHost';
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
-import { warmCloudDisklessMode } from './utils/cloudRuntime';
+import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
 import { mountMotionStorage, unmountMotionStorage } from "./motion/storage";
@@ -150,6 +150,7 @@ async function startStudio() {
   await Promise.all([
     mountMotionStorage(),
     isLocaleLoaded(initialLocale) ? undefined : ensureLocaleLoaded(initialLocale).catch(() => {}),
+    resolvePendingCloudDisklessMode(),
   ]);
   if (entryLifetime.signal.aborted) return;
   stopDiagnostics = initializeDiagnostics();

@@ -43,9 +43,14 @@ function languageTools(locale: Locale) {
   };
 }
 
+type LocaleCommit = (update: () => void) => void;
+
 // Standalone upstream components keep English unless a product host provides a locale.
-const I18nContext = createContext({ ...languageTools("en"), setLocale: (_locale: Locale) => {} });
-export const useI18n = (): I18nTools<Locale, MessageValues> => useContext(I18nContext);
+const I18nContext = createContext({
+  ...languageTools("en"),
+  setLocale: (_locale: Locale, _commit?: LocaleCommit): boolean | Promise<boolean> | void => {},
+});
+export const useI18n = () => useContext(I18nContext) satisfies I18nTools<Locale, MessageValues>;
 
 const routeTitleStack: Array<{ title: string }> = [];
 const routeTitleListeners = new Set<() => void>();
@@ -77,34 +82,47 @@ export function I18nProvider({
   const [loadedVersion, setLoadedVersion] = useState(0);
   const requestSeq = useRef(0);
 
-  const applyLocale = useCallback((next: Locale) => {
+  const applyLocale = useCallback((next: Locale, commit: LocaleCommit = (update) => update()) => {
     const seq = ++requestSeq.current;
     if (isLocaleLoaded(next)) {
-      updateLocale(next);
-      return;
+      commit(() => updateLocale(next));
+      return true;
     }
     // Keep the currently rendered locale painted while the target locale chunk
     // downloads so switching languages never flashes raw English fallback copy.
-    void ensureLocaleLoaded(next)
+    return ensureLocaleLoaded(next)
       .then(() => {
-        if (requestSeq.current !== seq) return;
-        updateLocale(next);
-        setLoadedVersion((version) => version + 1);
+        if (requestSeq.current !== seq) return false;
+        commit(() => {
+          updateLocale(next);
+          setLoadedVersion((version) => version + 1);
+        });
+        return true;
       })
       .catch(() => {
         /* Keep the active locale intact if chunk loading fails. */
+        return false;
       });
   }, []);
 
   const setLocale = useCallback(
-    (next: Locale) => {
+    (next: Locale, commit?: LocaleCommit) => {
       if (!isLocale(next)) return;
-      try {
-        localStorage.setItem(LOCALE_STORAGE_KEY, next);
-      } catch {
-        /* Switching still works without persistence. */
+      const persist = () => {
+        try {
+          localStorage.setItem(LOCALE_STORAGE_KEY, next);
+        } catch {
+          /* Switching still works without persistence. */
+        }
+      };
+      if (commit) {
+        return applyLocale(next, (update) => {
+          persist();
+          commit(update);
+        });
       }
-      applyLocale(next);
+      persist();
+      void applyLocale(next);
     },
     [applyLocale],
   );

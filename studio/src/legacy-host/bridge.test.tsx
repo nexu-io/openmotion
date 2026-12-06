@@ -96,13 +96,14 @@ it("reports a failed cold locale load and acknowledges a successful retry after 
   resetLoadedLocalesForTest();
   const loader = vi.spyOn(localeChunks, "importLocaleChunk");
   loader.mockRejectedValueOnce(new Error("offline"));
-  localStorage.setItem(LOCALE_STORAGE_KEY, "en");
+  const storage = safeLocalStorage()!;
+  storage.setItem(LOCALE_STORAGE_KEY, "en");
   const root = createRoot(document.createElement("div"));
   const { context, LocaleBinding, dispose } = createLegacyHost();
   onTestFinished(async () => {
     await act(async () => root.unmount());
     dispose?.();
-    localStorage.removeItem(LOCALE_STORAGE_KEY);
+    storage.removeItem(LOCALE_STORAGE_KEY);
     loader.mockRestore();
     await preloadAllLocales();
   });
@@ -127,7 +128,7 @@ it("reports a failed cold locale load and acknowledges a successful retry after 
   expect(loader).toHaveBeenCalledExactlyOnceWith("de");
   expect(await bridge.invoke("i18n@1", "getLocale")).toEqual({ ok: true, data: { locale: "en" } });
   expect(document.documentElement.lang).toBe("en");
-  expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
+  expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
   expect(changed).not.toHaveBeenCalled();
 
   await act(async () => {
@@ -138,5 +139,5 @@ it("reports a failed cold locale load and acknowledges a successful retry after 
   });
   expect(loader.mock.calls).toEqual([["de"], ["de"]]);
   expect(document.documentElement.lang).toBe("de");
-  expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("de");
+  expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe("de");
 });

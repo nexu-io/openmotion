@@ -7,7 +7,8 @@ import {
   type MountContext,
 } from "@opendesignai/contracts";
 import { useLayoutEffect } from "react";
-import { isLocale, languages, readLocale, useI18n, type Locale } from "../i18n/I18n";
+import { flushSync } from "react-dom";
+import { isLocale, languages, readLocale, useI18n } from "../i18n/I18n";
 import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { isDesktopApp } from "../utils/platformHost";
 
@@ -15,7 +16,7 @@ declare const __STUDIO_VERSION__: string;
 
 export function createLegacyHost() {
   let currentLocale = readLocale();
-  let changeLocale: ((locale: Locale) => void) | undefined;
+  let changeLocale: ReturnType<typeof useI18n>["setLocale"] | undefined;
   const host = createHostBridge({
     info: {
       hostKind: "openmotion-standalone",
@@ -28,10 +29,12 @@ export function createLegacyHost() {
         getLocale: () => hostOk({ locale: currentLocale }),
         listLocales: () =>
           hostOk({ locales: languages.map(({ locale, label }) => ({ code: locale, label })) }),
-        setLocale: ({ locale }) => {
+        setLocale: async ({ locale }) => {
           if (!isLocale(locale)) return hostErr("INVALID_PARAMS", "Unsupported locale");
           if (!changeLocale) return hostErr("BUSY", "Studio is starting");
-          changeLocale(locale);
+          if (!(await changeLocale(locale, flushSync)) || currentLocale !== locale) {
+            return hostErr("EXEC_FAILED", "Could not switch Studio language");
+          }
           return hostOk({ locale });
         },
       }),
