@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { hostOk, type PendingIntent } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -74,6 +75,56 @@ describe("authRecovery (A01 / A03)", () => {
       }),
     );
     expect(fakeHost.state.pendingIntent).toBeNull();
+  });
+
+  it("hides the previous hosted account's draft while reading the next account's intent", async ({
+    onTestFinished,
+  }) => {
+    const draft = (id: string) =>
+      hostOk<{ intent: PendingIntent | null }>({
+        intent: {
+          action: "create_project",
+          returnTo: "/motion",
+          idempotencyKey: id,
+        },
+      });
+    const nextAccount = Promise.withResolvers<ReturnType<typeof draft>>();
+    const afterSignIn = Promise.withResolvers<ReturnType<typeof draft>>();
+    const readPendingIntent = vi
+      .fn()
+      .mockResolvedValueOnce(draft("first"))
+      .mockReturnValueOnce(nextAccount.promise)
+      .mockReturnValueOnce(afterSignIn.promise);
+    const fakeHost = createFakeHost({
+      product: "motion",
+      handlers: { "session@1": { readPendingIntent } },
+    });
+    onTestFinished(connectMotionSession(fakeHost.bridge, false));
+    const resume = vi.fn(async () => true);
+    const render = (signedIn: boolean) =>
+      act(async () => {
+        root.render(
+          <I18nProvider initialLocale="en">
+            <AuthRecoveryNotice signedIn={signedIn} onResumePendingDraft={resume} />
+          </I18nProvider>,
+        );
+      });
+    const notice = () => host.querySelector('[data-kind="pending_draft"]');
+
+    await render(true);
+    expect(notice()?.textContent).toContain("Continue");
+    await act(async () => {
+      fakeHost.emit("session@1", "accountChanged", { state: "signed-in", user: { id: "second" } });
+    });
+    expect(notice()).toBeNull();
+    await act(async () => nextAccount.resolve(draft("second")));
+    expect(notice()?.textContent).toContain("Continue");
+
+    await render(false);
+    await render(true);
+    expect(readPendingIntent).toHaveBeenCalledTimes(3);
+    expect(notice()).toBeNull();
+    await act(async () => afterSignIn.resolve(hostOk({ intent: null })));
   });
 
   it("classifies 401 auth_required and 503 auth_unavailable distinctly", () => {

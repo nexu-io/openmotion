@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { useWorkspace } from "./useWorkspace";
 import { notifyProjectActivity } from "./workspaceRefresh";
 import { I18nProvider, useI18n } from "../i18n/I18n";
 import { languages, translate } from "../i18n/messages";
+import { connectMotionSession } from "./sessionSdk";
 
 const first = "11111111-1111-1111-1111-111111111111";
 const second = "22222222-2222-2222-2222-222222222222";
@@ -61,6 +63,38 @@ async function mount(
   await act(async () => root.render(<Harness />));
 }
 const writes = () => fetcher.mock.calls.filter((call) => call[1]?.method === "POST");
+
+it("saves the pending intent before reporting a write's 401 exactly once", async ({
+  onTestFinished,
+}) => {
+  const fakeHost = createFakeHost({ product: "motion" });
+  onTestFinished(connectMotionSession(fakeHost.bridge, false));
+  fetcher.mockImplementation(async (url: string, init?: RequestInit) =>
+    init?.method === "POST"
+      ? Response.json({ error: "Sign in required", errorCode: "auth_required" }, { status: 401 })
+      : Response.json(url.endsWith("/projects") ? { projects: [] } : status),
+  );
+  await mount(async () => {});
+  for (const [action, write] of [
+    ["start_session", () => workspace.startSession("Make a launch video")],
+    ["create_project", () => workspace.create("Make a launch video")],
+  ] as const) {
+    fakeHost.calls.length = 0;
+    await act(async () => {
+      expect(await write()).toBe(false);
+    });
+    const recoveryCalls = fakeHost.calls
+      .filter(
+        (call) =>
+          call.kind === "invoke" &&
+          call.capability === "session@1" &&
+          (call.method === "savePendingIntent" || call.method === "reportAuthFailure"),
+      )
+      .map((call) => call.method);
+    expect(recoveryCalls, action).toEqual(["savePendingIntent", "reportAuthFailure"]);
+    expect(fakeHost.state.pendingIntent).toMatchObject({ action });
+  }
+});
 
 it("keeps drafts and mixed sessions in recent conversations but hides sessions with only trashed projects", async () => {
   const live = { id: first, title: "Live" },

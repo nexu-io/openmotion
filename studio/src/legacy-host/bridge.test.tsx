@@ -9,6 +9,7 @@ import * as localeChunks from "../i18n/importLocaleChunk";
 import { preloadAllLocales, resetLoadedLocalesForTest } from "../i18n/messages";
 import * as recoveryStore from "../motion/authRecoveryStore";
 import { safeLocalStorage } from "../utils/safeStorage";
+import { notifyLegacyAccountChanged } from "./accountChanges";
 import { createLegacyHost } from "./bridge";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -339,4 +340,51 @@ it("returns the latest account when a legacy refresh overtakes the SDK read", as
     ok: true,
     data: { state: "signed-in", user: { id: "current" } },
   });
+});
+
+it("only shares ordinary account reads and keeps the newest account after a change", async ({
+  onTestFinished,
+}) => {
+  const { connectShell } = await import("@opendesignai/shell-sdk");
+  const { resetAccountSummaryCacheForTest } = await import("../motion/AccountSettings");
+  const { context, dispose } = createLegacyHost();
+  resetAccountSummaryCacheForTest();
+  const ordinary = Promise.withResolvers<Response>();
+  const forced = Promise.withResolvers<Response>();
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockReturnValueOnce(ordinary.promise)
+    .mockReturnValueOnce(forced.promise)
+    .mockResolvedValueOnce(Response.json({ state: "signed-in", user: { id: "current" } }));
+  onTestFinished(() => {
+    dispose();
+    fetch.mockRestore();
+    resetAccountSummaryCacheForTest();
+  });
+  const sdk = await connectShell(context.bridge);
+  const changed = vi.fn();
+  onTestFinished(sdk.session.on("accountChanged", changed));
+
+  const first = sdk.session.getAccount();
+  const duplicate = sdk.session.getAccount();
+  const refresh = sdk.session.getAccount({ refresh: true });
+  notifyLegacyAccountChanged();
+  await vi.waitFor(() =>
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      "/motion-api/account/summary",
+      "/motion-api/account/summary?refresh=true",
+      "/motion-api/account/summary",
+    ]),
+  );
+  const current = { state: "signed-in", user: { id: "current" } };
+  await vi.waitFor(() =>
+    expect(changed).toHaveBeenLastCalledWith(expect.objectContaining(current)),
+  );
+  const notifications = changed.mock.calls.length;
+  forced.resolve(Response.json({ state: "signed-in", user: { id: "previous" } }));
+  ordinary.resolve(Response.json({ state: "signed-out" }));
+  for (const result of await Promise.all([first, duplicate, refresh, sdk.session.getAccount()])) {
+    expect(result).toMatchObject({ ok: true, data: current });
+  }
+  expect(changed).toHaveBeenCalledTimes(notifications);
 });
