@@ -8,9 +8,11 @@
   margin-inline: 0;
 }
 
-:where([data-od-product="motion"]) > * {
-  font-family: var(--motion-font-sans);
-  font-size: var(--motion-text-md);
+@layer base {
+  :where([data-od-product="motion"]) > * {
+    font-family: var(--motion-font-sans);
+    font-size: var(--motion-text-md);
+  }
 }
 button,
 input,

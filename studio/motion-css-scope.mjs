@@ -23,8 +23,18 @@ const scopeSelector = selectors((list) => {
           (node.value.startsWith("::") || legacyPseudoElements.has(node.value)),
       );
     const anchor = subject.clone();
-    if (pseudoElement) selector.insertBefore(pseudoElement, anchor);
-    else selector.append(anchor);
+    if (pseudoElement) {
+      anchor.spaces.before = pseudoElement.spaces.before;
+      pseudoElement.spaces.before = "";
+      selector.insertBefore(pseudoElement, anchor);
+    } else {
+      const last = selector.last;
+      if (last) {
+        anchor.spaces.after = last.spaces.after;
+        last.spaces.after = "";
+      }
+      selector.append(anchor);
+    }
   });
 });
 

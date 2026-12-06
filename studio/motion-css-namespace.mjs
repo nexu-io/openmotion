@@ -37,7 +37,6 @@ const inheritsFalse = (rule) =>
     (node) => node.type === "decl" && node.prop === "inherits" && node.value === "false",
   );
 
-/** Prefixes registered properties and keyframes of each stylesheet with the product namespace. */
 export function motionCssNamespace() {
   const created = { properties: new Map(), keyframes: new Set() };
   const existing = { properties: new Set(), keyframes: new Set() };
@@ -120,6 +119,7 @@ export function motionCssNamespace() {
 
   function validate(sheets) {
     const defined = new Set();
+    const variables = new Map();
     const problems = [];
     const renamed = new Set(created.properties.values());
     for (const name of created.properties.keys()) {
@@ -132,6 +132,11 @@ export function motionCssNamespace() {
     for (const [, root] of roots) {
       root.walkAtRules(keyframes, (rule) => {
         for (const name of [...names(rule.params), ...names(rule.params, true)]) defined.add(name);
+      });
+      root.walkDecls(/^--/, ({ prop, value }) => {
+        const values = variables.get(prop);
+        if (values) values.push(value);
+        else variables.set(prop, [value]);
       });
     }
     for (const [file, root] of roots) {
@@ -154,9 +159,20 @@ export function motionCssNamespace() {
           problems.push(`${file}: unprefixed registered property in ${text.slice(0, 80)}`);
         }
         if (node.type === "decl" && animation.test(node.prop)) {
-          for (const name of [...names(node.value), ...names(node.value, true)]) {
-            if (!name.startsWith("--") && !keyword.test(name) && !defined.has(name)) {
-              problems.push(`${file}: ${node.prop} refers to undefined keyframes ${name}`);
+          const expanded = new Set();
+          const pending = [node.value];
+          while (pending.length) {
+            const value = pending.pop();
+            const identifiers = names(value);
+            for (const name of identifiers) {
+              if (!name.startsWith("--") || expanded.has(name)) continue;
+              expanded.add(name);
+              for (const variable of variables.get(name) ?? []) pending.push(variable);
+            }
+            for (const name of [...identifiers, ...names(value, true)]) {
+              if (!name.startsWith("--") && !keyword.test(name) && !defined.has(name)) {
+                problems.push(`${file}: ${node.prop} refers to undefined keyframes ${name}`);
+              }
             }
           }
         }
