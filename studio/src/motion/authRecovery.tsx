@@ -114,11 +114,16 @@ export function AuthRecoveryNotice({
   }, [session, standalone]);
 
   useEffect(() => {
-    if (standalone || !session || !signedIn) return;
+    if (standalone) return;
+    if (!session || !signedIn) {
+      setPendingDraft(null);
+      return;
+    }
     let active = true;
     let revision = 0;
     const read = () => {
       const requested = ++revision;
+      setPendingDraft(null);
       void session.readPendingIntent().then((result) => {
         if (active && requested === revision) {
           setPendingDraft(result.ok ? readMotionDraft(result.data.intent) : null);

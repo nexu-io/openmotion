@@ -225,7 +225,7 @@ export function useWorkspace(
     }
   }, [effectiveProjectId, sessionWithoutProject]);
   const request = useCallback(
-    <T>(path: string, init?: RequestInit) => motionApi<T>(path, init, effectiveProjectId),
+    <T>(path: string, init?: MotionApiRequestInit) => motionApi<T>(path, init, effectiveProjectId),
     [effectiveProjectId],
   );
   const updateCatalog = useCallback((catalog: ProjectCatalog) => {
@@ -501,6 +501,7 @@ export function useWorkspace(
         if (route.existing && navigate !== navigateWorkspace && hasCloudShellSignal("editorOpen")) {
           const opened = await request<OpenedPreview>(path + "?view=editor", {
             method: "POST",
+            suppressAuthRecovery: true,
             ...jsonBody(options ?? {}),
           });
           const target = route.existing;
@@ -533,6 +534,7 @@ export function useWorkspace(
           throw new Error("当前项目已切换，请刷新后重试。");
         const next = await request<WorkspaceStatus>(path, {
           method: "POST",
+          suppressAuthRecovery: true,
           ...jsonBody({
             expectedRevision: current.revision,
             expectedProjectId: current.projectId,
@@ -629,7 +631,11 @@ export function useWorkspace(
         await waitForSaves();
         const created = await motionApi<{ sessionId: string; session: CreativeSession }>(
           "/sessions",
-          { method: "POST", ...jsonBody({ ...options, id: pendingSession.current.id }) },
+          {
+            method: "POST",
+            suppressAuthRecovery: true,
+            ...jsonBody({ ...options, id: pendingSession.current.id }),
+          },
         );
         createdId = created.sessionId;
         void motionLocalStorage.removeItem(HOME_DRAFT_STORAGE_KEY);
@@ -644,6 +650,7 @@ export function useWorkspace(
         const current = await request<WorkspaceStatus>(workspaceStatusPath);
         const next = await request<WorkspaceStatus>(`/sessions/${createdId}/artifacts`, {
           method: "POST",
+          suppressAuthRecovery: true,
           ...jsonBody({
             expectedRevision: current.revision,
             expectedProjectId: current.projectId,

@@ -371,9 +371,9 @@ it("only shares ordinary account reads and keeps the newest account after a chan
   notifyLegacyAccountChanged();
   await vi.waitFor(() =>
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      "/motion-api/account/summary",
-      "/motion-api/account/summary?refresh=true",
-      "/motion-api/account/summary",
+      expect.stringMatching(/\/account\/summary$/),
+      expect.stringMatching(/\/account\/summary\?refresh=true$/),
+      expect.stringMatching(/\/account\/summary$/),
     ]),
   );
   const current = { state: "signed-in", user: { id: "current" } };

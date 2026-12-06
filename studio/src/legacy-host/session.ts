@@ -129,20 +129,24 @@ async function requestSignIn({
 }
 
 export function createLegacySession() {
-  let refresh: Promise<CloudAccountSummary | undefined> | undefined;
+  let pendingRead: Promise<CloudAccountSummary | undefined> | undefined;
   function refreshAccount(force = false) {
-    refresh ??= refreshAccountSummary(force).finally(() => {
-      refresh = undefined;
+    if (force) {
+      pendingRead = undefined;
+      return refreshAccountSummary(true);
+    }
+    if (pendingRead) return pendingRead;
+    const current = refreshAccountSummary(false).finally(() => {
+      if (pendingRead === current) pendingRead = undefined;
     });
-    return refresh;
+    pendingRead = current;
+    return current;
   }
 
   const provider = provideCapability("session@1", {
     async getAccount({ refresh: force }) {
-      const account = force
-        ? await refreshAccount(true)
-        : (getCachedAccountSummary() ?? (await refreshAccount()));
-      return hostOk(toAccount(account ?? getCachedAccountSummary()));
+      if (force || !getCachedAccountSummary()) await refreshAccount(force);
+      return hostOk(toAccount(getCachedAccountSummary()));
     },
     reportAuthFailure({ status, code, message, returnTo }) {
       if (returnTo !== undefined && !isInAppPath(returnTo)) {
@@ -166,13 +170,14 @@ export function createLegacySession() {
     chrome: { requestSignIn },
     bind(emit: HostHandlerContext["emit"]) {
       return subscribeLegacyAccountChanges((summary) => {
-        if (summary) emit("session@1", "accountChanged", toAccount(summary));
-        else
-          void refreshAccount().then(
-            (updated) =>
-              emit("session@1", "accountChanged", toAccount(updated ?? getCachedAccountSummary())),
-            () => emit("session@1", "accountChanged", toAccount(getCachedAccountSummary())),
-          );
+        if (summary) {
+          emit("session@1", "accountChanged", toAccount(summary));
+          return;
+        }
+        pendingRead = undefined;
+        void refreshAccountSummary(false, { notifyAccountChanged: true }).catch(() =>
+          emit("session@1", "accountChanged", toAccount(getCachedAccountSummary())),
+        );
       });
     },
   };
