@@ -61,6 +61,7 @@ test("code, dependency and analysis configuration changes retain maintainability
     "scripts/runtime-assets.mjs",
     "package.json",
     "package-lock.json",
+    "knip.json",
     "studio/tsconfig.json",
     ".github/maintainability/jscpd.json",
     ".github/workflows/ci.yml",

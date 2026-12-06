@@ -25,7 +25,7 @@ export function classifyChanges(files) {
         (file) =>
           /\.[cm]?[jt]sx?$/.test(file) ||
           /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/.test(file) ||
-          ["package.json", "package-lock.json"].includes(file) ||
+          ["package.json", "package-lock.json", "knip.json"].includes(file) ||
           file.startsWith(".github/maintainability/") ||
           file === ".github/workflows/ci.yml",
       ),

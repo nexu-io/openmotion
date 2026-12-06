@@ -28,7 +28,7 @@ function unusedFindings(directory) {
       "knip",
       [
         "--config",
-        join(configDir, "knip.json"),
+        join(headDir, "knip.json"),
         "--include",
         issueTypes.join(","),
         "--reporter",
