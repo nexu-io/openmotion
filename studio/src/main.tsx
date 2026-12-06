@@ -26,6 +26,7 @@ import { warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
 import { mountMotionStorage, unmountMotionStorage } from "./motion/storage";
+import { MotionDomScope } from "./utils/motionDom";
 
 setCampaignsEnabled(true);
 warmCloudDisklessMode();
@@ -144,12 +145,14 @@ function mountStudio() {
           Icons that pass their own size or weight still win. */}
       <IconContext.Provider value={readIconTokens()}>
         <ShowThemeToggle.Provider value>
-          <MotionAppShell>
-            <StudioRouterProvider>
-              <MotionApp />
-            </StudioRouterProvider>
-            {ComponentInspector && <Suspense fallback={null}><ComponentInspector /></Suspense>}
-          </MotionAppShell>
+          <MotionDomScope>
+            <MotionAppShell>
+              <StudioRouterProvider>
+                <MotionApp />
+              </StudioRouterProvider>
+              {ComponentInspector && <Suspense fallback={null}><ComponentInspector /></Suspense>}
+            </MotionAppShell>
+          </MotionDomScope>
         </ShowThemeToggle.Provider>
       </IconContext.Provider>
     </StrictMode>,

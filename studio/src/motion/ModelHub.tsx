@@ -1,4 +1,4 @@
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../utils/motionDom";
 import { useDialogBehavior } from "../components/ui/useDialogBehavior";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
@@ -713,7 +713,7 @@ export function ModelHub({
                 );
               }
             };
-            return createPortal(
+            return createMotionPortal(
               <div
                 ref={dialogRef}
                 tabIndex={-1}
@@ -922,7 +922,6 @@ export function ModelHub({
                   )}
                 </div>
               </div>,
-              document.body,
             );
           })()}
         <StudioToastViewport {...toast} />

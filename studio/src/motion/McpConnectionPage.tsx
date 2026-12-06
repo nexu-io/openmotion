@@ -1,3 +1,4 @@
+import { clickMotionDownload } from "../utils/motionDomTarget";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Button } from "open-design-ui/button";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -408,9 +409,7 @@ export function McpConnectionPage({
       const link = document.createElement("a");
       link.href = cursorDeeplink;
       link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      clickMotionDownload(link);
       toast.showToast(
         t(
           "Cursor install prompt triggered. If Cursor did not open, click Manual setup to copy the JSON.",

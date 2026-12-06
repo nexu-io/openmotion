@@ -1,3 +1,4 @@
+import { useMotionPortalContainer } from "../utils/motionDom";
 import { Button } from "open-design-ui/button";
 import { PreviewCard } from "@base-ui/react/preview-card";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
@@ -115,6 +116,7 @@ function LegacyRelatedTemplatePreviews({
   wide?: boolean;
 }) {
   const { t } = useI18n();
+  const portal = useMotionPortalContainer();
   const section = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false),
     [trigger, setTrigger] = useState<Element | null>(null);
@@ -224,7 +226,7 @@ function LegacyRelatedTemplatePreviews({
               ))}
             </div>
           </section>
-          <PreviewCard.Portal container={section.current?.closest("dialog")}>
+          <PreviewCard.Portal container={section.current?.closest("dialog") ?? portal}>
             <PreviewCard.Positioner
               anchor={anchor}
               side={compact || wide ? "top" : "left"}

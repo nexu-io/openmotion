@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../utils/motionDom";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
 import { isStudioSaveErrorAlreadyToasted } from "../utils/studioSaveDiagnostics";
@@ -112,7 +112,7 @@ export function MediaGatewayProvider({ children }: { children: ReactNode }) {
       />
       {active && <StudioToastViewport {...toast} />}
       {active && settings && <ModelSettings onClose={() => setSettings(false)} />}
-      {createPortal(
+      {createMotionPortal(
         <div hidden={!active} inert={!active}>
           {request && (
             <MediaGenerator
@@ -123,7 +123,6 @@ export function MediaGatewayProvider({ children }: { children: ReactNode }) {
             />
           )}
         </div>,
-        document.body,
       )}
     </MediaGatewayContext.Provider>
   );

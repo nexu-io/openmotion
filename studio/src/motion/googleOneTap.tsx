@@ -1,3 +1,4 @@
+import { motionPortalContainer } from "../utils/motionDomTarget";
 import { useEffect, useRef, useState } from "react";
 import { normalizeDesktopHandoffPlanTier } from "../../../shared/desktop-auth-handoff";
 import { isDesktopApp } from "../utils/platformHost";
@@ -258,10 +259,7 @@ export function consumeOneTapLogoutSuppression(): boolean {
 
 export function removeOneTapAnchor(): void {
   if (typeof document === "undefined") return;
-  const existing = document.getElementById(ONETAP_ANCHOR_ID);
-  if (existing) {
-    existing.remove();
-  }
+  document.getElementById(ONETAP_ANCHOR_ID)?.remove();
 }
 
 export function syncOneTapAnchorPosition(bfBannerVisible: boolean): HTMLElement | null {
@@ -275,7 +273,7 @@ export function syncOneTapAnchorPosition(bfBannerVisible: boolean): HTMLElement 
   if (!anchor) {
     anchor = document.createElement("div");
     anchor.id = ONETAP_ANCHOR_ID;
-    document.body.appendChild(anchor);
+    motionPortalContainer().appendChild(anchor);
   }
   const topPx = bfBannerVisible
     ? ONETAP_ANCHOR_TOP_WITH_BANNER_PX

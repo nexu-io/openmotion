@@ -5,7 +5,7 @@ import { RemixIcon } from "../../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
 // fallow-ignore-file code-duplication
 import { memo, useState, useCallback, useRef, useEffect } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { SearchInput } from "../ui/SearchInput";
 import { Tooltip } from "../ui/Tooltip";
 import { FilterChip } from "../ui/FilterChip";
@@ -135,13 +135,12 @@ export const BlocksTab = memo(function BlocksTab({ onAddBlock, onPreviewBlock }:
         )}
       </div>
       {promptModal &&
-        createPortal(
+        createMotionPortal(
           <PromptPreviewModal
             title={promptModal.title}
             prompt={promptModal.prompt}
             onClose={() => setPromptModal(null)}
           />,
-          document.body,
         )}
     </div>
   );

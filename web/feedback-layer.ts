@@ -1,13 +1,19 @@
 /** Keep transient feedback above native and shared application dialogs.
  * Parent it inside the active modal so its dismiss controls are not inert. */
-export function mountFeedbackLayer(element: HTMLElement): () => void {
+export function mountFeedbackLayer(
+  element: HTMLElement,
+  container = element.ownerDocument.body,
+): () => void {
   const doc = element.ownerDocument;
+  const scope = container.hasAttribute("data-motion-portals")
+    ? (container.parentElement ?? container)
+    : container;
   const marker = doc.createComment("feedback origin");
   element.before(marker);
   const originalPopover = element.getAttribute("popover");
   const canPopover = typeof element.showPopover === "function";
   const modalSelector = "dialog[open], [data-feedback-modal][data-open]";
-  let dialogs = Array.from(doc.querySelectorAll<HTMLElement>(modalSelector));
+  let dialogs = Array.from(scope.querySelectorAll<HTMLElement>(modalSelector));
   const isModal = (dialog: HTMLElement) => {
     if (!(dialog instanceof HTMLDialogElement))
       return dialog.matches("[data-feedback-modal][data-open]");
@@ -18,8 +24,11 @@ export function mountFeedbackLayer(element: HTMLElement): () => void {
     }
   };
   const refresh = () => {
-    dialogs = dialogs.filter((dialog) => dialog.isConnected && dialog.matches(modalSelector));
-    const parent = dialogs.filter(isModal).at(-1) ?? doc.fullscreenElement ?? doc.body;
+    dialogs = dialogs.filter((dialog) => scope.contains(dialog) && dialog.matches(modalSelector));
+    const fullscreen = doc.fullscreenElement;
+    const parent =
+      dialogs.filter(isModal).at(-1) ??
+      (fullscreen && scope.contains(fullscreen) ? fullscreen : container);
     if (canPopover && element.matches(":popover-open")) element.hidePopover();
     if (element.parentElement !== parent) parent.append(element);
     // Modal libraries may have classified this portal as outside before it moved.
@@ -64,7 +73,7 @@ export function mountFeedbackLayer(element: HTMLElement): () => void {
     }
     if (changed || dialogs.some((dialog) => !dialog.isConnected)) refresh();
   });
-  observer.observe(doc.body, {
+  observer.observe(scope, {
     subtree: true,
     childList: true,
     attributes: true,

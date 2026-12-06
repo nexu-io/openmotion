@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "../components/ui/Dialog";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { DEFAULT_DESKTOP_DOWNLOAD_URL } from "../../../shared/desktop-builtin-rules";

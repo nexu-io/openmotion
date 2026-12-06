@@ -1,3 +1,5 @@
+import { useMotionPortalContainer } from "../utils/motionDom";
+import { clickMotionDownload } from "../utils/motionDomTarget";
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
 import { useRef, useState } from "react";
@@ -15,6 +17,7 @@ export function useDiagnosticExportAvailable() {
 }
 
 export function DiagnosticExport() {
+  const target = useMotionPortalContainer();
   const { t } = useI18n();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -81,8 +84,7 @@ export function DiagnosticExport() {
         response.headers.get("Content-Disposition")?.match(/filename="([\w.-]+\.zip)"/)?.[1] ||
         "openmotion-diagnostics.zip";
       try {
-        document.body.append(link);
-        link.click();
+        clickMotionDownload(link, target);
         toast.showToast("Download started. Check your browser downloads.", "info", "feedback");
         recordBrowserDiagnostic(
           "activity_diagnostic_export",
@@ -90,7 +92,6 @@ export function DiagnosticExport() {
         );
         tracking.reportDiagnosticExport("success", performance.now() - start);
       } finally {
-        link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
     } catch (error) {

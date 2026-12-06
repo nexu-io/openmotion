@@ -1,6 +1,6 @@
 import { useI18n } from "@/shell/i18n";
 import { useState } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { useContextMenuDismiss } from "../../hooks/useContextMenuDismiss";
 import { useMenuKeyboardNav } from "./menuKeyboardNav";
 import type { TimelineElement } from "../store/playerStore";
@@ -92,7 +92,7 @@ export function KeyframeDiamondContextMenu({
   const adjustedX = state.x + menuWidth > window.innerWidth ? state.x - menuWidth : state.x;
   const adjustedY = Math.max(8, overflowY > 0 ? state.y - overflowY - 8 : state.y);
 
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -179,6 +179,5 @@ export function KeyframeDiamondContextMenu({
       >
         {t("Delete All Keyframes")}</button>
     </div>,
-    document.body,
   );
 }

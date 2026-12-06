@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { Button } from "open-design-ui/button";
 import { useDialogBehavior } from "../../components/ui/useDialogBehavior";
 import { useI18n, isDesktopApp, openBillingAndRefreshOnFocus } from "./campaign.shellBridge";
@@ -174,9 +174,6 @@ export function Magi2LaunchModal({
 
   useEffect(() => {
     if (!mounted) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     let prevH = hrsRef.current?.textContent ?? "";
     let prevM = minRef.current?.textContent ?? "";
     let prevS = secRef.current?.textContent ?? "";
@@ -263,7 +260,6 @@ export function Magi2LaunchModal({
       } catch {
         /* ignore */
       }
-      document.body.style.overflow = previousOverflow;
     };
   }, [mounted, forcePreview, unmountImmediately]);
 
@@ -298,7 +294,7 @@ export function Magi2LaunchModal({
     closeModal(false);
   };
 
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={dialogRef}
       tabIndex={-1}
@@ -446,6 +442,5 @@ export function Magi2LaunchModal({
         </div>
       </section>
     </div>,
-    document.body,
   );
 }

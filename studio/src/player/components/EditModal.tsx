@@ -3,7 +3,7 @@ import { editDraftKey } from "../../motion/storageKeys";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { useMountEffect } from "../../hooks/useMountEffect";
 import { usePlayerStore } from "../store/playerStore";
 import { formatTime } from "../lib/time";
@@ -144,7 +144,7 @@ export function EditPopover({ rangeStart, rangeEnd, anchorX, anchorY, onClose, i
     zIndex: 200,
   };
 
-  return createPortal(
+  return createMotionPortal(
     <div ref={popoverRef} style={style}>
       <div className="w-80 max-w-[calc(100vw-24px)] bg-neutral-900 border border-neutral-700/60 rounded-xl shadow-2xl shadow-black/40 overflow-hidden">
         {/* Header */}
@@ -223,6 +223,5 @@ export function EditPopover({ rangeStart, rangeEnd, anchorX, anchorY, onClose, i
         </div>
       </div>
     </div>,
-    document.body,
   );
 }

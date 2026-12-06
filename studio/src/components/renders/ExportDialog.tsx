@@ -1,4 +1,4 @@
-import { Popover } from "@base-ui/react/popover";
+import { ScopedPopover as Popover } from "../ui/ScopedPopover";
 import { Suspense, type RefObject } from "react";
 import { RenderQueuePanel } from "../studioPanelImports";
 import { preloadableComponent } from "../../utils/preloadableComponent";

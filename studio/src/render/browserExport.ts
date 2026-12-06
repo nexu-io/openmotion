@@ -1,3 +1,4 @@
+import { motionPortalContainer } from "../utils/motionDomTarget";
 import { CANVAS_DIMENSIONS, type CanvasResolution } from "@hyperframes/parsers/composition";
 import type { KeyframeCacheEntry } from "../player/store/keyframeSlice";
 import type { TimelineElement } from "../player/store/timelineElement";
@@ -367,9 +368,7 @@ async function createIsolatedExportIframe(options: {
   frame.setAttribute("aria-hidden", "true");
   frame.setAttribute("data-openmotion-export-frame", "true");
   frame.tabIndex = -1;
-  if (sandbox) {
-    frame.setAttribute("sandbox", sandbox);
-  }
+  if (sandbox) frame.setAttribute("sandbox", sandbox);
   // Keep inside viewport with near-zero alpha behind the UI so Chromium does not throttle rAF or canvas paints.
   frame.style.cssText = [
     "position: fixed",
@@ -397,7 +396,7 @@ async function createIsolatedExportIframe(options: {
     frame.addEventListener("load", () => {
       loaded = true;
     });
-    document.body.appendChild(frame);
+    motionPortalContainer().appendChild(frame);
     frame.src = sourceUrl;
 
     const deadline = Date.now() + ISOLATED_IFRAME_READY_TIMEOUT_MS;

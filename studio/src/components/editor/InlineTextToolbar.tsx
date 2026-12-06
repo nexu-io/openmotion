@@ -2,7 +2,7 @@ import { IconButton } from "open-design-ui/icon-button";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n } from "@/shell/i18n";
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { applyInlineStyle } from "./inlineTextStyleRange";
 import {
   readFirstPaintedElement,
@@ -111,7 +111,7 @@ export function InlineTextToolbar({
     refresh();
   };
 
-  return createPortal(
+  return createMotionPortal(
     <div
       data-inline-text-toolbar="true"
       role="toolbar"
@@ -177,7 +177,7 @@ export function InlineTextToolbar({
         onToggle={(on) => apply({ "text-decoration-line": on ? "underline" : null })}
       />
     </div>,
-    iframe.ownerDocument.body,
+    iframe.ownerDocument,
   );
 }
 

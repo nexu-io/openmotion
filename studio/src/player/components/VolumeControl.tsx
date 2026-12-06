@@ -1,3 +1,5 @@
+import { useMotionPortalContainer } from "../../utils/motionDom";
+import { motionFullscreenContainer } from "../../utils/motionDomTarget";
 import { IconButton } from "open-design-ui/icon-button";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { RemixIcon } from "../../icons/RemixIcons";
@@ -30,6 +32,7 @@ export const VolumeControl = memo(function VolumeControl({
   setAudioVolume,
 }: VolumeControlProps) {
   const { t } = useI18n();
+  const target = useMotionPortalContainer();
   const [open, setOpen] = useState(false);
   // Show effective output while retaining the saved level for unmute.
   const percentage = audioMuted ? 0 : Math.round(audioVolume * 100);
@@ -54,7 +57,7 @@ export const VolumeControl = memo(function VolumeControl({
       }`}
       render={<IconButton variant="plain" aria-label={muteLabel} icon={<VolumeIcon muted={audioMuted} volume={audioVolume} />} />}
     />
-    <Popover.Portal container={typeof document !== "undefined" ? document.fullscreenElement as HTMLElement ?? undefined : undefined}>
+    <Popover.Portal container={motionFullscreenContainer(target) ?? target}>
       <Popover.Positioner side="top" align="center" sideOffset={6} collisionPadding={8} className="z-150">
         <Popover.Popup initialFocus={false} finalFocus={false} aria-label={t("Preview volume")}
           className="hf-floating-motion flex flex-col items-center gap-2 rounded-lg bg-surface p-3 text-text-1 shadow-menu outline-none">

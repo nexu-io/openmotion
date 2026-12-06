@@ -2,7 +2,7 @@ import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useMvpEditor } from "./StudioHost";
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../utils/motionDom";
 import { useMediaGateway } from "./MediaGatewayContext";
 import { selectedMedia } from "./timelineMediaSelection";
 import { useTimelineContext } from "../player/components/TimelineProvider";
@@ -207,9 +207,8 @@ function ConnectedTimelineMediaBar() {
       selection: media,
       ...(edit ? { intent: "edit" as const } : {}),
     });
-  const host = document.querySelector("[data-motion-studio]") ?? document.body;
   const anchorRect = anchor.getBoundingClientRect();
-  return createPortal(
+  return createMotionPortal(
     ask ? (
       <EditPopover
         initialPrompt={prompt}
@@ -283,6 +282,5 @@ function ConnectedTimelineMediaBar() {
         </form>
       </aside>
     ),
-    host,
   );
 }

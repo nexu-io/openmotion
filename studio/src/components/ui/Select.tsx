@@ -13,6 +13,7 @@ import { SelectArrow } from "./SelectArrow";
 import { floatingMotion, POPUP_LAYER } from "./Menu";
 import type { PreviewState } from "open-design-ui/button";
 import type { ReactNode } from "react";
+import { useHostedMotion, useOverlayPortalContainer } from "../../utils/motionDom";
 
 export interface SelectOption {
   label: string;
@@ -53,10 +54,13 @@ export function Select({
   appearance = "standard",
   "data-preview-state": previewState,
 }: SelectProps) {
+  const container = useOverlayPortalContainer();
+  const hosted = useHostedMotion();
   const rich = options.some(option => option.icon || option.description);
   const selected = options.find(option => option.value === value);
   return (
     <BaseSelect.Root
+      modal={!hosted}
       value={value}
       disabled={disabled}
       items={options}
@@ -89,7 +93,7 @@ export function Select({
         </BaseSelect.Icon>
       </BaseSelect.Trigger>
 
-      <BaseSelect.Portal>
+      <BaseSelect.Portal container={container}>
         <BaseSelect.Positioner sideOffset={4} alignItemWithTrigger={false} className={POPUP_LAYER}>
           <BaseSelect.Popup
             render={appearance === "boxed" ? <MenuPanel /> : undefined}

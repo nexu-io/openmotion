@@ -2,7 +2,7 @@ import { useMvpEditor } from "../../motion/StudioHost";
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { memo, useLayoutEffect, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { usePlayerStore, type TimelineElement } from "../store/playerStore";
 import { thumbnailScheduler } from "../lib/thumbnailScheduler";
 import { canSplitElement } from "../../utils/timelineElementSplit";
@@ -137,7 +137,7 @@ export const ClipContextMenu = memo(function ClipContextMenu({
   const overflowY = y + menuHeight - window.innerHeight;
   const adjustedY = overflowY > 0 ? Math.max(MENU_MARGIN, y - overflowY - MENU_MARGIN) : y;
 
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -293,6 +293,5 @@ export const ClipContextMenu = memo(function ClipContextMenu({
         {tools && <ClipMenuLinkItems part="delete" element={element} onClose={onClose} />}
       </div>
     </div>,
-    document.body,
   );
 });

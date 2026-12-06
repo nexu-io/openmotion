@@ -1,3 +1,5 @@
+import { useMotionPortalContainer } from "../../utils/motionDom";
+import { motionFullscreenContainer } from "../../utils/motionDomTarget";
 import { Button } from "open-design-ui/button";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n } from "@/shell/i18n";
@@ -22,6 +24,7 @@ export const SpeedMenu = memo(function SpeedMenu({
 }: SpeedMenuProps) {
   const { t } = useI18n();
   const mvp = useMvpEditor();
+  const target = useMotionPortalContainer();
   const [open, setOpen] = useState(false);
   return (
     <Tooltip label={t("Playback speed")}>
@@ -31,7 +34,7 @@ export const SpeedMenu = memo(function SpeedMenu({
           onOpenChange={setOpen}
           side="top"
           align="end"
-          container={typeof document !== "undefined" ? document.fullscreenElement as HTMLElement ?? undefined : undefined}
+          container={motionFullscreenContainer(target) ?? target}
           aria-label={t("Playback speed options")}
           className="motion-speed-menu min-w-[80px] overflow-hidden border-0 p-0"
           trigger={

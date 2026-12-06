@@ -1,3 +1,5 @@
+import { clickMotionDownload } from "../utils/motionDomTarget";
+import { useMotionPortalContainer } from "../utils/motionDom";
 import { useMemo, useState, useCallback, useRef, type MouseEvent } from "react";
 import { useMountEffect } from "./useMountEffect";
 import { liveTime, usePlayerStore } from "../player";
@@ -17,6 +19,7 @@ export function useFrameCapture({
   showToast,
   waitForPendingDomEditSaves,
 }: UseFrameCaptureParams) {
+  const target = useMotionPortalContainer();
   const [captureFrameTime, setCaptureFrameTime] = useState(
     () => usePlayerStore.getState().currentTime,
   );
@@ -88,9 +91,7 @@ export function useFrameCapture({
           const link = document.createElement("a");
           link.href = blobUrl;
           link.download = filename;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
+          clickMotionDownload(link, target);
           setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
         } catch (fetchErr) {
           clearTimeout(timeout);
@@ -106,7 +107,7 @@ export function useFrameCapture({
         setCapturing(false);
       }
     },
-    [activeCompPath, playheadTime, projectId, showToast, waitForPendingDomEditSaves],
+    [activeCompPath, playheadTime, projectId, showToast, target, waitForPendingDomEditSaves],
   );
 
   const captureFrameHref = useMemo(

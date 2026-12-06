@@ -3,7 +3,7 @@ import { useI18n } from "@/shell/i18n";
  * Right-click context menu for a selected canvas element.
  *
  * Mirrors the look, positioning, and dismiss behavior of
- * player/components/ClipContextMenu.tsx — portaled to document.body,
+ * player/components/ClipContextMenu.tsx — rendered in the portal container,
  * overflow-adjusted, dismissed on outside-click or Escape via
  * useContextMenuDismiss.
  *
@@ -25,7 +25,7 @@ import { useI18n } from "@/shell/i18n";
  */
 
 import { memo } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import type { DomEditSelection } from "./domEditing";
 import { useContextMenuDismiss } from "../../hooks/useContextMenuDismiss";
 import {
@@ -200,7 +200,7 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
 
   if (!hasZActions && !hasDelete) return null;
 
-  // The menu is portaled to document.body, but in the React tree it is still a
+  // The menu is rendered in the portal container, but in the React tree it is still a
   // child of the DomEditOverlay <div>. React synthetic events bubble through the
   // REACT tree (not the DOM tree), so a click on any menu control would otherwise
   // bubble into the overlay's onPointerDown / onMouseDown handlers — which
@@ -214,7 +214,7 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
     e.stopPropagation();
   };
 
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       className={`${menuClasses.panel} fixed z-200 min-w-[180px]`}
@@ -278,6 +278,5 @@ export const CanvasContextMenu = memo(function CanvasContextMenu({
         </button>
       )}
     </div>,
-    document.body,
   );
 });

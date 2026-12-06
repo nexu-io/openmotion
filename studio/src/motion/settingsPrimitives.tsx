@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useState, type ReactNode } from "react";
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "../components/ui/Dialog";
 import {
   designSystemAsset,
   providerIcons,

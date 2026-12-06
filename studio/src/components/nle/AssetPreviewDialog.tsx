@@ -1,4 +1,4 @@
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "../ui/Dialog";
 import { useRef, useState } from "react";
 import { useI18n } from "@/shell/i18n";
 import { useToast } from "../../hooks/useToast";

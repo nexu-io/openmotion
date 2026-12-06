@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { memo } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { useContextMenuDismiss } from "../../hooks/useContextMenuDismiss";
 import { menuClasses } from "../../components/ui/menuStyle";
 
@@ -72,7 +72,7 @@ export const TrackGapContextMenu = memo(function TrackGapContextMenu({
       ? "A clip on this track can't be moved"
       : "No gaps on this track";
 
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       className={`${menuClasses.panel} fixed z-200 min-w-[180px]`}
@@ -111,6 +111,5 @@ export const TrackGapContextMenu = memo(function TrackGapContextMenu({
         <span>{t("Close all gaps")}</span>
       </Button>
     </div>,
-    document.body,
   );
 });

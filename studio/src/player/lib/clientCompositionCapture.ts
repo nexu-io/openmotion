@@ -1,3 +1,4 @@
+import { motionPortalContainer } from "../../utils/motionDomTarget";
 import { usePlayerStore } from "../store/playerStore";
 import {
   clearRemoteCompositionFilmstripStateForTest,
@@ -172,16 +173,7 @@ export function canCaptureCompositionInBrowser(): boolean {
 /** Reset in-memory capture caches, revisions, and iframe pool between unit tests. */
 export function clearClientCompositionCaptureCacheForTest(): void {
   cancelIdleTeardown();
-  for (const slot of captureIframePool) {
-    slot.loaded = null;
-    try {
-      slot.iframe.src = "about:blank";
-      slot.iframe.remove();
-    } catch {
-      // ignore teardown errors
-    }
-  }
-  captureIframePool.length = 0;
+  teardownCaptureIframePool();
   activeCaptureCount = 0;
   activeEditRefreshCount = 0;
   activeDocKeys.clear();
@@ -326,22 +318,26 @@ function cancelIdleTeardown(): void {
   }
 }
 
+function teardownCaptureIframePool(): void {
+  for (const slot of captureIframePool) {
+    slot.loaded = null;
+    try {
+      slot.iframe.src = "about:blank";
+      slot.iframe.remove();
+    } catch {
+      // ignore teardown errors
+    }
+  }
+  captureIframePool.length = 0;
+}
+
 function scheduleIdleTeardown(): void {
   cancelIdleTeardown();
   if (activeCaptureCount > 0 || pendingCaptureJobs.length > 0) return;
   teardownTimer = setTimeout(() => {
     teardownTimer = null;
     if (activeCaptureCount > 0 || pendingCaptureJobs.length > 0 || captureIframePool.length === 0) return;
-    for (const slot of captureIframePool) {
-      slot.loaded = null;
-      try {
-        slot.iframe.src = "about:blank";
-        slot.iframe.remove();
-      } catch {
-        // ignore teardown errors
-      }
-    }
-    captureIframePool.length = 0;
+    teardownCaptureIframePool();
   }, CAPTURE_IDLE_TEARDOWN_MS);
 }
 
@@ -368,7 +364,7 @@ function createCaptureIframe(width: number, height: number): HTMLIFrameElement {
     pointerEvents: "none",
     zIndex: "-1",
   });
-  document.body.appendChild(iframe);
+  motionPortalContainer().appendChild(iframe);
   return iframe;
 }
 

@@ -1,6 +1,6 @@
 import { useI18n } from "@/shell/i18n";
 import { memo, useCallback, useState, type SyntheticEvent } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { formatSyncOffset } from "@hyperframes/core/media-link";
 import { useContextMenuDismiss } from "../../hooks/useContextMenuDismiss";
 import { useTimelineEditContextOptional } from "../../contexts/TimelineEditContext";
@@ -36,7 +36,7 @@ function SyncMenu({
   const menuHeight = 66;
   const left = x + menuWidth > window.innerWidth ? x - menuWidth : x;
   const top = y + menuHeight > window.innerHeight ? Math.max(0, y - menuHeight) : y;
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -72,7 +72,6 @@ function SyncMenu({
       >
         {t("Slip into Sync")}</button>
     </div>,
-    document.body,
   );
 }
 

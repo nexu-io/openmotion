@@ -1,4 +1,4 @@
-import { Popover } from "@base-ui/react/popover";
+import { ScopedPopover as Popover } from "../components/ui/ScopedPopover";
 import { useEffect, useRef, useState } from "react";
 import { useStudioShellContext } from "../contexts/StudioContext";
 import { IconButton, Tooltip } from "../components/ui";

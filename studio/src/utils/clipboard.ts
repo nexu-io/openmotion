@@ -1,3 +1,4 @@
+import { motionPortalContainer } from "./motionDomTarget";
 function copyWithSelection(text: string): boolean {
   if (typeof document === "undefined" || !document.body || !document.execCommand) {
     return false;
@@ -16,8 +17,10 @@ function copyWithSelection(text: string): boolean {
   textarea.style.opacity = "0";
   textarea.style.pointerEvents = "none";
 
-  const openDialogs = document.querySelectorAll("dialog[open]");
-  const mountTarget = openDialogs.length > 0 ? openDialogs[openDialogs.length - 1] : document.body;
+  const container = motionPortalContainer();
+  const scope = container.hasAttribute("data-motion-portals") ? container.parentElement : container;
+  const openDialogs = scope?.querySelectorAll("dialog[open]");
+  const mountTarget = Array.from(openDialogs ?? []).at(-1) ?? container;
   const previousFocus = document.activeElement as { isConnected?: boolean; focus?: (options?: { preventScroll?: boolean }) => void } | null;
 
   mountTarget.appendChild(textarea);

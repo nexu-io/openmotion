@@ -1,3 +1,4 @@
+import { clickMotionDownload } from "../../utils/motionDomTarget";
 import type { Modality, Model, ProviderState } from "../../../../shared/gateway";
 import {
   scenarioAgentPrompt,
@@ -35,9 +36,7 @@ export function triggerUrlDownload(url: string, filename?: string): void {
   link.href = url;
   if (filename) link.download = filename;
   link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  clickMotionDownload(link);
 }
 
 export function formatBytes(bytes: number): string {

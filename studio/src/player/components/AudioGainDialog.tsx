@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { audioGainToDb } from "@hyperframes/core/audio-gain";
 import type { TimelineElement } from "../store/timelineElement";
 import { usePlayerStore } from "../store/playerStore";
@@ -149,7 +149,7 @@ export function AudioGainDialog({
     </span>
   );
 
-  return createPortal(
+  return createMotionPortal(
     <div
       className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50"
       onPointerDown={(event) => event.target === event.currentTarget && onClose()}
@@ -208,7 +208,6 @@ export function AudioGainDialog({
         </div>
       </div>
     </div>,
-    document.body,
   );
 }
 

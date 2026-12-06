@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { useMotionPortalContainer } from '../utils/motionDom';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import registry from 'open-design-ui/registry.json';
@@ -104,14 +105,15 @@ function InspectorControls({ layer, onClose }: { layer: HTMLElement; onClose: ()
 }
 
 export default function ComponentInspector() {
+  const target = useMotionPortalContainer();
   const [closed, setClosed] = useState(false);
   const [layer] = useState(() => document.createElement('div'));
   useLayoutEffect(() => {
     if (closed) return;
     layer.className = 'odui-inspector';
-    document.body.append(layer);
-    const unmount = mountFeedbackLayer(layer);
+    target.append(layer);
+    const unmount = mountFeedbackLayer(layer, target);
     return () => { unmount(); layer.remove(); };
-  }, [closed, layer]);
+  }, [closed, layer, target]);
   return closed ? null : createPortal(<InspectorControls layer={layer} onClose={() => setClosed(true)} />, layer);
 }

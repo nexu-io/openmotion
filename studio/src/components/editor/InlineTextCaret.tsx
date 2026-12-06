@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import type { InlineTextEditSession } from "../../hooks/useInlineTextEdit";
 
 /** The drawn caret's width on screen, whatever the preview's scale. */
@@ -95,7 +95,7 @@ export function InlineTextCaret({
 
   if (!placement || !iframe) return null;
   // On Studio's body: a transformed ancestor in the canvas would make `fixed` relative to itself, not the viewport.
-  return createPortal(
+  return createMotionPortal(
     <div
       // Keyed on where it stands, so each move starts the blink lit, as the system caret does.
       key={`${placement.left},${placement.top}`}
@@ -110,7 +110,7 @@ export function InlineTextCaret({
         background: placement.color,
       }}
     />,
-    iframe.ownerDocument.body,
+    iframe.ownerDocument,
   );
 }
 

@@ -1,7 +1,7 @@
 import { IconButton } from "open-design-ui/icon-button";
 import { useI18n } from "@/shell/i18n";
 import { useCallback, useState } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../utils/motionDom";
 import { Check, LinkSimple } from "../icons/RemixIcons";
 import { useContextMenuDismiss } from "../hooks/useContextMenuDismiss";
 import { useMenuKeyboardNav } from "../player/components/menuKeyboardNav";
@@ -16,7 +16,7 @@ function SyncIndicatorMenu({ x, y, onClose }: { x: number; y: number; onClose: (
   useMenuKeyboardNav(menuRef);
   const visible = useLinkedClipPreferences((s) => s.syncIndicatorsVisible);
   const setVisible = useLinkedClipPreferences((s) => s.setSyncIndicatorsVisible);
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -37,7 +37,6 @@ function SyncIndicatorMenu({ x, y, onClose }: { x: number; y: number; onClose: (
         <span className="w-3 text-studio-accent">{visible && <Check size={12} />}</span>
         {t("Show out-of-sync indicators")}</button>
     </div>,
-    document.body,
   );
 }
 

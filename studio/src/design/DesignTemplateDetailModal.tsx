@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "../components/ui/Dialog";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../../../packages/design-system/react/RemixIcons";
 import {

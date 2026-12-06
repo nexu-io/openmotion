@@ -1,3 +1,4 @@
+import { motionPortalContainer, motionPortalSignal } from "../utils/motionDomTarget";
 import { useSyncExternalStore } from "react";
 import { isDesktopApp } from "../utils/platformHost";
 import { isCloudWebMode } from "./entitlementModalBus";
@@ -79,7 +80,9 @@ export function silentSignInFrameUrl(): string {
 export const odSilentSignInFrame = {
   run(url: string, timeoutMs: number): Promise<void> {
     return new Promise((resolve) => {
-      const frame = document.createElement("iframe");
+      const target = motionPortalContainer();
+      const signal = motionPortalSignal(target);
+      const frame = target.ownerDocument.createElement("iframe");
       frame.hidden = true;
       frame.tabIndex = -1;
       frame.title = "OpenDesign session sync";
@@ -87,14 +90,16 @@ export const odSilentSignInFrame = {
       let timer: number | undefined;
       const finish = () => {
         window.clearTimeout(timer);
+        signal?.removeEventListener("abort", finish);
         frame.remove();
         resolve();
       };
       // Redirect hops never fire `load`; it fires once the frame reaches the final landing (or an error) page.
       frame.addEventListener("load", finish, { once: true });
+      signal?.addEventListener("abort", finish, { once: true });
       timer = window.setTimeout(finish, timeoutMs);
       frame.src = url;
-      document.body.appendChild(frame);
+      target.appendChild(frame);
     });
   },
 };

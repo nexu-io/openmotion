@@ -1,3 +1,4 @@
+import { clickMotionDownload } from "../utils/motionDomTarget";
 import type { DesignProjectDetail, DesignVersion } from "../../../shared/design-project";
 import type { EmbedImageTarget } from "../../../shared/scenario-content";
 import {
@@ -291,8 +292,6 @@ export function downloadText(
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  clickMotionDownload(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

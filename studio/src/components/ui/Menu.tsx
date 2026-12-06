@@ -13,6 +13,7 @@ import { floatingMotion, POPUP_LAYER, popupSurface } from "./floatingSurface";
 export { floatingMotion, POPUP_LAYER, popupSurface } from "./floatingSurface";
 import { MenuPanel } from "./MenuPanel";
 import { Check, RemixIcon } from "../../icons/RemixIcons";
+import { OverlayPortalContext, useHostedMotion, useOverlayPortalContainer } from "../../utils/motionDom";
 
 /**
  * Base UI lets `className` be a function of the part's state. Studio's parts
@@ -33,7 +34,8 @@ const CONTENTS = { display: "contents" } as const;
 /** Base UI reads a `null` container as "not resolved yet" and renders nothing, so give `null` a host by the trigger. */
 export function useInlinePortal(container: PortalContainer) {
   const host = useRef<HTMLSpanElement>(null);
-  if (container !== null) return { host: null, portal: { container } };
+  const target = useOverlayPortalContainer();
+  if (container !== null) return { host: null, portal: { container: container ?? target } };
   return {
     host: <span ref={host} style={CONTENTS} />,
     portal: { container: host, style: CONTENTS },
@@ -104,13 +106,15 @@ export function Menu({
   ...root
 }: MenuProps) {
   const inline = useInlinePortal(container);
+  const hosted = useHostedMotion();
+  const portal = useRef<HTMLDivElement>(null);
   return (
-    <BaseMenu.Root {...root}>
+    <BaseMenu.Root {...root} modal={hosted ? false : root.modal}>
       {tooltip === undefined ? <BaseMenu.Trigger render={trigger} /> : (
         <Tooltip label={tooltip} wrap><BaseMenu.Trigger render={trigger} /></Tooltip>
       )}
       {inline.host}
-      <BaseMenu.Portal {...inline.portal}>
+      <BaseMenu.Portal {...inline.portal} ref={portal}>
         <BaseMenu.Positioner
           side={side}
           align={align}
@@ -124,7 +128,7 @@ export function Menu({
             data-preview-state={previewState}
             className={cn(presentation === "panel" ? cn("motion-positioned-menu", floatingMotion("duration-open")) : menuPopup, className)}
           >
-            {children}
+            <OverlayPortalContext.Provider value={portal}>{children}</OverlayPortalContext.Provider>
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>
@@ -146,6 +150,7 @@ export function MenuSubmenu({
   children: ReactNode;
 }) {
   const inline = useInlinePortal(container);
+  const portal = useRef<HTMLDivElement>(null);
   return (
     <BaseMenu.SubmenuRoot>
       <BaseMenu.SubmenuTrigger className={itemBase} label={ariaLabel}>
@@ -153,9 +158,11 @@ export function MenuSubmenu({
         <span className="om-menu-detail">{detail}<RemixIcon name="arrow-right-s-line" size={14} /></span>
       </BaseMenu.SubmenuTrigger>
       {inline.host}
-      <BaseMenu.Portal {...inline.portal}>
+      <BaseMenu.Portal {...inline.portal} ref={portal}>
         <BaseMenu.Positioner side="right" align="start" sideOffset={SIDE_OFFSET} collisionPadding={VIEWPORT_MARGIN} className={POPUP_LAYER}>
-          <BaseMenu.Popup aria-label={ariaLabel} className={cn(menuPopup, className)}>{children}</BaseMenu.Popup>
+          <BaseMenu.Popup aria-label={ariaLabel} className={cn(menuPopup, className)}>
+            <OverlayPortalContext.Provider value={portal}>{children}</OverlayPortalContext.Provider>
+          </BaseMenu.Popup>
         </BaseMenu.Positioner>
       </BaseMenu.Portal>
     </BaseMenu.SubmenuRoot>

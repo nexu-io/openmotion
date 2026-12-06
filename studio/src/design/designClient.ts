@@ -1,3 +1,4 @@
+import { clickMotionDownload, motionPortalContainer } from "../utils/motionDomTarget";
 import {
   designRoutes,
   type DesignComment,
@@ -256,6 +257,7 @@ export const designClient = {
     id: string,
     input: { format: DesignExportFormat; versionId?: string | null; filePath?: string | null },
   ) => {
+    const target = motionPortalContainer();
     const res = await fetch(designRoutes.exportProject(id), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -280,9 +282,7 @@ export const designClient = {
     const link = document.createElement("a");
     link.href = url;
     link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    clickMotionDownload(link, target);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return filename;
   },

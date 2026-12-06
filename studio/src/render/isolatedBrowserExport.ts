@@ -1,3 +1,4 @@
+import { motionPortalContainer } from "../utils/motionDomTarget";
 import type { CanvasResolution } from "@hyperframes/parsers";
 import { applyPreviewVariablesToUrl } from "../hooks/previewVariablesStore";
 import { createPreviewAdapter } from "../player/lib/previewAdapter";
@@ -245,7 +246,7 @@ export async function runIsolatedBrowserExport(
   const cleanupRef: { current: (() => void) | null } = { current: null };
 
   try {
-    document.body.appendChild(frame);
+    motionPortalContainer().appendChild(frame);
     frame.src = exportUrl;
     adapter = createPreviewAdapter({
       iframe: frame,

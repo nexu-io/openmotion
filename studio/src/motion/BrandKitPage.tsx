@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { brandCard } from "./brandKitClient";
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "../components/ui/Dialog";
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GalleryIntro } from "./GalleryIntro";
 import { brandKitContributionUrl } from "./templateContribution";

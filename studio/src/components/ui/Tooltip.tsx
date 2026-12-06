@@ -16,6 +16,8 @@ import {
 } from "react";
 import { cn } from "./cn";
 import { floatingMotion, POPUP_LAYER } from "./floatingSurface";
+import { useMotionPortalContainer, useOverlayPortalContainer } from "../../utils/motionDom";
+import { motionFullscreenContainer } from "../../utils/motionDomTarget";
 
 interface TooltipProps {
   label?: string;
@@ -57,10 +59,13 @@ export function Tooltip({
   const boxRef = useRef<HTMLSpanElement>(null);
   const tooltipId = useId();
   const unavailable = disabled || !label;
+  const target = useMotionPortalContainer();
+  const overlay = useOverlayPortalContainer();
   const resolvedSide = side ?? (boxRef.current?.closest(".om-app-header") ? "bottom" : "top");
   const container = portalContainer
     ?? (withinDialog ? boxRef.current?.closest("dialog") : null)
-    ?? (document.fullscreenElement?.contains(boxRef.current) ? document.fullscreenElement as HTMLElement : undefined);
+    ?? (document.fullscreenElement?.contains(boxRef.current) ? motionFullscreenContainer(target) : undefined)
+    ?? overlay;
   useEffect(() => { if (unavailable) setOpen(false); }, [unavailable]);
 
   return (
@@ -72,7 +77,6 @@ export function Tooltip({
             : children.props["aria-describedby"],
         })}
       </BaseTooltip.Trigger>
-      {/* Dialogs and fullscreen paint above ordinary body portals. */}
       <BaseTooltip.Portal container={container}>
         <BaseTooltip.Positioner
           anchor={() => boxRef.current?.firstElementChild ?? null}

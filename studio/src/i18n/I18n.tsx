@@ -21,6 +21,7 @@ import { browserLocale, LOCALE_STORAGE_KEY, readLocale } from "./localePreferenc
 export { LOCALE_STORAGE_KEY, readLocale } from "./localePreference";
 import { pageMetadata } from "../../../packages/design-system/metadata.js";
 import { syncDesktopLocale } from "../utils/platformHost";
+import { useHostedMotion } from "../utils/motionDom";
 export {
   languages,
   isLocale,
@@ -71,6 +72,7 @@ export function I18nProvider({
   initialLocale,
   languageRoot,
 }: I18nProviderProps<Locale> & { languageRoot?: HTMLElement }) {
+  const hosted = useHostedMotion();
   const [locale, updateLocale] = useState<Locale>(() => initialLocale ?? readLocale());
   const [loadedVersion, setLoadedVersion] = useState(0);
   const requestSeq = useRef(0);
@@ -124,6 +126,7 @@ export function I18nProvider({
 
   useEffect(() => {
     (languageRoot ?? document.documentElement).lang = locale;
+    if (hosted) return;
     syncDesktopLocale(locale);
     const metadata = pageMetadata(locale);
     const syncDocumentTitle = () => {
@@ -154,7 +157,7 @@ export function I18nProvider({
       routeTitleListeners.delete(syncDocumentTitle);
       window.removeEventListener("storage", onStorage);
     };
-  }, [locale, applyLocale, languageRoot]);
+  }, [locale, applyLocale, languageRoot, hosted]);
 
   const value = useMemo(
     () => ({ ...languageTools(locale), setLocale }),

@@ -11,6 +11,7 @@ import { LazyNotFoundPage } from "@/shell/pageLoader";
 import { bindMountedPreviewRoot } from "../player/previewReloading";
 import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
+import { MotionDomScope } from "../utils/motionDom";
 
 function MotionNotFound() {
   const navigate = useNavigate();
@@ -71,9 +72,11 @@ export function mount(el: HTMLElement, ctx: MountContext): MountHandle {
     root.render(
       <StudioThemeRoot.Provider value={mountRoot}>
         <IconContext.Provider value={readIconTokens(mountRoot)}>
-          <MotionAppShell languageRoot={mountRoot}>
-            <RouterProvider router={router} />
-          </MotionAppShell>
+          <MotionDomScope hosted>
+            <MotionAppShell languageRoot={mountRoot}>
+              <RouterProvider router={router} />
+            </MotionAppShell>
+          </MotionDomScope>
         </IconContext.Provider>
       </StudioThemeRoot.Provider>,
     );

@@ -7,7 +7,7 @@ import { useI18n } from "@/shell/i18n";
  * a reason instead of leaving a shorter menu.
  */
 import { memo } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { useContextMenuDismiss } from "../../hooks/useContextMenuDismiss";
 import { AUTOMATION_SHAPES, type AutomationShapeId } from "./automationShapes";
 import { menuClasses } from "../../components/ui/menuStyle";
@@ -42,11 +42,11 @@ export const AutomationSelectionMenu = memo(function AutomationSelectionMenu({
   const overflowY = y + menuHeight - window.innerHeight;
   const adjustedX = x + menuWidth > window.innerWidth ? x - menuWidth : x;
   const adjustedY = overflowY > 0 ? y - overflowY - 8 : y;
-  return createPortal(
+  return createMotionPortal(
     <div
       ref={menuRef}
       // z-200 for the same reason the timeline's FX popover uses it: this is
-      // portaled to `document.body`, but the ruler's sticky header sits at z-70
+      // rendered in the portal container, but the ruler's sticky header sits at z-70
       // in the SAME root stacking context, so a z-50 menu opened near the top of
       // the timeline is painted through by the ruler and the playhead.
       className={`${menuClasses.panel} hf-automation-menu fixed z-200 min-w-[140px]`}
@@ -78,6 +78,5 @@ export const AutomationSelectionMenu = memo(function AutomationSelectionMenu({
       >
         {t("Simplify")}</Button>
     </div>,
-    document.body,
   );
 });

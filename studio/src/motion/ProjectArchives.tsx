@@ -1,3 +1,4 @@
+import { clickMotionDownload, motionPortalContainer } from "../utils/motionDomTarget";
 import { IconButton } from "open-design-ui/icon-button";
 import * as tracking from "./pageTracking";
 import { useRef, useState } from "react";
@@ -86,13 +87,12 @@ export function useProjectArchives(
     tracking.reportProjectsPageView(Boolean(workspace.status?.projectId));
   };
   const chooseImport = () => input.current?.click();
+  const downloadTarget = motionPortalContainer();
   const download = (result: ExportResult) => {
     const link = document.createElement("a");
     link.href = result.downloadUrl;
     link.download = result.filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
+    clickMotionDownload(link, downloadTarget);
   };
   const exportProject = (projectId?: string) => exportProjects(projectId ? [projectId] : undefined);
   async function exportProjects(projectIds?: string[], requestId = crypto.randomUUID()) {

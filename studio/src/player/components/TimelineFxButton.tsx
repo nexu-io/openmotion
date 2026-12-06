@@ -13,7 +13,7 @@ import { trackStudioClick } from "../../motion/editorTracking";
  */
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { useTimelineReadOnlyPress } from "./timelineReadOnly";
 import {
   enabledAudioFxNodes,
@@ -228,7 +228,7 @@ export function TimelineFxButton(props: TimelineFxButtonProps) {
         </Button>
         {open &&
           anchorRect &&
-          createPortal(
+          createMotionPortal(
             <GroupNameDialog
               refusal={props.refusal}
               anchorRect={anchorRect}
@@ -240,7 +240,6 @@ export function TimelineFxButton(props: TimelineFxButtonProps) {
                 props.onGroupClips(label);
               }}
             />,
-            document.body,
           )}
       </div>
     );
@@ -273,7 +272,7 @@ export function TimelineFxButton(props: TimelineFxButtonProps) {
       </Button>
       {open &&
         anchorRect &&
-        createPortal(
+        createMotionPortal(
           <TimelineFxPopover
             anchorRect={anchorRect}
             chain={chain}
@@ -292,7 +291,6 @@ export function TimelineFxButton(props: TimelineFxButtonProps) {
             }}
             onOpenRack={props.onOpenRack}
           />,
-          document.body,
         )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Popover } from "@base-ui/react/popover";
+import { ScopedPopover as Popover } from "../../components/ui/ScopedPopover";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../../../../packages/design-system/react/RemixIcons";
 import {

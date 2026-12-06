@@ -1,3 +1,4 @@
+import { useMotionPortalContainer } from "../utils/motionDom";
 import { IconButton } from "open-design-ui/icon-button";
 import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
@@ -33,6 +34,7 @@ export function BrandFilmstrip({
   onSelect: (item: GalleryTemplate) => void;
 }) {
   const { t } = useI18n();
+  const portal = useMotionPortalContainer();
   const rail = useRef<HTMLOListElement>(null);
   const drag = useRef<{ pointer: number; x: number; scroll: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
@@ -262,7 +264,7 @@ export function BrandFilmstrip({
                   </span>
                   <strong>{item.title}</strong>
                 </BaseTooltip.Trigger>
-                <BaseTooltip.Portal container={rail.current?.closest("dialog") ?? undefined}>
+                <BaseTooltip.Portal container={rail.current?.closest("dialog") ?? portal}>
                   <BaseTooltip.Positioner
                     side="top"
                     sideOffset={12}

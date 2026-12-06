@@ -1,3 +1,4 @@
+import { useWorkspaceTop } from "./useWorkspaceTop";
 import type { WorkspaceRoute } from "./workspaceRouting";
 import isMobile from "ismobilejs";
 import { IconButton } from "open-design-ui/icon-button";
@@ -35,7 +36,7 @@ import { MotionIcon } from "./icons";
 import { RemixIcon } from "../icons/RemixIcons";
 import { navigateWorkspace, useWorkspace } from "./useWorkspace";
 import { Tooltip } from "../components/ui/Tooltip";
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog } from "../components/ui/Dialog";
 import { StudioConnectionToast } from "../components/StudioConnectionToast";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { isConnectionFailure } from "../components/ui/errorNoticeMessage";
@@ -575,23 +576,7 @@ function WorkspaceFrameInner({
       mobileQuery.removeEventListener("change", update);
     };
   }, []);
-  useEffect(() => {
-    const appEl = applicationRef.current;
-    if (!appEl) return;
-    const root = appEl.closest<HTMLElement>(".om-root") ?? document.documentElement;
-    const syncWorkspaceTop = () => {
-      const workspaceEl = appEl.querySelector<HTMLElement>(":scope > .motion-workspace");
-      if (!workspaceEl) return;
-      const top = Math.max(0, Math.round(workspaceEl.getBoundingClientRect().top));
-      root.style.setProperty("--om-workspace-top", `${top}px`);
-    };
-    syncWorkspaceTop();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(syncWorkspaceTop);
-    observer.observe(appEl);
-    for (const child of appEl.children) if (child instanceof HTMLElement) observer.observe(child);
-    return () => observer.disconnect();
-  }, [bfBannerVisible, hostChrome]);
+  useWorkspaceTop(applicationRef, bfBannerVisible, hostChrome);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === ",") {

@@ -4702,7 +4702,7 @@
   },
   "studio/src/player/lib/clientCompositionCapture.ts": {
     "od/no-swallowed-catch": {
-      "count": 8
+      "count": 7
     },
     "unicorn/no-new-array": {
       "count": 2

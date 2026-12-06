@@ -1,3 +1,4 @@
+import { clickMotionDownload, motionPortalContainer } from "../utils/motionDomTarget";
 import { motionLocalStorage } from "../motion/storage";
 import {
   useCallback,
@@ -653,6 +654,7 @@ export function ScenarioWorkspace({
       includeMotionSource?: boolean;
     }): Promise<ScenarioBundleReceipt | null> => {
       if (exportingBundle) return null;
+      const downloadTarget = motionPortalContainer();
       setExportingBundle(true);
       try {
         const res = await mutate<{ bundle: ScenarioBundleReceipt }>(
@@ -671,9 +673,7 @@ export function ScenarioWorkspace({
           const link = document.createElement("a");
           link.href = downloadUrl;
           link.download = res.bundle.filename;
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
+          clickMotionDownload(link, downloadTarget);
         };
         triggerDownload();
         toast.showToast(t("Export ready"), "info", "feedback", {

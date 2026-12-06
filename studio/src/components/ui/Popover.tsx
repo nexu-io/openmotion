@@ -7,6 +7,7 @@ import { Popover as BasePopover } from "@base-ui/react/popover";
 import { useRef, type ComponentPropsWithoutRef, type ReactElement, type ReactNode } from "react";
 import { cn } from "./cn";
 import { Tooltip } from "./Tooltip";
+import { useHostedMotion } from "../../utils/motionDom";
 import {
   floatingMotion,
   POPUP_LAYER,
@@ -91,11 +92,12 @@ export function Popover({
   ...root
 }: PopoverProps) {
   const inline = useInlinePortal(container);
+  const hosted = useHostedMotion();
   const primaryRef = useRef<HTMLButtonElement>(null);
   const menuTrigger = <BasePopover.Trigger render={trigger} openOnHover={openOnHover}
     delay={primaryAction ? 0 : undefined} aria-describedby={describedBy} />;
   return (
-    <BasePopover.Root {...root} modal={modal}>
+    <BasePopover.Root {...root} modal={hosted && modal === true ? "trap-focus" : modal}>
       {primaryAction && <BasePopover.Trigger ref={primaryRef} render={primaryAction} openOnHover delay={0}
         aria-haspopup={undefined} aria-expanded={undefined} aria-controls={undefined}
         onClick={event => event.preventBaseUIHandler()} />}

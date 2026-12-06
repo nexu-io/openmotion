@@ -3,7 +3,7 @@ import { ASSET_NAME_ERROR } from '../../../../shared/asset-names';
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n } from "@/shell/i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createMotionPortal } from "../../utils/motionDom";
 import { filename } from "./assetHelpers";
 import { menuClasses } from "../ui/menuStyle";
 import { popupSurface } from "../ui/Menu";
@@ -122,7 +122,7 @@ export function ContextMenu({
   const itemCls = `${menuClasses.row} ${menuClasses.rowEnabled} active:bg-neutral-700/70 transition-colors`;
 
   // Dock containers clip overflow and establish containing blocks for fixed elements.
-  return createPortal(
+  return createMotionPortal(
     <div
       className="fixed inset-0 z-200"
       onClick={onClose}
@@ -220,7 +220,6 @@ export function ContextMenu({
         )}
       </div>
     </div>,
-    document.body,
   );
 }
 
