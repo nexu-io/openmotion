@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
 import { initBrowserObservability } from "@openmotion/observability/browser";
 import { mountLegacyStudio } from "./legacy-host/mountLegacyStudio";
+import "./styles/legacyShell.css";
 import { trackHostEvent } from "./legacy-host/tracking";
 import {
   errorProps,

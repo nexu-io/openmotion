@@ -971,38 +971,6 @@ textarea {
   }
 }
 
-.motion-language-button {
-  flex-shrink: 1;
-  min-width: 0;
-  white-space: nowrap;
-}
-.motion-language-button span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-}
-.motion-language-menu {
-  width: 180px;
-  max-width: calc(100vw - 24px);
-}
-.om-root[data-motion-ui] .hf-od-floating-surface.motion-language-menu {
-  max-height: min(280px, calc(100dvh - 24px), var(--available-height, 280px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--motion-raised);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 0;
-  outline: none;
-  box-shadow: var(--motion-shadow-md);
-}
-.motion-language-options {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
-}
-
 /* Preview identity follows the live composition, including full-video navigation. */
 .om-root[data-motion-ui] .motion-composition-card[aria-current="true"] {
   background: var(--motion-inset);
