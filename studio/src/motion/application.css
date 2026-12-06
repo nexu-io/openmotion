@@ -1979,10 +1979,9 @@
   inset: 0;
   object-fit: contain;
 }
-/* One animated position keeps the edge of the new scene aligned with the divider. */
 @property --om-edit-edge {
   syntax: "<percentage>";
-  inherits: true;
+  inherits: false;
   initial-value: 100%;
 }
 .om-edit-demo .om-media-demo-frame img {
@@ -1994,7 +1993,8 @@
   object-fit: contain;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .om-edit-demo .om-media-demo-frame {
+  .om-edit-demo-result,
+  .om-edit-demo .om-media-demo-frame::after {
     animation: om-edit-sweep 5.6s ease-in-out infinite;
   }
   .om-edit-demo-result {
