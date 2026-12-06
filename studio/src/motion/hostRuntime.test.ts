@@ -26,6 +26,7 @@ import {
 import { isDesktopApp } from "./shell/host";
 
 const projectId = "11111111-1111-4111-8111-111111111111";
+const treeUrl = buildProjectApiPath(projectId) + "?view=editor";
 const entryUrl = buildProjectApiPath(projectId, "/files/index.html");
 const legacyGlobal = window as { __OPENMOTION_OBSERVABILITY__?: { deploymentMode?: string } };
 let fetcher: ReturnType<
@@ -141,6 +142,36 @@ it("reports a failed descriptor to the editor route and requests it again", asyn
   await expect(pendingHostRuntime()).resolves.toBeUndefined();
   expect(isolatedPreviewOrigin()).toBeUndefined();
   expect(requested()).toEqual([MOTION_RUNTIME_CONFIG_ROUTE, MOTION_RUNTIME_CONFIG_ROUTE]);
+});
+
+it("starts the descriptor and the editor bootstrap together and hands them to the first reads", async () => {
+  history.replaceState(null, "", `/editor/${projectId}?session=${projectId}`);
+  disconnect = connectHostRuntime(env({ diskless: true }), true);
+
+  expect(requested()).toEqual([
+    MOTION_RUNTIME_CONFIG_ROUTE,
+    treeUrl,
+    projectSourceReadUrl(projectId, "index.html"),
+  ]);
+  for (const [, init] of fetcher.mock.calls) expect(init?.credentials).toBe("same-origin");
+  expect(hasEditorOpeningPreload(projectId)).toBe(true);
+
+  await studioApiFetch(treeUrl, { signal: new AbortController().signal });
+  await studioApiFetch(entryUrl);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+  await studioApiFetch(treeUrl);
+  expect(fetcher).toHaveBeenCalledTimes(4);
+
+  disconnect();
+  disconnect = undefined;
+  expect(hasEditorOpeningPreload(projectId)).toBe(false);
+});
+
+it("does not prefetch an editor bootstrap outside a direct editor link", () => {
+  history.replaceState(null, "", `/editor/${projectId}?templates=1`);
+  disconnect = connectHostRuntime(env({ diskless: true }), true);
+  expect(requested()).toEqual([MOTION_RUNTIME_CONFIG_ROUTE]);
+  expect(hasEditorOpeningPreload(projectId)).toBe(false);
 });
 
 it.each([true, false])(

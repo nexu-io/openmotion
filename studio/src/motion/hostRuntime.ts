@@ -1,7 +1,10 @@
 import type { RuntimeEnv } from "@opendesignai/contracts";
+import { workspacePathname } from "@/shell/history";
 import { declareCloudDisklessMode, legacyPreviewOrigin } from "@/shell/runtime";
-import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
+import { MOTION_RUNTIME_CONFIG_ROUTE, isEditorSpaPath } from "../../../shared/spa-routes";
+import { prefetchEditorBootstrap } from "../utils/editorOpeningValidation";
 import { studioApiFetch } from "../utils/studioApiFetch";
+import { requestedProject, validWorkspaceProject } from "./workspaceRouting";
 
 type RuntimeDescriptor = { previewOrigin: string | null };
 type HostedRuntime = {
@@ -32,6 +35,23 @@ function requestDescriptor(runtime: HostedRuntime): Promise<RuntimeDescriptor | 
       },
     );
   return runtime.request;
+}
+
+const storedId = (id: string | null): id is string =>
+  !!id && id !== "project" && validWorkspaceProject(id);
+
+function directEditorProject(): string | null {
+  const pathname = workspacePathname();
+  const { search, hash } = location;
+  const query = new URLSearchParams(search);
+  const projectId = requestedProject(search, hash, pathname);
+  const sessionId = query.get("session");
+  return isEditorSpaPath(pathname, search, hash) &&
+    storedId(projectId) &&
+    (sessionId === null || storedId(sessionId)) &&
+    query.get("templates") !== "1"
+    ? projectId
+    : null;
 }
 
 export function runtimeMode(): RuntimeEnv["mode"] | undefined {
@@ -73,7 +93,10 @@ export function connectHostRuntime(env: RuntimeEnv, product: boolean): () => voi
   const runtime: HostedRuntime = {};
   hosted = runtime;
   void requestDescriptor(runtime);
+  const projectId = directEditorProject();
+  const releaseBootstrap = projectId ? prefetchEditorBootstrap(projectId) : undefined;
   return () => {
+    releaseBootstrap?.();
     if (hosted === runtime) hosted = undefined;
     if (mountedEnv === env) mountedEnv = undefined;
     restoreMode();

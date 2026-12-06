@@ -5156,11 +5156,6 @@
       "count": 1
     }
   },
-  "studio/src/utils/editorOpeningValidation.ts": {
-    "od/no-api-path-literal": {
-      "count": 2
-    }
-  },
   "studio/src/utils/gsapSoftReload.test.ts": {
     "od/no-api-path-literal": {
       "count": 2

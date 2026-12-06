@@ -5,12 +5,16 @@ import { act } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
 import { validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
+import { isBrowserObservabilityEnabled } from "@openmotion/observability/browser";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import manifest from "../../../open-design.json";
+import { projectSourceReadUrl } from "../../../shared/project-source-url";
+import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
 import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";
 import { isPreviewChanging, whileScriptWrites } from "../player/previewReloading";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { buildProjectApiPath } from "../utils/projectRouting";
 import { safeLocalStorage } from "../utils/safeStorage";
 import {
   initializeWorkspaceHistory,
@@ -427,5 +431,72 @@ it.each([
   } finally {
     await act(async () => handle?.unmount());
     container.remove();
+  }
+});
+
+it("requests the runtime descriptor and editor bootstrap at mount without reading runtime meta tags", async () => {
+  const projectId = "11111111-1111-4111-8111-111111111111";
+  history.replaceState(null, "", `/motion/editor/${projectId}`);
+  for (const [name, content] of [
+    ["openmotion-runtime", "cloud-diskless"],
+    ["openmotion-preview-origin", "https://preview.example.test"],
+    ["openmotion-console-url", "https://console.example.test/cloud"],
+    ["openmotion-pricing-url", "https://console.example.test/pricing"],
+  ]) {
+    const meta = document.createElement("meta");
+    meta.name = name;
+    meta.content = content;
+    document.head.append(meta);
+  }
+  const fetcher = vi.fn(async (_url: string) =>
+    Response.json({ error: "Sign in required", errorCode: "auth_required" }, { status: 401 }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("__OPENMOTION_OBSERVABILITY__", {
+    dsn: "https://publickey@sentry.example.invalid/42",
+    deploymentMode: "cloud-container",
+  });
+  const selectors: string[] = [];
+  for (const target of [document, Element.prototype]) {
+    for (const method of ["querySelector", "querySelectorAll"] as const) {
+      const original = target[method] as (this: ParentNode, selector: string) => unknown;
+      vi.spyOn(target, method).mockImplementation(function (this: ParentNode, selector: string) {
+        selectors.push(selector);
+        return original.call(this, selector);
+      } as never);
+    }
+  }
+  const container = document.createElement("div");
+  document.body.append(container);
+  let handle: MountHandle | undefined;
+  let requestedAtMount: string[] = [];
+  try {
+    await act(async () => {
+      handle = mount(
+        container,
+        createFakeHost({
+          product: "motion",
+          basePath: "/motion",
+          env: { features: { diskless: true } },
+        }).context(),
+      );
+      requestedAtMount = fetcher.mock.calls.map(([url]) => url.replace(/\?projectId=[^&]+$/, ""));
+    });
+    expect(requestedAtMount).toEqual([
+      MOTION_RUNTIME_CONFIG_ROUTE,
+      buildProjectApiPath(projectId) + "?view=editor",
+      projectSourceReadUrl(projectId, "index.html"),
+    ]);
+    expect(container.querySelector('[data-testid="project-auth-required"]')).not.toBeNull();
+    expect(isBrowserObservabilityEnabled()).toBe(false);
+    expect(selectors.length).toBeGreaterThan(0);
+    const metaReads = new Set(selectors.filter((selector) => selector.includes("openmotion-")));
+    expect(
+      [...metaReads].filter((selector) => !/openmotion-(console|pricing)-url/.test(selector)),
+    ).toEqual([]);
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+    document.head.replaceChildren();
   }
 });

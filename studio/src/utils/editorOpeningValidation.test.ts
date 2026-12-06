@@ -205,3 +205,18 @@ it("does not turn unrelated changes into repeated tree queries on an active proj
   expect(tree.revision).toBe("r2");
   expect(calls).toBe(2);
 });
+
+it("prefers the mount's in-memory bootstrap and keeps the document preload as the fallback", async () => {
+  const boot = await import("./editorOpeningValidation");
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({})));
+  try {
+    document.head.replaceChildren();
+    expect(boot.hasEditorOpeningPreload(project)).toBe(false);
+    const release = boot.prefetchEditorBootstrap(project);
+    expect(boot.hasEditorOpeningPreload(project)).toBe(true);
+    release();
+    expect(boot.hasEditorOpeningPreload(project)).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

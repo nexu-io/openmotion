@@ -1,4 +1,6 @@
 import type { OpeningHead } from '../motion/workspaceRouting';
+import { buildProjectApiPath, isValidProjectId } from './projectRouting';
+import { prefetchStudioApi } from './studioApiFetch';
 
 // Only direct navigations have these links. A matching scoped open can verify the
 // preload before subscription; the post-subscribe head still has to close the gap.
@@ -22,12 +24,33 @@ function createOpening(projectId: string) {
 // One direct navigation per document. Keep only opaque versions, never source bytes.
 let active: ReturnType<typeof createOpening> | undefined;
 let completed: string | undefined;
+let prefetched: string | undefined;
+
+export function prefetchEditorBootstrap(projectId: string): () => void {
+  prefetched = projectId;
+  if (completed === projectId) completed = undefined;
+  const releases = [
+    prefetchStudioApi(buildProjectApiPath(projectId) + "?view=editor"),
+    prefetchStudioApi(buildProjectApiPath(projectId, "/files/index.html")),
+  ];
+  return () => {
+    for (const release of releases) release();
+    if (prefetched !== projectId) return;
+    prefetched = undefined;
+    leaveEditorOpening(projectId);
+  };
+}
+
+function preloadedByDocument(projectId: string) {
+  if (typeof document === "undefined") return false;
+  const link = document.querySelector<HTMLLinkElement>('link[data-editor-bootstrap][href*="?view=editor"]');
+  return !!link && new URL(link.href).pathname === buildProjectApiPath(projectId);
+}
 
 function openingFor(projectId: string) {
   if (active?.projectId === projectId) return active;
-  if (completed === projectId || typeof document === "undefined") return;
-  const link = document.querySelector<HTMLLinkElement>('link[data-editor-bootstrap][href*="?view=editor"]');
-  if (link && new URL(link.href).pathname === `/api/projects/${encodeURIComponent(projectId)}`) {
+  if (completed === projectId || !isValidProjectId(projectId)) return;
+  if (prefetched === projectId || preloadedByDocument(projectId)) {
     active = createOpening(projectId);
     return active;
   }
@@ -128,7 +151,7 @@ export async function readEditorOpeningTree<T extends OpeningTree>(projectId: st
 }
 
 export async function readEditorOpeningSource(projectId: string, url: string, read: (base?: { content: string; version: string }) => Promise<SourceRead>, knownVersion?: string): Promise<SourceRead> {
-  if (url !== `/api/projects/${encodeURIComponent(projectId)}/files/index.html`) return read();
+  if (!isValidProjectId(projectId) || url !== buildProjectApiPath(projectId, "/files/index.html")) return read();
   const opening = openingFor(projectId);
   if (!opening || opening.sourceConsumed) return read();
   const early = await read();
