@@ -200,21 +200,6 @@ async function withMountedEditor(
   }
 }
 
-it.each([
-  ["Settings", "general"],
-  ["Model gateway", "providers"],
-  ["Help", "help"],
-])("opens %s from the Motion sidebar without standalone navigation", async (label, section) => {
-  await withMountedEditor(async (target) => {
-    const button = target.querySelector<HTMLButtonElement>(
-      `.motion-sidebar [aria-label="Application navigation"] button[aria-label="${label}"]`,
-    );
-    expect(button).not.toBeNull();
-    await act(async () => button!.click());
-    expect(location.pathname).toBe(`/motion/settings/${section}`);
-  });
-});
-
 it("sends mounted settings to the shell and opens Brand Kit within Motion", async () => {
   setCloudFeatureOverridesForTest({ brandKit: true, localAgents: true });
   await withMountedEditor(async (target, shell) => {

@@ -49,9 +49,10 @@ async function guarded({ onTestFinished }: TestContext, start: (typeof cases)[nu
   const save = Promise.withResolvers<void>();
   const flush = vi.fn(() => save.promise);
   const root = createRoot(document.createElement("div"));
+  const unmount = () => act(async () => root.unmount());
   const historyBefore = location.pathname;
   onTestFinished(async () => {
-    await act(async () => root.unmount());
+    await unmount();
     unsubscribe();
     host.dispose();
     invoke.mockRestore();
@@ -73,14 +74,25 @@ async function guarded({ onTestFinished }: TestContext, start: (typeof cases)[nu
       ),
     );
   await render("Unsaved Motion edits");
-  return { ...host, sdk, requested, invoke, save, flush, ask, render };
+  return { ...host, sdk, requested, invoke, save, flush, ask, render, unmount };
 }
 
 it.for(cases)(
   "$name waits for Motion's save and releases only Motion's slot",
   async ({ start }, test) => {
-    const { sdk, leave, requested, invoke, save, flush, ask } = await guarded(test, start);
+    const { sdk, leave, requested, invoke, save, flush, ask, render, unmount } = await guarded(
+      test,
+      start,
+    );
+    const chromeCalls = (method: string) =>
+      invoke.mock.calls
+        .filter(([capability, called]) => capability === "chrome@1" && called === method)
+        .map(([, , params]) => params);
+    const motionSlot = chromeCalls("setLeaveGuard")[0]?.id;
+    expect(motionSlot).toEqual(expect.any(String));
+    expect(motionSlot).not.toBe("another-slot");
     await sdk.chrome.setLeaveGuard({ id: "another-slot", guard: { message: "Other work" } });
+    const guards = chromeCalls("setLeaveGuard");
     const left = leave();
     expect(requested).toHaveBeenCalledExactlyOnceWith({
       reason: "navigate",
@@ -88,26 +100,26 @@ it.for(cases)(
     });
     expect(flush).toHaveBeenCalledOnce();
     const [{ requestId }] = requested.mock.lastCall!;
-    expect(
-      invoke.mock.calls.some(
-        ([capability, method]) => capability === "chrome@1" && method === "confirmLeave",
-      ),
-    ).toBe(false);
+    expect(chromeCalls("confirmLeave")).toEqual([]);
     save.resolve();
     await expect(left).resolves.toBe(true);
     await vi.advanceTimersByTimeAsync(0);
-    const chromeWrites = invoke.mock.calls.filter(([capability]) => capability === "chrome@1");
-    expect(chromeWrites.map(([, method, params]) => [method, params])).toContainEqual([
-      "confirmLeave",
-      { requestId },
-    ]);
-    const clears = chromeWrites.filter(
-      ([, method, params]) => method === "setLeaveGuard" && params?.guard === null,
-    );
-    expect(clears).toHaveLength(1);
-    expect(clears[0]?.[2]?.id).toEqual(expect.any(String));
-    expect(clears[0]?.[2]?.id).not.toBe("another-slot");
+    expect(chromeCalls("confirmLeave")).toEqual([{ requestId }]);
+    expect(chromeCalls("setLeaveGuard")).toEqual(guards);
     expect(ask).not.toHaveBeenCalled();
+
+    const clearMotion = { id: motionSlot, guard: null };
+    await render(null);
+    expect(chromeCalls("setLeaveGuard")).toEqual([...guards, clearMotion]);
+
+    await render("More Motion edits");
+    await unmount();
+    expect(chromeCalls("setLeaveGuard")).toEqual([
+      ...guards,
+      clearMotion,
+      { id: motionSlot, guard: { message: "More Motion edits" } },
+      clearMotion,
+    ]);
   },
 );
 
