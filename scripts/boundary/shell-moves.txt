@@ -1,0 +1,16 @@
+studio/src/motion/AudioNavMenu.tsx	studio/src/motion/navigation/AudioNavMenu.tsx
+studio/src/motion/BackToExploreButton.tsx	studio/src/motion/navigation/BackToExploreButton.tsx
+studio/src/motion/CreativeNavigation.tsx	studio/src/motion/navigation/CreativeNavigation.tsx
+studio/src/motion/ImageMegaMenu.tsx	studio/src/motion/navigation/ImageMegaMenu.tsx
+studio/src/motion/ScenarioMegaMenu.tsx	studio/src/motion/navigation/ScenarioMegaMenu.tsx
+studio/src/motion/SettingsSurfaceBoundary.tsx	studio/src/motion/navigation/SettingsSurfaceBoundary.tsx
+studio/src/motion/VideoMegaMenu.tsx	studio/src/motion/navigation/VideoMegaMenu.tsx
+studio/src/motion/WorkspaceBack.tsx	studio/src/motion/navigation/WorkspaceBack.tsx
+studio/src/motion/WorkspaceBreadcrumb.tsx	studio/src/motion/navigation/WorkspaceBreadcrumb.tsx
+studio/src/motion/WorkspaceFrame.tsx	studio/src/motion/navigation/WorkspaceFrame.tsx
+studio/src/motion/WorkspaceProjectsButton.tsx	studio/src/motion/navigation/WorkspaceProjectsButton.tsx
+studio/src/motion/WorkspaceSearch.tsx	studio/src/motion/navigation/WorkspaceSearch.tsx
+studio/src/motion/WorkspaceSearchResults.tsx	studio/src/motion/navigation/WorkspaceSearchResults.tsx
+studio/src/motion/audioNavMenu.css	studio/src/motion/navigation/audioNavMenu.css
+studio/src/motion/scenarioNavigation.css	studio/src/motion/navigation/scenarioNavigation.css
+studio/src/motion/workspacePageRouting.ts	studio/src/motion/navigation/workspacePageRouting.ts

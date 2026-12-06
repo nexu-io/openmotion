@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 export const shellInventory = "scripts/boundary/shell-files.txt";
+export const shellMovesFile = "scripts/boundary/shell-moves.txt";
 export const nonProductInventory = "scripts/boundary/non-product-sources.txt";
 export const baselineFile = "scripts/boundary/shell-import-baseline.tsv";
 export const testPattern =
