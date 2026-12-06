@@ -24,20 +24,18 @@ function createOpening(projectId: string) {
 // One direct navigation per document. Keep only opaque versions, never source bytes.
 let active: ReturnType<typeof createOpening> | undefined;
 let completed: string | undefined;
-let prefetched: string | undefined;
+let prefetched: { projectId: string; releases: (() => void)[] } | undefined;
 
 export function prefetchEditorBootstrap(projectId: string): () => void {
-  prefetched = projectId;
+  if (prefetched) leaveEditorOpening(prefetched.projectId);
   if (completed === projectId) completed = undefined;
-  const releases = [
+  const bootstrap = { projectId, releases: [
     prefetchStudioApi(buildProjectApiPath(projectId) + "?view=editor"),
     prefetchStudioApi(buildProjectApiPath(projectId, "/files/index.html")),
-  ];
+  ] };
+  prefetched = bootstrap;
   return () => {
-    for (const release of releases) release();
-    if (prefetched !== projectId) return;
-    prefetched = undefined;
-    leaveEditorOpening(projectId);
+    if (prefetched === bootstrap) leaveEditorOpening(projectId);
   };
 }
 
@@ -50,7 +48,7 @@ function preloadedByDocument(projectId: string) {
 function openingFor(projectId: string) {
   if (active?.projectId === projectId) return active;
   if (completed === projectId || !isValidProjectId(projectId)) return;
-  if (prefetched === projectId || preloadedByDocument(projectId)) {
+  if (prefetched?.projectId === projectId || preloadedByDocument(projectId)) {
     active = createOpening(projectId);
     return active;
   }
@@ -68,6 +66,11 @@ export function hasEditorOpeningPreload(projectId: string): boolean {
 }
 
 export function leaveEditorOpening(projectId: string) {
+  if (prefetched?.projectId === projectId) {
+    const { releases } = prefetched;
+    prefetched = undefined;
+    for (const release of releases) release();
+  }
   if (active?.projectId !== projectId) return;
   active.connected.resolve(null);
   active.tree.resolve(null);

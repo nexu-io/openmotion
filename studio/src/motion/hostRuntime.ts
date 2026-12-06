@@ -8,6 +8,7 @@ import { requestedProject, validWorkspaceProject } from "./workspaceRouting";
 
 type RuntimeDescriptor = { previewOrigin: string | null };
 type HostedRuntime = {
+  controller?: AbortController;
   descriptor?: RuntimeDescriptor;
   request?: Promise<RuntimeDescriptor | Error>;
 };
@@ -16,7 +17,13 @@ let mountedEnv: RuntimeEnv | undefined;
 let hosted: HostedRuntime | undefined;
 
 function requestDescriptor(runtime: HostedRuntime): Promise<RuntimeDescriptor | Error> {
-  runtime.request ??= studioApiFetch(MOTION_RUNTIME_CONFIG_ROUTE)
+  if (runtime.request) return runtime.request;
+  const controller = new AbortController();
+  runtime.controller = controller;
+  const timeout = setTimeout(() => {
+    controller.abort(new DOMException("Motion runtime descriptor timed out", "TimeoutError"));
+  }, 8000);
+  runtime.request = studioApiFetch(MOTION_RUNTIME_CONFIG_ROUTE, { signal: controller.signal })
     .then(async (response) => {
       if (!response.ok) throw new Error(`Motion runtime descriptor returned ${response.status}`);
       const { previewOrigin } = (await response.json()) as { previewOrigin?: unknown };
@@ -24,6 +31,7 @@ function requestDescriptor(runtime: HostedRuntime): Promise<RuntimeDescriptor | 
         previewOrigin: typeof previewOrigin === "string" ? new URL(previewOrigin).origin : null,
       };
     })
+    .finally(() => clearTimeout(timeout))
     .then(
       (descriptor) => {
         runtime.descriptor = descriptor;
@@ -72,9 +80,10 @@ export function pendingHostRuntime(): Promise<void> | undefined {
 }
 
 export function afterHostRuntime(callback: () => void): void {
-  if (!hosted || hosted.descriptor) return callback();
-  void requestDescriptor(hosted).then((result) => {
-    if (!(result instanceof Error)) callback();
+  const runtime = hosted;
+  if (!runtime || runtime.descriptor) return callback();
+  void requestDescriptor(runtime).then((result) => {
+    if (hosted === runtime && !(result instanceof Error)) callback();
   });
 }
 
@@ -92,12 +101,14 @@ export function connectHostRuntime(env: RuntimeEnv, product: boolean): () => voi
   const restoreMode = declareCloudDisklessMode(diskless !== false);
   const runtime: HostedRuntime = {};
   hosted = runtime;
-  void requestDescriptor(runtime);
+  if (diskless === false) runtime.descriptor = { previewOrigin: null };
+  else void requestDescriptor(runtime);
   const projectId = directEditorProject();
   const releaseBootstrap = projectId ? prefetchEditorBootstrap(projectId) : undefined;
   return () => {
     releaseBootstrap?.();
     if (hosted === runtime) hosted = undefined;
+    runtime.controller?.abort();
     if (mountedEnv === env) mountedEnv = undefined;
     restoreMode();
   };

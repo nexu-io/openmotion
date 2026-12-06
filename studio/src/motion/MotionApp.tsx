@@ -138,12 +138,11 @@ function MotionAppContent({ mounted }: { mounted: boolean }) {
         route.opened ??
         (await resolveWorkspaceRoute(projectId, sessionId, libraryOnly, controller.signal));
       if (!resolved || controller.signal.aborted) return;
-      const runtime = projectId || sessionId ? pendingHostRuntime() : undefined;
+      const resolvedProjectId = resolved.artifact?.projectId ?? projectId;
+      const resolvedSessionId = resolved.sessionId ?? sessionId;
+      const runtime = resolvedProjectId || resolvedSessionId ? pendingHostRuntime() : undefined;
       if (runtime) await runtime;
-      await prehydrateMotionRoute(
-        resolved.artifact?.projectId ?? projectId,
-        resolved.sessionId ?? sessionId,
-      );
+      await prehydrateMotionRoute(resolvedProjectId, resolvedSessionId);
       if (controller.signal.aborted) return;
       if (resolved.artifact && !route.opened) {
         const url = new URL(location.href);

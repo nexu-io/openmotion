@@ -6,7 +6,7 @@ import { parseProjectIdFromHash } from './projectRouting';
 import { diagnosticFetch } from '@/shell/diagnosticRequests';
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
-const prefetched = new Map<string, Promise<Response | { error: unknown }>>();
+const prefetched = new Map<string, { response: Promise<Response | undefined>; controller: AbortController }>();
 
 function studioApiCredentials(): RequestCredentials {
   if (STUDIO_API_SAME_ORIGIN_CREDENTIALS) return "same-origin";
@@ -33,26 +33,47 @@ function hostedFileReadUrl(input: string, method = "GET"): string {
 /** Starts a GET that the next plain `studioApiFetch` of the same URL consumes, like a document preload. */
 export function prefetchStudioApi(input: string): () => void {
   const target = hostedFileReadUrl(studioProjectUrl(input));
-  const early = prefetched.get(target) ??
-    diagnosticFetch(target, { credentials: studioApiCredentials() }).catch((error: unknown) => ({ error }));
-  prefetched.set(target, early);
+  let early = prefetched.get(target);
+  if (!early) {
+    const controller = new AbortController();
+    const discard = (): undefined => {
+      if (prefetched.get(target)?.controller === controller) prefetched.delete(target);
+      controller.abort();
+    };
+    const response = diagnosticFetch(target, { credentials: studioApiCredentials(), signal: controller.signal })
+      .then((result) => result.ok ? result : discard(), discard);
+    early = { response, controller };
+    prefetched.set(target, early);
+  }
   return () => {
-    if (prefetched.get(target) !== early) return;
+    if (!early || prefetched.get(target) !== early) return;
     prefetched.delete(target);
-    void early.then((response) => {
-      if (response instanceof Response) void response.body?.cancel().catch(() => {});
-    });
+    early.controller.abort();
   };
 }
 
-export function studioApiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+export async function studioApiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const target = typeof input === "string" ? hostedFileReadUrl(studioProjectUrl(input), init?.method) : input;
   const read = () => diagnosticFetch(target, { ...init, credentials: studioApiCredentials() });
   if (typeof target !== "string" || init?.method || init?.headers || init?.body) return read();
   const early = prefetched.get(target);
   if (!early) return read();
+  const signal = init?.signal;
+  signal?.throwIfAborted();
   prefetched.delete(target);
-  return early.then((response) => (response instanceof Response ? response : read()));
+  const response = await (signal ? new Promise<Response | undefined>((resolve, reject) => {
+    const abort = () => {
+      early.controller.abort(signal.reason);
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", abort, { once: true });
+    void early.response.then((result) => {
+      signal.removeEventListener("abort", abort);
+      resolve(result);
+    });
+  }) : early.response);
+  signal?.throwIfAborted();
+  return response ?? read();
 }
 
 export function studioProjectUrl(input: string, projectId?: string | null): string {

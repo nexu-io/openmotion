@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { buildProjectApiPath } from "./projectRouting";
 
 const project = "project-a", entry = "/api/projects/project-a/files/index.html";
 const source = (version: string) => ({ response: new Response(), data: { version, content: version } });
@@ -224,7 +225,7 @@ it("prefers the mount's in-memory bootstrap and keeps the document preload as th
 it("retries failed bootstrap reads, honors cancellation, and discards them on leaving the project", async () => {
   const boot = await import("./editorOpeningValidation");
   const { studioApiFetch } = await import("./studioApiFetch");
-  const tree = "/api/projects/project-a?view=editor";
+  const tree = buildProjectApiPath(project) + "?view=editor";
   const hung = Promise.withResolvers<Response>();
   let version = "fresh";
   const fetcher = vi.fn(async () => Response.json({ version }))
