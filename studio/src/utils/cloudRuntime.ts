@@ -58,14 +58,19 @@ export function ensureCloudDisklessMode(): Promise<boolean> {
     cachedCloudMode = false;
     return Promise.resolve(false);
   }
-  inflightDetection = studioApiFetch("/__hyperframes_config")
+  const probe = studioApiFetch("/__hyperframes_config")
     .then(async (res) => {
       if (!res.ok) return false;
       const data = (await res.json().catch(() => null)) as { mode?: unknown; diskless?: unknown } | null;
       return Boolean(data && (data.mode === "cloud-diskless" || data.diskless === true));
     })
-    .catch(() => false)
+    .catch(() => false);
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  inflightDetection = Promise.race([probe, new Promise<boolean>((resolve) => {
+    deadline = setTimeout(resolve, 8000, false);
+  })])
     .then((isCloud) => {
+      clearTimeout(deadline);
       cachedCloudMode = isCloud;
       inflightDetection = null;
       notify(isCloud);

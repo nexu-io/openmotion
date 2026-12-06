@@ -127,6 +127,13 @@ export function I18nProvider({
     [applyLocale],
   );
 
+  useEffect(
+    () => () => {
+      requestSeq.current++;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (isLocaleLoaded(locale)) return;
     let cancelled = false;
