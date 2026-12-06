@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import type { PoolItem, ScenarioRun, ScenarioStepState } from '../../../../shared/scenario-runs';
 import { findScenario, findScenarioStep, type ScenarioId } from '../../../../shared/scenarios';
 import { Menu } from '../../components/ui';
-import { I18nProvider } from '../../i18n/I18n';
+import { I18nProvider } from '../../legacy-shell/i18n/I18n';
 import type { StepProps } from '../stepContract';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

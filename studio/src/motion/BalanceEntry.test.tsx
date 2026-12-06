@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { studioEvents } from "../../../tracking/events.ts";
 import { validProperties } from "../../../tracking/core.ts";
 import { Menu } from "../components/ui/Menu";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import {
   BalanceMenuItem,
   BalanceRing,
@@ -13,10 +13,10 @@ import {
   isDisplayablePlan,
   planLabel,
   quotaShare,
-} from "./BalanceEntry";
-import { trackMotion } from "./tracking";
+} from "../legacy-shell/billing/BalanceEntry";
+import { trackMotion } from "../legacy-shell/tracking/tracking";
 
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root;

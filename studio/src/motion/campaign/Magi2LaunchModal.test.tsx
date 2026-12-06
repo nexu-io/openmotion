@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setCampaignsEnabled } from "./index";
-import { I18nProvider, translate } from "../../i18n/I18n";
+import { I18nProvider, translate } from "../../legacy-shell/i18n/I18n";
 import campaignUi from "../../i18n/campaign-ui.json";
 import { languages, type Locale } from "../i18n/manifest";
 import {
@@ -38,7 +38,7 @@ const mockAccountState = vi.hoisted(() => ({
   locale: "zh-CN" as Locale,
 }));
 
-vi.mock("../AccountSettings", () => ({
+vi.mock("../../legacy-shell/settings/AccountSettings", () => ({
   useAccountSummary: () => ({
     account: mockAccountState.account,
     error: mockAccountState.error,
@@ -46,14 +46,14 @@ vi.mock("../AccountSettings", () => ({
     setAccount: vi.fn(),
   }),
 }));
-vi.mock("../tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("../runtime/entitlementModalBus", () => ({ markExternalCheckoutPending: vi.fn() }));
 
 import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from "./ExploreBlackFridayHero";
 import { MAGI2_MODAL_EXIT_MS } from "./Magi2LaunchModal";
 import { LegacyMagi2Modal as Magi2LaunchModal } from "../../legacy-host/LegacyStudioSlots";
 import { markExternalCheckoutPending } from "../runtime/entitlementModalBus";
-import { trackMotion } from "../tracking";
+import { trackMotion } from "../../legacy-shell/tracking/tracking";
 import "../../legacy-host/standaloneTracking.testHelpers";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

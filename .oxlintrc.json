@@ -9,7 +9,9 @@
     "**/build/**",
     "**/vendor/**",
     "studio/src/i18n/**",
-    "studio/src/motion/i18n/**",
+    "studio/src/legacy-shell/i18n/localePreference.ts",
+    "studio/src/motion/i18n/manifest.ts",
+    "studio/src/motion/i18n/messages.ts",
     "library/**",
     "templates/**",
     "template-library/**"

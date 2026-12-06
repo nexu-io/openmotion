@@ -4,9 +4,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { validProperties } from "../../../tracking/core";
 import { omEvents } from "../../../tracking/events";
-import { EntitlementModalHost } from "./EntitlementModalHost";
+import { EntitlementModalHost } from "../legacy-shell/billing/EntitlementModalHost";
 import { markExternalCheckoutPending } from "./runtime/entitlementModalBus";
-import { resetAccountSummaryCacheForTest, useAccountSummary } from "./AccountSettings";
+import {
+  resetAccountSummaryCacheForTest,
+  useAccountSummary,
+} from "../legacy-shell/settings/AccountSettings";
 
 const mocks = vi.hoisted(() => ({
   gatewayRequest: vi.fn(),
@@ -14,8 +17,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./gatewayClient", () => ({ gatewayRequest: mocks.gatewayRequest }));
-vi.mock("./useProviderDirectory", () => ({ useNotifyProvidersChanged: () => () => {} }));
-vi.mock("./tracking", () => ({ trackMotion: mocks.trackMotion }));
+vi.mock("../legacy-shell/settings/useProviderDirectory", () => ({
+  useNotifyProvidersChanged: () => () => {},
+}));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: mocks.trackMotion }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;

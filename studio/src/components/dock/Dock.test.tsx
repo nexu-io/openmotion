@@ -5,7 +5,7 @@ import type { DockviewApi } from "dockview-react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as dockLayout from "./dockLayout";
-import { I18nProvider, useI18n } from "../../i18n/I18n";
+import { I18nProvider, useI18n } from "../../legacy-shell/i18n/I18n";
 import { Dock, useDockPanelVisible } from "./Dock";
 import { StudioHostContext } from "../../motion/StudioHost";
 import { parseDockLayout } from "./dockLayoutSchema";

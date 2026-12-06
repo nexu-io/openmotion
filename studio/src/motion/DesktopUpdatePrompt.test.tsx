@@ -8,9 +8,12 @@ import {
   type UniversalHostBridge,
 } from "../../../shared/desktop-contract";
 import type { DesktopUpdateState } from "../../../shared/platform-host";
-import { I18nProvider } from "../i18n/I18n";
-import { invalidateHostCapabilities } from "../utils/platformHost";
-import { DesktopUpdatePrompt, parseReleaseNotesBlocks } from "./DesktopUpdatePrompt";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
+import { invalidateHostCapabilities } from "../legacy-shell/runtime/platformHost";
+import {
+  DesktopUpdatePrompt,
+  parseReleaseNotesBlocks,
+} from "../legacy-shell/chrome/DesktopUpdatePrompt";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act } from "react";
-import { I18nProvider } from "../../i18n/I18n";
+import { I18nProvider } from "../../legacy-shell/i18n/I18n";
 import { Timeline } from "./Timeline";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {

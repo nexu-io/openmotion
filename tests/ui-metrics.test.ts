@@ -50,7 +50,10 @@ test("adoption follows import identity; deltas preserve duplicates and ignore li
   );
   write("studio/src/ui.ts", "export {Button as Action} from 'open-design-ui/button'");
   write("studio/src/demo.test.tsx", "export const fixture = <button/>");
-  write("studio/src/components/ComponentInspector.tsx", "export const inspector = <button/>");
+  write(
+    "studio/src/legacy-shell/components/ComponentInspector.tsx",
+    "export const inspector = <button/>",
+  );
   write("web/demo.css", ".card { color:var(--motion-surface); border-radius:9px }");
   write("mcp-ui/cards/build/bundle.css", ".compiled { color: #abc }");
   write("mcp-ui/cards/app.css", ".card { padding: var(--motion-space-4) }");

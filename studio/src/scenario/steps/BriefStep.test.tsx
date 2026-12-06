@@ -2,7 +2,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StepIteration } from "../../../../shared/scenario-runs";
-import { I18nProvider } from "../../i18n/I18n";
+import { I18nProvider } from "../../legacy-shell/i18n/I18n";
 import { BriefStep } from "./BriefStep";
 import { createStepProps, makeBaseRun, mountStep, setFieldValue } from "./stepTestHelpers";
 

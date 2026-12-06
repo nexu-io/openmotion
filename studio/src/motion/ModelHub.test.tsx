@@ -30,14 +30,14 @@ vi.mock("./useMediaCatalog", () => ({
     retry: () => {},
   }),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 import { ModelHub } from "./ModelHub";
 import { BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
 import { findModelHub } from "./modelHubs";
 import { creationModels } from "./creationModels";
 import { mediaEditorDestination } from "./creativeStudios";
 import { gptImageStory, storyModels } from "./exploreModelStories";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import modelHubUi from "../i18n/model-hub-ui.json";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReviewComment, ReviewCommentsInput } from "../../../shared/review-comments";
 import type { DomEditSelection } from "../components/editor/domEditingTypes";
 import { makeSelection } from "../hooks/domSelectionTestHarness";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { usePlayerStore } from "../player/store/playerStore";
 import { ReviewCommentsPanel } from "./ReviewCommentsPanel";
 import { useReviewMarkupStore } from "./reviewMarkupStore";

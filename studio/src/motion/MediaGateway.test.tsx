@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MediaGatewayProvider, useMediaGateway } from "./MediaGatewayContext";
 import { MotionTimelineMedia } from "./MotionTimelineMedia";
 import { usePlayerStore } from "../player/store/playerStore";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import type { GenerationJob, Model } from "./gatewayClient";
 import { MediaGenerator } from "./MediaGenerator";
 import { ArtifactViewActive } from "./ArtifactViewState";

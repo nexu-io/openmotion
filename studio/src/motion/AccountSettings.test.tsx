@@ -3,18 +3,18 @@ import { subscribeLegacyAccountChanges } from "../legacy-host/accountChanges";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider, type Locale } from "../i18n/I18n";
+import { I18nProvider, type Locale } from "../legacy-shell/i18n/I18n";
 import {
   AccountSettings,
   buildLoginUrl,
   type CloudAccountSummary,
   type PersonalAccessTokenRecord,
-} from "./AccountSettings";
+} from "../legacy-shell/settings/AccountSettings";
 import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
 import {
   getBrowserTrackingDeviceId,
   resetBrowserTrackingDeviceIdForTests,
-} from "./trackingDeviceId";
+} from "../legacy-shell/tracking/trackingDeviceId";
 import { getPrivateSwrIdentity } from "./swrCache";
 
 const hooks = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ vi.mock("./pageTracking", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./pageTracking")>()),
   reportSettingsClick: hooks.settingsClick,
 }));
-vi.mock("./useProviderDirectory", () => ({
+vi.mock("../legacy-shell/settings/useProviderDirectory", () => ({
   useNotifyProvidersChanged: () => hooks.notifyProvidersChanged,
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

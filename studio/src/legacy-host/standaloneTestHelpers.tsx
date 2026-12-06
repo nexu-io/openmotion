@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ShellProvider } from "@opendesignai/shell-sdk/react";
-import { LOCALE_STORAGE_KEY } from "../i18n/localePreference";
+import { LOCALE_STORAGE_KEY } from "../legacy-shell/i18n/localePreference";
 import { I18nProvider, type Locale } from "../motion/shell/i18n";
 import { LegacySettingsBinding } from "../motion/shell/legacySettings";
 import { safeLocalStorage } from "../utils/safeStorage";

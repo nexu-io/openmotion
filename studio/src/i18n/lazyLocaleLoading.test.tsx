@@ -13,7 +13,7 @@ import {
   sourceMessage,
   translate,
   useI18n,
-} from "./I18n";
+} from "../legacy-shell/i18n/I18n";
 import {
   NON_ENGLISH_LOCALES,
   isKnownMessage,

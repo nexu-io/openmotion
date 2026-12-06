@@ -27,7 +27,7 @@ vi.mock("./AssetsPage", () => ({
   ),
 }));
 vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("./ArtifactViewer", () => ({
   ArtifactViewer: ({ artifact }: { artifact: { projectId: string } }) => {
     const report = useWorkspaceEdits()!.report;
@@ -1518,7 +1518,7 @@ it("opens a Video feature scene from Explore under Video without a legacy Cinema
 });
 
 it("reports Explore once per arrival and its spotlight, index links and top navigation as catalogue ids", async () => {
-  const { trackMotion } = (await import("./tracking")) as unknown as {
+  const { trackMotion } = (await import("../legacy-shell/tracking/tracking")) as unknown as {
     trackMotion: ReturnType<typeof vi.fn>;
   };
   trackMotion.mockClear();
@@ -2519,7 +2519,7 @@ it("opens Black Friday from the second Explore slide and reuses the native Skill
 });
 
 it("browses Cinema templates and opens editable generation drafts without submitting", async () => {
-  const { trackMotion } = await import("./tracking");
+  const { trackMotion } = await import("../legacy-shell/tracking/tracking");
   await mount();
   await click("Cinema Studio");
   expect(page()).toMatchObject({ cinemaLanding: true, studio: null });

@@ -21,7 +21,7 @@ import {
   consumeExternalCheckoutPending,
   subscribeEntitlementModal,
 } from "./runtime/entitlementModalBus";
-import { resetAccountSummaryCacheForTest } from "./AccountSettings";
+import { resetAccountSummaryCacheForTest } from "../legacy-shell/settings/AccountSettings";
 import { buildSubscriptionUrl } from "./runtime/accountOffer";
 import { buildMagi2ConsolePlanUrl } from "./campaign/magi2LaunchModalConfig";
 import { loadGateway } from "./gatewayClient";
@@ -30,7 +30,7 @@ import { HubVideoWall } from "./HubVideoWall";
 
 let Surface = BillingSurface;
 vi.mock("./MotionApp", () => ({ MotionApp: () => <Surface /> }));
-vi.mock("./ModelSettings", () => ({
+vi.mock("../legacy-shell/settings/ModelSettings", () => ({
   ModelSettings: ({ onClose }: { onClose: () => void }) => (
     <Button onClick={onClose}>Close model settings</Button>
   ),
@@ -39,7 +39,7 @@ vi.mock("./pageTracking", () => ({
   reportSettingsClick: vi.fn(),
   reportDiagnosticExport: vi.fn(),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 
 function ModelsEntry() {
   const gateway = useMediaGateway();

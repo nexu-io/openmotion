@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { ModelSwitcher } from "./ModelSwitcher";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 it("keeps the model picker open after a failed selection and only retries on another click", async () => {

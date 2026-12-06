@@ -1,1 +1,4 @@
-export { StandaloneHeaderActions, StandaloneHeaderBrand } from "../ApplicationChrome";
+export {
+  StandaloneHeaderActions,
+  StandaloneHeaderBrand,
+} from "../../legacy-shell/chrome/ApplicationChrome";

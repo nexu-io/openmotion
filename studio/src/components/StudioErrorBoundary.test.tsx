@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import React, { act } from "react";
-import { I18nProvider, translate } from "../i18n/I18n";
+import { I18nProvider, translate } from "../legacy-shell/i18n/I18n";
 import { StudioHostContext, useStudioHost } from "../motion/StudioHost";
 import { createRoot } from "react-dom/client";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";

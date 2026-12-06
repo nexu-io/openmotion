@@ -5,7 +5,7 @@ import { act, useState, type ComponentProps } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AssetComposer, type AssetDraft } from "./AssetComposer";
-import { resetAccountSummaryCacheForTest } from "./AccountSettings";
+import { resetAccountSummaryCacheForTest } from "../legacy-shell/settings/AccountSettings";
 import type { Model } from "../../../shared/gateway";
 import { imageFeaturePrompt } from "../../../shared/image-features";
 import { videoFeaturePrompt } from "../../../shared/video-features";

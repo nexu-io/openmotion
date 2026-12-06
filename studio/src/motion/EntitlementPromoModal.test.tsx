@@ -4,13 +4,13 @@ import { resolve } from "node:path";
 import { act, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { EntitlementPromoModal } from "./EntitlementPromoModal";
+import { EntitlementPromoModal } from "../legacy-shell/billing/EntitlementPromoModal";
 
 vi.mock("@/shell/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({ t: (text: string) => text, locale: "en" }),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let host: HTMLDivElement;

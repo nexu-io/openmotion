@@ -10,7 +10,9 @@ import { watchLegacyStorage } from "./storage";
 import { LegacyStudioSlots } from "./LegacyStudioSlots";
 
 const ModelSettings = lazy(() =>
-  import("../motion/ModelSettings").then(({ ModelSettings }) => ({ default: ModelSettings })),
+  import("../legacy-shell/settings/ModelSettings").then(({ ModelSettings }) => ({
+    default: ModelSettings,
+  })),
 );
 
 export function mountLegacyStudio(

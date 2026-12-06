@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { pageMetadata } from "../../../packages/design-system/metadata.js";
-import { I18nProvider, LOCALE_STORAGE_KEY, languages, useI18n } from "../i18n/I18n";
+import { I18nProvider, LOCALE_STORAGE_KEY, languages, useI18n } from "../legacy-shell/i18n/I18n";
 import * as localeChunks from "../motion/i18n/importLocaleChunk";
 import { preloadAllLocales, resetLoadedLocalesForTest } from "../motion/i18n/messages";
 import * as recoveryStore from "../motion/runtime/authRecoveryStore";
@@ -318,7 +318,7 @@ it("returns the latest account when a legacy refresh overtakes the SDK read", as
 }) => {
   const { connectShell } = await import("@opendesignai/shell-sdk");
   const { refreshAccountSummary, resetAccountSummaryCacheForTest } =
-    await import("../motion/AccountSettings");
+    await import("../legacy-shell/settings/AccountSettings");
   const { context, dispose } = createLegacyHost();
   resetAccountSummaryCacheForTest();
   const stale = Promise.withResolvers<Response>();
@@ -346,7 +346,8 @@ it("only shares ordinary account reads and keeps the newest account after a chan
   onTestFinished,
 }) => {
   const { connectShell } = await import("@opendesignai/shell-sdk");
-  const { resetAccountSummaryCacheForTest } = await import("../motion/AccountSettings");
+  const { resetAccountSummaryCacheForTest } =
+    await import("../legacy-shell/settings/AccountSettings");
   const { context, dispose } = createLegacyHost();
   resetAccountSummaryCacheForTest();
   const ordinary = Promise.withResolvers<Response>();

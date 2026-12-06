@@ -1,1 +1,1 @@
-export { modelKindLabel, typeIcons } from "../ModelEditor";
+export { modelKindLabel, typeIcons } from "../../legacy-shell/settings/ModelEditor";

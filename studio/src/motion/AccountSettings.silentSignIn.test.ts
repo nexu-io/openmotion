@@ -3,19 +3,24 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const hooks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("./gatewayClient", () => ({ gatewayRequest: hooks.request }));
-vi.mock("./useProviderDirectory", () => ({ useNotifyProvidersChanged: () => () => {} }));
+vi.mock("../legacy-shell/settings/useProviderDirectory", () => ({
+  useNotifyProvidersChanged: () => () => {},
+}));
 vi.mock("./runtime/entitlementModalBus", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./runtime/entitlementModalBus")>()),
   isCloudWebMode: () => true,
 }));
 
-import { refreshAccountSummary, resetAccountSummaryCacheForTest } from "./AccountSettings";
+import {
+  refreshAccountSummary,
+  resetAccountSummaryCacheForTest,
+} from "../legacy-shell/settings/AccountSettings";
 import {
   isOdSilentSignInPending,
   odSilentSignInFrame,
   optOutOfOdSilentSignIn,
   resetOdSilentSignInForTest,
-} from "./odSilentSignIn";
+} from "../legacy-shell/session/odSilentSignIn";
 
 const originalRun = odSilentSignInFrame.run;
 const unauthorized = () => Object.assign(new Error("Unauthorized"), { status: 401 });

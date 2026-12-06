@@ -63,7 +63,7 @@ const setStrip = (size: typeof EMPTY_STRIP) =>
   });
 
 import { AudioWaveform, drawWaveformCanvas } from "./AudioWaveform";
-import { I18nProvider } from "../../i18n/I18n";
+import { I18nProvider } from "../../legacy-shell/i18n/I18n";
 import { thumbnailScheduler, type ThumbnailRequest } from "../lib/thumbnailScheduler";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

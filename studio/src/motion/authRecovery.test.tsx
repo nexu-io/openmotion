@@ -4,7 +4,7 @@ import { createFakeHost } from "@opendesignai/contracts/testing";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import {
   AUTH_PENDING_DRAFT_KEY,
   AuthRecoveryNotice,
@@ -18,7 +18,7 @@ import {
   readPersistedStudioDrafts,
   saveAuthPendingDraft,
   savePersistedStudioDraft,
-} from "./authRecovery";
+} from "../legacy-shell/session/authRecovery";
 import { navigateWorkspaceHistory } from "./runtime/workspaceHistory";
 import { assetRequest } from "./assetClient";
 import { connectMotionSession } from "./sessionSdk";

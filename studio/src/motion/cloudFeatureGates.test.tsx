@@ -3,12 +3,12 @@ import { act, useEffect, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LegacyStudioSlots } from "../legacy-host/LegacyStudioSlots";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { CLOUD_P1_FEATURES, setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
 import { providerSettingsPreview } from "../../../shared/workspace-url";
 import { MotionApp } from "./MotionApp";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "../legacy-shell/tracking/tracking";
 import { useWorkspaceEdits } from "./shell/workspaceEdits";
 import { preloadAllWorkspacePages } from "./router/lazyPages";
 import { AssetsPage } from "./AssetsPage";
@@ -32,7 +32,7 @@ const studioMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("./ArtifactViewer", () => ({
   ArtifactViewer: ({ artifact }: { artifact: { projectId: string } }) => {
     const report = useWorkspaceEdits()!.report;

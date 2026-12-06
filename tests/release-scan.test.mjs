@@ -212,7 +212,7 @@ test("the approved public Tracert collector URL is permitted only inside bundled
       assert(privacyFindings(bundlePath, bad, kind).some((hit) => hit.rule === "internal-link"));
     }
     for (const nonBundle of [
-      "studio/src/motion/tracertClient.ts",
+      "studio/src/legacy-shell/tracking/tracertClient.ts",
       "deploy/.env.example",
       "studio/build/index.html",
       "studio/build/editor-assets/tracert-a1b2c3d4.css",

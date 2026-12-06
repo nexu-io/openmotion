@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { connectShell } from "@opendesignai/shell-sdk";
 import { expect, it, vi } from "vitest";
-import { refreshAccountSummary } from "../motion/AccountSettings";
+import { refreshAccountSummary } from "../legacy-shell/settings/AccountSettings";
 import { createLegacyHost } from "./bridge";
 
 it("validates event namespaces and forwards legacy catalog invalidation until disposal", async ({

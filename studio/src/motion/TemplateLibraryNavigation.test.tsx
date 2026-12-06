@@ -3,15 +3,15 @@ import React, { act, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { MotionApp } from "./MotionApp";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { WorkspaceFrame, useWorkspaceChrome } from "./navigation/WorkspaceFrame";
 import { preloadAllWorkspacePages } from "./router/lazyPages";
 
 const editor = vi.hoisted(() => ({ mounts: 0, unmounts: 0 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 // Guest renders mount Google One Tap, which now requests its challenge at once; it is covered by googleOneTap.test.tsx.
-vi.mock("./googleOneTap", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./googleOneTap")>()),
+vi.mock("../legacy-shell/session/googleOneTap", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../legacy-shell/session/googleOneTap")>()),
   MotionGoogleOneTap: () => null,
 }));
 // Keep workspace routing, polling and the library real; replace only the native editor.

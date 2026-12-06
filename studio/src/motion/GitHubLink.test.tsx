@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { GitHubLink } from "./GitHubLink";
+import { GitHubLink } from "../legacy-shell/chrome/GitHubLink";
 import { GITHUB_REPOSITORY, readRepositoryStars } from "./runtime/githubRepository";
 
 vi.mock("./runtime/githubRepository", async (importOriginal) => ({

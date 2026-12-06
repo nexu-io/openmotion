@@ -6,7 +6,7 @@ import {
   defaultParameters,
   modelIdError,
   providerNameError,
-} from "./settingsValidation";
+} from "../legacy-shell/settings/settingsValidation";
 
 it.each([
   ["https://api.example.com/v1", true],

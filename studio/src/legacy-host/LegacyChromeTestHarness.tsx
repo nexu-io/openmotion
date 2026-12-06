@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { LegacySettingsBinding } from "../motion/shell/legacySettings";
-import type { Locale } from "../i18n/I18n";
+import type { Locale } from "../legacy-shell/i18n/I18n";
 import { LegacyStudioSlots } from "./LegacyStudioSlots";
 import { standaloneLanguage } from "./standaloneTestHelpers";
 

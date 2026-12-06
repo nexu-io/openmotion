@@ -3,9 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WorkspaceFrame, WorkspaceMenuButton } from "./navigation/WorkspaceFrame";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 vi.mock("./useWorkspace", () => ({
   navigateWorkspace: vi.fn(),
   useWorkspace: () => ({
@@ -23,7 +23,9 @@ vi.mock("./useWorkspace", () => ({
     rename: vi.fn(),
   }),
 }));
-vi.mock("./AccountSettings", () => ({ useAccountSummary: () => ({ account: null }) }));
+vi.mock("../legacy-shell/settings/AccountSettings", () => ({
+  useAccountSummary: () => ({ account: null }),
+}));
 vi.mock("./ModelSwitcher", () => ({ ModelSwitcher: () => null }));
 vi.mock("./runtime/githubRepository", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./runtime/githubRepository")>()),

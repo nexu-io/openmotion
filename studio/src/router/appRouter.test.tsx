@@ -20,7 +20,7 @@ import {
   workspaceHistoryIndex,
   writeWorkspaceHistory,
 } from "../motion/runtime/workspaceHistory";
-import { I18nProvider, ensureLocaleLoaded } from "../i18n/I18n";
+import { I18nProvider, ensureLocaleLoaded } from "../legacy-shell/i18n/I18n";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

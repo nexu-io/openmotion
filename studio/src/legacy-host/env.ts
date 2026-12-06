@@ -1,6 +1,6 @@
 import type { RuntimeEnv } from "@opendesignai/contracts";
 import { getCachedCloudDisklessMode } from "../motion/runtime/cloudRuntime";
-import { isDesktopApp } from "../utils/platformHost";
+import { isDesktopApp } from "../legacy-shell/runtime/platformHost";
 
 export function legacyRuntimeEnv(): RuntimeEnv {
   return {

@@ -2,19 +2,19 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { consumeExternalCheckoutPending } from "./runtime/entitlementModalBus";
 import { setCampaignsEnabled } from "./campaign";
 import { campaignPricingUrl } from "./campaignAttribution";
-import { PricingEntry } from "./PricingEntry";
-import { trackMotion } from "./tracking";
+import { PricingEntry } from "../legacy-shell/billing/PricingEntry";
+import { trackMotion } from "../legacy-shell/tracking/tracking";
 
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 const accountSummaryHook = vi.hoisted(() => ({
   account: null as Record<string, unknown> | null,
   error: false,
 }));
-vi.mock("./AccountSettings", () => ({
+vi.mock("../legacy-shell/settings/AccountSettings", () => ({
   useAccountSummary: () => ({
     account: accountSummaryHook.account,
     error: accountSummaryHook.error,

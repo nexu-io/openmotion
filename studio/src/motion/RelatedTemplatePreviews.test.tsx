@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { GalleryTemplate } from "../../../shared/catalog";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { RelatedTemplatePreviews } from "./RelatedTemplatePreviews";
 
 const telemetry = vi.hoisted(() => ({ section: vi.fn(), card: vi.fn() }));

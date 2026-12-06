@@ -9,7 +9,7 @@ import type { EventFields } from "../../../tracking/core.ts";
 import type { StudioEvent, studioEvents } from "../../../tracking/events.ts";
 import { studioUsageProperties } from "../../../tracking/studio-properties.ts";
 import { tracker } from "../motion/shell/tracking";
-import { flushMotionTracking, trackMotion } from "../motion/tracking";
+import { flushMotionTracking, trackMotion } from "../legacy-shell/tracking/tracking";
 
 declare const __STUDIO_VERSION__: string;
 

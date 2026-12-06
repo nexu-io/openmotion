@@ -117,7 +117,7 @@ it("opt-out during configuration clears old calls; re-enable accepts only new op
   });
   vi.stubGlobal("fetch", fetcher);
   await standalone();
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { flushStudioUsage } = await import("./studioTracking");
   const initializing = tracking.initializeTracking();
@@ -151,7 +151,7 @@ it("bounds calls waiting for configuration and retains the opening-page context"
   const { packets, urls } = await collector();
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { flushStudioUsage } = await import("./studioTracking");
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   for (let i = 0; i < 1000; i++) trackStudioEvent("playback", { action: "play" });
   await flushStudioUsage();
   expect(packets).toHaveLength(16);

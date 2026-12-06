@@ -3,7 +3,7 @@ import React, { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConnectionDialog } from "./ConnectionDialog";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 
 vi.mock("../../../web/connect", () => ({
   mountConnection: () => ({

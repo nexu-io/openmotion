@@ -8,9 +8,13 @@ import {
 } from "@opendesignai/contracts";
 import { flushSync } from "react-dom";
 import { pageMetadata } from "../../../packages/design-system/metadata.js";
-import { browserLocale, LOCALE_STORAGE_KEY, readLocale } from "../i18n/localePreference";
+import {
+  browserLocale,
+  LOCALE_STORAGE_KEY,
+  readLocale,
+} from "../legacy-shell/i18n/localePreference";
 import { ensureLocaleLoaded, isLocale, languages, type Locale } from "../motion/i18n/messages";
-import { syncDesktopLocale } from "../utils/platformHost";
+import { syncDesktopLocale } from "../legacy-shell/runtime/platformHost";
 import { safeLocalStorage } from "../utils/safeStorage";
 
 export function createLegacyI18n() {

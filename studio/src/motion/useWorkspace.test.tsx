@@ -7,7 +7,7 @@ import { registerWorkspaceHistoryBridge } from "./runtime/workspaceHistory";
 import { observeStudioSavedAt } from "../utils/studioSaveState";
 import { useWorkspace } from "./useWorkspace";
 import { notifyProjectActivity } from "./workspaceRefresh";
-import { I18nProvider, useI18n } from "../i18n/I18n";
+import { I18nProvider, useI18n } from "../legacy-shell/i18n/I18n";
 import { languages, translate } from "./i18n/messages";
 import { connectMotionSession } from "./sessionSdk";
 

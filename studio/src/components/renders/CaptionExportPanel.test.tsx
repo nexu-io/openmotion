@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { I18nProvider } from '../../i18n/I18n';
+import { I18nProvider } from '../../legacy-shell/i18n/I18n';
 import { CaptionExportPanel } from './CaptionExportPanel';
 const state = vi.hoisted(() => ({ projectId: 'p', activeCompPath: 'index.html', fail: false, empty: false, save: vi.fn<() => Promise<void>>(), request: vi.fn(), download: vi.fn() }));
 vi.mock('../../contexts/StudioContext', () => ({ useStudioShellContext: () => ({ projectId: state.projectId, activeCompPath: state.activeCompPath, waitForPendingDomEditSaves: state.save, writeBlockedReason: null }) }));

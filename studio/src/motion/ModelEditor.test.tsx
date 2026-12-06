@@ -2,9 +2,9 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { ModelEditor } from "./ModelEditor";
+import { ModelEditor } from "../legacy-shell/settings/ModelEditor";
 import { ModelCatalog } from "./ModelCatalog";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import type { DirectoryModel, ProviderConnection } from "../../../shared/provider-directory";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;

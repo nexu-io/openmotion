@@ -22,7 +22,7 @@ import type { GalleryTemplate } from "../../../shared/catalog";
 import "../legacy-host/standaloneTracking.testHelpers";
 
 const rows = vi.hoisted(() => [] as { event: string; properties: Record<string, unknown> }[]);
-vi.mock("./tracking", () => ({
+vi.mock("../legacy-shell/tracking/tracking", () => ({
   trackMotion: vi.fn(async (event, properties) => {
     rows.push({ event, properties });
     return "queued";

@@ -1,7 +1,7 @@
-import { readLocale } from "./i18n/localePreference";
+import { readLocale } from "./legacy-shell/i18n/localePreference";
 import { importLocaleChunk } from "./motion/i18n/importLocaleChunk";
 import { bindVitePreloadErrorReload, warmModule } from "./motion/runtime/chunkLoadRecovery";
-import { isInitialExplore } from "./router/initialExplore";
+import { isInitialExplore } from "./legacy-shell/runtime/initialExplore";
 import { loadExplorePage } from "./motion/router/pageImports";
 
 const unbindPreloadErrorReload = bindVitePreloadErrorReload(window, {

@@ -3,7 +3,7 @@ import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { MediaGenerator } from "./MediaGenerator";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { usePlayerStore } from "../player/store/playerStore";
 import { TimelineMediaActionError } from "../utils/timelineMediaActionError";
 import { StudioSaveHttpError, StudioSaveNetworkError } from "../utils/studioSaveDiagnostics";

@@ -12,7 +12,7 @@ import { createStudioPendingEdits, useStudioPendingEdits } from "../utils/studio
 import { createWorkspaceHistory } from "./runtime/workspaceHistory";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { preloadAllWorkspacePages } from "./router/lazyPages";
-import { translate } from "../i18n/I18n";
+import { translate } from "../legacy-shell/i18n/I18n";
 import englishReadme from "../../../README.md?raw";
 import chineseReadme from "../../../README.zh-CN.md?raw";
 import discordLogo from "./runtime/community-discord.svg";
@@ -20,7 +20,7 @@ import feishuLogo from "../../../packages/design-system/brand/community-feishu.s
 import { GITHUB_REPOSITORY } from "./runtime/githubRepository";
 import { StudioHeader } from "../components/StudioHeader";
 import { useMotionHistoryOperation } from "./MotionHistoryState";
-import { trackMotion } from "./tracking";
+import { trackMotion } from "../legacy-shell/tracking/tracking";
 import { AssetImportMenu } from "./AssetLibraryImport";
 import { readFileSync } from "node:fs";
 import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
@@ -28,9 +28,9 @@ import "../legacy-host/standaloneTracking.testHelpers";
 vi.mock("./assetClient", () => ({
   assetRequest: vi.fn(async () => ({ assets: [], total: 0, nextOffset: null })),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
-vi.mock("./AccountSettings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./AccountSettings")>()),
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../legacy-shell/settings/AccountSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../legacy-shell/settings/AccountSettings")>()),
   useAccountSummary: () => ({ account: null }),
 }));
 vi.mock("./ExploreStudios", async () => {
@@ -44,7 +44,7 @@ vi.mock("./ExploreStudios", async () => {
     },
   };
 });
-vi.mock("./SettingsCenter", () => ({
+vi.mock("../legacy-shell/settings/SettingsCenter", () => ({
   SettingsCenter: ({ onBack }: { onBack: () => void }) => (
     <section data-testid="settings-center">
       <button type="button" onClick={onBack}>

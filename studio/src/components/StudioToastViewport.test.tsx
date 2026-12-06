@@ -3,10 +3,10 @@ import { StrictMode, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useToast } from '../hooks/useToast';
-import { I18nProvider } from '../i18n/I18n';
+import { I18nProvider } from '../legacy-shell/i18n/I18n';
 import { StudioToastViewport } from './StudioToastViewport';
-import { StudioConnectionToast } from './StudioConnectionToast';
-import { SettingsDialog } from '../motion/settingsPrimitives';
+import { StudioConnectionToast } from '../legacy-shell/components/StudioConnectionToast';
+import { SettingsDialog } from '../legacy-shell/settings/settingsPrimitives';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, host: HTMLDivElement;

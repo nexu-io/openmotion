@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackLayer } from './FeedbackLayer';
 import { mountFeedbackLayer } from '../../../web/feedback-layer';
-import { SettingsDialog } from '../motion/settingsPrimitives';
+import { SettingsDialog } from '../legacy-shell/settings/settingsPrimitives';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => { document.body.innerHTML = ''; vi.restoreAllMocks(); });

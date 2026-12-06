@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import englishReadme from "../../../README.md?raw";
 import chineseReadme from "../../../README.zh-CN.md?raw";
-import { I18nProvider, languages, translate, type Locale } from "../i18n/I18n";
+import { I18nProvider, languages, translate, type Locale } from "../legacy-shell/i18n/I18n";
 import { McpConnectionPage } from "./McpConnectionPage";
 import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
@@ -27,7 +27,9 @@ import "../legacy-host/standaloneTracking.testHelpers";
 
 // Reporting is covered separately. Its lazy initialization/retries must not
 // add transport requests to this page's discovery and read-only assertions.
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(async () => "disabled") }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({
+  trackMotion: vi.fn(async () => "disabled"),
+}));
 vi.mock("./useWorkspace", () => ({
   motionApi: async (path: string, options: RequestInit) => {
     const response = await fetch("/motion-api" + path, options);

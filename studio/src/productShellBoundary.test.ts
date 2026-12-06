@@ -301,7 +301,7 @@ describe("Studio product shell boundary", () => {
   it("keeps project sidebar navigation out of the standalone application chrome", async () => {
     const sidebar = path.join(studioDir, "src/motion/navigation/WorkspaceProjectNavigation.tsx");
     const adapter = path.join(studioDir, "src/motion/shell/applicationChrome.ts");
-    const chrome = path.join(studioDir, "src/motion/ApplicationChrome.tsx");
+    const chrome = path.join(studioDir, "src/legacy-shell/chrome/ApplicationChrome.tsx");
     const references = await resolvedModuleSites(sidebar, await getStudioResolver());
     expect
       .soft(references.flatMap(({ targets }) => targets))

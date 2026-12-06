@@ -6,7 +6,7 @@ const { loadExplorePage, importLocaleChunk } = vi.hoisted(() => ({
 }));
 vi.mock("./main", () => ({})); // The shell never mounts in this test.
 vi.mock("./motion/router/pageImports", () => ({ loadExplorePage }));
-vi.mock("./i18n/localePreference", () => ({ readLocale: () => "zh-CN" }));
+vi.mock("./legacy-shell/i18n/localePreference", () => ({ readLocale: () => "zh-CN" }));
 vi.mock("./motion/i18n/importLocaleChunk", () => ({ importLocaleChunk }));
 
 async function start(url: string, saveData = false) {

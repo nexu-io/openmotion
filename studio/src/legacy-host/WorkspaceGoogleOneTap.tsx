@@ -1,6 +1,9 @@
 import { useCallback, useRef } from "react";
-import { buildLoginUrl, useAccountSummary } from "../motion/AccountSettings";
-import { MotionGoogleOneTap, type RegisteredLoginErrorCode } from "../motion/googleOneTap";
+import { buildLoginUrl, useAccountSummary } from "../legacy-shell/settings/AccountSettings";
+import {
+  MotionGoogleOneTap,
+  type RegisteredLoginErrorCode,
+} from "../legacy-shell/session/googleOneTap";
 import { requestSignIn } from "../motion/sessionSdk";
 import type { GoogleOneTapProps } from "../motion/StandaloneSlotsContext";
 import { useI18n } from "../motion/shell/i18n";

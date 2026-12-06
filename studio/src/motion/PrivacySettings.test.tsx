@@ -2,17 +2,17 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n, translate } from "../i18n/I18n";
-import { PrivacySettings } from "./PrivacySettings";
+import { I18nProvider, useI18n, translate } from "../legacy-shell/i18n/I18n";
+import { PrivacySettings } from "../legacy-shell/settings/PrivacySettings";
 import {
   HOST_CAPABILITIES,
   hostOk,
   type UniversalHostBridge,
 } from "../../../shared/desktop-contract";
-import { invalidateHostCapabilities } from "../utils/platformHost";
+import { invalidateHostCapabilities } from "../legacy-shell/runtime/platformHost";
 
 const hooks = vi.hoisted(() => ({ enabled: vi.fn() }));
-vi.mock("./tracking", () => ({ setMotionTrackingEnabled: hooks.enabled }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ setMotionTrackingEnabled: hooks.enabled }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
 afterEach(() => {

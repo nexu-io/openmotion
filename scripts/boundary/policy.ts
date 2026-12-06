@@ -8,27 +8,12 @@ export const baselineFile = "scripts/boundary/shell-import-baseline.tsv";
 export const testPattern =
   /\.(?:test|spec)\.|\/(?:__tests__|__fixtures__)\/|\/test-setup\.ts$|(?:Test(?:Harness|Mocks|Helpers)|testHelpers)\.tsx?$|\/webmcpTestUtils\.ts$/;
 export const shellEntries: Record<string, string> = {
-  "studio/src/components/StudioConnectionToast.tsx": "frameNotices",
-  "studio/src/i18n/I18n.tsx": "i18n",
-  "studio/src/i18n/localePreference.ts": "i18n",
-  "studio/src/motion/AccountOfferBadge.tsx": "billingBadge",
-  "studio/src/motion/AccountSettings.tsx": "session",
-  "studio/src/motion/ApplicationChrome.tsx": "applicationChrome",
-  "studio/src/motion/DesktopUpdatePrompt.tsx": "frameNotices",
-  "studio/src/motion/DiagnosticExport.tsx": "diagnosticExport",
-  "studio/src/motion/EntitlementModalHost.tsx": "billing",
-  "studio/src/motion/EntitlementTouchpointCards.tsx": "billingCards",
-  "studio/src/motion/GitHubLink.tsx": "githubLink",
-  "studio/src/motion/ModelEditor.tsx": "modelEditor",
-  "studio/src/motion/ModelSettings.tsx": "modelSettings",
-  "studio/src/motion/ProviderSetupNotice.tsx": "modelSetup",
-  "studio/src/motion/authRecovery.tsx": "frameNotices",
-  "studio/src/motion/googleOneTap.tsx": "frameNotices",
-  "studio/src/motion/settingsPrimitives.tsx": "settings",
-  "studio/src/motion/tracking.ts": "tracking",
-  "studio/src/motion/useProviderDirectory.ts": "modelDirectory",
-  "studio/src/styles/shellPrimitives.css": "theme.css",
-  "studio/src/utils/platformHost.ts": "host",
+  "studio/src/legacy-shell/chrome/ApplicationChrome.tsx": "applicationChrome",
+  "studio/src/legacy-shell/i18n/I18n.tsx": "i18n",
+  "studio/src/legacy-shell/i18n/localePreference.ts": "i18n",
+  "studio/src/legacy-shell/settings/ModelEditor.tsx": "modelEditor",
+  "studio/src/legacy-shell/settings/useProviderDirectory.ts": "modelDirectory",
+  "studio/src/legacy-shell/shellPrimitives.css": "theme.css",
 };
 export const interfaces = new Set([
   "studio/src/motion/i18n/importLocaleChunk.ts",

@@ -2,7 +2,7 @@
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n } from "./I18n";
+import { I18nProvider, useI18n } from "../legacy-shell/i18n/I18n";
 import { translate } from "../motion/i18n/messages";
 import { EasePresetGrid, EaseModeToggle } from "../components/editor/EaseModeControls";
 import { EaseCurveSection } from "../components/editor/EaseCurveSection";

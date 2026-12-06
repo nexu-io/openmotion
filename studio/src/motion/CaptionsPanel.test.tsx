@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { CaptionsPanel } from "./CaptionsPanel";
 import { TimelineCaptionsMenu } from "./TimelineCaptionsMenu";
 import { DEFAULT_CAPTION_SETTINGS } from "../../../shared/caption-style";

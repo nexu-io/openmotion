@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import type { PoolItem } from "../../../shared/scenario-runs";
 import { findScenario } from "../../../shared/scenarios";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import * as assetClient from "../motion/assetClient";
 import { AssetUploadError } from "../motion/assetUploadError";
 import { AssetPoolPanel, type AssetPoolPanelProps } from "./AssetPoolPanel";

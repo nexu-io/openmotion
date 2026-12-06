@@ -119,7 +119,7 @@ it('drops both events after opt-out and reports only new attempts after re-enabl
   const { packets } = collector();
   const { beginStudioIo } = await import('./ioRecovery');
   const { flushStudioUsage } = await import('../motion/studioTracking');
-  const tracking = await import('../motion/tracking');
+  const tracking = await import('../legacy-shell/tracking/tracking');
   tracking.setMotionTrackingEnabled(false);
   beginStudioIo('import_files', { requested_count: 1 })({ outcome: 'success', added_count: 1 });
   await flushStudioUsage();

@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Model } from "../../../../shared/gateway";
 import type { PoolItem, StepIteration } from "../../../../shared/scenario-runs";
-import { I18nProvider } from "../../i18n/I18n";
+import { I18nProvider } from "../../legacy-shell/i18n/I18n";
 import { MediaStep } from "./MediaStep";
 import { createStepProps, makeBaseRun, mountStep, setFieldValue } from "./stepTestHelpers";
 

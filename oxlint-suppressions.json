@@ -3421,6 +3421,145 @@
       "count": 1
     }
   },
+  "studio/src/legacy-shell/billing/EntitlementPromoModal.tsx": {
+    "od/no-constant-flag": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/billing/EntitlementTouchpointCards.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 2
+    }
+  },
+  "studio/src/legacy-shell/chrome/ApplicationChrome.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/runtime/localConnectBridge.ts": {
+    "od/no-swallowed-catch": {
+      "count": 7
+    }
+  },
+  "studio/src/legacy-shell/runtime/platformHost.ts": {
+    "od/no-swallowed-catch": {
+      "count": 16
+    }
+  },
+  "studio/src/legacy-shell/session/authRecovery.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/session/googleOneTap.tsx": {
+    "od/no-raw-fetch": {
+      "count": 2
+    },
+    "od/no-raw-storage": {
+      "count": 8
+    },
+    "od/no-swallowed-catch": {
+      "count": 14
+    },
+    "od/no-window-bus": {
+      "count": 3
+    },
+    "unicorn/no-useless-spread": {
+      "count": 2
+    }
+  },
+  "studio/src/legacy-shell/session/odSilentSignIn.ts": {
+    "od/no-raw-storage": {
+      "count": 3
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/legacy-shell/settings/AccountSettings.tsx": {
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/settings/AgentSettings.tsx": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    },
+    "react-hooks/exhaustive-deps": {
+      "count": 3
+    }
+  },
+  "studio/src/legacy-shell/settings/DiagnosticExport.tsx": {
+    "od/no-error-message-match": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/settings/ModelEditor.tsx": {
+    "od/no-cjk-literal": {
+      "count": 1
+    },
+    "od/no-locale-branch": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/settings/ModelSettings.tsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/settings/PrivacySettings.tsx": {
+    "react-hooks/exhaustive-deps": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/settings/SettingsCenter.tsx": {
+    "od/no-api-path-literal": {
+      "count": 1
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    },
+    "od/no-swallowed-catch": {
+      "count": 2
+    }
+  },
+  "studio/src/legacy-shell/settings/settingsValidation.ts": {
+    "no-control-regex": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/settings/useProviderDirectory.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/tracking/tracertClient.ts": {
+    "od/no-swallowed-catch": {
+      "count": 13
+    }
+  },
+  "studio/src/legacy-shell/tracking/tracking.ts": {
+    "od/no-api-path-literal": {
+      "count": 2
+    },
+    "od/no-raw-fetch": {
+      "count": 1
+    }
+  },
+  "studio/src/legacy-shell/tracking/trackingDeviceId.ts": {
+    "od/no-raw-storage": {
+      "count": 6
+    },
+    "od/no-swallowed-catch": {
+      "count": 3
+    }
+  },
   "studio/src/main.tsx": {
     "od/no-error-message-match": {
       "count": 1
@@ -3442,14 +3581,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/AccountSettings.tsx": {
-    "od/no-raw-fetch": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "studio/src/motion/AgentConnectionDialog.test.tsx": {
     "od/no-api-path-literal": {
       "count": 1
@@ -3460,24 +3591,11 @@
       "count": 1
     }
   },
-  "studio/src/motion/AgentSettings.tsx": {
-    "od/no-swallowed-catch": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 3
-    }
-  },
   "studio/src/motion/ApplicationChrome.test.tsx": {
     "od/no-raw-storage": {
       "count": 6
     },
     "od/no-window-bus": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/ApplicationChrome.tsx": {
-    "od/no-raw-fetch": {
       "count": 1
     }
   },
@@ -3641,11 +3759,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/DiagnosticExport.tsx": {
-    "od/no-error-message-match": {
-      "count": 1
-    }
-  },
   "studio/src/motion/EntitlementModalHost.test.tsx": {
     "od/no-window-bus": {
       "count": 1
@@ -3656,22 +3769,9 @@
       "count": 2
     }
   },
-  "studio/src/motion/EntitlementPromoModal.tsx": {
-    "od/no-constant-flag": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "studio/src/motion/EntitlementTouchpointCards.test.tsx": {
     "typescript/no-non-null-asserted-optional-chain": {
       "count": 1
-    }
-  },
-  "studio/src/motion/EntitlementTouchpointCards.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 2
     }
   },
   "studio/src/motion/ExploreSpotlight.test.tsx": {
@@ -3768,14 +3868,6 @@
       "count": 3
     }
   },
-  "studio/src/motion/ModelEditor.tsx": {
-    "od/no-cjk-literal": {
-      "count": 1
-    },
-    "od/no-locale-branch": {
-      "count": 1
-    }
-  },
   "studio/src/motion/ModelHub.test.tsx": {
     "od/no-api-path-literal": {
       "count": 1
@@ -3797,11 +3889,6 @@
       "count": 1
     },
     "unicorn/no-new-array": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/ModelSettings.tsx": {
-    "no-unused-vars": {
       "count": 1
     }
   },
@@ -3879,11 +3966,6 @@
       "count": 2
     }
   },
-  "studio/src/motion/PrivacySettings.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "studio/src/motion/ProjectArchives.tsx": {
     "no-control-regex": {
       "count": 1
@@ -3933,17 +4015,6 @@
   "studio/src/motion/ScenarioNavigation.test.tsx": {
     "od/no-api-path-literal": {
       "count": 1
-    }
-  },
-  "studio/src/motion/SettingsCenter.tsx": {
-    "od/no-api-path-literal": {
-      "count": 1
-    },
-    "od/no-raw-fetch": {
-      "count": 1
-    },
-    "od/no-swallowed-catch": {
-      "count": 2
     }
   },
   "studio/src/motion/SkillMedia.tsx": {
@@ -4138,11 +4209,6 @@
       "count": 2
     }
   },
-  "studio/src/motion/authRecovery.tsx": {
-    "od/no-error-message-match": {
-      "count": 1
-    }
-  },
   "studio/src/motion/brandKitClient.ts": {
     "od/no-api-path-literal": {
       "count": 3
@@ -4297,23 +4363,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/googleOneTap.tsx": {
-    "od/no-raw-fetch": {
-      "count": 2
-    },
-    "od/no-raw-storage": {
-      "count": 8
-    },
-    "od/no-swallowed-catch": {
-      "count": 14
-    },
-    "od/no-window-bus": {
-      "count": 3
-    },
-    "unicorn/no-useless-spread": {
-      "count": 2
-    }
-  },
   "studio/src/motion/guestEntryFlow.test.tsx": {
     "od/no-api-path-literal": {
       "count": 11
@@ -4357,14 +4406,6 @@
   },
   "studio/src/motion/odSilentSignIn.test.ts": {
     "od/no-raw-storage": {
-      "count": 2
-    }
-  },
-  "studio/src/motion/odSilentSignIn.ts": {
-    "od/no-raw-storage": {
-      "count": 3
-    },
-    "od/no-swallowed-catch": {
       "count": 2
     }
   },
@@ -4465,11 +4506,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/settingsValidation.ts": {
-    "no-control-regex": {
-      "count": 1
-    }
-  },
   "studio/src/motion/storage.ts": {
     "od/no-swallowed-catch": {
       "count": 2
@@ -4562,27 +4598,6 @@
       "count": 7
     }
   },
-  "studio/src/motion/tracertClient.ts": {
-    "od/no-swallowed-catch": {
-      "count": 13
-    }
-  },
-  "studio/src/motion/tracking.ts": {
-    "od/no-api-path-literal": {
-      "count": 2
-    },
-    "od/no-raw-fetch": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/trackingDeviceId.ts": {
-    "od/no-raw-storage": {
-      "count": 6
-    },
-    "od/no-swallowed-catch": {
-      "count": 3
-    }
-  },
   "studio/src/motion/useAudioWaveforms.ts": {
     "od/no-raw-fetch": {
       "count": 1
@@ -4609,11 +4624,6 @@
   },
   "studio/src/motion/useMediaCatalog.ts": {
     "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
-  "studio/src/motion/useProviderDirectory.ts": {
-    "od/no-swallowed-catch": {
       "count": 1
     }
   },
@@ -5601,11 +5611,6 @@
       "count": 1
     }
   },
-  "studio/src/utils/localConnectBridge.ts": {
-    "od/no-swallowed-catch": {
-      "count": 7
-    }
-  },
   "studio/src/utils/localUploadPreviewStore.ts": {
     "od/no-swallowed-catch": {
       "count": 1
@@ -5643,11 +5648,6 @@
     },
     "od/no-window-bus": {
       "count": 2
-    }
-  },
-  "studio/src/utils/platformHost.ts": {
-    "od/no-swallowed-catch": {
-      "count": 16
     }
   },
   "studio/src/utils/previewCompositionSize.ts": {

@@ -3,14 +3,14 @@ import { subscribeLegacyAccountChanges } from "../legacy-host/accountChanges";
 import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupMounted, mountHost, trackedRoot } from "../components/ui/mountHost.testHelpers";
-import { I18nProvider, LOCALE_STORAGE_KEY } from "../i18n/I18n";
+import { I18nProvider, LOCALE_STORAGE_KEY } from "../legacy-shell/i18n/I18n";
 import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
 import { readStudioThemePreferences } from "../utils/studioThemePreferences";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";
-import { ApplicationAccountMenu } from "./ApplicationChrome";
-import { SettingsCenter } from "./SettingsCenter";
-import { resetMotionTrackingForTests } from "./tracking";
-import { getBrowserTrackingDeviceId } from "./trackingDeviceId";
+import { ApplicationAccountMenu } from "../legacy-shell/chrome/ApplicationChrome";
+import { SettingsCenter } from "../legacy-shell/settings/SettingsCenter";
+import { resetMotionTrackingForTests } from "../legacy-shell/tracking/tracking";
+import { getBrowserTrackingDeviceId } from "../legacy-shell/tracking/trackingDeviceId";
 
 const accountHook = vi.hoisted(() => ({
   account: null as Record<string, unknown> | null,
@@ -28,8 +28,8 @@ vi.mock("./runtime/WorkspaceChromeContext", () => ({
     navigationCollapsed: false,
   }),
 }));
-vi.mock("./AccountSettings", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./AccountSettings")>()),
+vi.mock("../legacy-shell/settings/AccountSettings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../legacy-shell/settings/AccountSettings")>()),
   useAccountSummary: () => ({
     account: accountHook.account,
     refresh: accountHook.refresh,
@@ -38,7 +38,7 @@ vi.mock("./AccountSettings", async (importOriginal) => ({
   AccountSettings: () => null,
   buildLoginUrl: () => "/auth/login",
 }));
-vi.mock("./tracertClient", () => ({
+vi.mock("../legacy-shell/tracking/tracertClient", () => ({
   captureTracertEvent: vi.fn(),
   configureTracert: vi.fn(),
   flushTracert: vi.fn(async () => {}),
@@ -56,7 +56,7 @@ vi.mock("./tracertClient", () => ({
   resetTracertIdentity: accountHook.resetIdentity,
 }));
 vi.mock("./ModelSwitcher", () => ({ ModelSwitcher: () => null }));
-vi.mock("./GitHubLink", () => ({ GitHubLink: () => null }));
+vi.mock("../legacy-shell/chrome/GitHubLink", () => ({ GitHubLink: () => null }));
 vi.mock("./gatewayClient", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./gatewayClient")>()),
   gatewayRequest: vi.fn(async () => ({ version: "test" })),

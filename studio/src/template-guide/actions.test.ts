@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const trackMotion = vi.hoisted(() => vi.fn(async () => "queued"));
-vi.mock("../motion/tracking", () => ({ trackMotion }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion }));
 import { classifyGuideOpenError, guideDraftKey, handleGuideAction, validGuideRpc } from "./actions";
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";

@@ -3,10 +3,10 @@ import { act } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider } from "../../i18n/I18n";
+import { I18nProvider } from "../../legacy-shell/i18n/I18n";
 import { safeLocalStorage, safeSessionStorage } from "../../utils/safeStorage";
-import { PricingEntry } from "../PricingEntry";
-import { trackMotion } from "../tracking";
+import { PricingEntry } from "../../legacy-shell/billing/PricingEntry";
+import { trackMotion } from "../../legacy-shell/tracking/tracking";
 import {
   BLACK_FRIDAY_HERO_STARTS_AT,
   BlackFridayTopBanner,
@@ -17,10 +17,10 @@ import {
   useBlackFridayBanner,
 } from "./index";
 
-vi.mock("../AccountSettings", () => ({
+vi.mock("../../legacy-shell/settings/AccountSettings", () => ({
   useAccountSummary: () => ({ account: { state: "signed-out", authMode: "oidc" } }),
 }));
-vi.mock("../tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 vi.mock("react-dom", { spy: true });
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

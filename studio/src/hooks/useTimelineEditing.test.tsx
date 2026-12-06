@@ -33,7 +33,7 @@ import {
 
 // Keep background analytics out of assertions about editing network requests.
 // The tracking transport has its own integration coverage.
-vi.mock("../motion/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 
 vi.mock("../components/editor/manualEditingAvailability", async (importOriginal) => {
   const actual =

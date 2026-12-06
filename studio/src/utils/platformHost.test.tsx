@@ -25,7 +25,7 @@ import {
   getLocalConnectStatus,
   probeLocalConnectHealth,
   subscribeLocalConnectBridge,
-} from './localConnectBridge';
+} from '../legacy-shell/runtime/localConnectBridge';
 import {
   applyDesktopDocumentAttributes,
   bindDesktopHost,
@@ -48,7 +48,7 @@ import {
   useDesktopChrome,
   useDesktopUpdateState,
   useHostCapabilities,
-} from './platformHost';
+} from '../legacy-shell/runtime/platformHost';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

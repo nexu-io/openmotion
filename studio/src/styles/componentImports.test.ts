@@ -8,7 +8,7 @@ describe('shared component imports', () => {
   it('keeps component implementations inside the library', () => {
     expect(componentImportViolation(library + 'slider.tsx', './cn')).toBeUndefined();
     expect(componentImportViolation(library + 'slider.tsx', '@base-ui/react/slider')).toBeUndefined();
-    expect(componentImportViolation(library + 'slider.tsx', '../../../studio/src/i18n/I18n')).toBeDefined();
+    expect(componentImportViolation(library + 'slider.tsx', '../legacy-shell/i18n/I18n')).toBeDefined();
     expect(componentImportViolation(library + 'slider.tsx', '../design-system/react/BrandLogo')).toBeDefined();
     expect(componentImportViolation(library + 'slider.tsx', './site/main')).toBeDefined();
     expect(componentImportViolation(library + 'slider.tsx', '@lezer/javascript')).toBeDefined();

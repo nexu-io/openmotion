@@ -7,7 +7,7 @@ import { validPending, validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import {
   collectOneTapAttribution,
   GOOGLE_GIS_LOAD_TIMEOUT_MS,
@@ -24,14 +24,14 @@ import {
   suppressOneTapAfterConfirmedLogout,
   type GoogleAccountsIdInitializeConfig,
   type GooglePromptMomentNotification,
-} from "./googleOneTap";
+} from "../legacy-shell/session/googleOneTap";
 import { WorkspaceGoogleOneTap } from "../legacy-host/WorkspaceGoogleOneTap";
-import { OD_SILENT_SIGNIN_OPT_OUT_KEY } from "./odSilentSignIn";
+import { OD_SILENT_SIGNIN_OPT_OUT_KEY } from "../legacy-shell/session/odSilentSignIn";
 
 const tracked: Array<{ event: string; properties: Record<string, unknown> }> = [];
 const syncedIdentities = vi.hoisted(() => [] as Array<Record<string, unknown>>);
-vi.mock("./trackingIdentity", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./trackingIdentity")>();
+vi.mock("../legacy-shell/tracking/trackingIdentity", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../legacy-shell/tracking/trackingIdentity")>();
   return {
     ...actual,
     syncMotionTrackingIdentity: vi.fn((identity: Record<string, unknown>) => {
@@ -39,8 +39,8 @@ vi.mock("./trackingIdentity", async (importOriginal) => {
     }),
   };
 });
-vi.mock("./tracking", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./tracking")>();
+vi.mock("../legacy-shell/tracking/tracking", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../legacy-shell/tracking/tracking")>();
   return {
     ...actual,
     trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => {

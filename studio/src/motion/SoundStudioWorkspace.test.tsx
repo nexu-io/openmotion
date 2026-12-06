@@ -6,7 +6,7 @@ import type { LibraryAsset } from "../../../shared/asset-library";
 import type { GenerationJob, Model } from "../../../shared/gateway";
 import { generationOptions } from "../../../shared/generation-options";
 import { findMediaStudio } from "../../../shared/studio-catalog";
-import { I18nProvider, translate } from "../i18n/I18n";
+import { I18nProvider, translate } from "../legacy-shell/i18n/I18n";
 import { languages } from "./i18n/messages";
 import soundStudioUi from "../i18n/sound-studio-ui.json";
 import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";

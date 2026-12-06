@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { afterEach, expect, it } from "vitest";
 import { StudioHostContext } from "../motion/StudioHost";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { usePlayerStore } from "../player";
 import { cleanupMounted, mountHost } from "./ui/mountHost.testHelpers";
 import { TimelineToolPicker } from "./TimelineToolPicker";

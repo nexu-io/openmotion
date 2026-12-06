@@ -8,7 +8,7 @@ import { useAssetPreviewStore } from "../../utils/assetPreviewStore";
 import { AssetCard, FontRow } from "./AssetCard";
 import { AudioRow } from "./AudioRow";
 import { InlineAssetRename } from "./InlineAssetRename";
-import { I18nProvider } from "../../i18n/I18n";
+import { I18nProvider } from "../../legacy-shell/i18n/I18n";
 import { TIMELINE_ASSET_MIME } from "../../utils/timelineAssetDrop";
 
 // These tests exercise names and row actions; audition and peak loading have

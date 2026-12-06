@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScenarioRun, ScenarioRunSummary, StepIteration } from "../../../shared/scenario-runs";
 import { findScenario, scenarioDefinitions, scenarioSkills } from "../../../shared/scenarios";
 import { studioScenes } from "../../../shared/studio-catalog";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { IterationHistory } from "./IterationHistory";
 import { ScenarioHub } from "./ScenarioHub";
 import { buildShowcaseSlides } from "./ScenarioStage";

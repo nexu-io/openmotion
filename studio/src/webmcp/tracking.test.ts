@@ -11,7 +11,7 @@ import type { ModelContextTool } from './types';
 import '../legacy-host/standaloneTracking.testHelpers';
 
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
-vi.mock('../motion/tracking', () => ({ trackMotion: track }));
+vi.mock('../legacy-shell/tracking/tracking', () => ({ trackMotion: track }));
 vi.mock('../telemetry/client', () => ({ trackEvent: vi.fn() }));
 beforeEach(() => { track.mockReset().mockResolvedValue('queued'); });
 afterEach(async () => { await vi.dynamicImportSettled(); vi.restoreAllMocks(); });

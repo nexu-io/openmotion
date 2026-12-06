@@ -11,7 +11,7 @@ import {
   readLocale,
   translate,
   useI18n,
-} from "./I18n";
+} from "../legacy-shell/i18n/I18n";
 import { pageMetadata } from "../../../packages/design-system/metadata.js";
 import baseZhCN from "./zh-CN.json";
 import mvpZhCN from "./mvp-zh-CN.json";

@@ -13,7 +13,7 @@ Default safe-area CSS custom properties are declared once in [packages/design-sy
 - `--om-desktop-safe-top`: vertical top clearance (`0px` on web, fullscreen, or native frame; `titleBarHeight` whenever OS overlay controls or custom frameless window controls occupy the top strip).
 - `--om-workspace-top`: live offset from viewport top to `.motion-workspace` (tracks `.om-app-header` plus any stacked banners such as promo or auth-recovery notices).
 
-Both [studio/src/utils/platformHost.ts](../studio/src/utils/platformHost.ts) and the shell-injected fallback CSS in [desktop/src/platform.ts](../desktop/src/platform.ts) keep these variables synchronized on navigation, fullscreen transitions, and page zoom changes (`Cmd/Ctrl +`, `-`, `0`, or pinch zoom).
+Both [studio/src/legacy-shell/runtime/platformHost.ts](../studio/src/legacy-shell/runtime/platformHost.ts) and the shell-injected fallback CSS in [desktop/src/platform.ts](../desktop/src/platform.ts) keep these variables synchronized on navigation, fullscreen transitions, and page zoom changes (`Cmd/Ctrl +`, `-`, `0`, or pinch zoom).
 
 ## 2. Flex-column application shell (no fixed row counts)
 

@@ -5,7 +5,7 @@ description: Develop, extend, test and release the OpenMotion / OpenDesign Next 
 
 # OpenMotion Desktop Client (OD Next) Development
 
-Use this repository-local contributor Skill for all desktop client work (`desktop/`, `packages/local-atoms/`, `packages/signed-config/`, `packages/connect-script/`, `shared/desktop-*.ts`, `shared/signed-config.ts`, and `studio/src/utils/platformHost.ts`). Read [AGENTS.md](../../../AGENTS.md) and [docs/layout-contract.md](../../../docs/layout-contract.md) alongside this Skill. For the complete file-by-file module map, capability inventory, and key-rotation runbook, read [references/architecture-map.md](references/architecture-map.md).
+Use this repository-local contributor Skill for all desktop client work (`desktop/`, `packages/local-atoms/`, `packages/signed-config/`, `packages/connect-script/`, `shared/desktop-*.ts`, `shared/signed-config.ts`, and `studio/src/legacy-shell/runtime/platformHost.ts`). Read [AGENTS.md](../../../AGENTS.md) and [docs/layout-contract.md](../../../docs/layout-contract.md) alongside this Skill. For the complete file-by-file module map, capability inventory, and key-rotation runbook, read [references/architecture-map.md](references/architecture-map.md).
 
 ## Architecture at a glance
 
@@ -13,7 +13,7 @@ OpenDesign Next is a **cloud-first Electron thin shell** designed so product fea
 
 1. **Zero bundled Studio / zero local Node sidecar.** `desktop/electron-builder.yml` packages only `desktop/dist/**/*` and `desktop/package.json`. The shell loads cloud Studio directly (`stable`: `https://apps.open-design.ai`, `test`: built-in `DEFAULT_STUDIO_URLS.test`, `dev`: `http://127.0.0.1:4173`). Do not reintroduce a bundled local server or `stage-app` flow.
 2. **Frozen 4-method `UniversalHostBridge`.** `desktop/src/preload.ts` exposes only `window.__OPENMOTION_HOST__` with `info()`, `capabilities()`, `invoke(capability, method, params)`, and `subscribe(capability, event, cb)`. Main-process dispatch goes through `CapabilityRegistry` + Zod validation (`shared/desktop-schemas.ts`).
-3. **Isomorphic Desktop + Browser Connect Script.** Cloud Studio (`studio/src/utils/platformHost.ts`) talks to the exact same `UniversalHostBridge` contract whether hosted inside Electron or paired in a regular browser with `packages/connect-script` over `127.0.0.1` HTTP + SSE. Both hosts execute the same `packages/local-atoms` engine and `packages/signed-config` verifier.
+3. **Isomorphic Desktop + Browser Connect Script.** Cloud Studio (`studio/src/legacy-shell/runtime/platformHost.ts`) talks to the exact same `UniversalHostBridge` contract whether hosted inside Electron or paired in a regular browser with `packages/connect-script` over `127.0.0.1` HTTP + SSE. Both hosts execute the same `packages/local-atoms` engine and `packages/signed-config` verifier.
 4. **Five atomic local capabilities.** Local host operations are composed from five audited primitives in `packages/local-atoms/`: `atom.detect`, `atom.exec`, `atom.installComponent`, `atom.credential`, and `atom.config`.
 5. **Two-tier Ed25519 Signed Config.** The shell refreshes `https://releases.open-design.ai/open-motion/desktop/config/{channel}.json` on startup and every 30 minutes (falling back cleanly to last-known-good, then bundled defaults) so Agent rules, `featureFlags`, `allowedOrigins`, and `minShellVersion` can update without shipping a new shell binary.
 
@@ -25,15 +25,15 @@ Choose the narrowest layer that avoids an unnecessary shell release:
 | --- | --- | --- |
 | Product UI, workflows, Studio pages, API/MCP features | Cloud `studio/` and `src/` | No (Web deploy only) |
 | Add/update a config-file MCP Agent (JSON/TOML), feature flag, `allowedOrigins`, or `minShellVersion` | `desktop/config/{test,stable}.payload.json` + publish via `desktop-signed-config.yml` (keep `packages/signed-config/default-config.ts` aligned for offline fallback) | No (hot signed config) |
-| Add a native OS feature or shell capability | `shared/desktop-contract.ts` -> `shared/desktop-schemas.ts` -> `desktop/src/capability-registry.ts` -> `desktop/src/main-capabilities.ts` -> `studio/src/utils/platformHost.ts` | Yes (additive-only) |
+| Add a native OS feature or shell capability | `shared/desktop-contract.ts` -> `shared/desktop-schemas.ts` -> `desktop/src/capability-registry.ts` -> `desktop/src/main-capabilities.ts` -> `studio/src/legacy-shell/runtime/platformHost.ts` | Yes (additive-only) |
 | Add/fix a local atomic operation shared by Desktop & Browser Connect Script | `packages/local-atoms/` (and `shared/desktop-builtin-rules.ts` if expanding built-in security bounds) | Yes for Desktop; CLI/script update for Connect Script |
-| Change window chrome, safe areas, overlays, dialogs, or desktop layout | `desktop/src/platform.ts`, `studio/src/utils/platformHost.ts`, `packages/design-system/base.css` (follow `docs/layout-contract.md`) | Only if shell chrome behavior changes |
+| Change window chrome, safe areas, overlays, dialogs, or desktop layout | `desktop/src/platform.ts`, `studio/src/legacy-shell/runtime/platformHost.ts`, `packages/design-system/base.css` (follow `docs/layout-contract.md`) | Only if shell chrome behavior changes |
 
 ## How to add a new shell capability or method
 
 1. **Extend contracts additively.** Add capability/method types to `shared/desktop-contract.ts` and strict Zod parameter schemas to `shared/desktop-schemas.ts`. Never rename, remove, or change the meaning of existing methods or error codes (`UNSUPPORTED`, `INVALID_PARAMS`, `UNAUTHORIZED`, `ORIGIN_DENIED`, `POLICY_DENIED`, `USER_DENIED`, `CONFLICT`, `BUSY`, `NOT_FOUND`, `VERIFICATION_FAILED`, `TIMEOUT`, `EXEC_FAILED`, `INTERNAL_ERROR`). Give every method and event exactly one name; `desktop/tests/capability-registry.test.mjs` pins the shell capability lists, so a new name is a deliberate, permanent addition and never an alias.
 2. **Keep `desktop/src/main.ts` modular.** Wire capability handlers in `desktop/src/main-capabilities.ts` (and factory builders in `desktop/src/capability-registry.ts`). Put IPC channel wiring in `desktop/src/main-ipc.ts`, download/update UX in `desktop/src/main-downloads.ts`, boot splash overlay logic in `desktop/src/main-boot-overlay.ts`, and test-channel environment switching in `desktop/src/main-env-runtime.ts`.
-3. **Consume via capability discovery in Studio.** In `studio/src/utils/platformHost.ts` and Studio UI, gate every new capability/method with `hasHostCapability(name, minVersion)` or `resolveCapabilityMethod(...)` so newer cloud Studio degrades gracefully on older shells (and use `minShellVersion` when an upgrade is mandatory).
+3. **Consume via capability discovery in Studio.** In `studio/src/legacy-shell/runtime/platformHost.ts` and Studio UI, gate every new capability/method with `hasHostCapability(name, minVersion)` or `resolveCapabilityMethod(...)` so newer cloud Studio degrades gracefully on older shells (and use `minShellVersion` when an upgrade is mandatory).
 4. **Update CI trigger paths if adding cross-package imports.** Any file outside `desktop/` bundled into `desktop/dist/main.mjs` or `desktop/dist/preload.cjs` must be listed under `push.paths` in `.github/workflows/desktop-release.yml` and asserted in `desktop/tests/updater.test.mjs`.
 
 ## Security and compatibility invariants

@@ -1,1 +1,4 @@
-export { useNotifyProvidersChanged, useProviderDirectory } from "../useProviderDirectory";
+export {
+  useNotifyProvidersChanged,
+  useProviderDirectory,
+} from "../../legacy-shell/settings/useProviderDirectory";

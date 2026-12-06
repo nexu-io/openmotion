@@ -5,7 +5,7 @@ import type { ModelCatalog } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { connectShell } from "@opendesignai/shell-sdk";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { createLegacyHost } from "../legacy-host/bridge";
 import * as gatewayClient from "./gatewayClient";
 import { ModelSwitcher } from "./ModelSwitcher";

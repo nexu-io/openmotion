@@ -5,7 +5,7 @@ import {
   buildBrowserTrackingRuntimeConfig,
   TRACKING_RUNTIME_CONFIG_ELEMENT_ID,
 } from "../../../shared/tracking-runtime-config";
-import * as transport from "../motion/tracking";
+import * as transport from "../legacy-shell/tracking/tracking";
 import { flushMotionTracking, trackMotion, tracker } from "../motion/shell/tracking";
 import { trackHostEvent } from "./tracking";
 import { connectLegacyTracking } from "./standaloneTestHelpers";

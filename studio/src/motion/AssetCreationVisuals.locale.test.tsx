@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { AssetGenerationCard } from "./AssetCreationVisuals";
 import type { GenerationJob } from "../../../shared/gateway";
 

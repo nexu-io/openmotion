@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { EditorLayoutMenu } from "./EditorLayoutMenu";
 import { cleanupMounted, mountHost } from "../components/ui/mountHost.testHelpers";
 

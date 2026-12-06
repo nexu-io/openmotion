@@ -23,7 +23,7 @@ it("keeps the project token out of browser packets and sends only explicitly inv
       return new Response(JSON.stringify({ enabled: true }));
     }),
   );
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   await tracking.initializeTracking();
   expect(requests).toHaveLength(1);
   document.body.click();
@@ -54,7 +54,7 @@ it("honors both local disablement and browser Do Not Track", async () => {
     Object.defineProperty(navigator, "doNotTrack", { value: dnt, configurable: true });
     const fetcher = vi.fn(async () => new Response(JSON.stringify({ enabled })));
     vi.stubGlobal("fetch", fetcher);
-    const tracking = await import("./tracking");
+    const tracking = await import("../legacy-shell/tracking/tracking");
     await tracking.trackMotion("ui_click", {
       page_name: "home",
       area: "workspace",
@@ -75,7 +75,7 @@ it("does not let a stale configuration response undo a user opt-out", async () =
       }),
   );
   vi.stubGlobal("fetch", fetcher);
-  const tracking = await import("./tracking"),
+  const tracking = await import("../legacy-shell/tracking/tracking"),
     pending = tracking.initializeTracking();
   tracking.setMotionTrackingEnabled(false);
   resolve(Response.json({ enabled: true }));
@@ -95,7 +95,7 @@ it("shares initialization and recovers the original calls after a transient conf
     .mockRejectedValueOnce(new Error("PRIVATE_FAILURE"))
     .mockImplementation(async () => Response.json({ enabled: true }));
   vi.stubGlobal("fetch", fetcher);
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   const first = tracking.trackMotion("ui_click", click),
     second = tracking.trackMotion("ui_click", click);
   await vi.advanceTimersByTimeAsync(999);
@@ -124,7 +124,7 @@ it.each(["network", "http", "json", "shape"])(
       return Response.json({ enabled: "true" });
     });
     vi.stubGlobal("fetch", fetcher);
-    const tracking = await import("./tracking"),
+    const tracking = await import("../legacy-shell/tracking/tracking"),
       pending = tracking.trackMotion("ui_click", click);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await pending).toBe("config_unavailable");
@@ -151,7 +151,7 @@ it.each(["network", "http", "json", "shape"])(
 it("treats a policy disablement as final and stops retries when the user opts out", async () => {
   const fetcher = vi.fn().mockRejectedValue(new Error("offline"));
   vi.stubGlobal("fetch", fetcher);
-  const tracking = await import("./tracking"),
+  const tracking = await import("../legacy-shell/tracking/tracking"),
     pending = tracking.trackMotion("ui_click", click);
   await vi.advanceTimersByTimeAsync(500);
   tracking.setMotionTrackingEnabled(false);
@@ -170,7 +170,7 @@ it("treats a policy disablement as final and stops retries when the user opts ou
 it("does not retry a server opt-out and allows a confirmed preference change to re-enable", async () => {
   const fetcher = vi.fn(async () => Response.json({ enabled: false }));
   vi.stubGlobal("fetch", fetcher);
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   expect(await tracking.trackMotion("ui_click", click)).toBe("disabled");
   await vi.advanceTimersByTimeAsync(60_000);
   expect(await tracking.trackMotion("ui_click", click)).toBe("disabled");
@@ -190,7 +190,7 @@ it("resumes reporting new events after repeated opt-out and re-enable cycles", a
       return Response.json({ enabled: true });
     }),
   );
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   for (let cycle = 0; cycle < 3; cycle++) {
     tracking.setMotionTrackingEnabled(true);
     expect(await tracking.trackMotion("ui_click", click)).toBe("queued");
@@ -213,7 +213,7 @@ it("exposes safe queue and delivery statuses while rejecting private or non-Stud
       : Response.json({ enabled: true }),
   );
   vi.stubGlobal("fetch", fetcher);
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   expect(
     await tracking.trackMotion("ui_click", { ...click, prompt: "PRIVATE_CONTENT" } as any),
   ).toBe("invalid");
@@ -274,7 +274,7 @@ it("reads HTML-injected runtime config with zero config GET and dual-reports ide
   const tracertIdentifies: string[] = [];
   let tracertResets = 0;
 
-  const tracertClient = await import("./tracertClient");
+  const tracertClient = await import("../legacy-shell/tracking/tracertClient");
   tracertClient.setTracertSdkLoaderForTests(async () => ({
     Tracert: class {
       init() {
@@ -313,7 +313,7 @@ it("reads HTML-injected runtime config with zero config GET and dual-reports ide
   }));
 
   try {
-    const tracking = await import("./tracking");
+    const tracking = await import("../legacy-shell/tracking/tracking");
     tracking.syncMotionTrackingIdentity({
       signedIn: true,
       userId: "app-user-dual-1",
@@ -365,7 +365,7 @@ it("supports Tracert-only mode without posting batches to /motion-api/tracking",
   vi.stubGlobal("fetch", fetcher);
 
   const tracertCaptures: Array<{ event: string; uuid?: string }> = [];
-  const tracertClient = await import("./tracertClient");
+  const tracertClient = await import("../legacy-shell/tracking/tracertClient");
   tracertClient.setTracertSdkLoaderForTests(async () => ({
     Tracert: class {
       init() {
@@ -393,7 +393,7 @@ it("supports Tracert-only mode without posting batches to /motion-api/tracking",
     },
   }));
 
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   expect(await tracking.trackMotion("ui_click", click)).toBe("queued");
   expect(await tracking.flushMotionTracking()).toBe("accepted");
   // Only the initial GET /motion-api/tracking config call occurred; no POST batch sent to PostHog proxy.
@@ -425,7 +425,7 @@ it("strictly enforces the shared cloud allowlist across BOTH PostHog and Tracert
   vi.stubGlobal("fetch", fetcher);
 
   const tracertCaptures: Array<{ event: string; uuid?: string }> = [];
-  const tracertClient = await import("./tracertClient");
+  const tracertClient = await import("../legacy-shell/tracking/tracertClient");
   tracertClient.setTracertSdkLoaderForTests(async () => ({
     Tracert: class {
       init() {
@@ -453,7 +453,7 @@ it("strictly enforces the shared cloud allowlist across BOTH PostHog and Tracert
     },
   }));
 
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   // Non-allowlisted event & blocked card area must be dropped on BOTH PostHog and Tracert.
   expect(await tracking.trackMotion("playback", { action: "play" })).toBe("disabled");
   expect(
@@ -526,7 +526,7 @@ it("discards unflushed browser events and cancels in-flight retries across sign-
   });
   vi.stubGlobal("fetch", fetcher);
 
-  const tracking = await import("./tracking");
+  const tracking = await import("../legacy-shell/tracking/tracking");
   await tracking.initializeTracking();
 
   // 1. Alice signs in and queues an event without flushing.

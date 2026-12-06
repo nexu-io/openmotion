@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ArtifactViewer } from "./ArtifactViewer";
 import { EditorOpeningGateHost } from "./editorOpeningGate";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import type { SessionArtifact } from "../../../shared/session";
 
 const navigate = vi.fn();

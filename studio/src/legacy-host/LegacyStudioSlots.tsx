@@ -1,11 +1,11 @@
 import type { ComponentProps, ReactNode } from "react";
-import { StudioConnectionToast } from "../components/StudioConnectionToast";
-import { StandaloneHeaderActions, StandaloneHeaderBrand } from "../motion/ApplicationChrome";
-import { useAccountSummary } from "../motion/AccountSettings";
+import { StudioConnectionToast } from "../legacy-shell/components/StudioConnectionToast";
+import { StandaloneHeaderActions, StandaloneHeaderBrand } from "../motion/shell/applicationChrome";
+import { useAccountSummary } from "../legacy-shell/settings/AccountSettings";
 import { Magi2LaunchModal } from "../motion/campaign";
-import { AuthRecoveryNotice } from "../motion/authRecovery";
-import { DesktopUpdatePrompt } from "../motion/DesktopUpdatePrompt";
-import { EntitlementModalHost } from "../motion/EntitlementModalHost";
+import { AuthRecoveryNotice } from "../legacy-shell/session/authRecovery";
+import { DesktopUpdatePrompt } from "../legacy-shell/chrome/DesktopUpdatePrompt";
+import { EntitlementModalHost } from "../legacy-shell/billing/EntitlementModalHost";
 import { StandaloneSlotsContext } from "../motion/StandaloneSlotsContext";
 import { lazyPage } from "../motion/router/lazyPages";
 import { WorkspaceGoogleOneTap } from "./WorkspaceGoogleOneTap";
@@ -29,10 +29,14 @@ const slots = {
   entitlementHost: EntitlementModalHost,
   magi2Modal: LegacyMagi2Modal,
   settingsPage: lazyPage("settings", () =>
-    import("../motion/SettingsCenter").then(({ SettingsCenter }) => ({ default: SettingsCenter })),
+    import("../legacy-shell/settings/SettingsCenter").then(({ SettingsCenter }) => ({
+      default: SettingsCenter,
+    })),
   ),
   notFoundPage: lazyPage("notFound", () =>
-    import("../motion/NotFoundPage").then(({ NotFoundPage }) => ({ default: NotFoundPage })),
+    import("../legacy-shell/chrome/NotFoundPage").then(({ NotFoundPage }) => ({
+      default: NotFoundPage,
+    })),
   ),
 };
 

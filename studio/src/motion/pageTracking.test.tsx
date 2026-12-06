@@ -9,7 +9,7 @@ import type { BrandKit } from "../../../shared/brand-kit";
 import "../legacy-host/standaloneTracking.testHelpers";
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
-vi.mock("./tracking", () => ({
+vi.mock("../legacy-shell/tracking/tracking", () => ({
   trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => {
     sent.push({ event, properties });
     return "queued";
@@ -21,7 +21,7 @@ vi.mock("./useWorkspace", () => ({
 
 const { SkillsPage } = await import("./SkillsPage");
 const { BrandKitPage } = await import("./BrandKitPage");
-const { I18nProvider } = await import("../i18n/I18n");
+const { I18nProvider } = await import("../legacy-shell/i18n/I18n");
 const tracking = await import("./pageTracking");
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

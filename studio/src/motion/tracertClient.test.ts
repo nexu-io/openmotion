@@ -12,7 +12,7 @@ import {
   setTracertSdkLoaderForTests,
   syncTracertIdentity,
   type TracertClientLike,
-} from "./tracertClient";
+} from "../legacy-shell/tracking/tracertClient";
 
 function createFakeTracertModule() {
   const calls = {

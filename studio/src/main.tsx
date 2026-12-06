@@ -13,11 +13,11 @@ import {
 import { prefetchPreviewForHash } from "./utils/previewPrefetch";
 import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/runtime/diagnostics';
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
-import { bindDesktopHost } from './utils/platformHost';
-import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
+import { bindDesktopHost } from './legacy-shell/runtime/platformHost';
+import { bootstrapStudioPairingFromHash } from './legacy-shell/runtime/localConnectBridge';
 import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './motion/runtime/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
-import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
+import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './legacy-shell/i18n/I18n';
 
 warmCloudDisklessMode();
 
@@ -27,7 +27,7 @@ const entryLifetime = new AbortController();
 const listenerOptions = { signal: entryLifetime.signal };
 
 const ComponentInspector = new URLSearchParams(location.search).get('debug') === 'ui'
-  ? lazyWithChunkReload(() => import('./components/ComponentInspector'))
+  ? lazyWithChunkReload(() => import('./legacy-shell/components/ComponentInspector'))
   : null;
 
 const unbindHostTheme = bindEmbeddedStudioTheme();

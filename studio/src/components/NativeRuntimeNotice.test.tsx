@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { NativeRuntimeNotice, componentProgress, componentRemainingSeconds } from './NativeRuntimeNotice';
-import { I18nProvider, languages, translate, useI18n } from '../i18n/I18n';
+import { I18nProvider, languages, translate, useI18n } from '../legacy-shell/i18n/I18n';
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 it('keeps technical progress collapsed, with retry and readiness without remounting the editor', async () => {
   const host = document.createElement('div'); document.body.append(host);

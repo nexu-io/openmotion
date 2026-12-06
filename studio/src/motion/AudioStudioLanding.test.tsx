@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Model } from "../../../shared/gateway";
-import { I18nProvider, type Locale } from "../i18n/I18n";
+import { I18nProvider, type Locale } from "../legacy-shell/i18n/I18n";
 import { MotionApp } from "./MotionApp";
 import { sceneExamples } from "./sceneShowcase";
 import { savePersistedStudioDraft } from "./runtime/authRecoveryStore";

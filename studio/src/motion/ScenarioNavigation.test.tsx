@@ -7,11 +7,11 @@ import {
   scenarioDefinitions,
   type ScenarioId,
 } from "../../../shared/scenarios";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { CreativeNavigation, type CreativeNavigationProps } from "./navigation/CreativeNavigation";
 import { selectMegaMenuRecentRuns } from "./navigation/ScenarioMegaMenu";
 
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | undefined;

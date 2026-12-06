@@ -9,15 +9,15 @@ import { studioEvents } from "../../../tracking/events.ts";
 import "../legacy-host/standaloneTracking.testHelpers";
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
-vi.mock("./tracking", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./tracking")>()),
+vi.mock("../legacy-shell/tracking/tracking", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../legacy-shell/tracking/tracking")>()),
   trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => {
     sent.push({ event, properties });
     return "queued";
   }),
 }));
-const { CloudEmptyModelsNotice } = await import("./ProviderSetupNotice");
-const { I18nProvider } = await import("../i18n/I18n");
+const { CloudEmptyModelsNotice } = await import("../legacy-shell/settings/ProviderSetupNotice");
+const { I18nProvider } = await import("../legacy-shell/i18n/I18n");
 const { consumeExternalCheckoutPending } = await import("./runtime/entitlementModalBus");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

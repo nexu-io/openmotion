@@ -55,8 +55,8 @@ Companion reference for [SKILL.md](../SKILL.md).
 
 | File | Responsibility |
 | --- | --- |
-| `studio/src/utils/platformHost.ts` | Unified bridge client (`getDesktopHostBridge()`, `getActiveHostBridge()`, `useHostCapabilities()`, `hasHostCapability()`, chrome/theme/locale/updater/preferences helpers). |
-| `studio/src/utils/localConnectBridge.ts` | Browser loopback adapter implementing `UniversalHostBridge` over `fetch` + SSE with in-memory pairing token. |
+| `studio/src/legacy-shell/runtime/platformHost.ts` | Unified bridge client (`getDesktopHostBridge()`, `getActiveHostBridge()`, `useHostCapabilities()`, `hasHostCapability()`, chrome/theme/locale/updater/preferences helpers). |
+| `studio/src/legacy-shell/runtime/localConnectBridge.ts` | Browser loopback adapter implementing `UniversalHostBridge` over `fetch` + SSE with in-memory pairing token. |
 
 ## 2. Frozen capability inventory (v1.0.0)
 

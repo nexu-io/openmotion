@@ -12,7 +12,7 @@ let accountSummaryMock: { account: { state: string } | null; error: boolean } = 
   account: { state: "signed-out" },
   error: false,
 };
-vi.mock("./tracking", () => ({
+vi.mock("../legacy-shell/tracking/tracking", () => ({
   trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => {
     sent.push({ event, properties });
     return "queued";
@@ -33,7 +33,7 @@ vi.mock("./useMediaCatalog", () => ({
   }),
 }));
 const { ModelHub, resetModelHubCaseImpressions } = await import("./ModelHub");
-const { I18nProvider } = await import("../i18n/I18n");
+const { I18nProvider } = await import("../legacy-shell/i18n/I18n");
 const { findModelHub } = await import("./modelHubs");
 const { consumeExternalCheckoutPending } = await import("./runtime/entitlementModalBus");
 

@@ -9,7 +9,7 @@ import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { writeWorkspaceHistory } from "./runtime/workspaceHistory";
 import { mount } from "./App";
 import { setCampaignsEnabled } from "./campaign";
-import * as transport from "./tracking";
+import * as transport from "../legacy-shell/tracking/tracking";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

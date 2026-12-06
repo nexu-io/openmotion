@@ -11,14 +11,14 @@ import {
   type DesktopPreferencesSnapshot,
   type UniversalHostBridge,
 } from "../../../shared/desktop-contract";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
 import { setCloudFeatureOverridesForTest } from "./runtime/cloudFeatures";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
-import { invalidateHostCapabilities } from "../utils/platformHost";
+import { invalidateHostCapabilities } from "../legacy-shell/runtime/platformHost";
 import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
-import { SettingsCenter } from "./SettingsCenter";
-import { resetAccountSummaryCacheForTest } from "./AccountSettings";
+import { SettingsCenter } from "../legacy-shell/settings/SettingsCenter";
+import { resetAccountSummaryCacheForTest } from "../legacy-shell/settings/AccountSettings";
 import { subscribeEntitlementModal } from "./runtime/entitlementModalBus";
 import { RecoveryScreen } from "../components/RecoveryScreen";
 

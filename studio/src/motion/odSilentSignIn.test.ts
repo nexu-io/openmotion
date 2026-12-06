@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ cloud: true, desktop: false }));
 vi.mock("./runtime/entitlementModalBus", () => ({ isCloudWebMode: () => env.cloud }));
-vi.mock("../utils/platformHost", () => ({ isDesktopApp: () => env.desktop }));
+vi.mock("../legacy-shell/runtime/platformHost", () => ({ isDesktopApp: () => env.desktop }));
 
 import {
   isOdSilentSignInOptedOut,
@@ -17,7 +17,7 @@ import {
   resetOdSilentSignInForTest,
   silentSignInFrameUrl,
   startOdSilentSignInIfEligible,
-} from "./odSilentSignIn";
+} from "../legacy-shell/session/odSilentSignIn";
 
 const originalRun = odSilentSignInFrame.run;
 

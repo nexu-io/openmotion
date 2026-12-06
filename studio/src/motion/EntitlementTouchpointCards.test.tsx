@@ -2,20 +2,20 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import {
   exceedsResolutionCap,
   imageResolutionCap,
   isInsufficientBalanceError,
   type CloudAccountSummary,
-} from "./AccountSettings";
+} from "../legacy-shell/settings/AccountSettings";
 import { AssetGenerationCard } from "./AssetCreationVisuals";
 import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT, setCampaignsEnabled } from "./campaign";
 import {
   subscribeEntitlementModal,
   type EntitlementModalRequest,
 } from "./runtime/entitlementModalBus";
-import { FreePlanGenerationGate } from "./EntitlementTouchpointCards";
+import { FreePlanGenerationGate } from "../legacy-shell/billing/EntitlementTouchpointCards";
 import type { GenerationJob } from "../../../shared/gateway";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

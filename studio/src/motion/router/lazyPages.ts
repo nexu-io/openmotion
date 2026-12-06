@@ -20,11 +20,11 @@ export const LAZY_PAGE_MODULE_PATHS = [
   "motion/SkillsPage.tsx",
   "motion/ModelOverview.tsx",
   "motion/ModelHub.tsx",
-  "motion/SettingsCenter.tsx",
+  "legacy-shell/settings/SettingsCenter.tsx",
   "motion/McpConnectionPage.tsx",
   "motion/BrandKitPage.tsx",
   "motion/ConnectionDialog.tsx",
-  "motion/NotFoundPage.tsx",
+  "legacy-shell/chrome/NotFoundPage.tsx",
 ] as const;
 
 export type LazyPageKey =

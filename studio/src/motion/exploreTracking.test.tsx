@@ -5,7 +5,7 @@ import { studioEvents } from "../../../tracking/events.ts";
 import "../legacy-host/standaloneTracking.testHelpers";
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
-vi.mock("./tracking", () => ({
+vi.mock("../legacy-shell/tracking/tracking", () => ({
   trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => {
     sent.push({ event, properties });
     return "queued";

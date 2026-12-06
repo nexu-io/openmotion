@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { safeLocalStorage, safeSessionStorage } from "../utils/safeStorage";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { MotionSessionFrame } from "./MotionSessionFrame";
 import { browserKey } from "./artifactBrowser";
 import { mountMotionStorage, prehydrateMotionRoute, unmountMotionStorage } from "./storage";

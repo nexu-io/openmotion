@@ -1,4 +1,4 @@
-import type { CloudAccountSummary } from "../motion/AccountSettings";
+import type { CloudAccountSummary } from "../legacy-shell/settings/AccountSettings";
 
 const listeners = new Set<(account?: CloudAccountSummary) => void>();
 

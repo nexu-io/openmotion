@@ -9,7 +9,7 @@ import type { useFileManager } from "../../hooks/useFileManager";
 import { StudioPlaybackProvider, type StudioPlaybackValue } from "../../contexts/StudioContext";
 import { StudioFileConflictError } from "../../utils/studioSaveDiagnostics";
 import { BlockParamsPanel } from "./BlockParamsPanel";
-import { I18nProvider, useI18n, type Locale } from "../../i18n/I18n";
+import { I18nProvider, useI18n, type Locale } from "../../legacy-shell/i18n/I18n";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

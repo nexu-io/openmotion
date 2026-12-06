@@ -2,7 +2,7 @@
 import { act, Suspense } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { EditorAssetLoadingOverlay } from "../components/EditorAssetLoadingOverlay";
 import { EditorOpeningGateHost, SuspenseOpeningGateMarker } from "./editorOpeningGate";
 

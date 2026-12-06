@@ -1,0 +1,98 @@
+import { Suspense, lazy, useEffect, useState } from "react";
+import { cancelAuthPendingIntent } from "../../motion/runtime/authRecoveryStore";
+import {
+  consumeExternalCheckoutPending,
+  entitlementAttributionFields,
+  subscribeEntitlementModal,
+  type EntitlementModalRequest,
+} from "../../motion/runtime/entitlementModalBus";
+import { refreshAccountSummary } from "../settings/AccountSettings";
+import { useNotifyProvidersChanged } from "../settings/useProviderDirectory";
+
+const LazyEntitlementPromoModal = lazy(() =>
+  import("./EntitlementPromoModal").then((mod) => ({ default: mod.EntitlementPromoModal })),
+);
+
+/**
+ * Lightweight global host mounted in WorkspaceFrame:
+ * 1. Lazily mounts U1 EntitlementPromoModal only when triggered (zero initial bundle overhead).
+ * 2. Refreshes account billing & provider directory whenever the user returns to the window
+ *    after clicking an external Pricing / Upgrade / Black Friday link.
+ */
+export function EntitlementModalHost() {
+  const notifyProvidersChanged = useNotifyProvidersChanged();
+  const [request, setRequest] = useState<EntitlementModalRequest | null>(null);
+
+  useEffect(() => {
+    return subscribeEntitlementModal((next) => setRequest(next));
+  }, []);
+
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState !== "visible") return;
+      void refreshExternalCheckout(notifyProvidersChanged);
+    };
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
+  }, [notifyProvidersChanged]);
+
+  if (!request) return null;
+
+  return (
+    <Suspense fallback={null}>
+      <LazyEntitlementPromoModal
+        open
+        mode={request.mode}
+        hookId={request.hookId}
+        entryId={request.entryId}
+        attribution={request.attribution}
+        returnTo={request.returnTo}
+        onClose={() => {
+          // Dismissing the guest sign-in prompt cancels the login intent saved by the click.
+          if (request.mode === "guest") cancelAuthPendingIntent();
+          setRequest(null);
+        }}
+      />
+    </Suspense>
+  );
+}
+
+export async function refreshExternalCheckout(notifyProvidersChanged?: () => void) {
+  const pending = consumeExternalCheckoutPending();
+  if (!pending) return;
+  const reportRefresh = (outcome: "success" | "failure", planAfter?: string) => {
+    if (typeof window === "undefined") return;
+    const attr = entitlementAttributionFields(pending.attribution);
+    void import("../tracking/tracking").then(({ trackMotion }) =>
+      trackMotion("entitlement_refresh_result", {
+        outcome,
+        ...(pending.hookId ? { hook_id: pending.hookId } : {}),
+        ...(pending.entryId ? { entry_id: pending.entryId } : {}),
+        ...(attr.user_plan ? { plan_before: attr.user_plan } : {}),
+        ...(planAfter ? { plan_after: planAfter } : {}),
+        ...attr,
+      }),
+    );
+  };
+  try {
+    const summary = await refreshAccountSummary(true, { notifyAccountChanged: true });
+    notifyProvidersChanged?.();
+    const rawPlan = summary?.plan;
+    const normalized =
+      typeof rawPlan === "string" && rawPlan.trim()
+        ? rawPlan.trim().toLowerCase().replace(/\s+/g, "_")
+        : undefined;
+    const isPlaceholder = !normalized || normalized === "cloud" || normalized === "unknown";
+    if (summary?.billingUnavailable || isPlaceholder) {
+      reportRefresh("failure");
+    } else {
+      reportRefresh("success", normalized);
+    }
+  } catch {
+    reportRefresh("failure");
+  }
+}

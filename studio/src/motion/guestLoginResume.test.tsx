@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { preloadAllWorkspacePages } from "./router/lazyPages";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
-import { resetAccountSummaryCacheForTest } from "./AccountSettings";
+import { resetAccountSummaryCacheForTest } from "../legacy-shell/settings/AccountSettings";
 import { readAuthPendingDraft, saveAuthPendingDraft } from "./runtime/authRecoveryStore";
 import { LegacyChromeTestHarness } from "../legacy-host/LegacyChromeTestHarness";
 import { MotionApp } from "./MotionApp";
@@ -17,7 +17,10 @@ vi.mock("./ArtifactViewer", () => ({
     <div data-viewer-project={artifact.projectId} />
   ),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn(), isBrowserTrackingSuppressed: () => false }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({
+  trackMotion: vi.fn(),
+  isBrowserTrackingSuppressed: () => false,
+}));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

@@ -2,8 +2,8 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
-import { ModelSettings, providerListStatus } from "./ModelSettings";
-import { I18nProvider } from "../i18n/I18n";
+import { ModelSettings, providerListStatus } from "../legacy-shell/settings/ModelSettings";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;

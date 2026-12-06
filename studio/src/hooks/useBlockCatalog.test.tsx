@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n } from "../i18n/I18n";
+import { I18nProvider, useI18n } from "../legacy-shell/i18n/I18n";
 import { useBlockCatalog } from "./useBlockCatalog";
 
 vi.mock("../utils/studioApiFetch", () => ({

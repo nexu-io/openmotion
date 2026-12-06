@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import { AutoCaptionsPanel } from "./AutoCaptionsPanel";
 import { ManualTextPanel } from "./ManualTextPanel";
 import { useCaptionWorkspace } from "./captionWorkspace";

@@ -14,10 +14,10 @@ import { MotionApp } from "./MotionApp";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
 import { resolveWorkspaceProject } from "./resolveWorkspaceRoute";
 import { setCachedCloudDisklessMode } from "./runtime/cloudRuntime";
-import { I18nProvider, translate } from "../i18n/I18n";
-import { trackMotion } from "./tracking";
+import { I18nProvider, translate } from "../legacy-shell/i18n/I18n";
+import { trackMotion } from "../legacy-shell/tracking/tracking";
 import { subscribeEntitlementModal } from "./runtime/entitlementModalBus";
-import { resetAccountSummaryCacheForTest } from "./AccountSettings";
+import { resetAccountSummaryCacheForTest } from "../legacy-shell/settings/AccountSettings";
 import { preloadAllWorkspacePages } from "./router/lazyPages";
 import "../legacy-host/standaloneTracking.testHelpers";
 
@@ -32,10 +32,10 @@ vi.mock("./ArtifactViewer", () => ({
     <div data-viewer-project={artifact.projectId} />
   ),
 }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("../legacy-shell/tracking/tracking", () => ({ trackMotion: vi.fn() }));
 // Guest renders mount Google One Tap, which now requests its challenge at once; it is covered by googleOneTap.test.tsx.
-vi.mock("./googleOneTap", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./googleOneTap")>()),
+vi.mock("../legacy-shell/session/googleOneTap", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../legacy-shell/session/googleOneTap")>()),
   MotionGoogleOneTap: () => null,
 }));
 const id = "11111111-1111-1111-1111-111111111111";

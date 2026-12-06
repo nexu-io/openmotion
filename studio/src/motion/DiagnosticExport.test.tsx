@@ -2,8 +2,8 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n, translate } from "../i18n/I18n";
-import { DiagnosticExport } from "./DiagnosticExport";
+import { I18nProvider, useI18n, translate } from "../legacy-shell/i18n/I18n";
+import { DiagnosticExport } from "../legacy-shell/settings/DiagnosticExport";
 import { recordBrowserDiagnostic } from "./runtime/diagnostics";
 
 vi.mock("./runtime/diagnostics", () => ({

@@ -1,4 +1,4 @@
-import { trackMotion } from '../studio/src/motion/tracking.ts';
+import { trackMotion } from '../studio/src/legacy-shell/tracking/tracking.ts';
 import { beginStudioIo } from '../studio/src/telemetry/ioRecovery.ts';
 
 // Compile-only calls: this function must never execute or emit events.

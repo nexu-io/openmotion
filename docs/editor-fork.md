@@ -50,7 +50,7 @@ Model configuration and media generation are hidden in the MVP editor. `MediaGat
 | Retained session/conversation modules (hidden in MVP) | `studio/src/motion/MotionSessionFrame.tsx`、`ProjectConversation.tsx`、`artifactBrowser.ts`、`shared/session.ts`、`shared/conversation.ts` |
 | Legacy home template UI (hidden in MVP) | `studio/src/motion/HomeTemplates.tsx` |
 | 宿主插槽 | `studio/src/motion/StudioHost.tsx`、`studio/src/components/StudioHeader.tsx` |
-| 模型设置、生成面板、时间轴桥接 | `studio/src/motion/ModelSettings.tsx`、`MediaGenerator.tsx`、`MediaGatewayContext.tsx`、`MotionTimelineMedia.tsx` |
+| 模型设置、生成面板、时间轴桥接 | `studio/src/legacy-shell/settings/ModelSettings.tsx`、`MediaGenerator.tsx`、`MediaGatewayContext.tsx`、`MotionTimelineMedia.tsx` |
 | Legacy non-MVP timeline Agent and media actions | `studio/src/motion/TimelineMediaBar.tsx`、`timelineMediaSelection.ts`；挂载于 `Timeline.tsx` 的原生 Provider 内；定位共用 `mediaPopoverPosition.ts`、`useMediaPopoverPosition.ts` |
 | 共享生成合约与服务 | `shared/gateway.ts`、`gateway/`、`server.ts`、`mcp.ts` |
 | 原生 Capture、Inspector、Export | `studio/src/components/StudioHeader.tsx` |

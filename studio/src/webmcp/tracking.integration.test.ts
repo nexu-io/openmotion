@@ -32,7 +32,7 @@ it('delivers all registered tools through the actual browser sender and never qu
     if (init?.method === 'POST') packets.push(...JSON.parse(String(init.body)).events);
     return Response.json({ enabled: true });
   }));
-  const tracking = await import('../motion/tracking');
+  const tracking = await import('../legacy-shell/tracking/tracking');
   await tracking.initializeTracking();
   const { registered, execute, reply } = await registerTools();
   for (const tool of registered) {
@@ -63,7 +63,7 @@ it.each([[false, '0'], [true, '1']] as const)('keeps tools functional with colle
   Object.defineProperty(navigator, 'doNotTrack', { value: dnt, configurable: true });
   const fetcher = vi.fn(async () => Response.json({ enabled }));
   vi.stubGlobal('fetch', fetcher);
-  const tracking = await import('../motion/tracking');
+  const tracking = await import('../legacy-shell/tracking/tracking');
   const { registered, reply } = await registerTools();
   for (const tool of registered) expect(await tool.execute({})).toBe(reply);
   await vi.dynamicImportSettled(); await tracking.flushMotionTracking();
@@ -76,7 +76,7 @@ it('keeps successful tool calls successful during collector outages without repl
     if (init?.method === 'POST') throw new Error('PRIVATE_COLLECTOR');
     return Response.json({ enabled: true });
   }));
-  const tracking = await import('../motion/tracking');
+  const tracking = await import('../legacy-shell/tracking/tracking');
   await tracking.initializeTracking();
   const { registered, execute, reply } = await registerTools();
   expect(await registered[0].execute({})).toBe(reply);

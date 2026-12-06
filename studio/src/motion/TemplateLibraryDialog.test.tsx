@@ -2,7 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider, translate, useI18n, type Locale } from "../i18n/I18n";
+import { I18nProvider, translate, useI18n, type Locale } from "../legacy-shell/i18n/I18n";
 import { TemplateLibraryDialog } from "./TemplateLibraryDialog";
 import { MAX_TEMPLATE_PLAYERS } from "./useTemplatePlayback";
 import { validProperties } from "../../../tracking/core.ts";
@@ -18,7 +18,7 @@ import { readCachedCoveredTemplates, useCoveredTemplates } from "./useCoveredTem
 import "../legacy-host/standaloneTracking.testHelpers";
 
 const tracked = vi.hoisted(() => [] as { event: string; properties: Record<string, unknown> }[]);
-vi.mock("./tracking", () => ({
+vi.mock("../legacy-shell/tracking/tracking", () => ({
   trackMotion: async (event: string, properties: Record<string, unknown>) => {
     tracked.push({ event, properties });
     return "queued";

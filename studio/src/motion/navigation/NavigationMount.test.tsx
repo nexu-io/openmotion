@@ -14,10 +14,10 @@ import { resetBannerDismissal, setCampaignsEnabled } from "../campaign";
 import { LegacyStudioSlots } from "../../legacy-host/LegacyStudioSlots";
 import { MotionApp } from "../MotionApp";
 import { MotionAppShell } from "../runtime/MotionAppShell";
-import { trackMotion } from "../tracking";
+import { trackMotion } from "../../legacy-shell/tracking/tracking";
 
-vi.mock("../tracking", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../tracking")>()),
+vi.mock("../../legacy-shell/tracking/tracking", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../legacy-shell/tracking/tracking")>()),
   trackMotion: vi.fn(async () => "queued"),
 }));
 

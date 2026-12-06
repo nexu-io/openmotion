@@ -7,7 +7,7 @@ import { usePlayerStore } from "../player/store/playerStore";
 import type { TimelineElement } from "../player/store/playerStore";
 import type { DomEditSelection } from "../components/editor/domEditing";
 import { applyPatchByTarget, type PatchOperation } from "../utils/sourcePatcher";
-import { I18nProvider } from "../i18n/I18n";
+import { I18nProvider } from "../legacy-shell/i18n/I18n";
 import type { TimelineMediaTarget } from "./MediaGatewayContext";
 import { selectedMedia } from "./timelineMediaSelection";
 import { StudioHostContext } from "./StudioHost";

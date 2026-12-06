@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options {"settings":{"disableIframePageLoading":true}}
 import { expect, it, vi } from "vitest";
-import * as transport from "../motion/tracking";
+import * as transport from "../legacy-shell/tracking/tracking";
 
 it("reports interactions on a standalone template guide through the standalone host", async () => {
   const config = document.createElement("script");

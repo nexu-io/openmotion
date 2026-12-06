@@ -16,7 +16,7 @@ All workspace route registration, Data Router wiring, and lazy surface managemen
 - `studio/src/motion/router/RouteViewport.tsx` — Renders the active workspace surface and KeepAlive slots inside a single always-mounted `<Suspense>` boundary (with per-route `SettingsSurfaceBoundary` error isolation). Keeping `<Suspense>` always mounted allows `WorkspaceFrame`'s `useTransition` to hold the currently visible page painted while the next lazy chunk resolves, eliminating blank screens and skeleton flashes during in-app navigation.
 - `studio/src/motion/router/OverlayLayer.tsx` — Renders cross-cutting overlays (template library dialog and standalone card preview) inside an always-mounted `<Suspense fallback={null}>` without coupling them into `WorkspaceFrame.tsx`.
 
-`studio/src/motion/navigation/WorkspaceFrame.tsx` composes Motion's workspace frame, navigation, toasts, and keyboard shortcuts. Never import feature pages statically into `WorkspaceFrame.tsx` or `studio/src/main.tsx`.
+`studio/src/motion/navigation/WorkspaceFrame.tsx` composes Motion's workspace frame, navigation, toasts, and keyboard shortcuts. The standalone SPA's Settings and 404 pages live under `studio/src/legacy-shell/`. The bridge in `studio/src/legacy-host/` supplies them as lazy slots. Never import feature pages statically into `WorkspaceFrame.tsx` or `studio/src/main.tsx`.
 
 ## Motion product mount
 
