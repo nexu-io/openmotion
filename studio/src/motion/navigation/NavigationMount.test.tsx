@@ -3,6 +3,7 @@ import { StrictMode, act } from "react";
 import { createRoot } from "react-dom/client";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { connectLegacyTracking } from "../../legacy-host/tracking";
 import { StudioRouterProvider } from "../../router/createAppRouter";
 import { preloadAllWorkspacePages } from "../../router/lazyPages";
 import { setCachedCloudDisklessMode } from "../../utils/cloudRuntime";
@@ -11,7 +12,6 @@ import { mount } from "../App";
 import { resetBannerDismissal, setCampaignsEnabled } from "../campaign";
 import { MotionApp } from "../MotionApp";
 import { MotionAppShell } from "../MotionAppShell";
-import { loadReportingTransport } from "../reporting";
 import { trackMotion } from "../tracking";
 
 vi.mock("../tracking", async (importOriginal) => ({
@@ -26,9 +26,7 @@ vi.mock("../shell/applicationChrome", async (importOriginal) => ({
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-beforeAll(async () => {
-  await Promise.all([preloadAllWorkspacePages(), loadReportingTransport()]);
-});
+beforeAll(() => preloadAllWorkspacePages());
 
 beforeEach(() => {
   setCachedCloudDisklessMode(false);
@@ -62,14 +60,17 @@ it.each([
   container.dataset.odProduct = "motion";
   host.append(container);
   document.body.append(host);
+  const shell = mounted ? createFakeHost({ product: "motion", basePath }) : null;
+  const disconnect = shell ? undefined : connectLegacyTracking();
+  const trackingCalls = () =>
+    shell
+      ? shell.state.tracked.map(({ event, properties }) => [event, properties ?? {}] as const)
+      : vi.mocked(trackMotion).mock.calls;
   let unmount: (() => void) | undefined;
   try {
     await act(async () => {
-      if (mounted) {
-        unmount = mount(
-          container,
-          createFakeHost({ product: "motion", basePath }).context(),
-        ).unmount;
+      if (shell) {
+        unmount = mount(container, shell.context()).unmount;
       } else {
         const root = createRoot(container);
         unmount = () => root.unmount();
@@ -92,12 +93,10 @@ it.each([
       !mounted,
     );
     const motionViews = () =>
-      vi
-        .mocked(trackMotion)
-        .mock.calls.filter(
-          ([event, properties]) =>
-            event === "page_view" && "studio_id" in properties && properties.studio_id === "motion",
-        );
+      trackingCalls().filter(
+        ([event, properties]) =>
+          event === "page_view" && "studio_id" in properties && properties.studio_id === "motion",
+      );
     expect(motionViews()).toEqual([
       [
         "page_view",
@@ -125,12 +124,10 @@ it.each([
     expect(explore).toBeDefined();
     await act(async () => explore?.click());
     expect(location.pathname).toBe(href("/explore"));
-    const exploreClicks = vi
-      .mocked(trackMotion)
-      .mock.calls.filter(
-        ([event, properties]) =>
-          event === "ui_click" && "element" in properties && properties.element === "nav_explore",
-      );
+    const exploreClicks = trackingCalls().filter(
+      ([event, properties]) =>
+        event === "ui_click" && "element" in properties && properties.element === "nav_explore",
+    );
     expect(exploreClicks).toEqual([
       [
         "ui_click",
@@ -144,16 +141,16 @@ it.each([
     ]);
 
     await act(async () => navigateWorkspaceHistory(href("/explore?medium=video")));
-    const exploreViews = vi
-      .mocked(trackMotion)
-      .mock.calls.filter(
-        ([event, properties]) => event === "page_view" && properties.page_name === "explore",
-      );
+    const exploreViews = trackingCalls().filter(
+      ([event, properties]) =>
+        event === "page_view" && "page_name" in properties && properties.page_name === "explore",
+    );
     expect(exploreViews).toHaveLength(1);
     await act(async () => navigateWorkspaceHistory(href("/motion")));
     expect(motionViews()).toHaveLength(2);
   } finally {
     await act(async () => unmount?.());
+    disconnect?.();
     host.remove();
   }
 });
