@@ -6,7 +6,7 @@ import { mount } from "../motion/App";
 import { createLegacyHost } from "./bridge";
 
 export function mountLegacyStudio(el: HTMLElement, inspector?: ReactNode): MountHandle {
-  const { context, LocaleBinding, dispose } = createLegacyHost();
+  const { context, dispose } = createLegacyHost();
   try {
     const motion = mount(el, context, {
       rootOptions: createReactRootErrorHandlers(),
@@ -15,24 +15,19 @@ export function mountLegacyStudio(el: HTMLElement, inspector?: ReactNode): Mount
           <ShowThemeToggle.Provider value>{app}</ShowThemeToggle.Provider>
         </StrictMode>
       ),
-      overlay: (
-        <>
-          <LocaleBinding />
-          {inspector}
-        </>
-      ),
+      overlay: inspector,
     });
     return {
       unmount() {
         try {
           motion.unmount();
         } finally {
-          dispose?.();
+          dispose();
         }
       },
     };
   } catch (error) {
-    dispose?.();
+    dispose();
     throw error;
   }
 }

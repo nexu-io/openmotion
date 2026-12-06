@@ -14,7 +14,10 @@ studio/src/i18n/settings-ui.json
 studio/src/i18n/studio-navigation-ui.json
 studio/src/i18n/virtual.d.ts
 studio/src/legacy-host/bridge.ts
+studio/src/legacy-host/i18n.ts
 studio/src/legacy-host/mountLegacyStudio.tsx
+studio/src/legacy-host/templateGuide.ts
+studio/src/legacy-host/tracking.ts
 studio/src/main.tsx
 studio/src/motion/AccountOfferBadge.tsx
 studio/src/motion/AccountSettings.tsx

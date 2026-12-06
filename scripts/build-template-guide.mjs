@@ -28,7 +28,7 @@ export async function buildTemplateGuide(write = true) {
     absWorkingDir: fileURLToPath(root),
     write,
     metafile: !write,
-    entryPoints: [fileURLToPath(new URL("studio/src/template-guide/page.ts", root))],
+    entryPoints: [fileURLToPath(new URL("studio/src/legacy-host/templateGuide.ts", root))],
     outfile: fileURLToPath(new URL("studio/build/guide-assets/viewer.js", root)),
     bundle: true,
     format: "iife",

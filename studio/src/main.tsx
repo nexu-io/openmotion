@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
 import { initBrowserObservability } from "@openmotion/observability/browser";
 import { mountLegacyStudio } from "./legacy-host/mountLegacyStudio";
-import { trackStudioEvent } from "./utils/studioTelemetry";
+import { trackHostEvent } from "./legacy-host/tracking";
 import {
   errorProps,
   isCompositionAssetError,
@@ -72,12 +72,12 @@ window.addEventListener("error", (event) => {
   if (errorCount > ERROR_CAP) {
     if (!errorCapSent) {
       errorCapSent = true;
-      trackStudioEvent("error_cap_reached", { count: errorCount });
+      trackHostEvent("error_cap_reached", { count: errorCount });
     }
     return;
   }
 
-  trackStudioEvent("unhandled_error", {
+  trackHostEvent("unhandled_error", {
     ...errorProps(event.error),
     error_message: event.message,
     filename: event.filename,
@@ -99,7 +99,7 @@ window.addEventListener("unhandledrejection", (event) => {
   if (isCompositionAssetError(props.error_message, props.error_name)) {
     filteredAssetErrorCount++;
     if (filteredAssetErrorCount === 1 || filteredAssetErrorCount % 100 === 0) {
-      trackStudioEvent("composition_asset_error_filtered", {
+      trackHostEvent("composition_asset_error_filtered", {
         error_message: props.error_message.slice(0, 200),
         error_name: props.error_name,
         total_filtered: filteredAssetErrorCount,
@@ -122,7 +122,7 @@ window.addEventListener("unhandledrejection", (event) => {
       !seenAbortMessages.has(message) && seenAbortMessages.size < MAX_SEEN_ABORT_MESSAGES;
     if (novel) seenAbortMessages.add(message);
     if (novel || filteredAbortCount % 100 === 0) {
-      trackStudioEvent("abort_rejection_filtered", {
+      trackHostEvent("abort_rejection_filtered", {
         error_message: message,
         total_filtered: filteredAbortCount,
       });
@@ -136,12 +136,12 @@ window.addEventListener("unhandledrejection", (event) => {
   if (rejectionCount > ERROR_CAP) {
     if (!rejectionCapSent) {
       rejectionCapSent = true;
-      trackStudioEvent("rejection_cap_reached", { count: rejectionCount });
+      trackHostEvent("rejection_cap_reached", { count: rejectionCount });
     }
     return;
   }
 
-  trackStudioEvent("unhandled_promise_rejection", props);
+  trackHostEvent("unhandled_promise_rejection", props);
   recordBrowserDiagnostic('unhandled_rejection', props.error_message, props.stack_trace ?? '');
 }, listenerOptions);
 
@@ -154,7 +154,7 @@ async function startStudio() {
   ]);
   if (entryLifetime.signal.aborted) return;
   stopDiagnostics = initializeDiagnostics();
-  trackStudioEvent("session_start");
+  trackHostEvent("session_start");
   studio = mountLegacyStudio(
     document.getElementById("root")!,
     ComponentInspector && <Suspense fallback={null}><ComponentInspector /></Suspense>,
