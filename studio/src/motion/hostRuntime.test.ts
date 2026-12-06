@@ -102,7 +102,7 @@ it.each([
   expect(getCachedCloudDisklessMode()).toBe(cloud);
   warmCloudDisklessMode();
   await expect(ensureCloudDisklessMode()).resolves.toBe(cloud);
-  expect(requested()).toEqual([MOTION_RUNTIME_CONFIG_ROUTE]);
+  expect(requested()).toEqual(cloud ? [MOTION_RUNTIME_CONFIG_ROUTE] : []);
   expect(warn).toHaveBeenCalledTimes("diskless" in features ? 0 : 1);
 
   disconnect();
@@ -142,6 +142,55 @@ it("reports a failed descriptor to the editor route and requests it again", asyn
   await expect(pendingHostRuntime()).resolves.toBeUndefined();
   expect(isolatedPreviewOrigin()).toBeUndefined();
   expect(requested()).toEqual([MOTION_RUNTIME_CONFIG_ROUTE, MOTION_RUNTIME_CONFIG_ROUTE]);
+});
+
+it("times out a stalled cloud descriptor, retries, and skips it for a local backend", async () => {
+  vi.useFakeTimers();
+  try {
+    fetcher.mockImplementationOnce(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), {
+            once: true,
+          });
+        }),
+    );
+    disconnect = connectHostRuntime(env({ diskless: true }), true);
+    const outcome = vi.fn();
+    void pendingHostRuntime()?.then(outcome, outcome);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(outcome).toHaveBeenCalledWith(expect.objectContaining({ name: "TimeoutError" }));
+    await expect(pendingHostRuntime()).resolves.toBeUndefined();
+    expect(isolatedPreviewOrigin()).toBe("https://preview.example.test");
+    expect(requested()).toEqual([MOTION_RUNTIME_CONFIG_ROUTE, MOTION_RUNTIME_CONFIG_ROUTE]);
+
+    disconnect();
+    fetcher.mockClear();
+    descriptor = () => new Response(null, { status: 404 });
+    disconnect = connectHostRuntime(env({ diskless: false }), true);
+    expect(pendingHostRuntime()).toBeUndefined();
+    expect(requested()).toEqual([]);
+    expect(isolatedPreviewOrigin()).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("aborts the descriptor and suppresses callbacks from a disconnected mount", async () => {
+  legacyDocument(true);
+  const descriptorPending = Promise.withResolvers<Response>();
+  fetcher.mockReturnValueOnce(descriptorPending.promise);
+  disconnect = connectHostRuntime(env({ diskless: true }), true);
+  const callback = vi.fn(isolatedPreviewOrigin);
+  afterHostRuntime(callback);
+  const settled = pendingHostRuntime();
+
+  disconnect();
+  disconnect = undefined;
+  descriptorPending.resolve(descriptor());
+  await settled;
+  expect(callback).not.toHaveBeenCalled();
+  expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
 });
 
 it("starts the descriptor and the editor bootstrap together and hands them to the first reads", async () => {

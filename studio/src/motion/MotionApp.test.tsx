@@ -2,6 +2,11 @@
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import type { MountHandle } from "@opendesignai/contracts";
+import { createFakeHost } from "@opendesignai/contracts/testing";
+import { MOTION_RUNTIME_CONFIG_ROUTE } from "../../../shared/spa-routes";
+import { mount } from "./App";
+import { isolatedPreviewOrigin } from "./hostRuntime";
 import { MotionApp } from "./MotionApp";
 import { preloadMotionProjectEditor } from "./MotionProjectEditor";
 import { resolveWorkspaceProject } from "./resolveWorkspaceRoute";
@@ -670,6 +675,59 @@ it("records an explicit editor visit as Studio after its active project resolves
     history.replaceState(null, "", "/");
   }
 });
+
+it("waits for the hosted preview origin before rendering the active project on /motion/editor", async () => {
+  history.replaceState(null, "", "/motion/editor");
+  const session = "22222222-2222-4222-8222-222222222222";
+  const artifact = { id: "film", kind: "motion-project", title: "Film", projectId: id };
+  const catalog = {
+    activeId: id,
+    projects: [{ id, title: artifact.title }],
+    sessions: [{ id: session, artifacts: [artifact] }],
+  };
+  const runtime = Promise.withResolvers<Response>();
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.startsWith(MOTION_RUNTIME_CONFIG_ROUTE)) return runtime.promise;
+    if (url.includes("/preview/open"))
+      return Response.json({ projectId: id, sessionId: session, artifact });
+    return Response.json(catalog);
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const container = document.createElement("div");
+  document.body.append(container);
+  let handle: MountHandle | undefined;
+  try {
+    await act(async () => {
+      handle = mount(
+        container,
+        createFakeHost({
+          product: "motion",
+          basePath: "/motion",
+          env: {
+            mode: "web",
+            features: { diskless: true },
+          },
+        }).context(),
+      );
+    });
+    expect(fetcher.mock.calls.some(([url]) => url.includes("/preview/open"))).toBe(true);
+    expect(container.querySelector("[data-viewer-project]")).toBeNull();
+    expect(location.pathname).toBe("/motion/editor");
+
+    await act(async () =>
+      runtime.resolve(Response.json({ previewOrigin: "https://preview.example.test" })),
+    );
+    expect(isolatedPreviewOrigin()).toBe("https://preview.example.test");
+    expect(
+      container.querySelector("[data-viewer-project]")?.getAttribute("data-viewer-project"),
+    ).toBe(id);
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+    history.replaceState(null, "", "/");
+  }
+});
+
 it("invalid, deleted and conflicting links cannot silently open a different project", async () => {
   const fetcher = vi.fn(
     async () =>
