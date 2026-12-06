@@ -1,6 +1,5 @@
 import { createHostBridge, type MountContext } from "@opendesignai/contracts";
-import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
-import { isDesktopApp } from "../utils/platformHost";
+import { legacyRuntimeEnv } from "./env";
 import { createLegacyI18n } from "./i18n";
 import { legacyTracking, standaloneHostInfo } from "./tracking";
 
@@ -18,10 +17,7 @@ export function createLegacyHost() {
     basePath: "/",
     bridge: host.bridge,
     locale: i18n.locale,
-    env: {
-      mode: isDesktopApp() ? "desktop" : window.self !== window.top ? "embedded" : "web",
-      features: { diskless: getCachedCloudDisklessMode() },
-    },
+    env: legacyRuntimeEnv(),
   };
   const unbind = i18n.bind(host.emit);
   return {
