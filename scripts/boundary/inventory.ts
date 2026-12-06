@@ -8,6 +8,7 @@ import {
   shellMovesFile,
   consume,
   listedFiles,
+  motionPackageGraphBaselineFile,
   occurrences,
 } from "./policy.ts";
 
@@ -70,8 +71,18 @@ function renames(checkout: string, ref: string) {
 export function inventoryProblems(checkout: string) {
   const rows = listedFiles(checkout, shellInventory);
   const shell = new Set(rows);
-  const baseline = listedFiles(checkout, baselineFile);
+  const graphRows = existsSync(path.join(checkout, motionPackageGraphBaselineFile))
+    ? listedFiles(checkout, motionPackageGraphBaselineFile)
+    : [];
+  const baselines = new Map([
+    [baselineFile, listedFiles(checkout, baselineFile)],
+    [motionPackageGraphBaselineFile, graphRows],
+  ]);
   const problems = new Set<string>();
+  for (const [file, count] of occurrences(graphRows)) {
+    if (count > 1)
+      problems.add(`Remove duplicate paths from ${motionPackageGraphBaselineFile}: ${file}`);
+  }
   const approvedMoves = new Set<string>();
   const moveRows = existsSync(path.join(checkout, shellMovesFile))
     ? listedFiles(checkout, shellMovesFile)
@@ -113,15 +124,20 @@ export function inventoryProblems(checkout: string) {
   }
   for (const ref of refs) {
     const priorShell = previousRows(checkout, ref, shellInventory) ?? [];
-    const priorBaseline = previousRows(checkout, ref, baselineFile);
+    const priorBaselines = [...baselines].flatMap(([file, current]) => {
+      const prior = previousRows(checkout, ref, file);
+      return prior ? [{ file, current, prior }] : [];
+    });
     const priorMoves = new Set(previousRows(checkout, ref, shellMovesFile));
     const addedMoves = [...approvedMoves].filter((row) => !priorMoves.has(row));
     const removed = priorShell.filter(
       (file) => !shell.has(file) || !existsSync(path.join(checkout, file)),
     );
-    const priorCounts = occurrences(priorBaseline ?? []);
-    const added = baseline.filter((row) => !consume(priorCounts, row));
-    if (!removed.length && !addedMoves.length && (!priorBaseline || !added.length)) continue;
+    const addedEntries = priorBaselines.some(({ current, prior }) => {
+      const counts = occurrences(prior);
+      return current.some((row) => !consume(counts, row));
+    });
+    if (!removed.length && !addedMoves.length && !addedEntries) continue;
     const moves = renames(checkout, ref);
     for (const old of removed) {
       const to = moves.get(old);
@@ -137,17 +153,16 @@ export function inventoryProblems(checkout: string) {
       if (!removed.includes(old) || moves.get(old) !== to || shell.has(to))
         problems.add(`Unmatched move in ${shellMovesFile}: ${row}`);
     }
-    if (!priorBaseline) continue;
-    const counts = occurrences(
-      priorBaseline.map((row) =>
-        row
-          .split("\t")
-          .map((file) => moves.get(file) ?? file)
-          .join("\t"),
-      ),
-    );
-    for (const row of baseline) {
-      if (!consume(counts, row)) problems.add(`Remove added entries from ${baselineFile}: ${row}`);
+    for (const { file, current, prior } of priorBaselines) {
+      const counts = occurrences(
+        prior.map((row) => {
+          const paths = file === baselineFile ? row.split("\t") : [row];
+          return paths.map((source) => moves.get(source) ?? source).join("\t");
+        }),
+      );
+      for (const row of current) {
+        if (!consume(counts, row)) problems.add(`Remove added entries from ${file}: ${row}`);
+      }
     }
   }
   return [...problems];

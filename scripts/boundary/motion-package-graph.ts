@@ -4,9 +4,14 @@ import type { RenderedChunk } from "rolldown";
 import type { Plugin } from "vite";
 import { publicI18nId } from "../../studio/vite-i18n-plugin.ts";
 import { observeTransform, watchContext } from "./build-graph.ts";
-import { interfaces, listedFiles, relativeModulePath, shellInventory } from "./policy.ts";
+import {
+  interfaces,
+  listedFiles,
+  motionPackageGraphBaselineFile as baselineFile,
+  relativeModulePath,
+  shellInventory,
+} from "./policy.ts";
 
-const baselineFile = "scripts/boundary/motion-package-graph-baseline.txt";
 const shellPath = /^studio\/src\/(?:legacy-host\/|legacy-shell\/|(?:main\.tsx|startStudio\.ts)$)/;
 
 export function motionPackageGraph(worker = false): Plugin {
@@ -41,13 +46,19 @@ export function motionPackageGraph(worker = false): Plugin {
           if (file.endsWith(".css")) record(id, file);
         });
       }
+      if (worker) return;
       const i18n = config.plugins.find((plugin) => plugin.name === "openmotion-i18n");
-      const load = i18n?.load;
-      if (i18n && typeof load === "function") {
-        i18n.load = function (id, ...args) {
-          return load.call(watchContext(this, id, record), id, ...args);
-        };
-      }
+      const hook = i18n?.load;
+      const load = typeof hook === "function" ? hook : hook?.handler;
+      if (!i18n || !hook || typeof load !== "function")
+        throw new Error(
+          "Cannot observe build dependencies of openmotion-i18n. Check the Motion package boundary integration.",
+        );
+      const observed: typeof load = function (id, ...args) {
+        return load.call(watchContext(this, id, record), id, ...args);
+      };
+      if (typeof hook === "function") i18n.load = observed;
+      else hook.handler = observed;
     },
     buildStart() {
       paths.clear();

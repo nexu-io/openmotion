@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -18,6 +19,7 @@ import { assertContract, checkProduct } from "@opendesignai/contracts/testing";
 import { Window } from "happy-dom";
 import { build, parseAst } from "vite";
 import manifest from "@opendesignai/motion/open-design.json" with { type: "json" };
+import { inventoryProblems } from "../../scripts/boundary/inventory.ts";
 import pkg from "./package.json" with { type: "json" };
 
 const dist = new URL("./dist/", import.meta.url);
@@ -209,5 +211,48 @@ test("the package build reports baseline rows without a matching input", async (
   await assert.rejects(
     packageProbe(t, () => "export const value = 42;"),
     /Remove unused studio\/src\/i18n\/auth-recovery-ui\.json from scripts\/boundary\/motion-package-graph-baseline\.txt/,
+  );
+});
+
+test("the Motion graph baseline rejects added and duplicate paths", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "motion-graph-inventory-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: dir });
+  const baseline = "scripts/boundary/motion-package-graph-baseline.txt";
+  const existing = "studio/src/i18n/auth-recovery-ui.json";
+  const added = "studio/src/legacy-shell/styles/loading.css";
+  const writeBaseline = (...rows) => writeFileSync(join(dir, baseline), `${rows.join("\n")}\n`);
+
+  mkdirSync(join(dir, "scripts/boundary"), { recursive: true });
+  writeFileSync(join(dir, "scripts/boundary/shell-files.txt"), "");
+  writeFileSync(join(dir, "scripts/boundary/shell-import-baseline.tsv"), "");
+  writeBaseline(existing);
+  git("init", "-q");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Motion Test",
+    "-c",
+    "user.email=motion@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-qm",
+    "Seed the Motion graph baseline",
+  );
+
+  writeBaseline(existing, added);
+  const additions = inventoryProblems(dir);
+  writeBaseline(existing, existing);
+  const duplicates = inventoryProblems(dir);
+  assert.deepEqual(
+    { additions, duplicates },
+    {
+      additions: [`Remove added entries from ${baseline}: ${added}`],
+      duplicates: [
+        `Remove duplicate paths from ${baseline}: ${existing}`,
+        `Remove added entries from ${baseline}: ${existing}`,
+      ],
+    },
   );
 });
