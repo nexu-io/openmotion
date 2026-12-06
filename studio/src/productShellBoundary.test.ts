@@ -130,10 +130,6 @@ function previousFileContents(file: string) {
   );
 }
 
-function listedFiles(file: string) {
-  return lines(readFileSync(path.join(repository, file), "utf8"));
-}
-
 function motionTokenBaselineCount(contents: string) {
   const count: unknown = JSON.parse(contents);
   if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
