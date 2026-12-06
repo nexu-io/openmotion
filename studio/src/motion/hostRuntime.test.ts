@@ -320,3 +320,24 @@ it("keeps openmotion meta reads out of Motion product sources", () => {
       .filter((file) => !shell.has(file)),
   ).toEqual([]);
 });
+
+it("keeps the later mount's environment when an earlier mount with the same env disconnects", () => {
+  const shared = env({ diskless: true }, "desktop");
+  const first = connectHostRuntime(shared, true);
+  disconnect = connectHostRuntime(shared, true);
+  first();
+  expect(isDesktopApp()).toBe(true);
+});
+
+it("releases a superseded mount's runtime as soon as the next mount connects", () => {
+  history.replaceState(null, "", `/editor/${projectId}`);
+  const first = connectHostRuntime(env({ diskless: true }), true);
+  expect(hasEditorOpeningPreload(projectId)).toBe(true);
+
+  disconnect = connectHostRuntime(env({ diskless: false }), false);
+  expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  expect(hasEditorOpeningPreload(projectId)).toBe(false);
+  expect(getCachedCloudDisklessMode()).toBe(false);
+  expect(pendingHostRuntime()).toBeUndefined();
+  first();
+});

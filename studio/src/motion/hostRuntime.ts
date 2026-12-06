@@ -17,8 +17,9 @@ type HostedRuntime = {
   request?: Promise<RuntimeDescriptor | Error>;
 };
 
-let mountedEnv: RuntimeEnv | undefined;
+let mountedEnv: { env: RuntimeEnv } | undefined;
 let hosted: HostedRuntime | undefined;
+let disconnectActive: (() => void) | undefined;
 
 function requestDescriptor(runtime: HostedRuntime): Promise<RuntimeDescriptor | Error> {
   if (runtime.request) return runtime.request;
@@ -67,7 +68,7 @@ function directEditorProject(basePath?: string): string | null {
 }
 
 export function runtimeMode(): RuntimeEnv["mode"] | undefined {
-  return mountedEnv?.mode;
+  return mountedEnv?.env.mode;
 }
 
 export function isolatedPreviewOrigin(): string | undefined {
@@ -96,12 +97,30 @@ export function connectHostRuntime(
   product: boolean,
   basePath?: string,
 ): () => void {
-  mountedEnv = env;
-  if (!product) {
-    return () => {
-      if (mountedEnv === env) mountedEnv = undefined;
-    };
-  }
+  const previous = disconnectActive;
+  const disconnect = product ? connectProduct(env, basePath) : connectEnv(env);
+  let connected = true;
+  const release = () => {
+    if (!connected) return;
+    connected = false;
+    if (disconnectActive === release) disconnectActive = undefined;
+    disconnect();
+  };
+  disconnectActive = release;
+  previous?.();
+  return release;
+}
+
+function connectEnv(env: RuntimeEnv): () => void {
+  const mounted = { env };
+  mountedEnv = mounted;
+  return () => {
+    if (mountedEnv === mounted) mountedEnv = undefined;
+  };
+}
+
+function connectProduct(env: RuntimeEnv, basePath?: string): () => void {
+  const releaseEnv = connectEnv(env);
   const diskless: unknown = env.features.diskless;
   if (typeof diskless !== "boolean" && import.meta.env.DEV) {
     console.warn("features.diskless is not set; Motion runs as diskless.");
@@ -117,7 +136,7 @@ export function connectHostRuntime(
     releaseBootstrap?.();
     if (hosted === runtime) hosted = undefined;
     runtime.controller?.abort();
-    if (mountedEnv === env) mountedEnv = undefined;
+    releaseEnv();
     restoreMode();
   };
 }
