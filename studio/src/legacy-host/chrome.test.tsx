@@ -59,19 +59,21 @@ async function guarded({ onTestFinished }: TestContext, start: (typeof cases)[nu
     vi.useRealTimers();
     history.replaceState(null, "", historyBefore);
   });
-  function Editor() {
-    useShellLeaveGuard("Unsaved Motion edits", flush);
+  function Editor({ message }: { message: string | null }) {
+    useShellLeaveGuard(message, flush);
     return null;
   }
   const props: ShellProviderProps = { context: host.context, sdk };
-  await act(async () =>
-    root.render(
-      <ShellProvider {...props}>
-        <Editor />
-      </ShellProvider>,
-    ),
-  );
-  return { ...host, sdk, requested, invoke, save, flush, ask };
+  const render = (message: string | null) =>
+    act(async () =>
+      root.render(
+        <ShellProvider {...props}>
+          <Editor message={message} />
+        </ShellProvider>,
+      ),
+    );
+  await render("Unsaved Motion edits");
+  return { ...host, sdk, requested, invoke, save, flush, ask, render };
 }
 
 it.for(cases)(
@@ -127,6 +129,32 @@ it.for(cases)(
       expect(ask).toHaveBeenCalledExactlyOnceWith("Unsaved Motion edits");
   },
 );
+
+it("keeps dirty edits guarded after a stale leave and reflects changes during a failed save", async (test) => {
+  const { leave, save, flush, invoke, render } = await guarded(test, cases[1].start);
+  const cleared = () =>
+    invoke.mock.calls.filter(
+      ([, method, params]) => method === "setLeaveGuard" && params?.guard === null,
+    );
+  const first = leave();
+  await vi.advanceTimersByTimeAsync(LEAVE_GUARD_TIMEOUT_MS);
+  await expect(first).resolves.toBe(false);
+  save.resolve();
+  await vi.advanceTimersByTimeAsync(0);
+  expect.soft(cleared()).toHaveLength(0);
+
+  const secondSave = Promise.withResolvers<void>();
+  flush.mockReturnValueOnce(secondSave.promise);
+  const second = leave();
+  expect.soft(flush).toHaveBeenCalledTimes(2);
+  void secondSave.promise.catch(() => undefined);
+  await render(null);
+  expect.soft(cleared()).toHaveLength(0);
+  secondSave.reject(new Error("Save failed"));
+  await vi.advanceTimersByTimeAsync(0);
+  await expect(second).resolves.toBe(true);
+  expect(cleared()).toHaveLength(1);
+});
 
 it("binds standalone settings and publishes changes to the active project", async ({
   onTestFinished,

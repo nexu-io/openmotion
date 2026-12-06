@@ -1,9 +1,16 @@
 // @vitest-environment happy-dom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { createShellSdk } from "@opendesignai/shell-sdk";
+import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { TemplateMotionGuide } from "./TemplateMotionGuide";
 import { prepareMotionGuide, type GuideAppearance } from "./templateMotionGuideDocument";
+import * as workspaceChrome from "./WorkspaceChromeContext";
+import {
+  registerWorkspaceHistoryBridge,
+  navigateWorkspaceHistory,
+} from "../utils/workspaceHistory";
 import * as guideActions from "../template-guide/actions";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -243,4 +250,84 @@ it("delegates only the current local guide frame and pins its template identity"
     window.dispatchEvent(new MessageEvent("message", { data: rpc, source: frame.contentWindow })),
   );
   expect(action).toHaveBeenCalledExactlyOnceWith(id, "load", undefined, expect.any(String));
+});
+
+it("opens the library and the created project inside both Motion mounts", async ({
+  onTestFinished,
+}) => {
+  const originalHref = location.href;
+  onTestFinished(() => history.replaceState(null, "", originalHref));
+  const id = "motion-demo";
+  const projectId = "project-from-guide";
+  const library = `/?templates=1&template=${id}`;
+  const editor = `/editor/${projectId}#project/${projectId}`;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(source, {
+          headers: { "content-type": "text/html" },
+        }),
+    ),
+  );
+  vi.spyOn(guideActions, "handleGuideAction").mockImplementation(async (_id, action) =>
+    action === "library"
+      ? { url: location.origin + library }
+      : { url: location.origin + editor, projectId },
+  );
+  const open = vi.fn(async () => {
+    await navigateWorkspaceHistory(editor);
+    return true;
+  });
+  vi.spyOn(workspaceChrome, "useWorkspaceProjectState").mockReturnValue({
+    open,
+  } as NonNullable<ReturnType<typeof workspaceChrome.useWorkspaceProjectState>>);
+
+  for (const base of ["", "/motion"]) {
+    const shell = createFakeHost({ product: "motion", basePath: base || "/" });
+    history.replaceState(null, "", base + "/explore");
+    const navigate = vi.fn((to) => history.pushState(null, "", base + to));
+    const disconnect = registerWorkspaceHistoryBridge({
+      basename: base || "/",
+      product: Boolean(base),
+      chrome: createShellSdk(shell.bridge, []).chrome,
+      navigate,
+      getLocationState: () => null,
+      getIndex: () => null,
+    });
+    try {
+      open.mockClear();
+      await act(async () =>
+        root.render(
+          <TemplateMotionGuide url={`/api/template-source/${id}/preview.html`} title="Guide" />,
+        ),
+      );
+      const frame = host.querySelector("iframe")!;
+      for (const [action, path] of [
+        ["library", library],
+        ["open", editor],
+      ]) {
+        await act(async () =>
+          window.dispatchEvent(
+            new MessageEvent("message", {
+              source: frame.contentWindow,
+              data: {
+                type: "openmotion:guide-action",
+                templateId: id,
+                viewId: crypto.randomUUID(),
+                requestId: action,
+                action,
+                locale: "en",
+              },
+            }),
+          ),
+        );
+        expect.soft(location.pathname + location.search + location.hash).toBe(base + path);
+      }
+      expect.soft(open).toHaveBeenCalledExactlyOnceWith("projects", projectId);
+      expect.soft(shell.state.chrome.filter(({ method }) => method === "navigate")).toEqual([]);
+    } finally {
+      disconnect();
+    }
+  }
 });
