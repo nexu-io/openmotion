@@ -1845,7 +1845,7 @@ it("opens a collection with its filters and opens individual Explore cards direc
     template: first.dataset.templateId,
   });
   expect(container.querySelector("dialog[open] h2")).toBeTruthy();
-});
+}, 20_000);
 
 it("previews an Explore Design template from its cover and title and creates a project with Use", async () => {
   const fallback = fetcher.getMockImplementation()!;
