@@ -50,7 +50,7 @@
   },
   "verify": {
     "base": "origin/pilot/mfe",
-    "clones": false,
+    "clones": true,
     "unused": false,
     "typecheck": [
       {
