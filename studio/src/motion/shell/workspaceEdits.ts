@@ -77,21 +77,17 @@ export function useShellLeaveGuard(message: string | null, flush: () => Promise<
           if (!current() || armed === null) return;
           if (requestId && chrome.confirmLeave) {
             const result = await chrome.confirmLeave({ requestId });
-            if (
-              !current() ||
-              (!result.ok &&
-                result.error.code !== "UNSUPPORTED" &&
-                result.error.code !== "CONFLICT")
-            )
-              return;
+            if (!current() || result.ok || result.error.code !== "UNSUPPORTED") return;
           }
           setGuard(null);
         })
         .catch(() => {
-          // fail-open: the editor reports failed writes and the host keeps the guard armed.
+          // fail-open: the editor reports failed saves and the leave request stays unconfirmed.
         })
         .finally(() => {
-          if (pending === saves) pending = undefined;
+          if (!current() || pending !== saves) return;
+          pending = undefined;
+          syncGuard.current?.();
         });
     });
     syncGuard.current();

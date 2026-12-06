@@ -144,13 +144,15 @@ it("keeps dirty edits guarded after a stale leave and reflects changes during a 
   expect.soft(cleared()).toHaveLength(0);
 
   const secondSave = Promise.withResolvers<void>();
-  flush.mockReturnValueOnce(secondSave.promise);
+  flush.mockImplementationOnce(async () => {
+    await secondSave.promise;
+    throw new Error("Save failed");
+  });
   const second = leave();
   expect.soft(flush).toHaveBeenCalledTimes(2);
-  void secondSave.promise.catch(() => undefined);
   await render(null);
   expect.soft(cleared()).toHaveLength(0);
-  secondSave.reject(new Error("Save failed"));
+  secondSave.resolve();
   await vi.advanceTimersByTimeAsync(0);
   await expect(second).resolves.toBe(true);
   expect(cleared()).toHaveLength(1);

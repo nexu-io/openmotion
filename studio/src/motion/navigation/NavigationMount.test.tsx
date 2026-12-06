@@ -14,6 +14,7 @@ import { resetBannerDismissal, setCampaignsEnabled } from "../campaign";
 import { MotionApp } from "../MotionApp";
 import { MotionAppShell } from "../MotionAppShell";
 import { trackMotion } from "../tracking";
+import { openAgentSettings } from "../useLocalAgents";
 
 vi.mock("../tracking", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../tracking")>()),
@@ -245,7 +246,7 @@ it("sends mounted settings to the shell and opens Brand Kit within Motion", asyn
     expect.soft(location.pathname).toBe("/motion/model-hub/gemini-4");
 
     await act(async () => navigateWorkspaceHistory("/explore"));
-    await act(async () => window.dispatchEvent(new Event("motion:agents-open")));
+    await act(async () => openAgentSettings());
     expect.soft(settingsCalls().at(-1)?.params).toEqual({ section: "local" });
     expect.soft(location.pathname).toBe("/motion/explore");
 

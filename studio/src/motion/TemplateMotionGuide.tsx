@@ -1,4 +1,5 @@
 import { writeWorkspaceHistory } from "@/shell/history";
+import { useWorkspaceProjectState } from "@/shell/chrome";
 import { useEffect, useRef, useState } from "react";
 import { useShownStudioTheme } from "../utils/studioTheme";
 import { prepareMotionGuide, type GuideAppearance } from "./templateMotionGuideDocument";
@@ -23,6 +24,7 @@ export function TemplateMotionGuide({
   onEscape?: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const openProject = useWorkspaceProjectState()?.open;
   const theme = useShownStudioTheme();
   const { locale } = useI18n();
   const latestTheme = useRef(theme);
@@ -82,8 +84,15 @@ export function TemplateMotionGuide({
           { type: "openmotion:guide-action-result", requestId: message.requestId, result },
           "*",
         );
-        if (message.action === "library" && result && typeof result === "object" && "url" in result)
-          writeWorkspaceHistory(String(result.url));
+        if (
+          message.action === "library" &&
+          result &&
+          typeof result === "object" &&
+          "url" in result
+        ) {
+          const { pathname, search, hash } = new URL(String(result.url));
+          writeWorkspaceHistory(pathname + search + hash);
+        }
         if (
           message.action === "open" &&
           result &&
@@ -99,7 +108,7 @@ export function TemplateMotionGuide({
             outcome: "success",
             project_id: String(result.projectId),
           });
-          writeWorkspaceHistory(String(result.url));
+          await openProject?.("projects", String(result.projectId));
         }
       } catch (error) {
         if (active) {
@@ -128,7 +137,7 @@ export function TemplateMotionGuide({
       active = false;
       window.removeEventListener("message", receive);
     };
-  }, [url, locale]);
+  }, [url, locale, openProject]);
   useEffect(() => {
     if (!expanded || !onEscape) return;
     function receiveEscape(event: MessageEvent) {

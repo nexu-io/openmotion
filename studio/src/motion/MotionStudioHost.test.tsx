@@ -519,7 +519,7 @@ it.each([
   "leaves settings without replacing the current editor at %ipx via %s",
   async (width, label) => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
-    render();
+    await act(async () => render());
     const editorUrl = location.href;
     const editor = container.querySelector(".motion-studio-header");
     if (!document.querySelector(".motion-sidebar-utilities")) openSidebar();

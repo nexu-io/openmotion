@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { LegacySettingsBinding } from "../motion/shell/legacySettings";
-import { I18nProvider, type Locale } from "../i18n/I18n";
-import { createLegacyHost } from "./bridge";
+import type { Locale } from "../i18n/I18n";
+import { standaloneLanguage } from "./standaloneTestHelpers";
 
 export function LegacyChromeTestHarness({
   children,
@@ -11,16 +11,13 @@ export function LegacyChromeTestHarness({
   children: ReactNode;
   initialLocale?: Locale;
 }) {
-  const [host] = useState(createLegacyHost);
+  const [host] = useState(() => standaloneLanguage(initialLocale));
   useEffect(() => host.dispose, [host]);
+  if (initialLocale) return host.wrap(children);
   return (
     <ShellProvider context={host.context}>
       <LegacySettingsBinding.Provider value={host.bindSettings}>
-        {initialLocale ? (
-          <I18nProvider initialLocale={initialLocale}>{children}</I18nProvider>
-        ) : (
-          children
-        )}
+        {children}
       </LegacySettingsBinding.Provider>
     </ShellProvider>
   );

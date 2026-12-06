@@ -370,10 +370,8 @@ export function RouteViewport({
               hasProject={Boolean(projectId)}
               onExplore={returnToExplore}
               onModel={openModelFromPage}
-              onSettings={openSettings}
-              onProvider={(provider) =>
-                navigatePage({ settings: "providers", provider, templates: false })
-              }
+              onSettings={(section) => void chrome?.openSettings({ section })}
+              onProvider={openProviders}
               onOpenMcp={() => openMcp(undefined, undefined, true)}
               onScene={openStudioFromPage}
               onUse={() => chooseStudio(motionStudio)}
@@ -394,13 +392,7 @@ export function RouteViewport({
               id={page.modelOverview}
               source={source}
               onExplore={hostChrome ? returnToExplore : undefined}
-              onProvider={(provider) =>
-                navigatePage({
-                  settings: "providers",
-                  provider: provider ?? null,
-                  templates: false,
-                })
-              }
+              onProvider={openProviders}
               onScene={(studio, prompt, soundTab) =>
                 soundTab
                   ? navigatePage(

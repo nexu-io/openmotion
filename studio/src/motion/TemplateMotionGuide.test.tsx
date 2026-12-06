@@ -209,6 +209,11 @@ it("revokes prepared guide documents on selection changes and unmount", async ()
   expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:http://localhost/2");
 });
 
+const guidePreviewUrl = (id: string) =>
+  location.origin + "/api/template-source/" + id + "/preview.html";
+const dispatchGuideAction = (source: Window, data: unknown) =>
+  window.dispatchEvent(new MessageEvent("message", { source, data }));
+
 it("delegates only the current local guide frame and pins its template identity", async () => {
   const id = "motion-be2a4af0-0183-4979-ab05-2a68413c0890";
   vi.stubGlobal(
@@ -217,12 +222,7 @@ it("delegates only the current local guide frame and pins its template identity"
   );
   const action = vi.spyOn(guideActions, "handleGuideAction").mockResolvedValue(null);
   await act(async () =>
-    root.render(
-      <TemplateMotionGuide
-        url={location.origin + "/api/template-source/" + id + "/preview.html"}
-        title="Guide"
-      />,
-    ),
+    root.render(<TemplateMotionGuide url={guidePreviewUrl(id)} title="Guide" />),
   );
   const frame = host.querySelector("iframe")!;
   const rpc = {
@@ -246,9 +246,7 @@ it("delegates only the current local guide frame and pins its template identity"
     ),
   );
   expect(action).not.toHaveBeenCalled();
-  await act(async () =>
-    window.dispatchEvent(new MessageEvent("message", { data: rpc, source: frame.contentWindow })),
-  );
+  await act(async () => dispatchGuideAction(frame.contentWindow!, rpc));
   expect(action).toHaveBeenCalledExactlyOnceWith(id, "load", undefined, expect.any(String));
 });
 
@@ -298,9 +296,7 @@ it("opens the library and the created project inside both Motion mounts", async 
     try {
       open.mockClear();
       await act(async () =>
-        root.render(
-          <TemplateMotionGuide url={`/api/template-source/${id}/preview.html`} title="Guide" />,
-        ),
+        root.render(<TemplateMotionGuide url={guidePreviewUrl(id)} title="Guide" />),
       );
       const frame = host.querySelector("iframe")!;
       for (const [action, path] of [
@@ -308,19 +304,14 @@ it("opens the library and the created project inside both Motion mounts", async 
         ["open", editor],
       ]) {
         await act(async () =>
-          window.dispatchEvent(
-            new MessageEvent("message", {
-              source: frame.contentWindow,
-              data: {
-                type: "openmotion:guide-action",
-                templateId: id,
-                viewId: crypto.randomUUID(),
-                requestId: action,
-                action,
-                locale: "en",
-              },
-            }),
-          ),
+          dispatchGuideAction(frame.contentWindow!, {
+            type: "openmotion:guide-action",
+            templateId: id,
+            viewId: crypto.randomUUID(),
+            requestId: action,
+            action,
+            locale: "en",
+          }),
         );
         expect.soft(location.pathname + location.search + location.hash).toBe(base + path);
       }

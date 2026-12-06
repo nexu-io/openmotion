@@ -1256,6 +1256,7 @@ function WorkspaceFrameInner({
             specialty={page.specialty}
             onChooseStudio={chooseStudio}
             openSettings={openShellSettings}
+            onBrandKit={brandKitEnabled ? () => openSettings("brand-kit") : undefined}
             openAsset={(assetId, assetVersion) =>
               navigatePage({ assets: true, assetId, assetVersion, templates: false })
             }

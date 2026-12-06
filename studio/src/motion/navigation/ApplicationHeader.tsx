@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ExploreCommunity } from "../../../../shared/studio-catalog";
 import { StandaloneHeaderActions, StandaloneHeaderBrand } from "@/shell/applicationChrome";
 import { useWorkspaceChrome } from "@/shell/chrome";
-import { useCloudFeatureEnabled } from "@/shell/features";
 import { useDesktopChrome } from "@/shell/host";
 import { WorkspaceResourceActions } from "../WorkspaceResourceActions";
 import { CreativeNavigation, type CreativeNavigationProps } from "./CreativeNavigation";
@@ -18,6 +17,7 @@ export function ApplicationHeader({
   openAsset,
   onCommunity,
   openSettings,
+  onBrandKit,
   ...navigation
 }: CreativeNavigationProps & {
   onSkill: (id: string) => void;
@@ -26,10 +26,10 @@ export function ApplicationHeader({
   portalContainer?: RefObject<HTMLDivElement | null>;
   settings: SettingsSection | null;
   openSettings: (section: SettingsSection) => void;
+  onBrandKit?: () => void;
   openAsset: (assetId: string, version: string) => void;
   onCommunity: (community: ExploreCommunity) => void;
 }) {
-  const brandKitEnabled = useCloudFeatureEnabled("brandKit");
   const { openAssets, openHome } = useWorkspaceChrome();
   const header = useRef<HTMLElement>(null);
   const desktopChrome = useDesktopChrome();
@@ -62,8 +62,8 @@ export function ApplicationHeader({
         />
         <WorkspaceResourceActions
           portalContainer={portalContainer}
-          onBrandKit={brandKitEnabled ? () => openSettings("brand-kit") : undefined}
-          brandKitOpen={brandKitEnabled && settings === "brand-kit"}
+          onBrandKit={onBrandKit}
+          brandKitOpen={settings === "brand-kit"}
           closeMenu={closeMenu}
         />
       </>
