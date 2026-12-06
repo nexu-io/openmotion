@@ -107,7 +107,6 @@ async function scanProductImports(
   return { violations, stale };
 }
 
-const sessionMigrationEvents = new Set(["motion:account-changed"]);
 const namespacedEvent = /^(?:motion:|om:|hf-studio-)/;
 const globalEventTargets = new Set(["window", "globalThis", "self", "document"]);
 const globalEventMethods = new Set(["addEventListener", "removeEventListener", "dispatchEvent"]);
@@ -197,12 +196,7 @@ function windowEventSites(
                 ? eventExpression(event.arguments?.[0], checker)
                 : undefined;
           }
-          if (
-            event &&
-            ts.isStringLiteralLike(event) &&
-            namespacedEvent.test(event.text) &&
-            !sessionMigrationEvents.has(event.text)
-          ) {
+          if (event && ts.isStringLiteralLike(event) && namespacedEvent.test(event.text)) {
             const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
             sites.push(`${file}:${line + 1} ${event.text}`);
           }
@@ -653,6 +647,7 @@ describe("Studio product shell boundary regressions", () => {
     );
     expect(windowEventSites(checkout, [product, shell], (file) => file === product)).toEqual([
       `${product}:2 om:changed`,
+      `${product}:3 motion:account-changed`,
       `${product}:4 hf-studio-flush-pending-edits`,
     ]);
   });
@@ -684,7 +679,7 @@ describe("Studio product shell boundary regressions", () => {
       sites: ["2 om:foo"],
     },
     {
-      name: "exemption in a different file",
+      name: "unused account event in a different file",
       source: 'const EV = "motion:foo";\nwindow.addEventListener(EV, fn);',
       other: 'const EV = "motion:account-changed";',
       sites: ["2 motion:foo"],

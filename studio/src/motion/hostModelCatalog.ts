@@ -3,11 +3,11 @@ import type { ShellSdk } from "@opendesignai/shell-sdk";
 import type { Modality, Model, ProviderState } from "../../../shared/gateway";
 import { useMotionShellSdk } from "./MotionShellProvider";
 import { useMotionEvents, usePublishMotionEvent } from "./motionEvents";
+import { useSessionClient } from "./sessionSdk";
 import {
   gatewayRequest,
   invalidateGatewayCache,
   loadGateway,
-  subscribeGatewayAccountChange,
   type CloudApiError,
   type GatewayCatalog,
 } from "./gatewayClient";
@@ -105,6 +105,8 @@ export function useGatewayCatalog(): CatalogLoader | undefined {
 
 export function useCatalogChanges(onChange: () => void) {
   const sdk = useMotionShellSdk();
+  const fallbackSession = useSessionClient();
+  const session = sdk === undefined ? fallbackSession : sdk?.session;
   const events = useMotionEvents();
   useEffect(() => {
     let notified = false;
@@ -119,13 +121,13 @@ export function useCatalogChanges(onChange: () => void) {
     };
     const offEvent = events.on("motion:gateway-changed", refresh);
     const offCatalog = sdk?.models?.on("catalogChanged", refresh);
-    const offAccount = subscribeGatewayAccountChange(refresh);
+    const offAccount = session?.on("accountChanged", refresh);
     return () => {
       offEvent();
       offCatalog?.();
-      offAccount();
+      offAccount?.();
     };
-  }, [events, sdk, onChange]);
+  }, [events, sdk, session, onChange]);
 }
 
 export function useSyncModels() {

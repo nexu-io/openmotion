@@ -5,7 +5,7 @@ import {
   provideCapability,
   type HostBridge,
 } from "@opendesignai/contracts";
-import { invalidateGatewayCache, subscribeGatewayAccountChange } from "../motion/gatewayClient";
+import { invalidateGatewayCache } from "../motion/gatewayClient";
 
 export const legacyEvents = provideCapability(
   "events@1",
@@ -29,5 +29,5 @@ function emitCatalogChanged(host: Pick<HostBridge, "emit">) {
 }
 
 export function bindLegacyAccountCatalog(host: HostBridge) {
-  return subscribeGatewayAccountChange(() => host.emit("models@1", "catalogChanged", null));
+  return host.bridge.subscribe("session@1", "accountChanged", () => emitCatalogChanged(host));
 }

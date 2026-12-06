@@ -312,17 +312,17 @@ it("isolates private editor, workspace and modal signals across live mounts", as
   try {
     await act(async () => {
       for (const listeners of [first, second]) {
-        handles.push(
-          mount(
-            document.createElement("div"),
-            createFakeHost({ product: "motion", basePath: "/motion" }).context(),
-            {
-              rootOptions: {},
-              wrapRoot: (app) => app,
-              overlay: <Probe listeners={listeners} />,
-            },
-          ),
+        const handle = mount(
+          document.createElement("div"),
+          createFakeHost({ product: "motion", basePath: "/motion" }).context(),
+          {
+            rootOptions: {},
+            wrapRoot: (app) => app,
+            overlay: <Probe listeners={listeners} />,
+          },
         );
+        handles.push(handle);
+        await handle.ready;
       }
     });
     for (const callback of [...Object.values(first), ...Object.values(second)])

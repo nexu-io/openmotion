@@ -10,18 +10,18 @@ it("validates event namespaces and forwards legacy catalog invalidation until di
   const fetcher = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async () => Response.json({ state: "signed-out" }));
-  const removed = vi.spyOn(window, "removeEventListener");
   const host = createLegacyHost();
   onTestFinished(() => {
     host.dispose();
     fetcher.mockRestore();
-    removed.mockRestore();
   });
   const sdk = await connectShell(host.context.bridge);
   expect(sdk.available("models@1")).toBe(true);
   const received = vi.fn();
+  const accountChanged = vi.fn();
   const changed = vi.fn();
   const unsubscribe = sdk.events.on("motion:agents-changed", received);
+  sdk.session.on("accountChanged", accountChanged);
   sdk.models!.on("catalogChanged", changed);
   expect(await sdk.events.publish({ topic: "motion:agents-changed", payload: "refresh" })).toEqual({
     ok: true,
@@ -38,6 +38,7 @@ it("validates event namespaces and forwards legacy catalog invalidation until di
   });
   expect(changed).not.toHaveBeenCalled();
   await refreshAccountSummary(false, { notifyAccountChanged: true });
+  expect(accountChanged).toHaveBeenCalledExactlyOnceWith({ state: "signed-out", guestMode: false });
   expect(changed).toHaveBeenCalledExactlyOnceWith(null);
   unsubscribe();
   expect(await sdk.events.publish({ topic: "motion:agents-changed" })).toEqual({
@@ -45,7 +46,7 @@ it("validates event namespaces and forwards legacy catalog invalidation until di
     data: { delivered: 0 },
   });
   host.dispose();
-  expect(removed).toHaveBeenCalledWith("motion:account-changed", expect.any(Function));
   await refreshAccountSummary(false, { notifyAccountChanged: true });
+  expect(accountChanged).toHaveBeenCalledTimes(1);
   expect(changed).toHaveBeenCalledTimes(1);
 });

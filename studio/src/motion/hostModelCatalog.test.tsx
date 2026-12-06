@@ -172,6 +172,41 @@ it("keeps an unavailable optional catalog from falling back to the product model
   expect(fetcher).not.toHaveBeenCalled();
 });
 
+it("refreshes the mounted model catalog when the host account changes", async ({
+  onTestFinished,
+}) => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const host = createFakeHost({ product: "motion", state: { models: { ...catalog } } });
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => Response.json({ models: [], providers: [] }));
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    fetcher.mockRestore();
+  });
+  await act(async () =>
+    root.render(
+      <MotionShellProvider context={host.context()}>
+        <I18nProvider initialLocale="en">
+          <Probe />
+        </I18nProvider>
+      </MotionShellProvider>,
+    ),
+  );
+  const output = container.querySelector("output")!;
+  expect(output.textContent).toBe("Host Image");
+
+  host.state.models.models = [nextImage];
+  host.state.models.defaults = { image: nextImage.id };
+  await act(async () => {
+    host.emit("session@1", "accountChanged", { state: "signed-in", user: { id: "next-user" } });
+  });
+  expect(output.textContent).toBe("Next Image");
+  expect(output.dataset.default).toBe(nextImage.id);
+});
+
 it("loads fresh generation metadata when the host catalog changes during a refresh", async ({
   onTestFinished,
 }) => {

@@ -77,6 +77,7 @@ import {
 import { buildLoginUrl, useLegacyBillingAccount } from "@/shell/session";
 import {
   changesWorkspaceDestination,
+  currentWorkspacePageHref,
   defaultDesignScene,
   isLegacyWorkspaceHref,
   readWorkspacePage,
@@ -680,13 +681,14 @@ function WorkspaceFrameInner({
     Boolean(workspace.status) &&
     !guestMode &&
     (standaloneSession || sessionAccount?.state === "signed-in");
+  const { busy, catalogLoaded } = workspace;
   useEffect(() => {
-    if (!canResume || workspace.busy) return;
+    if (!canResume || busy) return;
     let cancelled = false;
     void readPendingIntent().then(async (pending) => {
       const draft = readMotionDraft(pending);
       if (cancelled || !draft?.autoResume) return;
-      if (draft.action === "open_editor" && !workspace.catalogLoaded) return;
+      if (draft.action === "open_editor" && !catalogLoaded) return;
       const previous =
         autoResumeRef.current?.key === draft.idempotencyKey ? autoResumeRef.current : null;
       if (previous?.waiting) return;
@@ -724,15 +726,7 @@ function WorkspaceFrameInner({
     return () => {
       cancelled = true;
     };
-  }, [
-    nav,
-    currentPageHref,
-    canResume,
-    workspace.catalogLoaded,
-    workspace.busy,
-    resumePendingDraft,
-    autoResumeRetry,
-  ]);
+  }, [nav, currentPageHref, canResume, catalogLoaded, busy, resumePendingDraft, autoResumeRetry]);
   const libraryBusy = workspace.busy || blocked || Boolean(editorState?.blocked);
   const workspaceUnavailable = !workspace.status && !guestMode;
   const switchingDisabled = libraryBusy || workspaceUnavailable;

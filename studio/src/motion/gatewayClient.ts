@@ -41,15 +41,6 @@ export function invalidateGatewayCache(): void {
   inflightRefresh = null;
 }
 
-export function subscribeGatewayAccountChange(onChange: () => void): () => void {
-  const accountChanged = () => {
-    invalidateGatewayCache();
-    onChange();
-  };
-  window.addEventListener("motion:account-changed", accountChanged);
-  return () => window.removeEventListener("motion:account-changed", accountChanged);
-}
-
 export async function gatewayRequest<T>(
   path: string,
   method = "GET",

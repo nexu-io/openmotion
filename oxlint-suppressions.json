@@ -3130,11 +3130,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/AssetComposer.test.tsx": {
-    "od/no-window-bus": {
-      "count": 2
-    }
-  },
   "studio/src/motion/AssetComposer.tsx": {
     "od/no-swallowed-catch": {
       "count": 1
@@ -3971,9 +3966,6 @@
       "count": 1
     },
     "od/no-swallowed-catch": {
-      "count": 1
-    },
-    "od/no-window-bus": {
       "count": 1
     }
   },
