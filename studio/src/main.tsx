@@ -17,7 +17,6 @@ import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
 import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
 import { ensureLocaleLoaded, isLocaleLoaded, readLocale } from './i18n/I18n';
-import { mountMotionStorage, unmountMotionStorage } from "./motion/storage";
 
 warmCloudDisklessMode();
 
@@ -41,7 +40,6 @@ import.meta.hot?.dispose(async () => {
     await studio?.unmount();
   } finally {
     stopDiagnostics?.();
-    unmountMotionStorage();
     unbindDesktopHost();
     unbindHostTheme();
   }
@@ -149,16 +147,17 @@ window.addEventListener("unhandledrejection", (event) => {
 async function startStudio() {
   const initialLocale = readLocale();
   await Promise.all([
-    mountMotionStorage(),
     isLocaleLoaded(initialLocale) ? undefined : ensureLocaleLoaded(initialLocale).catch(() => {}),
     resolvePendingCloudDisklessMode(),
   ]);
   if (entryLifetime.signal.aborted) return;
-  stopDiagnostics = initializeDiagnostics();
-  trackHostEvent("session_start");
   studio = mountLegacyStudio(
     document.getElementById("root")!,
     ComponentInspector && <Suspense fallback={null}><ComponentInspector /></Suspense>,
+    () => {
+      stopDiagnostics = initializeDiagnostics();
+      trackHostEvent("session_start");
+    },
   );
 }
 void startStudio();

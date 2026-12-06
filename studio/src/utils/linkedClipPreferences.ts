@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { STUDIO_PREVIEW_FPS } from "../player/lib/time";
-import { readStudioUiPreferences, writeStudioUiPreferences } from "./studioUiPreferences";
+import { onMotionStorageHydrated } from "../motion/storage";
+import {
+  readStudioUiPreferences,
+  writeStudioUiPreferences,
+  type StudioUiPreferences,
+} from "./studioUiPreferences";
 
 interface LinkedClipPreferences {
   /** Premiere's Linked Selection: clicks and edits reach every link partner. */
@@ -13,13 +18,17 @@ interface LinkedClipPreferences {
   setCompositionFps: (fps: number) => void;
 }
 
+const readSelectionPreferences = (preferences: StudioUiPreferences) => ({
+  linkedSelection: preferences.linkedSelectionEnabled ?? true,
+  syncIndicatorsVisible: preferences.syncIndicatorsVisible ?? true,
+});
+
 export const useLinkedClipPreferences = create<LinkedClipPreferences>((set) => ({
-  linkedSelection: readStudioUiPreferences().linkedSelectionEnabled ?? true,
+  ...readSelectionPreferences(readStudioUiPreferences()),
   setLinkedSelection: (enabled) => {
     writeStudioUiPreferences({ linkedSelectionEnabled: enabled });
     set({ linkedSelection: enabled });
   },
-  syncIndicatorsVisible: readStudioUiPreferences().syncIndicatorsVisible ?? true,
   setSyncIndicatorsVisible: (visible) => {
     writeStudioUiPreferences({ syncIndicatorsVisible: visible });
     set({ syncIndicatorsVisible: visible });
@@ -29,6 +38,10 @@ export const useLinkedClipPreferences = create<LinkedClipPreferences>((set) => (
     if (Number.isFinite(fps) && fps > 0) set({ compositionFps: fps });
   },
 }));
+
+onMotionStorageHydrated(() => {
+  useLinkedClipPreferences.setState(readSelectionPreferences(readStudioUiPreferences()));
+});
 
 export const useCompositionFps = (): number => useLinkedClipPreferences((s) => s.compositionFps);
 

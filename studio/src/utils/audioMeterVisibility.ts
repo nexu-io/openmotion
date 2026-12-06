@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { onMotionStorageHydrated } from "../motion/storage";
 import { readStudioUiPreferences, writeStudioUiPreferences } from "./studioUiPreferences";
 
 /** Whether the audio meter strip is shown; persisted, off unless the user showed it. */
@@ -12,3 +13,8 @@ export const useAudioMetersVisible = create<{
     set({ visible });
   },
 }));
+
+onMotionStorageHydrated(() => {
+  const { audioMetersVisible } = readStudioUiPreferences();
+  useAudioMetersVisible.setState({ visible: audioMetersVisible ?? false });
+});

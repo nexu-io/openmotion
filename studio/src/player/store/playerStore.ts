@@ -4,9 +4,11 @@ import { nextSelectionSet, revealTargetsSelection } from "./playerStoreSelection
 import type { MusicBeatAnalysis } from "@hyperframes/core/beats";
 import type { BeatEditState } from "../../utils/beatEditing";
 import type { ClipManifestClip } from "../lib/playbackTypes";
+import { onMotionStorageHydrated } from "../../motion/storage";
 import {
   readStudioUiPreferences,
   writeStudioUiPreferences,
+  type StudioUiPreferences,
   type TimelineTimeDisplayMode,
 } from "../../utils/studioUiPreferences";
 import { clampTimelineZoomPercent, computePinnedZoomPercent } from "../components/timelineZoom";
@@ -19,6 +21,7 @@ import { createEditingModeSlice, type EditingModeSlice } from "./editingModeSlic
 import { createPreviewQualitySlice, type PreviewQualitySlice } from "./previewQualitySlice";
 import { createTimelineFocusRequest, type TimelineFocusRequest } from "./timelineFocusState";
 import { createThumbnailSlice, type ThumbnailSlice } from "./thumbnailSlice";
+import { defaultThumbnailMode } from "../lib/thumbnailPolicy";
 import { invalidateLatestSourceWrite } from "../../utils/studioFileVersion";
 import { createPlaybackReadinessSlice } from "./readinessSlice";
 import { createRangeSelectionSlice, type RangeSelectionSlice } from "./rangeSelectionSlice";
@@ -275,7 +278,18 @@ function selectAroundPlayhead(
   state.setSelectionOrigin(ids.length > 0 ? "timeline" : null);
 }
 
+const playerPreferences = (preferences: StudioUiPreferences) => ({
+  playbackRate: preferences.playbackRate ?? 1,
+  audioMuted: preferences.audioMuted ?? false,
+  audioVolume: preferences.audioVolume ?? 1,
+  timelineSnapEnabled: preferences.timelineSnapEnabled ?? true,
+  timelineLinkageEnabled: preferences.timelineLinkageEnabled ?? false,
+  rippleEditEnabled: preferences.rippleEditEnabled ?? false,
+  timeDisplayMode: preferences.timeDisplayMode ?? "time",
+});
+
 export const usePlayerStore = create<PlayerState>((set, get) => ({
+  ...playerPreferences(readStudioUiPreferences()),
   isPlaying: false,
   currentTime: 0,
   duration: 0,
@@ -287,9 +301,6 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   elements: [],
   pendingAssetDrops: [],
   selectedElementId: null,
-  playbackRate: readStudioUiPreferences().playbackRate ?? 1,
-  audioMuted: readStudioUiPreferences().audioMuted ?? false,
-  audioVolume: readStudioUiPreferences().audioVolume ?? 1,
   loopEnabled: false,
   zoomMode: "fit",
   manualZoomPercent: 100,
@@ -454,22 +465,18 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   setZoomMode: (mode) => set({ zoomMode: mode }),
   clearSelectedElementIds: () => set({ selectedElementIds: new Set() }),
   setSelectedElementIds: (ids: Set<string>) => set({ selectedElementIds: new Set(ids) }),
-  timelineSnapEnabled: readStudioUiPreferences().timelineSnapEnabled ?? true,
   setTimelineSnapEnabled: (enabled) => {
     writeStudioUiPreferences({ timelineSnapEnabled: enabled }, undefined, usePlayerStore.getState().timelineProjectId);
     set({ timelineSnapEnabled: enabled });
   },
-  timelineLinkageEnabled: readStudioUiPreferences().timelineLinkageEnabled ?? false,
   setTimelineLinkageEnabled: (enabled) => {
     writeStudioUiPreferences({ timelineLinkageEnabled: enabled }, undefined, usePlayerStore.getState().timelineProjectId);
     set({ timelineLinkageEnabled: enabled });
   },
-  rippleEditEnabled: readStudioUiPreferences().rippleEditEnabled ?? false,
   setRippleEditEnabled: (enabled) => {
     writeStudioUiPreferences({ rippleEditEnabled: enabled }, undefined, usePlayerStore.getState().timelineProjectId);
     set({ rippleEditEnabled: enabled });
   },
-  timeDisplayMode: readStudioUiPreferences().timeDisplayMode ?? "time",
   setTimeDisplayMode: (mode) => {
     writeStudioUiPreferences({ timeDisplayMode: mode });
     set({ timeDisplayMode: mode });
@@ -594,6 +601,18 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }),
   reset: () => set(createTimelineResetState()),
 }));
+
+onMotionStorageHydrated(() => {
+  const preferences = readStudioUiPreferences();
+  usePlayerStore.setState({
+    ...playerPreferences(preferences),
+    timelineProjectId: null,
+    previewQuality: preferences.previewQuality ?? 1,
+    previewQualityChosenBy: preferences.previewQuality === undefined ? null : "person",
+    playbackHealth: null,
+    thumbnailMode: defaultThumbnailMode(preferences.thumbnailMode),
+  });
+});
 
 attachPlayerStoreDevHandle(usePlayerStore);
 

@@ -1,3 +1,5 @@
+import { createHostBridge, SPEC_VERSION } from "@opendesignai/contracts";
+import { legacyStorageProvider, watchLegacyStorage } from "../legacy-host/storage";
 import {
   parseTemplateGuideDraft,
   type TemplateGuideDraft,
@@ -116,7 +118,16 @@ function host(action: GuideAction, value?: TemplateGuideDraft): Promise<any> {
 }
 
 async function mount() {
-  await mountMotionStorage();
+  const { bridge } = createHostBridge({
+    info: {
+      hostKind: "openmotion-guide",
+      shellVersion: "1",
+      specVersion: SPEC_VERSION,
+      product: "motion",
+    },
+    providers: [legacyStorageProvider()],
+  });
+  await mountMotionStorage(bridge, watchLegacyStorage);
   const root = document.documentElement;
   locale = root.dataset.guideLocale || motionLocalStorage.getItem("motion.studio.locale") || locale;
   root.dataset.motionUi = "";

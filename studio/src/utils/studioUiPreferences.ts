@@ -1,7 +1,7 @@
 import type { PreviewQuality } from "@hyperframes/core/preview-quality";
 import type { SerializedDockview } from "dockview-react";
 import { parseDockLayout } from "../components/dock/dockLayoutSchema";
-import { motionLocalStorage } from "../motion/storage";
+import { motionLocalStorage, usesShellStorage } from "../motion/storage";
 import { projectPreferencesKey, STUDIO_UI_PREFERENCES_KEY } from "../motion/storageKeys";
 import { migrateStudioThemePreferences } from "./studioThemePreferences";
 
@@ -84,7 +84,6 @@ function readStorage(
     if (!isRecord(parsed)) return {};
     if (legacyThemes && parsed.theme === "paper") legacyThemes.theme = parsed.theme;
     if (legacyThemes && parsed.embeddedTheme === "paper") legacyThemes.embeddedTheme = parsed.embeddedTheme;
-
     const preferences: StudioUiPreferences = {};
     if (typeof parsed.timelineLinkageEnabled === "boolean") preferences.timelineLinkageEnabled = parsed.timelineLinkageEnabled;
     if (typeof parsed.timelineLabelWidth === "number" && Number.isFinite(parsed.timelineLabelWidth) && parsed.timelineLabelWidth >= 104 && parsed.timelineLabelWidth <= 320) preferences.timelineLabelWidth = parsed.timelineLabelWidth;
@@ -210,10 +209,11 @@ export function writeStudioUiPreferences(
 ) {
   if (!storage) return;
   try {
-    if (storage === motionLocalStorage && !projectId && key === STUDIO_UI_PREFERENCES_KEY) {
+    const shellStorage = usesShellStorage();
+    if (storage === motionLocalStorage && !shellStorage && !projectId && key === STUDIO_UI_PREFERENCES_KEY) {
       migrateStudioThemePreferences();
     }
-    const legacyThemes: LegacyThemes = {};
+    const legacyThemes: LegacyThemes | undefined = shellStorage ? undefined : {};
     const next = {
       ...readScopedStorage(storage, projectId, key, legacyThemes),
       ...patch,

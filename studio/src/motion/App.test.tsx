@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
-import { validateManifest } from "@opendesignai/contracts";
+import { hostOk, validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { isBrowserObservabilityEnabled } from "@openmotion/observability/browser";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -55,6 +55,28 @@ it("declares a mountable Motion product and gateway-reserved names are unavailab
   expect(validateManifest(manifest)).toEqual([]);
   for (const name of ["auth", "mcp", "motion-api"]) {
     expect(validateManifest({ ...manifest, name })).not.toEqual([]);
+  }
+});
+
+it.each([false, true])("waits for host storage before rendering (unmounted: %s)", async (stop) => {
+  history.replaceState(null, "", "/motion");
+  const container = document.body.appendChild(document.createElement("div"));
+  const pending = Promise.withResolvers<ReturnType<typeof hostOk<{ value: null }>>>();
+  const host = createFakeHost({
+    product: "motion",
+    handlers: { "storage@1": { get: () => pending.promise } },
+  });
+  const handle = mount(container, host.context());
+  try {
+    await act(async () => {});
+    expect(container.childElementCount).toBe(0);
+    if (stop) await handle.unmount();
+    await act(async () => pending.resolve(hostOk({ value: null })));
+    expect(container.childElementCount).toBe(stop ? 0 : 1);
+  } finally {
+    pending.resolve(hostOk({ value: null }));
+    await act(async () => handle.unmount());
+    container.remove();
   }
 });
 

@@ -17,6 +17,7 @@ import { bindMountedPreviewRoot } from "../player/previewReloading";
 import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 import { MotionDomScope } from "../utils/motionDom";
+import { mountMotionStorage, unmountMotionStorage } from "./storage";
 
 function MotionNotFound() {
   const navigate = useNavigate();
@@ -54,9 +55,40 @@ type StandaloneMountOptions = {
   rootOptions: RootOptions;
   wrapRoot: (app: ReactNode) => ReactNode;
   overlay: ReactNode;
+  watchStorage?: Parameters<typeof mountMotionStorage>[1];
+  beforeRender?: () => void;
 };
 
 export function mount(
+  el: HTMLElement,
+  ctx: MountContext,
+  standalone?: StandaloneMountOptions,
+): MountHandle {
+  let rendered: MountHandle | undefined;
+  let stopped = false;
+  async function unmount() {
+    if (stopped) return;
+    stopped = true;
+    try {
+      rendered?.unmount();
+    } finally {
+      await unmountMotionStorage(ctx.bridge);
+    }
+  }
+  void mountMotionStorage(ctx.bridge, standalone?.watchStorage)
+    .then(() => {
+      if (stopped) return;
+      standalone?.beforeRender?.();
+      rendered = renderMotion(el, ctx, standalone);
+    })
+    .catch(async (error) => {
+      await unmount();
+      throw error;
+    });
+  return { unmount };
+}
+
+function renderMotion(
   el: HTMLElement,
   ctx: MountContext,
   standalone?: StandaloneMountOptions,
