@@ -611,6 +611,30 @@ it.each(["/", "/motion"])(
   },
 );
 
+it.each([
+  { time: "2026-12-11T23:59:00+08:00", visible: true },
+  { time: "2026-12-12T00:00:00+08:00", visible: false },
+])("uses the campaign cutoff in standalone Explore at $time", async ({ time, visible }) => {
+  history.replaceState(null, "", "/explore");
+  setCampaignsEnabled(false);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(time));
+  const container = document.body.appendChild(document.createElement("div"));
+  let handle: ReturnType<typeof mountLegacyStudio> | undefined;
+  try {
+    await act(async () => {
+      handle = mountLegacyStudio(container);
+      await handle.ready;
+    });
+    expect(container.querySelector("[data-bf-hero]") !== null).toBe(visible);
+    expect(container.querySelector("h1.om-explore-title") !== null).toBe(!visible);
+  } finally {
+    await act(async () => handle?.unmount());
+    container.remove();
+    vi.useRealTimers();
+  }
+});
+
 it("opens Settings from a standalone bookmark", async () => {
   history.replaceState(null, "", "/?page=settings&section=general");
   const container = document.createElement("div");
