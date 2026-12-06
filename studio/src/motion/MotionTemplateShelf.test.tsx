@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { GalleryTemplate } from "../../../shared/catalog";
 import { I18nProvider } from "../i18n/I18n";
 import { MotionTemplateShelf } from "./MotionTemplateShelf";
-import { send } from "./reporting";
+import { send } from "@/shell/reporting";
 
 const template = (id: string, brand?: string, uses = ["Product launch"]) =>
   ({
@@ -35,12 +35,12 @@ vi.mock("./WorkspaceChromeContext", () => ({
     switchingDisabled: false,
   }),
 }));
-vi.mock("./reporting", () => ({
+vi.mock("@/shell/reporting", () => ({
   send: vi.fn(),
   optionId: (value: string) => ({ option_id: value }),
 }));
 vi.mock("./exploreTracking", () => ({ reportCreativeClick: vi.fn() }));
-vi.mock("./tracking", () => ({ trackMotion: vi.fn() }));
+vi.mock("@/shell/tracking", () => ({ trackMotion: vi.fn() }));
 
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {

@@ -220,12 +220,12 @@ it("keeps the new host's locale and preference after an unmounted host finishes 
 
   async function startHost() {
     const root = createRoot(document.createElement("div"));
-    const { context, LocaleBinding, dispose } = createLegacyHost();
+    const { context, dispose } = createLegacyHost();
     await act(async () => {
       root.render(
-        <I18nProvider>
-          <LocaleBinding />
-        </I18nProvider>,
+        <ShellProvider context={context}>
+          <I18nProvider />
+        </ShellProvider>,
       );
     });
     return {

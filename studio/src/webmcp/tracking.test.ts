@@ -8,6 +8,7 @@ import { buildStudioTools } from './useStudioAgentTools';
 import { registerStudioTools } from './registrar';
 import { withWebMcpTracking } from './tracking';
 import type { ModelContextTool } from './types';
+import '../legacy-host/standaloneTracking.testHelpers';
 
 const { track } = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock('../motion/tracking', () => ({ trackMotion: track }));

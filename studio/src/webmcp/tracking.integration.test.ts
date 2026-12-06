@@ -4,7 +4,11 @@ import { buildOpenMotionWebMcpTools } from '../../../shared/webmcp-tools';
 import { buildStudioTools } from './useStudioAgentTools';
 import type { ModelContextTool } from './types';
 
-beforeEach(() => { vi.useFakeTimers(); });
+beforeEach(async () => {
+  vi.useFakeTimers();
+  const { connectLegacyTracking } = await import('../legacy-host/tracking');
+  return connectLegacyTracking();
+});
 afterEach(async () => {
   await vi.dynamicImportSettled();
   vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.resetModules();

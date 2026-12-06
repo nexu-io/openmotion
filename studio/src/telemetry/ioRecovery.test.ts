@@ -5,7 +5,11 @@ import { studioEvents } from '../../../tracking/events.ts';
 import { studioUsageProperties } from '../../../tracking/studio-properties.ts';
 
 const attemptId = '11111111-1111-4111-8111-111111111111';
-beforeEach(() => { vi.resetModules(); vi.useFakeTimers(); });
+beforeEach(async () => {
+  vi.resetModules(); vi.useFakeTimers();
+  const { connectLegacyTracking } = await import('../legacy-host/tracking');
+  return connectLegacyTracking();
+});
 afterEach(() => {
   vi.clearAllTimers(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals();
   Reflect.deleteProperty(navigator, 'doNotTrack');

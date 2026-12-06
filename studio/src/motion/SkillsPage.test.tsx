@@ -9,7 +9,8 @@ import { readWorkspacePage, workspacePageHref } from "./navigation/workspacePage
 import { findTechniqueStudio } from "../../../shared/studio-catalog";
 import { isWorkspaceSettingsPage } from "../../../shared/workspace-url";
 
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({
     locale: "en",
     t: (text: string, values?: { count: number }) => text.replace("{count}", String(values?.count)),

@@ -22,6 +22,8 @@ import {
   setupPrompt,
   type IntegrationInfo,
 } from "../../../shared/integration";
+import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 // Reporting is covered separately. Its lazy initialization/retries must not
 // add transport requests to this page's discovery and read-only assertions.
@@ -278,7 +280,6 @@ it.each(["zh-CN", "en", "ja"] as const)(
 );
 
 it("switches client-specific setup, copies example prompts and performs no mutations", async () => {
-  await (await import("./reporting")).loadReportingTransport();
   const fetcher = vi.fn(async () => Response.json(info));
   vi.stubGlobal("fetch", fetcher);
   const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
@@ -1265,7 +1266,9 @@ it.each(["en", "zh-CN"] as const)(
   },
 );
 
-it("keeps Stage 1 client tabs stable with P0/P1 visible from first paint and hides ChatGPT (OPEND-6070 / OPEND-6074)", async () => {
+it("keeps Stage 1 client tabs stable with P0/P1 visible from first paint and hides ChatGPT (OPEND-6070 / OPEND-6074)", async ({
+  onTestFinished,
+}) => {
   const { phase1Tools } = await import("../../../shared/phase1-tools");
   const cloud = buildCloudIntegrationInfo({
     publicOrigin: "https://openmotion.example.com",
@@ -1292,12 +1295,12 @@ it("keeps Stage 1 client tabs stable with P0/P1 visible from first paint and hid
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  const standalone = standaloneLanguage("zh-CN");
+  onTestFinished(standalone.dispose);
   try {
     await act(async () =>
       root!.render(
-        <I18nProvider initialLocale="zh-CN">
-          <McpConnectionPage openLibrary={vi.fn()} openProviders={vi.fn()} />
-        </I18nProvider>,
+        standalone.wrap(<McpConnectionPage openLibrary={vi.fn()} openProviders={vi.fn()} />),
       ),
     );
 

@@ -5,7 +5,8 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { TimelineCompositionNavigation } from "./TimelineCompositionNavigation";
 
-vi.mock("../../i18n/I18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()), useI18n: () => ({ t: (text: string) => text }) }));
 vi.mock("../../utils/studioTelemetry", () => ({ trackStudioEvent: vi.fn() }));
 
 it("returns one level at a time, blocks loading clicks and contains double-clicks", () => {

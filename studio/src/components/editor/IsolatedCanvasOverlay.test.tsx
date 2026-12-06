@@ -25,7 +25,8 @@ vi.mock("../../contexts/StudioContext", () => ({
   useStudioShellContext: () => ({ ...state, projectId: "project-1" }),
 }));
 vi.mock("./PreviewOverlayProvider", () => ({ usePreviewOverlayContext: () => ({ state }) }));
-vi.mock("../../i18n/I18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()), useI18n: () => ({ t: (key: string) => key }) }));
 
 let host: HTMLElement, frame: HTMLIFrameElement, root: Root, canvas: HTMLElement;
 let messages: PreviewBridgeMessage[];

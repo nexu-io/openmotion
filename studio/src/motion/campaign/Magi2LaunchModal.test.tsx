@@ -53,6 +53,7 @@ import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from "./Explor
 import { MAGI2_MODAL_EXIT_MS, Magi2LaunchModal } from "./Magi2LaunchModal";
 import { markExternalCheckoutPending } from "../entitlementModalBus";
 import { trackMotion } from "../tracking";
+import "../../legacy-host/standaloneTracking.testHelpers";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

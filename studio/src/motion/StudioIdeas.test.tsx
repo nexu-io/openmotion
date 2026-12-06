@@ -6,7 +6,10 @@ import { mediaEditorDestination } from "./creativeStudios";
 import { studioExamples } from "./sceneShowcase";
 import { StudioIdeas } from "./StudioIdeas";
 
-vi.mock("../i18n/I18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
+  useI18n: () => ({ t: (text: string) => text }),
+}));
 
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {

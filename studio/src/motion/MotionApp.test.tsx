@@ -11,6 +11,7 @@ import { trackMotion } from "./tracking";
 import { subscribeEntitlementModal } from "./entitlementModalBus";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 vi.mock("./MotionProjectEditor", () => ({ preloadMotionProjectEditor: vi.fn() }));
 vi.mock("../App", () => ({

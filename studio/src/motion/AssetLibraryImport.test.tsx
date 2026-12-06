@@ -11,7 +11,8 @@ const { waitForSaves } = vi.hoisted(() => ({ waitForSaves: vi.fn() }));
 vi.mock("./WorkspaceChromeContext", () => ({
   useOptionalWorkspaceChrome: () => ({ beforeViewChange: waitForSaves, switchingDisabled: false }),
 }));
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({
     t: (text: string, values?: { count: number }) => text.replace("{count}", String(values?.count)),
   }),

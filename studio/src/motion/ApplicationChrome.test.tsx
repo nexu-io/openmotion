@@ -3,6 +3,7 @@ import React, { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupMounted, mountHost, trackedRoot } from "../components/ui/mountHost.testHelpers";
 import { I18nProvider, LOCALE_STORAGE_KEY } from "../i18n/I18n";
+import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
 import { readStudioThemePreferences } from "../utils/studioThemePreferences";
 import { readStudioUiPreferences } from "../utils/studioUiPreferences";
 import { ApplicationAccountMenu } from "./ApplicationChrome";
@@ -86,12 +87,18 @@ const click = async (element: Element | null) => {
   await settle();
 };
 
-it("switches the shared locale from the account submenu and keeps settings in sync", async () => {
+it("switches the shared locale from the account submenu and keeps settings in sync", async ({
+  onTestFinished,
+}) => {
+  const standalone = standaloneLanguage("en");
+  onTestFinished(standalone.dispose);
   mountHost(
-    <I18nProvider initialLocale="en">
-      <ApplicationAccountMenu settings="general" openSettings={() => {}} />
-      <SettingsCenter section="general" onSection={() => {}} openConnections={() => {}} />
-    </I18nProvider>,
+    standalone.wrap(
+      <>
+        <ApplicationAccountMenu settings="general" openSettings={() => {}} />
+        <SettingsCenter section="general" onSection={() => {}} openConnections={() => {}} />
+      </>,
+    ),
   );
   await click(document.querySelector('[aria-label="Account menu"]'));
   const language = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>

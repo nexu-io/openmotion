@@ -21,6 +21,7 @@ import { emptyParameters } from "./GenerationParameters";
 import { generationOptions } from "../../../shared/generation-options";
 import type { Model } from "../../../shared/gateway";
 import { useDockLayoutStore } from "../components/dock/dockLayoutStore";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const studioMocks = vi.hoisted(() => ({
   transcriptCalls: [] as unknown[],

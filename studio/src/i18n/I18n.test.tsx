@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import React, { act, useState } from "react";
+import React, { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { createLegacyHost } from "../legacy-host/bridge";
 import {
   I18nProvider,
   LOCALE_STORAGE_KEY,
@@ -39,11 +41,26 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
 });
+let standalone: ReturnType<typeof createLegacyHost> | undefined;
 afterEach(() => {
   act(() => root.unmount());
+  standalone?.dispose();
+  standalone = undefined;
   host.remove();
   vi.restoreAllMocks();
 });
+
+function renderStandalone(node: ReactNode) {
+  standalone ??= createLegacyHost();
+  const { context } = standalone;
+  return act(async () =>
+    root.render(
+      <ShellProvider context={context}>
+        <I18nProvider>{node}</I18nProvider>
+      </ShellProvider>,
+    ),
+  );
+}
 
 function EditorState() {
   const { t, locale, setLocale } = useI18n();
@@ -62,19 +79,13 @@ function EditorState() {
   );
 }
 
-it("switches immediately, retains the editor subtree, and remembers the selected language", () => {
-  act(() =>
-    root.render(
-      <I18nProvider>
-        <EditorState />
-      </I18nProvider>,
-    ),
-  );
+it("switches immediately, retains the editor subtree, and remembers the selected language", async () => {
+  await renderStandalone(<EditorState />);
   const input = host.querySelector("input")!;
   const preview = host.querySelector("iframe");
   expect(host.querySelector("h1")?.textContent).toBe("预览");
   expect(document.documentElement.lang).toBe("zh-CN");
-  act(() => host.querySelector("button")!.click());
+  await act(async () => host.querySelector("button")!.click());
   expect(host.querySelector("h1")?.textContent).toBe("Preview");
   expect(document.documentElement.lang).toBe("en");
   expect(readLocale()).toBe("en");
@@ -82,15 +93,17 @@ it("switches immediately, retains the editor subtree, and remembers the selected
   expect(input.value).toBe("Preview");
   expect(host.querySelector("iframe")).toBe(preview);
   expect(preview?.srcdoc).toBe("<h1>Preview</h1>");
-  act(() =>
+  const write = vi.spyOn(Storage.prototype, "setItem");
+  await act(async () =>
     window.dispatchEvent(
       new StorageEvent("storage", { key: LOCALE_STORAGE_KEY, newValue: "zh-CN" }),
     ),
   );
   expect(host.querySelector("h1")?.textContent).toBe("预览");
+  expect(write).not.toHaveBeenCalled();
 });
 
-it("falls back to Chinese for unsupported preferences and switches when persistence is unavailable", () => {
+it("falls back to Chinese for unsupported preferences and switches when persistence is unavailable", async () => {
   localStorage.setItem(LOCALE_STORAGE_KEY, "invalid");
   expect(readLocale()).toBe("zh-CN");
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
@@ -100,14 +113,8 @@ it("falls back to Chinese for unsupported preferences and switches when persiste
     throw new Error("denied");
   });
   expect(readLocale()).toBe("zh-CN");
-  act(() =>
-    root.render(
-      <I18nProvider>
-        <EditorState />
-      </I18nProvider>,
-    ),
-  );
-  act(() => host.querySelector("button")!.click());
+  await renderStandalone(<EditorState />);
+  await act(async () => host.querySelector("button")!.click());
   expect(host.querySelector("h1")?.textContent).toBe("Preview");
 });
 
@@ -148,7 +155,7 @@ it.each(languages)(
   },
 );
 
-it("restores and synchronizes every supported preference without replacing editor content", () => {
+it("restores and synchronizes every supported preference without replacing editor content", async () => {
   function Controls() {
     const { setLocale } = useI18n();
     return (
@@ -166,17 +173,13 @@ it("restores and synchronizes every supported preference without replacing edito
       </>
     );
   }
-  act(() =>
-    root.render(
-      <I18nProvider>
-        <Controls />
-      </I18nProvider>,
-    ),
-  );
+  await renderStandalone(<Controls />);
   const input = host.querySelector("input"),
     preview = host.querySelector("iframe");
   for (const { locale } of languages) {
-    act(() => host.querySelector<HTMLButtonElement>(`[data-locale="${locale}"]`)!.click());
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>(`[data-locale="${locale}"]`)!.click(),
+    );
     expect(readLocale()).toBe(locale);
     expect(document.documentElement.lang).toBe(locale);
     expect(document.title).toBe(pageMetadata(locale).title);
@@ -193,23 +196,23 @@ it("restores and synchronizes every supported preference without replacing edito
     expect(host.querySelector("h1")?.textContent).toBe(translate(locale, "Preview"));
     expect(host.querySelector("input")).toBe(input);
     expect(host.querySelector("iframe")).toBe(preview);
-    act(() =>
+    await act(async () =>
       window.dispatchEvent(
         new StorageEvent("storage", { key: LOCALE_STORAGE_KEY, newValue: locale }),
       ),
     );
     expect(document.documentElement.lang).toBe(locale);
   }
-  act(() =>
+  await act(async () =>
     window.dispatchEvent(
       new StorageEvent("storage", { key: LOCALE_STORAGE_KEY, newValue: "unsupported" }),
     ),
   );
   expect(document.documentElement.lang).toBe("zh-CN");
-  act(() =>
+  await act(async () =>
     window.dispatchEvent(new StorageEvent("storage", { key: LOCALE_STORAGE_KEY, newValue: "ja" })),
   );
-  act(() => window.dispatchEvent(new StorageEvent("storage", { key: null })));
+  await act(async () => window.dispatchEvent(new StorageEvent("storage", { key: null })));
   expect(document.documentElement.lang).toBe("zh-CN");
 });
 
@@ -240,7 +243,7 @@ it("keeps a saved preference ahead of the browser language", () => {
   expect(readLocale()).toBe("pt-BR");
 });
 
-it("uses browser preferences for invalid or inaccessible stored values without persisting detection", () => {
+it("uses browser preferences for invalid or inaccessible stored values without persisting detection", async () => {
   vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-AT"]);
   localStorage.setItem(LOCALE_STORAGE_KEY, "invalid");
   expect(readLocale()).toBe("de");
@@ -249,13 +252,7 @@ it("uses browser preferences for invalid or inaccessible stored values without p
     throw new Error("denied");
   });
   expect(readLocale()).toBe("de");
-  act(() =>
-    root.render(
-      <I18nProvider>
-        <EditorState />
-      </I18nProvider>,
-    ),
-  );
+  await renderStandalone(<EditorState />);
   expect(document.documentElement.lang).toBe("de");
   expect(host.querySelector("h1")?.textContent).toBe(translate("de", "Preview"));
   expect(persist).not.toHaveBeenCalled();
@@ -265,23 +262,20 @@ it.each([
   { key: LOCALE_STORAGE_KEY, newValue: null },
   { key: LOCALE_STORAGE_KEY, newValue: "invalid" },
   { key: null, newValue: null },
-])("returns to browser preferences after a storage reset $key/$newValue", ({ key, newValue }) => {
-  vi.spyOn(navigator, "languages", "get").mockReturnValue(["pt-BR"]);
-  localStorage.setItem(LOCALE_STORAGE_KEY, "en");
-  act(() =>
-    root.render(
-      <I18nProvider>
-        <EditorState />
-      </I18nProvider>,
-    ),
-  );
-  expect(document.documentElement.lang).toBe("en");
-  const input = host.querySelector("input");
-  act(() => window.dispatchEvent(new StorageEvent("storage", { key, newValue })));
-  expect(document.documentElement.lang).toBe("pt-BR");
-  expect(host.querySelector("h1")?.textContent).toBe(translate("pt-BR", "Preview"));
-  expect(host.querySelector("input")).toBe(input);
-});
+])(
+  "returns to browser preferences after a storage reset $key/$newValue",
+  async ({ key, newValue }) => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["pt-BR"]);
+    localStorage.setItem(LOCALE_STORAGE_KEY, "en");
+    await renderStandalone(<EditorState />);
+    expect(document.documentElement.lang).toBe("en");
+    const input = host.querySelector("input");
+    await act(async () => window.dispatchEvent(new StorageEvent("storage", { key, newValue })));
+    expect(document.documentElement.lang).toBe("pt-BR");
+    expect(host.querySelector("h1")?.textContent).toBe(translate("pt-BR", "Preview"));
+    expect(host.querySelector("input")).toBe(input);
+  },
+);
 
 it("preserves interpolated content and formats English plurals without translating file names", () => {
   expect(translate("zh-CN", "Download {value0}", { value0: "Preview.mp4" })).toBe(

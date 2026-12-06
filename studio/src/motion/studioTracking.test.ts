@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { studioTrackingFixtures } from "../../../tests/studio-tracking-fixtures";
 
 beforeEach(() => {
@@ -13,7 +13,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   Reflect.deleteProperty(navigator, "doNotTrack");
 });
-function collector() {
+async function standalone() {
+  const { connectLegacyTracking } = await import("../legacy-host/tracking");
+  onTestFinished(connectLegacyTracking());
+}
+async function collector() {
   const packets: any[] = [],
     urls: string[] = [];
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
@@ -22,11 +26,12 @@ function collector() {
     return Response.json({ enabled: true });
   });
   vi.stubGlobal("fetch", fetcher);
+  await standalone();
   return { packets, urls, fetcher };
 }
 
 it("real editor helpers reach only same-origin tracking with coalescing and safe fields", async () => {
-  const { packets, urls } = collector();
+  const { packets, urls } = await collector();
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { trackPreviewFirstFrame, trackStudioTimelinePerformance } =
     await import("../telemetry/events");
@@ -81,7 +86,7 @@ it("real editor helpers reach only same-origin tracking with coalescing and safe
 });
 
 it("both existing public entry points deliver all 80 migrated producer payloads", async () => {
-  const { packets } = collector();
+  const { packets } = await collector();
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { trackEvent } = await import("../telemetry/client");
   const { flushStudioUsage } = await import("./studioTracking");
@@ -111,6 +116,7 @@ it("opt-out during configuration clears old calls; re-enable accepts only new op
     return Promise.resolve(Response.json({ enabled: true }));
   });
   vi.stubGlobal("fetch", fetcher);
+  await standalone();
   const tracking = await import("./tracking");
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { flushStudioUsage } = await import("./studioTracking");
@@ -129,7 +135,7 @@ it("opt-out during configuration clears old calls; re-enable accepts only new op
 
 it("browser Do Not Track blocks the migrated paths without creating requests", async () => {
   Object.defineProperty(navigator, "doNotTrack", { configurable: true, value: "1" });
-  const { fetcher } = collector();
+  const { fetcher } = await collector();
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { trackEvent } = await import("../telemetry/client");
   const { flushStudioUsage } = await import("./studioTracking");
@@ -142,7 +148,7 @@ it("browser Do Not Track blocks the migrated paths without creating requests", a
 it("bounds calls waiting for configuration and retains the opening-page context", async () => {
   const token = "11111111-1111-4111-8111-111111111111";
   history.replaceState(null, "", "/?tracking_context=" + token);
-  const { packets, urls } = collector();
+  const { packets, urls } = await collector();
   const { trackStudioEvent } = await import("../utils/studioTelemetry");
   const { flushStudioUsage } = await import("./studioTracking");
   const tracking = await import("./tracking");

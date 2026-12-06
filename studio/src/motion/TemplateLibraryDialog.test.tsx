@@ -2,8 +2,7 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { I18nProvider, useI18n, type Locale } from "../i18n/I18n";
-import { translate } from "../i18n/messages";
+import { I18nProvider, translate, useI18n, type Locale } from "../i18n/I18n";
 import { TemplateLibraryDialog } from "./TemplateLibraryDialog";
 import { MAX_TEMPLATE_PLAYERS } from "./useTemplatePlayback";
 import { validProperties } from "../../../tracking/core.ts";
@@ -16,6 +15,7 @@ import {
   writeSwrCache,
 } from "./swrCache";
 import { readCachedCoveredTemplates, useCoveredTemplates } from "./useCoveredTemplates";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const tracked = vi.hoisted(() => [] as { event: string; properties: Record<string, unknown> }[]);
 vi.mock("./tracking", () => ({

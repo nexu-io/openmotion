@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AssetTaskHistory } from "./AssetTaskHistory";
 import type { AssetTask } from "./assetTasks";
 
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({ t: (text: string) => text, formatDate: () => "Nov 15" }),
 }));
 

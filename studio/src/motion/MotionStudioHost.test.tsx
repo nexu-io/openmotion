@@ -16,6 +16,8 @@ import { useMotionHistoryOperation } from "./MotionHistoryState";
 import { trackMotion } from "./tracking";
 import { AssetImportMenu } from "./AssetLibraryImport";
 import { readFileSync } from "node:fs";
+import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
+import "../legacy-host/standaloneTracking.testHelpers";
 vi.mock("./assetClient", () => ({
   assetRequest: vi.fn(async () => ({ assets: [], total: 0, nextOffset: null })),
 }));
@@ -169,8 +171,11 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
 });
+let language: ReturnType<typeof standaloneLanguage> | undefined;
 afterEach(() => {
   act(() => root.unmount());
+  language?.dispose();
+  language = undefined;
   container.remove();
   layoutStyle?.remove();
   layoutStyle = undefined;
@@ -185,23 +190,27 @@ function HistoryOperationState({ busy }: { busy: boolean }) {
   return null;
 }
 function render(historyBusy = false, children?: React.ReactNode) {
+  language ??= standaloneLanguage();
+  const { wrap } = language;
   act(() =>
     root.render(
-      <MotionStudioHost>
-        <HistoryOperationState busy={historyBusy} />
-        <MotionEditorFrame>
-          <StudioHeader
-            captureFrameHref="/frame.png"
-            captureFrameFilename="frame.png"
-            handleCaptureFrameClick={vi.fn()}
-            refreshCaptureFrameTime={vi.fn()}
-            inspectorButtonActive={false}
-            inspectorPanelActive={false}
-            onExport={state.export}
-          />
-          {children}
-        </MotionEditorFrame>
-      </MotionStudioHost>,
+      wrap(
+        <MotionStudioHost>
+          <HistoryOperationState busy={historyBusy} />
+          <MotionEditorFrame>
+            <StudioHeader
+              captureFrameHref="/frame.png"
+              captureFrameFilename="frame.png"
+              handleCaptureFrameClick={vi.fn()}
+              refreshCaptureFrameTime={vi.fn()}
+              inspectorButtonActive={false}
+              inspectorPanelActive={false}
+              onExport={state.export}
+            />
+            {children}
+          </MotionEditorFrame>
+        </MotionStudioHost>,
+      ),
     ),
   );
 }

@@ -9,7 +9,8 @@ import { gatewayRequest } from "./gatewayClient";
 import type { LibraryAsset } from "../../../shared/asset-library";
 import type { GenerationJob } from "../../../shared/gateway";
 
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({
     t: (text: string, values?: { count: number }) => text.replace("{count}", String(values?.count)),
     formatDate: () => "Nov 15",

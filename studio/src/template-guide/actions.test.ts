@@ -6,6 +6,7 @@ import { classifyGuideOpenError, guideDraftKey, handleGuideAction, validGuideRpc
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
 import * as templateTracking from "../motion/templateLibraryTracking";
+import "../legacy-host/standaloneTracking.testHelpers";
 const lovable = "motion-be2a4af0-0183-4979-ab05-2a68413c0890";
 const stripe = "motion-80dceb1d-5219-4e1f-9394-6baacf5d0166";
 const draft = { title: "My product", accent: "#7050da" };

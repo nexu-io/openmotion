@@ -21,7 +21,10 @@ import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { toastErrorMessage } from "../components/ui/toastErrorMessage";
 import { languages, translate } from "../i18n/messages";
 import { ResizablePane, readPaneWidth } from "./ResizablePane";
-vi.mock("../i18n/I18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
+  useI18n: () => ({ t: (text: string) => text }),
+}));
 it("merges advanced JSON and explicit typed controls, preserving native booleans and numbers", () => {
   expect(
     requestParameters({

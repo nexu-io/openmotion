@@ -5,7 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { GenerationJob } from "../../../shared/gateway";
 import { AssetGenerationCard } from "./AssetCreationVisuals";
 import { AssetGenerationPlaceholder } from "./AssetGenerationPlaceholder";
-vi.mock("../i18n/I18n", () => ({ useI18n: () => ({ t: (text: string) => text }) }));
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
+  useI18n: () => ({ t: (text: string) => text }),
+}));
 let root: Root, container: HTMLDivElement;
 const cancel = vi.fn(),
   view = vi.fn();

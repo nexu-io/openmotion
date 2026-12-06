@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import React, { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLegacyHost } from "../legacy-host/bridge";
 import {
   I18nProvider,
   LOCALE_STORAGE_KEY,
@@ -108,11 +110,15 @@ describe("per-locale lazy i18n loading", () => {
       );
     }
 
-    act(() =>
+    localStorage.setItem(LOCALE_STORAGE_KEY, "zh-CN");
+    const standalone = createLegacyHost();
+    await act(async () =>
       root.render(
-        <I18nProvider initialLocale="zh-CN">
-          <Harness />
-        </I18nProvider>,
+        <ShellProvider context={standalone.context}>
+          <I18nProvider>
+            <Harness />
+          </I18nProvider>
+        </ShellProvider>,
       ),
     );
     const input = host.querySelector("input")!;
@@ -120,9 +126,9 @@ describe("per-locale lazy i18n loading", () => {
     expect(isLocaleLoaded("ja")).toBe(false);
 
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="to-ja"]')!.click());
+    await flushAsync();
     expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("ja");
     expect(readLocale()).toBe("ja");
-    await flushAsync();
 
     expect(isLocaleLoaded("ja")).toBe(true);
     expect(isLocaleLoaded("de")).toBe(false);
@@ -137,11 +143,14 @@ describe("per-locale lazy i18n loading", () => {
       translate("ja", "Template cache unavailable; downloading again"),
     );
 
-    // Switching to English is immediate and keeps DOM identity.
-    act(() => host.querySelector<HTMLButtonElement>('[data-testid="to-en"]')!.click());
+    // Switching to English needs no chunk and keeps DOM identity.
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="to-en"]')!.click());
     expect(host.querySelector('[data-testid="locale"]')?.textContent).toBe("en");
     expect(host.querySelector('[data-testid="heading"]')?.textContent).toBe("Preview");
     expect(host.querySelector("input")).toBe(input);
+    act(() => root.unmount());
+    standalone.dispose();
+    root = createRoot(host);
   });
 
   it("hydrates an initially unloaded non-English locale passed straight to I18nProvider", async () => {

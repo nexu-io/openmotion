@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setCampaignsEnabled } from "./campaign";
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
 let accountSummaryMock: { account: { state: string } | null; error: boolean } = {
@@ -32,7 +33,6 @@ const { ModelHub, resetModelHubCaseImpressions } = await import("./ModelHub");
 const { I18nProvider } = await import("../i18n/I18n");
 const { findModelHub } = await import("./modelHubs");
 const { consumeExternalCheckoutPending } = await import("./entitlementModalBus");
-await (await import("./reporting")).loadReportingTransport();
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement;

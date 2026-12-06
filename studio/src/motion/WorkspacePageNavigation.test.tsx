@@ -16,6 +16,7 @@ import { editorProjectIdFromPath } from "../../../shared/spa-routes";
 import { workspaceHistoryIndex, writeWorkspaceHistory } from "../utils/workspaceHistory";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { resetBannerDismissal, setCampaignsEnabled } from "./campaign";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const editor = vi.hoisted(() => ({ mounts: 0, fail: false, blocked: false, wait: async () => {} }));
 vi.mock("./AssetsPage", () => ({
@@ -1521,8 +1522,6 @@ it("reports Explore once per arrival and its spotlight, index links and top navi
   const { trackMotion } = (await import("./tracking")) as unknown as {
     trackMotion: ReturnType<typeof vi.fn>;
   };
-  // Load the (mocked) transport first so every report below is delivered before it is read.
-  await (await import("./reporting")).loadReportingTransport();
   trackMotion.mockClear();
   const rows = () =>
     trackMotion.mock.calls.map(([event, properties]) => ({

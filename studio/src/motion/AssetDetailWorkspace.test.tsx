@@ -4,7 +4,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AssetDetailWorkspace } from "./AssetDetailWorkspace";
 import type { LibraryAsset } from "../../../shared/asset-library";
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shell/i18n")>()),
   useI18n: () => ({
     t: (text: string) => translations[text] ?? text,
     formatDate: (date: number) => `Date ${date}`,

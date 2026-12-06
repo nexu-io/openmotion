@@ -29,6 +29,7 @@ import { setCampaignsEnabled } from "./index";
 import { campaignPricingUrl } from "../campaignAttribution";
 import { PricingEntry } from "../PricingEntry";
 import { trackMotion } from "../tracking";
+import "../../legacy-host/standaloneTracking.testHelpers";
 
 vi.mock("../tracking", () => ({ trackMotion: vi.fn(async () => "queued") }));
 const accountSummaryHook = vi.hoisted(() => ({

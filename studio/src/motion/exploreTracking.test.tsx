@@ -2,6 +2,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
 vi.mock("./tracking", () => ({
@@ -13,7 +14,6 @@ vi.mock("./tracking", () => ({
 
 const explore = await import("./exploreTracking");
 const pages = await import("./pageTracking");
-await (await import("./reporting")).loadReportingTransport();
 
 const of = (event: string) => sent.filter((row) => row.event === event);
 /** Every report must pass the closed schema the server admits and never carry prompts or display copy. */

@@ -11,7 +11,7 @@ import { AssetUploadError } from "./assetUploadError";
 import { assetMediaUrl, type LibraryAsset } from "../../../shared/asset-library";
 import { resetVideoFrameThumbnailLoaderForTests } from "../components/ui/videoFrameThumbnailLoader";
 
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", () => ({
   useI18n: () => ({
     t: (text: string, values?: Record<string, string | number>) =>
       text.replace(/\{(\w+)\}/g, (match, key) => String(values?.[key] ?? match)),

@@ -12,6 +12,7 @@ import {
   type UniversalHostBridge,
 } from "../../../shared/desktop-contract";
 import { I18nProvider } from "../i18n/I18n";
+import { standaloneLanguage } from "../legacy-host/standaloneTestHelpers";
 import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { invalidateHostCapabilities } from "../utils/platformHost";
@@ -181,7 +182,9 @@ it("hides desktop-only preferences on Web and on older desktop shells lacking th
   expect(container.querySelector('[data-desktop-preferences="true"]')).toBeNull();
 });
 
-it("renders desktop-only preferences when supported, updates host, handles restart-required, and syncs host events", async () => {
+it("renders desktop-only preferences when supported, updates host, handles restart-required, and syncs host events", async ({
+  onTestFinished,
+}) => {
   let currentSnapshot = createSnapshot();
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
   const invoke = vi.fn(
@@ -245,11 +248,13 @@ it("renders desktop-only preferences when supported, updates host, handles resta
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  const standalone = standaloneLanguage("en");
+  onTestFinished(standalone.dispose);
   await act(async () => {
     root!.render(
-      <I18nProvider initialLocale="en">
-        <SettingsCenter section="general" onSection={() => {}} openConnections={() => {}} />
-      </I18nProvider>,
+      standalone.wrap(
+        <SettingsCenter section="general" onSection={() => {}} openConnections={() => {}} />,
+      ),
     );
   });
 

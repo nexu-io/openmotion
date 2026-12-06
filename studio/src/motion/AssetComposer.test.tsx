@@ -28,7 +28,7 @@ vi.mock("./gatewayClient", () => ({
   gatewayRequest,
   invalidateGatewayCache: vi.fn(),
 }));
-vi.mock("../i18n/I18n", () => ({
+vi.mock("@/shell/i18n", () => ({
   useI18n: () => ({
     t: (text: string) => text,
     formatNumber: (value: number) => value.toLocaleString(),

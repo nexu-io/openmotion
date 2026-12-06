@@ -18,8 +18,8 @@ import {
   reportDownloadClicked,
   reportDownloadResult,
 } from "./templateLibraryTracking";
-import { loadReportingTransport } from "./reporting";
 import type { GalleryTemplate } from "../../../shared/catalog";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const rows = vi.hoisted(() => [] as { event: string; properties: Record<string, unknown> }[]);
 vi.mock("./tracking", () => ({
@@ -28,7 +28,6 @@ vi.mock("./tracking", () => ({
     return "queued";
   }),
 }));
-await loadReportingTransport();
 const work = {
   id: "work-one",
   brand: "Private Brand",

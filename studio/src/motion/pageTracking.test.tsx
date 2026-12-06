@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { validProperties } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
 import type { BrandKit } from "../../../shared/brand-kit";
+import "../legacy-host/standaloneTracking.testHelpers";
 
 const sent: { event: string; properties: Record<string, unknown> }[] = [];
 vi.mock("./tracking", () => ({
@@ -22,8 +23,6 @@ const { SkillsPage } = await import("./SkillsPage");
 const { BrandKitPage } = await import("./BrandKitPage");
 const { I18nProvider } = await import("../i18n/I18n");
 const tracking = await import("./pageTracking");
-// Load the (mocked) transport once so every report below is delivered synchronously.
-await (await import("./reporting")).loadReportingTransport();
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root, container: HTMLDivElement, copy: ReturnType<typeof vi.fn>;
