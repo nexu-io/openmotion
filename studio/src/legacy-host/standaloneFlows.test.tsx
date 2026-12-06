@@ -76,13 +76,19 @@ const pageView = {
 
 function stubStudioApi() {
   let userId = "first-account";
+  let userName = "First account";
   let balance = 3;
   const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     const { pathname } = new URL(String(input), location.origin);
     const endpoint = /^\/motion-api(\/.*)$/.exec(pathname)?.[1];
     switch (endpoint) {
       case "/account/summary":
-        return Response.json({ state: "signed-in", user: { id: userId }, plan: "plus", balance });
+        return Response.json({
+          state: "signed-in",
+          user: { id: userId, name: userName },
+          plan: "plus",
+          balance,
+        });
       case "/projects":
         return Response.json({ activeId: "", projects: [] });
       case "/project/status":
@@ -111,11 +117,15 @@ function stubStudioApi() {
   });
   return {
     fetcher,
+    renameAccount: (name: string) => {
+      userName = name;
+    },
     finishCheckout: () => {
       balance = 42;
     },
     switchAccount: () => {
       userId = "second-account";
+      userName = "Second account";
     },
   };
 }
@@ -251,15 +261,30 @@ it("runs standalone Studio flows through one mounted bridge and releases it on u
       intent: { ...intent, data: { ...intent.data, homeDraftSnapshot: "draft from another tab" } },
     },
   });
+  await wait(() => expect(container.querySelector('[data-flow="billing"]')?.textContent).toBe("3"));
+  const beforeSessionRefresh = api.fetcher.mock.calls.length;
+  api.renameAccount("Refreshed account");
   await act(async () => {
     expect(await sdk.session.clearPendingIntent()).toEqual(ok);
     expect(await sdk.session.getAccount({ refresh: true })).toMatchObject({
       ok: true,
-      data: { state: "signed-in", user: { id: "first-account" } },
+      data: { state: "signed-in", user: { id: "first-account", name: "Refreshed account" } },
     });
   });
+  expect(api.fetcher.mock.calls.slice(beforeSessionRefresh)).toContainEqual([
+    expect.stringMatching(/^\/motion-api\/account\/summary\?refresh=true$/),
+    expect.anything(),
+  ]);
 
-  await wait(() => expect(container.querySelector('[data-flow="billing"]')?.textContent).toBe("3"));
+  const accountRefreshed = vi.fn();
+  const unsubscribeAccountRefresh = sdk.session.on("accountChanged", accountRefreshed);
+  api.renameAccount("Renamed account");
+  await act(async () => notifyLegacyAccountChanged());
+  expect(accountRefreshed).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ user: expect.objectContaining({ name: "Renamed account" }) }),
+  );
+  unsubscribeAccountRefresh();
+
   const summaryChanged = vi.fn();
   sdk.billing.on("summaryChanged", summaryChanged);
   const upgrade = {
@@ -343,6 +368,15 @@ it("runs standalone Studio flows through one mounted bridge and releases it on u
     expect.objectContaining({ user: expect.objectContaining({ id: "second-account" }) }),
   );
   expect(catalogChanged).toHaveBeenCalledExactlyOnceWith(null);
+  const beforeModelRefresh = api.fetcher.mock.calls.length;
+  expect(await modelCatalog.listModels({ kind: "image", refresh: true })).toMatchObject({
+    ok: true,
+    data: { models: [{ id: "second-account" }] },
+  });
+  expect(api.fetcher.mock.calls.slice(beforeModelRefresh)).toContainEqual([
+    expect.stringMatching(/^\/motion-api\/models\/catalog\?refresh=true$/),
+    expect.anything(),
+  ]);
   const event = vi.fn();
   sdk.events.on("motion:gateway-changed", event);
   await act(async () => {
