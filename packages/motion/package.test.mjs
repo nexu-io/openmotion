@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { validateManifest } from "@opendesignai/contracts";
 import { assertContract, checkProduct } from "@opendesignai/contracts/testing";
 import { Window } from "happy-dom";
-import { parseAst } from "vite";
+import { build, parseAst } from "vite";
 import manifest from "@opendesignai/motion/open-design.json" with { type: "json" };
 import pkg from "./package.json" with { type: "json" };
 
@@ -128,4 +137,77 @@ test("npm packs only the manifest and build artifacts", (t) => {
   ]);
   for (const required of ["dist/App.js", "dist/App.d.ts"]) assert.ok(paths.includes(required));
   t.diagnostic(`${paths.length} files in the pack list`);
+});
+
+const repo = fileURLToPath(new URL("../../", import.meta.url));
+const legacy = "studio/src/legacy-shell/";
+const validation = `${legacy}settings/settingsValidation.ts`;
+const primitives = `${legacy}shellPrimitives.css`;
+const snapshot = `${legacy}chrome/githubRepositorySnapshot.json`;
+
+function packageProbe(t, code, files = {}) {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "motion-package-")));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const specifier = (file) => JSON.stringify(relative(dir, join(repo, file)).replaceAll("\\", "/"));
+  for (const [name, body] of Object.entries({ "probe.ts": code, ...files })) {
+    writeFileSync(join(dir, name), body(specifier));
+  }
+  return build({
+    configFile: fileURLToPath(new URL("./vite.config.ts", import.meta.url)),
+    logLevel: "silent",
+    build: { lib: { entry: join(dir, "probe.ts"), fileName: "probe" }, write: false },
+  });
+}
+
+test("the package build rejects a legacy shell module", async (t) => {
+  await assert.rejects(
+    packageProbe(t, (specifier) => `export { modelIdError } from ${specifier(validation)};`),
+    /Legacy shell input studio\/src\/legacy-shell\/settings\/settingsValidation\.ts in chunk probe\.js/,
+  );
+});
+
+test("the package build rejects a legacy shell stylesheet inlined by CSS import", async (t) => {
+  await assert.rejects(
+    packageProbe(t, () => 'import "./probe.css";', {
+      "probe.css": (specifier) => `@import ${specifier(primitives)};`,
+    }),
+    /Legacy shell input studio\/src\/legacy-shell\/shellPrimitives\.css in chunk probe\.js/,
+  );
+});
+
+test("the package build identifies the chunk referencing a legacy shell asset", async (t) => {
+  await assert.rejects(
+    packageProbe(
+      t,
+      (specifier) => `export { default } from ${specifier(snapshot + "?url&no-inline")};`,
+    ),
+    /Legacy shell input studio\/src\/legacy-shell\/chrome\/githubRepositorySnapshot\.json in asset .+ referenced by probe\.js/,
+  );
+});
+
+test("the package worker build rejects a legacy shell module", async (t) => {
+  await assert.rejects(
+    packageProbe(t, () => 'export { default } from "./task.ts?worker&inline";', {
+      "task.ts": (specifier) =>
+        `import { modelIdError } from ${specifier(validation)}; postMessage(modelIdError(""));`,
+    }),
+    /Legacy shell input studio\/src\/legacy-shell\/settings\/settingsValidation\.ts in chunk assets\/task-.+\.js/,
+  );
+});
+
+test("the package build rejects virtual shell locale imports outside the i18n adapters", async (t) => {
+  await assert.rejects(
+    packageProbe(
+      t,
+      () => 'export const locale = () => import("virtual:openmotion-i18n/locale/ja");',
+    ),
+    /Legacy shell import virtual:openmotion-i18n\/locale\/ja from .+probe\.ts in chunk locale-ja-.+\.js/,
+  );
+});
+
+test("the package build reports baseline rows without a matching input", async (t) => {
+  await assert.rejects(
+    packageProbe(t, () => "export const value = 42;"),
+    /Remove unused studio\/src\/i18n\/auth-recovery-ui\.json from scripts\/boundary\/motion-package-graph-baseline\.txt/,
+  );
 });

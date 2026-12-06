@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { esmExternalRequirePlugin } from "rolldown/plugins";
 import ts from "typescript-5";
 import { defineConfig, type Plugin } from "vite";
+import { motionPackageGraph } from "../../scripts/boundary/motion-package-graph.ts";
 import { createStudioBrowserConfig } from "../../studio/vite.config.ts";
 import pkg from "./package.json" with { type: "json" };
 
@@ -63,7 +64,13 @@ const shared = createStudioBrowserConfig();
 export default defineConfig({
   ...shared,
   publicDir: false,
-  plugins: [...shared.plugins, esmExternalRequirePlugin({ external: peers }), packageEntry()],
+  plugins: [
+    ...shared.plugins,
+    esmExternalRequirePlugin({ external: peers }),
+    packageEntry(),
+    motionPackageGraph(),
+  ],
+  worker: { plugins: () => [motionPackageGraph(true)] },
   build: {
     lib: { entry: { App: entry }, formats: ["es"] },
     outDir: fileURLToPath(new URL("./dist", import.meta.url)),

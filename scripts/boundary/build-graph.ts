@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import path from "node:path";
 import { isCSSRequest, type Plugin, type ResolvedConfig } from "vite";
 import { studioModuleResolver } from "./references.ts";
@@ -12,6 +12,7 @@ import {
   listedFiles,
   nonProductInventory,
   occurrences,
+  relativeModulePath,
   shellInventory,
   testPattern,
 } from "./policy.ts";
@@ -24,7 +25,20 @@ function addEdge(graph: Edges, from: string, to: string) {
   graph.set(from, targets);
 }
 
-function observeTransform(
+export function watchContext<T extends { addWatchFile(file: string): void }>(
+  original: T,
+  id: string,
+  record: (from: string, to: string) => void,
+): T {
+  const context = Object.create(original);
+  context.addWatchFile = (file: string) => {
+    record(id, file);
+    original.addWatchFile(file);
+  };
+  return context;
+}
+
+export function observeTransform(
   config: ResolvedConfig,
   name: string,
   record: (from: string, to: string) => void,
@@ -37,12 +51,7 @@ function observeTransform(
   const transform = hook.handler;
   hook.handler = function (code, id, ...args) {
     // Vite reports inlined inputs through the transforming module's watch context.
-    const context = Object.create(this);
-    context.addWatchFile = (file: string) => {
-      record(id, file);
-      this.addWatchFile(file);
-    };
-    return transform.call(context, code, id, ...args);
+    return transform.call(watchContext(this, id, record), code, id, ...args);
   };
 }
 
@@ -60,17 +69,7 @@ export function studioBoundaryPlugins() {
   let resolve: ReturnType<typeof studioModuleResolver>;
 
   function relative(id: string) {
-    const file = id.split(/[?#]/, 1)[0];
-    if (!path.isAbsolute(file)) return id;
-    let result = paths.get(file);
-    if (result === undefined) {
-      result = path
-        .relative(root, existsSync(file) ? realpathSync.native(file) : file)
-        .split(path.sep)
-        .join("/");
-      paths.set(file, result);
-    }
-    return result;
+    return relativeModulePath(root, paths, id);
   }
 
   async function checkGraph() {

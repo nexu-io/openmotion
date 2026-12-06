@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 export const shellInventory = "scripts/boundary/shell-files.txt";
@@ -33,6 +33,20 @@ export function fixImport(target: string) {
 
 export function listedFiles(checkout: string, file: string) {
   return readFileSync(path.join(checkout, file), "utf8").split(/\r?\n/).filter(Boolean);
+}
+
+export function relativeModulePath(root: string, paths: Map<string, string>, id: string) {
+  const file = id.split(/[?#]/, 1)[0];
+  if (!path.isAbsolute(file)) return id;
+  let result = paths.get(file);
+  if (result === undefined) {
+    result = path
+      .relative(root, existsSync(file) ? realpathSync.native(file) : file)
+      .split(path.sep)
+      .join("/");
+    paths.set(file, result);
+  }
+  return result;
 }
 
 export function occurrences(rows: string[]) {
