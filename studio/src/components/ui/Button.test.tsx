@@ -4,12 +4,12 @@
  * Button/IconButton: renders every variant and size, then compiles Studio's
  * real stylesheet against the emitted classes so an unstyled class fails.
  */
-import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import React, { act } from "react";
 import { compile } from "tailwindcss";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { loadStylesheet, STYLES_DIR } from "../../styles/styleSources";
 import { Button, type ButtonSize, type ButtonVariant } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
 import { Tab, Tabs, TabsList } from "./Tabs";
@@ -30,21 +30,13 @@ function classesOf(host: HTMLElement, selector = "button"): string[] {
 
 // -- the compiled stylesheet, built once for the whole file --
 
-const STYLES_DIR = path.resolve(__dirname, "../../styles");
-const require = createRequire(import.meta.url);
-const TAILWIND_DIR = path.dirname(require.resolve("tailwindcss/package.json"));
-
-async function loadStylesheet(id: string, base: string) {
-  const file = id === "tailwindcss" ? path.join(TAILWIND_DIR, "index.css") : path.resolve(base, id);
-  return { path: file, base: path.dirname(file), content: readFileSync(file, "utf8") };
-}
 
 let compileStudioCss: (candidates: string[]) => string;
 
 beforeAll(async () => {
   const compiled = await compile(readFileSync(path.join(STYLES_DIR, "studio.css"), "utf8"), {
     base: STYLES_DIR,
-    loadStylesheet,
+    loadStylesheet: async (id, base) => loadStylesheet(id, base),
   });
   // Studio layers shared control recipes and app styles on top of Tailwind.
   const hostCss = readFileSync(path.join(STYLES_DIR, "../../../packages/design-system/studio/control-recipes.css"), "utf8") + readFileSync(path.join(STYLES_DIR, "../motion/theme.css"), "utf8");

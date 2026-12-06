@@ -1,0 +1,8 @@
+/* Standalone document only: a mounted product gets the preflight and page from its host. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(reference);
+@import "tailwindcss/preflight.css" layer(base);
+
+body {
+  overflow: hidden;
+}

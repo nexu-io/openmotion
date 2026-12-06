@@ -1,5 +1,9 @@
-@import "tailwindcss" source(none);
-@import "../../../packages/design-system/tailwind.css";
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(reference);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@import "../../../packages/design-system/studio/palette-reset.css";
+@import "../../../packages/design-system/studio/theme.css";
+@import "../../../packages/design-system/loading.css";
 @import "../motion/shell/theme.css";
 
 /* Explicit sources: Studio TypeScript, shared controls and the shell HTML. Automatic
@@ -22,13 +26,9 @@
   mix-blend-mode: normal;
 }
 
-body {
-  margin: 0;
-  padding: 0;
+:where([data-od-product="motion"]) {
   background: var(--color-bg-0);
   color: var(--color-text-body);
-  font-family: var(--font-sans);
-  overflow: hidden;
 }
 
 #root {

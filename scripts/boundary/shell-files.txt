@@ -84,6 +84,7 @@ studio/src/router/routeRegistry.ts
 studio/src/router/useWorkspaceBlocker.ts
 studio/src/startStudio.ts
 studio/src/styles/shellPrimitives.css
+studio/src/styles/standalone.css
 studio/src/test-setup.ts
 studio/src/utils/chunkLoadRecovery.ts
 studio/src/utils/cloudFeatures.ts

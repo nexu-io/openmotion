@@ -1,3 +1,4 @@
+import "./styles/standalone.css";
 import { Suspense } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
 import { initBrowserObservability } from "@openmotion/observability/browser";

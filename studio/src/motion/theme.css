@@ -8,7 +8,7 @@
   margin-inline: 0;
 }
 
-body {
+:where([data-od-product="motion"]) > * {
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-md);
 }

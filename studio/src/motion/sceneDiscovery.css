@@ -2241,7 +2241,7 @@
 }
 
 /* Borderless cinema-gallery Preview Lightbox */
-body:has(.om-hub-lightbox-backdrop) .om-explore {
+[data-od-product="motion"]:has(.om-hub-lightbox-backdrop) .om-explore {
   overflow: hidden;
 }
 .om-hub-lightbox-backdrop {

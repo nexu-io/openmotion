@@ -1,0 +1,18 @@
+/* Standalone Studio page box and the pre-JavaScript startup screen. */
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The first paint has the same narrow inset as the ready workspace. */
+#root > .motion-loading {
+  width: calc(100% - var(--motion-space-8));
+  height: calc(100% - var(--motion-space-8));
+  margin: var(--motion-space-4);
+  border-radius: var(--motion-radius-step-10);
+}
+body:has(#root > .motion-loading) {
+  background: var(--motion-shell);
+}

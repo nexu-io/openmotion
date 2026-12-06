@@ -21,7 +21,10 @@ test("one token change reaches portable controls and compiled Studio/catalog uti
   tokens.shared["font-sans"] = "DesignSystemProbe, sans-serif";
   tokens.shared["radius-sm"] = "9px";
   const generated = renderDesignTokens(tokens);
-  const compiler = await compile(await readFile(path.join(STYLES_DIR, "studio.css"), "utf8"), {
+  const page =
+    '@import "../../../packages/design-system/tokens.css";\n' +
+    (await readFile(path.join(STYLES_DIR, "studio.css"), "utf8"));
+  const compiler = await compile(page, {
     base: STYLES_DIR,
     loadStylesheet: async (id, base) => {
       const loaded = loadStylesheet(id, base);

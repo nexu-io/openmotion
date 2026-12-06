@@ -30,6 +30,7 @@ export const publicDesignFiles = Object.freeze([
   "controls.css",
   "material.css",
   "loading.css",
+  "studio-document.css",
   "studio.css",
   "studio-shell.css",
   "studio-editor.css",

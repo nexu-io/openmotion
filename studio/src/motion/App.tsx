@@ -79,6 +79,7 @@ export function mount(
   let unbindMountRoot: (() => void) | undefined;
   if (!standalone) {
     mountRoot.className = "om-root";
+    mountRoot.dataset.odProduct = "motion";
     mountRoot.style.height = "100%";
     mountRoot.dataset.motionUi = "";
     mountRoot.dataset.motionStudio = "";

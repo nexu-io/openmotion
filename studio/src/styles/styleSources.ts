@@ -13,9 +13,13 @@ export const REPO_ROOT = path.resolve(SRC_DIR, "../..");
 const require = createRequire(import.meta.url);
 export const TAILWIND_DIR = path.dirname(require.resolve("tailwindcss/package.json"));
 
-/** Resolves `@import` for Tailwind's compiler: bare `tailwindcss`, or a path. */
+/** Resolves local paths and Tailwind's package entry points for the compiler. */
 export function loadStylesheet(id: string, base: string) {
-  const file = id === "tailwindcss" ? path.join(TAILWIND_DIR, "index.css") : path.resolve(base, id);
+  const file = id === "tailwindcss"
+    ? path.join(TAILWIND_DIR, "index.css")
+    : id.startsWith(".")
+      ? path.resolve(base, id)
+      : require.resolve(id, { paths: [base] });
   return { path: file, base: path.dirname(file), content: readFileSync(file, "utf8") };
 }
 

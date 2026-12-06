@@ -14,7 +14,8 @@ It is a private source package in the standalone root application. The visual wo
 | `tailwind.css` | Studio's token/utility adapter; import after Tailwind, with source discovery owned by the consumer. |
 | [`open-design-ui`](../open-design-ui/README.md) | Shared React controls, live examples and Agent integration. |
 | `studio.css` | Editor control states, materials, feedback and adapter recipes. |
-| `loading.css` | Startup shell and loading-boundary appearance. |
+| `loading.css` | Startup and loading-boundary appearance. |
+| `studio-document.css` | Standalone Studio page box and pre-JavaScript startup layout; a mounted product leaves the page to its host. |
 | `inline-feedback.ts`, `studio/feedback.css` | Floating, localized action feedback for isolated non-React host documents; shares the package tokens and avoids layout changes. |
 | `index.js` | Shared brand identity, asset URLs, icon sprite and positive public-asset list. |
 | `metadata.js` | Localized titles, descriptions, favicon links and social-card metadata; shared by generated HTML and Studio. |
