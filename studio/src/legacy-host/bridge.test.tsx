@@ -141,3 +141,63 @@ it("reports a failed cold locale load and acknowledges a successful retry after 
   expect(document.documentElement.lang).toBe("de");
   expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe("de");
 });
+
+it("keeps the new host's locale and preference after an unmounted host finishes loading", async ({
+  onTestFinished,
+}) => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  resetLoadedLocalesForTest();
+  const storage = safeLocalStorage()!;
+  storage.setItem(LOCALE_STORAGE_KEY, "en");
+  const delayed = Promise.withResolvers<Record<string, string>>();
+  const loader = vi.spyOn(localeChunks, "importLocaleChunk").mockReturnValueOnce(delayed.promise);
+  onTestFinished(async () => {
+    storage.removeItem(LOCALE_STORAGE_KEY);
+    loader.mockRestore();
+    await preloadAllLocales();
+  });
+
+  async function startHost() {
+    const root = createRoot(document.createElement("div"));
+    const { context, LocaleBinding, dispose } = createLegacyHost();
+    await act(async () => {
+      root.render(
+        <I18nProvider>
+          <LocaleBinding />
+        </I18nProvider>,
+      );
+    });
+    return {
+      bridge: context.bridge,
+      async stop() {
+        await act(async () => root.unmount());
+        dispose?.();
+      },
+    };
+  }
+
+  const old = await startHost();
+  const first = old.bridge.invoke("i18n@1", "setLocale", { locale: "de" });
+  await vi.waitFor(() => expect(loader).toHaveBeenCalledExactlyOnceWith("de"));
+  await old.stop();
+
+  const current = await startHost();
+  onTestFinished(current.stop);
+  const changed = vi.fn();
+  current.bridge.subscribe("i18n@1", "localeChanged", changed);
+  const japanese = { ok: true, data: { locale: "ja" } };
+  await act(async () => {
+    expect(await current.bridge.invoke("i18n@1", "setLocale", { locale: "ja" })).toEqual(japanese);
+  });
+  expect(document.documentElement.lang).toBe("ja");
+  expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe("ja");
+
+  await act(async () => {
+    delayed.resolve({});
+    expect(await first).toMatchObject({ ok: false, error: { code: "ABORTED" } });
+  });
+  expect(await current.bridge.invoke("i18n@1", "getLocale")).toEqual(japanese);
+  expect(changed).toHaveBeenCalledExactlyOnceWith({ locale: "ja" });
+  expect(document.documentElement.lang).toBe("ja");
+  expect(storage.getItem(LOCALE_STORAGE_KEY)).toBe("ja");
+});
