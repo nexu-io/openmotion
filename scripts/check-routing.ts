@@ -323,11 +323,11 @@ export async function checkRouting(): Promise<void> {
 
   const breadcrumbEntry = path.resolve(studioSrcDir, "motion/navigation/WorkspaceBreadcrumb.tsx");
   const settingsMetaPath = path.resolve(studioSrcDir, "motion/runtime/settingsMeta.ts");
-  const settingsCenterPath = path.resolve(studioSrcDir, "motion/SettingsCenter.tsx");
+  const settingsCenterPath = path.resolve(studioSrcDir, "legacy-shell/settings/SettingsCenter.tsx");
   const breadcrumbGraph = collectStaticImportGraph(breadcrumbEntry);
   assert.ok(
     breadcrumbGraph.files.has(settingsMetaPath),
-    "WorkspaceBreadcrumb.tsx positive control failed: motion/settingsMeta.ts was not reached.",
+    "WorkspaceBreadcrumb.tsx positive control failed: motion/runtime/settingsMeta.ts was not reached.",
   );
   assert.ok(
     !breadcrumbGraph.files.has(settingsCenterPath),

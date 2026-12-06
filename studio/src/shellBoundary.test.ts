@@ -169,7 +169,7 @@ describe("Studio entry shell dependency boundary", () => {
 
   it("keeps WorkspaceBreadcrumb decoupled from SettingsCenter", () => {
     const breadcrumb = path.resolve(studioSrcDir, "motion/navigation/WorkspaceBreadcrumb.tsx");
-    const settingsCenter = path.resolve(studioSrcDir, "motion/SettingsCenter.tsx");
+    const settingsCenter = path.resolve(studioSrcDir, "legacy-shell/settings/SettingsCenter.tsx");
     const graph = collectStaticImportGraph(breadcrumb);
     expect(graph.files.has(path.resolve(studioSrcDir, "motion/runtime/settingsMeta.ts"))).toBe(
       true,
