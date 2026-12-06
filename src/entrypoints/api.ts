@@ -3941,7 +3941,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     fontsDir: detectedFontsDir,
     runtimeRoot,
     studioVersion: VERSION,
-    previewOrigin: previewOriginUrl ? previewOriginUrl.origin : null,
+    previewOrigin: previewHostIsolationEnabled && previewOriginUrl ? previewOriginUrl.origin : null,
     studioOrigin: appOriginUrl.origin,
   };
   const studioApp = createDisklessStudioApp(studioDeps);
