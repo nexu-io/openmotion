@@ -253,11 +253,15 @@ it("maps the standalone bridge to the original local and session keys", async ()
     expect(session.getItem(errorKey)).toBeNull();
 
     local.setItem(paneKey, "360");
-    const onStorage = subscribe.mock.calls.find(([type]) => type === "storage")?.[1] as
-      | ((event: StorageEvent) => void)
-      | undefined;
-    expect(onStorage).toBeDefined();
-    onStorage?.(new StorageEvent("storage", { storageArea: local, key: paneKey, newValue: "360" }));
+    expect(subscribe).toHaveBeenCalledWith("storage", expect.any(Function));
+    const event = new StorageEvent("storage", {
+      storageArea: local,
+      key: paneKey,
+      newValue: "360",
+    });
+    for (const [type, listener] of subscribe.mock.calls) {
+      if (type === "storage") (listener as (event: StorageEvent) => void)(event);
+    }
     expect(motionLocalStorage.getItem(paneKey)).toBe("360");
   } finally {
     await unmountMotionStorage(context.bridge);
