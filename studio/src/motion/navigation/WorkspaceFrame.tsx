@@ -85,6 +85,7 @@ import {
   type WorkspacePage,
 } from "./workspacePageRouting";
 import type { SoundTabId } from "../soundTabs";
+import { useMotionEvents } from "../motionEvents";
 import {
   subscribeWorkspaceLocation,
   initializeWorkspaceHistory,
@@ -536,6 +537,7 @@ function WorkspaceFrameInner({
     const settingsSource = workspaceSettingsSource();
     if (!settingsSource || !restoreWorkspaceSource(settingsSource)) openHome();
   };
+  const events = useMotionEvents();
   useEffect(() => {
     const open = () =>
       openSettings(
@@ -545,9 +547,8 @@ function WorkspaceFrameInner({
             ? "providers"
             : "models",
       );
-    window.addEventListener("motion:agents-open", open);
-    return () => window.removeEventListener("motion:agents-open", open);
-  }, [openSettings]);
+    return events.on("motion:agents-open", open);
+  }, [events, openSettings]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)");
     const mobileQuery = window.matchMedia("(max-width: 639px)");

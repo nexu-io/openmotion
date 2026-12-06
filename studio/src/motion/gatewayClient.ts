@@ -20,30 +20,34 @@ const GATEWAY_CACHE_TTL_MS = 5_000;
 const cacheEnabled =
   typeof process === "undefined" || (!process.env?.VITEST && process.env?.NODE_ENV !== "test");
 
-let cacheGeneration = 0;
-let cachedGateway: {
-  value: { status: GatewayStatus; models: Model[]; mode?: "opendesign" | "mock" };
-  expiresAt: number;
-} | null = null;
-let inflightModels: Promise<Model[]> | null = null;
-let inflightGateway: Promise<{
+export type GatewayCatalog = {
   status: GatewayStatus;
   models: Model[];
   mode?: "opendesign" | "mock";
-}> | null = null;
-let gatewayListenerRegistered = false;
+  defaults?: GatewayStatus["routes"];
+};
+
+let cacheGeneration = 0;
+let cachedGateway: { value: GatewayCatalog; expiresAt: number } | null = null;
+let inflightModels: Promise<Model[]> | null = null;
+let inflightGateway: Promise<GatewayCatalog> | null = null;
+let inflightRefresh: Promise<GatewayCatalog> | null = null;
 
 export function invalidateGatewayCache(): void {
   cacheGeneration++;
   cachedGateway = null;
   inflightModels = null;
   inflightGateway = null;
+  inflightRefresh = null;
 }
 
-function ensureGatewayInvalidationListener(): void {
-  if (gatewayListenerRegistered || typeof window === "undefined") return;
-  gatewayListenerRegistered = true;
-  window.addEventListener("motion:gateway-changed", invalidateGatewayCache);
+export function subscribeGatewayAccountChange(onChange: () => void): () => void {
+  const accountChanged = () => {
+    invalidateGatewayCache();
+    onChange();
+  };
+  window.addEventListener("motion:account-changed", accountChanged);
+  return () => window.removeEventListener("motion:account-changed", accountChanged);
 }
 
 export async function gatewayRequest<T>(
@@ -100,7 +104,6 @@ export async function gatewayRequest<T>(
 }
 
 export async function loadModels(options?: { refresh?: boolean }): Promise<Model[]> {
-  ensureGatewayInvalidationListener();
   if (!options?.refresh && inflightModels) return inflightModels;
   const run = (async () => {
     const models: Model[] = [];
@@ -134,11 +137,9 @@ function normalizeStatus(raw: Partial<GatewayStatus> | null | undefined): Gatewa
   };
 }
 
-export async function loadGateway(options?: {
-  refresh?: boolean;
-}): Promise<{ status: GatewayStatus; models: Model[]; mode?: "opendesign" | "mock" }> {
-  ensureGatewayInvalidationListener();
+export async function loadGateway(options?: { refresh?: boolean }): Promise<GatewayCatalog> {
   const refresh = Boolean(options?.refresh);
+  if (inflightRefresh) return inflightRefresh;
   if (refresh) {
     invalidateGatewayCache();
   } else {
@@ -157,21 +158,25 @@ export async function loadGateway(options?: {
           : gatewayRequest<Partial<GatewayStatus>>("models/capabilities").catch(() => res),
       )
       .catch(() => gatewayRequest<Partial<GatewayStatus>>("models/capabilities")),
-    gatewayRequest<{ models?: Model[]; mode?: "opendesign" | "mock" }>(`models/catalog${suffix}`)
+    gatewayRequest<Partial<Pick<GatewayCatalog, "models" | "mode" | "defaults">>>(
+      `models/catalog${suffix}`,
+    )
       .then(async (res) =>
         Array.isArray(res?.models)
           ? res
-          : { models: await loadModels(refresh ? { refresh: true } : undefined), mode: res?.mode },
+          : { ...res, models: await loadModels(refresh ? { refresh: true } : undefined) },
       )
       .catch(async () => ({
         models: await loadModels(refresh ? { refresh: true } : undefined),
         mode: undefined,
+        defaults: undefined,
       })),
   ]).then(([rawStatus, catalog]) => {
     const result = {
       status: normalizeStatus(rawStatus),
       models: Array.isArray(catalog.models) ? catalog.models : [],
       mode: catalog.mode,
+      defaults: catalog.defaults,
     };
     if (cacheEnabled && generation === cacheGeneration) {
       cachedGateway = { value: result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS };
@@ -179,8 +184,10 @@ export async function loadGateway(options?: {
     return result;
   });
   inflightGateway = run;
+  if (refresh) inflightRefresh = run;
   return run.finally(() => {
     if (inflightGateway === run) inflightGateway = null;
+    if (inflightRefresh === run) inflightRefresh = null;
   });
 }
 /** Shared entry point for future property panels and other editor consumers. */

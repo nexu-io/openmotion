@@ -16,20 +16,22 @@ import {
   resetBrowserTrackingDeviceIdForTests,
 } from "./trackingDeviceId";
 import { getPrivateSwrIdentity } from "./swrCache";
-import { notifyProvidersChanged } from "./useProviderDirectory";
 
 const hooks = vi.hoisted(() => ({
   summary: undefined as unknown,
   tokens: [] as PersonalAccessTokenRecord[],
   request: vi.fn(),
   settingsClick: vi.fn(),
+  notifyProvidersChanged: vi.fn(),
 }));
 vi.mock("./gatewayClient", () => ({ gatewayRequest: hooks.request }));
 vi.mock("./pageTracking", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./pageTracking")>()),
   reportSettingsClick: hooks.settingsClick,
 }));
-vi.mock("./useProviderDirectory", () => ({ notifyProvidersChanged: vi.fn() }));
+vi.mock("./useProviderDirectory", () => ({
+  useNotifyProvidersChanged: () => hooks.notifyProvidersChanged,
+}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
 beforeEach(() => setCampaignsEnabled(true));
@@ -202,7 +204,7 @@ it("switches once through the workspace dropdown and updates the active workspac
   await act(async () => change.resolve());
   expect(hooks.request).toHaveBeenCalledWith("account/summary?refresh=true");
   expect(getPrivateSwrIdentity()).toBe("u1:ws-2");
-  expect(notifyProvidersChanged).toHaveBeenCalledOnce();
+  expect(hooks.notifyProvidersChanged).toHaveBeenCalledOnce();
   expect(onAccountChanged).toHaveBeenCalledWith(
     expect.objectContaining({ activeWorkspace: studioB }),
   );
@@ -248,7 +250,7 @@ it("keeps the current workspace and enables another choice after a rejected swit
   expect(trigger.disabled).toBe(false);
   expect(trigger.textContent).toBe("Studio A");
   expect(getPrivateSwrIdentity()).toBe("u1:ws-1");
-  expect(notifyProvidersChanged).not.toHaveBeenCalled();
+  expect(hooks.notifyProvidersChanged).not.toHaveBeenCalled();
   expect(hooks.request).not.toHaveBeenCalledWith("account/summary?refresh=true");
   expect(await workspaceOptions(trigger)).toHaveLength(2);
 });
@@ -929,7 +931,7 @@ it("hides the upgrade guide immediately when switching from a Free workspace to 
   expect(hooks.request.mock.calls.filter(([path]) => path.startsWith("account/summary"))).toEqual([
     ["account/summary?refresh=true"],
   ]);
-  expect(notifyProvidersChanged).toHaveBeenCalledOnce();
+  expect(hooks.notifyProvidersChanged).toHaveBeenCalledOnce();
   expect(page.querySelector('[data-guide="upgrade"]')).toBeNull();
   expect(page.textContent).toContain("Plus");
   expect(page.textContent).toContain("$223.41");

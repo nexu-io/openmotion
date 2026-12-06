@@ -1,18 +1,18 @@
 import { workspacePathname } from "@/shell/history";
 import { Button } from "open-design-ui/button";
 import { IconButton } from "open-design-ui/icon-button";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/shell/i18n";
 import { usePlayerStore } from "../player/store/playerStore";
 import {
   gatewayRequest,
   generateAsset,
-  loadGateway,
-  type GatewayStatus,
+  type GatewayCatalog,
   type Model,
   type GenerationJob,
   type Modality,
 } from "./gatewayClient";
+import { useCatalogChanges, useGatewayCatalog } from "./hostModelCatalog";
 import type { MediaRequest } from "./MediaGatewayContext";
 import { useMediaPopoverPosition } from "./useMediaPopoverPosition";
 import { useArtifactViewActive } from "./ArtifactViewState";
@@ -85,7 +85,10 @@ export function MediaGenerator({
   const { t } = useI18n();
   const toast = useToast();
   const editing = request.intent === "edit" && request.selection?.modality === "image";
-  const [data, setData] = useState<{ status: GatewayStatus; models: Model[] } | null>(null);
+  const loadCatalog = useGatewayCatalog();
+  const [data, setData] = useState<GatewayCatalog>();
+  const [catalogRevision, setCatalogRevision] = useState(0);
+  useCatalogChanges(useCallback(() => setCatalogRevision((revision) => revision + 1), []));
   const [projectId, setProjectId] = useState("");
   const [kind, setKind] = useState<Kind>(
     request.modality === "audio" ? "music" : (request.modality ?? "image"),
@@ -124,19 +127,12 @@ export function MediaGenerator({
     (boundProjectId.current ? "?projectId=" + encodeURIComponent(boundProjectId.current) : "");
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      loadGateway(),
-      boundProjectId.current
-        ? gatewayRequest<{ projectId: string }>(projectStatusPath)
-        : Promise.resolve(null),
-    ])
-      .then(([next, status]) => {
-        if (status && status.projectId !== boundProjectId.current)
+    if (!boundProjectId.current) return;
+    void gatewayRequest<{ projectId: string }>(projectStatusPath)
+      .then((status) => {
+        if (status.projectId !== boundProjectId.current)
           throw new Error(t("Switch back to the original project to place this asset"));
-        if (active) {
-          setData(next);
-          setProjectId(status?.projectId ?? "");
-        }
+        if (active) setProjectId(status.projectId);
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -146,22 +142,22 @@ export function MediaGenerator({
     };
   }, []);
   useEffect(() => {
+    if (!loadCatalog) return;
     let active = true;
-    const refresh = () => {
-      void loadGateway()
-        .then((value) => {
-          if (active) setData(value);
-        })
-        .catch((e) => {
-          if (active) setError(e.message);
-        });
-    };
-    window.addEventListener("motion:gateway-changed", refresh);
+    void loadCatalog(catalogRevision ? { refresh: true } : undefined)
+      .then((next) => {
+        if (active) setData(next);
+      })
+      .catch((error) => {
+        if (active) {
+          setData(undefined);
+          setError(error.message);
+        }
+      });
     return () => {
       active = false;
-      window.removeEventListener("motion:gateway-changed", refresh);
     };
-  }, []);
+  }, [loadCatalog, catalogRevision]);
   useEffect(() => {
     if (!projectId) return;
     let active = true,

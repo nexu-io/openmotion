@@ -20,7 +20,7 @@ import {
   SettingsLoading,
 } from "./settingsPrimitives";
 import { gatewayRequest } from "./gatewayClient";
-import { notifyAgentsChanged, openAgentSettings, useLocalAgents } from "./useLocalAgents";
+import { useLocalAgents, useNotifyAgentsChanged } from "./useLocalAgents";
 
 const authLabel = {
   "signed-in": "Signed in",
@@ -186,7 +186,8 @@ function AgentDetail({
   current: AgentChoice | null;
   showToast: ReturnType<typeof useToast>["showToast"];
 }) {
-  const { t } = useI18n();
+  const { t } = useI18n(),
+    notifyAgentsChanged = useNotifyAgentsChanged();
   const [busy, setBusy] = useState(false),
     [query, setQuery] = useState(""),
     [custom, setCustom] = useState(""),
@@ -642,9 +643,7 @@ export function DefaultAgentCard({ compact = false }: { compact?: boolean }) {
     let active = true;
     setBusy(true);
     void gatewayRequest(`settings/agents/${agent.id}/inspect`, "POST", {})
-      .then(() => {
-        if (active) notifyAgentsChanged();
-      })
+      .then(() => active && directory.notifyAgentsChanged())
       .catch(() => {
         if (active) toast.showToast(t("Could not load Agent models"), "error");
       })
@@ -663,7 +662,7 @@ export function DefaultAgentCard({ compact = false }: { compact?: boolean }) {
     setBusy(true);
     try {
       await gatewayRequest(`settings/agents/${value}/inspect`, "POST", {});
-      notifyAgentsChanged();
+      directory.notifyAgentsChanged();
     } catch {
       toast.showToast(t("Could not load Agent models"), "error");
     } finally {
@@ -679,7 +678,7 @@ export function DefaultAgentCard({ compact = false }: { compact?: boolean }) {
       await gatewayRequest("settings/default-agent", "PUT", {
         choice: { agent: selectedId, model: value, ...(effort ? { reasoning: effort } : {}) },
       });
-      notifyAgentsChanged();
+      directory.notifyAgentsChanged();
       tracking.reportAgentSetting(selectedId, "set_default_agent", "success");
       toast.showToast(t("Default Agent updated"), "info");
     } catch (error) {
@@ -699,7 +698,7 @@ export function DefaultAgentCard({ compact = false }: { compact?: boolean }) {
     >
       <div className="om-settings-row">
         <h2 className="om-subtitle">{t("Default Agent")}</h2>
-        <Button variant="ghost" className="om-button h-auto" onClick={openAgentSettings}>
+        <Button variant="ghost" className="om-button h-auto" onClick={directory.openAgentSettings}>
           {t("Manage Agents")}
         </Button>
       </div>

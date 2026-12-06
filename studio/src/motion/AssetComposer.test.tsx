@@ -12,6 +12,7 @@ import { videoFeaturePrompt } from "../../../shared/video-features";
 import { assetPromptForReuse } from "./assetPromptForReuse";
 import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { localMotionEvents } from "./motionEvents";
 const { generate, loadGateway, gatewayRequest, chrome } = vi.hoisted(() => ({
   generate: vi.fn(),
   loadGateway: vi.fn(),
@@ -24,10 +25,10 @@ const { generate, loadGateway, gatewayRequest, chrome } = vi.hoisted(() => ({
   },
 }));
 vi.mock("./assetClient", () => ({ assetRequest: generate }));
-vi.mock("./gatewayClient", () => ({
+vi.mock("./gatewayClient", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./gatewayClient")>()),
   loadGateway,
   gatewayRequest,
-  invalidateGatewayCache: vi.fn(),
 }));
 vi.mock("@/shell/i18n", () => ({
   useI18n: () => ({
@@ -314,9 +315,8 @@ it("syncs unknown Cloud capability without remounting or losing the draft and re
   expect(container.querySelector<HTMLButtonElement>(".om-creation-submit-button")!.disabled).toBe(
     true,
   );
-  loadGateway.mockResolvedValue(
-    cloudState([{ ...cloudImage, supportsImageReference: true, maxInputImages: 3 }]),
-  );
+  const refreshedModel = { ...cloudImage, supportsImageReference: true, maxInputImages: 3 };
+  loadGateway.mockResolvedValue(cloudState([refreshedModel]));
   await act(async () =>
     Array.from(container.querySelectorAll("button"))
       .find((b) => b.textContent === "Sync models")!
@@ -344,7 +344,7 @@ it("discards an earlier model response after settings change and keeps a removed
   await act(async () =>
     root.render(<AssetComposer {...props} draft={{ ...props.draft, model: cloudImage.id }} />),
   );
-  await act(async () => window.dispatchEvent(new Event("motion:gateway-changed")));
+  await act(() => void localMotionEvents.publish({ topic: "motion:gateway-changed" }));
   await act(async () => release(cloudState([{ ...cloudImage, supportsImageReference: true }])));
   expect(container.textContent).toContain("This task’s model is unavailable");
   expect(container.querySelector<HTMLButtonElement>(".om-creation-submit-button")!.disabled).toBe(
@@ -372,7 +372,7 @@ it("distinguishes explicit unsupported capability from unknown and reports faile
   expect(container.textContent).toContain("This model cannot use asset references");
   expect(container.textContent).not.toContain("Sync models");
   loadGateway.mockResolvedValue(cloudState([cloudImage]));
-  await act(async () => window.dispatchEvent(new Event("motion:gateway-changed")));
+  await act(() => void localMotionEvents.publish({ topic: "motion:gateway-changed" }));
   gatewayRequest.mockRejectedValue(new Error("Catalogue unavailable"));
   await act(async () =>
     Array.from(container.querySelectorAll("button"))

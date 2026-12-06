@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./gatewayClient", () => ({ gatewayRequest: mocks.gatewayRequest }));
-vi.mock("./useProviderDirectory", () => ({ notifyProvidersChanged: vi.fn() }));
+vi.mock("./useProviderDirectory", () => ({ useNotifyProvidersChanged: () => () => {} }));
 vi.mock("./tracking", () => ({ trackMotion: mocks.trackMotion }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

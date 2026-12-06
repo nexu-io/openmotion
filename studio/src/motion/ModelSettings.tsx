@@ -11,10 +11,11 @@ import {
   MULTIMODAL_CAPABILITIES,
   subscriptionEntryId,
 } from "./accountOffer";
+import { useSyncModels } from "./hostModelCatalog";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
 import * as tracking from "./pageTracking";
 import {
-  notifyProvidersChanged,
+  useNotifyProvidersChanged,
   useProviderDirectory,
   type CloudProviderDirectory,
 } from "./useProviderDirectory";
@@ -61,6 +62,8 @@ export function ModelSettings({
 }) {
   const { t } = useI18n();
   const directory = useProviderDirectory();
+  const notifyProvidersChanged = useNotifyProvidersChanged();
+  const syncModels = useSyncModels();
   const signedOut = useModelSettingsSignedOut(directory.authRequired);
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -73,8 +76,7 @@ export function ModelSettings({
   async function syncCatalog() {
     setBusy(true);
     try {
-      await gatewayRequest("models/catalog?refresh=true");
-      notifyProvidersChanged();
+      await syncModels();
       toast.showToast(t("Models synced"), "info");
     } catch (error) {
       toast.showToast(error instanceof Error ? error.message : t("Could not sync models"), "error");

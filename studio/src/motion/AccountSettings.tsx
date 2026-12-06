@@ -28,7 +28,7 @@ import { useMountEffect } from "../hooks/useMountEffect";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
-import { notifyProvidersChanged } from "./useProviderDirectory";
+import { useNotifyProvidersChanged } from "./useProviderDirectory";
 import { clearPrivateSwrCache, setPrivateSwrIdentity } from "./swrCache";
 import { markAuthenticatedSession } from "./authRecoveryStore";
 import {
@@ -659,13 +659,13 @@ export function AccountSettings({
   openSubscription?: () => void;
 }) {
   const { t } = useI18n();
+  const notifyProvidersChanged = useNotifyProvidersChanged();
   const state = useAccountSummary();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [switchingWorkspace, setSwitchingWorkspace] = useState(false);
   const switchInFlight = useRef(false);
-
   // Connected OAuth applications ("已连接的应用") state
   const [connections, setConnections] = useState<ConnectedApplicationRecord[] | null>(null);
   const [revokingClientId, setRevokingClientId] = useState<string | null>(null);

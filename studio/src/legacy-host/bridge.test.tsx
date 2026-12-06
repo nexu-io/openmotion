@@ -65,6 +65,8 @@ it("exposes the runtime context and the standalone language through i18n@1", asy
     env: { mode: "web", features: { diskless: true } },
   });
   expect(await bridge.capabilities()).toEqual([
+    expect.objectContaining({ name: "models", version: "1.0.0", status: "available" }),
+    expect.objectContaining({ name: "events", version: "1.0.0", status: "available" }),
     expect.objectContaining({ name: "i18n", version: "1.0.0", status: "available" }),
     expect.objectContaining({ name: "tracking", version: "1.0.0", status: "available" }),
     expect.objectContaining({

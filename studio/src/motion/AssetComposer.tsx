@@ -23,7 +23,7 @@ import { useI18n } from "@/shell/i18n";
 import { CreationModelPicker, GenerationModelPickers } from "./GenerationModelPickers";
 import { Skeleton } from "../components/ui/Skeleton";
 import { RemixIcon } from "../icons/RemixIcons";
-import { gatewayRequest, type Modality } from "./gatewayClient";
+import type { Modality } from "./gatewayClient";
 import { assetRequest } from "./assetClient";
 import { IconButton } from "open-design-ui/icon-button";
 import { AssetTaskHistory } from "./AssetTaskHistory";
@@ -43,7 +43,7 @@ import {
   sanitizeSpeechVoiceParameters,
 } from "../../../shared/generation-options";
 import { useCloudFeatureEnabled } from "@/shell/features";
-import { notifyProvidersChanged } from "@/shell/modelDirectory";
+import { useSyncModels } from "./hostModelCatalog";
 import { useWorkspaceChrome } from "@/shell/frame";
 import { useMediaCatalog } from "./useMediaCatalog";
 import type { StudioCreation } from "./CreativeWorkspace";
@@ -370,12 +370,12 @@ export function AssetComposer({
     : openDesignMissing
       ? "opendesign"
       : undefined;
+  const syncModelCatalog = useSyncModels();
   const syncModels = async () => {
     if (syncing) return;
     setSyncing(true);
     try {
-      await gatewayRequest("models/catalog?refresh=true", "GET");
-      notifyProvidersChanged();
+      await syncModelCatalog();
     } catch (error) {
       onError((error as Error).message);
     } finally {

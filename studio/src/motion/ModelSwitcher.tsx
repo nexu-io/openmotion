@@ -8,7 +8,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { gatewayRequest } from "./gatewayClient";
-import { useProviderDirectory, notifyProvidersChanged } from "@/shell/modelDirectory";
+import { useProviderDirectory, useNotifyProvidersChanged } from "@/shell/modelDirectory";
 import { modelKindLabel, typeIcons } from "@/shell/modelEditor";
 import { ModelAvatar, SettingsError, SettingsLoading } from "@/shell/settings";
 import { SettingsSurfaceBoundary } from "./navigation/SettingsSurfaceBoundary";
@@ -71,6 +71,7 @@ function ModelChoices({
 }) {
   const { t, locale } = useI18n(),
     directory = useProviderDirectory(),
+    notifyProvidersChanged = useNotifyProvidersChanged(),
     toast = useToast();
   const initialKind: CloudModelKind =
     capability === "video" || capability === "audio" ? capability : "image";

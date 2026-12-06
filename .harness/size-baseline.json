@@ -60,7 +60,7 @@
     "studio/src/hooks/useFileManager.ts": 823,
     "studio/src/hooks/useTimelineEditing.test.tsx": 2661,
     "studio/src/motion/AccountSettings.tsx": 1546,
-    "studio/src/motion/AgentSettings.tsx": 840,
+    "studio/src/motion/AgentSettings.tsx": 839,
     "studio/src/motion/AssetBrowser.tsx": 1059,
     "studio/src/motion/AssetComposer.test.tsx": 4075,
     "studio/src/motion/AssetComposer.tsx": 1542,

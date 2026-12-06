@@ -7,7 +7,7 @@ import {
   type EntitlementModalRequest,
 } from "./entitlementModalBus";
 import { refreshAccountSummary } from "./AccountSettings";
-import { notifyProvidersChanged } from "./useProviderDirectory";
+import { useNotifyProvidersChanged } from "./useProviderDirectory";
 
 const LazyEntitlementPromoModal = lazy(() =>
   import("./EntitlementPromoModal").then((mod) => ({ default: mod.EntitlementPromoModal })),
@@ -20,6 +20,7 @@ const LazyEntitlementPromoModal = lazy(() =>
  *    after clicking an external Pricing / Upgrade / Black Friday link.
  */
 export function EntitlementModalHost() {
+  const notifyProvidersChanged = useNotifyProvidersChanged();
   const [request, setRequest] = useState<EntitlementModalRequest | null>(null);
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export function EntitlementModalHost() {
       window.removeEventListener("focus", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
-  }, []);
+  }, [notifyProvidersChanged]);
 
   if (!request) return null;
 

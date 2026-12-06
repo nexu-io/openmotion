@@ -1,1 +1,1 @@
-export { notifyProvidersChanged, useProviderDirectory } from "../useProviderDirectory";
+export { useNotifyProvidersChanged, useProviderDirectory } from "../useProviderDirectory";

@@ -1,4 +1,3 @@
-import { useSessionClient } from "./sessionSdk";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   DirectoryModel,
@@ -9,6 +8,9 @@ import type {
 import type { GatewayStatus, Model } from "../../../shared/gateway";
 import { gatewayRequest, type CloudApiError } from "./gatewayClient";
 import { resolveDefaultConsoleUrl } from "./accountOffer";
+import { useMotionShellSdk } from "./MotionShellProvider";
+import { useCatalogChanges, useGatewayCatalog } from "./hostModelCatalog";
+export { useNotifyProvidersChanged } from "./hostModelCatalog";
 
 export type CloudProviderDirectory = ProviderDirectory & {
   gatewayMode?: "opendesign" | "mock";
@@ -99,10 +101,9 @@ function normalizeDirectory(
   };
 }
 
-export const notifyProvidersChanged = () =>
-  window.dispatchEvent(new Event("motion:gateway-changed"));
-
 export function useProviderDirectory() {
+  const sdk = useMotionShellSdk();
+  const loadCatalog = useGatewayCatalog();
   const [data, setData] = useState<CloudProviderDirectory | null>(null);
   const [error, setError] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
@@ -113,6 +114,7 @@ export function useProviderDirectory() {
     setRevision((value) => value + 1);
   }, []);
   useEffect(() => {
+    if (!loadCatalog) return;
     let active = true;
     setError(false);
     setAuthRequired(false);
@@ -121,6 +123,17 @@ export function useProviderDirectory() {
     const suffix = shouldRefresh ? "?refresh=true" : "";
     void (async () => {
       try {
+        if (sdk) {
+          const { models, defaults, mode, status } = await loadCatalog({ refresh: shouldRefresh });
+          const normalized = normalizeDirectory({ models, defaults, mode }, status);
+          const [gateway] = normalized.providers;
+          for (const provider of status.providers) {
+            if (provider.id === gateway.id) continue;
+            normalized.providers.push({ ...gateway, ...provider });
+          }
+          if (active) setData(normalized);
+          return;
+        }
         const [catalog, status] = await Promise.all([
           gatewayRequest<CloudCatalogResponse>(`models/catalog${suffix}`).catch(
             async (err: CloudApiError) => {
@@ -148,15 +161,7 @@ export function useProviderDirectory() {
     return () => {
       active = false;
     };
-  }, [revision]);
-  const session = useSessionClient();
-  useEffect(() => {
-    window.addEventListener("motion:gateway-changed", refresh);
-    const unsubscribe = session?.on("accountChanged", refresh);
-    return () => {
-      window.removeEventListener("motion:gateway-changed", refresh);
-      unsubscribe?.();
-    };
-  }, [refresh, session]);
+  }, [revision, loadCatalog, sdk]);
+  useCatalogChanges(refresh);
   return { data, error, authRequired, refresh };
 }

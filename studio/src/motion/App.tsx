@@ -2,9 +2,9 @@ import { Suspense, type ReactNode } from "react";
 import { createRoot, type Root, type RootOptions } from "react-dom/client";
 import { IconContext } from "@phosphor-icons/react";
 import type { MountContext, MountHandle } from "@opendesignai/contracts";
-import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { Outlet, RouterProvider, useLocation, useNavigate } from "react-router";
 import { MotionApp } from "./MotionApp";
+import { MotionShellProvider } from "./MotionShellProvider";
 import { createStudioLoad, StudioLoadContext } from "./pageViews";
 import { MotionAppShell } from "@/shell/frame";
 import { I18nProvider } from "@/shell/i18n";
@@ -146,7 +146,7 @@ function renderMotion(
       root = createRoot(el, standalone.rootOptions);
       root.render(
         standalone.wrapRoot(
-          <ShellProvider context={ctx}>
+          <MotionShellProvider context={ctx}>
             <I18nProvider>
               <IconContext.Provider value={readIconTokens()}>
                 <MotionDomScope>
@@ -157,7 +157,7 @@ function renderMotion(
                 </MotionDomScope>
               </IconContext.Provider>
             </I18nProvider>
-          </ShellProvider>,
+          </MotionShellProvider>,
         ),
       );
       return { unmount };
@@ -165,7 +165,7 @@ function renderMotion(
     el.append(mountRoot);
     root = createRoot(mountRoot);
     root.render(
-      <ShellProvider context={ctx}>
+      <MotionShellProvider context={ctx}>
         <I18nProvider>
           <StudioThemeRoot.Provider value={mountRoot}>
             <IconContext.Provider value={readIconTokens(mountRoot)}>
@@ -177,7 +177,7 @@ function renderMotion(
             </IconContext.Provider>
           </StudioThemeRoot.Provider>
         </I18nProvider>
-      </ShellProvider>,
+      </MotionShellProvider>,
     );
     return { unmount };
   } catch (error) {

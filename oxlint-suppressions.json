@@ -3424,9 +3424,6 @@
     "od/no-api-path-literal": {
       "count": 2
     },
-    "od/no-window-bus": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 3
     }
@@ -4048,9 +4045,6 @@
     }
   },
   "studio/src/motion/navigation/WorkspaceFrame.tsx": {
-    "od/no-window-bus": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 3
     }
@@ -4214,15 +4208,7 @@
       "count": 1
     }
   },
-  "studio/src/motion/useLocalAgents.ts": {
-    "od/no-window-bus": {
-      "count": 4
-    }
-  },
   "studio/src/motion/useMediaCatalog.ts": {
-    "od/no-window-bus": {
-      "count": 2
-    },
     "react-hooks/exhaustive-deps": {
       "count": 1
     }
@@ -4230,9 +4216,6 @@
   "studio/src/motion/useProviderDirectory.ts": {
     "od/no-swallowed-catch": {
       "count": 1
-    },
-    "od/no-window-bus": {
-      "count": 3
     }
   },
   "studio/src/motion/useReviewComments.ts": {
