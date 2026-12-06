@@ -1,5 +1,4 @@
 /* Studio utilities and theme behavior; values are generated from ../tokens.json. */
-@import "../tokens.css";
 @import "./tokens.css";
 
 @layer base {

@@ -1,2 +1,3 @@
 /* Compatibility entry; shared styles live in packages/design-system. */
+@import "../../../packages/design-system/tokens.css";
 @import "../../../packages/design-system/studio/theme.css";

@@ -1,3 +1,4 @@
 /* Import after Tailwind. Source discovery belongs to the consuming application. */
 @import "./studio/palette-reset.css";
+@import "./tokens.css";
 @import "./studio/theme.css";

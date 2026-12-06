@@ -1,6 +1,4 @@
 /* Shared Studio shell & discovery presentation (loaded on first paint). */
-@import "./tokens.css";
-@import "./fonts.css";
 @import "./controls.css";
 @import "./material.css";
 @import "./studio/control-recipes.css";
