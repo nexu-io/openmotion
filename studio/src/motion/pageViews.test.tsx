@@ -36,6 +36,7 @@ function studio(basePath: Host) {
     product: "motion",
     trackingProduct: "openmotion",
     basePath: "/motion",
+    env: { features: { diskless: false } },
   });
   const container = document.createElement("div");
   document.body.append(container);
