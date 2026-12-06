@@ -292,10 +292,10 @@ it("opens standalone gateway, configured and default checkout links with a malfo
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url === "/motion-api/models/status") {
+      if (url.endsWith("/models/status")) {
         return Response.json({ providers: [], consoleUrl: gatewayConsole });
       }
-      if (url === "/motion-api/models/catalog") return Response.json({ models: [] });
+      if (url.endsWith("/models/catalog")) return Response.json({ models: [] });
       return Response.json({
         authenticated: true,
         user: { id: "checkout-test" },
