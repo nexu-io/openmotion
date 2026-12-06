@@ -19,7 +19,7 @@ import {
   saveAuthPendingDraft,
   savePersistedStudioDraft,
 } from "./authRecovery";
-import { WORKSPACE_LOCATION_CHANGED } from "../utils/workspaceHistory";
+import { navigateWorkspaceHistory } from "../utils/workspaceHistory";
 import { assetRequest } from "./assetClient";
 import { connectMotionSession } from "./sessionSdk";
 import { AssetBrowserContent, useAssetBrowser } from "./AssetBrowser";
@@ -340,7 +340,7 @@ describe("authRecovery (A01 / A03)", () => {
 
     // 4. Navigating to another workspace page clears the banner so it never leaks onto Templates.
     await act(async () => {
-      window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+      await navigateWorkspaceHistory(location.href);
     });
     expect(host.querySelector('[data-kind="auth_required"]')).toBeNull();
   });

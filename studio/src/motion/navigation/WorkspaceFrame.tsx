@@ -86,7 +86,7 @@ import {
 } from "./workspacePageRouting";
 import type { SoundTabId } from "../soundTabs";
 import {
-  WORKSPACE_LOCATION_CHANGED,
+  subscribeWorkspaceLocation,
   initializeWorkspaceHistory,
   navigateWorkspaceHistory,
   readLocationWorkspaceSource,
@@ -228,8 +228,7 @@ function WorkspaceFrameInner({
     };
     sync(routerLocation.search, routerLocation.hash, pathname, routerLocation.state);
     const onLocationChanged = () => sync(location.search, location.hash, workspacePagePathname());
-    window.addEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
-    return () => window.removeEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
+    return subscribeWorkspaceLocation(onLocationChanged);
   }, [routerLocation, pathname]);
   useEffect(() => {
     if (isLegacyWorkspaceHref(location.search, page, workspacePathname())) {

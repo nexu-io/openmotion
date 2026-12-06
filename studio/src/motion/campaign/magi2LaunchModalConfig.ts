@@ -13,7 +13,7 @@ export const MAGI2_MODAL_CAMPAIGN_ID = BLACK_FRIDAY_CAMPAIGN;
 export const MAGI2_MODAL_SEEN_COOKIE = "od_bf_magi2_modal_seen";
 export const MAGI2_MODAL_SEEN_PARAM = "od_bf_seen";
 export const MAGI2_MODAL_DISMISSED_STORAGE_NAME = MAGI2_MODAL_SEEN_COOKIE;
-export const MAGI2_MODAL_OPEN_EVENT = "om:magi2-modal-change";
+const magi2ModalChanges = new EventTarget();
 export const DEFAULT_CONSOLE_PLAN_URL = "https://open-design.ai/cloud/dashboard?billing=plan";
 export const MAGI2_MODAL_VIDEO_URL =
   "https://open-design.ai/black-friday-modal/magi2-planet-6s.mp4";
@@ -304,9 +304,13 @@ export function setMagi2ModalOpenSignal(open: boolean): void {
     if (open) document.documentElement.dataset.magi2ModalOpen = "true";
     else delete document.documentElement.dataset.magi2ModalOpen;
   }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(MAGI2_MODAL_OPEN_EVENT, { detail: { open } }));
-  }
+  magi2ModalChanges.dispatchEvent(new CustomEvent("change", { detail: open }));
+}
+
+export function subscribeMagi2ModalChange(onChange: (open: boolean) => void): () => void {
+  const listener = (event: Event) => onChange((event as CustomEvent<boolean>).detail);
+  magi2ModalChanges.addEventListener("change", listener);
+  return () => magi2ModalChanges.removeEventListener("change", listener);
 }
 
 /**

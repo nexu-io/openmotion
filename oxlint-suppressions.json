@@ -3808,7 +3808,7 @@
       "count": 9
     },
     "od/no-window-bus": {
-      "count": 3
+      "count": 2
     }
   },
   "studio/src/motion/authRecovery.tsx": {
@@ -5322,7 +5322,7 @@
   },
   "studio/src/utils/studioPendingEdits.ts": {
     "od/no-window-bus": {
-      "count": 4
+      "count": 2
     }
   },
   "studio/src/utils/studioPreviewHelpers.ts": {
@@ -5386,11 +5386,6 @@
   "studio/src/utils/velocityEaseFitter.ts": {
     "unicorn/no-useless-spread": {
       "count": 1
-    }
-  },
-  "studio/src/utils/workspaceHistory.ts": {
-    "od/no-window-bus": {
-      "count": 3
     }
   },
   "studio/src/webmcp/tracking.ts": {

@@ -1,6 +1,11 @@
 import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 
-export const WORKSPACE_LOCATION_CHANGED = 'motion:workspace-location';
+const workspaceLocation = new EventTarget();
+
+export function subscribeWorkspaceLocation(listener: () => void): () => void {
+  workspaceLocation.addEventListener('change', listener);
+  return () => workspaceLocation.removeEventListener('change', listener);
+}
 const entryKey = 'openmotionHistoryIndex';
 const sessionKey = 'openmotionHistorySession';
 const sourceKey = 'openmotionHistorySource';
@@ -207,10 +212,10 @@ export function navigateWorkspaceHistory(
           state: landing ? { ...nextState, motionLanding: true } : nextState,
         }),
       ).then(() => {
-        window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+        workspaceLocation.dispatchEvent(new Event('change'));
       });
     }
-    window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+    workspaceLocation.dispatchEvent(new Event('change'));
     return Promise.resolve();
   }
 
@@ -225,7 +230,7 @@ export function navigateWorkspaceHistory(
   } else {
     history.pushState({ [entryKey]: index + 1, [sessionKey]: session, ...sourceState }, '', url);
   }
-  window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+  workspaceLocation.dispatchEvent(new Event('change'));
   return Promise.resolve();
 }
 

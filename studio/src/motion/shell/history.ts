@@ -1,5 +1,5 @@
 export {
-  WORKSPACE_LOCATION_CHANGED,
+  subscribeWorkspaceLocation,
   initializeWorkspaceHistory,
   moveWorkspaceHistory,
   navigateWorkspaceHistory,

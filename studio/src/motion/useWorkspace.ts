@@ -25,7 +25,7 @@ import {
   initializeWorkspaceHistory,
   moveWorkspaceHistory,
   workspacePathname,
-  WORKSPACE_LOCATION_CHANGED,
+  subscribeWorkspaceLocation,
   workspaceHistoryIndex,
   workspaceHistorySession,
   writeWorkspaceHistory,
@@ -309,11 +309,11 @@ export function useWorkspace(
         setNavigationError({ message: (err as Error).message });
       }
     };
-    window.addEventListener(WORKSPACE_LOCATION_CHANGED, accepted);
+    const unsubscribeLocation = subscribeWorkspaceLocation(accepted);
     window.addEventListener("popstate", restore);
     return () => {
       cancelled = true;
-      window.removeEventListener(WORKSPACE_LOCATION_CHANGED, accepted);
+      unsubscribeLocation();
       window.removeEventListener("popstate", restore);
     };
   }, [navigate, projectId, sessionId, waitForSaves, externalHistoryGuard]);

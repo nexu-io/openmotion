@@ -1,7 +1,7 @@
 import { StudioFileConflictError, type StudioSaveDrainResult, wasDiscardedStudioEdit } from "./studioSaveDiagnostics";
 import { isTypingTarget } from "./typingTarget";
 
-const STUDIO_FLUSH_PENDING_EDITS_EVENT = "hf-studio-flush-pending-edits";
+const flushEvents = new EventTarget();
 
 interface StudioFlushPendingEditsDetail {
   promises: Array<Promise<unknown>>;
@@ -160,9 +160,7 @@ let flushedSavesStillWriting: Promise<unknown> | null = null;
 function commitOlderDebouncedEdits(): void {
   if (typeof window === "undefined" || adopting) return;
   const detail: StudioFlushPendingEditsDetail = { promises: [] };
-  window.dispatchEvent(
-    new CustomEvent<StudioFlushPendingEditsDetail>(STUDIO_FLUSH_PENDING_EDITS_EVENT, { detail }),
-  );
+  flushEvents.dispatchEvent(new CustomEvent<StudioFlushPendingEditsDetail>("flush", { detail }));
   if (!detail.promises.length) return;
   const saves = Promise.allSettled([flushedSavesStillWriting, ...detail.promises]);
   flushedSavesStillWriting = saves;
@@ -281,9 +279,7 @@ export async function flushStudioPendingEdits({
     await waitForPostBlurEffects();
   }
   const detail: StudioFlushPendingEditsDetail = { promises: [] };
-  window.dispatchEvent(
-    new CustomEvent<StudioFlushPendingEditsDetail>(STUDIO_FLUSH_PENDING_EDITS_EVENT, { detail }),
-  );
+  flushEvents.dispatchEvent(new CustomEvent<StudioFlushPendingEditsDetail>("flush", { detail }));
   const current = onlyCurrent ? new Set(pendingEdits.keys()) : null;
   const waiting = () => [...pendingEdits.keys()].filter((edit) => !current || current.has(edit));
   let conflict: StudioFileConflictError | undefined;
@@ -308,6 +304,6 @@ export function addStudioPendingEditFlushListener(
     const promise = trackStudioPendingEdit(handler());
     if (promise) detail.promises.push(promise);
   };
-  window.addEventListener(STUDIO_FLUSH_PENDING_EDITS_EVENT, listener);
-  return () => window.removeEventListener(STUDIO_FLUSH_PENDING_EDITS_EVENT, listener);
+  flushEvents.addEventListener("flush", listener);
+  return () => flushEvents.removeEventListener("flush", listener);
 }

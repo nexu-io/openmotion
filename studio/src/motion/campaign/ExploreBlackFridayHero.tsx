@@ -23,7 +23,7 @@ import {
 } from "./campaignWindow";
 import * as attribution from "../campaignAttribution";
 import {
-  MAGI2_MODAL_OPEN_EVENT,
+  subscribeMagi2ModalChange,
   isMagi2ModalOpen,
   shouldSkipExploreHeroIntro,
 } from "./magi2LaunchModalConfig";
@@ -470,12 +470,7 @@ export function ExploreBlackFridayHero({
       }
     };
     if (isMagi2ModalOpen()) applyModalState(true);
-    const onModalChange = (event: Event) => {
-      const detail = (event as CustomEvent<{ open?: boolean }>).detail;
-      applyModalState(typeof detail?.open === "boolean" ? detail.open : isMagi2ModalOpen());
-    };
-    window.addEventListener(MAGI2_MODAL_OPEN_EVENT, onModalChange);
-    return () => window.removeEventListener(MAGI2_MODAL_OPEN_EVENT, onModalChange);
+    return subscribeMagi2ModalChange(applyModalState);
   }, []);
 
   // Trigger the full-screen opening choreography the first time Explore actually becomes active,
