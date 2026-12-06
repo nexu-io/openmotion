@@ -114,12 +114,14 @@ export function inventoryProblems(checkout: string) {
   for (const ref of refs) {
     const priorShell = previousRows(checkout, ref, shellInventory) ?? [];
     const priorBaseline = previousRows(checkout, ref, baselineFile);
+    const priorMoves = new Set(previousRows(checkout, ref, shellMovesFile));
+    const addedMoves = [...approvedMoves].filter((row) => !priorMoves.has(row));
     const removed = priorShell.filter(
       (file) => !shell.has(file) || !existsSync(path.join(checkout, file)),
     );
     const priorCounts = occurrences(priorBaseline ?? []);
     const added = baseline.filter((row) => !consume(priorCounts, row));
-    if (!removed.length && (!priorBaseline || !added.length)) continue;
+    if (!removed.length && !addedMoves.length && (!priorBaseline || !added.length)) continue;
     const moves = renames(checkout, ref);
     for (const old of removed) {
       const to = moves.get(old);
@@ -129,6 +131,11 @@ export function inventoryProblems(checkout: string) {
         );
       else if (!to && existsSync(path.join(checkout, old)))
         problems.add(`Restore these existing shell files in ${shellInventory}: ${old}`);
+    }
+    for (const row of addedMoves) {
+      const [old, to] = row.split("\t");
+      if (!removed.includes(old) || moves.get(old) !== to || shell.has(to))
+        problems.add(`Unmatched move in ${shellMovesFile}: ${row}`);
     }
     if (!priorBaseline) continue;
     const counts = occurrences(

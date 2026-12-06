@@ -187,7 +187,7 @@ export function WorkspaceSidebar({
               data-testid="project-list-skeleton"
               aria-hidden="true"
             >
-              <Skeleton style={{ width, height: "var(--motion-space-16)" }} />
+              <Skeleton className="h-4" style={{ width }} />
             </div>
           ))}
         {guestMode && !filtered.length && (

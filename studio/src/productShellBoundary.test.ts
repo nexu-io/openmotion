@@ -118,17 +118,27 @@ function lines(text: string) {
   return text.split(/\r?\n/).filter(Boolean);
 }
 
-function previousFileContents(file: string) {
+function previousTokenBaselines() {
   // The Studio PR job checks out a merge commit whose first parent is the PR base.
-  const references = new Set([
-    ...lines(git("rev-list", "--first-parent", "-2", "HEAD")),
-    ...lines(git("for-each-ref", "--format=%(objectname)", "refs/remotes/origin/pilot/mfe")),
-  ]);
-  return [...references].flatMap((ref) =>
-    git("ls-tree", "--name-only", "-r", ref, "--", file).trim()
-      ? [git("show", `${ref}:${file}`)]
-      : [],
-  );
+  const [head, parent] = lines(git("rev-list", "--first-parent", "-2", "HEAD"));
+  const target = git(
+    "for-each-ref",
+    "--format=%(objectname)",
+    "refs/remotes/origin/pilot/mfe",
+  ).trim();
+  const refs = new Set([head, target || parent].filter(Boolean));
+  return [...refs].flatMap((ref) => {
+    const files = lines(
+      git("ls-tree", "--name-only", "-r", ref, "--", motionTokenBaselineFile, shellMovesFile),
+    );
+    if (!files.includes(motionTokenBaselineFile)) return [];
+    return [
+      {
+        count: motionTokenBaselineCount(git("show", `${ref}:${motionTokenBaselineFile}`)),
+        moves: files.includes(shellMovesFile) ? lines(git("show", `${ref}:${shellMovesFile}`)) : [],
+      },
+    ];
+  });
 }
 
 function motionTokenBaselineCount(contents: string) {
@@ -187,18 +197,21 @@ describe("Studio product shell boundary", () => {
     const baselineCount = motionTokenBaselineCount(
       readFileSync(path.join(repository, motionTokenBaselineFile), "utf8"),
     );
-    const previousCounts =
-      previousFileContents(motionTokenBaselineFile).map(motionTokenBaselineCount);
+    const previous = previousTokenBaselines();
+    const moves = existsSync(path.join(repository, shellMovesFile))
+      ? listedFiles(repository, shellMovesFile)
+      : [];
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("VITEST", undefined);
     try {
       const output = execFileSync(
         process.execPath,
-        ["scripts/boundary/motion-token-references.ts"],
+        ["scripts/boundary/motion-token-references.ts", "--by-file"],
         { cwd: repository, encoding: "utf8" },
       );
-      expect(output.trim()).toMatch(/^\d+$/);
-      const notice = checkMotionTokenCount(Number(output.trim()), baselineCount, previousCounts);
+      const references = new Map<string, number>(JSON.parse(output));
+      const count = [...references.values()].reduce((sum, references) => sum + references, 0);
+      const notice = checkMotionTokenCount(count, baselineCount, previous, { moves, references });
       if (notice) process.stderr.write(notice + "\n");
     } finally {
       vi.unstubAllEnvs();

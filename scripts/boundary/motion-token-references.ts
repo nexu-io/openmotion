@@ -68,12 +68,28 @@ function isStyleAsset(file: string) {
 
 export const motionTokenBaselineFile = "scripts/boundary/motion-token-baseline.json";
 
-export function checkMotionTokenCount(current: number, baseline: number, previous: number[]) {
+export function checkMotionTokenCount(
+  current: number,
+  baseline: number,
+  previous: (number | { count: number; moves: string[] })[],
+  migration?: { moves: string[]; references: ReadonlyMap<string, number> },
+) {
   const file = motionTokenBaselineFile;
-  const limit = Math.min(baseline, ...previous);
+  const limits = previous.map((prior) => {
+    const { count, moves } = typeof prior === "number" ? { count: prior, moves: [] } : prior;
+    if (!migration) return count;
+    const targets = new Set(
+      migration.moves.filter((row) => !moves.includes(row)).map((row) => row.split("\t")[1]),
+    );
+    return [...targets].reduce(
+      (sum, target) => sum + (migration.references.get(target) ?? 0),
+      count,
+    );
+  });
+  const limit = Math.min(baseline, ...limits);
   if (baseline > limit)
     throw new Error(
-      `The baseline in ${file} can only decrease. Restore it to ${limit} or fewer references.`,
+      `The baseline in ${file} exceeds the allowed limit. Restore it to ${limit} or fewer references.`,
     );
   if (current > baseline)
     throw new Error(
@@ -277,5 +293,7 @@ if (import.meta.main) {
     readFileSync(path.join(root, "scripts/boundary/shell-files.txt"), "utf8").trim().split(/\r?\n/),
   );
   const refs = await studioMotionTokenReferences(root, shell);
-  console.log([...refs.values()].reduce((sum, names) => sum + names.length, 0));
+  if (process.argv.includes("--by-file"))
+    console.log(JSON.stringify([...refs].map(([file, names]) => [file, names.length])));
+  else console.log([...refs.values()].reduce((sum, names) => sum + names.length, 0));
 }
