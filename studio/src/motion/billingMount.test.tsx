@@ -16,10 +16,17 @@ import { mount } from "./App";
 import { MediaGatewayProvider, useMediaGateway } from "./MediaGatewayContext";
 import { mountLegacyStudio } from "../legacy-host/mountLegacyStudio";
 import { createLegacyHost } from "../legacy-host/bridge";
+import * as clipboard from "../utils/clipboard";
 import { consumeExternalCheckoutPending, subscribeEntitlementModal } from "./entitlementModalBus";
 import { resetAccountSummaryCacheForTest } from "./AccountSettings";
+import { buildSubscriptionUrl } from "./accountOffer";
+import { buildMagi2ConsolePlanUrl } from "./campaign/magi2LaunchModalConfig";
+import { loadGateway } from "./gatewayClient";
+import { gemini4Videos } from "./gemini4Videos";
+import { HubVideoWall } from "./HubVideoWall";
 
-vi.mock("./MotionApp", () => ({ MotionApp: BillingSurface }));
+let Surface = BillingSurface;
+vi.mock("./MotionApp", () => ({ MotionApp: () => <Surface /> }));
 vi.mock("./ModelSettings", () => ({
   ModelSettings: ({ onClose }: { onClose: () => void }) => (
     <Button onClick={onClose}>Close model settings</Button>
@@ -65,6 +72,7 @@ let handle: MountHandle | undefined;
 afterEach(async () => {
   await act(async () => handle?.unmount());
   handle = undefined;
+  Surface = BillingSurface;
   document.body.replaceChildren();
   history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
@@ -243,4 +251,113 @@ it("preserves standalone model settings and native checkout tracking", async () 
     );
   });
   expect(consumeExternalCheckoutPending()).toMatchObject({ hookId: "studio_free_gate", entryId });
+});
+
+it("shows the local Agent handoff in the hosted cloud video wall", async () => {
+  const host = createFakeHost({
+    product: "motion",
+    env: { mode: "web", features: { diskless: true } },
+  });
+  const video = { ...gemini4Videos[0], platform: "web" as const };
+  Surface = () => <HubVideoWall hubId="gemini-4" videos={[video]} title="Gemini 4" />;
+  vi.spyOn(clipboard, "copyTextToClipboard").mockResolvedValue(true);
+  const container = document.body.appendChild(document.createElement("div"));
+  history.replaceState(null, "", "/motion");
+  await act(async () => {
+    handle = mount(container, host.context());
+  });
+  await act(async () => container.querySelector<HTMLButtonElement>(".om-gallery-cover")!.click());
+  const action = container.querySelector<HTMLButtonElement>("dialog [data-primary]");
+  expect(action?.textContent).toBe("Copy for local Agent");
+  await act(async () => action!.click());
+  expect(
+    container.querySelector('[role="status"][aria-label="Copied — next step in your local Agent"]'),
+  ).not.toBeNull();
+});
+
+it("opens standalone gateway, configured and default checkout links with a malformed account URL", async () => {
+  const gatewayConsole = "https://console.example.test/cloud";
+  const configuredConsole = "https://open-design.example.test/cloud";
+  const pricing = "https://pricing.example.test/pricing/";
+  const addMeta = (name: string, content: string) => {
+    const meta = document.head.appendChild(document.createElement("meta"));
+    meta.name = name;
+    meta.content = content;
+    return meta;
+  };
+  const consoleMeta = addMeta("openmotion-console-url", configuredConsole);
+  const pricingMeta = addMeta("openmotion-pricing-url", pricing);
+  const open = vi.spyOn(window, "open").mockReturnValue(null);
+  const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/motion-api/models/status") {
+        return Response.json({ providers: [], consoleUrl: gatewayConsole });
+      }
+      if (url === "/motion-api/models/catalog") return Response.json({ models: [] });
+      return Response.json({
+        authenticated: true,
+        user: { id: "checkout-test" },
+        consoleUrl: "not a URL",
+      });
+    }),
+  );
+  const standalone = createLegacyHost();
+  try {
+    const sdk = await connectShell(standalone.context.bridge);
+    const { status } = await loadGateway();
+    const upgrade = { hookId: "studio_free_gate", entryId: "entry-gateway" } as const;
+    const opened = { ok: true, data: { opened: true } };
+    expect
+      .soft(
+        await sdk.billing.openCheckout({
+          ...upgrade,
+          url: buildSubscriptionUrl(status.consoleUrl, undefined, upgrade),
+        }),
+        "gateway console with a cold account cache",
+      )
+      .toEqual(opened);
+    expect
+      .soft(open)
+      .toHaveBeenCalledWith(
+        expect.stringContaining(`${gatewayConsole}/dashboard?billing=plan`),
+        "_blank",
+        expect.any(String),
+      );
+    expect
+      .soft(
+        await sdk.billing.openCheckout({
+          hookId: "bf_modal_image",
+          entryId: "entry-magi",
+          url: buildMagi2ConsolePlanUrl("entry-magi"),
+        }),
+        "default campaign console on a deployment with custom metadata",
+      )
+      .toEqual(opened);
+    expect
+      .soft(assign)
+      .toHaveBeenCalledWith(
+        expect.stringContaining("https://open-design.ai/cloud/dashboard?billing=plan"),
+      );
+
+    expect(await sdk.billing.getSummary({ refresh: true })).toMatchObject({
+      ok: true,
+      data: { available: true },
+    });
+    for (const url of [
+      buildSubscriptionUrl(configuredConsole),
+      pricing,
+      "/auth/upgrade-handoff?targetPath=%2Fpricing&requireAuth=1",
+      undefined,
+    ]) {
+      expect.soft(await sdk.billing.openCheckout({ ...upgrade, url }), String(url)).toEqual(opened);
+    }
+  } finally {
+    standalone.dispose();
+    resetAccountSummaryCacheForTest();
+    consumeExternalCheckoutPending();
+    consoleMeta.remove();
+    pricingMeta.remove();
+  }
 });
