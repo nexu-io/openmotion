@@ -3416,6 +3416,11 @@
       "count": 1
     }
   },
+  "studio/src/legacy-host/billing.ts": {
+    "od/no-swallowed-catch": {
+      "count": 1
+    }
+  },
   "studio/src/main.tsx": {
     "od/no-error-message-match": {
       "count": 1
