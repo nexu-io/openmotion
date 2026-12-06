@@ -106,6 +106,45 @@ async function scanProductImports(
   return { violations, stale };
 }
 
+const sessionMigrationEvents = new Set(["motion:account-changed"]);
+const namespacedEvent = /^(?:motion:|om:|hf-studio-)/;
+const eventConstant = /\b(?:const|let|var)\s+([\w$]+)\s*=\s*["'`]([^"'`\s]+)["'`]/g;
+const eventArgument = String.raw`\(\s*([\w$]+|["'\`][^"'\`]*["'\`])`;
+const windowEventSite = new RegExp(
+  String.raw`\b(?:window|globalThis|self|document)\s*\.\s*(?:add|remove)EventListener` +
+    eventArgument +
+    String.raw`|\bnew\s+(?:Custom)?Event\s*(?:<[^>]*>)?` +
+    eventArgument,
+  "g",
+);
+
+function windowEventSites(
+  checkout: string,
+  files: Iterable<string>,
+  isProduct: (file: string) => boolean,
+) {
+  const sources = new Map(
+    [...files]
+      .filter((file) => /\.[cm]?[jt]sx?$/.test(file) && !testPattern.test(file))
+      .map((file) => [file, readFileSync(path.join(checkout, file), "utf8")]),
+  );
+  const constants = new Map<string, string>();
+  for (const source of sources.values())
+    for (const [, name, value] of source.matchAll(eventConstant))
+      if (namespacedEvent.test(value)) constants.set(name, value);
+  const sites: string[] = [];
+  for (const [file, source] of sources) {
+    if (!isProduct(file)) continue;
+    for (const match of source.matchAll(windowEventSite)) {
+      const argument = match[1] ?? match[2];
+      const event = /^["'`]/.test(argument) ? argument.slice(1, -1) : constants.get(argument);
+      if (!event || !namespacedEvent.test(event) || sessionMigrationEvents.has(event)) continue;
+      sites.push(`${file}:${source.slice(0, match.index).split("\n").length} ${event}`);
+    }
+  }
+  return sites;
+}
+
 function checkSizeIgnore(json: string) {
   const ignore = JSON.parse(json).size?.ignore;
   expect(
@@ -206,6 +245,15 @@ describe("Studio product shell boundary", () => {
     expect(readFileSync(adapter, "utf8") + readFileSync(chrome, "utf8")).not.toContain(
       "WorkspaceUtilityActions",
     );
+  });
+
+  it("keeps product events off the window", () => {
+    const isProduct = (file: string) =>
+      !shellFiles.has(file) && !nonProductFiles.has(file) && !interfaces.has(file);
+    expect(
+      windowEventSites(repository, files, isProduct),
+      "Publish through the shell SDK events or a private emitter instead of the window.",
+    ).toEqual([]);
   });
 
   it("limits size.ignore to the permanent whitelist", () => {
@@ -511,6 +559,31 @@ describe("Studio product shell boundary regressions", () => {
     const { violations } = await scanProductImports(checkout, files, shellFiles, new Set(), []);
     expect(violations).toEqual([
       `${product}:1 imports test-only module ${testFile}. Move shared code to a product module.`,
+    ]);
+  });
+
+  it("reports namespaced window events in product source only", (context) => {
+    const checkout = fixtureCheckout(context);
+    const product = "studio/src/product.ts";
+    const shell = "studio/src/shell.ts";
+    writeFileSync(path.join(checkout, shell), 'export const CHANGED = "om:changed";');
+    writeFileSync(
+      path.join(checkout, product),
+      [
+        'import { CHANGED } from "./shell";',
+        "window.dispatchEvent(new CustomEvent<{ open: boolean }>(CHANGED, { detail: { open } }));",
+        'window.addEventListener("motion:account-changed", refresh);',
+        "window.removeEventListener(",
+        '  "hf-studio-flush-pending-edits",',
+        "  flush,",
+        ");",
+        'private.dispatchEvent(new Event("change"));',
+        'window.addEventListener("focus", refresh);',
+      ].join("\n"),
+    );
+    expect(windowEventSites(checkout, [product, shell], (file) => file === product)).toEqual([
+      `${product}:2 om:changed`,
+      `${product}:4 hf-studio-flush-pending-edits`,
     ]);
   });
 
