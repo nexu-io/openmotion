@@ -3186,7 +3186,7 @@
       "count": 2
     },
     "react-hooks/exhaustive-deps": {
-      "count": 10
+      "count": 9
     }
   },
   "studio/src/motion/AudioNavMenu.test.tsx": {
@@ -3251,7 +3251,7 @@
       "count": 2
     },
     "react-hooks/exhaustive-deps": {
-      "count": 3
+      "count": 2
     }
   },
   "studio/src/motion/BrandStories.tsx": {
@@ -3416,9 +3416,6 @@
       "count": 1
     },
     "od/no-locale-branch": {
-      "count": 1
-    },
-    "react-hooks/exhaustive-deps": {
       "count": 1
     }
   },
@@ -3635,9 +3632,6 @@
     },
     "od/no-swallowed-catch": {
       "count": 2
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 1
     }
   },
   "studio/src/motion/SkillMedia.tsx": {
@@ -3653,7 +3647,7 @@
       "count": 1
     },
     "react-hooks/exhaustive-deps": {
-      "count": 6
+      "count": 5
     }
   },
   "studio/src/motion/SoundComposer.tsx": {
@@ -4116,9 +4110,6 @@
   "studio/src/motion/reporting.ts": {
     "no-control-regex": {
       "count": 1
-    },
-    "od/no-swallowed-catch": {
-      "count": 3
     }
   },
   "studio/src/motion/resolveWorkspaceRoute.test.ts": {
