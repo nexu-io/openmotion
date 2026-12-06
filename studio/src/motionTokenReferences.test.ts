@@ -105,6 +105,18 @@ const cases: Source[] = [
     count: 1,
   },
   {
+    file: "svg-preview.html",
+    body: `<!doctype html><body style="--motion-review:rgb(1,2,3)"><svg width="32" height="32"><rect width="32" height="32" fill="${token}"/></svg>`,
+    request: "?url&no-inline",
+    count: 1,
+  },
+  {
+    file: "script-preview.html",
+    body: `<!doctype html><body style="--motion-review:rgb(1,2,3)"><h1>Preview</h1><script>document.querySelector("h1").style.color="${token}"</script>`,
+    request: "?url&no-inline",
+    count: 1,
+  },
+  {
     file: "readme.html",
     body: "<title>Example</title><pre>var(--motion-card)</pre>",
     request: "?url&no-inline",
@@ -206,7 +218,7 @@ describe("Motion token references in a tracked Studio project", () => {
           imports.push(
             `import ${name} from ${module}; document.head.appendChild(document.createElement("style")).textContent = ${name};`,
           );
-        } else if (request === "?url" && file.endsWith(".html")) {
+        } else if (request.startsWith("?url") && file.endsWith(".html")) {
           const name = "url" + imports.length;
           imports.push(
             `import ${name} from ${module}; document.body.appendChild(document.createElement("iframe")).src = ${name};`,
