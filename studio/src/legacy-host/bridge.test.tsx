@@ -6,9 +6,12 @@ import {
   I18nProvider,
   LOCALE_STORAGE_KEY,
   ensureLocaleLoaded,
+  isLocaleLoaded,
   languages,
   useI18n,
 } from "../i18n/I18n";
+import * as localeChunks from "../i18n/importLocaleChunk";
+import { preloadAllLocales, resetLoadedLocalesForTest } from "../i18n/messages";
 import { safeLocalStorage } from "../utils/safeStorage";
 import { createLegacyHost } from "./bridge";
 
@@ -85,4 +88,55 @@ it("exposes the runtime context and serves the existing locale provider through 
     await bridge.invoke("i18n@1", "setLocale", { locale: "ja" });
   });
   expect(changed).toHaveBeenCalledTimes(2);
+});
+
+it("reports a failed cold locale load and acknowledges a successful retry after applying it", async ({
+  onTestFinished,
+}) => {
+  resetLoadedLocalesForTest();
+  const loader = vi.spyOn(localeChunks, "importLocaleChunk");
+  loader.mockRejectedValueOnce(new Error("offline"));
+  localStorage.setItem(LOCALE_STORAGE_KEY, "en");
+  const root = createRoot(document.createElement("div"));
+  const { context, LocaleBinding, dispose } = createLegacyHost();
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    dispose?.();
+    localStorage.removeItem(LOCALE_STORAGE_KEY);
+    loader.mockRestore();
+    await preloadAllLocales();
+  });
+  await act(async () => {
+    root.render(
+      <I18nProvider>
+        <LocaleBinding />
+      </I18nProvider>,
+    );
+  });
+  const { bridge } = context;
+  const changed = vi.fn();
+  bridge.subscribe("i18n@1", "localeChanged", changed);
+  expect(isLocaleLoaded("de")).toBe(false);
+
+  await act(async () => {
+    expect(await bridge.invoke("i18n@1", "setLocale", { locale: "de" })).toMatchObject({
+      ok: false,
+      error: { code: "EXEC_FAILED" },
+    });
+  });
+  expect(loader).toHaveBeenCalledExactlyOnceWith("de");
+  expect(await bridge.invoke("i18n@1", "getLocale")).toEqual({ ok: true, data: { locale: "en" } });
+  expect(document.documentElement.lang).toBe("en");
+  expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
+  expect(changed).not.toHaveBeenCalled();
+
+  await act(async () => {
+    const result = await bridge.invoke("i18n@1", "setLocale", { locale: "de" });
+    expect(result).toEqual({ ok: true, data: { locale: "de" } });
+    expect(await bridge.invoke("i18n@1", "getLocale")).toEqual(result);
+    expect(changed).toHaveBeenCalledExactlyOnceWith({ locale: "de" });
+  });
+  expect(loader.mock.calls).toEqual([["de"], ["de"]]);
+  expect(document.documentElement.lang).toBe("de");
+  expect(localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("de");
 });
