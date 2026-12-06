@@ -1,28 +1,33 @@
-import { hasEntitlementModalListeners, openEntitlementModal } from "@/shell/billing";
+import { openBillingUpgrade } from "./billingSdk";
 import { isDesktopApp } from "@/shell/host";
 import { requestSignIn, useStandaloneSession } from "./sessionSdk";
 import { workspacePathname } from "@/shell/history";
-import { readWorkspacePage } from "./navigation/workspacePageRouting";
+import { readWorkspacePage, type WorkspacePage } from "./navigation/workspacePageRouting";
 
 export { translate, useI18n, useRouteDocumentTitle } from "@/shell/i18n";
 export { useCloudFeatureEnabled } from "@/shell/features";
 export { useCommunityLink } from "@/shell/community";
-export { SettingsError, SettingsLoading } from "@/shell/settings";
+export { SettingsError, SettingsLoading } from "./billing/settingsPrimitives";
 export type { WorkspacePage } from "./navigation/workspacePageRouting";
 export type { WorkspaceChrome } from "@/shell/chrome";
 export { useAccountSummary } from "@/shell/session";
-export { useCloudWebMode } from "@/shell/billing";
+export { useCloudWebMode } from "./billingSdk";
 
-export function useMcpSignIn(cloudWeb: boolean) {
+export function useMcpSignIn(
+  cloudWeb: boolean,
+  changeRoute: (patch: Partial<WorkspacePage>) => void,
+) {
   const standalone = useStandaloneSession();
   return () => {
     if (!standalone) {
       void requestSignIn({ hookId: "mcp_oauth" });
-      return true;
+      return;
     }
-    if (!cloudWeb || isDesktopApp() || !hasEntitlementModalListeners()) return false;
-    openEntitlementModal({ mode: "guest", hookId: "mcp_oauth" });
-    return true;
+    const fallback = () =>
+      changeRoute({ settings: "account", assets: false, skills: false, templates: false });
+    if (cloudWeb && !isDesktopApp())
+      void openBillingUpgrade({ mode: "guest", hookId: "mcp_oauth" }, fallback);
+    else fallback();
   };
 }
 

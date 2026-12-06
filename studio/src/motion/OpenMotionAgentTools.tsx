@@ -6,7 +6,7 @@ import { makeStudioDebugLogger } from "../utils/studioDebug";
 import { getModelContext, getNativeModelContext } from "../webmcp/types";
 import { loadModelContextPolyfill } from "../webmcp/polyfill";
 import { registerStudioTools } from "../webmcp/registrar";
-import { useCloudWebMode } from "@/shell/billing";
+import { useCloudWebMode } from "./billingSdk";
 
 const log = makeStudioDebugLogger("webmcp");
 

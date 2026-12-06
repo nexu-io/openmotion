@@ -2,4 +2,9 @@ export { templateRepositoryUrl } from "@/shell/githubRepository";
 export { useI18n } from "@/shell/i18n";
 export { useOptionalWorkspaceChrome } from "@/shell/chrome";
 export { useAccountSummary } from "@/shell/session";
-export { openEntitlementModal, useCloudWebMode } from "@/shell/billing";
+import { openBillingUpgrade } from "./billingSdk";
+export { useCloudWebMode } from "./billingSdk";
+
+export function openTemplateSignIn() {
+  void openBillingUpgrade({ mode: "guest", hookId: "template_use" });
+}

@@ -73,19 +73,17 @@ import {
   isCloudEmptyCatalog,
   isUnifiedCloudGateway,
   ProviderSetupNotice,
-} from "@/shell/modelSetup";
+} from "./billing/ProviderSetupNotice";
+import { exceedsResolutionCap, upgradePlan } from "./billingRules";
+import { useAccountSummary } from "./sessionSdk";
 import {
-  exceedsResolutionCap,
-  imageResolutionCap,
-  upgradePlan,
-  useComposerAccount,
-} from "@/shell/session";
-import {
-  hasEntitlementModalListeners,
-  openEntitlementModal,
+  openBillingUpgrade,
+  useBillingAvailable,
+  useBillingSummary,
   useCloudWebMode,
-} from "@/shell/billing";
-import { FreePlanGenerationGate } from "@/shell/billingCards";
+  useResolutionCap,
+} from "./billingSdk";
+import { FreePlanGenerationGate } from "./billing/FreePlanGenerationGate";
 
 export interface AssetGuideExample {
   title: string;
@@ -666,12 +664,15 @@ export function AssetComposer({
   );
 
   const cloudWeb = useCloudWebMode();
-  const { account, sessionAccount } = useComposerAccount(cloudWeb);
+  const { account: sessionAccount } = useAccountSummary({ eager: cloudWeb });
+  const account = useBillingSummary();
+  const billingAvailable = useBillingAvailable();
+  const openAccount = openAccountSettings ?? openModelSettings;
+  const openGuest = () =>
+    void openBillingUpgrade({ mode: "guest", hookId: "studio_generate" }, openAccount);
   const configureProvider = (providerId: string) =>
     providerId === "account"
-      ? cloudWeb && hasEntitlementModalListeners()
-        ? openEntitlementModal({ mode: "guest", hookId: "studio_generate" })
-        : (openAccountSettings ?? openModelSettings)()
+      ? (cloudWeb ? openGuest : openAccount)()
       : openProviderSettings
         ? openProviderSettings(providerId)
         : openModelSettings();
@@ -757,11 +758,7 @@ export function AssetComposer({
     <div className="om-creation-setup" role="status" data-guest-model-guide="true">
       <RemixIcon name="lock-line" size={18} />
       <p className="om-muted">{t("Sign in with OpenDesign to continue.")}</p>
-      <Button
-        variant="ghost"
-        className="om-button h-auto"
-        onClick={() => openEntitlementModal({ mode: "guest", hookId: "studio_generate" })}
-      >
+      <Button variant="ghost" className="om-button h-auto" onClick={openGuest}>
         {t("Sign in with OpenDesign")}
       </Button>
     </div>
@@ -888,16 +885,16 @@ export function AssetComposer({
     draft.parameters?.[resolutionFieldKey] ??
     resolutionField?.default ??
     selected?.defaults?.[resolutionFieldKey];
-  const planResCap =
-    isHostedSelected && !hostedPlanUpgrade && draft.modality === "image"
-      ? imageResolutionCap(account, selected?.modelId)
-      : undefined;
-  const resolutionCapExceeded =
-    (planResCap === "1K" || planResCap === "2K") &&
-    exceedsResolutionCap(activeResolution, planResCap);
+  const planResCap = useResolutionCap(
+    isHostedSelected && !hostedPlanUpgrade && draft.modality === "image",
+    selected?.modelId,
+    account,
+  );
+  const resolutionCapExceeded = exceedsResolutionCap(activeResolution, planResCap);
   const openResolutionUpgrade = () => {
-    if (cloudWeb && hasEntitlementModalListeners()) {
-      openEntitlementModal({
+    if (!cloudWeb) return openSubscription();
+    void openBillingUpgrade(
+      {
         mode: "upgrade",
         hookId: "studio_res_gate",
         attribution: {
@@ -905,12 +902,11 @@ export function AssetComposer({
           modelProvider: selected?.provider,
           modality: draft.modality,
           gateReason: "resolution_locked",
-          userPlan: account?.plan ?? undefined,
+          userPlan: account?.plan,
         },
-      });
-    } else {
-      (openSubscriptionSettings ?? openAccountSettings ?? openModelSettings)();
-    }
+      },
+      openSubscription,
+    );
   };
   const entitlementGate = hostedPlanUpgrade ? (
     <FreePlanGenerationGate
@@ -1068,9 +1064,7 @@ export function AssetComposer({
       }}
     />
   );
-  const cloudFreeUpgradeSubmit = Boolean(
-    hostedPlanUpgrade && cloudWeb && hasEntitlementModalListeners(),
-  );
+  const cloudFreeUpgradeSubmit = Boolean(hostedPlanUpgrade && cloudWeb && billingAvailable);
   const showImagePromptHint =
     imageWorkspace &&
     cloudWeb &&
@@ -1089,7 +1083,7 @@ export function AssetComposer({
       className="om-button om-creation-submit-button"
       data-primary
       disabled={busy || uploadingReferences}
-      onClick={() => openEntitlementModal({ mode: "guest", hookId: "studio_generate" })}
+      onClick={openGuest}
     >
       <RemixIcon name="sparkling-fill" size={19} />
       {t(featureRule?.actionLabel ?? kind.action)}
@@ -1101,7 +1095,9 @@ export function AssetComposer({
       className="om-button om-creation-submit-button"
       data-primary
       disabled={busy || uploadingReferences}
-      onClick={() => openEntitlementModal({ mode: "upgrade", hookId: "studio_free_gate" })}
+      onClick={() =>
+        void openBillingUpgrade({ mode: "upgrade", hookId: "studio_free_gate" }, openSubscription)
+      }
     >
       <RemixIcon name="sparkling-fill" size={19} />
       {t(featureRule?.actionLabel ?? kind.action)}

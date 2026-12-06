@@ -4,9 +4,8 @@ import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { Button } from "open-design-ui/button";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isDesktopApp, useI18n, useCloudWebMode } from "./ModelHub.shellBridge";
+import { useI18n, useCloudWebMode, openHubSignIn } from "./ModelHub.shellBridge";
 import { BackToExploreButton, GitHubLink, ModelAvatar } from "./ModelHub.shellBridge";
-import { hasEntitlementModalListeners, openEntitlementModal } from "./ModelHub.shellBridge";
 import { useAccountSummary } from "./ModelHub.shellBridge";
 import { MotionIcon } from "./icons";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -991,11 +990,7 @@ export function ModelHub({
                     return;
                   }
                   track("hub_hero", "sign_in");
-                  if (cloudWeb && !isDesktopApp() && hasEntitlementModalListeners()) {
-                    openEntitlementModal({ mode: "guest", hookId: "header_signin" });
-                    return;
-                  }
-                  onSettings("account");
+                  openHubSignIn(cloudWeb, () => onSettings("account"));
                 }}
               >
                 {t("Open in {studio}", { studio: t("Motion Studio") })}

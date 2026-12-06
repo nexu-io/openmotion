@@ -3291,13 +3291,7 @@
     }
   },
   "studio/src/motion/DiagnosticExport.tsx": {
-    "od/no-api-path-literal": {
-      "count": 1
-    },
     "od/no-error-message-match": {
-      "count": 1
-    },
-    "od/no-raw-fetch": {
       "count": 1
     }
   },
@@ -3892,11 +3886,6 @@
     },
     "od/no-window-bus": {
       "count": 1
-    }
-  },
-  "studio/src/motion/campaignAttribution.ts": {
-    "od/no-locale-branch": {
-      "count": 2
     }
   },
   "studio/src/motion/cinemaTemplates.ts": {

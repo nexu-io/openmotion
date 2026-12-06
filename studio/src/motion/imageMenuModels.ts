@@ -8,8 +8,8 @@ import {
 } from "../../../shared/opendesign-models";
 import { videoModelBadge, videoModelLabel } from "../../../shared/video-features";
 import { supportsScene, studioScenes } from "./creativeStudios";
-import { isCloudWebMode } from "@/shell/billing";
-import { isUnifiedCloudGateway } from "@/shell/modelSetup";
+import { isCloudWebMode } from "./billingSdk";
+import { isUnifiedCloudGateway } from "./billing/ProviderSetupNotice";
 
 export const imageScene = studioScenes.find((scene) => scene.id === "text-to-image")!;
 export const editImageScene = studioScenes.find((scene) => scene.id === "image-edit")!;

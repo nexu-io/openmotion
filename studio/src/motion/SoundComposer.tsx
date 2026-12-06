@@ -33,14 +33,16 @@ import {
   CloudEmptyModelsNotice,
   isCloudEmptyCatalog,
   isUnifiedCloudGateway,
-} from "@/shell/modelSetup";
-import { upgradePlan, useComposerAccount } from "@/shell/session";
+} from "./billing/ProviderSetupNotice";
+import { upgradePlan } from "./billingRules";
+import { useAccountSummary } from "./sessionSdk";
 import {
-  hasEntitlementModalListeners,
-  openEntitlementModal,
+  openBillingUpgrade,
+  useBillingAvailable,
+  useBillingSummary,
   useCloudWebMode,
-} from "@/shell/billing";
-import { FreePlanGenerationGate } from "@/shell/billingCards";
+} from "./billingSdk";
+import { FreePlanGenerationGate } from "./billing/FreePlanGenerationGate";
 import { generationAccountPrompt } from "./imageMenuModels";
 import * as tracking from "./pageTracking";
 import { SoundAdvancedParameters, SoundParameters } from "./SoundParameters";
@@ -170,7 +172,14 @@ export function SoundComposer({
   }, []);
 
   const cloudWeb = useCloudWebMode();
-  const { account, sessionAccount } = useComposerAccount(cloudWeb);
+  const { account: sessionAccount } = useAccountSummary({ eager: cloudWeb });
+  const account = useBillingSummary();
+  const billingAvailable = useBillingAvailable();
+  const openGuest = () =>
+    void openBillingUpgrade(
+      { mode: "guest", hookId: "studio_generate" },
+      openAccountSettings ?? openModelSettings,
+    );
   const cloudGuestSubmit = cloudWeb && sessionAccount?.state === "signed-out";
   const selectedServerEntitled = Boolean(
     selected &&
@@ -183,9 +192,7 @@ export function SoundComposer({
   );
   const hostedPlanUpgrade =
     !selectedServerEntitled && (cloudWeb || isHostedSelected) ? upgradePlan(account) : undefined;
-  const cloudFreeUpgradeSubmit = Boolean(
-    hostedPlanUpgrade && cloudWeb && hasEntitlementModalListeners(),
-  );
+  const cloudFreeUpgradeSubmit = Boolean(hostedPlanUpgrade && cloudWeb && billingAvailable);
   const pickerAccountPrompt =
     accountPrompt ?? (cloudGuestSubmit ? "sign-in" : hostedPlanUpgrade ? "upgrade" : undefined);
   const entitlementGate = hostedPlanUpgrade ? (
@@ -238,8 +245,7 @@ export function SoundComposer({
   const tags = tabId === "sfx" ? SOUND_SFX_TAGS : SOUND_MUSIC_TAGS;
 
   const submit = async () => {
-    if (studio.guestPreview)
-      return openEntitlementModal({ mode: "guest", hookId: "studio_generate" });
+    if (studio.guestPreview) return openGuest();
     if (!selected || !draft.prompt.trim() || busy) return;
     setBusy(true);
     const studioContext = {
@@ -382,15 +388,14 @@ export function SoundComposer({
               if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSubmit) {
                 event.preventDefault();
                 if (cloudGuestSubmit) {
-                  if (hasEntitlementModalListeners()) {
-                    openEntitlementModal({ mode: "guest", hookId: "studio_generate" });
-                  } else {
-                    (openAccountSettings ?? openModelSettings)();
-                  }
+                  openGuest();
                   return;
                 }
                 if (cloudFreeUpgradeSubmit) {
-                  openEntitlementModal({ mode: "upgrade", hookId: "studio_free_gate" });
+                  void openBillingUpgrade(
+                    { mode: "upgrade", hookId: "studio_free_gate" },
+                    openSubscription,
+                  );
                   return;
                 }
                 void submit();
@@ -508,9 +513,7 @@ export function SoundComposer({
                       type="button"
                       variant="ghost"
                       className="om-button h-auto"
-                      onClick={() =>
-                        openEntitlementModal({ mode: "guest", hookId: "studio_generate" })
-                      }
+                      onClick={openGuest}
                     >
                       {t("Sign in with OpenDesign")}
                     </Button>
@@ -707,15 +710,14 @@ export function SoundComposer({
           disabled={!canSubmit}
           onClick={() => {
             if (cloudGuestSubmit) {
-              if (hasEntitlementModalListeners()) {
-                openEntitlementModal({ mode: "guest", hookId: "studio_generate" });
-              } else {
-                (openAccountSettings ?? openModelSettings)();
-              }
+              openGuest();
               return;
             }
             if (cloudFreeUpgradeSubmit) {
-              openEntitlementModal({ mode: "upgrade", hookId: "studio_free_gate" });
+              void openBillingUpgrade(
+                { mode: "upgrade", hookId: "studio_free_gate" },
+                openSubscription,
+              );
               return;
             }
             void submit();

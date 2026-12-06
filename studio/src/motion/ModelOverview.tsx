@@ -3,7 +3,7 @@ import { Button } from "open-design-ui/button";
 import { useI18n } from "@/shell/i18n";
 import { Skeleton } from "../components/ui/Skeleton";
 
-import { ModelAvatar } from "@/shell/settings";
+import { ModelAvatar } from "./billing/settingsPrimitives";
 import { useMediaCatalog } from "./useMediaCatalog";
 import {
   mediaEditorDestination,

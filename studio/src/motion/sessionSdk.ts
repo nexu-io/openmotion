@@ -21,7 +21,11 @@ function normalizeAccount(account: SessionAccount): SessionAccount {
   }
 }
 
-function createSessionBinding(bridge: MountContext["bridge"], standalone: boolean) {
+function createSessionBinding(
+  bridge: MountContext["bridge"],
+  standalone: boolean,
+  diskless?: boolean,
+) {
   const sdk = createShellSdk(bridge, []);
   const listeners = new Set<() => void>();
   let snapshot: { account: SessionAccount | null; error: boolean } = initial;
@@ -50,6 +54,7 @@ function createSessionBinding(bridge: MountContext["bridge"], standalone: boolea
   return {
     sdk,
     standalone,
+    diskless,
     snapshot: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -81,8 +86,12 @@ const notify = () => {
   for (const subscriber of subscribers) subscriber();
 };
 
-export function connectMotionSession(bridge: MountContext["bridge"], standalone: boolean) {
-  const binding = createSessionBinding(bridge, standalone);
+export function connectMotionSession(
+  bridge: MountContext["bridge"],
+  standalone: boolean,
+  diskless?: boolean,
+) {
+  const binding = createSessionBinding(bridge, standalone, diskless);
   bindings.add(binding);
   notify();
   return () => {
@@ -105,7 +114,7 @@ function subscribeBinding(listener: () => void) {
 }
 
 function useBinding() {
-  return useSyncExternalStore(subscribeBinding, currentBinding);
+  return useSyncExternalStore(subscribeBinding, currentBinding, currentBinding);
 }
 
 export function useAccountSummary({ eager = true } = {}) {
@@ -118,6 +127,10 @@ export function useAccountSummary({ eager = true } = {}) {
     if (eager) binding?.load();
   }, [binding, eager]);
   return account;
+}
+
+export function isStandaloneSession() {
+  return currentBinding()?.standalone ?? true;
 }
 
 export function useStandaloneSession() {
@@ -134,4 +147,17 @@ export function getSessionClient() {
 
 export function requestSignIn(request: SignInRequest = {}) {
   return currentBinding()?.sdk.chrome.requestSignIn(request);
+}
+
+export function useShellSdk() {
+  return useBinding()?.sdk;
+}
+
+export function getShellSdk() {
+  return currentBinding()?.sdk;
+}
+
+export function useHostedDisklessMode() {
+  const binding = useBinding();
+  return binding && !binding.standalone ? binding.diskless : undefined;
 }

@@ -1,1 +1,1 @@
-export { GITHUB_REPOSITORY, templateRepositoryUrl } from "../githubRepository";
+export { GITHUB_REPOSITORY, readRepositoryStars, templateRepositoryUrl } from "../githubRepository";

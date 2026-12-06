@@ -1,6 +1,6 @@
+import { openCampaignCheckout } from "../campaignAttribution";
 import type { MouseEvent } from "react";
-import { useI18n, isDesktopApp, openBillingAndRefreshOnFocus } from "./campaign.shellBridge";
-import { markExternalCheckoutPending } from "./campaign.shellBridge";
+import { useI18n } from "./campaign.shellBridge";
 import { campaignPricingUrl, pricingLinkTargetProps } from "../campaignAttribution";
 import type { reportHubClick } from "../exploreTracking";
 import { BLACK_FRIDAY_CAMPAIGN } from "./campaignWindow";
@@ -19,7 +19,6 @@ export function ModelHubCampaignLink({
   const { locale } = useI18n();
   const href = () => campaignPricingUrl(locale, "openmotion_bf_hub", entryId);
   const claimOffer = (event: MouseEvent<HTMLAnchorElement>) => {
-    markExternalCheckoutPending("bf_hub", entryId);
     onClaim({
       campaignId: BLACK_FRIDAY_CAMPAIGN,
       hookId: "bf_hub",
@@ -29,10 +28,7 @@ export function ModelHubCampaignLink({
     const targetUrl = href();
     event.currentTarget.href = targetUrl;
     window.setTimeout(onRotateEntryId, 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
+    openCampaignCheckout(event, "bf_hub", entryId, BLACK_FRIDAY_CAMPAIGN);
   };
   return (
     <a

@@ -1,6 +1,6 @@
 import { IconGlyph } from "../../../packages/design-system/react/IconGlyph";
 import type { mcpClients } from "./mcpClients";
-import { ProviderAvatar } from "@/shell/settings";
+import { ProviderAvatar } from "./billing/settingsPrimitives";
 
 export function McpClientAvatar({
   client,

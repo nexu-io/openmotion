@@ -1,6 +1,6 @@
 import { useId, useState, type MouseEvent } from "react";
 import { useI18n } from "../i18n/I18n";
-import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
+import { isDesktopApp } from "../utils/platformHost";
 import { useAccountSummary } from "./AccountSettings";
 import { BLACK_FRIDAY_CAMPAIGN, useBlackFridayActive } from "./campaign";
 import {
@@ -8,7 +8,7 @@ import {
   newCampaignEntryId,
   pricingLinkTargetProps,
 } from "./campaignAttribution";
-import { markExternalCheckoutPending } from "./entitlementModalBus";
+import { openCampaignCheckout } from "./campaignAttribution";
 import type { CreativePage } from "./exploreTracking";
 import { trackMotion } from "./tracking";
 import styles from "./PricingEntry.module.css";
@@ -50,7 +50,6 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
   const aria = campaign ? t("Pricing · Black Friday up to 50% off") : "Pricing";
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
-    markExternalCheckoutPending("header_pricing", entryId);
     void trackMotion("ui_click", {
       page_name: trackingPage,
       area: "header",
@@ -64,10 +63,12 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
     const targetUrl = resolvePricingHref(locale, entryId, useUpgradeHandoff, signedInBinding);
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
+    openCampaignCheckout(
+      event,
+      "header_pricing",
+      entryId,
+      campaign ? BLACK_FRIDAY_CAMPAIGN : undefined,
+    );
   }
 
   return (

@@ -12,7 +12,7 @@ import { Tabs, TabsList, Tab, TabPanel } from "../components/ui/Tabs";
 import { Skeleton } from "../components/ui/Skeleton";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
-import { SettingsDialog } from "@/shell/settings";
+import { SettingsDialog } from "./billing/settingsPrimitives";
 import { motionApi, type useWorkspace } from "./useWorkspace";
 import {
   PROJECT_ARCHIVE_LIMITS,

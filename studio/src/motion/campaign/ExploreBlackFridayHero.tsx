@@ -1,3 +1,4 @@
+import { openCampaignCheckout } from "../campaignAttribution";
 import { Button } from "open-design-ui/button";
 import {
   memo,
@@ -11,8 +12,8 @@ import {
   type MutableRefObject,
   type PointerEvent,
 } from "react";
-import { isDesktopApp, openBillingAndRefreshOnFocus, useI18n } from "./campaign.shellBridge";
-import { markExternalCheckoutPending, trackMotion } from "./campaign.shellBridge";
+import { useI18n } from "./campaign.shellBridge";
+import { trackMotion } from "./campaign.shellBridge";
 import styles from "./ExploreBlackFridayHero.module.css";
 import { MODEL_LOGO_ASSETS, type ModelLogoAsset } from "../exploreModelLogos";
 import { BLACK_FRIDAY_CORRIDOR_ARTWORKS } from "./blackFridayCorridorArtworks";
@@ -910,7 +911,6 @@ export function ExploreBlackFridayHero({
   const pricingHref = attribution.campaignPricingUrl(locale, "openmotion_bf_hero", entryId);
   const claimOffer = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedEntryId = entryId;
-    markExternalCheckoutPending("bf_hero", clickedEntryId);
     void trackMotion("ui_click", {
       page_name: "explore",
       area: "campaign_banner",
@@ -923,10 +923,7 @@ export function ExploreBlackFridayHero({
     const targetUrl = attribution.campaignPricingUrl(locale, "openmotion_bf_hero", clickedEntryId);
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(attribution.newCampaignEntryId()), 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
+    openCampaignCheckout(event, "bf_hero", clickedEntryId, BLACK_FRIDAY_CAMPAIGN);
   };
 
   const copy = {

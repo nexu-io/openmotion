@@ -1,5 +1,6 @@
 import { useMotionPortalContainer } from "../utils/motionDom";
 import { clickMotionDownload } from "../utils/motionDomTarget";
+import { requestDiagnosticArchive } from "./gatewayClient";
 import { Button } from "open-design-ui/button";
 import * as tracking from "./pageTracking";
 import { useRef, useState } from "react";
@@ -60,11 +61,7 @@ export function DiagnosticExport() {
     recordBrowserDiagnostic("activity_diagnostic_export", `request=${request} outcome=started`);
     let status = 0;
     try {
-      const response = await fetch("/motion-api/diagnostics", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ errors: browserDiagnostics() }),
-      });
+      const response = await requestDiagnosticArchive(browserDiagnostics());
       status = response.status;
       if (response.status === 429)
         throw new Error("Please wait 30 seconds before exporting diagnostics again.");

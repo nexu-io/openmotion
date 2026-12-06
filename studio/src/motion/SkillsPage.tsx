@@ -47,7 +47,7 @@ import {
   TemplateAiMediaPrepStrip,
   TemplateCopiedHandoffCard,
 } from "./TemplateHandoffInfo";
-import { useCloudWebMode } from "@/shell/billing";
+import { useCloudWebMode } from "./billingSdk";
 import { AssetPicker } from "./AssetBrowser";
 import { Popover } from "../components/ui/Popover";
 import { Tooltip } from "../components/ui/Tooltip";

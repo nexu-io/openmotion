@@ -1,17 +1,44 @@
-import { StrictMode, type ReactNode } from "react";
+import { lazy, StrictMode, Suspense, useSyncExternalStore, type ReactNode } from "react";
 import { createReactRootErrorHandlers } from "@openmotion/observability/browser";
 import type { MountHandle } from "@opendesignai/contracts";
 import { ShowThemeToggle } from "../components/ThemeToggle";
 import { mount } from "../motion/App";
+import { ModelSettingsOutlet } from "../motion/modelSettingsOutlet";
 import { createLegacyHost } from "./bridge";
 import { watchLegacyStorage } from "./storage";
+
+const ModelSettings = lazy(() =>
+  import("../motion/ModelSettings").then(({ ModelSettings }) => ({ default: ModelSettings })),
+);
 
 export function mountLegacyStudio(
   el: HTMLElement,
   inspector?: ReactNode,
   beforeRender?: () => void,
 ): MountHandle & { ready: Promise<void> } {
-  const { context, dispose } = createLegacyHost();
+  let settingsOpen = false;
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+  const getSettingsOpen = () => settingsOpen;
+  const setSettingsOpen = (open: boolean) => {
+    settingsOpen = open;
+    for (const listener of listeners) listener();
+  };
+
+  function ModelsSettingsBinding() {
+    return useSyncExternalStore(subscribe, getSettingsOpen) ? (
+      <Suspense fallback={null}>
+        <ModelSettings onClose={() => setSettingsOpen(false)} />
+      </Suspense>
+    ) : null;
+  }
+
+  const { context, dispose } = createLegacyHost(() => setSettingsOpen(true));
   let disposed = false;
   const release = () => {
     if (disposed) return;
@@ -25,7 +52,11 @@ export function mountLegacyStudio(
       beforeRender,
       wrapRoot: (app) => (
         <StrictMode>
-          <ShowThemeToggle.Provider value>{app}</ShowThemeToggle.Provider>
+          <ShowThemeToggle.Provider value>
+            <ModelSettingsOutlet.Provider value={<ModelsSettingsBinding />}>
+              {app}
+            </ModelSettingsOutlet.Provider>
+          </ShowThemeToggle.Provider>
         </StrictMode>
       ),
       overlay: inspector,

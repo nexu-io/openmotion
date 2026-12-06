@@ -20,7 +20,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useIntegrationInfo } from "./useIntegrationInfo";
-import { SettingsDialog, SettingsLoading } from "@/shell/settings";
+import { SettingsDialog, SettingsLoading } from "./billing/settingsPrimitives";
 
 /** Connect an external client to this workspace over Streamable HTTP MCP; never grants access itself. */
 export function AgentConnectionDialog({

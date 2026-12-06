@@ -5,7 +5,7 @@ import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
 import { ModelStoryGallery, StoryCard } from "./ModelStoryGallery";
-import { ProviderAvatar } from "@/shell/settings";
+import { ProviderAvatar } from "./billing/settingsPrimitives";
 import { useWorkspaceChrome } from "@/shell/chrome";
 import type { useMediaCatalog } from "./useMediaCatalog";
 import {

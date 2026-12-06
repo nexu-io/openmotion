@@ -41,6 +41,18 @@ export function invalidateGatewayCache(): void {
   inflightRefresh = null;
 }
 
+function requestMotionApi(path: string, method: string, body: unknown) {
+  return fetch("/motion-api/" + path, {
+    method,
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+export function requestDiagnosticArchive(errors: readonly unknown[]) {
+  return requestMotionApi("diagnostics", "POST", { errors });
+}
+
 export async function gatewayRequest<T>(
   path: string,
   method = "GET",
@@ -48,11 +60,7 @@ export async function gatewayRequest<T>(
   options?: { suppressAuthRecovery?: boolean },
 ): Promise<T> {
   if (method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD") invalidateGatewayCache();
-  const response = await fetch("/motion-api/" + path, {
-    method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const response = await requestMotionApi(path, method, body);
   let data: Record<string, unknown> = {};
   try {
     data = (await response.json()) as Record<string, unknown>;

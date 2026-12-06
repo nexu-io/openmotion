@@ -10,7 +10,7 @@ import { resumableJob, type GenerationJob } from "../../../shared/gateway";
 import { useI18n, useCloudFeatureEnabled, useAccountSummary } from "./AssetsPage.shellBridge";
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from "./AssetsPage.shellBridge";
 import { savePersistedStudioDraft } from "./AssetsPage.shellBridge";
-import { openEntitlementModal, useCloudWebMode } from "./AssetsPage.shellBridge";
+import { openBillingUpgrade, useCloudWebMode } from "./AssetsPage.shellBridge";
 import { AssetsGuestEmptyState } from "./AssetsPage.shellBridge";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useToast } from "../hooks/useToast";
@@ -1140,7 +1140,7 @@ export function AssetsPage({
         studioForm
           ? () => {
               if (isCloudGuest) {
-                openEntitlementModal({ mode: "guest", hookId: "studio_generate" });
+                void openBillingUpgrade({ mode: "guest", hookId: "studio_generate" });
                 return;
               }
               referenceUpload.current?.click();
@@ -1151,7 +1151,7 @@ export function AssetsPage({
         studioForm
           ? (files, source) => {
               if (isCloudGuest) {
-                openEntitlementModal({ mode: "guest", hookId: "studio_generate" });
+                void openBillingUpgrade({ mode: "guest", hookId: "studio_generate" });
                 return;
               }
               void uploadReferenceFiles(files, source === "paste" ? "other" : "library_drop");
@@ -1160,7 +1160,7 @@ export function AssetsPage({
       }
       onReference={() => {
         if (isCloudGuest) {
-          openEntitlementModal({ mode: "guest", hookId: "studio_generate" });
+          void openBillingUpgrade({ mode: "guest", hookId: "studio_generate" });
           return;
         }
         openReferencePicker();
@@ -1446,7 +1446,7 @@ export function AssetsPage({
                 if (!mediaGenerations && e.dataTransfer.files.length) {
                   e.preventDefault();
                   if (cloudGuestAssets) {
-                    openEntitlementModal({ mode: "guest", hookId: "assets_empty" });
+                    void openBillingUpgrade({ mode: "guest", hookId: "assets_empty" });
                     return;
                   }
                   void importFiles(Array.from(e.dataTransfer.files), false, "library_drop");
@@ -1513,7 +1513,7 @@ export function AssetsPage({
                           disabled={uploading}
                           onClick={() => {
                             if (cloudGuestAssets) {
-                              openEntitlementModal({ mode: "guest", hookId: "assets_empty" });
+                              void openBillingUpgrade({ mode: "guest", hookId: "assets_empty" });
                               return;
                             }
                             tracking.reportAssetsClick("assets_library", "upload");

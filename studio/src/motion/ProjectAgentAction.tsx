@@ -11,7 +11,7 @@ import { RemixIcon } from "../icons/RemixIcons";
 import { useIntegrationInfo } from "./useIntegrationInfo";
 import { useMotionHistoryOperation } from "./MotionHistoryState";
 import { useWorkspaceChrome } from "@/shell/chrome";
-import { SettingsError, SettingsLoading } from "@/shell/settings";
+import { SettingsError, SettingsLoading } from "./billing/settingsPrimitives";
 
 export function ProjectAgentAction() {
   const { t } = useI18n();

@@ -4,7 +4,7 @@ import type { Model, Modality } from "../../../shared/gateway";
 import { useI18n } from "@/shell/i18n";
 import { RemixIcon } from "../icons/RemixIcons";
 import { Skeleton } from "../components/ui/Skeleton";
-import { ModelAvatar } from "@/shell/settings";
+import { ModelAvatar } from "./billing/settingsPrimitives";
 import {
   modelsForScenes,
   sceneDestination,

@@ -199,7 +199,7 @@ export function McpConnectionPage({
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary({ eager: cloudWeb });
   const signedIn = account?.state === "signed-in";
-  const signIn = useMcpSignIn(cloudWeb);
+  const signIn = useMcpSignIn(cloudWeb, changeRoute);
   const [galleryPosition] = useState(() => readMcpGalleryPosition(workspaceLocationState));
   const example = (route ?? localRoute).mcpExample;
   const matchedExample = example
@@ -495,8 +495,7 @@ export function McpConnectionPage({
             className="om-mcp-entitlement-cta"
             onClick={() => {
               click("mcp_resources", "sign_in");
-              if (signIn()) return;
-              changeRoute({ settings: "account", assets: false, skills: false, templates: false });
+              signIn();
             }}
           >
             {t("Sign in")}

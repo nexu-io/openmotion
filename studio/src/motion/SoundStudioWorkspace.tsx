@@ -29,7 +29,7 @@ import { Select } from "../components/ui/Select";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useI18n, AssetsGuestEmptyState } from "./SoundStudioWorkspace.shellBridge";
-import { openEntitlementModal, useWorkspaceChrome } from "./SoundStudioWorkspace.shellBridge";
+import { openBillingUpgrade, useWorkspaceChrome } from "./SoundStudioWorkspace.shellBridge";
 import { useCloudFeatureEnabled } from "./SoundStudioWorkspace.shellBridge";
 import { RemixIcon } from "../icons/RemixIcons";
 import { formatTime } from "../player/lib/time";
@@ -517,7 +517,7 @@ export function SoundStudioWorkspace({
   const soundEffectsEnabled = useCloudFeatureEnabled("soundEffects");
   const guestLibrary = browser.authRequired || studio.guestPreview;
   const requestLibrarySignIn = () =>
-    openEntitlementModal({ mode: "guest", hookId: "assets_empty" });
+    void openBillingUpgrade({ mode: "guest", hookId: "assets_empty" });
   const rawActiveTab: SoundTabId =
     studio.soundTab ?? (studio.destination.scene.id === "speech" ? "speech" : "music");
   const activeTab: SoundTabId =

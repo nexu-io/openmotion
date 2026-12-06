@@ -82,6 +82,7 @@ export function buildSubscriptionUrl(
   consoleUrl?: string | null,
   entrySource = "openmotion_manage_subscription",
   options?: {
+    entryId?: string;
     useUpgradeHandoff?: boolean;
     targetPath?: string;
     requireAuth?: boolean;
@@ -92,7 +93,7 @@ export function buildSubscriptionUrl(
     billing: "plan",
     od_origin: "openmotion",
     od_entry_source: entrySource,
-    od_entry_id: crypto.randomUUID(),
+    od_entry_id: options?.entryId ?? crypto.randomUUID(),
     od_entry_at: new Date().toISOString(),
   });
   if (options?.useUpgradeHandoff) {

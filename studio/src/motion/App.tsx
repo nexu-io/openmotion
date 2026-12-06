@@ -154,7 +154,7 @@ function renderMotion(
       scope.history,
     );
     disconnectTracker = tracker.connect(ctx);
-    disconnectSession = connectMotionSession(ctx.bridge, !product);
+    disconnectSession = connectMotionSession(ctx.bridge, !product, ctx.env.features.diskless);
     if (standalone) {
       root = createRoot(el, standalone.rootOptions);
       root.render(

@@ -28,7 +28,7 @@ import { Select } from "../components/ui/Select";
 import { Tooltip } from "../components/ui/Tooltip";
 import { AssetAudioPreview } from "./AssetAudioPreview";
 import { AssetHoverVideo } from "./AssetHoverVideo";
-import { SettingsDialog } from "@/shell/settings";
+import { SettingsDialog } from "./billing/settingsPrimitives";
 import { assetRequest } from "./assetClient";
 import { requestSignIn, useSessionClient } from "./sessionSdk";
 import { readSwrCache, writeSwrCache } from "./swrCache";

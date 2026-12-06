@@ -1,1 +1,1 @@
-export { recordBrowserDiagnostic } from "../diagnostics";
+export { browserDiagnostics, nextDiagnosticRequest, recordBrowserDiagnostic } from "../diagnostics";

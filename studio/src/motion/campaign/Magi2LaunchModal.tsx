@@ -1,10 +1,11 @@
 import { useWorkspaceHistory } from "@/shell/history";
+import { openCampaignCheckout } from "../campaignAttribution";
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { createMotionPortal } from "../../utils/motionDom";
 import { Button } from "open-design-ui/button";
 import { useDialogBehavior } from "../../components/ui/useDialogBehavior";
-import { useI18n, isDesktopApp, openBillingAndRefreshOnFocus } from "./campaign.shellBridge";
-import { useAccountSummary, markExternalCheckoutPending } from "./campaign.shellBridge";
+import { useI18n } from "./campaign.shellBridge";
+import { useAccountSummary } from "./campaign.shellBridge";
 import { trackMotion } from "./campaign.shellBridge";
 import magi2PosterUrl from "./black-friday-modal/magi2-planet-poster.webp";
 import { blackFridayActive } from "./campaignWindow";
@@ -277,7 +278,6 @@ export function Magi2LaunchModal({
   const handleCtaClick = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedEntryId = entryId;
     const method = event.detail === 0 ? ("keyboard" as const) : ("pointer" as const);
-    markExternalCheckoutPending(hookId, clickedEntryId);
     void trackMotion("ui_click", {
       page_name: trackingPage,
       area: "campaign_banner",
@@ -290,10 +290,7 @@ export function Magi2LaunchModal({
     const targetUrl = buildMagi2ConsolePlanUrl(clickedEntryId, { consoleUrl: account?.consoleUrl });
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
+    openCampaignCheckout(event, hookId, clickedEntryId, MAGI2_MODAL_CAMPAIGN_ID);
     closeModal(false);
   };
 

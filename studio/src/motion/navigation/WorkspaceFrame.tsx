@@ -1385,7 +1385,7 @@ function WorkspaceFrameInner({
         </div>
       </Dialog.Root>
       <OverlayLayer {...overlaySharedProps} placement="portal" />
-      <EntitlementModalHost />
+      {standaloneSession && <EntitlementModalHost />}
       <Magi2LaunchModal
         trackingPage={navTrackingPage}
         suppressed={hostChrome || presentation.embedded}

@@ -128,7 +128,7 @@ async function requestSignIn({
   return hostOk({ started: true });
 }
 
-export function createLegacySession() {
+export function createLegacySession(openModelsSettings?: () => void) {
   let pendingRead: Promise<CloudAccountSummary | undefined> | undefined;
   function refreshAccount(force = false) {
     if (force) {
@@ -167,7 +167,17 @@ export function createLegacySession() {
 
   return {
     provider,
-    chrome: { requestSignIn },
+    refreshAccount,
+    chrome: {
+      requestSignIn,
+      openSettings: ({ section }: Record<string, unknown>) => {
+        if (section !== "models" || !openModelsSettings) {
+          return hostErr("UNSUPPORTED", "Settings section unavailable");
+        }
+        openModelsSettings();
+        return hostOk(null);
+      },
+    },
     bind(emit: HostHandlerContext["emit"]) {
       return subscribeLegacyAccountChanges((summary) => {
         if (summary) {

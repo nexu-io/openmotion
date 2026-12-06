@@ -12,7 +12,7 @@ import { useStudioShellContext } from "../contexts/StudioContext";
 import { Button } from "open-design-ui/button";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useIntegrationInfo } from "./useIntegrationInfo";
-import { SettingsError, SettingsLoading } from "@/shell/settings";
+import { SettingsError, SettingsLoading } from "./billing/settingsPrimitives";
 
 export function TranscriptWorkflowBrief({
   projectId,

@@ -10,7 +10,7 @@ import { StudioToastViewport } from "../components/StudioToastViewport";
 import { gatewayRequest } from "./gatewayClient";
 import { useProviderDirectory, useNotifyProvidersChanged } from "@/shell/modelDirectory";
 import { modelKindLabel, typeIcons } from "@/shell/modelEditor";
-import { ModelAvatar, SettingsError, SettingsLoading } from "@/shell/settings";
+import { ModelAvatar, SettingsError, SettingsLoading } from "./billing/settingsPrimitives";
 import { SettingsSurfaceBoundary } from "./navigation/SettingsSurfaceBoundary";
 
 const cloudModelKinds = ["image", "video", "audio"] as const;

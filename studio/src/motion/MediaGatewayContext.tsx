@@ -11,7 +11,8 @@ import { createMotionPortal } from "../utils/motionDom";
 import { StudioToastViewport } from "../components/StudioToastViewport";
 import { useToast } from "../hooks/useToast";
 import { isStudioSaveErrorAlreadyToasted } from "../utils/studioSaveDiagnostics";
-import { ModelSettings } from "@/shell/modelSettings";
+import { ModelSettingsOutlet } from "./modelSettingsOutlet";
+import { getShellSdk } from "./sessionSdk";
 import { MediaGenerator } from "./MediaGenerator";
 import { useArtifactViewActive } from "./ArtifactViewState";
 import type { GenerateInput, GenerationJob, Modality } from "./gatewayClient";
@@ -60,15 +61,17 @@ export const useMediaGateway = () => useContext(MediaGatewayContext);
 
 export function MediaGatewayProvider({ children }: { children: ReactNode }) {
   const active = useArtifactViewActive();
+  const modelSettings = useContext(ModelSettingsOutlet);
   const toast = useToast();
-  const [settings, setSettings] = useState(false);
   const [request, setRequest] = useState<MediaRequest | null>(null);
   const timeline = useRef<TimelineMediaTarget | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const bindTimeline = useCallback((target: TimelineMediaTarget | null) => {
     timeline.current = target;
   }, []);
-  const openSettings = useCallback(() => setSettings(true), []);
+  const openSettings = useCallback(() => {
+    if (active) void getShellSdk()?.chrome.openSettings({ section: "models" });
+  }, [active]);
   const openGenerator = useCallback((input: Omit<MediaRequest, "id" | "target"> = {}) => {
     const target = timeline.current ?? undefined;
     setRequest({
@@ -111,7 +114,7 @@ export function MediaGatewayProvider({ children }: { children: ReactNode }) {
         }}
       />
       {active && <StudioToastViewport {...toast} />}
-      {active && settings && <ModelSettings onClose={() => setSettings(false)} />}
+      {active && modelSettings}
       {createMotionPortal(
         <div hidden={!active} inert={!active}>
           {request && (

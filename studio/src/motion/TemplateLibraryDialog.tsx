@@ -22,7 +22,7 @@ import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GithubLogo } from "@phosphor-icons/react";
 import { templateRepositoryUrl, useI18n } from "./TemplateLibraryDialog.shellBridge";
 import { useOptionalWorkspaceChrome, useAccountSummary } from "./TemplateLibraryDialog.shellBridge";
-import { openEntitlementModal, useCloudWebMode } from "./TemplateLibraryDialog.shellBridge";
+import { openTemplateSignIn, useCloudWebMode } from "./TemplateLibraryDialog.shellBridge";
 import {
   Fragment,
   useCallback,
@@ -477,7 +477,7 @@ export function TemplateLibraryDialog(props: Props) {
       return;
     }
     if (signedOut) {
-      openEntitlementModal({ mode: "guest", hookId: "template_use" });
+      openTemplateSignIn();
       return;
     }
     const attemptId = tracking.newTrackingId();
@@ -2491,7 +2491,7 @@ export function TemplateLibraryDialog(props: Props) {
                                   return;
                                 }
                                 if (cloudWeb && account?.state === "signed-out") {
-                                  openEntitlementModal({ mode: "guest", hookId: "template_use" });
+                                  openTemplateSignIn();
                                   return;
                                 }
                                 closeDetail();
@@ -2762,7 +2762,7 @@ export function TemplateLibraryDialog(props: Props) {
                                     return;
                                   }
                                   if (cloudWeb && account?.state === "signed-out") {
-                                    openEntitlementModal({ mode: "guest", hookId: "template_use" });
+                                    openTemplateSignIn();
                                     return;
                                   }
                                   void prepareProject(preview);

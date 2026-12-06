@@ -17,7 +17,7 @@ import {
   mcpScenarios,
   mcpWorkflowComparison,
 } from "./mcpCapabilities";
-import { SettingsError } from "@/shell/settings";
+import { SettingsError } from "./billing/settingsPrimitives";
 
 type DevTab = "tools" | "compat" | "privacy" | "faq";
 

@@ -1,7 +1,8 @@
+import { openCampaignCheckout } from "../campaignAttribution";
 import { useEffect, useState, type CSSProperties, type MouseEvent } from "react";
 import { Button } from "open-design-ui/button";
-import { isDesktopApp, openBillingAndRefreshOnFocus, useI18n } from "./campaign.shellBridge";
-import { markExternalCheckoutPending, trackMotion } from "./campaign.shellBridge";
+import { useI18n } from "./campaign.shellBridge";
+import { trackMotion } from "./campaign.shellBridge";
 import flameArtUrl from "./bf-dusk-flame.jpg";
 import styles from "./BlackFridayTopBanner.module.css";
 import {
@@ -90,7 +91,6 @@ export function BlackFridayTopBanner({
   const method = (event: MouseEvent) =>
     event.detail === 0 ? ("keyboard" as const) : ("pointer" as const);
   function claimOffer(event: MouseEvent<HTMLAnchorElement>) {
-    markExternalCheckoutPending("bf_banner", entryId);
     void trackMotion("ui_click", {
       page_name: trackingPage,
       area: "campaign_banner",
@@ -104,10 +104,7 @@ export function BlackFridayTopBanner({
     const targetUrl = campaignPricingUrl(locale, "openmotion_bf_banner", entryId);
     event.currentTarget.href = targetUrl;
     window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
+    openCampaignCheckout(event, "bf_banner", entryId, BLACK_FRIDAY_CAMPAIGN);
   }
   function close(event: MouseEvent) {
     void trackMotion("ui_click", {

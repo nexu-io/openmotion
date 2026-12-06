@@ -5,9 +5,9 @@ import { resumableJob, type GenerationJob, type Modality } from "../../../shared
 import { assetMediaUrl } from "../../../shared/asset-library";
 import { RemixIcon } from "../icons/RemixIcons";
 import { useI18n } from "@/shell/i18n";
-import { isInsufficientBalanceError } from "@/shell/session";
-import { isCloudWebMode } from "@/shell/billing";
-import { InsufficientBalanceFailureGate } from "@/shell/billingCards";
+import { isInsufficientBalanceError } from "./billingRules";
+import { isCloudWebMode } from "./billingSdk";
+import { InsufficientBalanceFailureGate } from "./billing/InsufficientBalanceFailureGate";
 import { formatGenerationJobError, jobBillingAction } from "./jobErrors";
 import { useOptionalWorkspaceChrome } from "@/shell/chrome";
 
