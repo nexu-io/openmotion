@@ -10,8 +10,14 @@ export function mountLegacyStudio(
   el: HTMLElement,
   inspector?: ReactNode,
   beforeRender?: () => void,
-): MountHandle {
+): MountHandle & { ready: Promise<void> } {
   const { context, dispose } = createLegacyHost();
+  let disposed = false;
+  const release = () => {
+    if (disposed) return;
+    disposed = true;
+    dispose();
+  };
   try {
     const motion = mount(el, context, {
       rootOptions: createReactRootErrorHandlers(),
@@ -25,16 +31,20 @@ export function mountLegacyStudio(
       overlay: inspector,
     });
     return {
+      ready: motion.ready.catch((error: unknown) => {
+        release();
+        throw error;
+      }),
       async unmount() {
         try {
           await motion.unmount();
         } finally {
-          dispose();
+          release();
         }
       },
     };
   } catch (error) {
-    dispose();
+    release();
     throw error;
   }
 }

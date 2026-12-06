@@ -6,7 +6,9 @@ import { mountMotionStorage, unmountMotionStorage } from "../motion/storage";
 import { getCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { safeLocalStorage } from "../utils/safeStorage";
 
-vi.mock("../motion/App", () => ({ mount: vi.fn(() => ({ unmount() {} })) }));
+vi.mock("../motion/App", () => ({
+  mount: vi.fn(() => ({ ready: Promise.resolve(), unmount() {} })),
+}));
 
 it("mounts with the local fallback when startup config stalls and ignores the late response", async ({
   onTestFinished,

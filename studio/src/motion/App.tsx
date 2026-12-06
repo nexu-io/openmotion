@@ -63,7 +63,7 @@ export function mount(
   el: HTMLElement,
   ctx: MountContext,
   standalone?: StandaloneMountOptions,
-): MountHandle {
+): MountHandle & { ready: Promise<void> } {
   let rendered: MountHandle | undefined;
   let unmounting: Promise<void> | undefined;
   const storage = startMotionStorage(ctx.bridge, standalone?.watchStorage);
@@ -78,17 +78,17 @@ export function mount(
       }
     })());
   }
-  void storage.ready
+  const ready = storage.ready
     .then(() => {
       if (unmounting || !storage.isCurrent()) return;
       standalone?.beforeRender?.();
       rendered = renderMotion(el, ctx, standalone);
     })
-    .catch(async (error) => {
+    .catch(async (error: unknown) => {
       await unmount();
       throw error;
     });
-  return { unmount };
+  return { unmount, ready };
 }
 
 function renderMotion(
