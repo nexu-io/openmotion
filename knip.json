@@ -1,0 +1,51 @@
+{
+  "entry": [
+    "server.ts",
+    "src/entrypoints/api.ts",
+    "src/entrypoints/worker.ts",
+    "src/db/migrate.ts",
+    "scripts/sync-catalog-cas.ts",
+    "scripts/init-s3.ts",
+    "scripts/boundary/{inventory,motion-token-references}.ts",
+    "scripts/{build-onboarding-previews,diagnostics,game-glb-inspect,lint-project}.mjs",
+    "scripts/{import-motion-component-registry,onboarding-catalog,open-template-library,prepare-local-edit,sync-brand-catalog,verify-preview-bridge}.ts",
+    ".github/maintainability/report.mjs",
+    ".github/scripts/{ci-scope,motion-registry-smoke,motion-release,motion-release-notes,motion-scan,notify-cloud-test,orbit-publish-cloud-test,publish-template-catalog}.mjs",
+    "studio/src/startStudio.ts",
+    "studio/src/{index,ui,playerEntry,styles/tailwind-preset}.ts",
+    "studio/src/legacy-host/templateGuide.ts",
+    "studio/src/render/previewBrowserExportEntry.ts",
+    "studio/src/utils/sdkCutoverPolicy.report.ts",
+    "studio/tests/e2e/{filmstrip-controls,motion-path-home,native-css-colors,responsive-cloud-undo,thumbnail-save,timeline-bulk-actions,timeline-virtualization,webmcp-edit-loop}.mjs",
+    "studio/tests/e2e/edit-accuracy/{run,timings}.mjs",
+    "packages/motion/vite.config.ts",
+    "packages/motion/src/App.ts",
+    "packages/design-system/{catalog,index,theme}.js",
+    "packages/design-system/workbench/server.js",
+    "packages/motion-package/{cli,index}.mjs",
+    "packages/motion-package/examples/product-story/scripts/plan.mjs",
+    "packages/open-design-ui/{button,icon-button,slider}.tsx",
+    "packages/open-design-ui/site/main.tsx",
+    "desktop/scripts/{build,resolve-release-version,notify-feishu-release,publish-github-release}.mjs",
+    "desktop/scripts/{after-pack,notarize,sign-mac}.cjs",
+    "desktop/src/{main,preload}.ts",
+    "integrations/dsh/{start,build,publish,release}.ts",
+    "integrations/dsh/plugin/src/{index.ts,client.tsx}",
+    "mcp-ui/storyboard/inline.js",
+    "mcp-ui/template-recommendations/{app,native}.ts",
+    "web/inline-video.js",
+    "web/{connect,template-gallery}.ts",
+    "tracking/{browser,core,events,node}.ts",
+    "packages/observability/{browser,config,index,sanitize,vite}.ts",
+    "workers/install-guide/index.ts"
+  ],
+  "project": [
+    "*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
+    "{src,gateway,shared,web,studio,tracking,scripts,packages,desktop,integrations/dsh,mcp-ui,workers,.github}/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
+    "!**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}"
+  ],
+  "ignore": ["**/fixtures/**", "shared/vendor/acorn.{d.mts,mjs}"],
+  "vitest": {
+    "config": ["studio/vitest.config.ts", "integrations/dsh/vitest.config.ts"]
+  }
+}
