@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { act } from "react";
+import { act, useEffect } from "react";
 import type { MountHandle } from "@opendesignai/contracts";
 import { hostOk, validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
@@ -16,6 +16,8 @@ import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
 import { buildProjectApiPath } from "../utils/projectRouting";
 import { safeLocalStorage } from "../utils/safeStorage";
+import * as pendingEdits from "../utils/studioPendingEdits";
+import * as workspaceHistory from "../utils/workspaceHistory";
 import {
   initializeWorkspaceHistory,
   moveWorkspaceHistory,
@@ -26,6 +28,7 @@ import {
 } from "../utils/workspaceHistory";
 import { mount } from "./App";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
+import * as modalSignal from "./campaign/magi2LaunchModalConfig";
 import { motionLocalStorage, usesShellStorage } from "./storage";
 import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
 
@@ -272,6 +275,73 @@ it("clears the new preview marker when a write from the previous mount finishes 
     current.resolve();
     await act(async () => handle?.unmount());
     container.remove();
+  }
+});
+
+it("isolates private editor, workspace and modal signals across live mounts", async () => {
+  history.replaceState(null, "", "/motion");
+  const usePendingEdits = pendingEdits.useStudioPendingEdits ?? (() => pendingEdits);
+  const useHistory = workspaceHistory.useWorkspaceHistory ?? (() => workspaceHistory);
+  const useModal = modalSignal.useMagi2ModalSignal ?? (() => modalSignal);
+  const calls = () => ({ flush: vi.fn(), location: vi.fn(), modal: vi.fn() });
+  const first = calls();
+  const second = calls();
+  let trigger!: () => Promise<void>;
+  function Probe({ listeners }: { listeners: ReturnType<typeof calls> }) {
+    const edits = usePendingEdits();
+    const workspace = useHistory();
+    const modal = useModal();
+    useEffect(() => {
+      const offFlush = edits.addStudioPendingEditFlushListener(listeners.flush);
+      const offLocation = workspace.subscribeWorkspaceLocation(listeners.location);
+      const offModal = modal.subscribeMagi2ModalChange(listeners.modal);
+      if (listeners === first) {
+        trigger = async () => {
+          await edits.flushStudioPendingEdits({ blur: false });
+          await workspace.navigateWorkspaceHistory(location.href);
+          modal.setMagi2ModalOpenSignal(true);
+          modal.setMagi2ModalOpenSignal(false);
+        };
+      }
+      return () => {
+        offFlush();
+        offLocation();
+        offModal();
+      };
+    }, [edits, workspace, modal, listeners]);
+    return null;
+  }
+  const handles: MountHandle[] = [];
+  try {
+    await act(async () => {
+      for (const listeners of [first, second]) {
+        handles.push(
+          mount(
+            document.createElement("div"),
+            createFakeHost({ product: "motion", basePath: "/motion" }).context(),
+            {
+              rootOptions: {},
+              wrapRoot: (app) => app,
+              overlay: <Probe listeners={listeners} />,
+            },
+          ),
+        );
+      }
+    });
+    for (const callback of [...Object.values(first), ...Object.values(second)])
+      callback.mockClear();
+    await act(trigger);
+    expect(first.flush).toHaveBeenCalledTimes(1);
+    expect(first.location).toHaveBeenCalledTimes(1);
+    expect(first.modal.mock.calls).toEqual([[true], [false]]);
+    for (const callback of Object.values(second)) expect.soft(callback).not.toHaveBeenCalled();
+
+    await act(async () => handles.pop()?.unmount());
+    await act(trigger);
+    expect(first.location).toHaveBeenCalledTimes(2);
+    for (const callback of Object.values(second)) expect.soft(callback).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => handles.forEach((handle) => handle.unmount()));
   }
 });
 

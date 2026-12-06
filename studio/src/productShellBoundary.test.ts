@@ -587,6 +587,66 @@ describe("Studio product shell boundary regressions", () => {
     ]);
   });
 
+  it.for([
+    {
+      name: "nested dispatch generics",
+      source: 'window.dispatchEvent(new CustomEvent<Record<string, unknown>>("motion:foo"));',
+      sites: ["1 motion:foo"],
+    },
+    {
+      name: "optional global receiver",
+      source: 'window?.addEventListener("motion:foo", fn);',
+      sites: ["1 motion:foo"],
+    },
+    {
+      name: "bare global listener",
+      source: 'addEventListener("motion:foo", fn);',
+      sites: ["1 motion:foo"],
+    },
+    {
+      name: "typed constant",
+      source: 'const EV: string = "motion:foo";\nwindow.removeEventListener(EV, fn);',
+      sites: ["2 motion:foo"],
+    },
+    {
+      name: "constant object member",
+      source: 'const EV = { A: "om:foo" } as const;\nself.addEventListener(EV.A, fn);',
+      sites: ["2 om:foo"],
+    },
+    {
+      name: "exemption in a different file",
+      source: 'const EV = "motion:foo";\nwindow.addEventListener(EV, fn);',
+      other: 'const EV = "motion:account-changed";',
+      sites: ["2 motion:foo"],
+    },
+    {
+      name: "private EventTarget",
+      source:
+        'const bus = new EventTarget();\nbus.dispatchEvent(new CustomEvent("motion:internal"));',
+      sites: [],
+    },
+    {
+      name: "unrelated constant in a different file",
+      source: 'const EVENT = "resize";\nwindow.addEventListener(EVENT, fn);',
+      other: 'const EVENT = "motion:auth-recovery";',
+      sites: [],
+    },
+    {
+      name: "commented listener",
+      source: '// window.addEventListener("motion:gateway-changed", fn);',
+      sites: [],
+    },
+  ])("checks window event syntax for $name", ({ source, other, sites }, context) => {
+    const checkout = fixtureCheckout(context);
+    const product = "studio/src/product.ts";
+    const shell = "studio/src/shell.ts";
+    writeFileSync(path.join(checkout, product), source);
+    writeFileSync(path.join(checkout, shell), other ?? "");
+    expect(windowEventSites(checkout, [product, shell], (file) => file === product)).toEqual(
+      sites.map((site) => `${product}:${site}`),
+    );
+  });
+
   it("distinguishes local require bindings from module loads", async (context) => {
     const checkout = fixtureCheckout(context);
     const file = path.join(checkout, "studio/src/product.ts");

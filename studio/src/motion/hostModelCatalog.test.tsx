@@ -171,3 +171,65 @@ it("keeps an unavailable optional catalog from falling back to the product model
   expect(container.querySelector("output")?.dataset.failed).toBe("true");
   expect(fetcher).not.toHaveBeenCalled();
 });
+
+it("loads fresh generation metadata when the host catalog changes during a refresh", async ({
+  onTestFinished,
+}) => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const host = createFakeHost({ product: "motion", state: { models: { ...catalog } } });
+  const first = Promise.withResolvers<Response>();
+  const metadata = (model: typeof image) => ({
+    ...model,
+    modality: "image",
+    source: "live",
+    mode: "text-to-image",
+    supportsImageReference: true,
+    maxInputImages: 5,
+  });
+  let refreshCalls = 0;
+  const fetcher = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.includes("models/status")) return Response.json({ providers: [] });
+    if (url.endsWith("models/catalog")) return Response.json({ models: [metadata(image)] });
+    if (url.endsWith("models/catalog?refresh=true")) {
+      return ++refreshCalls === 1
+        ? first.promise
+        : Response.json({ models: [metadata(nextImage)] });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  let models: ReturnType<typeof useMediaCatalog>["catalog"];
+  function Reader() {
+    models = useMediaCatalog(true).catalog;
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  onTestFinished(async () => {
+    await act(async () => root.unmount());
+    fetcher.mockRestore();
+  });
+  await act(async () =>
+    root.render(
+      <MotionShellProvider context={host.context()}>
+        <Reader />
+      </MotionShellProvider>,
+    ),
+  );
+  expect(models?.models[0].id).toBe(image.id);
+  await act(async () => {
+    host.emit("models@1", "catalogChanged", null);
+  });
+  expect(refreshCalls).toBe(1);
+  host.state.models.models = [nextImage];
+  await act(async () => {
+    host.emit("models@1", "catalogChanged", null);
+  });
+  await act(async () => first.resolve(Response.json({ models: [metadata(image)] })));
+  expect.soft(refreshCalls).toBe(2);
+  expect(models?.models[0]).toMatchObject({
+    id: nextImage.id,
+    mode: "text-to-image",
+    supportsImageReference: true,
+    maxInputImages: 5,
+  });
+});
