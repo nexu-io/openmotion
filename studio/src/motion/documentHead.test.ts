@@ -4,7 +4,6 @@ import path from "node:path";
 import ts from "typescript-5";
 import { expect, it } from "vitest";
 import {
-  interfaces,
   listedFiles,
   nonProductInventory,
   shellInventory,
@@ -39,7 +38,7 @@ function headElements(file: string, source: string) {
       /(?:^|\.)createElement$/.test(node.expression.getText(sourceFile)) &&
       node.arguments[0] &&
       ts.isStringLiteralLike(node.arguments[0]) &&
-      headTags.has(node.arguments[0].text)
+      headTags.has(node.arguments[0].text.toLowerCase())
     ) {
       report(node, node.arguments[0].text);
     }
@@ -67,7 +66,6 @@ it("keeps title and meta elements out of Motion; the shell owns the document hea
   const excluded = new Set([
     ...listedFiles(repository, shellInventory),
     ...listedFiles(repository, nonProductInventory),
-    ...interfaces,
   ]);
   const files = execFileSync("git", ["ls-files", "-z", "--", "studio/src/"], {
     cwd: repository,
