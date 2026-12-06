@@ -7,6 +7,7 @@ import {
   type HostHandlerContext,
 } from "@opendesignai/contracts";
 import { isEntitlementHookId } from "../../../shared/entitlement-hooks";
+import { DEFAULT_OPENDESIGN_ORIGIN, parseSafeHttpUrl } from "../../../shared/opendesign-urls";
 import {
   getCachedAccountSummary,
   imageResolutionCap,
@@ -25,6 +26,7 @@ import {
   openEntitlementModal,
 } from "../motion/entitlementModalBus";
 import { refreshExternalCheckout } from "../motion/EntitlementModalHost";
+import { getGatewayConsoleUrl } from "../motion/gatewayClient";
 import { legacyPricingPath } from "../motion/legacyPricingLinks";
 import { isDesktopApp, openBillingAndRefreshOnFocus } from "../utils/platformHost";
 
@@ -45,17 +47,27 @@ function toSummary(account: CloudAccountSummary | null): BillingSummary {
 }
 
 function checkoutUrl(url: string | undefined, entryId: string | undefined, locale: string) {
-  const consoleUrl = getCachedAccountSummary()?.consoleUrl || resolveDefaultConsoleUrl();
   const pricingOrigin = resolveDefaultPricingOrigin();
   try {
     const target = new URL(
       url ?? legacyPricingPath(locale),
       url ? window.location.origin : pricingOrigin,
     );
-    const trusted = [new URL(consoleUrl).origin, pricingOrigin];
+    const trusted = [
+      DEFAULT_OPENDESIGN_ORIGIN,
+      pricingOrigin,
+      parseSafeHttpUrl(resolveDefaultConsoleUrl())?.origin,
+      parseSafeHttpUrl(getCachedAccountSummary()?.consoleUrl)?.origin,
+      parseSafeHttpUrl(getGatewayConsoleUrl())?.origin,
+    ];
     const handoff =
       target.origin === window.location.origin && target.pathname === "/auth/upgrade-handoff";
-    if (target.username || target.password || (!handoff && !trusted.includes(target.origin)))
+    if (
+      (target.protocol !== "https:" && target.protocol !== "http:") ||
+      target.username ||
+      target.password ||
+      (!handoff && !trusted.includes(target.origin))
+    )
       return;
     if (entryId) {
       target.searchParams.set("od_entry_id", entryId);
@@ -104,7 +116,7 @@ export function createLegacyBilling(
       const destination =
         url ??
         (hookId === "studio_free_gate"
-          ? buildSubscriptionUrl(getCachedAccountSummary()?.consoleUrl)
+          ? buildSubscriptionUrl(parseSafeHttpUrl(getCachedAccountSummary()?.consoleUrl)?.href)
           : undefined);
       const target = checkoutUrl(destination, entryId, readLocale());
       if (!target) return hostErr("POLICY_DENIED", "Untrusted billing URL");

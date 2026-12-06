@@ -32,6 +32,9 @@ let cachedGateway: { value: GatewayCatalog; expiresAt: number } | null = null;
 let inflightModels: Promise<Model[]> | null = null;
 let inflightGateway: Promise<GatewayCatalog> | null = null;
 let inflightRefresh: Promise<GatewayCatalog> | null = null;
+let gatewayConsoleUrl: string | undefined;
+
+export const getGatewayConsoleUrl = () => gatewayConsoleUrl;
 
 export function invalidateGatewayCache(): void {
   cacheGeneration++;
@@ -177,6 +180,9 @@ export async function loadGateway(options?: { refresh?: boolean }): Promise<Gate
       mode: catalog.mode,
       defaults: catalog.defaults,
     };
+    if (generation === cacheGeneration && result.status.consoleUrl) {
+      gatewayConsoleUrl = result.status.consoleUrl;
+    }
     if (cacheEnabled && generation === cacheGeneration) {
       cachedGateway = { value: result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS };
     }

@@ -12,7 +12,7 @@ function isIpLiteral(hostname: string): boolean {
   return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname) || hostname.includes(":");
 }
 
-function parseSafeHttpUrl(raw?: string | null): URL | null {
+export function parseSafeHttpUrl(raw?: string | null): URL | null {
   if (!raw) return null;
   const trimmed = raw.trim();
   if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return null;

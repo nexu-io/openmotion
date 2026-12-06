@@ -7,7 +7,7 @@ import { Popover } from '../components/ui/Popover';
 import { MotionIcon } from './icons';
 import { hasDismissedLocalAgentHandoff, TemplateCopiedHandoffCard, TemplateHandoffSteps } from './TemplateHandoffInfo';
 import { copyTextToClipboard } from '../utils/clipboard';
-import { useCloudWebMode } from '@/shell/billing';
+import { useCloudWebMode } from './billingSdk';
 import { templateSubmissionPrompt } from './templateContribution';
 import type { GalleryTemplate } from '../../../shared/catalog';
 import styles from './TemplateLibraryDialog.module.css';
