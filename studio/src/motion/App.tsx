@@ -17,7 +17,7 @@ import { bindMountedPreviewRoot } from "../player/previewReloading";
 import { readIconTokens } from "../styles/iconTokens";
 import { bindMountedStudioTheme, StudioThemeRoot } from "../utils/studioTheme";
 import { MotionDomScope } from "../utils/motionDom";
-import { mountMotionStorage, unmountMotionStorage } from "./storage";
+import { startMotionStorage } from "./storage";
 
 function MotionNotFound() {
   const navigate = useNavigate();
@@ -55,7 +55,7 @@ type StandaloneMountOptions = {
   rootOptions: RootOptions;
   wrapRoot: (app: ReactNode) => ReactNode;
   overlay: ReactNode;
-  watchStorage?: Parameters<typeof mountMotionStorage>[1];
+  watchStorage?: Parameters<typeof startMotionStorage>[1];
   beforeRender?: () => void;
 };
 
@@ -65,19 +65,20 @@ export function mount(
   standalone?: StandaloneMountOptions,
 ): MountHandle {
   let rendered: MountHandle | undefined;
-  let stopped = false;
-  async function unmount() {
-    if (stopped) return;
-    stopped = true;
-    try {
-      rendered?.unmount();
-    } finally {
-      await unmountMotionStorage(ctx.bridge);
-    }
+  let unmounting: Promise<void> | undefined;
+  const storage = startMotionStorage(ctx.bridge, standalone?.watchStorage);
+  function unmount() {
+    return (unmounting ??= (async () => {
+      try {
+        rendered?.unmount();
+      } finally {
+        await storage.unmount();
+      }
+    })());
   }
-  void mountMotionStorage(ctx.bridge, standalone?.watchStorage)
+  void storage.ready
     .then(() => {
-      if (stopped) return;
+      if (unmounting || !storage.isCurrent()) return;
       standalone?.beforeRender?.();
       rendered = renderMotion(el, ctx, standalone);
     })
