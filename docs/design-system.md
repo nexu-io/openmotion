@@ -25,11 +25,11 @@ Native buttons with explicit specialized roles (for example a switch) stay in th
 
 ## Legacy Motion token guard
 
-The [Studio boundary test](../studio/src/productShellBoundary.test.ts) caps literal `var(--motion-…)` references in Git-tracked Motion sources used by the production build. It counts stylesheets, text loaded as modules such as `?raw` and `?inline`, and SVG sources that can carry style attributes. URL-only downloads and opaque media are outside the count.
+The [Studio boundary test](../studio/src/productShellBoundary.test.ts) caps literal `var(--motion-…)` references in Git-tracked Motion sources used by the production build. It counts stylesheets, text loaded as modules such as `?raw` and `?inline`, and SVG sources that can carry style attributes. URL-only PDF and plain-text downloads and opaque media are outside the count.
 
 ### Known boundaries
 
-The guard can miss styles imported in a Worker and sent to the page via `postMessage`, styles loaded through resource URLs that Vite inlines as data URLs, and resources fetched as text and inserted into the page as styles. Reviewers check changes that use these paths for new legacy references. HTML references are counted across the full source, excluding example text inside `<pre>` and `<code>` elements. Remove the entire guard after the `--motion-*` rename is complete.
+The guard can miss styles imported in a Worker and sent to the page via `postMessage`, styles loaded through resource URLs that Vite inlines as data URLs, and resources fetched as text and inserted into the page as styles. Reviewers check changes that use these paths for new legacy references. HTML references are counted across the full source, excluding example text inside `<pre>` and `<code>` elements. The guard also counts `var(--motion-*)` in the body text of download-only HTML referenced with `?url`, so wrap examples in `<code>` or `<pre>`. Remove the entire guard after the `--motion-*` rename is complete.
 
 ## Visual foundation
 
