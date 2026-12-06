@@ -120,12 +120,7 @@ describe.each(["/", "/motion"])("basename %s", (basename) => {
       ? [
           ...cases.map(
             ([pathname, id, keepAlive, standalone]) =>
-              [
-                pathname,
-                id === "settings" ? "not-found" : id,
-                keepAlive,
-                standalone,
-              ] as const,
+              [pathname, id === "settings" ? "not-found" : id, keepAlive, standalone] as const,
           ),
           ...mountedCases,
         ]
