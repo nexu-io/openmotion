@@ -1,33 +1,12 @@
 // Shared building blocks for page-level reporting modules (template library, Skills, Brand Kit).
 // One implementation of the closed-field rules, so every page sends values the server admits.
-import type { Tracker } from "@opendesignai/shell-sdk/react";
 import { slug } from "../../../tracking/core.ts";
 import type { EventFields } from "../../../tracking/core.ts";
-import { studioEvents } from "../../../tracking/events.ts";
+import type { studioEvents } from "../../../tracking/events.ts";
 import type { StudioEvent } from "../../../tracking/events.ts";
 
 export type Fields<E extends StudioEvent> = EventFields<(typeof studioEvents)[E]>;
 
-/** Fire and forget: reporting never interrupts browsing, copying or downloading. */
-// The transport is loaded on first use, so modules that only import a reporter (and tests without a browser) never start it.
-type Transport = typeof import("./tracking");
-let transport: Transport | undefined;
-export const loadReportingTransport = () =>
-  import("./tracking").then((module) => {
-    transport = module;
-    return module;
-  });
-export const send: Tracker<{ [E in StudioEvent]: Fields<E> }>["send"] = (event, properties) => {
-  try {
-    if (transport) void transport.trackMotion(event, properties).catch(() => {});
-    else
-      void loadReportingTransport()
-        .then(({ trackMotion }) => trackMotion(event, properties))
-        .catch(() => {});
-  } catch {
-    /* reporting never interrupts the page */
-  }
-};
 export const newTrackingId = () => crypto.randomUUID();
 /** The settled search-box value as it is reported: trimmed, control characters removed, at most 100 characters. */
 export const searchKeyword = (query: string) =>

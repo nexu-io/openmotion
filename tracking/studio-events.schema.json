@@ -1,0 +1,1093 @@
+{
+  "abort_rejection_filtered": [
+    "total_filtered"
+  ],
+  "agent_setting_result": [
+    "action",
+    "agent_id",
+    "outcome",
+    "page_name"
+  ],
+  "asset_generation_submit_result": [
+    "hub_id",
+    "modality",
+    "model_id",
+    "model_provider",
+    "new_version",
+    "outcome",
+    "page_name",
+    "prompt_edited",
+    "reference_count",
+    "scene_id",
+    "studio_id",
+    "template_id"
+  ],
+  "asset_update_result": [
+    "action",
+    "modality",
+    "outcome",
+    "page_name"
+  ],
+  "audio_fx_carve_changed": [
+    "action",
+    "source_count",
+    "strength"
+  ],
+  "audio_fx_chain_observed": [
+    "authored_outside",
+    "bypassed_count",
+    "first_sight",
+    "has_automation",
+    "has_carve",
+    "node_count",
+    "nodes_by_hand",
+    "nodes_from_carve",
+    "nodes_from_eq",
+    "nodes_from_leveller",
+    "nodes_from_preset",
+    "panel_edits",
+    "preset_count",
+    "track_kind"
+  ],
+  "audio_fx_eq_changed": [
+    "band",
+    "value"
+  ],
+  "audio_fx_leveller": [
+    "action"
+  ],
+  "audio_fx_node_added": [
+    "effect",
+    "job",
+    "track_kind",
+    "via"
+  ],
+  "audio_fx_node_bypassed": [
+    "bypassed",
+    "effect",
+    "track_kind"
+  ],
+  "audio_fx_node_moved": [
+    "direction",
+    "effect",
+    "track_kind"
+  ],
+  "audio_fx_node_removed": [
+    "effect",
+    "origin",
+    "track_kind"
+  ],
+  "audio_fx_param_committed": [
+    "effect",
+    "param",
+    "surface",
+    "track_kind",
+    "value",
+    "value_category",
+    "value_kind"
+  ],
+  "audio_fx_preset_amount": [
+    "amount",
+    "preset",
+    "track_kind"
+  ],
+  "audio_fx_preset_applied": [
+    "family",
+    "mode",
+    "node_count",
+    "preset",
+    "track_kind"
+  ],
+  "audio_fx_preset_auditioned": [
+    "preset",
+    "track_kind"
+  ],
+  "audio_fx_preset_automated": [
+    "enabled",
+    "preset",
+    "track_kind"
+  ],
+  "audio_fx_preset_removed": [
+    "preset",
+    "track_kind"
+  ],
+  "audio_fx_profile_committed": [
+    "effect",
+    "strength",
+    "track_kind"
+  ],
+  "brand_kit_action_result": [
+    "action",
+    "brand_source",
+    "catalog_id",
+    "detail_view_id",
+    "outcome",
+    "page_name"
+  ],
+  "brand_kit_create_result": [
+    "create_attempt_id",
+    "outcome",
+    "page_name"
+  ],
+  "brand_kit_import_result": [
+    "already_in_library",
+    "catalog_id",
+    "outcome",
+    "page_name",
+    "position"
+  ],
+  "brand_kit_instruction_copy_result": [
+    "brand_source",
+    "catalog_id",
+    "copy_attempt_id",
+    "copy_method",
+    "copy_status",
+    "detail_view_id",
+    "page_name"
+  ],
+  "cache_key_non_string": [
+    "is_array",
+    "value_type"
+  ],
+  "commit_invariant_violation": [
+    "delta_h",
+    "delta_w",
+    "delta_x",
+    "delta_y",
+    "duration_ms",
+    "mutation_count",
+    "reload_count"
+  ],
+  "commit_transaction": [
+    "duration_ms",
+    "mutation_count",
+    "pixel_asserted",
+    "reload_count"
+  ],
+  "commit_transaction_failed": [
+    "error_name",
+    "mutation_count",
+    "restore_ran"
+  ],
+  "composition_asset_error_filtered": [
+    "error_name",
+    "total_filtered"
+  ],
+  "crash": [
+    "error_name"
+  ],
+  "design_input": [
+    "control",
+    "name",
+    "section",
+    "ui"
+  ],
+  "desktop_cta_eligibility": [
+    "app_installed",
+    "download_available",
+    "eligibility",
+    "os"
+  ],
+  "desktop_cta_guide": [
+    "app_installed",
+    "download_available",
+    "os",
+    "step"
+  ],
+  "desktop_cta_impression": [
+    "app_installed",
+    "download_available",
+    "eligibility",
+    "os"
+  ],
+  "desktop_cta_outcome": [
+    "app_installed",
+    "download_available",
+    "os",
+    "outcome"
+  ],
+  "diagnostic_export_result": [
+    "duration_ms",
+    "outcome",
+    "page_name"
+  ],
+  "edit_blocked": [
+    "attempt",
+    "error_name",
+    "mutation_type",
+    "source",
+    "status_code"
+  ],
+  "entitlement_refresh_result": [
+    "entry_id",
+    "gate_reason",
+    "hook_id",
+    "modality",
+    "model_id",
+    "model_provider",
+    "outcome",
+    "plan_after",
+    "plan_before",
+    "scene_id",
+    "studio_id",
+    "user_plan"
+  ],
+  "error_cap_reached": [
+    "count"
+  ],
+  "feature_used": [
+    "feature",
+    "method",
+    "surface"
+  ],
+  "file_tree_refresh_failed": [
+    "error_name"
+  ],
+  "game_action_result": [
+    "action",
+    "game_genre",
+    "game_id",
+    "game_source",
+    "outcome",
+    "product_surface",
+    "studio_id"
+  ],
+  "game_search_result": [
+    "outcome",
+    "product_surface",
+    "query_length",
+    "result_count",
+    "search_id",
+    "search_keyword",
+    "studio_id"
+  ],
+  "group": [
+    "action",
+    "count"
+  ],
+  "gsap_instant_patch_fallback": [],
+  "gsap_soft_reload_outcome": [
+    "escalated",
+    "origin",
+    "result"
+  ],
+  "keyboard_shortcut": [
+    "action"
+  ],
+  "keyframe": [
+    "action",
+    "property"
+  ],
+  "mcp_copy_result": [
+    "capability_id",
+    "copy_kind",
+    "copy_status",
+    "includes_setup",
+    "mcp_client",
+    "page_name",
+    "setup_method",
+    "template_id"
+  ],
+  "navigation": [
+    "action"
+  ],
+  "onetap_credential_received": [
+    "attempt_id",
+    "select_by",
+    "surface"
+  ],
+  "onetap_login_failed": [
+    "attempt_id",
+    "error_code",
+    "surface"
+  ],
+  "onetap_login_success": [
+    "attempt_id",
+    "is_new_user",
+    "plan_tier",
+    "post_login_action",
+    "ref",
+    "surface",
+    "utm_campaign",
+    "utm_content",
+    "utm_medium",
+    "utm_source",
+    "utm_term"
+  ],
+  "onetap_prompt_attempt": [
+    "attempt_id",
+    "device_type",
+    "suppressed",
+    "surface"
+  ],
+  "onetap_prompt_observed": [
+    "attempt_id",
+    "outcome",
+    "reason",
+    "surface"
+  ],
+  "opengame_leaderboard_click": [
+    "element",
+    "filter_value",
+    "game_genre",
+    "game_id",
+    "game_orientation",
+    "game_source",
+    "leaderboard_data",
+    "leaderboard_id",
+    "position",
+    "product_surface",
+    "studio_id"
+  ],
+  "opengame_leaderboard_view": [
+    "element",
+    "leaderboard_data",
+    "leaderboard_id",
+    "product_surface",
+    "studio_id"
+  ],
+  "opengame_mcp_connect_copy": [
+    "action",
+    "entry_source",
+    "mcp_client",
+    "outcome",
+    "product_surface",
+    "studio_id"
+  ],
+  "opengame_mcp_guide_click": [
+    "entry_source",
+    "mcp_client",
+    "product_surface",
+    "studio_id"
+  ],
+  "opengame_remix_prompt_copy": [
+    "action",
+    "game_genre",
+    "game_orientation",
+    "game_source",
+    "has_custom_notes",
+    "is_top_earning",
+    "mcp_client",
+    "outcome",
+    "playable_ad",
+    "product_surface",
+    "studio_id",
+    "template_id"
+  ],
+  "page_view": [
+    "brand_collection",
+    "embedded",
+    "entry_from",
+    "explore_community",
+    "has_project",
+    "hub_id",
+    "landing",
+    "mcp_client",
+    "medium",
+    "model_id",
+    "model_provider",
+    "nav_layout",
+    "page_name",
+    "product_surface",
+    "scene_id",
+    "settings_section",
+    "signed_in",
+    "studio_id",
+    "view_id"
+  ],
+  "panel_toggle": [
+    "collapsed",
+    "panel"
+  ],
+  "playback": [
+    "action",
+    "active",
+    "enabled",
+    "muted",
+    "rate"
+  ],
+  "preview_first_frame": [
+    "clip_count",
+    "composition_seconds",
+    "duration_ms",
+    "media_clip_count",
+    "studio_version"
+  ],
+  "project_hash_validated": [
+    "outcome",
+    "stage",
+    "status"
+  ],
+  "project_manage_result": [
+    "action",
+    "failed_count",
+    "outcome",
+    "page_name",
+    "project_count"
+  ],
+  "provider_setting_result": [
+    "action",
+    "outcome",
+    "page_name",
+    "provider_id",
+    "provider_kind"
+  ],
+  "rejection_cap_reached": [
+    "count"
+  ],
+  "render_start": [
+    "format",
+    "fps",
+    "quality",
+    "resolution"
+  ],
+  "resource_download_result": [
+    "applied_filter_count",
+    "brand_source",
+    "catalog_id",
+    "delivery_status",
+    "detail_mode",
+    "detail_view_id",
+    "discovery_id",
+    "download_attempt_id",
+    "error_code",
+    "library_view_id",
+    "page_name",
+    "ranking_policy",
+    "ranking_snapshot",
+    "resource_kind",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "series_id",
+    "series_list_id",
+    "series_placement",
+    "series_position",
+    "series_rank",
+    "series_surface",
+    "series_view_id",
+    "series_work_count",
+    "series_work_position",
+    "sort",
+    "template_id"
+  ],
+  "save_failure": [
+    "attempt",
+    "error_name",
+    "mutation_type",
+    "source",
+    "status_code"
+  ],
+  "save_queue_paused": [
+    "consecutive_failures",
+    "source",
+    "status_code"
+  ],
+  "save_skipped_unresolvable": [
+    "has_target"
+  ],
+  "sdk_cutover_declined": [
+    "family",
+    "opCount",
+    "reason",
+    "resolverDisagreement"
+  ],
+  "sdk_cutover_failed": [
+    "error_kind",
+    "family",
+    "opCount",
+    "status"
+  ],
+  "sdk_cutover_publish_failed": [
+    "error_name"
+  ],
+  "sdk_cutover_refresh_failed": [
+    "error_name"
+  ],
+  "sdk_cutover_success": [
+    "family",
+    "opCount"
+  ],
+  "sdk_resolver_shadow": [
+    "animation_not_found_count",
+    "diskChecked",
+    "dispatch_error_count",
+    "element_not_found_count",
+    "mismatchCount",
+    "opLabel",
+    "other_mismatch_count",
+    "sessionElementCount",
+    "sessionEmpty",
+    "session_empty_count",
+    "sourceHfIdCount",
+    "sourceLooseMatchOnly",
+    "sourceReadFailed",
+    "value_mismatch_count"
+  ],
+  "sdk_resolver_shadow_attempt": [
+    "attempt_count",
+    "operation_count"
+  ],
+  "sdk_session_dispose_failed": [
+    "error_name"
+  ],
+  "sdk_session_superseded": [],
+  "sdk_session_unavailable": [
+    "elapsed_ms",
+    "error_name",
+    "hidden",
+    "path_in_tree",
+    "reason",
+    "stage",
+    "status"
+  ],
+  "session_start": [],
+  "skill_instruction_copy_result": [
+    "aspect_ratio",
+    "copy_attempt_id",
+    "copy_method",
+    "copy_status",
+    "copy_surface",
+    "detail_view_id",
+    "duration_seconds",
+    "has_style",
+    "has_subject",
+    "media_required",
+    "page_name",
+    "skill_category",
+    "skill_id"
+  ],
+  "skill_search_result": [
+    "area",
+    "outcome",
+    "page_name",
+    "query_length",
+    "result_count",
+    "search_id",
+    "search_keyword",
+    "skill_category"
+  ],
+  "studio_asset_import_result": [
+    "added_count",
+    "applied_filter_count",
+    "discovery_id",
+    "entry_point",
+    "error_category",
+    "failed_count",
+    "library_view_id",
+    "outcome",
+    "pending_count",
+    "project_id",
+    "project_scope",
+    "reference_entry",
+    "requested_count",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "sort",
+    "unknown_count"
+  ],
+  "studio_block_param_commit": [
+    "tone"
+  ],
+  "studio_caption_autosave_failed": [
+    "error_name"
+  ],
+  "studio_edit_result": [
+    "edit_kind",
+    "error_code",
+    "outcome",
+    "project_id",
+    "project_scope",
+    "surface"
+  ],
+  "studio_export_request_result": [
+    "asset_count_bucket",
+    "clip_count_bucket",
+    "composition_count_bucket",
+    "error_code",
+    "export_id",
+    "format",
+    "fps",
+    "origin",
+    "outcome",
+    "project_id",
+    "project_scope",
+    "quality",
+    "resolution",
+    "template_id",
+    "video_duration_bucket"
+  ],
+  "studio_export_result": [
+    "duration_ms",
+    "error_code",
+    "export_id",
+    "format",
+    "fps",
+    "job_state",
+    "origin",
+    "project_id",
+    "project_scope",
+    "quality",
+    "resolution",
+    "template_id",
+    "video_duration_bucket"
+  ],
+  "studio_feedback": [
+    "answer_kind",
+    "has_comment",
+    "question",
+    "rating",
+    "rating_scale",
+    "reason",
+    "render_id",
+    "source"
+  ],
+  "studio_feedback_dismissed": [
+    "had_rating",
+    "reason",
+    "render_id",
+    "source",
+    "via"
+  ],
+  "studio_feedback_interview_click": [
+    "reason",
+    "render_id",
+    "source"
+  ],
+  "studio_feedback_shown": [
+    "reason",
+    "render_id",
+    "source"
+  ],
+  "studio_history_step_result": [
+    "action",
+    "interaction_method",
+    "outcome",
+    "project_id",
+    "project_scope"
+  ],
+  "studio_io_action": [
+    "action",
+    "added_count",
+    "attempt_id",
+    "delivery_status",
+    "failed_count",
+    "file_status",
+    "listing_status",
+    "pending_count",
+    "requested_count",
+    "state_after",
+    "unknown_count"
+  ],
+  "studio_io_result": [
+    "action",
+    "added_count",
+    "attempt_id",
+    "delivery_status",
+    "failed_count",
+    "file_status",
+    "listing_status",
+    "outcome",
+    "pending_count",
+    "requested_count",
+    "state_after",
+    "unknown_count"
+  ],
+  "studio_keyframe_lane_expand": [
+    "expanded"
+  ],
+  "studio_load_result": [
+    "asset_count_bucket",
+    "clip_count_bucket",
+    "composition_count_bucket",
+    "duration_ms",
+    "embedded",
+    "load_id",
+    "outcome",
+    "project_id",
+    "project_scope",
+    "template_id"
+  ],
+  "studio_notice_shown": [
+    "notice",
+    "project_id",
+    "project_scope"
+  ],
+  "studio_razor_split": [
+    "count",
+    "mode"
+  ],
+  "studio_render_start": [
+    "format",
+    "fps",
+    "quality",
+    "resolution"
+  ],
+  "studio_segment_ease_edit": [
+    "action",
+    "ease"
+  ],
+  "studio_selection_publish_failed": [
+    "error_name"
+  ],
+  "studio_session_start": [
+    "has_project"
+  ],
+  "studio_timeline_performance": [
+    "frame_interval_p95_ms",
+    "mounted_clip_count",
+    "scroll_frame_latency_max_ms",
+    "scroll_frame_latency_p95_ms",
+    "scroll_sample_count",
+    "timeline_dom_node_count",
+    "total_clip_count",
+    "total_row_count",
+    "viewport_height",
+    "viewport_width",
+    "zoom_mode"
+  ],
+  "surface_view": [
+    "applied_filter_count",
+    "area",
+    "brand_source",
+    "brand_state",
+    "campaign_id",
+    "catalog_id",
+    "collection_id",
+    "detail_mode",
+    "detail_view_id",
+    "discovery_id",
+    "element",
+    "entry_id",
+    "filter_value",
+    "game_genre",
+    "game_id",
+    "game_source",
+    "gate_reason",
+    "hook_id",
+    "hub_id",
+    "hub_video_id",
+    "instruction_kind",
+    "library_view_id",
+    "modality",
+    "model_id",
+    "model_provider",
+    "page_name",
+    "placement",
+    "position",
+    "product_surface",
+    "ranking_policy",
+    "ranking_snapshot",
+    "recovery_reason",
+    "reference_entry",
+    "resource_kind",
+    "result_count",
+    "result_set_id",
+    "scene_id",
+    "search_id",
+    "series_id",
+    "series_list_id",
+    "series_placement",
+    "series_position",
+    "series_rank",
+    "series_surface",
+    "series_view_id",
+    "series_work_count",
+    "series_work_position",
+    "signed_in",
+    "skill_category",
+    "skill_id",
+    "sort",
+    "source_template_id",
+    "studio_id",
+    "template_id",
+    "user_plan"
+  ],
+  "tab_switch": [
+    "panel",
+    "tab"
+  ],
+  "template_filter_result": [
+    "action",
+    "applied_filter_count",
+    "area",
+    "discovery_id",
+    "library_view_id",
+    "outcome",
+    "page_name",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "sort"
+  ],
+  "template_guide_interaction": [
+    "action",
+    "delivery_status",
+    "error_code",
+    "expanded",
+    "field",
+    "outcome",
+    "page_name",
+    "project_id",
+    "template_id",
+    "view_id"
+  ],
+  "template_instruction_copy_result": [
+    "applied_filter_count",
+    "copy_attempt_id",
+    "copy_method",
+    "copy_status",
+    "detail_mode",
+    "detail_view_id",
+    "discovery_id",
+    "host_product",
+    "instruction_kind",
+    "library_view_id",
+    "page_name",
+    "project_id",
+    "project_scope",
+    "ranking_policy",
+    "ranking_snapshot",
+    "resource_kind",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "series_id",
+    "series_list_id",
+    "series_placement",
+    "series_position",
+    "series_rank",
+    "series_surface",
+    "series_view_id",
+    "series_work_count",
+    "series_work_position",
+    "sort",
+    "template_id"
+  ],
+  "template_project_result": [
+    "applied_filter_count",
+    "detail_mode",
+    "detail_view_id",
+    "discovery_id",
+    "handoff_attempt_id",
+    "instruction_kind",
+    "library_view_id",
+    "operation_id",
+    "outcome",
+    "page_name",
+    "project_id",
+    "project_scope",
+    "ranking_policy",
+    "ranking_snapshot",
+    "resource_kind",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "series_id",
+    "series_list_id",
+    "series_placement",
+    "series_position",
+    "series_rank",
+    "series_surface",
+    "series_view_id",
+    "series_work_count",
+    "series_work_position",
+    "sort",
+    "stage",
+    "template_id"
+  ],
+  "template_search_handoff_result": [
+    "applied_filter_count",
+    "area",
+    "copy_method",
+    "discovery_id",
+    "handoff_attempt_id",
+    "handoff_status",
+    "library_view_id",
+    "page_name",
+    "reference_entry",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "sort",
+    "source_kind"
+  ],
+  "template_search_result": [
+    "applied_filter_count",
+    "area",
+    "discovery_id",
+    "library_view_id",
+    "outcome",
+    "page_name",
+    "query_length",
+    "result_count",
+    "result_set_id",
+    "search_id",
+    "search_keyword",
+    "sort"
+  ],
+  "toolbar_action": [
+    "action",
+    "app_installed",
+    "download_available",
+    "os"
+  ],
+  "ui_click": [
+    "agent_id",
+    "applied_filter_count",
+    "area",
+    "asset_kind",
+    "brand_collection",
+    "brand_source",
+    "browse_method",
+    "campaign_id",
+    "capability_id",
+    "catalog_id",
+    "changed",
+    "chapter_index",
+    "collection_id",
+    "copy_attempt_id",
+    "copy_status",
+    "detail_mode",
+    "detail_view_id",
+    "direction",
+    "discovery_id",
+    "doc_id",
+    "download_attempt_id",
+    "element",
+    "entry_from",
+    "entry_id",
+    "expanded",
+    "explore_community",
+    "faq_index",
+    "filter_group",
+    "filter_value",
+    "game_genre",
+    "game_id",
+    "game_orientation",
+    "game_source",
+    "gate_reason",
+    "hook_id",
+    "hub_id",
+    "hub_video_id",
+    "in_overflow",
+    "instruction_kind",
+    "interaction_method",
+    "landing",
+    "library_view_id",
+    "manager_tab",
+    "mcp_client",
+    "medium",
+    "modality",
+    "model_id",
+    "model_provider",
+    "multiplayer",
+    "nav_layout",
+    "nav_target",
+    "operation_id",
+    "option",
+    "page_name",
+    "placement",
+    "position",
+    "previous_sort",
+    "product_surface",
+    "project_id",
+    "project_scope",
+    "prompt_edited",
+    "provider_id",
+    "provider_kind",
+    "ranking_policy",
+    "ranking_snapshot",
+    "reference_entry",
+    "resource_kind",
+    "result_count",
+    "result_set_id",
+    "scene_id",
+    "search_id",
+    "section_id",
+    "selected",
+    "selection_count",
+    "series_id",
+    "series_list_id",
+    "series_placement",
+    "series_position",
+    "series_rank",
+    "series_surface",
+    "series_view_id",
+    "series_work_count",
+    "series_work_position",
+    "settings_section",
+    "setup_method",
+    "signed_in",
+    "skill_category",
+    "skill_id",
+    "slide_id",
+    "sort",
+    "source_kind",
+    "source_template_id",
+    "studio_id",
+    "target_agent",
+    "task_mode",
+    "template_action",
+    "template_id",
+    "user_plan"
+  ],
+  "unhandled_error": [
+    "colno",
+    "error_name",
+    "lineno"
+  ],
+  "unhandled_promise_rejection": [
+    "error_name"
+  ],
+  "version_history_result": [
+    "action",
+    "outcome",
+    "page_name",
+    "project_id",
+    "project_scope"
+  ],
+  "webmcp_registration_failed": [
+    "error_name",
+    "tool_name"
+  ],
+  "webmcp_registration_result": [
+    "duration_ms",
+    "outcome",
+    "tool_name",
+    "transport"
+  ],
+  "webmcp_tool_finished": [
+    "action",
+    "call_id",
+    "caller_surface",
+    "catalog_kind",
+    "duration_ms",
+    "error_code",
+    "game_id",
+    "invalid_field",
+    "outcome",
+    "studio_id",
+    "target",
+    "tool_name",
+    "transport",
+    "validation_rule"
+  ],
+  "webmcp_tool_started": [
+    "action",
+    "call_id",
+    "caller_surface",
+    "catalog_kind",
+    "game_id",
+    "studio_id",
+    "target",
+    "tool_name",
+    "transport"
+  ],
+  "webmcp.native_present": [],
+  "webmcp.polyfill_failed": [
+    "error_name"
+  ],
+  "webmcp.polyfill_loaded": []
+}

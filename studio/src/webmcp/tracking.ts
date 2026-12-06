@@ -1,7 +1,6 @@
 import { webMcpToolNames } from '../../../tracking/events';
 import { toolFailureFields, toolInputFields } from '../../../tracking/tool-fields';
-import type { studioEvents } from '../../../tracking/events';
-import type { EventFields } from '../../../tracking/core';
+import type { MotionEvents } from '@/shell/tracking';
 import type { ModelContextTool } from './types';
 
 type ToolName = typeof webMcpToolNames[number];
@@ -9,7 +8,7 @@ type Outcome = 'success' | 'failure' | 'partial' | 'cancelled' | 'unknown';
 type WebMcpEvent = 'webmcp_tool_started' | 'webmcp_tool_finished' | 'webmcp_registration_result';
 let sender: Promise<typeof import('@/shell/tracking')> | undefined;
 
-function report<E extends WebMcpEvent>(event: E, properties: EventFields<typeof studioEvents[E]>) {
+function report<E extends WebMcpEvent>(event: E, properties: MotionEvents[E]) {
   // Host exports can be imported in Node; initialize the browser sender only on an actual event.
   sender ??= import('@/shell/tracking');
   void sender.then(({ trackMotion }) => trackMotion(event, properties)).catch(() => {});

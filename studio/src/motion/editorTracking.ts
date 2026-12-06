@@ -2,11 +2,9 @@ import type { EventFields } from "../../../tracking/core.ts";
 import { slug, uuid } from "../../../tracking/core.ts";
 import { studioEvents } from "../../../tracking/events.ts";
 import type { StudioEvent } from "../../../tracking/events.ts";
+import type { MotionEvents } from "@/shell/tracking";
 
-type Send = <E extends StudioEvent>(
-  event: E,
-  properties: EventFields<(typeof studioEvents)[E]>,
-) => unknown;
+type Send = <E extends StudioEvent>(event: E, properties: MotionEvents[E]) => unknown;
 let send: Send | undefined;
 let activeProjectId: string | null = null;
 /**
@@ -16,10 +14,7 @@ let activeProjectId: string | null = null;
 export function installEditorTracking(sender: Send | undefined) {
   send = sender;
 }
-function trackMotion<E extends StudioEvent>(
-  event: E,
-  properties: EventFields<(typeof studioEvents)[E]>,
-) {
+function trackMotion<E extends StudioEvent>(event: E, properties: MotionEvents[E]) {
   // Reporting never changes or fails the edit, export or import that triggered it.
   try {
     return send?.(event, properties);

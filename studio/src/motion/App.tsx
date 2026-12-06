@@ -2,9 +2,13 @@ import { Suspense, type ReactNode } from "react";
 import { createRoot, type Root, type RootOptions } from "react-dom/client";
 import { IconContext } from "@phosphor-icons/react";
 import type { MountContext, MountHandle } from "@opendesignai/contracts";
+import { ShellProvider } from "@opendesignai/shell-sdk/react";
 import { Outlet, RouterProvider, useLocation, useNavigate } from "react-router";
 import { MotionApp } from "./MotionApp";
+import { createStudioLoad, StudioLoadContext } from "./pageViews";
 import { MotionAppShell } from "@/shell/frame";
+import { I18nProvider } from "@/shell/i18n";
+import { tracker } from "@/shell/tracking";
 import { setCampaignsEnabled } from "./campaign";
 import { connectWorkspaceRouter, createAppRouter } from "@/shell/router";
 import { LazyNotFoundPage } from "@/shell/pageLoader";
@@ -22,7 +26,13 @@ function MotionNotFound() {
   );
 }
 
-function MountedMotion({ basename }: { basename: string }) {
+function MountedMotion({
+  basename,
+  load,
+}: {
+  basename: string;
+  load: ReturnType<typeof createStudioLoad>;
+}) {
   const { pathname } = useLocation();
   if (
     basename !== "/" &&
@@ -32,10 +42,10 @@ function MountedMotion({ basename }: { basename: string }) {
     return <MotionNotFound />;
   }
   return (
-    <>
+    <StudioLoadContext.Provider value={load}>
       <MotionApp mounted />
       <Outlet />
-    </>
+    </StudioLoadContext.Provider>
   );
 }
 
@@ -52,15 +62,19 @@ export function mount(
 ): MountHandle {
   const product = !standalone;
   setCampaignsEnabled(!product);
-  const router = createAppRouter(<MountedMotion basename={ctx.basePath} />, {
-    basename: ctx.basePath,
-    product,
-    notFound: <MotionNotFound />,
-  });
+  const router = createAppRouter(
+    <MountedMotion basename={ctx.basePath} load={createStudioLoad()} />,
+    {
+      basename: ctx.basePath,
+      product,
+      notFound: <MotionNotFound />,
+    },
+  );
   const disconnect = connectWorkspaceRouter(
     router,
     standalone ? { product: false, nativeHistoryFallback: false } : { product: true },
   );
+  const disconnectTracker = tracker.connect(ctx);
   const mountRoot = standalone ? el : el.ownerDocument.createElement("div");
   let unbindMountRoot: (() => void) | undefined;
   if (!standalone) {
@@ -82,6 +96,7 @@ export function mount(
       root?.unmount();
     } finally {
       unbindMountRoot?.();
+      disconnectTracker();
       disconnect();
     }
   }
@@ -91,14 +106,18 @@ export function mount(
       root = createRoot(el, standalone.rootOptions);
       root.render(
         standalone.wrapRoot(
-          <IconContext.Provider value={readIconTokens()}>
-            <MotionDomScope>
-              <MotionAppShell>
-                <RouterProvider router={router} />
-                {standalone.overlay}
-              </MotionAppShell>
-            </MotionDomScope>
-          </IconContext.Provider>,
+          <ShellProvider context={ctx}>
+            <I18nProvider>
+              <IconContext.Provider value={readIconTokens()}>
+                <MotionDomScope>
+                  <MotionAppShell>
+                    <RouterProvider router={router} />
+                    {standalone.overlay}
+                  </MotionAppShell>
+                </MotionDomScope>
+              </IconContext.Provider>
+            </I18nProvider>
+          </ShellProvider>,
         ),
       );
       return { unmount };
@@ -106,15 +125,19 @@ export function mount(
     el.append(mountRoot);
     root = createRoot(mountRoot);
     root.render(
-      <StudioThemeRoot.Provider value={mountRoot}>
-        <IconContext.Provider value={readIconTokens(mountRoot)}>
-          <MotionDomScope hosted>
-            <MotionAppShell languageRoot={mountRoot}>
-              <RouterProvider router={router} />
-            </MotionAppShell>
-          </MotionDomScope>
-        </IconContext.Provider>
-      </StudioThemeRoot.Provider>,
+      <ShellProvider context={ctx}>
+        <I18nProvider>
+          <StudioThemeRoot.Provider value={mountRoot}>
+            <IconContext.Provider value={readIconTokens(mountRoot)}>
+              <MotionDomScope hosted>
+                <MotionAppShell languageRoot={mountRoot}>
+                  <RouterProvider router={router} />
+                </MotionAppShell>
+              </MotionDomScope>
+            </IconContext.Provider>
+          </StudioThemeRoot.Provider>
+        </I18nProvider>
+      </ShellProvider>,
     );
     return { unmount };
   } catch (error) {
