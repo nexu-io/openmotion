@@ -8,7 +8,7 @@ import { validateManifest } from "@opendesignai/contracts";
 import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import manifest from "../../../open-design.json";
-import { whileScriptWrites } from "../player/previewReloading";
+import { isPreviewChanging, whileScriptWrites } from "../player/previewReloading";
 import { preloadAllWorkspacePages } from "../router/lazyPages";
 import { StudioRouterProvider } from "../router/createAppRouter";
 import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
@@ -161,6 +161,44 @@ it("leaves host attributes alone when two pending writes finish after unmount", 
     second.resolve();
     await act(async () => handle?.unmount());
     observer.disconnect();
+    container.remove();
+  }
+});
+
+it("clears the new preview marker when a write from the previous mount finishes last", async () => {
+  history.replaceState(null, "", "/motion");
+  const container = document.body.appendChild(document.createElement("div"));
+  const host = createFakeHost({ product: "motion" });
+  const previous = Promise.withResolvers<void>();
+  const current = Promise.withResolvers<void>();
+  const marker = "data-preview-changing";
+  let handle: MountHandle | undefined;
+  try {
+    await act(async () => {
+      handle = mount(container, host.context());
+    });
+    const previousWrite = whileScriptWrites(() => previous.promise);
+    await act(async () => {
+      handle?.unmount();
+      handle = mount(container, host.context());
+    });
+    const currentWrite = whileScriptWrites(() => current.promise);
+    const root = container.querySelector(".om-root")!;
+    expect(root.hasAttribute(marker)).toBe(true);
+    current.resolve();
+    await currentWrite;
+    previous.resolve();
+    await previousWrite;
+
+    expect({
+      changing: isPreviewChanging(),
+      root: root.hasAttribute(marker),
+      host: document.documentElement.hasAttribute(marker),
+    }).toEqual({ changing: false, root: false, host: false });
+  } finally {
+    previous.resolve();
+    current.resolve();
+    await act(async () => handle?.unmount());
     container.remove();
   }
 });
