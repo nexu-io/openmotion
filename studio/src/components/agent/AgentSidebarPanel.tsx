@@ -897,7 +897,6 @@ export function AgentSidebarPanel({
                     <RemixIcon name="folder-open-line" size={15} />
                     <span>{isZh ? '从素材库选择' : t('Import from asset library')}</span>
                   </span>
-                  <span className="om-menu-detail">@</span>
                 </MenuItem>
               </Menu>
 

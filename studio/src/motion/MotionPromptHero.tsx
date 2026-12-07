@@ -54,6 +54,7 @@ const DEFAULT_MODEL_SENTINEL = '__default__';
 
 interface PromptSuggestion {
   readonly id: string;
+  readonly icon: string;
   readonly label: string;
   readonly prompt: string;
 }
@@ -61,33 +62,27 @@ interface PromptSuggestion {
 const PROMPT_SUGGESTIONS: readonly PromptSuggestion[] = [
   {
     id: 'launch-video',
+    icon: 'clapperboard-line',
     label: 'Make my launch video',
     prompt: 'Create a 15-second product launch motion video with bold kinetic typography and crisp transitions.',
   },
   {
     id: 'animate-logo',
+    icon: 'sparkling-line',
     label: 'Animate my logo',
     prompt: 'Create a clean 6-second logo reveal animation with smooth geometric motion and subtle glow.',
   },
   {
     id: 'changelog-video',
+    icon: 'film-line',
     label: 'Turn my changelog into a video',
     prompt: 'Turn a product changelog into a fast-paced 20-second feature highlight video with clear feature cards.',
   },
   {
     id: 'animated-chart',
+    icon: 'bar-chart-line',
     label: 'Make an animated chart',
     prompt: 'Create an animated data storytelling clip with smooth bar and line chart reveals and key metric callouts.',
-  },
-  {
-    id: 'explain-product',
-    label: 'Explain my product in 30 seconds',
-    prompt: 'Create a 30-second product explainer video covering the problem, three core capabilities, and a closing CTA.',
-  },
-  {
-    id: 'recreate-viral',
-    label: 'Recreate a viral video',
-    prompt: 'Design a high-energy social motion graphic video with punchy rhythm, bold captions, and dynamic scene cuts.',
   },
 ];
 
@@ -382,12 +377,30 @@ export function MotionPromptHero({
         : t('Create video');
 
   return (
-    <header className="om-motion-prompt-hero" data-testid="motion-prompt-hero">
+    <header
+      className="om-motion-prompt-hero"
+      data-testid="motion-prompt-hero"
+      data-zh={isZh || undefined}
+    >
       <div className="om-motion-prompt-heading">
+        <div className="om-motion-prompt-eyebrow">
+          <span className="om-motion-keyframe-mark" aria-hidden="true" />
+          <span>{isZh ? 'AI 动态影像工作台' : 'AI Motion Studio'}</span>
+        </div>
+
         <h1 className="om-motion-prompt-title">
-          <span>{t('Make videos with your AI agent.')}</span>
-          <span className="om-motion-prompt-accent">{t('Describe an idea, refine on the timeline.')}</span>
+          <span className="om-motion-title-mask">
+            <span className="om-motion-title-line">{t('Make videos with your AI agent.')}</span>
+          </span>
         </h1>
+
+        <p className="om-motion-prompt-subtitle">
+          <span className="om-motion-title-mask">
+            <span className="om-motion-subtitle-line">
+              {t('Describe an idea, refine on the timeline.')}
+            </span>
+          </span>
+        </p>
       </div>
 
       <form
@@ -478,7 +491,6 @@ export function MotionPromptHero({
                   <RemixIcon name="folder-open-line" size={15} />
                   <span>{isZh ? '从素材库选择' : t('Import from asset library')}</span>
                 </span>
-                <span className="om-menu-detail">@</span>
               </MenuItem>
             </Menu>
 
@@ -633,7 +645,8 @@ export function MotionPromptHero({
             disabled={submitting}
             onClick={() => handleSelectSuggestion(item)}
           >
-            {t(item.label)}
+            <RemixIcon name={item.icon} size={14} className="om-motion-prompt-chip-icon" />
+            <span>{t(item.label)}</span>
           </Button>
         ))}
       </div>
