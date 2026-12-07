@@ -174,6 +174,7 @@ export const components = [
 ];
 export const sourcePath = "packages/design-system/tokens.json";
 export const generatedFiles = ["tokens.css", "studio/tokens.css"];
+const tokenReference = /var\(\s*--(?:od|motion)-([\w-]+)/g;
 export const tokenId = (group, key) => `${group}/${key}`;
 export const tokenValue = (tokens, id) => {
   const [group, key] = id.split("/");
@@ -202,16 +203,17 @@ export function entries(tokens, theme = "light") {
     id: locateToken(tokens, key, theme),
     label: labels[key] || key,
     kind: kindOf(key, value),
-    css: `--motion-${key}`,
+    css: `--od-${key}`,
   }));
 }
 export function references(tokens, key) {
-  const needle = `var(--motion-${key})`;
+  const usesToken = (value) =>
+    [...value.matchAll(tokenReference)].some((match) => match[1] === key);
   const result = [];
   for (const [name, value] of Object.entries(tokens.shared))
-    if (value.includes(needle)) result.push(`--motion-${name}`);
+    if (usesToken(value)) result.push(`--od-${name}`);
   for (const [name, value] of Object.entries(tokens.studio))
-    if (value.includes(needle)) result.push(`--${name}`);
+    if (usesToken(value)) result.push(`--${name}`);
   for (const component of components)
     if (component.fields.includes(key)) result.push(component.title);
   return [...new Set(result)];
@@ -317,8 +319,7 @@ export function validateTokens(tokens) {
     const visit = (key, trail = []) => {
       if (trail.includes(key)) throw new Error(`变量循环引用：${[...trail, key].join(" → ")}`);
       if (!Object.hasOwn(values, key)) throw new Error(`变量不存在：${key}`);
-      for (const match of values[key].matchAll(/var\(--motion-([\w-]+)\)/g))
-        visit(match[1], [...trail, key]);
+      for (const match of values[key].matchAll(tokenReference)) visit(match[1], [...trail, key]);
     };
     for (const key of Object.keys(values)) visit(key);
   }

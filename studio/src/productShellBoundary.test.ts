@@ -349,8 +349,101 @@ describe("Studio product shell boundary", () => {
     }
   }, 60_000);
 
-  it.todo("reads the platform motion-token-aliases.css and verifies referenced names");
+  it("covers remaining legacy Motion token references with platform aliases", () => {
+    const aliasNames = new Set(platformMotionAliases.trim().split(/\s+/));
+    const sources = git(
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+      "--",
+      "desktop/",
+      "gateway/",
+      "integrations/",
+      "mcp-ui/",
+      "packages/",
+      "shared/",
+      "src/",
+      "studio/",
+      "web/",
+    ).split("\0");
+    const uncovered: string[] = [];
+    for (const file of new Set(sources)) {
+      if (!/\.(?:[cm]?[jt]sx?|css|html?|json|svg)$/.test(file) || testPattern.test(file)) continue;
+      if (/\/(?:tests?|fixtures|vendor)\//.test(file)) continue;
+      const absolute = path.join(repository, file);
+      if (!statSync(absolute, { throwIfNoEntry: false })?.isFile()) continue;
+      const css = readFileSync(absolute, "utf8");
+      const names = new Set(
+        Array.from(css.matchAll(/var\(\s*--motion-([\w-]+)/g), (match) => match[1]),
+      );
+      for (const name of names)
+        if (!aliasNames.has(name)) uncovered.push(`${file}: --motion-${name}`);
+    }
+    expect(uncovered, "Use a token with a platform transition alias.").toEqual([]);
+  });
 });
+
+// Keep these suffixes in sync with the platform shell's motion-token-aliases.css.
+const platformMotionAliases = `
+accent accent-hover accent-soft action action-hover asset-filmstrip-selected-border
+asset-filmstrip-selected-border-width asset-logo-bg asset-logo-ink
+asset-version-selected-bg asset-version-selected-border attribution-link
+audio-preview-action audio-preview-action-hover audio-preview-icon-well audio-preview-ink
+audio-preview-line audio-preview-on-action audio-preview-surface audio-preview-well
+badge-new-bg badge-new-border badge-new-fg badge-soon-bg badge-soon-border badge-soon-fg
+badge-top-bg badge-top-border badge-top-fg bg black-friday-amber black-friday-artwork
+black-friday-cream black-friday-crimson black-friday-ember black-friday-flame
+black-friday-focus black-friday-glow black-friday-headline-gradient black-friday-ink-light
+black-friday-night black-friday-orange black-friday-peach black-friday-stage-black
+black-friday-vermilion border border-strong border-subtle brand brand-soft brand-surface
+button-ink button-ink-strong button-tab-selected canvas chrome-active chrome-hover
+chrome-icon clip-audio clip-audio-ink clip-text clip-video collection-title-gradient
+console-plan-action console-plan-action-hover console-plan-action-ink console-plan-ink
+console-plan-muted console-plan-secondary-bg console-plan-secondary-border
+console-plan-secondary-hover console-plan-secondary-ink console-plan-upgrade
+console-plan-upgrade-hover console-plan-upgrade-ink console-plan-veil control
+control-disabled control-sm creative-agent creative-audio creative-image creative-video
+danger danger-soft dark-card-bg dialog-backdrop dialog-scrim dim duration-control
+duration-fast duration-loading duration-normal duration-slow ease-out ease-standard
+editor-card editor-divider editor-divider-dark editor-divider-light editor-menu-bg
+editor-menu-border editor-menu-hover editor-menu-ink editor-menu-muted editor-surface
+entitlement-accent entitlement-accent-deep entitlement-accent-lime entitlement-accent-mint
+entitlement-audio-glow entitlement-border entitlement-border-hover entitlement-ink
+entitlement-ink-dark entitlement-ink-muted entitlement-ink-strong entitlement-ink-subtle
+entitlement-scrim entitlement-shadow entitlement-surface entitlement-surface-card
+entitlement-surface-code entitlement-surface-deep floating-backdrop floating-surface focus
+font-campaign-display font-display font-editorial font-mono font-sans gallery-border
+gallery-control gallery-media-border gallery-stage-wash gallery-surface game-hero-blue
+game-hero-coin game-hero-coin-glow game-hero-ink game-hero-night game-hero-orange
+game-hero-red glass glass-backdrop gold header-pill-hover-bg highlight hover hover-ratio
+icon icon-button image-form-fill inset leading-body leading-prose leading-tight
+mcp-banner-bg mcp-banner-border mcp-dock-active mcp-dock-bg mcp-dock-hover mcp-dock-ink
+mcp-dock-muted mcp-footer-bg mcp-gallery-audio mcp-gallery-border
+mcp-gallery-border-strong mcp-gallery-muted mcp-gallery-panel mcp-gallery-text
+mcp-gallery-try mcp-gallery-video mcp-hero-badge-bg mcp-hero-badge-ink mcp-hero-od-shadow
+mcp-matrix-glow mcp-matrix-glyph mcp-matrix-pulse mcp-page-bg mcp-peek-fade-next
+mcp-peek-fade-prev mcp-stage-action mcp-stage-action-hover mcp-stage-bg mcp-stage-dot
+mcp-stage-ink mcp-stage-muted mcp-stage-on-action mcp-stage-pill-bg mcp-stage-pill-border
+mcp-stage-pill-border-hover mcp-stage-pill-hover mcp-stage-scrim mcp-stage-vignette
+media-action-bg media-preview-backdrop muted nav-hover neutral-n0 neutral-n1 neutral-n10
+neutral-n11 neutral-n2 neutral-n3 neutral-n4 neutral-n5 neutral-n6 neutral-n7 neutral-n8
+neutral-n9 on-action on-brand on-clip on-danger on-signature-band overlay overlay-ink
+panel panel-header placeholder provider-setup-icon radius-editor-control radius-full
+radius-lg radius-md radius-pill radius-sm radius-step-1 radius-step-10 radius-step-14
+radius-step-18 radius-step-20 radius-step-28 radius-step-3 radius-step-30 radius-step-5
+radius-step-6 radius-step-7 radius-step-9 radius-xl radius-xs raised scrim scrim-backdrop
+scrim-solid selected send-bg shadow-lg shadow-md shadow-sm shadow-xs shell signature-band
+signature-band-hover signature-band-muted skeleton-base skeleton-highlight space-10
+space-12 space-14 space-16 space-18 space-2 space-20 space-24 space-28 space-32 space-4
+space-40 space-44 space-48 space-5 space-56 space-6 space-64 space-70 space-8 status-on
+strong success text text-body text-display text-display-lg text-display-sm text-heading
+text-md text-section text-sm text-step-10 text-step-15 text-step-17 text-step-18
+text-step-22 text-step-26 text-step-28 text-step-30 text-step-7 text-step-8 text-step-9
+text-title text-xs tooltip-bg tooltip-fg topbar video-ink video-overlay warning
+warning-soft weight-bold weight-medium weight-regular weight-semibold workspace
+`;
 
 function fixtureCheckout({ onTestFinished }: TestContext) {
   const checkout = mkdtempSync(path.join(os.tmpdir(), "studio-shell-test-"));

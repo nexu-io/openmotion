@@ -53,13 +53,17 @@ async function copy(text, message) {
   }
 }
 function applyPreview() {
-  document.documentElement.dataset.theme = state.theme;
+  const root = document.documentElement;
+  root.dataset.theme = state.theme;
   const values = { ...state.draft.shared, ...state.draft.themes[state.theme] };
-  for (const property of [...document.documentElement.style])
-    if (property.startsWith("--motion-") && !Object.hasOwn(values, property.slice(9)))
-      document.documentElement.style.removeProperty(property);
-  for (const [key, value] of Object.entries(values))
-    document.documentElement.style.setProperty(`--motion-${key}`, value);
+  for (const property of [...root.style]) {
+    const token = property.match(/^--(?:od|motion)-(.+)$/);
+    if (token && !Object.hasOwn(values, token[1])) root.style.removeProperty(property);
+  }
+  for (const [key, value] of Object.entries(values)) {
+    root.style.setProperty(`--od-${key}`, value);
+    root.style.setProperty(`--motion-${key}`, `var(--od-${key})`);
+  }
   for (const button of document.querySelectorAll("button[data-theme]"))
     button.setAttribute("aria-pressed", String(button.dataset.theme === state.theme));
 }
@@ -246,7 +250,7 @@ function review() {
   $("#changes-list").innerHTML = changes()
     .map(
       (change) =>
-        `<div class="change-row"><code>${escape(change.id)} · --motion-${escape(change.id.split("/")[1])}</code><div class="change-values"><del>${escape(tokenValue(state.source.tokens, change.id))}</del><span>→</span><ins>${escape(change.value)}</ins></div></div>`,
+        `<div class="change-row"><code>${escape(change.id)} · --od-${escape(change.id.split("/")[1])}</code><div class="change-values"><del>${escape(tokenValue(state.source.tokens, change.id))}</del><span>→</span><ins>${escape(change.value)}</ins></div></div>`,
     )
     .join("");
   $("#review-dialog").showModal();

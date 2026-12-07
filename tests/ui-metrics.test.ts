@@ -7,14 +7,18 @@ import { difference, scan, summarize } from "../scripts/ui-metrics.ts";
 import { classifyStyle } from "../scripts/ui-style-metrics.ts";
 
 test("CSS literals, token fallbacks, mixed values and runtime references", () => {
-  const tokens = new Set(["--motion-fg", "--motion-space-4"]);
+  const tokens = new Set(["--motion-fg", "--motion-space-4", "--od-fg", "--od-space-4"]);
   for (const [key, value, expected] of [
     ["padding", "0 auto", "standard"],
     ["padding", "calc(var(--motion-space-4) * 2)", "standard"],
+    ["padding", "calc(var(--od-space-4) + var(--motion-space-4))", "standard"],
     ["font-size", "var(--local)", "unknown"],
     ["left", "9px", undefined],
     ["border", "1px solid", undefined],
     ["border", "1px solid var(--motion-fg)", "standard"],
+    ["border", "1px solid var(--od-fg)", "standard"],
+    ["color", "var(--od-fg, var(--motion-fg))", "standard"],
+    ["color", "var(--od-missing)", "unknown"],
     ["color", "var(--motion-fg, salmon)", "detached"],
     ["background", "var(--motion-fg, #fff)", "detached"],
     ["padding", "var(--motion-space-4) 7px", "detached"],
@@ -54,7 +58,11 @@ test("adoption follows import identity; deltas preserve duplicates and ignore li
     "studio/src/legacy-shell/components/ComponentInspector.tsx",
     "export const inspector = <button/>",
   );
-  write("web/demo.css", ".card { color:var(--motion-surface); border-radius:9px }");
+  write(
+    "web/demo.css",
+    ".card { color:var(--motion-surface); border-radius:9px }\n" +
+      ".panel { color:var(--motion-panel); background:var(--od-panel) }",
+  );
   write("mcp-ui/cards/build/bundle.css", ".compiled { color: #abc }");
   write("mcp-ui/cards/app.css", ".card { padding: var(--motion-space-4) }");
   const demo = [
@@ -67,6 +75,11 @@ test("adoption follows import identity; deltas preserve duplicates and ignore li
   ].join("\n");
   write("studio/src/demo.tsx", demo);
   const before = await scan(dir);
+  for (const value of ["color: var(--motion-panel)", "background: var(--od-panel)"])
+    assert.ok(
+      before.some((site) => site.value === value && site.status === "standard"),
+      value,
+    );
   assert.deepEqual(summarize(before).coverage, { hits: 2, total: 4, percent: 50 });
   assert.equal(
     before.filter(

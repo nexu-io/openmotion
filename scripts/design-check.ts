@@ -3,14 +3,17 @@ import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import postcss from "postcss";
 import { designTokens } from "./design-tokens.ts";
 import { checkComponentUsage } from "./check-component-imports.ts";
 import { providerIcons, providerIconFiles } from "../packages/design-system/provider-icons.js";
 import { platformIconFiles } from "../packages/design-system/platform-icons.js";
 import { publicDesignFiles, designSystemRuntimeFiles } from "../packages/design-system/index.js";
 import { providerRegistry } from "../shared/provider-registry.ts";
+import { validateTokens } from "../packages/design-system/token-model.js";
 
 const root = new URL("../", import.meta.url);
+const tokenReference = /var\(\s*(--(?:od|motion)-[\w-]+)/g;
 const luminance = (hex: string) => {
   const values = hex
     .slice(1)
@@ -22,6 +25,7 @@ const luminance = (hex: string) => {
 export async function checkDesign() {
   await checkComponentUsage();
   const tokens = await designTokens(true);
+  validateTokens(tokens);
   for (const { id } of providerRegistry) {
     assert.ok(
       Object.hasOwn(providerIcons, id),
@@ -48,11 +52,6 @@ export async function checkDesign() {
       /MIT License/,
     );
   }
-  assert.deepEqual(
-    Object.keys(tokens.themes.light).sort(),
-    Object.keys(tokens.themes.dark).sort(),
-    "Both themes need the same semantic colors.",
-  );
   const coreAliases = {
     "color-surface": "panel",
     "color-text-body": "text",
@@ -62,18 +61,17 @@ export async function checkDesign() {
     "color-template-text": "strong",
   };
   for (const [alias, role] of Object.entries(coreAliases))
-    assert.equal(
-      tokens.studio[alias],
-      `var(--motion-${role})`,
+    assert.ok(
+      ["od", "motion"].some((prefix) => tokens.studio[alias] === `var(--${prefix}-${role})`),
       `${alias} must inherit the shared theme`,
     );
-  const material = await readFile(new URL("packages/design-system/material.css", root), "utf8");
-  const materialNames = [...material.matchAll(/(--motion-[\w-]+)\s*:/g)].map((match) => match[1]);
-  const names = new Set(
-    [...Object.keys(tokens.shared), ...Object.keys(tokens.themes.light)]
-      .map((name) => "--motion-" + name)
-      .concat(materialNames),
-  );
+  const names = new Set<string>();
+  for (const file of ["tokens.css", "material.css"]) {
+    const css = await readFile(new URL("packages/design-system/" + file, root), "utf8");
+    postcss.parse(css).walkDecls(/^--(?:od|motion)-/, ({ prop }) => {
+      names.add(prop);
+    });
+  }
   const consumerFiles = (
     await Promise.all(
       ["studio/src/", "web/"].map(async (directory) =>
@@ -105,7 +103,7 @@ export async function checkDesign() {
       /#[\da-f]{3,8}\b|\brgba?\(|\bhsla?\(/i,
       `${file}: UI colors belong in tokens.json.`,
     );
-    for (const match of css.matchAll(/var\((--motion-[\w-]+)/g))
+    for (const match of css.matchAll(tokenReference))
       assert.ok(names.has(match[1]), `${file}: undefined ${match[1]}`);
     if (consumerFiles.includes(file)) {
       for (const match of css.matchAll(/(--[\w-]+)\s*:/g)) {
@@ -117,7 +115,7 @@ export async function checkDesign() {
     }
   }
   for (const [name, value] of Object.entries(tokens.studio) as [string, string][]) {
-    for (const match of value.matchAll(/var\((--motion-[\w-]+)/g))
+    for (const match of value.matchAll(tokenReference))
       assert.ok(names.has(match[1]), `Studio token ${name}: undefined ${match[1]}`);
   }
   for (const [ink, surface] of [

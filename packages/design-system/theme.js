@@ -14,7 +14,9 @@
     const theme = preference === "system" ? (system.matches ? "dark" : "light") : preference;
     root.dataset.theme = theme;
     root.dataset.themePreference = preference;
-    const color = getComputedStyle(root).getPropertyValue("--motion-bg").trim();
+    const style = getComputedStyle(root);
+    const color =
+      style.getPropertyValue("--od-bg").trim() || style.getPropertyValue("--motion-bg").trim();
     if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
     for (const button of document.querySelectorAll("[data-theme-toggle]")) {
       const next = modes[(modes.indexOf(preference) + 1) % modes.length];

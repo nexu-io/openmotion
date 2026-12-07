@@ -7,6 +7,7 @@ import path from "node:path";
 import { compile } from "tailwindcss";
 import { designTokens, renderDesignTokens } from "../scripts/design-tokens.ts";
 import { publicDesignFiles, resolveDesignSystemFile } from "../packages/design-system/index.js";
+import { references, validateTokens } from "../packages/design-system/token-model.js";
 import { serveStaticAsset } from "../src/entrypoints/api.ts";
 import { loadStylesheet, STYLES_DIR } from "../studio/src/styles/styleSources.ts";
 
@@ -41,23 +42,40 @@ test("one token change reaches portable controls and compiled Studio/catalog uti
     "font-sans",
     "rounded-button",
   ]);
-  assert.match(css, /--motion-panel: #efe5ff/);
-  assert.match(css, /--motion-panel: #312042/);
+  assert.match(css, /--od-panel: #efe5ff/);
+  assert.match(css, /--od-panel: #312042/);
+  assert.match(css, /--motion-panel: var\(--od-panel\)/);
   assert.match(css, /--color-surface: var\(--motion-panel\)/);
   assert.match(css, /--color-template-controls-bg: var\(--motion-gallery-control\)/);
-  assert.match(css, /--motion-gallery-control: #f0eaff/);
-  assert.match(css, /--motion-gallery-control: #282142/);
+  assert.match(css, /--od-gallery-control: #f0eaff/);
+  assert.match(css, /--od-gallery-control: #282142/);
+  assert.match(css, /--motion-gallery-control: var\(--od-gallery-control\)/);
   assert.match(css, /\.bg-surface\s*\{\s*background-color: var\(--color-surface\)/);
   assert.match(css, /--font-sans: var\(--motion-font-sans\)/);
-  assert.match(css, /--motion-font-sans: DesignSystemProbe, sans-serif/);
+  assert.match(css, /--od-font-sans: DesignSystemProbe, sans-serif/);
+  assert.match(css, /--motion-font-sans: var\(--od-font-sans\)/);
   assert.match(css, /--radius-button: var\(--motion-radius-sm\)/);
-  assert.match(css, /--motion-radius-sm: 9px/);
+  assert.match(css, /--od-radius-sm: 9px/);
+  assert.match(css, /--motion-radius-sm: var\(--od-radius-sm\)/);
   const controls = await readFile(new URL("controls.css", packageRoot), "utf8");
   assert.match(controls, /var\(--motion-panel\)/);
   assert.match(controls, /var\(--motion-radius-sm\)/);
   // Generation is scoped; a user-authored composition without this attribute is untouched.
   assert.match(generated["tokens.css"], /:where\(\[data-motion-ui\]\)/);
   assert.doesNotMatch(generated["tokens.css"], /:root|\bbody\s*\{/);
+});
+
+test("the token model resolves both prefixes and detects mixed-prefix cycles", async () => {
+  const tokens = structuredClone(await designTokens(true));
+  tokens.shared["radius-sm"] = "var(--od-radius-md, 9px)";
+  tokens.studio["radius-button"] = "var(--od-radius-md)";
+  assert.equal(validateTokens(tokens), tokens);
+  assert.ok(references(tokens, "radius-md").includes("--od-radius-sm"));
+  assert.ok(references(tokens, "radius-md").includes("--radius-button"));
+  tokens.shared["radius-md"] = "var(--motion-radius-sm)";
+  assert.throws(() => validateTokens(tokens), /radius-sm → radius-md → radius-sm/);
+  tokens.shared["radius-md"] = "var(--od-missing)";
+  assert.throws(() => validateTokens(tokens), /变量不存在：missing/);
 });
 
 test("public package assets and their transitive imports work through both HTTP prefixes", async (t) => {
