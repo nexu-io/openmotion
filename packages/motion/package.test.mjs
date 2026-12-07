@@ -15,10 +15,11 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { validateManifest } from "@opendesignai/contracts";
-import { build, parseAst } from "vite";
+import { build, loadConfigFromFile, parseAst } from "vite";
 import manifest from "@opendesignai/motion/open-design.json" with { type: "json" };
 import { inventoryProblems } from "../../scripts/boundary/inventory.ts";
 import { assertBuiltCssScope } from "./check-built-css.mjs";
+import { assertNoBundledReact } from "./check-bundled-react.mjs";
 import pkg from "./package.json" with { type: "json" };
 
 const dist = new URL("./dist/", import.meta.url);
@@ -85,8 +86,7 @@ test("the package imports shared dependencies as ESM", () => {
       if (node.type === "ImportDeclaration") imports.add(node.source.value);
     }
     assert.doesNotMatch(code, /__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE/);
-    assert.doesNotMatch(code, /react\.transitional\.element|Minified React error #/);
-    assert.doesNotMatch(code, /useNavigate\(\) may be used only in the context of a <Router>/);
+    assertNoBundledReact(file, code);
   }
   for (const peer of [...peers, "react/jsx-runtime", "react-dom/client"]) {
     assert.ok(imports.has(peer), `missing external import: ${peer}`);
@@ -115,22 +115,51 @@ const validation = `${legacy}settings/settingsValidation.ts`;
 const primitives = `${legacy}shellPrimitives.css`;
 const snapshot = `${legacy}chrome/githubRepositorySnapshot.json`;
 
-function packageProbe(t, code, files = {}) {
+async function packageProbe(t, code, files = {}, config = "vite.config.ts") {
   const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "motion-package-")));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   const specifier = (file) => JSON.stringify(relative(dir, join(repo, file)).replaceAll("\\", "/"));
   for (const [name, body] of Object.entries({ "probe.ts": code, ...files })) {
     writeFileSync(join(dir, name), body(specifier));
   }
-  return buildPackageProbe(dir);
+  return buildPackageProbe(dir, undefined, config);
 }
 
-function buildPackageProbe(dir, root) {
+async function buildPackageProbe(dir, root, config = "vite.config.ts") {
+  const entry = join(dir, "probe.ts");
+  const configFile = fileURLToPath(new URL(config, import.meta.url));
+  if (config === "vite.remote.config.ts") {
+    const { config: remote } = await loadConfigFromFile(
+      { command: "build", mode: "production" },
+      configFile,
+    );
+    // Federation's module analysis waits for the worker module that this probe rejects.
+    const plugins = remote.plugins.filter(
+      (plugin) =>
+        !Array.isArray(plugin) || !plugin.some(({ name }) => name === "module-federation-vite"),
+    );
+    return build({
+      ...remote,
+      configFile: false,
+      root: root ?? remote.root,
+      plugins,
+      logLevel: "silent",
+      build: {
+        ...remote.build,
+        rolldownOptions: {
+          ...remote.build.rolldownOptions,
+          input: entry,
+          preserveEntrySignatures: "strict",
+        },
+        write: false,
+      },
+    });
+  }
   return build({
-    configFile: fileURLToPath(new URL("./vite.config.ts", import.meta.url)),
+    configFile,
     root,
     logLevel: "silent",
-    build: { lib: { entry: join(dir, "probe.ts"), fileName: "probe" }, write: false },
+    build: { lib: { entry, fileName: "probe" }, write: false },
   });
 }
 
@@ -168,6 +197,155 @@ test("the package worker build rejects a legacy shell module", async (t) => {
     }),
     /Legacy shell input studio\/src\/legacy-shell\/settings\/settingsValidation\.ts in chunk assets\/task-.+\.js/,
   );
+});
+
+test("the remote client build rejects a legacy shell module", async (t) => {
+  await assert.rejects(
+    packageProbe(
+      t,
+      (specifier) => `export { modelIdError } from ${specifier(validation)};`,
+      {},
+      "vite.remote.config.ts",
+    ),
+    /\[plugin motion:package-graph\][\s\S]*Legacy shell input studio\/src\/legacy-shell\/settings\/settingsValidation\.ts in chunk assets\/probe-.+\.js/,
+  );
+});
+
+test("the remote worker build rejects a legacy shell module", async (t) => {
+  await assert.rejects(
+    packageProbe(
+      t,
+      () => 'export { default } from "./task.ts?worker&inline";',
+      {
+        "task.ts": (specifier) =>
+          `import { modelIdError } from ${specifier(validation)}; postMessage(modelIdError(""));`,
+      },
+      "vite.remote.config.ts",
+    ),
+    /\[plugin motion:package-graph\][\s\S]*Legacy shell input studio\/src\/legacy-shell\/settings\/settingsValidation\.ts in chunk assets\/task-.+\.js/,
+  );
+});
+
+function checkRemote(
+  t,
+  { changeShared = () => {}, changeMap = (source) => source, files = {} } = {},
+) {
+  const dir = mkdtempSync(join(tmpdir(), "motion-remote-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const versions = {
+    react: pkg.peerDependencies.react,
+    "react-dom": pkg.peerDependencies["react-dom"],
+    "react-router": pkg.peerDependencies["react-router"],
+    "react/jsx-runtime": pkg.peerDependencies.react,
+    "react-dom/client": pkg.peerDependencies["react-dom"],
+  };
+  const shared = Object.entries(versions).map(([name, requiredVersion]) => ({
+    name,
+    requiredVersion,
+    singleton: true,
+    assets: { js: { sync: [], async: [] } },
+  }));
+  changeShared(shared);
+  const entries = Object.entries(versions).map(
+    ([name, version]) =>
+      `${JSON.stringify(name)}:r(${JSON.stringify(name)},"1.0.0","default",!0,{singleton:!0,requiredVersion:\`${version}\`,strictVersion:!0,eager:!1})`,
+  );
+  const sharedMap = `var r=(n,v,s,m,o)=>({name:n,shareConfig:{...o,import:!1}}),i={${entries.join(",")}};export{i as usedShared};`;
+  mkdirSync(join(dir, "assets"));
+  for (const [name, contents] of Object.entries({
+    "mf-manifest.json": JSON.stringify({
+      metaData: { remoteEntry: { name: "remoteEntry.js", path: "", type: "module" } },
+      exposes: [{ path: manifest.od.app.mount.expose }],
+      shared,
+    }),
+    "remoteEntry.js":
+      'export { usedShared } from "./assets/_virtual_mf-localSharedImportMap-test.js";',
+    "assets/_virtual_mf-localSharedImportMap-test.js": changeMap(sharedMap),
+    "assets/probe.css": "[data-od-product] { color: red; }",
+    ...files,
+  })) {
+    writeFileSync(join(dir, name), contents);
+  }
+  return execFileSync(process.execPath, [join(import.meta.dirname, "check-remote.mjs"), dir], {
+    encoding: "utf8",
+    stdio: "pipe",
+  });
+}
+
+test("the artifact checker accepts a host-only shared dependency contract", (t) => {
+  assert.match(checkRemote(t), /0 bare React imports/);
+});
+
+test("the artifact checker rejects remote output regressions", async (t) => {
+  const cases = [
+    ["missing share", { changeShared: (shared) => shared.pop() }, /shared modules in manifest/],
+    [
+      "non-singleton share",
+      { changeShared: ([react]) => (react.singleton = false) },
+      /react: expected singleton/,
+    ],
+    [
+      "incorrect peer range",
+      { changeShared: ([react]) => (react.requiredVersion = "*") },
+      /react: expected peer range/,
+    ],
+    ...["sync", "async"].map((kind) => [
+      `${kind} shared JavaScript assets`,
+      { changeShared: ([react]) => react.assets.js[kind].push("assets/react.js") },
+      new RegExp(`react: expected no ${kind} JavaScript assets`),
+    ]),
+    [
+      "non-strict runtime share",
+      { changeMap: (source) => source.replace("strictVersion:!0", "strictVersion:!1") },
+      /react: expected strictVersion/,
+    ],
+    [
+      "local runtime fallback",
+      { changeMap: (source) => source.replace("import:!1", "import:!0") },
+      /react: expected import: false/,
+    ],
+    [
+      "bundled React",
+      {
+        files: {
+          "assets/react.js": 'export const element = Symbol.for("react.transitional.element");',
+        },
+      },
+      /assets\/react\.js: bundled React/,
+    ],
+    [
+      "bundled React Router",
+      {
+        files: {
+          "assets/router.js":
+            'export const error = "useNavigate() may be used only in the context of a <Router>";',
+        },
+      },
+      /assets\/router\.js: bundled React Router/,
+    ],
+    [
+      "bare React import",
+      { files: { "assets/bare.js": 'export const load = () => import("react/jsx-runtime");' } },
+      /Bare React imports:\s+assets\/bare\.js: react\/jsx-runtime/,
+    ],
+    [
+      "unscoped CSS",
+      { files: { "assets/global.css": "body { color: red; }" } },
+      /globals\.styles: changed the host's global styles/,
+    ],
+  ];
+  for (const [name, fixture, error] of cases) {
+    await t.test(name, (probe) => {
+      assert.throws(
+        () => checkRemote(probe, fixture),
+        (failure) => {
+          assert.equal(failure.status, 1);
+          assert.match(failure.stderr, error);
+          return true;
+        },
+      );
+    });
+  }
 });
 
 test("the package build rejects virtual shell locale imports outside the i18n adapters", async (t) => {
