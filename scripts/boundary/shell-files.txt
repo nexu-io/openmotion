@@ -1,8 +1,3 @@
-studio/src/i18n/auth-recovery-ui.json
-studio/src/i18n/entitlement-ui.json
-studio/src/i18n/error-ui.json
-studio/src/i18n/settings-ui.json
-studio/src/i18n/studio-navigation-ui.json
 studio/src/i18n/virtual.d.ts
 studio/src/legacy-host/LegacyStudioSlots.tsx
 studio/src/legacy-host/WorkspaceGoogleOneTap.tsx

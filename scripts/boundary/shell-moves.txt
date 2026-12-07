@@ -1,6 +1,11 @@
+studio/src/i18n/auth-recovery-ui.json	studio/src/motion/i18n/auth-recovery-ui.json
+studio/src/i18n/entitlement-ui.json	studio/src/motion/i18n/entitlement-ui.json
+studio/src/i18n/error-ui.json	studio/src/motion/i18n/error-ui.json
 studio/src/i18n/importLocaleChunk.ts	studio/src/motion/i18n/importLocaleChunk.ts
 studio/src/i18n/manifest.ts	studio/src/motion/i18n/manifest.ts
 studio/src/i18n/messages.ts	studio/src/motion/i18n/messages.ts
+studio/src/i18n/settings-ui.json	studio/src/motion/i18n/settings-ui.json
+studio/src/i18n/studio-navigation-ui.json	studio/src/motion/i18n/studio-navigation-ui.json
 studio/src/motion/AudioNavMenu.tsx	studio/src/motion/navigation/AudioNavMenu.tsx
 studio/src/motion/BackToExploreButton.tsx	studio/src/motion/navigation/BackToExploreButton.tsx
 studio/src/motion/CommunityLink.tsx	studio/src/motion/runtime/CommunityLink.tsx

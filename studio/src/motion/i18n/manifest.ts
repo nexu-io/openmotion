@@ -48,7 +48,7 @@ export type I18nExtensionSource =
  */
 export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: "multi-locale-json", path: "studio/src/i18n/component-inspector-ui.json" },
-  { kind: "multi-locale-json", path: "studio/src/i18n/studio-navigation-ui.json" },
+  { kind: "multi-locale-json", path: "studio/src/motion/i18n/studio-navigation-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/review-ui.json" },
   { kind: "multi-locale-json", path: "shared/asset-name-ui.json" },
   {
@@ -56,11 +56,11 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
     zhPath: "studio/src/i18n/mvp-zh-CN.json",
     othersPath: "studio/src/i18n/mvp-ui.json",
   },
-  { kind: "multi-locale-json", path: "studio/src/i18n/error-ui.json" },
+  { kind: "multi-locale-json", path: "studio/src/motion/i18n/error-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/template-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/template-search-ui.json" },
-  { kind: "multi-locale-json", path: "studio/src/i18n/settings-ui.json" },
-  { kind: "multi-locale-json", path: "studio/src/i18n/auth-recovery-ui.json" },
+  { kind: "multi-locale-json", path: "studio/src/motion/i18n/settings-ui.json" },
+  { kind: "multi-locale-json", path: "studio/src/motion/i18n/auth-recovery-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/mcp-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/mcp-tools-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/mcp-migration-ui.json" },
@@ -84,7 +84,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: "multi-locale-json", path: "studio/src/i18n/sound-studio-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/audio-nav-menu-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/campaign-ui.json" },
-  { kind: "multi-locale-json", path: "studio/src/i18n/entitlement-ui.json" },
+  { kind: "multi-locale-json", path: "studio/src/motion/i18n/entitlement-ui.json" },
   { kind: "multi-locale-json", path: "studio/src/i18n/scenario-ui.json" },
   { kind: "multi-locale-json", path: "shared/scenario-media-titles.json" },
 ];
@@ -95,7 +95,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
  * English source keys even before the zh-CN locale chunk is loaded.
  */
 export const LEGACY_ZH_REVERSE_FILES: readonly string[] = [
-  "studio/src/i18n/error-ui.json",
+  "studio/src/motion/i18n/error-ui.json",
   "studio/src/i18n/template-ui.json",
   "studio/src/i18n/template-search-ui.json",
   "studio/src/i18n/export-recovery-ui.json",

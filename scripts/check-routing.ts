@@ -307,10 +307,10 @@ export async function checkRouting(): Promise<void> {
     );
   }
 
-  const i18nDir = path.resolve(studioSrcDir, "i18n") + path.sep;
+  const i18nDirs = ["i18n", "motion/i18n"].map((dir) => path.resolve(studioSrcDir, dir) + path.sep);
   for (const file of graph.files) {
     assert.ok(
-      !(file.startsWith(i18nDir) && file.endsWith(".json")),
+      !(file.endsWith(".json") && i18nDirs.some((dir) => file.startsWith(dir))),
       `Studio App Shell must not statically import locale dictionary JSON "${path.relative(root, file)}" (import chain: ${formatChain(graph.fileChain.get(file))}).`,
     );
   }

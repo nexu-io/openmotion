@@ -24,7 +24,7 @@ const LEGACY_PARTIAL_UI_FILES = new Set<string>([
   "studio/src/i18n/design-ui.json",
   "studio/src/i18n/mcp-ui.json",
   "studio/src/i18n/platform-export-ui.json",
-  "studio/src/i18n/settings-ui.json",
+  "studio/src/motion/i18n/settings-ui.json",
   "studio/src/i18n/template-ui.json",
   "studio/src/i18n/transcript-ui.json",
 ]);
@@ -88,7 +88,7 @@ async function readJson<T>(relativePath: string): Promise<T> {
 export async function checkI18n(): Promise<void> {
   const supported = new Set<string>(NON_ENGLISH_LOCALES);
 
-  // 1. Manifest <-> disk file parity for studio/src/i18n/*.json and skill-library/*.json
+  // 1. Manifest <-> disk file parity for Studio and Motion locale sources
   const registeredPaths = new Set<string>(
     NON_ENGLISH_LOCALES.map((locale) => `studio/src/i18n/${locale}.json`),
   );
@@ -103,18 +103,15 @@ export async function checkI18n(): Promise<void> {
     }
   }
 
-  for (const entry of await readdir(path.join(root, "studio/src/i18n"))) {
-    if (!entry.endsWith(".json")) continue;
-    const rel = `studio/src/i18n/${entry}`;
-    assert.ok(
-      registeredPaths.has(rel),
-      `Unregistered i18n JSON file "${rel}". Add it to I18N_EXTENSION_SOURCES in studio/src/motion/i18n/manifest.ts.`,
-    );
-  }
-  for (const entry of await readdir(path.join(root, "studio/src/i18n/skill-library"))) {
-    if (!entry.endsWith(".json")) continue;
-    const rel = `studio/src/i18n/skill-library/${entry}`;
-    assert.ok(registeredPaths.has(rel), `Unregistered skill-library locale file "${rel}".`);
+  for (const dir of ["studio/src/i18n", "studio/src/i18n/skill-library", "studio/src/motion/i18n"]) {
+    for (const entry of await readdir(path.join(root, dir))) {
+      if (!entry.endsWith(".json")) continue;
+      const rel = `${dir}/${entry}`;
+      assert.ok(
+        registeredPaths.has(rel),
+        `Unregistered i18n JSON file "${rel}". Add it to I18N_EXTENSION_SOURCES in studio/src/motion/i18n/manifest.ts.`,
+      );
+    }
   }
 
   // 2. Validate per-locale base dictionaries and skill-library dictionaries (strict 10-locale parity)

@@ -154,8 +154,13 @@ function packageProbe(t, code, files = {}) {
   for (const [name, body] of Object.entries({ "probe.ts": code, ...files })) {
     writeFileSync(join(dir, name), body(specifier));
   }
+  return buildPackageProbe(dir);
+}
+
+function buildPackageProbe(dir, root) {
   return build({
     configFile: fileURLToPath(new URL("./vite.config.ts", import.meta.url)),
+    root,
     logLevel: "silent",
     build: { lib: { entry: join(dir, "probe.ts"), fileName: "probe" }, write: false },
   });
@@ -208,8 +213,18 @@ test("the package build rejects virtual shell locale imports outside the i18n ad
 });
 
 test("the package build reports baseline rows without a matching input", async (t) => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "motion-package-")));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const studio = join(dir, "studio");
+  const shellInput = "studio/src/i18n/auth-recovery-ui.json";
+  mkdirSync(join(studio, "src/i18n"), { recursive: true });
+  mkdirSync(join(dir, "scripts/boundary"), { recursive: true });
+  writeFileSync(join(dir, shellInput), "{}");
+  writeFileSync(join(dir, "scripts/boundary/shell-files.txt"), shellInput + "\n");
+  writeFileSync(join(dir, "scripts/boundary/motion-package-graph-baseline.txt"), shellInput + "\n");
+  writeFileSync(join(dir, "probe.ts"), "export const value = 42;");
   await assert.rejects(
-    packageProbe(t, () => "export const value = 42;"),
+    buildPackageProbe(dir, studio),
     /Remove unused studio\/src\/i18n\/auth-recovery-ui\.json from scripts\/boundary\/motion-package-graph-baseline\.txt/,
   );
 });
