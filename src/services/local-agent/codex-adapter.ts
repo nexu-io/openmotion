@@ -121,13 +121,12 @@ export function buildCodexArgs(input: {
   args.push(
     '--json',
     '--skip-git-repo-check',
-    '--ignore-user-config',
     '-c',
     'sandbox_mode="read-only"',
+    // Preserve user's ~/.codex/config.toml provider/gateway/catalog settings (e.g. custom model_provider)
+    // while scoping MCP servers to the ephemeral OpenMotion endpoint only.
     '-c',
-    `mcp_servers.openmotion.url=${tomlQuote(input.mcpUrl)}`,
-    '-c',
-    `mcp_servers.openmotion.http_headers={Authorization=${tomlQuote(`Bearer ${input.bearerToken}`)}}`,
+    `mcp_servers={openmotion={url=${tomlQuote(input.mcpUrl)},http_headers={Authorization=${tomlQuote(`Bearer ${input.bearerToken}`)}}}}`,
   );
   if (input.model?.trim()) {
     args.push('-m', input.model.trim());

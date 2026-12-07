@@ -16,6 +16,7 @@ import { useProviderDirectory } from './useProviderDirectory';
 import { gatewayRequest } from './gatewayClient';
 import { SettingsError, SettingsLoading, Toggle } from './settingsPrimitives';
 import { AgentSettings } from './AgentSettings';
+import { LocalAgentDefaultsCard } from '../components/agent/LocalAgentDefaultsCard';
 import { DiagnosticExport, useDiagnosticExportAvailable } from './DiagnosticExport';
 import { discord, feishu } from './CommunityLink';
 import { GITHUB_REPOSITORY, repositorySupportLinks } from './githubRepository';
@@ -175,6 +176,7 @@ function DefaultModels({ openProviders, openAccount, openSignIn }: { openProvide
     <div className="om-settings-page">
       <h1 className="om-title">{t('Default models')}</h1>
       <p className="om-muted">{t('Choose the workspace default model for each media capability on the OpenDesign Model Gateway.')}</p>
+      <LocalAgentDefaultsCard context="models" />
       {signedOut ? <ModelSettingsSignInGuide openAccount={openSignIn} /> : directory.error ? <SettingsError retry={directory.refresh} /> : !directory.data ? <SettingsLoading /> : (
         <>
           {!hasModels && (
@@ -255,6 +257,7 @@ function GeneralSettings({ openConnections }: { openConnections: () => void }) {
           <Button variant="ghost" className="om-button h-auto" onClick={openConnections}>{t('Set up connection')}</Button>
         </div>
       </div>
+      <LocalAgentDefaultsCard context="general" />
       <DesktopAppSettings />
       <section className="om-card om-card-stack">
         <h2 className="om-subtitle">{t('Keyboard shortcuts')}</h2>

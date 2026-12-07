@@ -623,6 +623,12 @@ export function MotionPromptHero({
                             {model.label}
                           </MenuRadioItem>
                         ))}
+                        {selectedModel !== DEFAULT_MODEL_SENTINEL &&
+                          !item.models.some((model) => model.id === selectedModel) && (
+                            <MenuRadioItem value={selectedModel} closeOnClick>
+                              {selectedModel}
+                            </MenuRadioItem>
+                          )}
                       </MenuRadioGroup>
                     </MenuSubmenu>
                   );

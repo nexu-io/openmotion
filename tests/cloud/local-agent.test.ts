@@ -226,9 +226,13 @@ describe('CodexCliAdapter stream parser and args', () => {
     });
     assert.equal(firstArgs[0], 'exec');
     assert.ok(firstArgs.includes('--json'));
-    assert.ok(firstArgs.includes('--ignore-user-config'));
+    assert.ok(!firstArgs.includes('--ignore-user-config'));
     assert.ok(firstArgs.includes('sandbox_mode="read-only"'));
-    assert.ok(firstArgs.includes('mcp_servers.openmotion.url="http://127.0.0.1:4173/mcp"'));
+    assert.ok(
+      firstArgs.includes(
+        'mcp_servers={openmotion={url="http://127.0.0.1:4173/mcp",http_headers={Authorization="Bearer om_pat_test"}}}',
+      ),
+    );
     assert.equal(firstArgs.at(-1), '-');
 
     const resumeArgs = buildCodexArgs({

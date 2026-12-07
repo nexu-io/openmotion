@@ -299,8 +299,17 @@ export function AgentSidebarPanel({
         ...(model.description ? { description: model.description } : {}),
       });
     }
+    if (
+      selectedModelValue !== DEFAULT_MODEL_SENTINEL &&
+      !items.some((item) => item.value === selectedModelValue)
+    ) {
+      items.push({
+        value: selectedModelValue,
+        label: selectedModelValue,
+      });
+    }
     return items;
-  }, [activeProviderStatus, t]);
+  }, [activeProviderStatus, selectedModelValue, t]);
 
   const canSend =
     Boolean(projectId) &&

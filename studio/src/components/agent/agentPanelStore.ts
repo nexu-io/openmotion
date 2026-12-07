@@ -1,12 +1,13 @@
 import { create } from 'zustand';
-import type {
-  AgentStreamEvent,
-  AgentWorkflowMode,
-  LocalAgentBridgeStatus,
-  LocalAgentChatMessage,
-  LocalAgentEditorContext,
-  LocalAgentProviderId,
-  LocalAgentToolStep,
+import {
+  isLocalAgentProviderId,
+  type AgentStreamEvent,
+  type AgentWorkflowMode,
+  type LocalAgentBridgeStatus,
+  type LocalAgentChatMessage,
+  type LocalAgentEditorContext,
+  type LocalAgentProviderId,
+  type LocalAgentToolStep,
 } from '../../../../shared/local-agent-chat';
 import {
   abortLocalAgentRun,
@@ -45,6 +46,67 @@ export interface PendingAgentPrompt {
 
 const PENDING_PROMPT_STORAGE_KEY = 'openmotion.pending-agent-prompt.v1';
 const PENDING_PROMPT_TTL_MS = 120_000;
+export const LOCAL_AGENT_DEFAULTS_STORAGE_KEY = 'openmotion.local-agent.defaults.v1';
+
+export interface LocalAgentDefaultPreferences {
+  readonly defaultProvider: LocalAgentProviderId | null;
+  readonly defaultModelByProvider: Partial<Record<LocalAgentProviderId, string>>;
+}
+
+export function readPersistedLocalAgentDefaults(): LocalAgentDefaultPreferences {
+  if (typeof window === 'undefined') {
+    return { defaultProvider: null, defaultModelByProvider: {} };
+  }
+  try {
+    const raw = window.localStorage.getItem(LOCAL_AGENT_DEFAULTS_STORAGE_KEY);
+    if (!raw) return { defaultProvider: null, defaultModelByProvider: {} };
+    const parsed = JSON.parse(raw) as {
+      defaultProvider?: unknown;
+      defaultModelByProvider?: unknown;
+    };
+    const defaultProvider = isLocalAgentProviderId(parsed?.defaultProvider)
+      ? parsed.defaultProvider
+      : null;
+    const defaultModelByProvider: Partial<Record<LocalAgentProviderId, string>> = {};
+    if (parsed?.defaultModelByProvider && typeof parsed.defaultModelByProvider === 'object') {
+      for (const [key, value] of Object.entries(parsed.defaultModelByProvider)) {
+        if (isLocalAgentProviderId(key) && typeof value === 'string') {
+          const trimmed = value.trim();
+          if (trimmed) defaultModelByProvider[key] = trimmed;
+        }
+      }
+    }
+    return { defaultProvider, defaultModelByProvider };
+  } catch {
+    return { defaultProvider: null, defaultModelByProvider: {} };
+  }
+}
+
+function persistLocalAgentDefaults(prefs: LocalAgentDefaultPreferences): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const cleanModels: Partial<Record<LocalAgentProviderId, string>> = {};
+    for (const [key, value] of Object.entries(prefs.defaultModelByProvider)) {
+      if (isLocalAgentProviderId(key) && typeof value === 'string') {
+        const trimmed = value.trim();
+        if (trimmed) cleanModels[key] = trimmed;
+      }
+    }
+    if (!prefs.defaultProvider && Object.keys(cleanModels).length === 0) {
+      window.localStorage.removeItem(LOCAL_AGENT_DEFAULTS_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(
+        LOCAL_AGENT_DEFAULTS_STORAGE_KEY,
+        JSON.stringify({
+          defaultProvider: prefs.defaultProvider,
+          defaultModelByProvider: cleanModels,
+        }),
+      );
+    }
+  } catch {
+    // localStorage may be unavailable in restricted contexts
+  }
+}
 
 function persistPendingPrompt(entry: PendingAgentPrompt | null): void {
   try {
@@ -92,6 +154,9 @@ interface AgentPanelStoreState {
   status: LocalAgentBridgeStatus | null;
   loadingStatus: boolean;
   statusError: string | null;
+  defaultProvider: LocalAgentProviderId | null;
+  defaultModelByProvider: Partial<Record<LocalAgentProviderId, string>>;
+  providerExplicitlySelected: boolean;
   provider: LocalAgentProviderId;
   modelByProvider: Partial<Record<LocalAgentProviderId, string>>;
   mode: AgentWorkflowMode;
@@ -103,6 +168,9 @@ interface AgentPanelStoreState {
   loadProjectHistory: (projectId: string) => Promise<void>;
   setProvider: (provider: LocalAgentProviderId) => void;
   setModel: (provider: LocalAgentProviderId, model: string) => void;
+  setDefaultAgent: (provider: LocalAgentProviderId) => void;
+  setDefaultModel: (provider: LocalAgentProviderId, model: string) => void;
+  syncDefaultsFromStorage: () => void;
   setMode: (mode: AgentWorkflowMode) => void;
   setIncludeContext: (include: boolean) => void;
   queuePendingPrompt: (entry: { projectId: string; prompt: string; mode?: AgentWorkflowMode }) => void;
@@ -130,12 +198,17 @@ function getProjectSlice(byProject: Record<string, ProjectAgentState>, projectId
   return byProject[projectId] ?? EMPTY_PROJECT_STATE;
 }
 
+const initialDefaults = readPersistedLocalAgentDefaults();
+
 export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
   status: null,
   loadingStatus: false,
   statusError: null,
-  provider: 'claude',
-  modelByProvider: {},
+  defaultProvider: initialDefaults.defaultProvider,
+  defaultModelByProvider: initialDefaults.defaultModelByProvider,
+  providerExplicitlySelected: false,
+  provider: initialDefaults.defaultProvider ?? 'claude',
+  modelByProvider: { ...initialDefaults.defaultModelByProvider },
   mode: 'auto',
   includeContext: true,
   pendingPrompt: null,
@@ -147,9 +220,23 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
     try {
       const rawStatus = await fetchLocalAgentStatus(forceRefresh);
       const providers = Array.isArray(rawStatus?.providers) ? rawStatus.providers : [];
-      const currentProvider = get().provider;
-      const currentInstalled = providers.some((p) => p.id === currentProvider && p.installed);
-      const nextProvider = currentInstalled ? currentProvider : (rawStatus?.defaultProvider ?? currentProvider);
+      const state = get();
+      const isInstalled = (id: LocalAgentProviderId | null | undefined): id is LocalAgentProviderId =>
+        Boolean(id && providers.some((p) => p.id === id && p.installed));
+      const preferredDefault: LocalAgentProviderId = isInstalled(state.defaultProvider)
+        ? state.defaultProvider
+        : isInstalled(rawStatus?.defaultProvider)
+          ? rawStatus.defaultProvider
+          : providers.find((p) => p.installed)?.id ?? state.provider;
+      const nextProvider: LocalAgentProviderId = state.providerExplicitlySelected
+        ? (isInstalled(state.provider) ? state.provider : preferredDefault)
+        : preferredDefault;
+      const nextModels: Partial<Record<LocalAgentProviderId, string>> = { ...state.modelByProvider };
+      for (const [key, value] of Object.entries(state.defaultModelByProvider)) {
+        if (isLocalAgentProviderId(key) && typeof value === 'string' && nextModels[key] === undefined) {
+          nextModels[key] = value;
+        }
+      }
       const status: LocalAgentBridgeStatus = {
         enabled: Boolean(rawStatus?.enabled),
         defaultProvider: rawStatus?.defaultProvider ?? nextProvider,
@@ -161,6 +248,7 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
         loadingStatus: false,
         statusError: null,
         provider: nextProvider,
+        modelByProvider: nextModels,
       });
       return status;
     } catch (error) {
@@ -224,7 +312,18 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
   },
 
   setProvider(provider) {
-    set({ provider });
+    set((state) => {
+      const fallbackModel = state.defaultModelByProvider[provider];
+      const nextModels =
+        state.modelByProvider[provider] === undefined && fallbackModel
+          ? { ...state.modelByProvider, [provider]: fallbackModel }
+          : state.modelByProvider;
+      return {
+        provider,
+        providerExplicitlySelected: true,
+        modelByProvider: nextModels,
+      };
+    });
   },
 
   setModel(provider, model) {
@@ -234,6 +333,74 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
         [provider]: model,
       },
     }));
+  },
+
+  setDefaultAgent(provider) {
+    set((state) => {
+      persistLocalAgentDefaults({
+        defaultProvider: provider,
+        defaultModelByProvider: state.defaultModelByProvider,
+      });
+      return {
+        defaultProvider: provider,
+        provider,
+        providerExplicitlySelected: false,
+        modelByProvider: {
+          ...state.modelByProvider,
+          [provider]: state.defaultModelByProvider[provider] ?? '',
+        },
+      };
+    });
+  },
+
+  setDefaultModel(provider, model) {
+    set((state) => {
+      const trimmed = model.trim();
+      const nextDefaultModels: Partial<Record<LocalAgentProviderId, string>> = {
+        ...state.defaultModelByProvider,
+      };
+      if (trimmed) {
+        nextDefaultModels[provider] = trimmed;
+      } else {
+        delete nextDefaultModels[provider];
+      }
+      const nextDefaultProvider = state.defaultProvider ?? provider;
+      persistLocalAgentDefaults({
+        defaultProvider: nextDefaultProvider,
+        defaultModelByProvider: nextDefaultModels,
+      });
+      return {
+        defaultProvider: nextDefaultProvider,
+        defaultModelByProvider: nextDefaultModels,
+        provider: nextDefaultProvider,
+        providerExplicitlySelected: false,
+        modelByProvider: {
+          ...state.modelByProvider,
+          [provider]: trimmed,
+        },
+      };
+    });
+  },
+
+  syncDefaultsFromStorage() {
+    const persisted = readPersistedLocalAgentDefaults();
+    set((state) => {
+      const providers = state.status?.providers ?? [];
+      const isInstalled = (id: LocalAgentProviderId | null | undefined): id is LocalAgentProviderId =>
+        Boolean(id && (providers.length === 0 || providers.some((p) => p.id === id && p.installed)));
+      const nextProvider = isInstalled(persisted.defaultProvider)
+        ? persisted.defaultProvider
+        : state.status?.defaultProvider ?? state.provider;
+      return {
+        defaultProvider: persisted.defaultProvider,
+        defaultModelByProvider: persisted.defaultModelByProvider,
+        provider: state.providerExplicitlySelected ? state.provider : nextProvider,
+        modelByProvider: {
+          ...persisted.defaultModelByProvider,
+          ...(state.providerExplicitlySelected ? state.modelByProvider : {}),
+        },
+      };
+    });
   },
 
   setMode(mode) {
@@ -582,3 +749,11 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
     });
   },
 }));
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === LOCAL_AGENT_DEFAULTS_STORAGE_KEY) {
+      useAgentPanelStore.getState().syncDefaultsFromStorage();
+    }
+  });
+}
