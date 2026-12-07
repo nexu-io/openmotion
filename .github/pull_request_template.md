@@ -6,6 +6,20 @@ Describe the use case and problem this PR addresses.
 
 Describe the behavior or contribution reviewers should inspect.
 
+## Change scope
+
+Check all applicable scopes and add the requested evidence under Validation.
+
+- [ ] Product frontend (`studio/`, `packages/motion/`, `web/`).
+  Link the preview environment and obtain one approval from any reviewer.
+- [ ] Product backend (`src/`, `gateway/`, and service entry points in `src/entrypoints/` and `server.ts`).
+  Include a passing lane validation record and obtain approval from a backend code owner.
+- [ ] Database schema or migrations (`src/db/`, `drizzle.config.ts`).
+  Include a passing lane validation record and obtain approval from the designated backend reviewer.
+- [ ] Content (templates in `templates/`, `template-library/`, or `library/templates/`,
+  skills in `skills/`, translation JSON in `studio/src/i18n/`, or documentation including `docs/`).
+  Record the passing content checks and obtain one approval from any reviewer.
+
 ## Validation
 
 List checks actually run and their results. Mark unrun checks explicitly; include relevant preview or reproduction evidence.
