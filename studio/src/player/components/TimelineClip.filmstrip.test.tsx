@@ -150,7 +150,8 @@ describe("Filmstrip clips", () => {
     const clip = render("video").querySelector(".timeline-clip");
     expect(clip?.classList.contains("is-selected")).toBe(true);
     expect(css).toMatch(/--timeline-clip-radius:\s*var\(--motion-radius-sm\);/);
-    expect(css).toMatch(/--motion-radius-sm:\s*4px;/);
+    expect(css).toMatch(/--od-radius-sm:\s*4px;/);
+    expect(css).toMatch(/--motion-radius-sm:\s*var\(--od-radius-sm\);/);
     expect(css).toMatch(
       /\.timeline-clip\.is-selected,\s*\.timeline-clip\[data-active\]\.is-selected\s*\{[^}]*outline:\s*3px solid var\(--timeline-clip-selection\);[^}]*outline-offset:\s*0;/,
     );
