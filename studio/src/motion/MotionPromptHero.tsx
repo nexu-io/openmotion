@@ -14,40 +14,33 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { isVideoStudioOnlyMode } from '../../../shared/product-profile';
+import {
+  AGENT_ATTACHMENT_ACCEPT,
+  MAX_AGENT_ATTACHMENTS,
+  agentAttachmentIcon,
+  appendUniqueAttachments,
+  composePromptWithAttachments,
+  formatAttachmentSize,
+  revokeAttachmentPreviews,
+  uploadAttachmentsToProject,
+  type PendingAgentAttachment,
+} from '../components/agent/agentAttachments';
 import { useAgentPanelStore } from '../components/agent/agentPanelStore';
-import { useDockLayoutStore } from '../components/dock/dockLayoutStore';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSubmenu } from '../components/ui/Menu';
-import {
-  buildProjectUploadTargetPath,
-  isCloudDirectUploadFile,
-  uploadCloudProjectFile,
-} from '../hooks/cloudProjectUpload';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
-import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { studioApiFetch } from '../utils/studioApiFetch';
 import { reportCreativeClick } from './exploreTracking';
 import { useWorkspaceChrome } from './WorkspaceChromeContext';
 import './motionPromptHero.css';
 
 const DEFAULT_MODEL_SENTINEL = '__default__';
-const MAX_ATTACHMENTS = 8;
-const ATTACHMENT_ACCEPT =
-  'image/*,video/*,audio/*,.svg,.pdf,.txt,.md,.json,.csv,.woff,.woff2,.ttf,.otf';
 
 interface PromptSuggestion {
   readonly id: string;
   readonly label: string;
   readonly prompt: string;
-}
-
-interface PendingAttachment {
-  readonly id: string;
-  readonly file: File;
-  readonly previewUrl: string | null;
-  readonly kind: 'image' | 'video' | 'audio' | 'file';
 }
 
 const PROMPT_SUGGESTIONS: readonly PromptSuggestion[] = [
@@ -83,7 +76,7 @@ const PROMPT_SUGGESTIONS: readonly PromptSuggestion[] = [
   },
 ];
 
-function deriveProjectTitle(prompt: string, attachments: readonly PendingAttachment[]): string {
+function deriveProjectTitle(prompt: string, attachments: readonly PendingAgentAttachment[]): string {
   const normalized = prompt.replace(/\s+/g, ' ').trim();
   if (normalized) {
     const firstSentence = normalized.split(/[。！？.!?\n]/, 1)[0]?.trim() || normalized;
@@ -94,101 +87,6 @@ function deriveProjectTitle(prompt: string, attachments: readonly PendingAttachm
   if (!firstFile) return '';
   const stem = firstFile.replace(/\.[^.]+$/, '').trim() || firstFile;
   return stem.length > 48 ? `${stem.slice(0, 48).trimEnd()}…` : stem;
-}
-
-function classifyAttachment(file: File): PendingAttachment['kind'] {
-  if (file.type.startsWith('image/') || /\.(?:png|jpe?g|webp|gif|svg|avif)$/i.test(file.name)) return 'image';
-  if (file.type.startsWith('video/') || /\.(?:mp4|webm|mov|m4v)$/i.test(file.name)) return 'video';
-  if (file.type.startsWith('audio/') || /\.(?:mp3|wav|m4a|ogg|aac|flac)$/i.test(file.name)) return 'audio';
-  return 'file';
-}
-
-function attachmentIcon(kind: PendingAttachment['kind']): string {
-  if (kind === 'image') return 'image-line';
-  if (kind === 'video') return 'film-line';
-  if (kind === 'audio') return 'music-2-line';
-  return 'file-text-line';
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function fileSignature(file: File): string {
-  return `${file.name}:${file.size}:${file.lastModified}`;
-}
-
-async function uploadAttachmentsToProject(
-  projectId: string,
-  files: readonly File[],
-): Promise<{ uploadedPaths: string[]; failedCount: number }> {
-  const uploadedPaths: string[] = [];
-  let failedCount = 0;
-  const isCloudMode = getCachedCloudDisklessMode();
-  const directFiles: File[] = [];
-  const legacyFiles: File[] = [];
-
-  for (const file of files) {
-    if (isCloudMode && isCloudDirectUploadFile(file)) {
-      directFiles.push(file);
-    } else {
-      legacyFiles.push(file);
-    }
-  }
-
-  if (directFiles.length > 0) {
-    const reserved = new Set<string>();
-    for (const file of directFiles) {
-      const targetPath = buildProjectUploadTargetPath(file.name, 'assets', reserved);
-      reserved.add(targetPath);
-      try {
-        const outcome = await uploadCloudProjectFile({ projectId, file, targetPath });
-        if (outcome.status === 'imported' && outcome.path) {
-          uploadedPaths.push(outcome.path);
-        } else {
-          failedCount += 1;
-        }
-      } catch {
-        failedCount += 1;
-      }
-    }
-  }
-
-  if (legacyFiles.length > 0) {
-    try {
-      const formData = new FormData();
-      for (const file of legacyFiles) {
-        formData.append('file', file);
-      }
-      const res = await studioApiFetch(
-        `/api/projects/${encodeURIComponent(projectId)}/upload?dir=assets`,
-        { method: 'POST', body: formData },
-      );
-      if (res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { files?: string[] };
-        const paths = Array.isArray(data.files) ? data.files : [];
-        uploadedPaths.push(...paths);
-        if (paths.length < legacyFiles.length) {
-          failedCount += legacyFiles.length - paths.length;
-        }
-      } else {
-        failedCount += legacyFiles.length;
-      }
-    } catch {
-      failedCount += legacyFiles.length;
-    }
-  }
-
-  return { uploadedPaths, failedCount };
-}
-
-function composePromptWithAttachments(prompt: string, uploadedPaths: readonly string[], fallbackPrompt: string): string {
-  const base = prompt.trim() || fallbackPrompt;
-  if (uploadedPaths.length === 0) return base;
-  const list = uploadedPaths.map((p) => `- ${p}`).join('\n');
-  return `${base}\n\nAttached project files (already uploaded to this project):\n${list}`;
 }
 
 export interface MotionPromptHeroProps {
@@ -207,14 +105,14 @@ export function MotionPromptHero({
   const toast = useToast();
   const videoStudioOnly = isVideoStudioOnlyMode();
   const [prompt, setPrompt] = useState('');
-  const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [attachments, setAttachments] = useState<PendingAgentAttachment[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'creating' | 'uploading'>('idle');
   const inputId = useId();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const attachmentsRef = useRef<PendingAttachment[]>([]);
+  const attachmentsRef = useRef<PendingAgentAttachment[]>([]);
   attachmentsRef.current = attachments;
 
   const agentStatus = useAgentPanelStore((s) => s.status);
@@ -231,13 +129,7 @@ export function MotionPromptHero({
   }, [guestMode, agentStatus, agentStatusError, loadAgentStatus]);
 
   useEffect(() => {
-    return () => {
-      for (const item of attachmentsRef.current) {
-        if (item.previewUrl) {
-          try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
-        }
-      }
-    };
+    return () => revokeAttachmentPreviews(attachmentsRef.current);
   }, []);
 
   const providerList = useMemo(
@@ -269,35 +161,12 @@ export function MotionPromptHero({
       if (incoming.length === 0) return;
       let hitLimit = false;
       setAttachments((previous) => {
-        const existing = new Set(previous.map((item) => fileSignature(item.file)));
-        const next = [...previous];
-        for (const file of incoming) {
-          if (existing.has(fileSignature(file))) continue;
-          if (next.length >= MAX_ATTACHMENTS) {
-            hitLimit = true;
-            break;
-          }
-          const kind = classifyAttachment(file);
-          let previewUrl: string | null = null;
-          if (kind === 'image' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-            try {
-              previewUrl = URL.createObjectURL(file);
-            } catch {
-              previewUrl = null;
-            }
-          }
-          next.push({
-            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-            file,
-            previewUrl,
-            kind,
-          });
-          existing.add(fileSignature(file));
-        }
-        return next;
+        const result = appendUniqueAttachments(previous, incoming);
+        hitLimit = result.hitLimit;
+        return result.next;
       });
       if (hitLimit) {
-        toast.showToast(t('Up to {count} attachments per prompt.', { count: MAX_ATTACHMENTS }), 'info', 'feedback');
+        toast.showToast(t('Up to {count} attachments per prompt.', { count: MAX_AGENT_ATTACHMENTS }), 'info', 'feedback');
       }
     },
     [t, toast],
@@ -306,20 +175,14 @@ export function MotionPromptHero({
   const removeAttachment = useCallback((id: string) => {
     setAttachments((previous) => {
       const target = previous.find((item) => item.id === id);
-      if (target?.previewUrl) {
-        try { URL.revokeObjectURL(target.previewUrl); } catch { /* ignore */ }
-      }
+      if (target) revokeAttachmentPreviews([target]);
       return previous.filter((item) => item.id !== id);
     });
   }, []);
 
   const clearAttachments = useCallback(() => {
     setAttachments((previous) => {
-      for (const item of previous) {
-        if (item.previewUrl) {
-          try { URL.revokeObjectURL(item.previewUrl); } catch { /* ignore */ }
-        }
-      }
+      revokeAttachmentPreviews(previous);
       return [];
     });
   }, []);
@@ -413,10 +276,9 @@ export function MotionPromptHero({
             projectId: createdProjectId,
             prompt: finalPrompt,
             mode: 'auto',
+            ...(uploadedPaths.length > 0 ? { attachmentPaths: uploadedPaths } : {}),
           });
-          const dock = useDockLayoutStore.getState();
-          dock.activatePanel('agent');
-          dock.controller?.setGroupCollapsed?.('agent', false, true);
+          useAgentPanelStore.getState().setColumnOpen(true);
         },
       });
       if (created) {
@@ -471,7 +333,7 @@ export function MotionPromptHero({
           type="file"
           className="sr-only"
           multiple
-          accept={ATTACHMENT_ACCEPT}
+          accept={AGENT_ATTACHMENT_ACCEPT}
           aria-label={t('Add attachment')}
           onChange={handleFileChange}
         />
@@ -489,14 +351,14 @@ export function MotionPromptHero({
                   />
                 ) : (
                   <span className="om-motion-attachment-icon" aria-hidden="true">
-                    <RemixIcon name={attachmentIcon(item.kind)} size={14} />
+                    <RemixIcon name={agentAttachmentIcon(item.kind)} size={14} />
                   </span>
                 )}
                 <span className="om-motion-attachment-meta">
                   <span className="om-motion-attachment-name" title={item.file.name}>
                     {item.file.name}
                   </span>
-                  <span className="om-motion-attachment-size">{formatFileSize(item.file.size)}</span>
+                  <span className="om-motion-attachment-size">{formatAttachmentSize(item.file.size)}</span>
                 </span>
                 <IconButton
                   type="button"
@@ -536,7 +398,7 @@ export function MotionPromptHero({
               type="button"
               variant="plain"
               className="om-motion-composer-pill"
-              disabled={submitting || attachments.length >= MAX_ATTACHMENTS}
+              disabled={submitting || attachments.length >= MAX_AGENT_ATTACHMENTS}
               onClick={() => fileInputRef.current?.click()}
             >
               <RemixIcon name="add-line" size={14} />

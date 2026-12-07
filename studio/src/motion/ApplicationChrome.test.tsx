@@ -78,17 +78,13 @@ it('switches the shared locale from the account submenu and keeps settings in sy
   expect(document.querySelector('[role="menuitemradio"][aria-checked="true"]')?.textContent).toBe('简体中文');
 });
 
-it('uses the same direct GitHub destinations in the account menu and settings resources', async () => {
+it('hides upstream GitHub and community links in the account menu and settings resources', async () => {
   mountHost(<I18nProvider initialLocale="en"><ApplicationAccountMenu settings="help" openSettings={() => {}} /><SettingsCenter section="help" onSection={() => {}} openConnections={() => {}} /></I18nProvider>);
   await settle();
   await click(document.querySelector('[aria-label="Account menu"]'));
-  for (const [label, href] of [["What's new", 'https://github.com/nexu-io/openmotion/releases'], ['Feedback', 'https://github.com/nexu-io/openmotion/issues/new/choose']]) {
-    const links = [...document.querySelectorAll<HTMLAnchorElement>('a')].filter(link => link.textContent === label);
-    expect(links).toHaveLength(2);
-    expect(links.every(link => link.href === href && link.target === '_blank' && link.rel.includes('noopener'))).toBe(true);
-    expect(links.some(link => link.getAttribute('role') === 'menuitem')).toBe(true);
-    expect(links.some(link => link.closest('.om-settings-main'))).toBe(true);
-  }
+  const anchors = [...document.querySelectorAll<HTMLAnchorElement>('a')];
+  expect(anchors.some(link => /github\.com\/nexu-io\/openmotion/i.test(link.href))).toBe(false);
+  expect(anchors.some(link => /discord\.com|feishu\.cn/i.test(link.href))).toBe(false);
 });
 
 it('switches the theme from the appearance submenu without navigating to settings', async () => {

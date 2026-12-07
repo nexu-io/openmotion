@@ -11,8 +11,6 @@ import { TemplateCreators } from './TemplateCreators';
 import { templateCredit } from './templateCredits';
 import { GalleryIntro } from './GalleryIntro';
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
-import { GithubLogo } from '@phosphor-icons/react';
-import { templateRepositoryUrl } from './githubRepository';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { BrandSeriesCard, BrandStoriesDialog } from './BrandStories';
 import { prepareMotionDocumentDownload } from './motionDocument';
@@ -31,7 +29,7 @@ import { Popover } from '../components/ui/Popover';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { orderedPurposes } from './templateDiscoveryTaxonomy';
-import { templateContributionUrl, templateSubmissionPrompt } from './templateContribution';
+import { templateSubmissionPrompt } from './templateContribution';
 import styles from './TemplateLibraryDialog.module.css';
 import { TemplateMotionGuide } from './TemplateMotionGuide';
 import { RelatedTemplatePreviews } from './RelatedTemplatePreviews';
@@ -46,9 +44,11 @@ import * as tracking from './templateLibraryTracking';
 import type { DetailView, FilterAction, FilterGroup, Placement, Sort } from './templateLibraryTracking';
 import { hasDismissedLocalAgentHandoff, TemplateAiMediaPrepStrip, TemplateCopiedHandoffCard, TemplateHandoffSteps, TemplateOpenRecovery, type TemplateOpenProgress } from './TemplateHandoffInfo';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
+import { useAgentPanelStore } from '../components/agent/agentPanelStore';
+import { RemixIcon } from '../icons/RemixIcons';
 import { copyTextToClipboard, copyTextWithMethod } from '../utils/clipboard';
 import { TemplateDetailReview, TemplateProductionNotes, TemplateGuideReview, TemplateReviewSpecs } from './TemplateDetailReview';
-import { templateHandoffEnabled, templateHandoffPrompt, preparedTemplateProjects, pendingTemplateProjects, rememberTemplateRequest, forgetTemplateRequest, TemplatePreparationBlockedError, findPreparedTemplate, type PreparedTemplateProject } from './templateHandoff';
+import { buildLocalAgentTemplatePrompt, templateHandoffEnabled, templateHandoffPrompt, preparedTemplateProjects, pendingTemplateProjects, rememberTemplateRequest, forgetTemplateRequest, TemplatePreparationBlockedError, findPreparedTemplate, type PreparedTemplateProject } from './templateHandoff';
 import { useAccountSummary } from './AccountSettings';
 import { openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
 
@@ -97,9 +97,23 @@ function DetailScroll({ enabled, container, children }: { enabled: boolean; cont
 
 export function TemplateLibraryDialog(props: Props) {
   const { t, locale } = useI18n();
+  const isZh = locale.toLowerCase().startsWith('zh');
   const chrome = useOptionalWorkspaceChrome();
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary({ eager: cloudWeb });
+  const localAgentStatus = useAgentPanelStore((s) => s.status);
+  const loadLocalAgentStatus = useAgentPanelStore((s) => s.loadStatus);
+  const canDirectRecreate = Boolean(
+    chrome &&
+      localAgentStatus?.enabled &&
+      localAgentStatus.providers.some((provider) => provider.installed),
+  );
+  const [recreating, setRecreating] = useState(false);
+  useEffect(() => {
+    if (props.open && chrome && !localAgentStatus) {
+      void loadLocalAgentStatus();
+    }
+  }, [props.open, chrome, localAgentStatus, loadLocalAgentStatus]);
   const { detailOnly = false, initialTemplate } = props;
   const [discoverySeed] = useState(() => Math.floor(Math.random() * 4294967296));
   const [brandStory, setBrandStory] = useState<{ series: BrandSeries; view: SeriesView } | null>(null);
@@ -602,6 +616,10 @@ export function TemplateLibraryDialog(props: Props) {
     setCopiedHandoff(false);
     if (!preview) return;
     setPromptError(false);
+    if (canDirectRecreate) {
+      setPrompt(buildLocalAgentTemplatePrompt(preview, locale));
+      return;
+    }
     if (handoffPreview || blackFridayReference(preview.id, locale)) {
       setPrompt(templateHandoffPrompt(preview, locale));
       return;
@@ -615,7 +633,70 @@ export function TemplateLibraryDialog(props: Props) {
     }
     void loadPrompt();
     return () => { cancelled = true; };
-  }, [preview, handoffPreview, locale, promptAttempt]);
+  }, [preview, canDirectRecreate, handoffPreview, locale, promptAttempt]);
+  async function recreateWithLocalAgent(template: GalleryTemplate | null = preview) {
+    if (!template || !chrome || recreating || props.busy || props.openingDisabled) return;
+    const signedOut = cloudWeb && account?.state === 'signed-out';
+    if (props.guestMode && props.onGuestTemplateSignIn) {
+      props.onGuestTemplateSignIn(template.id, crypto.randomUUID());
+      return;
+    }
+    if (signedOut) {
+      openEntitlementModal({ mode: 'guest', hookId: 'template_use' });
+      return;
+    }
+    const agentPrompt = buildLocalAgentTemplatePrompt(template, locale);
+    const view = detailView.current;
+    tracking.reportUseClicked(template, 'recreate', view);
+    setRecreating(true);
+    try {
+      if (isEditableTemplate(template) && props.onPrepareTemplate && props.onOpenProject) {
+        const requestId = progressRef.current[template.id]?.requestId ?? crypto.randomUUID();
+        const existing = progressRef.current[template.id]?.result;
+        const prepared = existing ?? (await props.onPrepareTemplate(template, requestId));
+        useAgentPanelStore.getState().queuePendingPrompt({
+          projectId: prepared.projectId,
+          prompt: agentPrompt,
+          mode: 'template',
+        });
+        useAgentPanelStore.getState().setColumnOpen(true);
+        const opened = await props.onOpenProject(prepared.projectId);
+        if (opened) {
+          detail.current?.close();
+          setBrandStory(null);
+        }
+        return;
+      }
+
+      const created = await chrome.workspace.create(undefined, undefined, {
+        title: template.title,
+        onCreated: (createdProjectId) => {
+          useAgentPanelStore.getState().queuePendingPrompt({
+            projectId: createdProjectId,
+            prompt: agentPrompt,
+            mode: 'template',
+          });
+          useAgentPanelStore.getState().setColumnOpen(true);
+        },
+      });
+      if (created) {
+        detail.current?.close();
+        setBrandStory(null);
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error && err.message
+          ? err.message
+          : isZh
+            ? '启动本地 Agent 复刻失败，请重试。'
+            : 'Could not start local Agent recreation. Please try again.',
+        'error',
+        'feedback',
+      );
+    } finally {
+      setRecreating(false);
+    }
+  }
   async function copy(submit = false) {
     if (!prompt) return;
     const text = submit ? templateSubmissionPrompt(prompt, handoffPreview ? locale : 'en') : prompt;
@@ -769,7 +850,7 @@ export function TemplateLibraryDialog(props: Props) {
     <main className={styles.results} aria-busy={loading}>
       {missingTemplate && <div className={styles.empty} role="alert"><p>{t('This template is no longer available.')}</p><Button variant="plain" onClick={closeDetail}>{t('View all templates')}</Button></div>}
       <div className={brandsOnly ? storyStyles.brandGrid : styles.grid}>
-        {!showEmptyRecovery && <GalleryIntro eyebrow={brandsOnly ? t('TOP 100 / Brand series') : t('Made to move.')} title={brandsOnly ? t('Find ideas for your next launch.') : t('Find your next motion.')} description={brandsOnly ? t('Browse by brand and follow their launches over time. Pick a video and make it your own.') : t('Explore the details. Find a direction. Make it your own.')} count={introCount} disabled={!visible.length || !complete} onSurprise={surprise} submitLabel={t('Submit template')} submitUrl={templateContributionUrl} onSubmit={() => tracking.reportDiscoveryClick('submit_video', listContext())}
+        {!showEmptyRecovery && <GalleryIntro eyebrow={brandsOnly ? t('TOP 100 / Brand series') : t('Made to move.')} title={brandsOnly ? t('Find ideas for your next launch.') : t('Find your next motion.')} description={brandsOnly ? t('Browse by brand and follow their launches over time. Pick a video and make it your own.') : t('Explore the details. Find a direction. Make it your own.')} count={introCount} disabled={!visible.length || !complete} onSurprise={surprise}
           afterActions={!query.trim() && <div className={`om-media-detail-actions ${styles.referenceEntry}`}>
             <span className={styles.referenceEntryLabel}>{t('Nothing suitable?')}</span>
             <Button variant="ghost" type="button" className="om-button h-auto" data-reference-entry="library_home" aria-haspopup="dialog" aria-label={t('Paste a video link to make your own')} onClick={event => {
@@ -814,7 +895,7 @@ export function TemplateLibraryDialog(props: Props) {
     </main>}
     {props.open && referenceTrigger && <TemplateReferenceDialog trigger={referenceTrigger} onClose={() => setReferenceTrigger(null)}
       onActivity={listContext} showToast={(message, kind) => showToast(message, kind, 'feedback')} />}
-    {props.open && brandStory && <BrandStoriesDialog key={brandStory.view.series_view_id} series={brandStory.series} trackingView={brandStory.view} covered={Boolean(preview)} onCopy={copyBrandInstruction} onDownload={item => downloadMotion(item)} onClose={closeBrand} onTemplate={(item, guide) => { show(item, 'catalog', true, brandStory.view); if (guide) setGuideOpen(true); }} onCompare={purpose => {
+    {props.open && brandStory && <BrandStoriesDialog key={brandStory.view.series_view_id} series={brandStory.series} trackingView={brandStory.view} covered={Boolean(preview)} onCopy={copyBrandInstruction} onDirectRecreate={canDirectRecreate ? recreateWithLocalAgent : undefined} onDownload={item => downloadMotion(item)} onClose={closeBrand} onTemplate={(item, guide) => { show(item, 'catalog', true, brandStory.view); if (guide) setGuideOpen(true); }} onCompare={purpose => {
       const name = brandStory.series.name;
       closeBrand(); setBrandsOnly(false); setQuery(''); setEditableOnly(false); setSelected({ uses: [purpose] }); setCompareWithout(name);
     }} />}
@@ -854,23 +935,22 @@ export function TemplateLibraryDialog(props: Props) {
             {handoffPreview && <TemplateReviewSpecs template={preview} />}
             <div className={styles.creator}>
               <Identity template={preview} />
-              <div>{credit && props.onCreatorChange ? <Button variant="plain" className="om-text-link" onClick={() => chooseCreator(credit.id)}>{credit.name}</Button> : <strong>{preview.authorName || preview.author || preview.brand || 'OpenMotion'}</strong>}{preview.brand && preview.brand.trim().toLocaleLowerCase() !== (preview.authorName || preview.author || preview.brand).trim().toLocaleLowerCase() && <small>{preview.brand}</small>}</div>
-              {preview.sourceUrl && <Tooltip withinDialog wrap label={t('Source')}><a className={styles.sourceLink} href={preview.sourceUrl} target="_blank" rel="noreferrer" onClick={() => tracking.reportDetailLink(preview, 'view_source', detailView.current)} aria-label={t('Source')}><MotionIcon name="arrow-up-right" size={18} /></a></Tooltip>}
+              <div>{credit && props.onCreatorChange ? <Button variant="plain" className="om-text-link" onClick={() => chooseCreator(credit.id)}>{credit.name}</Button> : <strong>{preview.authorName || preview.author || preview.brand || 'LXZH Motion'}</strong>}{preview.brand && preview.brand.trim().toLocaleLowerCase() !== (preview.authorName || preview.author || preview.brand).trim().toLocaleLowerCase() && <small>{preview.brand}</small>}</div>
+              {preview.sourceUrl && !/github\.com\/nexu-io\/openmotion/i.test(preview.sourceUrl) && <Tooltip withinDialog wrap label={t('Source')}><a className={styles.sourceLink} href={preview.sourceUrl} target="_blank" rel="noreferrer" onClick={() => tracking.reportDetailLink(preview, 'view_source', detailView.current)} aria-label={t('Source')}><MotionIcon name="arrow-up-right" size={18} /></a></Tooltip>}
             </div>
-            {handoffPreview && <section className={styles.reviewResources} aria-label={t('Template resources')}>
-              <a className={`om-text-link ${styles.repositoryLink}`} data-quiet href={templateRepositoryUrl(preview)} target="_blank" rel="noreferrer" onClick={() => tracking.reportDetailLink(preview, 'view_repository', detailView.current)}><GithubLogo size={16} weight="fill" aria-hidden="true" />{t('View on GitHub')}</a>
+            {handoffPreview && preview.motionDocumentUrl && <section className={styles.reviewResources} aria-label={t('Template resources')}>
               <div className={styles.reviewResourceActions}>
-                {preview.motionDocumentUrl && <Tooltip withinDialog wrap label="motion.md" description={t('Download the shot and motion notes.')}>
+                <Tooltip withinDialog wrap label="motion.md" description={t('Download the shot and motion notes.')}>
                   <Button variant="plain" className={`om-text-link ${styles.repositoryLink}`} data-quiet disabled={downloading} onClick={() => void downloadMotion()}><MotionIcon name="download" size={17} />{t(downloading ? 'Downloading…' : 'Download motion.md')}</Button>
-                </Tooltip>}
+                </Tooltip>
               </div>
             </section>}
             {!handoffPreview && preview.description && <p className={styles.description}>{preview.description}</p>}
             {handoffPreview && <>
               <TemplateDetailReview template={preview} onCopyColor={color => { tracking.reportDetailAction(preview, 'copy_color', detailView.current); void copyTextToClipboard(color).then(ok => showToast(ok ? t('Copied {color}', { color }) : t('Could not copy color. Try again.'), ok ? 'info' : 'error')); }} onFilter={filterBy} />
             </>}
-            <section ref={instructionText} className={`${styles.instruction} ${handoffPreview ? styles.reviewCreation : ''}`} aria-label={t(handoffPreview ? 'Template recreation instruction' : 'Template instruction')}><header><h3>{t(handoffPreview ? 'Template recreation instruction' : 'Template instruction')}</h3>
-              {handoffPreview && <Popover key={preview.id} container={detail} align="end" openOnHover aria-label={t('After copying')} className={styles.handoffPopover} initialFocus={false} onOpenChange={open => { if (open) tracking.reportDetailAction(preview, 'handoff_help', detailView.current); }}
+            <section ref={instructionText} className={`${styles.instruction} ${handoffPreview ? styles.reviewCreation : ''}`} aria-label={canDirectRecreate ? (isZh ? '本地 Agent 复刻' : 'Local Agent recreation') : t(handoffPreview ? 'Template recreation instruction' : 'Template instruction')}><header><h3>{canDirectRecreate ? (isZh ? '本地 Agent 复刻' : 'Local Agent recreation') : t(handoffPreview ? 'Template recreation instruction' : 'Template instruction')}</h3>
+              {handoffPreview && !canDirectRecreate && <Popover key={preview.id} container={detail} align="end" openOnHover aria-label={t('After copying')} className={styles.handoffPopover} initialFocus={false} onOpenChange={open => { if (open) tracking.reportDetailAction(preview, 'handoff_help', detailView.current); }}
                 trigger={<Button variant="plain" className={`om-text-link ${styles.handoffHelp}`} data-quiet>{t('Next steps')}<MotionIcon name="info" size={14} /></Button>}>
                 <div onKeyDown={event => event.stopPropagation()}><TemplateHandoffSteps template={preview} /></div>
               </Popover>}
@@ -878,15 +958,25 @@ export function TemplateLibraryDialog(props: Props) {
             {!handoffPreview && <div className={styles.actions}>
               {isEditableTemplate(preview) && <Button variant="ghost" className="om-button h-auto" data-primary disabled={props.busy || props.openingDisabled} onClick={() => { tracking.reportUseClicked(preview, 'open_edit', detailView.current); if (props.guestMode && props.onGuestTemplateSignIn) { props.onGuestTemplateSignIn(preview.id, crypto.randomUUID()); return; } if (cloudWeb && account?.state === 'signed-out') { openEntitlementModal({ mode: 'guest', hookId: 'template_use' }); return; } closeDetail(); props.onOpen(preview.id); }}>{t(cloudWeb ? 'Open and edit in cloud' : 'Open and edit')}<MotionIcon name="arrow-up-right" size={16} /></Button>}
               <div className={styles.recreateActions}>
-                <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate template')}<MotionIcon name="sparkles" size={16} /></Button>
-                <Tooltip withinDialog wrap label={t('Recreate and submit')}><IconButton variant="plain" className={`om-button ${styles.submitTemplate}`} disabled={!prompt} onClick={() => void copy(true)} aria-label={t('Recreate and submit')} icon={<MotionIcon name="git-branch" size={17} />} /></Tooltip>
+                {canDirectRecreate ? (
+                  <>
+                    <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={recreating || props.busy || props.openingDisabled} onClick={() => void recreateWithLocalAgent(preview)}>
+                      {recreating ? (isZh ? '正在启动 Agent…' : 'Starting Agent…') : isZh ? '一键复刻' : 'Recreate with Agent'}
+                      <MotionIcon name="sparkles" size={16} />
+                    </Button>
+                    <Tooltip withinDialog wrap label={isZh ? '复制复刻指令' : t('Copy instruction')}>
+                      <IconButton variant="plain" className={`om-button ${styles.submitTemplate}`} disabled={!prompt || recreating} onClick={() => void copy()} aria-label={isZh ? '复制复刻指令' : t('Copy instruction')} icon={<RemixIcon name="file-copy-line" size={16} />} />
+                    </Tooltip>
+                  </>
+                ) : (
+                  <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate template')}<MotionIcon name="sparkles" size={16} /></Button>
+                )}
               </div>
-              {copiedHandoff && <TemplateCopiedHandoffCard mode={cloudWeb ? 'cloud' : 'local'} onOpenConnections={chrome ? () => { closeDetail(); chrome.openConnections('home_composer'); } : undefined} onDismiss={() => setCopiedHandoff(false)} />}
+              {copiedHandoff && !canDirectRecreate && <TemplateCopiedHandoffCard mode={cloudWeb ? 'cloud' : 'local'} onOpenConnections={chrome ? () => { closeDetail(); chrome.openConnections('home_composer'); } : undefined} onDismiss={() => setCopiedHandoff(false)} />}
               {chrome && <TemplateAiMediaPrepStrip pageName="studio" templateId={preview.id} onGenerate={() => { closeDetail(); chrome.openAssets(); }} />}
             </div>}
-            {!handoffPreview && <div className={styles.resourceLinks}>
-              {!handoffPreview && <a className={`om-text-link ${styles.repositoryLink}`} data-quiet href={templateRepositoryUrl(preview)} target="_blank" rel="noreferrer" onClick={() => tracking.reportDetailLink(preview, 'view_repository', detailView.current)}><GithubLogo size={16} weight="fill" aria-hidden="true" />{t('View on GitHub')}</a>}
-              {preview.motionDocumentUrl && <Button variant="plain" className={`om-text-link ${styles.repositoryLink}`} data-quiet disabled={downloading} onClick={() => void downloadMotion()}><MotionIcon name="download" size={15} />{t(downloading ? 'Downloading…' : 'Download motion.md')}</Button>}
+            {!handoffPreview && preview.motionDocumentUrl && <div className={styles.resourceLinks}>
+              <Button variant="plain" className={`om-text-link ${styles.repositoryLink}`} data-quiet disabled={downloading} onClick={() => void downloadMotion()}><MotionIcon name="download" size={15} />{t(downloading ? 'Downloading…' : 'Download motion.md')}</Button>
             </div>}
             <dl className={styles.metadata} hidden={handoffPreview}>
               {preview.duration != null && <div><dt>{t('Duration')}</dt><dd>{t('{value}s', { value: Number(preview.duration.toFixed(1)) })}</dd></div>}
@@ -923,10 +1013,24 @@ export function TemplateLibraryDialog(props: Props) {
                   void prepareProject(preview);
                  }}>{t(projectProgress[preview.id]?.state === 'creating' ? 'Creating project…' : projectProgress[preview.id]?.state === 'opening' ? 'Opening project…' : projectProgress[preview.id]?.result ? 'Continue editing this project' : cloudWeb ? 'Open and edit in cloud' : 'Open and edit')}<MotionIcon name="arrow-up-right" size={16} /></Button></>}
                 <div className={styles.recreateActions}>
-                  <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate this template')}<MotionIcon name="sparkles" size={16} /></Button>
-                  <Tooltip withinDialog wrap label={t('Contribute a template')} description={t('Copy contribution instructions for source, a preview and credits.')}>
-                    <IconButton variant="plain" className={`om-button ${styles.submitTemplate}`} disabled={!prompt} aria-label={t('Copy contribution brief')} onClick={() => void copy(true)} icon={<MotionIcon name="git-branch" size={17} />} />
-                  </Tooltip>
+                  {canDirectRecreate ? (
+                    <>
+                      <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={recreating || props.busy || props.openingDisabled} onClick={() => void recreateWithLocalAgent(preview)}>
+                        {recreating ? (isZh ? '正在启动 Agent…' : 'Starting Agent…') : isZh ? '一键复刻' : 'Recreate with Agent'}
+                        <MotionIcon name="sparkles" size={16} />
+                      </Button>
+                      <Tooltip withinDialog wrap label={isZh ? '复制复刻指令' : t('Copy instruction')}>
+                        <IconButton variant="plain" className={`om-button ${styles.submitTemplate}`} disabled={!prompt || recreating} aria-label={isZh ? '复制复刻指令' : t('Copy instruction')} onClick={() => void copy()} icon={<RemixIcon name="file-copy-line" size={16} />} />
+                      </Tooltip>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate this template')}<MotionIcon name="sparkles" size={16} /></Button>
+                      <Tooltip withinDialog wrap label={t('Contribute a template')} description={t('Copy contribution instructions for source, a preview and credits.')}>
+                        <IconButton variant="plain" className={`om-button ${styles.submitTemplate}`} disabled={!prompt} aria-label={t('Copy contribution brief')} onClick={() => void copy(true)} icon={<MotionIcon name="git-branch" size={17} />} />
+                      </Tooltip>
+                    </>
+                  )}
                 </div>
                 {chrome && <TemplateAiMediaPrepStrip pageName="studio" templateId={preview.id} onGenerate={() => { closeDetail(); chrome.openAssets(); }} />}
               </div>

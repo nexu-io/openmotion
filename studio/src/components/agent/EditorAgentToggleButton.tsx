@@ -2,41 +2,28 @@ import { Button } from 'open-design-ui/button';
 import { Tooltip } from '../ui';
 import { useI18n } from '../../i18n/I18n';
 import { Sparkle } from '../../icons/RemixIcons';
-import { useDockLayoutStore } from '../dock/dockLayoutStore';
+import { useAgentPanelStore } from './agentPanelStore';
 
 /**
- * Compact header button in the Motion editor that expands/focuses or collapses
- * the embedded right-side Agent panel in a single click.
+ * Compact header button in the Motion editor that expands or collapses
+ * the dedicated full-height Agent column in a single click.
  */
 export function EditorAgentToggleButton() {
   const { t } = useI18n();
-  const visiblePanels = useDockLayoutStore((s) => s.visiblePanels);
-  const collapsedZones = useDockLayoutStore((s) => s.collapsedZones);
-  const controller = useDockLayoutStore((s) => s.controller);
-  const activatePanel = useDockLayoutStore((s) => s.activatePanel);
-
-  const rightCollapsed = collapsedZones?.includes('right') ?? false;
-  const agentShowing = !rightCollapsed && visiblePanels.has('agent');
-
-  const handleToggle = () => {
-    if (agentShowing) {
-      controller?.setGroupCollapsed?.('agent', true, true);
-      return;
-    }
-    activatePanel('agent');
-    controller?.setGroupCollapsed?.('agent', false, true);
-  };
+  const columnOpen = useAgentPanelStore((s) => s.columnOpen);
+  const toggleColumnOpen = useAgentPanelStore((s) => s.toggleColumnOpen);
 
   return (
-    <Tooltip label={agentShowing ? t('Hide Agent panel') : t('Open Agent panel')}>
+    <Tooltip label={columnOpen ? t('Hide Agent panel') : t('Open Agent panel')}>
       <Button
         type="button"
-        variant={agentShowing ? 'primary' : 'secondary'}
+        variant="secondary"
         size="sm"
         className="motion-project-agent-trigger"
-        aria-pressed={agentShowing}
-        icon={<Sparkle size={14} aria-hidden />}
-        onClick={handleToggle}
+        data-active={columnOpen || undefined}
+        aria-pressed={columnOpen}
+        icon={<Sparkle size={14} className={columnOpen ? 'om-agent-toggle-icon-active' : undefined} aria-hidden />}
+        onClick={toggleColumnOpen}
       >
         {t('Agent')}
       </Button>

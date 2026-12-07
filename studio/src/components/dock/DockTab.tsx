@@ -45,7 +45,6 @@ export const TAB_ICONS: Record<PanelId, Icon> = {
   code: Code,
   catalog: Sparkle,
   design: SlidersHorizontal,
-  agent: Sparkle,
   layers: Stack,
   comments: Comment,
   renders: FilmSlate,

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isVideoStudioOnlyMode } from '../../../../shared/product-profile';
 import {
   isLocalAgentProviderId,
   type AgentStreamEvent,
@@ -41,12 +42,55 @@ export interface PendingAgentPrompt {
   readonly projectId: string;
   readonly prompt: string;
   readonly mode?: AgentWorkflowMode;
+  readonly attachmentPaths?: readonly string[];
   readonly createdAt: number;
 }
 
 const PENDING_PROMPT_STORAGE_KEY = 'openmotion.pending-agent-prompt.v1';
 const PENDING_PROMPT_TTL_MS = 120_000;
 export const LOCAL_AGENT_DEFAULTS_STORAGE_KEY = 'openmotion.local-agent.defaults.v1';
+export const AGENT_COLUMN_STORAGE_KEY = 'openmotion.agent-column.v1';
+export const AGENT_COLUMN_DEFAULT_WIDTH = 348;
+export const AGENT_COLUMN_MIN_WIDTH = 280;
+export const AGENT_COLUMN_MAX_WIDTH = 520;
+
+export function clampAgentColumnWidth(width: number): number {
+  if (!Number.isFinite(width)) return AGENT_COLUMN_DEFAULT_WIDTH;
+  return Math.max(AGENT_COLUMN_MIN_WIDTH, Math.min(AGENT_COLUMN_MAX_WIDTH, Math.round(width)));
+}
+
+function readPersistedColumnState(): { open: boolean; width: number } {
+  const defaultOpen = isVideoStudioOnlyMode();
+  if (typeof window === 'undefined') {
+    return { open: defaultOpen, width: AGENT_COLUMN_DEFAULT_WIDTH };
+  }
+  try {
+    const raw = window.localStorage.getItem(AGENT_COLUMN_STORAGE_KEY);
+    if (!raw) return { open: defaultOpen, width: AGENT_COLUMN_DEFAULT_WIDTH };
+    const parsed = JSON.parse(raw) as { open?: unknown; width?: unknown };
+    return {
+      open: typeof parsed?.open === 'boolean' ? parsed.open : defaultOpen,
+      width: typeof parsed?.width === 'number' ? clampAgentColumnWidth(parsed.width) : AGENT_COLUMN_DEFAULT_WIDTH,
+    };
+  } catch {
+    return { open: defaultOpen, width: AGENT_COLUMN_DEFAULT_WIDTH };
+  }
+}
+
+function persistColumnState(next: { open: boolean; width: number }): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      AGENT_COLUMN_STORAGE_KEY,
+      JSON.stringify({
+        open: Boolean(next.open),
+        width: clampAgentColumnWidth(next.width),
+      }),
+    );
+  } catch {
+    // localStorage may be unavailable in restricted contexts
+  }
+}
 
 export interface LocalAgentDefaultPreferences {
   readonly defaultProvider: LocalAgentProviderId | null;
@@ -139,10 +183,14 @@ function readPersistedPendingPrompt(): PendingAgentPrompt | null {
       sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
       return null;
     }
+    const attachmentPaths = Array.isArray(parsed.attachmentPaths)
+      ? parsed.attachmentPaths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : undefined;
     return {
       projectId: parsed.projectId,
       prompt: parsed.prompt,
       ...(parsed.mode ? { mode: parsed.mode } : {}),
+      ...(attachmentPaths && attachmentPaths.length > 0 ? { attachmentPaths } : {}),
       createdAt: parsed.createdAt,
     };
   } catch {
@@ -162,6 +210,8 @@ interface AgentPanelStoreState {
   mode: AgentWorkflowMode;
   includeContext: boolean;
   pendingPrompt: PendingAgentPrompt | null;
+  columnOpen: boolean;
+  columnWidth: number;
   byProject: Record<string, ProjectAgentState>;
 
   loadStatus: (forceRefresh?: boolean) => Promise<LocalAgentBridgeStatus | null>;
@@ -171,14 +221,23 @@ interface AgentPanelStoreState {
   setDefaultAgent: (provider: LocalAgentProviderId) => void;
   setDefaultModel: (provider: LocalAgentProviderId, model: string) => void;
   syncDefaultsFromStorage: () => void;
+  setColumnOpen: (open: boolean) => void;
+  toggleColumnOpen: () => void;
+  setColumnWidth: (width: number) => void;
   setMode: (mode: AgentWorkflowMode) => void;
   setIncludeContext: (include: boolean) => void;
-  queuePendingPrompt: (entry: { projectId: string; prompt: string; mode?: AgentWorkflowMode }) => void;
+  queuePendingPrompt: (entry: {
+    projectId: string;
+    prompt: string;
+    mode?: AgentWorkflowMode;
+    attachmentPaths?: readonly string[];
+  }) => void;
   consumePendingPrompt: (projectId: string) => PendingAgentPrompt | null;
   sendMessage: (params: {
     projectId: string;
     prompt: string;
     editorContext?: LocalAgentEditorContext;
+    attachmentPaths?: readonly string[];
     onToolsCompleted?: () => void;
   }) => Promise<void>;
   abortProjectRun: (projectId: string) => Promise<void>;
@@ -199,6 +258,7 @@ function getProjectSlice(byProject: Record<string, ProjectAgentState>, projectId
 }
 
 const initialDefaults = readPersistedLocalAgentDefaults();
+const initialColumn = readPersistedColumnState();
 
 export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
   status: null,
@@ -212,6 +272,8 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
   mode: 'auto',
   includeContext: true,
   pendingPrompt: null,
+  columnOpen: initialColumn.open,
+  columnWidth: initialColumn.width,
   byProject: {},
 
   async loadStatus(forceRefresh = false) {
@@ -411,13 +473,38 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
     set({ includeContext });
   },
 
-  queuePendingPrompt({ projectId, prompt, mode }) {
+  setColumnOpen(open) {
+    set((state) => {
+      persistColumnState({ open, width: state.columnWidth });
+      return { columnOpen: open };
+    });
+  },
+
+  toggleColumnOpen() {
+    set((state) => {
+      const next = !state.columnOpen;
+      persistColumnState({ open: next, width: state.columnWidth });
+      return { columnOpen: next };
+    });
+  },
+
+  setColumnWidth(width) {
+    const clamped = clampAgentColumnWidth(width);
+    set((state) => {
+      persistColumnState({ open: state.columnOpen, width: clamped });
+      return { columnWidth: clamped };
+    });
+  },
+
+  queuePendingPrompt({ projectId, prompt, mode, attachmentPaths }) {
     const trimmed = prompt.trim();
     if (!projectId || !trimmed) return;
+    const cleanAttachments = attachmentPaths?.filter((p) => p.trim().length > 0);
     const entry: PendingAgentPrompt = {
       projectId,
       prompt: trimmed,
       ...(mode ? { mode } : {}),
+      ...(cleanAttachments && cleanAttachments.length > 0 ? { attachmentPaths: cleanAttachments } : {}),
       createdAt: Date.now(),
     };
     persistPendingPrompt(entry);
@@ -439,7 +526,7 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
     return candidate;
   },
 
-  async sendMessage({ projectId, prompt, editorContext, onToolsCompleted }) {
+  async sendMessage({ projectId, prompt, editorContext, attachmentPaths, onToolsCompleted }) {
     const trimmed = prompt.trim();
     if (!projectId || !trimmed) return;
     const slice = getProjectSlice(get().byProject, projectId);
@@ -676,6 +763,7 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
           prompt: trimmed,
           ...(selectedModel ? { model: selectedModel } : {}),
           ...(includeContext && editorContext ? { editorContext } : {}),
+          ...(attachmentPaths && attachmentPaths.length > 0 ? { attachmentPaths } : {}),
         },
         handleEvent,
         controller.signal,

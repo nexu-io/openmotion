@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import { parseHTMLContent } from '@hyperframes/core/compiler/html-document';
 import { assembleBuiltinTemplate, BUILTIN_TEMPLATES } from '../../src/services/builtin-template-source.ts';
 import { buildSubCompositionHtmlInMemory, bundlePreviewInMemory } from '../../src/studio/engine/preview-bundler.ts';
 import { previewBehaviorDigest, verifiedPreviewLiveEdits } from '../../src/studio/engine/preview-live-edits.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
+import { injectStudioRenderParityIntoHydratedDir } from '../../src/workers/render-env.ts';
 import { isLiveMediaMove } from '../../shared/preview-live-media.ts';
 import type { PreviewChange } from '../../shared/preview-timing.ts';
 
@@ -129,4 +133,68 @@ test('a separately opened Welcome clip certifies only its reviewed startup scrip
     { [path]: text.replace('</h1>', '<div data-composition-src="extra.html"></div></h1>') },
   ];
   for (const change of changes) assert.equal(await sources(change), undefined);
+});
+
+test('preview and hydrated render auto-inject GSAP core when authored scripts call gsap.* without a script tag', async () => {
+  const makeProject = (indexHtml: string) =>
+    new InMemoryVirtualProject({
+      projectId: 'gsap-autofix',
+      projectName: 'GSAP Auto Fix',
+      revision: '1',
+      textContents: { 'index.html': indexHtml },
+      files: [
+        {
+          path: 'index.html',
+          blobScope: 'workspace',
+          sha256: createHash('sha256').update(indexHtml).digest('hex'),
+          isText: true,
+          mimeType: 'text/html',
+          sizeBytes: Buffer.byteLength(indexHtml),
+          updatedAt: new Date(0),
+        },
+      ],
+    });
+
+  const missingGsapHtml = `<!doctype html><html><head><title>Missing GSAP</title></head><body><div data-composition-id="main" data-duration="5" data-width="1920" data-height="1080"><h1 id="t">Hi</h1></div><script>const tl = gsap.timeline({ paused: true }); tl.fromTo("#t", { opacity: 0 }, { opacity: 1, duration: 1 }); window.__timelines = { main: tl };</script></body></html>`;
+  const bundled = await bundlePreviewInMemory(makeProject(missingGsapHtml), {
+    gsapBaseUrl: '/api/vendor/gsap/',
+    skipDeterministicFonts: true,
+  });
+  assert.ok(bundled);
+  const gsapIdx = bundled.indexOf('/api/vendor/gsap/gsap.min.js');
+  const runtimeIdx = bundled.indexOf('data-hyperframes-preview-runtime="1"');
+  assert.ok(gsapIdx >= 0, 'expected preview bundler to inject /api/vendor/gsap/gsap.min.js');
+  assert.ok(runtimeIdx > gsapIdx, 'expected gsap.min.js to load before preview runtime.js');
+
+  const alreadyHasGsapHtml = missingGsapHtml.replace(
+    '</head>',
+    '<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script></head>',
+  );
+  const bundledExisting = await bundlePreviewInMemory(makeProject(alreadyHasGsapHtml), {
+    gsapBaseUrl: '/api/vendor/gsap/',
+    skipDeterministicFonts: true,
+  });
+  assert.ok(bundledExisting);
+  assert.equal(bundledExisting.includes('<script src="/api/vendor/gsap/gsap.min.js">'), false);
+
+  const noGsapHtml = `<!doctype html><html><head><title>Plain</title></head><body><div data-composition-id="main" data-duration="2" data-width="800" data-height="450">Hello</div></body></html>`;
+  const bundledPlain = await bundlePreviewInMemory(makeProject(noGsapHtml), {
+    gsapBaseUrl: '/api/vendor/gsap/',
+    skipDeterministicFonts: true,
+  });
+  assert.ok(bundledPlain);
+  assert.equal(bundledPlain.includes('<script src="/api/vendor/gsap/gsap.min.js">'), false);
+
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'om-gsap-parity-'));
+  try {
+    const entryPath = path.join(tmpDir, 'index.html');
+    await writeFile(entryPath, missingGsapHtml, 'utf8');
+    await injectStudioRenderParityIntoHydratedDir(tmpDir, 'index.html');
+    const patched = await readFile(entryPath, 'utf8');
+    assert.ok(patched.includes('src=".om-vendor-gsap.min.js"'));
+    const vendored = await readFile(path.join(tmpDir, '.om-vendor-gsap.min.js'), 'utf8');
+    assert.ok(vendored.length > 1000);
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
 });

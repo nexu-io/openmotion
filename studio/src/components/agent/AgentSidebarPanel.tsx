@@ -1,8 +1,16 @@
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  isLocalAgentProviderId,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+} from 'react';
+import {
   type AgentWorkflowMode,
   type LocalAgentChatMessage,
   type LocalAgentEditorContext,
@@ -11,15 +19,31 @@ import {
 import { useI18n } from '../../i18n/I18n';
 import {
   ArrowClockwise,
-  CaretDown,
-  CaretRight,
-  Lightning,
   Plus,
+  RemixIcon,
   Sparkle,
   Square,
 } from '../../icons/RemixIcons';
 import { liveTime } from '../../player';
-import { Select, type SelectOption } from '../ui/Select';
+import { resolveMediaPreviewUrl } from '../../player/components/thumbnailUtils';
+import { useAssetPreviewStore } from '../../utils/assetPreviewStore';
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSubmenu } from '../ui/Menu';
+import { Tooltip } from '../ui/Tooltip';
+import {
+  AGENT_ATTACHMENT_ACCEPT,
+  MAX_AGENT_ATTACHMENTS,
+  agentAttachmentIcon,
+  appendUniqueAttachments,
+  composePromptWithAttachments,
+  formatAttachmentSize,
+  parseMessageAttachments,
+  revokeAttachmentPreviews,
+  uploadAttachmentsToProject,
+  type MessageAttachmentRef,
+  type PendingAgentAttachment,
+} from './agentAttachments';
+import { AgentActivityPanel } from './AgentActivityPanel';
+import { AgentMarkdown } from './AgentMarkdown';
 import { useAgentPanelStore } from './agentPanelStore';
 import './AgentSidebarPanel.css';
 
@@ -63,52 +87,177 @@ const STARTER_PROMPTS: ReadonlyArray<{
   },
 ];
 
+function MessageAttachmentCard({
+  item,
+  projectId,
+}: {
+  item: MessageAttachmentRef;
+  projectId: string | null;
+}) {
+  const { t } = useI18n();
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const mediaUrl = projectId ? resolveMediaPreviewUrl(item.path, projectId) : null;
+  const previewable = Boolean(projectId && (item.kind === 'image' || item.kind === 'video' || item.kind === 'audio'));
+
+  const handleOpenPreview = () => {
+    if (!projectId || !previewable) return;
+    useAssetPreviewStore.getState().setPreviewAsset(item.path, projectId);
+  };
+
+  if (item.kind === 'image') {
+    return (
+      <Button
+        type="button"
+        variant="plain"
+        className="om-agent-msg-media-card"
+        data-kind="image"
+        disabled={!previewable}
+        aria-label={`${t('Preview')} ${item.name}`}
+        title={item.name}
+        onClick={handleOpenPreview}
+      >
+        {mediaUrl && !mediaFailed ? (
+          <img
+            className="om-agent-msg-media-img"
+            src={mediaUrl}
+            alt={item.name}
+            loading="lazy"
+            draggable={false}
+            onError={() => setMediaFailed(true)}
+          />
+        ) : (
+          <span className="om-agent-msg-media-fallback">
+            <RemixIcon name="image-line" size={18} aria-hidden />
+            <span className="om-agent-msg-media-caption">{item.name}</span>
+          </span>
+        )}
+      </Button>
+    );
+  }
+
+  if (item.kind === 'video') {
+    return (
+      <Button
+        type="button"
+        variant="plain"
+        className="om-agent-msg-media-card"
+        data-kind="video"
+        disabled={!previewable}
+        aria-label={`${t('Preview')} ${item.name}`}
+        title={item.name}
+        onClick={handleOpenPreview}
+      >
+        {mediaUrl && !mediaFailed ? (
+          <video
+            className="om-agent-msg-media-video"
+            src={mediaUrl}
+            muted
+            playsInline
+            preload="metadata"
+            onError={() => setMediaFailed(true)}
+          />
+        ) : (
+          <span className="om-agent-msg-media-fallback">
+            <RemixIcon name="film-line" size={18} aria-hidden />
+          </span>
+        )}
+        <span className="om-agent-msg-video-badge" aria-hidden="true">
+          <RemixIcon name="play-fill" size={12} />
+        </span>
+        <span className="om-agent-msg-media-label">{item.name}</span>
+      </Button>
+    );
+  }
+
+  if (item.kind === 'audio') {
+    return (
+      <Button
+        type="button"
+        variant="plain"
+        className="om-agent-msg-audio-card"
+        data-kind="audio"
+        disabled={!previewable}
+        aria-label={`${t('Preview')} ${item.name}`}
+        title={item.name}
+        onClick={handleOpenPreview}
+      >
+        <span className="om-agent-msg-audio-icon" aria-hidden="true">
+          <RemixIcon name="music-2-line" size={14} />
+        </span>
+        <span className="om-agent-msg-audio-name">{item.name}</span>
+        <span className="om-agent-msg-audio-play" aria-hidden="true">
+          <RemixIcon name="play-fill" size={11} />
+        </span>
+      </Button>
+    );
+  }
+
+  return (
+    <span className="om-agent-msg-file-chip" title={item.path}>
+      <RemixIcon name={agentAttachmentIcon(item.kind)} size={13} aria-hidden />
+      <span className="om-agent-msg-file-name">{item.name}</span>
+    </span>
+  );
+}
+
 function MessageItem({
   message,
+  projectId,
   isStreaming,
 }: {
   message: LocalAgentChatMessage;
+  projectId: string | null;
   isStreaming: boolean;
 }) {
-  const { t } = useI18n();
-  const [thinkingOpen, setThinkingOpen] = useState(false);
+  const { locale, t } = useI18n();
+  const isZh = locale.toLowerCase().startsWith('zh');
+
+  const parsedUser = useMemo(
+    () => (message.role === 'user' ? parseMessageAttachments(message.content) : null),
+    [message.role, message.content],
+  );
+  const displayText = parsedUser ? parsedUser.text : message.content;
+  const userAttachments = parsedUser?.attachments ?? [];
+  const hasAnswerText = displayText.trim().length > 0;
+  const hasActivity =
+    message.role === 'assistant' &&
+    (Boolean(message.thinking?.trim()) || Boolean(message.toolSteps && message.toolSteps.length > 0));
 
   return (
     <div className="om-agent-msg" data-role={message.role}>
-      {message.role === 'assistant' && message.thinking && message.thinking.trim().length > 0 && (
-        <div className="om-agent-thinking">
-          <Button
-            type="button"
-            variant="plain"
-            className="om-agent-thinking-toggle"
-            onClick={() => setThinkingOpen((open) => !open)}
-          >
-            {thinkingOpen ? <CaretDown size={12} aria-hidden /> : <CaretRight size={12} aria-hidden />}
-            <span>{t('Reasoning')}</span>
-          </Button>
-          {thinkingOpen && <div className="om-agent-thinking-body">{message.thinking}</div>}
-        </div>
+      {message.role === 'assistant' && hasActivity && (
+        <AgentActivityPanel
+          thinking={message.thinking}
+          toolSteps={message.toolSteps}
+          isStreaming={isStreaming}
+          hasAnswerText={hasAnswerText}
+        />
       )}
 
-      {message.role === 'assistant' && message.toolSteps && message.toolSteps.length > 0 && (
-        <div className="om-agent-tools" aria-label={t('Tool calls')}>
-          {message.toolSteps.map((step) => (
-            <div key={step.callId} className="om-agent-tool-item">
-              <div className="om-agent-tool-row">
-                <span className="om-agent-tool-dot" data-status={step.status} aria-hidden />
-                <Lightning size={11} aria-hidden />
-                <span>{step.name}</span>
-              </div>
-              {step.inputPreview && <div className="om-agent-tool-detail">{step.inputPreview}</div>}
-              {step.summary && <div className="om-agent-tool-detail">{step.summary}</div>}
+      {userAttachments.length > 0 && (
+        <div className="om-agent-msg-attachments" role="list" aria-label={t('Add attachment')}>
+          {userAttachments.map((item) => (
+            <div key={item.path} role="listitem">
+              <MessageAttachmentCard item={item} projectId={projectId} />
             </div>
           ))}
         </div>
       )}
 
-      {(message.content || (message.role === 'assistant' && isStreaming)) && (
+      {message.role === 'user' && displayText && (
+        <div className="om-agent-bubble">{displayText}</div>
+      )}
+
+      {message.role === 'assistant' && hasAnswerText && (
         <div className="om-agent-bubble">
-          {message.content || (isStreaming ? t('Thinking…') : '')}
+          <AgentMarkdown content={displayText} />
+        </div>
+      )}
+
+      {message.role === 'assistant' && !hasAnswerText && isStreaming && !hasActivity && (
+        <div className="om-agent-streaming-hint">
+          <RemixIcon name="loader-4-line" size={13} className="om-agent-step-spinner" aria-hidden />
+          <span>{isZh ? '正在思考…' : t('Thinking…')}</span>
         </div>
       )}
 
@@ -128,8 +277,14 @@ export function AgentSidebarPanel({
 }: AgentSidebarPanelProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState('');
+  const [attachments, setAttachments] = useState<PendingAgentAttachment[]>([]);
+  const [dragActive, setDragActive] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const autoScrollRef = useRef(true);
+  const attachmentsRef = useRef<PendingAgentAttachment[]>([]);
+  attachmentsRef.current = attachments;
 
   const status = useAgentPanelStore((s) => s.status);
   const loadingStatus = useAgentPanelStore((s) => s.loadingStatus);
@@ -162,14 +317,37 @@ export function AgentSidebarPanel({
     }
   }, [projectId, status?.enabled, loadProjectHistory]);
 
+  useEffect(() => {
+    return () => revokeAttachmentPreviews(attachmentsRef.current);
+  }, []);
+
   const messages = projectState?.messages ?? [];
   const running = Boolean(projectState?.running);
   const activeThreadId = projectState?.threads?.[provider];
+  const busy = running || uploading;
+
+  const providerList: readonly LocalAgentProviderStatus[] = useMemo(
+    () =>
+      status?.providers.length
+        ? status.providers
+        : [
+            { id: 'claude', label: 'Claude Code', bin: 'claude', installed: false, models: [] },
+            { id: 'codex', label: 'Codex CLI', bin: 'codex', installed: false, models: [] },
+          ],
+    [status],
+  );
 
   const activeProviderStatus = useMemo(
-    () => status?.providers.find((item) => item.id === provider),
-    [status, provider],
+    () => providerList.find((item) => item.id === provider) ?? providerList[0] ?? null,
+    [providerList, provider],
   );
+
+  const activeModelBadge = useMemo(() => {
+    if (!activeProviderStatus) return '';
+    const selectedId = modelByProvider[activeProviderStatus.id]?.trim();
+    if (!selectedId) return '';
+    return activeProviderStatus.models.find((m) => m.id === selectedId)?.label ?? selectedId;
+  }, [activeProviderStatus, modelByProvider]);
 
   const handleScroll = useCallback(() => {
     const el = listRef.current;
@@ -186,6 +364,71 @@ export function AgentSidebarPanel({
     }
   }, [messages, running]);
 
+  const addFiles = useCallback(
+    (incoming: readonly File[]) => {
+      if (incoming.length === 0) return;
+      let hitLimit = false;
+      setAttachments((previous) => {
+        const result = appendUniqueAttachments(previous, incoming);
+        hitLimit = result.hitLimit;
+        return result.next;
+      });
+      if (hitLimit) {
+        showToast?.(t('Up to {count} attachments per prompt.', { count: MAX_AGENT_ATTACHMENTS }));
+      }
+    },
+    [showToast, t],
+  );
+
+  const removeAttachment = useCallback((id: string) => {
+    setAttachments((previous) => {
+      const target = previous.find((item) => item.id === id);
+      if (target) revokeAttachmentPreviews([target]);
+      return previous.filter((item) => item.id !== id);
+    });
+  }, []);
+
+  const clearAttachments = useCallback(() => {
+    setAttachments((previous) => {
+      revokeAttachmentPreviews(previous);
+      return [];
+    });
+  }, []);
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const picked = event.target.files ? Array.from(event.target.files) : [];
+    addFiles(picked);
+    event.target.value = '';
+  };
+
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    const pastedFiles = Array.from(event.clipboardData?.files ?? []);
+    if (pastedFiles.length > 0) {
+      addFiles(pastedFiles);
+    }
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    event.preventDefault();
+    if (!dragActive) setDragActive(true);
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setDragActive(false);
+    const dropped = Array.from(event.dataTransfer?.files ?? []);
+    if (dropped.length > 0) {
+      addFiles(dropped);
+    }
+  };
+
   const buildEditorContext = useCallback((): LocalAgentEditorContext => {
     const tSec = liveTime.latest();
     return {
@@ -197,40 +440,91 @@ export function AgentSidebarPanel({
   }, [compositionPath, selectedElementIds, selectedSummary]);
 
   const handleSend = useCallback(
-    async (overridePrompt?: string, overrideMode?: AgentWorkflowMode) => {
-      if (!projectId || running) return;
-      const text = (overridePrompt ?? draft).trim();
-      if (!text) return;
+    async (
+      overridePrompt?: string,
+      overrideMode?: AgentWorkflowMode,
+      overrideAttachmentPaths?: readonly string[],
+    ) => {
+      if (!projectId || running || uploading) return;
+      const baseText = (overridePrompt ?? draft).trim();
+      const pendingFiles = overridePrompt ? [] : [...attachmentsRef.current];
+      if (!baseText && pendingFiles.length === 0) return;
+
+      let finalPrompt = baseText;
+      let uploadedPaths: readonly string[] = overrideAttachmentPaths ?? [];
+      if (pendingFiles.length > 0) {
+        setUploading(true);
+        try {
+          const result = await uploadAttachmentsToProject(
+            projectId,
+            pendingFiles.map((item) => item.file),
+          );
+          if (result.failedCount > 0) {
+            showToast?.(t('Some attachments could not be uploaded.'));
+          }
+          if (result.uploadedPaths.length > 0) {
+            onRefreshProject?.();
+          }
+          if (!baseText && result.uploadedPaths.length === 0) {
+            return;
+          }
+          uploadedPaths = result.uploadedPaths;
+          finalPrompt = composePromptWithAttachments(
+            baseText,
+            result.uploadedPaths,
+            t('Create a motion video using the attached files.'),
+          );
+        } finally {
+          setUploading(false);
+        }
+      }
+
       if (overrideMode) setMode(overrideMode);
-      if (!overridePrompt) setDraft('');
+      if (!overridePrompt) {
+        setDraft('');
+        clearAttachments();
+      }
       autoScrollRef.current = true;
       await sendMessage({
         projectId,
-        prompt: text,
+        prompt: finalPrompt,
         editorContext: buildEditorContext(),
+        ...(uploadedPaths.length > 0 ? { attachmentPaths: uploadedPaths } : {}),
         onToolsCompleted: () => {
           onRefreshProject?.();
         },
       });
     },
-    [projectId, running, draft, setMode, sendMessage, buildEditorContext, onRefreshProject],
+    [
+      projectId,
+      running,
+      uploading,
+      draft,
+      setMode,
+      sendMessage,
+      buildEditorContext,
+      onRefreshProject,
+      showToast,
+      t,
+      clearAttachments,
+    ],
   );
 
   useEffect(() => {
-    if (!projectId || running) return;
-    // Wait until status is known (or failed to load) before deciding whether to auto-send or pre-fill.
+    if (!projectId || running || uploading) return;
     if (!status && !statusError) return;
     const queued = consumePendingPrompt(projectId);
     if (!queued) return;
     if (queued.mode) setMode(queued.mode);
     if (status?.enabled && activeProviderStatus?.installed) {
-      void handleSend(queued.prompt, queued.mode);
+      void handleSend(queued.prompt, queued.mode, queued.attachmentPaths);
     } else {
       setDraft(queued.prompt);
     }
   }, [
     projectId,
     running,
+    uploading,
     status,
     statusError,
     pendingPrompt,
@@ -241,14 +535,14 @@ export function AgentSidebarPanel({
   ]);
 
   const handleResetThread = useCallback(async () => {
-    if (!projectId || running) return;
+    if (!projectId || busy) return;
     try {
       await resetThread(projectId);
       showToast?.(t('Started a new CLI context for the next message'));
     } catch (error) {
       showToast?.(error instanceof Error ? error.message : t('Failed to reset conversation context'));
     }
-  }, [projectId, running, resetThread, showToast, t]);
+  }, [projectId, busy, resetThread, showToast, t]);
 
   const handleRefreshStatus = useCallback(async () => {
     const next = await loadStatus(true);
@@ -257,66 +551,8 @@ export function AgentSidebarPanel({
     }
   }, [loadStatus, showToast, t]);
 
-  const providerList: readonly LocalAgentProviderStatus[] = useMemo(
-    () =>
-      status?.providers.length
-        ? status.providers
-        : [
-            { id: 'claude', label: 'Claude Code', bin: 'claude', installed: false, models: [] },
-            { id: 'codex', label: 'Codex CLI', bin: 'codex', installed: false, models: [] },
-          ],
-    [status],
-  );
-
-  const providerOptions: SelectOption[] = useMemo(
-    () =>
-      providerList.map((item) => ({
-        value: item.id,
-        label: item.label,
-        icon: <span className="om-agent-status-dot" data-ready={item.installed} aria-hidden />,
-        description: item.installed ? item.version || t('Installed') : t('Not installed'),
-      })),
-    [providerList, t],
-  );
-
-  const selectedModelValue = modelByProvider[provider]?.trim() || DEFAULT_MODEL_SENTINEL;
-
-  const modelOptions: SelectOption[] = useMemo(() => {
-    const defaultLabel = activeProviderStatus?.defaultModel
-      ? `${t('Default')} (${activeProviderStatus.defaultModel})`
-      : t('Default model');
-    const items: SelectOption[] = [
-      {
-        value: DEFAULT_MODEL_SENTINEL,
-        label: defaultLabel,
-        description: t('Use CLI default model'),
-      },
-    ];
-    for (const model of activeProviderStatus?.models ?? []) {
-      items.push({
-        value: model.id,
-        label: model.label,
-        ...(model.description ? { description: model.description } : {}),
-      });
-    }
-    if (
-      selectedModelValue !== DEFAULT_MODEL_SENTINEL &&
-      !items.some((item) => item.value === selectedModelValue)
-    ) {
-      items.push({
-        value: selectedModelValue,
-        label: selectedModelValue,
-      });
-    }
-    return items;
-  }, [activeProviderStatus, selectedModelValue, t]);
-
-  const canSend =
-    Boolean(projectId) &&
-    Boolean(status?.enabled) &&
-    Boolean(activeProviderStatus?.installed) &&
-    !running &&
-    draft.trim().length > 0;
+  const inputDisabled = !projectId || !status?.enabled || !activeProviderStatus?.installed || busy;
+  const canSend = !inputDisabled && (draft.trim().length > 0 || attachments.length > 0);
 
   const contextLabel = useMemo(() => {
     const parts: string[] = [];
@@ -333,78 +569,52 @@ export function AgentSidebarPanel({
 
   return (
     <div className="om-agent-panel" data-testid="agent-sidebar-panel">
-      <div className="om-agent-toolbar">
-        <div className="om-agent-select-wrap">
-          <Select
-            label={t('Local Agent')}
-            value={provider}
-            options={providerOptions}
-            disabled={running}
-            className="om-agent-select-trigger"
-            onCommit={(next) => {
-              if (isLocalAgentProviderId(next)) {
-                setProvider(next);
-              }
-            }}
-          />
+      <div className="om-agent-topbar">
+        <div className="om-agent-mode-bar" role="group" aria-label={t('Workflow mode')}>
+          {MODE_OPTIONS.map((opt) => (
+            <Button
+              key={opt.id}
+              type="button"
+              variant="plain"
+              className="om-agent-mode-chip"
+              data-active={mode === opt.id}
+              disabled={busy}
+              onClick={() => setMode(opt.id)}
+            >
+              {t(opt.label)}
+            </Button>
+          ))}
         </div>
 
         <div className="om-agent-toolbar-actions">
-          <IconButton
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={t('Refresh local Agent status')}
-            disabled={loadingStatus}
-            icon={<ArrowClockwise size={14} aria-hidden />}
-            onClick={() => void handleRefreshStatus()}
-          />
-          <IconButton
-            type="button"
-            size="sm"
-            variant="ghost"
-            aria-label={t('New CLI thread')}
-            disabled={!projectId || running || !activeThreadId}
-            icon={<Plus size={14} aria-hidden />}
-            onClick={() => void handleResetThread()}
-          />
-        </div>
-      </div>
-
-      {status?.enabled && activeProviderStatus?.installed && (
-        <div className="om-agent-model-row">
-          <div className="om-agent-select-wrap">
-            <Select
-              label={t('Model')}
-              value={selectedModelValue}
-              options={modelOptions}
-              disabled={running}
-              className="om-agent-select-trigger"
-              onCommit={(next) => {
-                setModel(provider, next === DEFAULT_MODEL_SENTINEL ? '' : next);
-              }}
+          {status?.enabled && activeProviderStatus?.installed && (
+            <span className="om-agent-thread-pill" title={activeThreadId || undefined}>
+              {activeThreadId ? t('Linked') : t('New')}
+            </span>
+          )}
+          <Tooltip label={t('Refresh local Agent status')}>
+            <IconButton
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t('Refresh local Agent status')}
+              disabled={loadingStatus}
+              icon={<ArrowClockwise size={14} aria-hidden />}
+              onClick={() => void handleRefreshStatus()}
             />
-          </div>
-          <span className="om-agent-thread-pill" title={activeThreadId || undefined}>
-            {activeThreadId ? t('Linked') : t('New')}
-          </span>
+          </Tooltip>
+          <Tooltip label={t('New CLI thread')}>
+            <IconButton
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-label={t('New CLI thread')}
+              disabled={!projectId || busy || !activeThreadId}
+              icon={<Plus size={14} aria-hidden />}
+              onClick={() => void handleResetThread()}
+            />
+          </Tooltip>
         </div>
-      )}
-
-      <div className="om-agent-mode-bar" role="group" aria-label={t('Workflow mode')}>
-        {MODE_OPTIONS.map((opt) => (
-          <Button
-            key={opt.id}
-            type="button"
-            variant="plain"
-            className="om-agent-mode-chip"
-            data-active={mode === opt.id}
-            disabled={running}
-            onClick={() => setMode(opt.id)}
-          >
-            {t(opt.label)}
-          </Button>
-        ))}
       </div>
 
       <div ref={listRef} className="om-agent-messages" onScroll={handleScroll}>
@@ -452,7 +662,7 @@ export function AgentSidebarPanel({
                   type="button"
                   variant="plain"
                   className="om-agent-starter-btn"
-                  disabled={!projectId || !status?.enabled || !activeProviderStatus?.installed || running}
+                  disabled={inputDisabled}
                   onClick={() => void handleSend(starter.text, starter.mode)}
                 >
                   <span className="om-agent-starter-tag">{t(starter.tag)}</span>
@@ -466,6 +676,7 @@ export function AgentSidebarPanel({
             <MessageItem
               key={message.id}
               message={message}
+              projectId={projectId}
               isStreaming={running && index === messages.length - 1 && message.role === 'assistant'}
             />
           ))
@@ -486,30 +697,193 @@ export function AgentSidebarPanel({
           </Button>
         </div>
 
-        <div className="om-agent-input-box">
+        <div
+          className="om-agent-input-box"
+          data-drag-active={dragActive || undefined}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            className="sr-only"
+            multiple
+            accept={AGENT_ATTACHMENT_ACCEPT}
+            aria-label={t('Add attachment')}
+            onChange={handleFileChange}
+          />
+
+          {attachments.length > 0 && (
+            <div className="om-agent-attachment-list" role="list" aria-label={t('Add attachment')}>
+              {attachments.map((item) => (
+                <div key={item.id} className="om-agent-attachment-item" role="listitem">
+                  {item.previewUrl ? (
+                    <img
+                      className="om-agent-attachment-thumb"
+                      src={item.previewUrl}
+                      alt={item.file.name}
+                      draggable={false}
+                    />
+                  ) : (
+                    <span className="om-agent-attachment-icon" aria-hidden="true">
+                      <RemixIcon name={agentAttachmentIcon(item.kind)} size={13} />
+                    </span>
+                  )}
+                  <span className="om-agent-attachment-meta">
+                    <span className="om-agent-attachment-name" title={item.file.name}>
+                      {item.file.name}
+                    </span>
+                    <span className="om-agent-attachment-size">{formatAttachmentSize(item.file.size)}</span>
+                  </span>
+                  <IconButton
+                    type="button"
+                    variant="plain"
+                    className="om-agent-attachment-remove"
+                    disabled={busy}
+                    aria-label={t('Remove attachment')}
+                    title={t('Remove attachment')}
+                    icon={<RemixIcon name="close-line" size={12} />}
+                    onClick={() => removeAttachment(item.id)}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
           <textarea
             className="om-agent-textarea"
             value={draft}
             placeholder={
-              status?.enabled
-                ? t('Ask your local Agent to plan, edit, or remix this video…')
-                : t('Enable LOCAL_AGENT_BRIDGE_ENABLED=true on the local backend…')
+              dragActive
+                ? t('Drop files to attach')
+                : status?.enabled
+                  ? t('Ask your local Agent to plan, edit, or remix this video…')
+                  : t('Enable LOCAL_AGENT_BRIDGE_ENABLED=true on the local backend…')
             }
-            disabled={!projectId || !status?.enabled || !activeProviderStatus?.installed || running}
+            disabled={inputDisabled}
             rows={2}
             onChange={(e) => setDraft(e.target.value)}
+            onPaste={handlePaste}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (canSend) void handleSend();
               }
             }}
           />
 
           <div className="om-agent-composer-actions">
-            <span className="om-agent-hint">
-              {running ? t('Running via OpenMotion MCP…') : t('Enter to send · Shift+Enter newline')}
-            </span>
+            <div className="om-agent-composer-tools">
+              <Tooltip label={t('Add attachment')}>
+                <IconButton
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="om-agent-attach-btn"
+                  aria-label={t('Add attachment')}
+                  disabled={inputDisabled || attachments.length >= MAX_AGENT_ATTACHMENTS}
+                  icon={<RemixIcon name="add-line" size={15} />}
+                  onClick={() => fileInputRef.current?.click()}
+                />
+              </Tooltip>
+
+              {activeProviderStatus && (
+                <Menu
+                  aria-label={t('Local Agent')}
+                  className="om-selection-panel om-menu-panel om-agent-selector-menu"
+                  align="start"
+                  side="top"
+                  trigger={
+                    <Button
+                      type="button"
+                      variant="plain"
+                      className="om-agent-selector-pill"
+                      disabled={busy}
+                      aria-label={t('Select local Agent and model')}
+                    >
+                      <span
+                        className="om-agent-status-dot"
+                        data-ready={activeProviderStatus.installed}
+                        aria-hidden="true"
+                      />
+                      <span className="om-agent-selector-name">{activeProviderStatus.label}</span>
+                      {activeModelBadge && (
+                        <span className="om-agent-selector-model" title={activeModelBadge}>
+                          {activeModelBadge}
+                        </span>
+                      )}
+                      <RemixIcon name="arrow-down-s-line" size={13} />
+                    </Button>
+                  }
+                >
+                  {providerList.map((item) => {
+                    if (!item.installed) {
+                      return (
+                        <MenuItem key={item.id} disabled>
+                          <span className="om-menu-label">
+                            <span className="om-agent-status-dot" data-ready={false} aria-hidden="true" />
+                            <span>{item.label}</span>
+                          </span>
+                          <span className="om-menu-detail">{t('Not installed')}</span>
+                        </MenuItem>
+                      );
+                    }
+                    const isCurrentAgent = item.id === activeProviderStatus.id;
+                    const selectedModel = modelByProvider[item.id]?.trim() || DEFAULT_MODEL_SENTINEL;
+                    const detailLabel = isCurrentAgent
+                      ? (item.models.find((m) => m.id === selectedModel)?.label ??
+                        (selectedModel === DEFAULT_MODEL_SENTINEL
+                          ? (item.defaultModel ?? t('Default'))
+                          : selectedModel))
+                      : undefined;
+                    return (
+                      <MenuSubmenu
+                        key={item.id}
+                        aria-label={item.label}
+                        className="om-selection-panel om-menu-panel om-agent-model-submenu"
+                        label={
+                          <span className="om-menu-label">
+                            <span className="om-agent-status-dot" data-ready={true} aria-hidden="true" />
+                            <span>{item.label}</span>
+                          </span>
+                        }
+                        detail={detailLabel}
+                      >
+                        <MenuRadioGroup
+                          value={isCurrentAgent ? selectedModel : ''}
+                          onValueChange={(nextValue) => {
+                            setProvider(item.id);
+                            setModel(
+                              item.id,
+                              nextValue === DEFAULT_MODEL_SENTINEL ? '' : String(nextValue),
+                            );
+                          }}
+                        >
+                          <MenuRadioItem value={DEFAULT_MODEL_SENTINEL} closeOnClick>
+                            {item.defaultModel
+                              ? `${t('Default')} (${item.defaultModel})`
+                              : t('Default model')}
+                          </MenuRadioItem>
+                          {item.models.map((model) => (
+                            <MenuRadioItem key={model.id} value={model.id} closeOnClick>
+                              {model.label}
+                            </MenuRadioItem>
+                          ))}
+                          {selectedModel !== DEFAULT_MODEL_SENTINEL &&
+                            !item.models.some((model) => model.id === selectedModel) && (
+                              <MenuRadioItem value={selectedModel} closeOnClick>
+                                {selectedModel}
+                              </MenuRadioItem>
+                            )}
+                        </MenuRadioGroup>
+                      </MenuSubmenu>
+                    );
+                  })}
+                </Menu>
+              )}
+            </div>
 
             {running ? (
               <Button
@@ -522,15 +896,17 @@ export function AgentSidebarPanel({
                 {t('Stop')}
               </Button>
             ) : (
-              <Button
+              <IconButton
                 type="button"
-                size="sm"
-                variant="primary"
+                variant="plain"
+                className="om-agent-send-btn"
                 disabled={!canSend}
+                aria-busy={uploading || undefined}
+                aria-label={uploading ? t('Uploading attachments…') : t('Send')}
+                title={uploading ? t('Uploading attachments…') : t('Send')}
+                icon={<RemixIcon name={uploading ? 'loader-4-line' : 'arrow-up-line'} size={15} />}
                 onClick={() => void handleSend()}
-              >
-                {t('Send')}
-              </Button>
+              />
             )}
           </div>
         </div>

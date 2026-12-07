@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { and, eq } from 'drizzle-orm';
@@ -20,18 +20,21 @@ import { asUpdate } from '../../db/helpers.ts';
 import { projects } from '../../db/schema/projects.ts';
 import type { AppConfig } from '../../infra/config.ts';
 import type { Logger } from '../../infra/logger.ts';
-import { loadProjectOrThrow } from '../project-files-service.ts';
+import { loadProjectOrThrow, type ProjectFilesService } from '../project-files-service.ts';
 import type { WorkspaceService } from '../workspace-service.ts';
 import { ClaudeCliAdapter } from './claude-adapter.ts';
 import { CodexCliAdapter } from './codex-adapter.ts';
 import {
   buildEmbeddedAgentPrompt,
   type LocalAgentAdapter,
+  type LocalAgentImageAttachment,
   type LocalAgentMcpConnection,
 } from './types.ts';
 
 const MAX_STORED_MESSAGE_CHARS = 7800;
 const STATUS_CACHE_TTL_MS = 15_000;
+const MAX_STAGED_IMAGE_BYTES = 20 * 1024 * 1024;
+const STAGEABLE_IMAGE_EXT = /\.(?:png|jpe?g|webp|gif)$/i;
 
 interface ActiveRun {
   readonly runId: string;
@@ -54,6 +57,7 @@ export interface LocalAgentRunnerDeps {
   >;
   readonly db: Database;
   readonly workspace: Pick<WorkspaceService, 'listProjectConversation' | 'appendMessage'>;
+  readonly files?: Pick<ProjectFilesService, 'readBinaryFile'>;
   readonly logger?: Logger;
   readonly adapters?: readonly LocalAgentAdapter[];
   readonly resolveMcpConnection?: (
@@ -328,11 +332,47 @@ export class LocalAgentRunnerService {
     this.activeByRunId.set(runId, activeRun);
 
     let mcpCleanup: (() => Promise<void>) | undefined;
+    let stagedAttachmentsDir: string | null = null;
 
     try {
       const threads = readThreadsFromSourceMeta(project.sourceMeta);
       const existingCliSessionId = threads[adapter.id];
       const mode: AgentWorkflowMode = request.mode ?? 'auto';
+
+      // Stage uploaded image attachments from project CAS into an isolated temp directory
+      // so multimodal local CLIs (Codex `-i`, Claude `Read` + `--add-dir`) can inspect pixels directly.
+      const stagedImages: LocalAgentImageAttachment[] = [];
+      if (this.deps.files && request.attachmentPaths && request.attachmentPaths.length > 0) {
+        for (const projectPath of request.attachmentPaths.slice(0, 8)) {
+          if (!STAGEABLE_IMAGE_EXT.test(projectPath)) continue;
+          try {
+            const loaded = await this.deps.files.readBinaryFile(
+              auth,
+              project.id,
+              projectPath,
+              MAX_STAGED_IMAGE_BYTES,
+            );
+            if (!loaded || loaded.buffer.length === 0) continue;
+            if (!stagedAttachmentsDir) {
+              stagedAttachmentsDir = await mkdtemp(path.join(os.tmpdir(), 'openmotion-agent-attachments-'));
+            }
+            const safeBase = path.basename(projectPath).replace(/[^a-zA-Z0-9._-]/g, '_') || 'image.png';
+            const localPath = path.join(stagedAttachmentsDir, `${String(stagedImages.length + 1).padStart(2, '0')}-${safeBase}`);
+            await writeFile(localPath, loaded.buffer, { mode: 0o600 });
+            stagedImages.push({
+              projectPath,
+              localPath,
+              mimeType: loaded.file.mimeType || 'image/png',
+            });
+          } catch (err) {
+            this.deps.logger?.warn('Failed to stage local agent image attachment', {
+              projectId: project.id,
+              projectPath,
+              error: err instanceof Error ? err.message : String(err),
+            });
+          }
+        }
+      }
 
       // Persist user message before launching CLI so reload preserves history.
       await this.deps.workspace.appendMessage(auth, project.sessionId, {
@@ -371,6 +411,7 @@ export class LocalAgentRunnerService {
         cliSessionId: existingCliSessionId,
         model: request.model,
         effort: request.effort,
+        ...(stagedImages.length > 0 ? { imageFiles: stagedImages } : {}),
         signal: controller.signal,
         timeoutMs: this.deps.config.LOCAL_AGENT_TURN_TIMEOUT_MS,
         onEvent,
@@ -435,6 +476,9 @@ export class LocalAgentRunnerService {
       this.activeByRunId.delete(runId);
       if (mcpCleanup) {
         await mcpCleanup().catch(() => {});
+      }
+      if (stagedAttachmentsDir) {
+        await rm(stagedAttachmentsDir, { recursive: true, force: true }).catch(() => {});
       }
     }
   }

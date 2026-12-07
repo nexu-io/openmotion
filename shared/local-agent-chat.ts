@@ -43,6 +43,7 @@ export interface LocalAgentTurnRequest {
   readonly model?: string;
   readonly effort?: string;
   readonly editorContext?: LocalAgentEditorContext;
+  readonly attachmentPaths?: readonly string[];
 }
 
 export interface LocalAgentToolStep {

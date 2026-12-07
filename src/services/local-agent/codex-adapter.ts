@@ -113,6 +113,7 @@ export function buildCodexArgs(input: {
   cliSessionId?: string;
   model?: string;
   effort?: string;
+  imagePaths?: readonly string[];
 }): string[] {
   const args: string[] = ['exec'];
   if (input.cliSessionId) {
@@ -133,6 +134,12 @@ export function buildCodexArgs(input: {
   }
   if (input.effort?.trim()) {
     args.push('-c', `model_reasoning_effort=${tomlQuote(input.effort.trim())}`);
+  }
+  if (input.imagePaths?.length) {
+    for (const imagePath of input.imagePaths) {
+      const trimmed = imagePath.trim();
+      if (trimmed) args.push('-i', trimmed);
+    }
   }
   if (input.cliSessionId) {
     args.push(input.cliSessionId);
@@ -326,6 +333,7 @@ export class CodexCliAdapter implements LocalAgentAdapter {
       cliSessionId: input.cliSessionId,
       model: input.model,
       effort: input.effort,
+      imagePaths: input.imageFiles?.map((item) => item.localPath),
     });
 
     const parser = createCodexStreamParser(input.runId, input.onEvent);

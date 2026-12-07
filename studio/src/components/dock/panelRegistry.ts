@@ -10,7 +10,6 @@ export const PANEL_IDS = [
   "code",
   "catalog",
   "design",
-  "agent",
   "layers",
   "comments",
   "renders",
@@ -22,7 +21,7 @@ export const PANEL_IDS = [
 
 export type PanelId = (typeof PANEL_IDS)[number];
 export const MVP_PANEL_IDS: readonly PanelId[] = [
-  "preview", "timeline", "compositions", "assets", "transcript", "captions", "catalog", "design", "agent", "layers", "comments",
+  "preview", "timeline", "compositions", "assets", "transcript", "captions", "catalog", "design", "layers", "comments",
 ];
 export type PanelZone = "left" | "center" | "right";
 
@@ -64,7 +63,6 @@ export const PANEL_DEFINITIONS = {
     reopen: { near: "compositions", direction: "within" },
   },
   design: { title: "Design", zone: "right", reopen: { near: "preview", direction: "right" } },
-  agent: { title: "Agent", zone: "right", reopen: { near: "design", direction: "within" }, keepMounted: "after-first-show" },
   comments: { title: "Comments", zone: "right", reopen: { near: "design", direction: "within" }, keepMounted: true },
   layers: { title: "Layers", zone: "right", reopen: { near: "design", direction: "within" } },
   renders: { title: "Renders", zone: "right", reopen: { near: "design", direction: "within" } },

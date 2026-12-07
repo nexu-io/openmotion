@@ -18,8 +18,7 @@ import { SettingsError, SettingsLoading, Toggle } from './settingsPrimitives';
 import { AgentSettings } from './AgentSettings';
 import { LocalAgentDefaultsCard } from '../components/agent/LocalAgentDefaultsCard';
 import { DiagnosticExport, useDiagnosticExportAvailable } from './DiagnosticExport';
-import { discord, feishu } from './CommunityLink';
-import { GITHUB_REPOSITORY, repositorySupportLinks } from './githubRepository';
+import { brand } from '../../../packages/design-system/index.js';
 import { SettingsSurfaceBoundary } from './SettingsSurfaceBoundary';
 import { DesktopReleaseNotesDialog } from './DesktopUpdatePrompt';
 import {
@@ -456,11 +455,10 @@ function DesktopAppSettings() {
 
 function ResourceSettings({ about, openConnections }: { about: boolean; openConnections: () => void }) {
   const showDiagnostics = useDiagnosticExportAvailable();
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const desktopApp = isDesktopApp();
   const updater = useDesktopUpdateState();
   const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
-  const communityLinks = locale === 'zh-CN' ? [feishu, discord] : [discord, feishu];
   const [version, setVersion] = useState<string>();
   useEffect(() => {
     let active = true;
@@ -479,11 +477,6 @@ function ResourceSettings({ about, openConnections }: { about: boolean; openConn
       .catch(() => {});
     return () => { active = false; };
   }, [desktopApp]);
-  const links = [
-    { label: 'Documentation', href: `${GITHUB_REPOSITORY}/tree/main/docs`, icon: 'file-text-line' },
-    ...repositorySupportLinks,
-    { label: 'View source code', href: GITHUB_REPOSITORY, icon: 'code-s-slash-line' },
-  ];
   const updateStatusLabel =
     updater.state?.status === 'available'
       ? t('Update available: {version}', { version: updater.state.availableVersion || '' })
@@ -505,7 +498,7 @@ function ResourceSettings({ about, openConnections }: { about: boolean; openConn
       <h1 className="om-title">{t(about ? 'About OpenMotion' : 'Help')}</h1>
       {about && (
         <section className="om-card om-about-identity">
-          <h2 className="om-product-brand" aria-label="OpenMotion" />
+          <h2 className="om-product-brand">{brand.productName}</h2>
           <p className="om-muted">{t('An editable cloud workspace for AI video and motion.')}</p>
           <span className="om-badge">{version ? `${t('Version')} ${version}` : t('Version unavailable')}</span>
         </section>
@@ -570,42 +563,11 @@ function ResourceSettings({ about, openConnections }: { about: boolean; openConn
         </section>
       )}
       <div className="om-card om-resource-links">
-        {links.map((link, index) => (
-          <a
-            className="om-nav-item om-resource-link"
-            key={link.href}
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => tracking.reportSettingsClick('help_resources', 'open_resource', { position: index + 1 })}
-          >
-            <span className="om-menu-label"><RemixIcon name={link.icon} size={16} />{t(link.label)}</span>
-            <RemixIcon name="external-link-line" size={16} />
-          </a>
-        ))}
         <Button variant="plain" className="om-nav-item om-resource-link" onClick={openConnections}>
           <span className="om-menu-label"><RemixIcon name="plug-line" size={16} />{t('Connect Agent')}</span>
           <RemixIcon name="arrow-right-line" size={16} />
         </Button>
       </div>
-      {!about && (
-        <section className="om-card om-resource-links" aria-labelledby="om-community-heading">
-          <h2 id="om-community-heading" className="om-subtitle">{t('Community')}</h2>
-          {communityLinks.map((link, index) => (
-            <a
-              key={link.href}
-              className="om-nav-item om-resource-link"
-              href={link.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => tracking.reportSettingsClick('help_resources', 'community', { position: index + 1 })}
-            >
-              <span>{link === feishu ? t('Feishu group') : link.platform}</span>
-              <RemixIcon name="external-link-line" size={16} />
-            </a>
-          ))}
-        </section>
-      )}
       {!about && showDiagnostics && (
         <section className="om-card om-card-stack">
           <h2 className="om-subtitle">{t('Diagnostics & logs')}</h2>

@@ -19,6 +19,12 @@ export interface LocalAgentMcpConnection {
   readonly bearerToken: string;
 }
 
+export interface LocalAgentImageAttachment {
+  readonly projectPath: string;
+  readonly localPath: string;
+  readonly mimeType: string;
+}
+
 export interface LocalAgentAdapterRunInput {
   readonly runId: string;
   readonly prompt: string;
@@ -27,6 +33,7 @@ export interface LocalAgentAdapterRunInput {
   readonly cliSessionId?: string;
   readonly model?: string;
   readonly effort?: string;
+  readonly imageFiles?: readonly LocalAgentImageAttachment[];
   readonly signal: AbortSignal;
   readonly timeoutMs: number;
   readonly onEvent: (event: AgentStreamEvent) => void;
@@ -145,6 +152,7 @@ export function buildEmbeddedAgentPrompt(ctx: EmbeddedPromptContext): string {
     contextLines.push(
       '- You are running inside OpenMotion Studio right next to the live preview and timeline.',
       '- Always operate on projects through the connected `openmotion` MCP server tools; changes you save automatically refresh the user preview and timeline.',
+      '- Whenever authored HTML scripts use GSAP (e.g. `gsap.timeline`, `gsap.fromTo`, `gsap.to`), include `<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>` (or local `assets/gsap.min.js` if present in the project) in `<head>` before your animation scripts.',
       '- Do not ask the user to copy commands or open another terminal; perform the edits directly via MCP and summarize what changed concisely.',
     );
   }

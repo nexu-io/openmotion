@@ -1,5 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isTemplateEntry } from '@hyperframes/core/compiler';
 import {
   STUDIO_MANUAL_EDITS_PATH,
@@ -9,6 +10,7 @@ import {
   STUDIO_MOTION_PATH,
   createStudioMotionRenderBodyScript,
 } from '@hyperframes/studio-server/studio-motion-render-script';
+import { htmlHasGsapCore, htmlUsesGsapCore } from '../studio/engine/preview-bundler.ts';
 
 export { STUDIO_MANUAL_EDITS_PATH, STUDIO_MOTION_PATH };
 
@@ -276,10 +278,24 @@ async function readOptionalUtf8(filePath: string): Promise<string | null> {
   }
 }
 
+const LOCAL_GSAP_MIN_PATH = fileURLToPath(new URL('../../node_modules/gsap/dist/gsap.min.js', import.meta.url));
+const EPHEMERAL_VENDOR_GSAP_FILENAME = '.om-vendor-gsap.min.js';
+
+function injectGsapScriptIntoHead(html: string, src: string): string {
+  const tag = `<script data-om-render-parity="gsap" src="${src}"></script>\n`;
+  const headClose = /<\/head\s*>/i.exec(html);
+  if (headClose && headClose.index !== undefined) {
+    return `${html.slice(0, headClose.index)}${tag}${html.slice(headClose.index)}`;
+  }
+  return `${tag}${html}`;
+}
+
 /**
  * Read `.hyperframes/studio-manual-edits.json` and `.hyperframes/studio-motion.json`
  * from an ephemeral hydrated `/tmp` directory and inject their render runtime scripts into
  * the ephemeral copy of the target entry HTML file (never modifying PG or S3 snapshots).
+ * Also ensures GSAP core is staged locally when authored scripts call `gsap.*` without
+ * including a `<script src="...gsap.min.js">` tag.
  */
 export async function injectStudioRenderParityIntoHydratedDir(
   projectDir: string,
@@ -292,24 +308,43 @@ export async function injectStudioRenderParityIntoHydratedDir(
     throw new Error(`INVALID_PATH: Composition path escapes hydrated render directory: ${compositionPath}`);
   }
 
-  const [manualEditsJson, studioMotionJson] = await Promise.all([
+  const [manualEditsJson, studioMotionJson, originalHtml] = await Promise.all([
     readOptionalUtf8(path.join(resolvedRoot, STUDIO_MANUAL_EDITS_PATH)),
     readOptionalUtf8(path.join(resolvedRoot, STUDIO_MOTION_PATH)),
+    readOptionalUtf8(entryFullPath),
   ]);
 
-  if (!manualEditsJson && !studioMotionJson) {
+  if (originalHtml === null) {
     return { injectedManualEdits: false, injectedStudioMotion: false };
   }
 
-  const originalHtml = await readFile(entryFullPath, 'utf8');
-  const injected = injectStudioRenderParityScripts(originalHtml, {
-    manualEditsJson,
-    studioMotionJson,
-    activeCompositionPath: normalizedComposition,
-  });
+  const injected =
+    manualEditsJson || studioMotionJson
+      ? injectStudioRenderParityScripts(originalHtml, {
+          manualEditsJson,
+          studioMotionJson,
+          activeCompositionPath: normalizedComposition,
+        })
+      : { html: originalHtml, injectedManualEdits: false, injectedStudioMotion: false };
 
-  if (injected.injectedManualEdits || injected.injectedStudioMotion) {
-    await writeFile(entryFullPath, injected.html, 'utf8');
+  let nextHtml = injected.html;
+  let injectedGsap = false;
+  if (htmlUsesGsapCore(nextHtml) && !htmlHasGsapCore(nextHtml)) {
+    const destGsapPath = path.join(resolvedRoot, EPHEMERAL_VENDOR_GSAP_FILENAME);
+    try {
+      await copyFile(LOCAL_GSAP_MIN_PATH, destGsapPath);
+      const relDir = path.posix.dirname(normalizedComposition);
+      const relSrc =
+        relDir === '.' ? EPHEMERAL_VENDOR_GSAP_FILENAME : path.posix.relative(relDir, EPHEMERAL_VENDOR_GSAP_FILENAME);
+      nextHtml = injectGsapScriptIntoHead(nextHtml, relSrc);
+      injectedGsap = true;
+    } catch {
+      // If node_modules/gsap is unavailable in an unusual test harness, leave HTML untouched.
+    }
+  }
+
+  if (injected.injectedManualEdits || injected.injectedStudioMotion || injectedGsap) {
+    await writeFile(entryFullPath, nextHtml, 'utf8');
   }
 
   return {

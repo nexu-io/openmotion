@@ -109,6 +109,7 @@ describe('MotionPromptHero', () => {
       mode: 'auto',
       includeContext: true,
       pendingPrompt: null,
+      columnOpen: false,
       byProject: {},
     });
     useDockLayoutStore.setState({
@@ -175,7 +176,7 @@ describe('MotionPromptHero', () => {
         mode: 'auto',
       }),
     );
-    expect(useDockLayoutStore.getState().pendingActivation).toBe('agent');
+    expect(useAgentPanelStore.getState().columnOpen).toBe(true);
   });
 
   it('hides Open Motion Editor in video-studio-only mode', async () => {

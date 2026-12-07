@@ -17,27 +17,32 @@
 @import "./studio/menuPanels.css";
 @import "./studio/disclosure.css";
 
-/* Asset geometry is shared; currentColor follows the application's selected theme. */
+/* Shared typographic brand wordmark; colors inherit semantic theme tokens. */
 .motion-brand-lockup {
-  display: inline-block;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--motion-space-4);
   flex: none;
-  height: var(--motion-space-24);
-  aspect-ratio: 141.625 / 24;
+  height: auto;
   vertical-align: middle;
-  background: currentColor;
-  mask: url("./brand/openmotion-logo.svg") center / contain no-repeat;
+  color: var(--motion-strong);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-step-15);
+  font-weight: var(--motion-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
 }
 
-.motion-brand-lockup:where([data-brand="editor"]) {
-  color: var(--motion-strong);
-  aspect-ratio: 1705 / 291;
-  mask-image: url("./opendesign-dark.svg");
+.motion-brand-lockup__secondary {
+  color: var(--motion-muted);
+  font-weight: var(--motion-weight-medium);
 }
 
 @container (max-width: 700px) {
-  .motion-brand-lockup--responsive {
-    aspect-ratio: 1;
-    mask-image: url("./brand/loading-mark.svg");
+  .motion-brand-lockup--responsive .motion-brand-lockup__secondary {
+    display: none;
   }
 }
 

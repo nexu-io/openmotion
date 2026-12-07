@@ -76,7 +76,7 @@ async function mount() {
   const shell = element('header', 'omg-top');
   const home = link('', `/?templates=1&template=${encodeURIComponent(config.id)}`); home.target = '_self'; home.setAttribute('aria-label', t('library'));
   home.onclick = event => { if (parent !== window) { event.preventDefault(); void host('library'); } };
-  const logo = element('img'); logo.src = '/design-system/brand/openmotion-logo.svg'; logo.alt = 'OpenMotion'; home.append(logo);
+  const logo = element('span', 'omg-brand-wordmark', 'LXZH Motion'); home.append(logo);
   shell.append(home, element('span', 'omg-top-title', config.title));
   const back = link(t('library'), `/?templates=1&template=${encodeURIComponent(config.id)}`, 'arrow-left-line'); back.target = '_self'; back.onclick = home.onclick; shell.append(back);
   const layout = element('main', 'omg-layout'), preview = element('section', 'omg-preview'), first = element('div', 'omg-first');
@@ -203,7 +203,7 @@ async function mount() {
   // Restore semantic keyboard labels missing from older authored controls.
   const play = controls?.querySelector('.play');
   if (play) { const label = () => play.setAttribute('aria-label', play.textContent || 'Play'); label(); new MutationObserver(label).observe(play, { childList: true, characterData: true, subtree: true }); }
-  document.title = config.title + ' · OpenMotion';
+  document.title = config.title + ' · LXZH Motion';
   let exposure: ReturnType<typeof setTimeout> | undefined, shown = false, visible = false, ready = !sequence || sequence.dataset.ready === 'true';
   const measure = () => { clearTimeout(exposure); if (!shown && ready && visible && !document.hidden) exposure = setTimeout(() => { shown = true; report('shown'); observer.disconnect(); }, 1000); };
   const observer = new IntersectionObserver(entries => { visible = Boolean(entries[0]?.isIntersecting && entries[0].intersectionRatio >= .5); measure(); }, { threshold: [.5] });

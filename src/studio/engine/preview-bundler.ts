@@ -548,8 +548,36 @@ function versionLargeScript(el: Element, project: VirtualProjectReader, jsPath: 
   return true;
 }
 
-function htmlHasGsapCore(html: string): boolean {
-  return /<script\b[^>]*src=["'][^"']*gsap(?:\.min)?\.js/i.test(html) || /\bwindow\.gsap\b/.test(html);
+export function htmlHasGsapCore(html: string): boolean {
+  return /<script\b[^>]*src=["'][^"']*gsap(?:\.min)?\.js/i.test(html) || /\bwindow\.gsap\s*=/.test(html);
+}
+
+const GSAP_CORE_USAGE_RE =
+  /\bgsap\s*\.\s*(?:timeline|to|from|fromTo|set|registerPlugin|registerEffect|defaults|utils|quickTo|quickSetter|context|matchMedia|ticker|globalTimeline)\b/;
+
+export function htmlUsesGsapCore(html: string): boolean {
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = scriptRe.exec(html)) !== null) {
+    const attrs = match[1] ?? '';
+    const body = match[2] ?? '';
+    if (!body.trim()) continue;
+    if (/\bdata-hf-gsap-fallback\b/i.test(attrs)) continue;
+    if (/\btype\s*=\s*["']application\/(?:ld\+)?json["']/i.test(attrs)) continue;
+    if (/\btype\s*=\s*["']importmap["']/i.test(attrs)) continue;
+    if (GSAP_CORE_USAGE_RE.test(body)) return true;
+  }
+  return false;
+}
+
+function injectGsapCoreTag(html: string, baseUrl: string): string {
+  const tag = `${gsapScriptTag('gsap.min.js', baseUrl)}\n`;
+  const runtimeMarker = `<script ${RUNTIME_BOOTSTRAP_ATTR}="1"`;
+  const runtimeIndex = html.indexOf(runtimeMarker);
+  if (runtimeIndex >= 0) {
+    return `${html.slice(0, runtimeIndex)}${tag}${html.slice(runtimeIndex)}`;
+  }
+  return insertBeforeCloseTag(html, 'head', tag) ?? `${tag}${html}`;
 }
 
 function htmlHasCustomEase(html: string): boolean {
@@ -755,9 +783,7 @@ async function applyStudioPreviewAugmentations(
     });
     if (motionScript) {
       if (!htmlHasGsapCore(out)) {
-        out =
-          insertBeforeCloseTag(out, 'head', `${gsapScriptTag('gsap.min.js', options.gsapBaseUrl)}\n`) ??
-          `${gsapScriptTag('gsap.min.js', options.gsapBaseUrl)}\n${out}`;
+        out = injectGsapCoreTag(out, options.gsapBaseUrl);
       }
       try {
         const parsed = JSON.parse(motionManifest) as { motions?: Array<{ customEase?: unknown }> };
@@ -784,7 +810,10 @@ async function applyStudioPreviewAugmentations(
     }
   }
 
-  // 6. MotionPath plugin auto-injection when needed
+  // 6. Auto-inject GSAP core & MotionPath plugin when authored scripts use them without explicit <script src>
+  if (htmlUsesGsapCore(out) && !htmlHasGsapCore(out)) {
+    out = injectGsapCoreTag(out, options.gsapBaseUrl);
+  }
   out = injectMotionPathPluginIfNeeded(out, options.gsapBaseUrl);
 
   // 7. Preview variable overrides
@@ -1209,5 +1238,5 @@ export function previewEtag(
     const pathHash = createHash('sha1').update(options.compPath).digest('hex');
     return `"comp:v3:${pathHash}:${signature}:gsap:${gsapSalt}${varsSalt}${captureSalt}"`;
   }
-  return `"preview:v2:${signature}:gsap:${gsapSalt}${varsSalt}${captureSalt}"`;
+  return `"preview:v3:${signature}:gsap:${gsapSalt}${varsSalt}${captureSalt}"`;
 }

@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isVideoStudioOnlyMode, setVideoStudioOnlyOverride } from '../../../../shared/product-profile';
-import { useDockLayoutStore } from '../dock/dockLayoutStore';
+import { AGENT_COLUMN_STORAGE_KEY, useAgentPanelStore } from './agentPanelStore';
 import { EditorAgentToggleButton } from './EditorAgentToggleButton';
 
 vi.mock('../../i18n/I18n', () => ({
@@ -18,13 +18,16 @@ describe('EditorAgentToggleButton & product profile', () => {
   beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
+    localStorage.clear();
     setVideoStudioOnlyOverride(null);
+    useAgentPanelStore.setState({ columnOpen: false, columnWidth: 348 });
   });
 
   afterEach(() => {
     act(() => root?.unmount());
     root = null;
     host.remove();
+    localStorage.clear();
     setVideoStudioOnlyOverride(null);
     vi.restoreAllMocks();
   });
@@ -37,23 +40,7 @@ describe('EditorAgentToggleButton & product profile', () => {
     expect(isVideoStudioOnlyMode()).toBe(false);
   });
 
-  it('activates & expands Agent panel when collapsed, and collapses it when showing', async () => {
-    const activate = vi.fn();
-    const setGroupCollapsed = vi.fn();
-    useDockLayoutStore.setState({
-      visiblePanels: new Set(['preview', 'timeline', 'design']),
-      collapsedZones: ['right'],
-      controller: {
-        open: vi.fn(),
-        activate,
-        setTitle: vi.fn(),
-        close: vi.fn(),
-        setGroupVisible: vi.fn(),
-        setGroupCollapsed,
-        reset: vi.fn(),
-      },
-    });
-
+  it('toggles dedicated Agent column open and closed and persists state', async () => {
     await act(async () => {
       root = createRoot(host);
       root.render(<EditorAgentToggleButton />);
@@ -64,18 +51,13 @@ describe('EditorAgentToggleButton & product profile', () => {
     expect(btn.getAttribute('aria-pressed')).toBe('false');
 
     await act(async () => btn.click());
-    expect(activate).toHaveBeenCalledWith('agent');
-    expect(setGroupCollapsed).toHaveBeenCalledWith('agent', false, true);
-
-    await act(async () => {
-      useDockLayoutStore.setState({
-        visiblePanels: new Set(['preview', 'timeline', 'agent']),
-        collapsedZones: [],
-      });
-    });
-
+    expect(useAgentPanelStore.getState().columnOpen).toBe(true);
     expect(btn.getAttribute('aria-pressed')).toBe('true');
+    expect(JSON.parse(localStorage.getItem(AGENT_COLUMN_STORAGE_KEY) || '{}').open).toBe(true);
+
     await act(async () => btn.click());
-    expect(setGroupCollapsed).toHaveBeenCalledWith('agent', true, true);
+    expect(useAgentPanelStore.getState().columnOpen).toBe(false);
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(JSON.parse(localStorage.getItem(AGENT_COLUMN_STORAGE_KEY) || '{}').open).toBe(false);
   });
 });

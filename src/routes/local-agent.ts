@@ -67,6 +67,22 @@ function parseEditorContext(raw: unknown): LocalAgentEditorContext | undefined {
   };
 }
 
+function parseAttachmentPaths(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item !== 'string') continue;
+    const normalized = item.trim().replace(/^\/+/, '');
+    if (!normalized || normalized.length > 256 || normalized.includes('..') || normalized.includes('\0')) continue;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    out.push(normalized);
+    if (out.length >= 8) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
 export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
 
@@ -176,6 +192,7 @@ export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Varia
     const model = typeof body.model === 'string' && body.model.trim() ? body.model.trim().slice(0, 128) : undefined;
     const effort = typeof body.effort === 'string' && body.effort.trim() ? body.effort.trim().slice(0, 32) : undefined;
     const editorContext = parseEditorContext(body.editorContext);
+    const attachmentPaths = parseAttachmentPaths(body.attachmentPaths);
 
     c.header('Cache-Control', 'no-cache, no-transform');
     c.header('X-Accel-Buffering', 'no');
@@ -217,6 +234,7 @@ export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Varia
             ...(model ? { model } : {}),
             ...(effort ? { effort } : {}),
             ...(editorContext ? { editorContext } : {}),
+            ...(attachmentPaths ? { attachmentPaths } : {}),
           },
           (event) => {
             enqueueWrite(() =>

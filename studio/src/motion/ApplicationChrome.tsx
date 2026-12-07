@@ -18,11 +18,8 @@ import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
 import { clearPrivateSwrCache } from './swrCache';
 import { markAuthenticatedSession } from './authRecoveryStore';
 import { optOutOfOdSilentSignIn, useOdSilentSignInPending } from './odSilentSignIn';
-import { CommunityLink } from './CommunityLink';
 import { clickMethod, clickOption, trackStudioClick } from './editorTracking';
 import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from './trackingIdentity';
-import { GitHubLink } from './GitHubLink';
-import { repositorySupportLinks } from './githubRepository';
 import type { SettingsSection } from './workspacePageRouting';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setObservabilityContext } from '@openmotion/observability/browser';
@@ -135,7 +132,6 @@ export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset,
       ) : (
         <>
           {!compactActions && workspaceActions()}
-          <div className="om-app-header-links"><CommunityLink /><GitHubLink /></div>
           <PricingEntry trackingPage={navigation.trackingPage} />
         </>
       )}
@@ -370,15 +366,6 @@ export function ApplicationAccountMenu({ settings, openSettings, trackingPage }:
         </MenuRadioGroup>
       </MenuSubmenu>
       <MenuSeparator />
-      {repositorySupportLinks.map(link => (
-        <MenuItem key={link.href} render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}>
-          <span className="om-menu-label">
-            <RemixIcon name={link.icon} size={16} />
-            {t(link.label)}
-            <RemixIcon className="om-menu-external" name="external-link-line" size={14} />
-          </span>
-        </MenuItem>
-      ))}
       <MenuItem onClick={() => openSettings('help')}>
         <span className="om-menu-label"><RemixIcon name="question-line" size={16} />{t('Help')}</span>
       </MenuItem>

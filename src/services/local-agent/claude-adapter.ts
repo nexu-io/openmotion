@@ -284,6 +284,7 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
     await writeFile(tempConfigPath, JSON.stringify(mcpConfig, null, 2), { encoding: 'utf8', mode: 0o600 });
     await chmod(tempConfigPath, 0o600).catch(() => {});
 
+    const hasImageFiles = Boolean(input.imageFiles?.length);
     const args: string[] = [
       '-p',
       '--output-format',
@@ -294,8 +295,14 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
       '--mcp-config',
       tempConfigPath,
       '--allowedTools',
-      'mcp__openmotion__*',
+      hasImageFiles ? 'mcp__openmotion__*,Read' : 'mcp__openmotion__*',
     ];
+    if (hasImageFiles && input.imageFiles) {
+      const dirs = Array.from(new Set(input.imageFiles.map((item) => path.dirname(item.localPath))));
+      for (const dir of dirs) {
+        args.push('--add-dir', dir);
+      }
+    }
     if (input.cliSessionId) {
       args.push('--resume', input.cliSessionId);
     }
@@ -393,7 +400,13 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
           child.stdin.on('error', () => {
             // ignore broken pipe if process exited early
           });
-          child.stdin.end(input.prompt, 'utf8');
+          const promptPayload =
+            input.imageFiles && input.imageFiles.length > 0
+              ? `${input.prompt}\n\n[Attached image files staged locally for visual inspection — call Read on these paths to view the image contents:\n${input.imageFiles
+                  .map((img) => `- ${img.localPath} (project path: ${img.projectPath})`)
+                  .join('\n')}]`
+              : input.prompt;
+          child.stdin.end(promptPayload, 'utf8');
         },
       );
 

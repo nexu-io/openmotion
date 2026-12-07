@@ -239,9 +239,13 @@ describe('CodexCliAdapter stream parser and args', () => {
       mcpUrl: 'http://127.0.0.1:4173/mcp',
       bearerToken: 'om_pat_test',
       cliSessionId: 'thread-abc',
+      imagePaths: ['/tmp/shot.jpeg'],
     });
     assert.equal(resumeArgs[0], 'exec');
     assert.equal(resumeArgs[1], 'resume');
+    const imgIdx = resumeArgs.indexOf('-i');
+    assert.ok(imgIdx > 1);
+    assert.equal(resumeArgs[imgIdx + 1], '/tmp/shot.jpeg');
     assert.equal(resumeArgs.at(-2), 'thread-abc');
     assert.equal(resumeArgs.at(-1), '-');
   });

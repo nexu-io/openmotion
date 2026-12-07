@@ -2432,6 +2432,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       config,
       db: deps.db,
       workspace,
+      files,
       logger,
     });
 

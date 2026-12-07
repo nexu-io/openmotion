@@ -3,7 +3,6 @@ import { HorizontalRail } from './HorizontalRail';
 import { collectionFacet, industryCollection } from './templateCollections';
 import { TemplateIndustryMenu } from './TemplateIndustryMenu';
 import { SkillSubmissionLink } from './SkillSubmissionLink';
-import { templateContributionUrl } from './templateContribution';
 import { MotionIcon } from './icons';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { scheduleIdlePreloads } from '../utils/idlePreload';
@@ -17,8 +16,6 @@ import { Select } from '../components/ui/Select';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
 import { ExploreCoverImage } from './ExploreCoverImage';
 import { RemixIcon } from '../icons/RemixIcons';
-import { discord, feishu } from './CommunityLink';
-import { GITHUB_REPOSITORY } from './githubRepository';
 import { clickOption, trackStudioClick } from './editorTracking';
 import { creativeStudios, mediaEditorDestination, mediaLabels, motionStudio, scenesForStudio, studioScenes, type StudioDestination, type StudioScene } from './creativeStudios';
 import { sceneExamples, type SceneExample } from './sceneShowcase';
@@ -255,22 +252,6 @@ function StudioCollection({ studio, medium, onChooseStudio, onSkill, onNavigate,
   </>;
 }
 
-const OPEN_DESIGN_SITE = 'https://open-design.ai';
-const footerSocialLinks = [
-  { label: 'X / Twitter', href: 'https://x.com/OpenDesignHQ' },
-  { label: 'YouTube', href: 'https://www.youtube.com/@Open-Design-ai' },
-  { label: 'GitHub', href: GITHUB_REPOSITORY },
-  { label: discord.platform, href: discord.href },
-] as const;
-const footerLegalLinks = [
-  { label: 'About', href: `${OPEN_DESIGN_SITE}/about` },
-  { label: 'Documentation', href: `${GITHUB_REPOSITORY}/tree/main/docs` },
-  { label: 'Privacy Policy', href: `${OPEN_DESIGN_SITE}/privacy` },
-  { label: 'Terms of Service', href: `${OPEN_DESIGN_SITE}/terms` },
-  { label: 'Refund Policy', href: `${OPEN_DESIGN_SITE}/refund` },
-  { label: 'Report an issue', href: `${GITHUB_REPOSITORY}/issues/new/choose` },
-] as const;
-
 function CapabilityIndex({ active, onModel, onNavigate, onChooseStudio, onBrandKit, onMcp, onSkill, onStartScenario, onOpenScenarioHub }: Pick<ExploreProps, 'active' | 'onModel' | 'onNavigate' | 'onChooseStudio' | 'onBrandKit' | 'onMcp' | 'onSkill' | 'onStartScenario' | 'onOpenScenarioHub'>) {
   const { t, locale, setLocale } = useI18n(), { openAssets, openModelSettings, openLibrary, openSkills } = useWorkspaceChrome();
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
@@ -305,8 +286,8 @@ function CapabilityIndex({ active, onModel, onNavigate, onChooseStudio, onBrandK
   };
   return <footer className="om-capability-index" aria-label={t('Capability index')}><div className="om-capability-inner">
     <div className="om-capability-brand">
-      <h2 lang="en">Open Design</h2>
-      <p className="om-capability-definition" lang="en">The open source AI-NATIVE creative SUITE</p>
+      <h2 lang="en">LXZH Motion</h2>
+      <p className="om-capability-definition" lang="en">AI Video &amp; Motion Studio</p>
     </div>
     <div className="om-capability-body">
     <div className="om-capability-columns">
@@ -353,28 +334,8 @@ function CapabilityIndex({ active, onModel, onNavigate, onChooseStudio, onBrandK
     </div>
     </div>
   </div>
-  <div className="om-capability-meta">
-    <p className="om-capability-meta-copy" lang="en">
-      <a href={OPEN_DESIGN_SITE} target="_blank" rel="noopener noreferrer">open-design.ai</a>
-      <span aria-hidden="true"> · </span>
-      <span>OpenDesign &amp; OpenMotion</span>
-    </p>
-    <nav className="om-capability-social" aria-label={t('Social channels')}>
-      {footerSocialLinks.map(link => (
-        <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer" lang="en">{link.label}</a>
-      ))}
-      {locale === 'zh-CN' && (
-        <a href={feishu.href} target="_blank" rel="noopener noreferrer">{t('Feishu group')}</a>
-      )}
-    </nav>
-  </div>
   <div className="om-capability-legal">
     <div className="om-capability-legal-inner">
-      <p className="om-capability-copyright" lang="en">
-        <span>© 2026 Powerformer, Inc.</span>
-        <span aria-hidden="true"> · </span>
-        <a href={`${GITHUB_REPOSITORY}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">Apache-2.0</a>
-      </p>
       <div className="om-capability-legal-actions">
         <div className="om-capability-locale">
           <Select
@@ -392,11 +353,6 @@ function CapabilityIndex({ active, onModel, onNavigate, onChooseStudio, onBrandK
             }))}
           />
         </div>
-        <nav className="om-capability-legal-links" aria-label={t('Legal and policy links')}>
-          {footerLegalLinks.map(link => (
-            <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{t(link.label)}</a>
-          ))}
-        </nav>
       </div>
     </div>
   </div>
@@ -545,9 +501,7 @@ function ExploreCollection({ community, root, firstPages, blackFridayHero, ...pr
         onOpen={trigger => {
           send('ui_click', { page_name: 'explore', area: 'explore_feed', element: 'view_all_templates', ...templateShelfTarget(shelf.collection) });
           openLibrary(trigger, undefined, shelf.collection ?? undefined);
-        }}
-        extraAction={<a className="om-button" data-primary data-borderless href={templateContributionUrl} target="_blank" rel="noopener noreferrer"
-          onClick={() => track('explore_feed', 'submit_video')}>{t('Submit template')}<MotionIcon name="arrow-up-right" size={15} /></a>}>
+        }}>
         {shelf.error ? <div className="om-discovery-empty" role="alert"><span>{t('Templates could not be loaded.')}</span><Button type="button" variant="secondary" className="om-button" onClick={shelf.retry}>{t('Retry')}</Button></div>
           : !shelf.loading && !shelfItems.length ? <p className="om-muted">{t('No templates available. Open the library or try again later.')}</p>
           : <div className="om-studio-template-grid om-explore-preview-grid" aria-busy={shelf.loading} aria-label={shelf.loading ? t('Loading templates…') : undefined}>

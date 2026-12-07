@@ -32,12 +32,9 @@ import {
   exportDesktopDiagnosticBundle,
   getDesktopHostBridge,
   isDesktopApp,
-  openExternalUrl,
   startDesktopBrowserLogin,
   subscribeDesktopMenuActions,
 } from '../utils/platformHost';
-import { discord, feishu } from './CommunityLink';
-import { GITHUB_REPOSITORY } from './githubRepository';
 import { setObservabilityContext } from '@openmotion/observability/browser';
 import { trackMotion } from './tracking';
 import { ApplicationHeader, WorkspaceUtilityActions } from './ApplicationChrome';
@@ -766,12 +763,6 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
           );
         }
       });
-    } else if (action === 'report-issue') {
-      void openExternalUrl(`${GITHUB_REPOSITORY}/issues`);
-    } else if (action === 'join-community-feishu') {
-      void openExternalUrl(feishu.href);
-    } else if (action === 'join-community-discord') {
-      void openExternalUrl(discord.href);
     } else if (action === 'reload-app') {
       window.location.reload();
     }

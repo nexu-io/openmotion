@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languages, translate, isKnownMessage, sourceMessage } from './messages';
+import { applyBrandCopy, languages, translate, isKnownMessage, sourceMessage } from './messages';
 import { dictionaries, mvpMessages } from './sourceCatalog';
 import mvpUi from './mvp-ui.json';
 import errorUi from './error-ui.json';
@@ -180,8 +180,8 @@ it('recognizes error additions before reverse lookup and preserves their specifi
   for (const [locale, messages] of Object.entries(errorUi)) for (const [source, value] of Object.entries(messages)) {
     expect(isKnownMessage(source), source).toBe(true);
     expect(sourceMessage(source), source).toBe(source);
-    expect(translate('en', source), source).toBe(source);
-    expect(translate(locale as keyof typeof errorUi, source), `${locale}: ${source}`).toBe(value);
+    expect(translate('en', source), source).toBe(applyBrandCopy(source, 'en'));
+    expect(translate(locale as keyof typeof errorUi, source), `${locale}: ${source}`).toBe(applyBrandCopy(value, locale as keyof typeof errorUi));
     expect([...value.matchAll(/\{\w+\}/g)].map(m => m[0]).sort()).toEqual([...source.matchAll(/\{\w+\}/g)].map(m => m[0]).sort());
   }
   const guidance = 'Please wait 30 seconds before exporting diagnostics again.';
@@ -212,6 +212,16 @@ it('covers preparation and import feedback in every supported language', () => {
     expect(translate(locale, message), `${locale}: ${message}`).not.toBe(message);
   }
   expect(translate('en', '{count} active effects', { count: 1 })).toBe('1 active effect');
+});
+
+it('rebrands EN and zh-CN UI copy to LXZH Motion while preserving lowercase protocol names', () => {
+  expect(translate('en', 'About OpenMotion')).toBe('About LXZH Motion');
+  expect(translate('zh-CN', 'About OpenMotion')).toBe('关于 LXZH Motion');
+  expect(translate('en', 'Sign in with OpenDesign')).toBe('Sign in with LXZH Motion');
+  expect(translate('zh-CN', 'Sign in with OpenDesign')).toBe('使用 LXZH Motion 登录');
+  expect(applyBrandCopy('Call openmotion_get_project on OpenMotion Cloud via openmotion://workflow/demo', 'en')).toBe(
+    'Call openmotion_get_project on LXZH Motion via openmotion://workflow/demo',
+  );
 });
 
 it('uses the current Chinese project terminology in every resource layer', () => {

@@ -140,10 +140,11 @@ describe('LocalAgentDefaultsCard & persisted default preferences', () => {
       defaultModelByProvider: { codex: 'codex/gpt-6.2-sol' },
     });
 
-    // Verify AgentSidebarPanel immediately reflects both the default Agent and its default model.
+    // Verify AgentSidebarPanel immediately reflects both the default Agent and its default model inside the bottom selector pill.
     const sidebar = host.querySelector('[data-testid="agent-sidebar-panel"]')!;
-    expect(sidebar.querySelector('button[aria-label="Local Agent"]')?.textContent).toContain('Codex CLI');
-    expect(sidebar.querySelector('button[aria-label="Model"]')?.textContent).toContain('GPT-6.2-Sol');
+    const selectorTrigger = sidebar.querySelector('button[aria-label="Select local Agent and model"]');
+    expect(selectorTrigger?.textContent).toContain('Codex CLI');
+    expect(selectorTrigger?.textContent).toContain('GPT-6.2-Sol');
   });
 
   it('restores persisted default Agent & model on fresh loadStatus even when backend default differs', async () => {
