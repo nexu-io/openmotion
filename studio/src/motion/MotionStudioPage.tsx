@@ -1,12 +1,9 @@
-import { Button } from 'open-design-ui/button';
 import { useRef } from 'react';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
 import { MotionTemplateShelf } from './MotionTemplateShelf';
 import { reportCreativeClick } from './exploreTracking';
 import { BackToExploreButton } from './BackToExploreButton';
-import { motionStudioCover } from './skillCatalog';
-import { StudioLandingHero } from './StudioLandingHero';
+import { MotionPromptHero } from './MotionPromptHero';
 
 export function MotionStudioPage({ active, editorDisabled, onOpenEditor, onBackToExplore, onStartScenario }: {
   active: boolean; editorDisabled: boolean; onOpenEditor: () => void; onBackToExplore?: () => void; onStartScenario?: () => void;
@@ -19,24 +16,11 @@ export function MotionStudioPage({ active, editorDisabled, onOpenEditor, onBackT
       reportCreativeClick('creative_studio', 'studio_bar', 'back_to_explore', { studio: 'motion' });
       onBackToExplore();
     }} /></div>}
-    <StudioLandingHero
-      title={t('Motion Studio')}
-      description={t('Animate type and shapes, then edit their timing on the timeline.')}
-      poster={motionStudioCover?.poster}
-    >
-      <Button variant="ghost" type="button" className="om-button h-auto" data-primary="media" disabled={editorDisabled} onClick={() => {
-        reportCreativeClick('creative_studio', 'studio_bar', 'open_editor', { studio: 'motion' });
-        onOpenEditor();
-      }}>
-        {t('Open Motion Editor')}<RemixIcon name="arrow-right-line" size={16} />
-      </Button>
-      {onStartScenario && <Button variant="ghost" type="button" className="om-button h-auto" onClick={() => {
-        reportCreativeClick('creative_studio', 'studio_bar', 'select_scene', { studio: 'motion', navTarget: 'workflows' });
-        onStartScenario();
-      }}>
-        {t('Start workflow')}<RemixIcon name="arrow-right-line" size={16} />
-      </Button>}
-    </StudioLandingHero>
+    <MotionPromptHero
+      editorDisabled={editorDisabled}
+      onOpenEditor={onOpenEditor}
+      onStartScenario={onStartScenario}
+    />
     <MotionTemplateShelf key={locale} root={root} active={active} />
   </div></main>;
 }

@@ -2300,6 +2300,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     deps.gateway ??
     createPlatformModelGateway(config, {
       opendesign: { cache: authCache },
+      newapi: { cache: authCache },
     });
 
   const catalogFilmstripAutoBake =

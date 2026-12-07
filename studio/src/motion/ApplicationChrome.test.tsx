@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanupMounted, mountHost, trackedRoot } from '../components/ui/mountHost.testHelpers';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n/I18n';
 import { readStudioUiPreferences } from '../utils/studioUiPreferences';
-import { ApplicationAccountMenu } from './ApplicationChrome';
+import { setVideoStudioOnlyOverride } from '../../../shared/product-profile';
+import { ApplicationAccountMenu, ApplicationHeader } from './ApplicationChrome';
 import { SettingsCenter } from './SettingsCenter';
 import { resetMotionTrackingForTests } from './tracking';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
@@ -17,7 +18,7 @@ const accountHook = vi.hoisted(() => ({
   resetIdentity: vi.fn(),
   tracertEnabled: false,
 }));
-vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({ openHome: vi.fn(), openLibrary: vi.fn(), switchingDisabled: false, navigationCollapsed: false }) }));
+vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({ openHome: vi.fn(), openLibrary: vi.fn(), openAssets: vi.fn(), assetsOpen: false, switchingDisabled: false, navigationCollapsed: false }) }));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: accountHook.account, refresh: accountHook.refresh, setAccount: accountHook.setAccount }), AccountSettings: () => null, buildLoginUrl: () => '/auth/login' }));
 vi.mock('./tracertClient', () => ({
   captureTracertEvent: vi.fn(),
@@ -49,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanupMounted();
+  setVideoStudioOnlyOverride(null);
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.themePreference;
   delete window.google;
@@ -334,4 +336,37 @@ it('shows wallet balance alone in the account popover when quota is absent', asy
   expect(items[0]?.textContent).toContain('免费版');
   expect(items[1]?.textContent).toContain('可用余额');
   expect(items[1]?.textContent).toContain('剩余 $12.50');
+});
+
+it('renders focused video studio header navigation inside the shared horizontal strip', () => {
+  setVideoStudioOnlyOverride(true);
+  const openMotion = vi.fn();
+  const openTemplates = vi.fn();
+  mountHost(
+    <I18nProvider initialLocale="en">
+      <ApplicationHeader
+        settings={null}
+        atExploreHome={false}
+        onSkill={vi.fn()}
+        openAsset={vi.fn()}
+        onCommunity={vi.fn()}
+        openSettings={vi.fn()}
+        openMotion={openMotion}
+        openTemplates={openTemplates}
+        templatesOpen={false}
+        specialty="motion"
+        onChooseStudio={vi.fn()}
+        destination={null}
+        motionActive
+        onNavigate={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  const nav = document.querySelector('.om-app-header nav.om-creative-navigation');
+  const strip = nav?.querySelector('.om-creative-strip');
+  expect(nav).not.toBeNull();
+  expect(strip).not.toBeNull();
+  const navButtons = [...(strip?.querySelectorAll('button.om-nav-item') ?? [])];
+  expect(navButtons.map(button => button.textContent?.trim())).toEqual(['Projects', 'Templates', 'Assets']);
+  expect(navButtons[0]?.getAttribute('aria-current')).toBe('page');
 });

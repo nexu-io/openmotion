@@ -1,0 +1,338 @@
+.om-motion-prompt-hero {
+  width: min(100%, 820px);
+  margin-inline: auto;
+  padding-block: clamp(var(--motion-space-24), 5vw, var(--motion-space-56)) var(--motion-space-12);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-24);
+}
+
+.om-motion-prompt-heading {
+  text-align: center;
+  max-width: 100%;
+}
+
+.om-motion-prompt-title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-4);
+  font-family: var(--motion-font-display);
+  font-weight: var(--motion-weight-bold);
+  font-size: clamp(var(--motion-text-display-sm), 4.2vw, var(--motion-text-display-lg));
+  line-height: 1.14;
+  letter-spacing: -0.04em;
+  color: var(--motion-strong);
+  text-wrap: balance;
+}
+
+.om-motion-prompt-accent {
+  color: var(--motion-accent);
+}
+
+.om-motion-composer-card {
+  width: min(100%, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-12);
+  padding: var(--motion-space-16) var(--motion-space-16) var(--motion-space-12);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-xl);
+  box-shadow: var(--motion-shadow-md);
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-composer-card:hover {
+  border-color: var(--motion-border-strong);
+}
+
+.om-motion-composer-card:focus-within {
+  border-color: var(--motion-focus);
+  outline: 1px solid var(--motion-focus);
+  outline-offset: -1px;
+}
+
+.om-motion-composer-card[data-drag-active="true"] {
+  border-color: var(--motion-accent);
+  outline: 1px solid var(--motion-accent);
+  outline-offset: -1px;
+}
+
+.om-motion-attachment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--motion-space-8);
+}
+
+.om-motion-attachment-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  max-width: 220px;
+  padding: var(--motion-space-4) var(--motion-space-6) var(--motion-space-4) var(--motion-space-6);
+  border-radius: var(--motion-radius-md);
+  border: 1px solid var(--motion-border);
+  background: var(--motion-workspace);
+}
+
+.om-motion-attachment-thumb {
+  width: var(--motion-space-28);
+  height: var(--motion-space-28);
+  border-radius: var(--motion-radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--motion-inset);
+}
+
+.om-motion-attachment-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--motion-space-28);
+  height: var(--motion-space-28);
+  border-radius: var(--motion-radius-sm);
+  background: var(--motion-inset);
+  color: var(--motion-muted);
+  flex-shrink: 0;
+}
+
+.om-motion-attachment-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.om-motion-attachment-name {
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-motion-attachment-size {
+  font-size: var(--motion-text-xs);
+  color: var(--motion-dim);
+  line-height: 1.2;
+}
+
+.om-motion-attachment-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: var(--motion-space-20);
+  height: var(--motion-space-20);
+  border-radius: var(--motion-radius-sm);
+  color: var(--motion-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.om-motion-attachment-remove:hover:not(:disabled) {
+  background: var(--motion-hover);
+  color: var(--motion-strong);
+}
+
+.om-motion-composer-textarea {
+  width: 100%;
+  height: auto;
+  field-sizing: content;
+  min-block-size: 3lh;
+  max-block-size: 8lh;
+  margin: 0;
+  padding: var(--motion-space-2) var(--motion-space-4);
+  border: 0;
+  background: transparent;
+  resize: none;
+  color: var(--motion-strong);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-heading);
+  line-height: var(--motion-leading-body);
+}
+
+.om-motion-composer-textarea::placeholder {
+  color: var(--motion-placeholder);
+}
+
+.om-motion-composer-textarea:focus,
+.om-motion-composer-textarea:focus-visible,
+:root[data-motion-ui] .om-motion-composer-textarea:is(:focus, :focus-visible) {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.om-motion-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+}
+
+.om-motion-composer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-8);
+  min-width: 0;
+}
+
+.om-motion-composer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: var(--motion-control);
+  padding: 0 var(--motion-space-12);
+  border-radius: var(--motion-radius-md);
+  border: 1px solid var(--motion-border);
+  background: var(--motion-workspace);
+  color: var(--motion-text);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-medium);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-composer-pill:hover:not(:disabled) {
+  background: var(--motion-hover);
+  border-color: var(--motion-border-strong);
+  color: var(--motion-strong);
+}
+
+.om-motion-composer-pill:disabled {
+  opacity: 0.6;
+}
+
+.om-motion-agent-model-tag {
+  color: var(--motion-muted);
+  font-weight: var(--motion-weight-regular);
+  padding-inline-start: var(--motion-space-4);
+  border-inline-start: 1px solid var(--motion-border);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-motion-agent-dot {
+  width: var(--motion-space-6);
+  height: var(--motion-space-6);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-border-strong);
+  flex-shrink: 0;
+}
+
+.om-motion-agent-dot[data-ready="true"] {
+  background: var(--motion-status-on);
+}
+
+.om-motion-agent-menu,
+.om-motion-model-submenu {
+  min-width: 200px;
+}
+
+.om-motion-prompt-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: var(--motion-space-32);
+  height: var(--motion-space-32);
+  flex-shrink: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-accent);
+  color: var(--motion-on-action);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-prompt-submit:hover:not(:disabled) {
+  background: var(--motion-accent-hover);
+  color: var(--motion-on-action);
+}
+
+.om-motion-prompt-submit:disabled {
+  background: var(--motion-hover);
+  color: var(--motion-dim);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.om-motion-prompt-submit[aria-busy="true"] svg {
+  animation: om-motion-prompt-spin var(--motion-duration-loading) linear infinite;
+}
+
+@keyframes om-motion-prompt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.om-motion-prompt-chips {
+  width: min(100%, 780px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--motion-space-8);
+}
+
+.om-motion-prompt-chip {
+  display: inline-flex;
+  align-items: center;
+  height: var(--motion-control);
+  padding: 0 var(--motion-space-14);
+  border-radius: var(--motion-radius-md);
+  border: 1px solid var(--motion-border);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-medium);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-prompt-chip:hover:not(:disabled) {
+  background: var(--motion-hover);
+  border-color: var(--motion-border-strong);
+  color: var(--motion-strong);
+}
+
+@container (max-width: 600px) {
+  .om-motion-prompt-hero {
+    padding-block: var(--motion-space-16) var(--motion-space-8);
+    gap: var(--motion-space-16);
+  }
+
+  .om-motion-composer-card {
+    padding: var(--motion-space-12);
+  }
+
+  .om-motion-composer-textarea {
+    font-size: var(--motion-text-body);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-motion-composer-card,
+  .om-motion-composer-pill,
+  .om-motion-prompt-submit,
+  .om-motion-prompt-chip {
+    transition: none;
+  }
+
+  .om-motion-prompt-submit[aria-busy="true"] svg {
+    animation: none;
+  }
+}

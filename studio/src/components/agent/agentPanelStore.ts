@@ -36,6 +36,58 @@ const EMPTY_PROJECT_STATE: ProjectAgentState = {
   error: null,
 };
 
+export interface PendingAgentPrompt {
+  readonly projectId: string;
+  readonly prompt: string;
+  readonly mode?: AgentWorkflowMode;
+  readonly createdAt: number;
+}
+
+const PENDING_PROMPT_STORAGE_KEY = 'openmotion.pending-agent-prompt.v1';
+const PENDING_PROMPT_TTL_MS = 120_000;
+
+function persistPendingPrompt(entry: PendingAgentPrompt | null): void {
+  try {
+    if (!entry) {
+      sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(PENDING_PROMPT_STORAGE_KEY, JSON.stringify(entry));
+    }
+  } catch {
+    // sessionStorage may be unavailable in restricted contexts
+  }
+}
+
+function readPersistedPendingPrompt(): PendingAgentPrompt | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_PROMPT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingAgentPrompt>;
+    if (
+      typeof parsed.projectId !== 'string' ||
+      !parsed.projectId ||
+      typeof parsed.prompt !== 'string' ||
+      !parsed.prompt.trim() ||
+      typeof parsed.createdAt !== 'number'
+    ) {
+      sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
+      return null;
+    }
+    if (Date.now() - parsed.createdAt > PENDING_PROMPT_TTL_MS) {
+      sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
+      return null;
+    }
+    return {
+      projectId: parsed.projectId,
+      prompt: parsed.prompt,
+      ...(parsed.mode ? { mode: parsed.mode } : {}),
+      createdAt: parsed.createdAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface AgentPanelStoreState {
   status: LocalAgentBridgeStatus | null;
   loadingStatus: boolean;
@@ -44,6 +96,7 @@ interface AgentPanelStoreState {
   modelByProvider: Partial<Record<LocalAgentProviderId, string>>;
   mode: AgentWorkflowMode;
   includeContext: boolean;
+  pendingPrompt: PendingAgentPrompt | null;
   byProject: Record<string, ProjectAgentState>;
 
   loadStatus: (forceRefresh?: boolean) => Promise<LocalAgentBridgeStatus | null>;
@@ -52,6 +105,8 @@ interface AgentPanelStoreState {
   setModel: (provider: LocalAgentProviderId, model: string) => void;
   setMode: (mode: AgentWorkflowMode) => void;
   setIncludeContext: (include: boolean) => void;
+  queuePendingPrompt: (entry: { projectId: string; prompt: string; mode?: AgentWorkflowMode }) => void;
+  consumePendingPrompt: (projectId: string) => PendingAgentPrompt | null;
   sendMessage: (params: {
     projectId: string;
     prompt: string;
@@ -83,16 +138,24 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
   modelByProvider: {},
   mode: 'auto',
   includeContext: true,
+  pendingPrompt: null,
   byProject: {},
 
   async loadStatus(forceRefresh = false) {
     if (get().loadingStatus && !forceRefresh) return get().status;
     set({ loadingStatus: true, statusError: null });
     try {
-      const status = await fetchLocalAgentStatus(forceRefresh);
+      const rawStatus = await fetchLocalAgentStatus(forceRefresh);
+      const providers = Array.isArray(rawStatus?.providers) ? rawStatus.providers : [];
       const currentProvider = get().provider;
-      const currentInstalled = status.providers.some((p) => p.id === currentProvider && p.installed);
-      const nextProvider = currentInstalled ? currentProvider : status.defaultProvider;
+      const currentInstalled = providers.some((p) => p.id === currentProvider && p.installed);
+      const nextProvider = currentInstalled ? currentProvider : (rawStatus?.defaultProvider ?? currentProvider);
+      const status: LocalAgentBridgeStatus = {
+        enabled: Boolean(rawStatus?.enabled),
+        defaultProvider: rawStatus?.defaultProvider ?? nextProvider,
+        providers,
+        ...(rawStatus?.reason ? { reason: rawStatus.reason } : {}),
+      };
       set({
         status,
         loadingStatus: false,
@@ -179,6 +242,34 @@ export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
 
   setIncludeContext(includeContext) {
     set({ includeContext });
+  },
+
+  queuePendingPrompt({ projectId, prompt, mode }) {
+    const trimmed = prompt.trim();
+    if (!projectId || !trimmed) return;
+    const entry: PendingAgentPrompt = {
+      projectId,
+      prompt: trimmed,
+      ...(mode ? { mode } : {}),
+      createdAt: Date.now(),
+    };
+    persistPendingPrompt(entry);
+    set({ pendingPrompt: entry });
+  },
+
+  consumePendingPrompt(projectId) {
+    if (!projectId) return null;
+    const candidate = get().pendingPrompt ?? readPersistedPendingPrompt();
+    if (!candidate) return null;
+    if (Date.now() - candidate.createdAt > PENDING_PROMPT_TTL_MS) {
+      persistPendingPrompt(null);
+      if (get().pendingPrompt) set({ pendingPrompt: null });
+      return null;
+    }
+    if (candidate.projectId !== projectId) return null;
+    persistPendingPrompt(null);
+    set({ pendingPrompt: null });
+    return candidate;
   },
 
   async sendMessage({ projectId, prompt, editorContext, onToolsCompleted }) {

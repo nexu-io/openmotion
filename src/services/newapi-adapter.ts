@@ -1,0 +1,1074 @@
+import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import {
+  ProviderError,
+  readCappedText,
+  retryRead,
+  streamMedia,
+  type Fetcher,
+} from '../../gateway/network.ts';
+import type { Modality, Model } from '../../shared/gateway.ts';
+import { generationOptions } from '../../shared/generation-options.ts';
+import {
+  GatewayError,
+  buildGatewayPollError,
+  normalizeGatewayErrorMessage,
+  type GatewayBillingSummary,
+  type GatewayCallContext,
+  type GatewaySubmitInput,
+  type GatewayTaskOutput,
+  type GatewayTaskPollResult,
+  type LinkModelEntry,
+  type PlatformModelGateway,
+  type TranscriptSegment,
+} from './model-gateway.ts';
+import type { ModelCatalogCache } from './opendesign-adapter.ts';
+
+const VALID_MODEL_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,179}$/;
+const MAX_JSON_BYTES = 16 * 1024 * 1024;
+const DEFAULT_MAX_REF_IMAGE_BYTES = 20 * 1024 * 1024;
+const MODEL_CACHE_TTL_SEC = 300;
+const SYNC_TASK_PREFIX = 'newapi_sync_';
+const REF_ASSET_PREFIX = 'newapi_ref_';
+const MAX_CACHED_SYNC_RESULTS = 200;
+const MAX_STAGED_REFERENCES = 200;
+const STAGED_REFERENCE_TTL_MS = 30 * 60_000;
+
+export interface NewApiModelOverride {
+  /** Exact New API model ID (e.g. `doubao-seedance-1-0-pro`, `kling-v2-master`, `gpt-image-1`). */
+  readonly id: string;
+  readonly modality: Modality;
+  readonly mode?: 'text-to-image' | 'text-to-video' | 'text-to-audio' | 'text-to-speech';
+  readonly label?: string;
+  readonly supportsImageReference?: boolean;
+  readonly maxInputImages?: number;
+  readonly defaults?: Record<string, unknown>;
+  /** Set `false` to exclude a model returned by `GET /v1/models` from media discovery. */
+  readonly enabled?: boolean;
+}
+
+export interface NewApiGatewayOptions {
+  /** Base URL of the self-hosted New API deployment (e.g. `http://127.0.0.1:3000` or `http://new-api:3000`). */
+  baseUrl: string;
+  /** New API Bearer token (`sk-...`). */
+  apiKey: string;
+  /** Optional model metadata overrides merged with `GET /v1/models`. */
+  catalogOverrides?: readonly NewApiModelOverride[];
+  /** Optional JSON string parsed into `catalogOverrides` (from `NEW_API_MODEL_CATALOG_JSON`). */
+  catalogOverridesJson?: string;
+  /** Default ASR model for `/v1/audio/transcriptions` (defaults to `whisper-1`). */
+  defaultAsrModel?: string;
+  /** Maximum reference image byte size accepted by `uploadReference`. */
+  maxRefImageBytes?: number;
+  /**
+   * Optional hook to resolve a staged reference image into a reachable URL
+   * (for example, a short-lived S3/OSS presigned URL when upstream cloud video
+   * vendors require public HTTP image URLs instead of multipart uploads).
+   */
+  resolveReferenceUrl?: (
+    ctx: GatewayCallContext,
+    input: { bytes: Buffer; mimeType: string; idempotencyKey: string },
+  ) => Promise<string | null>;
+  /** Custom HTTP fetcher (defaults to Node `fetch` for the explicitly trusted `baseUrl`). */
+  fetcher?: Fetcher;
+  /** Custom streaming media fetcher for external URLs (defaults to SSRF-checked `streamMedia`). */
+  mediaStreamer?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Optional Redis/in-memory model catalog cache. */
+  cache?: ModelCatalogCache;
+}
+
+interface StagedReference {
+  readonly bytes: Buffer;
+  readonly mimeType: string;
+  readonly url?: string;
+  readonly createdAt: number;
+}
+
+function bufferToStream(buf: Buffer): ReadableStream<Uint8Array> {
+  return Readable.toWeb(Readable.from([buf])) as ReadableStream<Uint8Array>;
+}
+
+function normalizeNewApiBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  return trimmed.endsWith('/v1') ? trimmed.slice(0, -3) : trimmed;
+}
+
+function parseErrorBody(rawText: string): { code?: string; message?: string } {
+  if (!rawText) return {};
+  try {
+    const parsed = JSON.parse(rawText) as Record<string, unknown>;
+    const errObj =
+      parsed.error && typeof parsed.error === 'object' && !Array.isArray(parsed.error)
+        ? (parsed.error as Record<string, unknown>)
+        : undefined;
+    const rawCode =
+      (typeof errObj?.code === 'string' && errObj.code) ||
+      (typeof errObj?.type === 'string' && errObj.type) ||
+      (typeof parsed.code === 'string' && parsed.code) ||
+      undefined;
+    const code = rawCode && /^[a-zA-Z0-9_-]{1,100}$/.test(rawCode) ? rawCode : undefined;
+    const message =
+      (typeof errObj?.message === 'string' && errObj.message.trim()) ||
+      (typeof parsed.message === 'string' && parsed.message.trim()) ||
+      undefined;
+    return { code, message };
+  } catch {
+    return {};
+  }
+}
+
+export function parseNewApiCatalogOverrides(rawJson?: string): NewApiModelOverride[] {
+  if (!rawJson || !rawJson.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch (error) {
+    throw new GatewayError(
+      'invalid_request',
+      `Invalid NEW_API_MODEL_CATALOG_JSON: ${error instanceof Error ? error.message : String(error)}`,
+      { status: 500 },
+    );
+  }
+  const items = Array.isArray(parsed)
+    ? parsed
+    : parsed && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>).models)
+      ? ((parsed as Record<string, unknown>).models as unknown[])
+      : null;
+  if (!items) {
+    throw new GatewayError(
+      'invalid_request',
+      'NEW_API_MODEL_CATALOG_JSON must be a JSON array or {"models": [...]}',
+      { status: 500 },
+    );
+  }
+
+  const overrides: NewApiModelOverride[] = [];
+  for (const item of items) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    if (typeof row.id !== 'string' || !VALID_MODEL_ID_REGEX.test(row.id.trim())) continue;
+    if (row.modality !== 'image' && row.modality !== 'video' && row.modality !== 'audio') continue;
+    const mode =
+      row.mode === 'text-to-image' ||
+      row.mode === 'text-to-video' ||
+      row.mode === 'text-to-audio' ||
+      row.mode === 'text-to-speech'
+        ? row.mode
+        : undefined;
+    overrides.push({
+      id: row.id.trim(),
+      modality: row.modality,
+      ...(mode ? { mode } : {}),
+      ...(typeof row.label === 'string' && row.label.trim() ? { label: row.label.trim() } : {}),
+      ...(typeof row.supportsImageReference === 'boolean'
+        ? { supportsImageReference: row.supportsImageReference }
+        : {}),
+      ...(typeof row.maxInputImages === 'number' &&
+      Number.isInteger(row.maxInputImages) &&
+      row.maxInputImages >= 0
+        ? { maxInputImages: row.maxInputImages }
+        : {}),
+      ...(row.defaults && typeof row.defaults === 'object' && !Array.isArray(row.defaults)
+        ? { defaults: row.defaults as Record<string, unknown> }
+        : {}),
+      ...(typeof row.enabled === 'boolean' ? { enabled: row.enabled } : {}),
+    });
+  }
+  return overrides;
+}
+
+const AUDIO_TRANSCRIPTION_PATTERN = /(?:^|[-_/])(whisper|transcribe|asr|stt)(?:$|[-_/.0-9])/i;
+const AUDIO_MUSIC_PATTERN = /(?:^|[-_/])(suno|chirp|udio|music)(?:$|[-_/.0-9])/i;
+const AUDIO_TTS_PATTERN = /(?:^|[-_/])(tts|speech|cosyvoice|kokoro|elevenlabs|fish-speech|minimax-speech)(?:$|[-_/.0-9])/i;
+const IMAGE_EXPLICIT_PATTERN =
+  /(?:^|[-_/])(gpt-image|dall-e|flux|imagen|nano-banana|seedream|wanx|qwen-image|ideogram|recraft|midjourney|sdxl|stable-diffusion|kolors|t2i|i2i|image)(?:$|[-_/.0-9])/i;
+const VIDEO_EXPLICIT_PATTERN =
+  /(?:^|[-_/])(sora|kling|veo|vidu|seedance|hailuo|minimax-video|video-01|runway|luma|pika|cogvideo|wan|t2v|i2v|video)(?:$|[-_/.0-9])/i;
+const JIMENG_PATTERN = /(?:^|[-_/])jimeng(?:$|[-_/.0-9])/i;
+
+/**
+ * Heuristic classifier for flat model IDs returned by New API's `GET /v1/models`.
+ * Returns `null` for text/chat/embedding/ASR models so they stay out of media discovery
+ * and remain available in `listLinkModels`.
+ */
+export function classifyNewApiModel(
+  modelId: string,
+  override?: NewApiModelOverride,
+): Model | null {
+  if (override) {
+    if (override.enabled === false) return null;
+    const mode =
+      override.mode ??
+      (override.modality === 'image'
+        ? 'text-to-image'
+        : override.modality === 'video'
+          ? 'text-to-video'
+          : 'text-to-speech');
+    const model: Model = {
+      id: `opendesign:${modelId}`,
+      provider: 'opendesign',
+      modelId,
+      label: override.label ?? modelId,
+      modality: override.modality,
+      mode,
+      source: 'live',
+      ...(override.supportsImageReference !== undefined
+        ? { supportsImageReference: override.supportsImageReference }
+        : override.modality === 'image'
+          ? { supportsImageReference: true }
+          : {}),
+      ...(override.maxInputImages !== undefined
+        ? { maxInputImages: override.maxInputImages }
+        : override.modality === 'image'
+          ? { maxInputImages: 4 }
+          : override.modality === 'video'
+            ? { maxInputImages: 1 }
+            : {}),
+      ...(override.defaults ? { defaults: override.defaults } : {}),
+    };
+    const opts = generationOptions(model);
+    if (opts) model.generationOptions = opts;
+    return model;
+  }
+
+  // Exclude ASR/STT models from generation catalog (they are used by transcribeAudio).
+  if (AUDIO_TRANSCRIPTION_PATTERN.test(modelId)) return null;
+
+  let modality: Modality | null = null;
+  let mode: 'text-to-image' | 'text-to-video' | 'text-to-audio' | 'text-to-speech' | null = null;
+
+  if (AUDIO_MUSIC_PATTERN.test(modelId)) {
+    modality = 'audio';
+    mode = 'text-to-audio';
+  } else if (AUDIO_TTS_PATTERN.test(modelId)) {
+    modality = 'audio';
+    mode = 'text-to-speech';
+  } else if (JIMENG_PATTERN.test(modelId)) {
+    const isVideo = /video|i2v|t2v/i.test(modelId);
+    modality = isVideo ? 'video' : 'image';
+    mode = isVideo ? 'text-to-video' : 'text-to-image';
+  } else if (IMAGE_EXPLICIT_PATTERN.test(modelId) && !VIDEO_EXPLICIT_PATTERN.test(modelId)) {
+    modality = 'image';
+    mode = 'text-to-image';
+  } else if (VIDEO_EXPLICIT_PATTERN.test(modelId)) {
+    // Disambiguate Wan image variants (e.g. `wan2.6-t2i` / `wan-image`) vs Wan video models.
+    const isExplicitImage = /(?:^|[-_/])(t2i|i2i|image)(?:$|[-_/.0-9])/i.test(modelId);
+    modality = isExplicitImage ? 'image' : 'video';
+    mode = isExplicitImage ? 'text-to-image' : 'text-to-video';
+  }
+
+  if (!modality || !mode) return null;
+
+  const model: Model = {
+    id: `opendesign:${modelId}`,
+    provider: 'opendesign',
+    modelId,
+    label: modelId,
+    modality,
+    mode,
+    source: 'live',
+    ...(modality === 'image' ? { supportsImageReference: true, maxInputImages: 4 } : {}),
+    ...(modality === 'video' ? { maxInputImages: 1 } : {}),
+  };
+  const opts = generationOptions(model);
+  if (opts) model.generationOptions = opts;
+  return model;
+}
+
+function fileExtensionForMime(mimeType: string): string {
+  switch (mimeType.toLowerCase()) {
+    case 'image/png':
+      return 'png';
+    case 'image/jpeg':
+    case 'image/jpg':
+      return 'jpg';
+    case 'image/webp':
+      return 'webp';
+    default:
+      return 'bin';
+  }
+}
+
+function mimeForAudioFormat(format: unknown): string {
+  switch (typeof format === 'string' ? format.toLowerCase() : '') {
+    case 'wav':
+      return 'audio/wav';
+    case 'flac':
+      return 'audio/flac';
+    case 'opus':
+      return 'audio/opus';
+    case 'aac':
+      return 'audio/aac';
+    case 'pcm':
+      return 'audio/pcm';
+    default:
+      return 'audio/mpeg';
+  }
+}
+
+function extractVideoDownloadUrl(body: Record<string, unknown>): string | undefined {
+  const candidates: unknown[] = [
+    body.video_url,
+    body.url,
+    body.output_url,
+    (body.data as Record<string, unknown> | undefined)?.video_url,
+    (body.data as Record<string, unknown> | undefined)?.url,
+    (body.output as Record<string, unknown> | undefined)?.video_url,
+    (body.output as Record<string, unknown> | undefined)?.url,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && /^https?:\/\//i.test(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Self-hosted New API `PlatformModelGateway` adapter (`MODEL_GATEWAY_MODE=newapi`).
+ *
+ * Targets New API's unified Bearer-authenticated endpoints:
+ * - Discovery & LLM: `GET /v1/models`
+ * - Images: `POST /v1/images/generations`, `POST /v1/images/edits`
+ * - Videos (`openai_video` host protocol): `POST /v1/videos`, `GET /v1/videos/:task_id`, `GET /v1/videos/:task_id/content`
+ * - Audio TTS / ASR: `POST /v1/audio/speech`, `POST /v1/audio/transcriptions`
+ */
+export class NewApiModelGateway implements PlatformModelGateway {
+  readonly providerId = 'opendesign' as const;
+  readonly mode = 'newapi' as const;
+
+  private readonly baseUrl: string;
+  private readonly baseOrigin: string;
+  private readonly apiKey: string;
+  private readonly defaultAsrModel: string;
+  private readonly maxRefImageBytes: number;
+  private readonly overrideMap: Map<string, NewApiModelOverride>;
+  private readonly resolveReferenceUrl?: NewApiGatewayOptions['resolveReferenceUrl'];
+  private readonly fetcher: Fetcher;
+  private readonly mediaStreamer: (url: string, init: RequestInit) => Promise<Response>;
+  private readonly cache?: ModelCatalogCache;
+  private readonly stagedRefs = new Map<string, StagedReference>();
+  private readonly syncResults = new Map<string, GatewayTaskPollResult>();
+
+  constructor(options: NewApiGatewayOptions) {
+    this.baseUrl = normalizeNewApiBaseUrl(options.baseUrl);
+    this.baseOrigin = new URL(this.baseUrl).origin;
+    this.apiKey = options.apiKey;
+    this.defaultAsrModel = options.defaultAsrModel?.trim() || 'whisper-1';
+    this.maxRefImageBytes = options.maxRefImageBytes ?? DEFAULT_MAX_REF_IMAGE_BYTES;
+    this.resolveReferenceUrl = options.resolveReferenceUrl;
+    this.fetcher = options.fetcher ?? fetch;
+    this.mediaStreamer =
+      options.mediaStreamer ??
+      (options.fetcher
+        ? (url, init) => options.fetcher!(url, { ...init, redirect: 'follow' })
+        : (url, init) => streamMedia(url, init));
+    this.cache = options.cache;
+
+    this.overrideMap = new Map<string, NewApiModelOverride>();
+    const parsedFromJson = parseNewApiCatalogOverrides(options.catalogOverridesJson);
+    for (const entry of [...parsedFromJson, ...(options.catalogOverrides ?? [])]) {
+      this.overrideMap.set(entry.id, entry);
+    }
+  }
+
+  private buildHeaders(extra: Record<string, string> = {}): Record<string, string> {
+    return {
+      Authorization: `Bearer ${this.apiKey}`,
+      Accept: 'application/json',
+      ...extra,
+    };
+  }
+
+  private cacheKey(kind: 'media' | 'link'): string {
+    return `om:newapi:${kind}:${this.baseOrigin}`;
+  }
+
+  private pruneMaps(): void {
+    const now = Date.now();
+    for (const [id, entry] of this.stagedRefs) {
+      if (now - entry.createdAt > STAGED_REFERENCE_TTL_MS || this.stagedRefs.size > MAX_STAGED_REFERENCES) {
+        this.stagedRefs.delete(id);
+      }
+    }
+    while (this.syncResults.size > MAX_CACHED_SYNC_RESULTS) {
+      const oldestKey = this.syncResults.keys().next().value;
+      if (!oldestKey) break;
+      this.syncResults.delete(oldestKey);
+    }
+  }
+
+  private async requestJson(
+    url: string,
+    init: RequestInit,
+    timeoutMs = 120_000,
+  ): Promise<Record<string, unknown>> {
+    const signal = init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
+      : AbortSignal.timeout(timeoutMs);
+
+    const response = await this.fetcher(url, {
+      ...init,
+      redirect: 'error',
+      signal,
+    });
+
+    const rawText = await readCappedText(response, MAX_JSON_BYTES);
+    if (!response.ok) {
+      const parsedErr = parseErrorBody(rawText);
+      const code =
+        parsedErr.code ??
+        (response.status === 401
+          ? 'unauthorized'
+          : response.status === 403
+            ? 'forbidden_api_key'
+            : response.status === 429
+              ? 'rate_limited'
+              : response.status >= 500
+                ? 'provider_error'
+                : 'invalid_request');
+      throw new GatewayError(code, parsedErr.message ?? normalizeGatewayErrorMessage(code, response.status), {
+        status: response.status,
+        retryable: response.status === 429 || response.status >= 500,
+      });
+    }
+
+    if (!rawText.trim()) return {};
+    try {
+      const parsed = JSON.parse(rawText) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Expected JSON object');
+      }
+      return parsed as Record<string, unknown>;
+    } catch {
+      throw new GatewayError('provider_error', 'New API gateway returned invalid JSON', {
+        status: response.status,
+      });
+    }
+  }
+
+  private async fetchRawModels(signal: AbortSignal): Promise<Array<{ id: string }>> {
+    const body = await retryRead(
+      () =>
+        this.requestJson(
+          `${this.baseUrl}/v1/models`,
+          {
+            method: 'GET',
+            headers: this.buildHeaders(),
+            signal,
+          },
+          30_000,
+        ),
+      signal,
+      3,
+    );
+    if (!Array.isArray(body.data)) {
+      throw new GatewayError('provider_error', 'New API /v1/models response is missing data array');
+    }
+    const rows: Array<{ id: string }> = [];
+    const seen = new Set<string>();
+    for (const raw of body.data) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const id = (raw as Record<string, unknown>).id;
+      if (typeof id !== 'string') continue;
+      const trimmed = id.trim();
+      if (!VALID_MODEL_ID_REGEX.test(trimmed) || seen.has(trimmed)) continue;
+      seen.add(trimmed);
+      rows.push({ id: trimmed });
+    }
+    return rows;
+  }
+
+  async listMediaModels(
+    ctx: GatewayCallContext,
+    options: { refresh?: boolean } = {},
+  ): Promise<Model[]> {
+    const key = this.cacheKey('media');
+    if (this.cache && !options.refresh) {
+      const cached = await this.cache.get(key);
+      if (cached) {
+        try {
+          const parsed = JSON.parse(cached) as Model[];
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch {
+          // Corrupt cache entry; fall through to live fetch.
+        }
+      }
+    }
+
+    const signal = ctx.signal ?? new AbortController().signal;
+    const rawModels = await this.fetchRawModels(signal);
+    const mediaModels: Model[] = [];
+
+    for (const row of rawModels) {
+      const override = this.overrideMap.get(row.id);
+      const classified = classifyNewApiModel(row.id, override);
+      if (classified) mediaModels.push(classified);
+    }
+
+    if (this.cache) {
+      if (mediaModels.length > 0) {
+        await this.cache.set(key, JSON.stringify(mediaModels), MODEL_CACHE_TTL_SEC);
+      } else {
+        await this.cache.del?.(key);
+      }
+    }
+    return mediaModels;
+  }
+
+  async listLinkModels(ctx: GatewayCallContext): Promise<LinkModelEntry[]> {
+    const signal = ctx.signal ?? new AbortController().signal;
+    const rawModels = await this.fetchRawModels(signal);
+    const linkModels: LinkModelEntry[] = [];
+    for (const row of rawModels) {
+      const override = this.overrideMap.get(row.id);
+      if (classifyNewApiModel(row.id, override)) continue;
+      linkModels.push({
+        id: row.id,
+        label: row.id,
+        enabled: true,
+      });
+    }
+    return linkModels;
+  }
+
+  /**
+   * New API does not implement `/v1/files`, so references are staged locally in memory
+   * (or optionally turned into a reachable URL via `resolveReferenceUrl`) and attached
+   * directly when `submitTask` invokes `/v1/images/edits` or `/v1/videos`.
+   */
+  async uploadReference(
+    ctx: GatewayCallContext,
+    input: { bytes: Buffer; mimeType: string; idempotencyKey: string },
+  ): Promise<{ remoteAssetId: string }> {
+    if (input.bytes.byteLength === 0 || input.bytes.byteLength > this.maxRefImageBytes) {
+      throw new GatewayError(
+        'asset_too_large',
+        `Reference upload must be between 1 and ${this.maxRefImageBytes} bytes`,
+        { status: 400 },
+      );
+    }
+
+    this.pruneMaps();
+    const resolvedUrl = this.resolveReferenceUrl
+      ? await this.resolveReferenceUrl(ctx, input)
+      : null;
+    const remoteAssetId = `${REF_ASSET_PREFIX}${randomUUID()}`;
+    this.stagedRefs.set(remoteAssetId, {
+      bytes: Buffer.from(input.bytes),
+      mimeType: input.mimeType,
+      ...(resolvedUrl ? { url: resolvedUrl } : {}),
+      createdAt: Date.now(),
+    });
+    return { remoteAssetId };
+  }
+
+  /**
+   * Submit a generation task once. NEVER wrapped in automatic retry to prevent double-billing.
+   */
+  async submitTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+  ): Promise<{ remoteTaskId: string }> {
+    if (input.modality === 'image') {
+      return this.submitImageTask(ctx, input);
+    }
+    if (input.modality === 'video') {
+      return this.submitVideoTask(ctx, input);
+    }
+    return this.submitAudioTask(ctx, input);
+  }
+
+  private async submitImageTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+  ): Promise<{ remoteTaskId: string }> {
+    const stagedInputs = input.inputs
+      .map((entry) => this.stagedRefs.get(entry.remoteAssetId))
+      .filter((ref): ref is StagedReference => Boolean(ref));
+
+    let body: Record<string, unknown>;
+    if (stagedInputs.length > 0) {
+      const form = new FormData();
+      form.set('model', input.modelId);
+      form.set('prompt', input.prompt);
+      for (const [index, ref] of stagedInputs.entries()) {
+        const ext = fileExtensionForMime(ref.mimeType);
+        const field = stagedInputs.length > 1 ? 'image[]' : 'image';
+        form.append(
+          field,
+          new Blob([new Uint8Array(ref.bytes)], { type: ref.mimeType }),
+          `reference-${index}.${ext}`,
+        );
+      }
+      for (const [key, value] of Object.entries(input.parameters)) {
+        if (value === undefined || value === null || key === 'images') continue;
+        form.set(key, typeof value === 'string' ? value : String(value));
+      }
+      body = await this.requestJson(
+        `${this.baseUrl}/v1/images/edits`,
+        {
+          method: 'POST',
+          headers: this.buildHeaders(),
+          body: form,
+          signal: ctx.signal,
+        },
+        180_000,
+      );
+    } else {
+      const payload: Record<string, unknown> = {
+        ...input.parameters,
+        model: input.modelId,
+        prompt: input.prompt,
+      };
+      body = await this.requestJson(
+        `${this.baseUrl}/v1/images/generations`,
+        {
+          method: 'POST',
+          headers: this.buildHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload),
+          signal: ctx.signal,
+        },
+        180_000,
+      );
+    }
+
+    // Cleanup consumed reference buffers.
+    for (const entry of input.inputs) {
+      this.stagedRefs.delete(entry.remoteAssetId);
+    }
+
+    // If New API returned synchronous OpenAI image data, cache the settled result so pollTask completes immediately.
+    if (Array.isArray(body.data) && body.data.length > 0) {
+      const outputs: GatewayTaskOutput[] = [];
+      for (const rawItem of body.data) {
+        if (!rawItem || typeof rawItem !== 'object') continue;
+        const item = rawItem as Record<string, unknown>;
+        if (typeof item.b64_json === 'string' && item.b64_json.trim()) {
+          const bytes = Buffer.from(item.b64_json, 'base64');
+          outputs.push({
+            inlineBytes: bytes,
+            mimeType: 'image/png',
+            sizeBytes: bytes.byteLength,
+          });
+        } else if (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) {
+          outputs.push({
+            downloadUrl: item.url,
+          });
+        }
+      }
+      if (outputs.length > 0) {
+        const remoteTaskId = `${SYNC_TASK_PREFIX}${randomUUID()}`;
+        this.pruneMaps();
+        this.syncResults.set(remoteTaskId, {
+          remoteTaskId,
+          status: 'succeeded',
+          outputs,
+        });
+        return { remoteTaskId };
+      }
+    }
+
+    const asyncTaskId =
+      (typeof body.task_id === 'string' && body.task_id) ||
+      (typeof body.id === 'string' && body.id) ||
+      undefined;
+    if (!asyncTaskId) {
+      throw new GatewayError('provider_error', 'New API image endpoint returned neither image data nor task ID');
+    }
+    return { remoteTaskId: asyncTaskId };
+  }
+
+  private async submitVideoTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+  ): Promise<{ remoteTaskId: string }> {
+    const stagedInputs = input.inputs
+      .map((entry) => ({
+        role: entry.role ?? 'first_frame',
+        ref: this.stagedRefs.get(entry.remoteAssetId),
+      }))
+      .filter((item): item is { role: 'first_frame' | 'last_frame' | 'reference'; ref: StagedReference } =>
+        Boolean(item.ref),
+      );
+
+    // Map common OpenMotion duration/size parameters onto OpenAI video protocol while preserving extras.
+    const params: Record<string, unknown> = { ...input.parameters };
+    if (params.duration !== undefined && params.seconds === undefined) {
+      params.seconds = String(params.duration);
+      delete params.duration;
+    }
+
+    const hasLocalBytesWithoutUrl = stagedInputs.some((item) => !item.ref.url);
+    let body: Record<string, unknown>;
+
+    if (stagedInputs.length > 0 && hasLocalBytesWithoutUrl) {
+      // New API `openai_video.create` (`POST /v1/videos`) accepts multipart/form-data with `input_reference`.
+      const form = new FormData();
+      form.set('model', input.modelId);
+      form.set('prompt', input.prompt);
+      const primaryRef = stagedInputs[0].ref;
+      const ext = fileExtensionForMime(primaryRef.mimeType);
+      form.set(
+        'input_reference',
+        new Blob([new Uint8Array(primaryRef.bytes)], { type: primaryRef.mimeType }),
+        `first-frame.${ext}`,
+      );
+      for (const [key, value] of Object.entries(params)) {
+        if (value === undefined || value === null) continue;
+        form.set(key, typeof value === 'string' ? value : String(value));
+      }
+      body = await this.requestJson(
+        `${this.baseUrl}/v1/videos`,
+        {
+          method: 'POST',
+          headers: this.buildHeaders(),
+          body: form,
+          signal: ctx.signal,
+        },
+        120_000,
+      );
+    } else {
+      const payload: Record<string, unknown> = {
+        ...params,
+        model: input.modelId,
+        prompt: input.prompt,
+      };
+      if (stagedInputs.length > 0 && stagedInputs[0].ref.url) {
+        payload.input_reference = stagedInputs[0].ref.url;
+      }
+      body = await this.requestJson(
+        `${this.baseUrl}/v1/videos`,
+        {
+          method: 'POST',
+          headers: this.buildHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload),
+          signal: ctx.signal,
+        },
+        120_000,
+      );
+    }
+
+    for (const entry of input.inputs) {
+      this.stagedRefs.delete(entry.remoteAssetId);
+    }
+
+    const dataObj =
+      body.data && typeof body.data === 'object' && !Array.isArray(body.data)
+        ? (body.data as Record<string, unknown>)
+        : undefined;
+    const remoteTaskId =
+      (typeof body.id === 'string' && body.id.trim()) ||
+      (typeof body.task_id === 'string' && body.task_id.trim()) ||
+      (typeof dataObj?.id === 'string' && dataObj.id.trim()) ||
+      (typeof dataObj?.task_id === 'string' && dataObj.task_id.trim()) ||
+      '';
+
+    if (!remoteTaskId) {
+      throw new GatewayError('provider_error', 'New API /v1/videos did not return a valid task ID');
+    }
+    return { remoteTaskId };
+  }
+
+  private async submitAudioTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+  ): Promise<{ remoteTaskId: string }> {
+    if (input.mode === 'text-to-audio') {
+      // TODO: Wire plugin-specific music endpoints (e.g. New API `sunoapi` plugin via `/v1/responses` or `/suno/...`)
+      // once target music provider is selected.
+      throw new GatewayError(
+        'invalid_request',
+        `Music generation model "${input.modelId}" is not yet wired in NewApiModelGateway (only TTS /v1/audio/speech is enabled in the skeleton).`,
+        { status: 501 },
+      );
+    }
+
+    const { voice, response_format, speed, ...rest } = input.parameters;
+    const payload: Record<string, unknown> = {
+      ...rest,
+      model: input.modelId,
+      input: input.prompt,
+      voice: typeof voice === 'string' && voice.trim() ? voice.trim() : 'alloy',
+      ...(typeof response_format === 'string' && response_format.trim()
+        ? { response_format: response_format.trim() }
+        : { response_format: 'mp3' }),
+      ...(typeof speed === 'number' ? { speed } : {}),
+    };
+
+    const signal = ctx.signal
+      ? AbortSignal.any([ctx.signal, AbortSignal.timeout(120_000)])
+      : AbortSignal.timeout(120_000);
+
+    const response = await this.fetcher(`${this.baseUrl}/v1/audio/speech`, {
+      method: 'POST',
+      headers: this.buildHeaders({
+        'Content-Type': 'application/json',
+        Accept: '*/*',
+      }),
+      body: JSON.stringify(payload),
+      redirect: 'error',
+      signal,
+    });
+
+    if (!response.ok) {
+      const rawText = await readCappedText(response, MAX_JSON_BYTES);
+      const parsedErr = parseErrorBody(rawText);
+      const code =
+        parsedErr.code ??
+        (response.status === 401
+          ? 'unauthorized'
+          : response.status === 429
+            ? 'rate_limited'
+            : response.status >= 500
+              ? 'provider_error'
+              : 'invalid_request');
+      throw new GatewayError(code, parsedErr.message ?? normalizeGatewayErrorMessage(code, response.status), {
+        status: response.status,
+      });
+    }
+
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.byteLength === 0) {
+      throw new GatewayError('provider_error', 'New API /v1/audio/speech returned empty audio body');
+    }
+
+    const contentType = response.headers.get('content-type')?.split(';')[0]?.trim();
+    const mimeType =
+      contentType && contentType.startsWith('audio/')
+        ? contentType
+        : mimeForAudioFormat(payload.response_format);
+
+    const remoteTaskId = `${SYNC_TASK_PREFIX}${randomUUID()}`;
+    this.pruneMaps();
+    this.syncResults.set(remoteTaskId, {
+      remoteTaskId,
+      status: 'succeeded',
+      outputs: [
+        {
+          inlineBytes: bytes,
+          mimeType,
+          sizeBytes: bytes.byteLength,
+        },
+      ],
+    });
+    return { remoteTaskId };
+  }
+
+  async pollTask(
+    ctx: GatewayCallContext,
+    input: { modality: Modality; remoteTaskId: string },
+  ): Promise<GatewayTaskPollResult> {
+    if (input.remoteTaskId.startsWith(SYNC_TASK_PREFIX)) {
+      const cached = this.syncResults.get(input.remoteTaskId);
+      if (cached) return cached;
+      return {
+        remoteTaskId: input.remoteTaskId,
+        status: 'failed',
+        error: buildGatewayPollError({
+          modality: input.modality,
+          code: 'request_state_unknown',
+          message: 'Synchronous New API generation result is no longer in worker memory; submit a new request.',
+        }),
+      };
+    }
+
+    const signal = ctx.signal ?? new AbortController().signal;
+    const taskUrl = `${this.baseUrl}/v1/videos/${encodeURIComponent(input.remoteTaskId)}`;
+    const result = await retryRead(
+      () =>
+        this.requestJson(
+          taskUrl,
+          {
+            method: 'GET',
+            headers: this.buildHeaders(),
+            signal,
+          },
+          30_000,
+        ),
+      signal,
+      5,
+    );
+
+    const statusRaw =
+      (typeof result.status === 'string' && result.status) ||
+      (result.data &&
+      typeof result.data === 'object' &&
+      !Array.isArray(result.data) &&
+      typeof (result.data as Record<string, unknown>).status === 'string'
+        ? ((result.data as Record<string, unknown>).status as string)
+        : '');
+    const status = statusRaw.trim().toLowerCase();
+
+    if (['queued', 'pending', 'submitted', 'not_start', 'created'].includes(status)) {
+      return { remoteTaskId: input.remoteTaskId, status: 'pending' };
+    }
+    if (['in_progress', 'running', 'processing'].includes(status)) {
+      return { remoteTaskId: input.remoteTaskId, status: 'running' };
+    }
+    if (['completed', 'succeeded', 'success'].includes(status)) {
+      const directUrl = extractVideoDownloadUrl(result);
+      const output: GatewayTaskOutput = directUrl
+        ? { downloadUrl: directUrl }
+        : { contentPath: `/v1/videos/${encodeURIComponent(input.remoteTaskId)}/content` };
+      return {
+        remoteTaskId: input.remoteTaskId,
+        status: 'succeeded',
+        outputs: [output],
+      };
+    }
+    if (['failed', 'failure', 'error', 'cancelled', 'canceled'].includes(status)) {
+      const errObj =
+        result.error && typeof result.error === 'object' && !Array.isArray(result.error)
+          ? (result.error as Record<string, unknown>)
+          : undefined;
+      const code =
+        typeof errObj?.code === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(errObj.code)
+          ? errObj.code
+          : status.startsWith('cancel')
+            ? 'cancelled'
+            : 'provider_error';
+      const message =
+        (typeof errObj?.message === 'string' && errObj.message.trim()) ||
+        (typeof result.fail_reason === 'string' && result.fail_reason.trim()) ||
+        undefined;
+      return {
+        remoteTaskId: input.remoteTaskId,
+        status: status.startsWith('cancel') ? 'cancelled' : 'failed',
+        error: buildGatewayPollError({
+          modality: input.modality,
+          code,
+          message,
+          retryable: false,
+        }),
+      };
+    }
+
+    throw new GatewayError('provider_error', `Unknown New API task status: ${statusRaw || '<empty>'}`);
+  }
+
+  /**
+   * Streams generated media bytes from New API (`/v1/videos/:task_id/content`) or an external URL.
+   * Never forwards `Authorization` across redirects or to external storage URLs.
+   */
+  async downloadOutput(
+    ctx: GatewayCallContext,
+    output: GatewayTaskOutput,
+  ): Promise<ReadableStream<Uint8Array>> {
+    if (output.inlineBytes) {
+      return bufferToStream(output.inlineBytes);
+    }
+
+    const signal = ctx.signal ?? new AbortController().signal;
+
+    if (output.contentPath) {
+      const contentUrl = `${this.baseUrl}${output.contentPath}`;
+      const responseOrRedirect = await retryRead<
+        { redirectUrl: string } | { stream: ReadableStream<Uint8Array> }
+      >(async () => {
+        const res = await this.fetcher(contentUrl, {
+          method: 'GET',
+          headers: this.buildHeaders({ Accept: '*/*' }),
+          redirect: 'manual',
+          signal,
+        });
+        if ([301, 302, 303, 307, 308].includes(res.status)) {
+          const location = res.headers.get('location');
+          if (!location) {
+            throw new ProviderError('New API content redirect missing Location header', res.status);
+          }
+          return { redirectUrl: new URL(location, contentUrl).href };
+        }
+        if (!res.ok) {
+          throw new ProviderError(`New API content HTTP ${res.status}`, res.status);
+        }
+        if (res.body) return { stream: res.body };
+        return { stream: bufferToStream(Buffer.from(await res.arrayBuffer())) };
+      }, signal, 5);
+
+      if ('stream' in responseOrRedirect) {
+        return responseOrRedirect.stream;
+      }
+      return this.streamFromUrl(responseOrRedirect.redirectUrl, signal);
+    }
+
+    if (output.downloadUrl) {
+      return this.streamFromUrl(output.downloadUrl, signal);
+    }
+
+    throw new GatewayError('provider_error', 'Output contains no downloadable source');
+  }
+
+  private async streamFromUrl(url: string, signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {
+    const parsed = new URL(url);
+    // Trusted self-hosted New API origin uses the configured fetcher (no auth header);
+    // all third-party external URLs go through SSRF-checked `streamMedia`.
+    const res =
+      parsed.origin === this.baseOrigin
+        ? await this.fetcher(url, { method: 'GET', redirect: 'error', signal })
+        : await this.mediaStreamer(url, { method: 'GET', signal });
+
+    if (!res.ok) {
+      throw new GatewayError('provider_error', `New API media download HTTP ${res.status}`, {
+        status: res.status,
+      });
+    }
+    if (res.body) return res.body;
+    return bufferToStream(Buffer.from(await res.arrayBuffer()));
+  }
+
+  async getBillingSummary(): Promise<GatewayBillingSummary> {
+    return {
+      plan: 'self-hosted',
+      mediaEntitlement: 'included',
+      hasBalance: true,
+    };
+  }
+
+  async transcribeAudio(
+    ctx: GatewayCallContext,
+    input: {
+      audioWav: Buffer;
+      modelId?: string;
+      language?: string;
+      parameters?: Record<string, unknown>;
+    },
+  ): Promise<TranscriptSegment[]> {
+    const form = new FormData();
+    form.set(
+      'file',
+      new Blob([new Uint8Array(input.audioWav)], { type: 'audio/wav' }),
+      'audio.wav',
+    );
+    form.set('model', input.modelId?.trim() || this.defaultAsrModel);
+    if (input.language) form.set('language', input.language);
+    form.set('response_format', 'verbose_json');
+
+    const response = await this.fetcher(`${this.baseUrl}/v1/audio/transcriptions`, {
+      method: 'POST',
+      headers: this.buildHeaders(),
+      body: form,
+      redirect: 'error',
+      signal: ctx.signal,
+    });
+    if (!response.ok) {
+      throw new GatewayError('provider_error', `New API ASR HTTP ${response.status}`, {
+        status: response.status,
+      });
+    }
+    const json = (await response.json()) as {
+      segments?: Array<{ start?: number; end?: number; text?: string }>;
+      text?: string;
+    };
+    if (Array.isArray(json.segments)) {
+      return json.segments
+        .filter((s) => typeof s.text === 'string')
+        .map((s) => ({
+          start: Number(s.start ?? 0),
+          end: Number(s.end ?? 0),
+          text: String(s.text ?? '').trim(),
+        }));
+    }
+    return json.text ? [{ start: 0, end: 0, text: json.text.trim() }] : [];
+  }
+}

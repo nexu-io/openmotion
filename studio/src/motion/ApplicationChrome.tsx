@@ -79,8 +79,8 @@ export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset,
   return <header ref={header} className="om-app-header">
     <Tooltip label={homeHint} side="bottom"><Button variant="plain" type="button" className="om-nav-item om-app-brand" onPointerEnter={() => preloadWorkspacePage(videoStudioOnly ? 'motion' : 'explore')} onFocus={() => preloadWorkspacePage(videoStudioOnly ? 'motion' : 'explore')} onClick={openHome} aria-label={homeHint ? `${brand.editorName} · ${homeHint}` : brand.editorName}><BrandLogo variant="editor" compact /></Button></Tooltip>
     {videoStudioOnly ? (
-      <nav className="om-creative-nav" aria-label={t('Primary navigation')}>
-        <div className="om-creative-nav-strip">
+      <nav className="om-creative-navigation" aria-label={t('Primary navigation')}>
+        <div className="om-creative-strip">
           <Button
             variant="plain"
             type="button"

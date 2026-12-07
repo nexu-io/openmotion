@@ -138,6 +138,7 @@ export function AgentSidebarPanel({
   const modelByProvider = useAgentPanelStore((s) => s.modelByProvider);
   const mode = useAgentPanelStore((s) => s.mode);
   const includeContext = useAgentPanelStore((s) => s.includeContext);
+  const pendingPrompt = useAgentPanelStore((s) => s.pendingPrompt);
   const projectState = useAgentPanelStore((s) => (projectId ? s.byProject[projectId] : undefined));
 
   const loadStatus = useAgentPanelStore((s) => s.loadStatus);
@@ -146,6 +147,7 @@ export function AgentSidebarPanel({
   const setModel = useAgentPanelStore((s) => s.setModel);
   const setMode = useAgentPanelStore((s) => s.setMode);
   const setIncludeContext = useAgentPanelStore((s) => s.setIncludeContext);
+  const consumePendingPrompt = useAgentPanelStore((s) => s.consumePendingPrompt);
   const sendMessage = useAgentPanelStore((s) => s.sendMessage);
   const abortProjectRun = useAgentPanelStore((s) => s.abortProjectRun);
   const resetThread = useAgentPanelStore((s) => s.resetThread);
@@ -213,6 +215,30 @@ export function AgentSidebarPanel({
     },
     [projectId, running, draft, setMode, sendMessage, buildEditorContext, onRefreshProject],
   );
+
+  useEffect(() => {
+    if (!projectId || running) return;
+    // Wait until status is known (or failed to load) before deciding whether to auto-send or pre-fill.
+    if (!status && !statusError) return;
+    const queued = consumePendingPrompt(projectId);
+    if (!queued) return;
+    if (queued.mode) setMode(queued.mode);
+    if (status?.enabled && activeProviderStatus?.installed) {
+      void handleSend(queued.prompt, queued.mode);
+    } else {
+      setDraft(queued.prompt);
+    }
+  }, [
+    projectId,
+    running,
+    status,
+    statusError,
+    pendingPrompt,
+    activeProviderStatus?.installed,
+    consumePendingPrompt,
+    setMode,
+    handleSend,
+  ]);
 
   const handleResetThread = useCallback(async () => {
     if (!projectId || running) return;

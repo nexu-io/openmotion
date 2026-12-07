@@ -24,6 +24,7 @@ describe('AgentSidebarPanel', () => {
   beforeEach(() => {
     host = document.createElement('div');
     document.body.appendChild(host);
+    sessionStorage.clear();
     useAgentPanelStore.setState({
       status: null,
       loadingStatus: false,
@@ -32,6 +33,7 @@ describe('AgentSidebarPanel', () => {
       modelByProvider: {},
       mode: 'auto',
       includeContext: true,
+      pendingPrompt: null,
       byProject: {},
     });
   });
@@ -158,5 +160,56 @@ describe('AgentSidebarPanel', () => {
     expect(host.textContent).toContain('Updated intro title.');
     expect(onRefreshProject).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain('Linked');
+  });
+
+  it('auto-sends a queued pending prompt only when mounted for the matching projectId', async () => {
+    vi.spyOn(client, 'fetchLocalAgentStatus').mockResolvedValue({
+      enabled: true,
+      defaultProvider: 'claude',
+      providers: [
+        { id: 'claude', label: 'Claude Code', bin: 'claude', installed: true, models: [] },
+      ],
+    });
+    vi.spyOn(client, 'fetchLocalAgentHistory').mockResolvedValue({
+      projectId: 'p-new',
+      sessionId: 's-new',
+      messages: [],
+      threads: {},
+      activeRun: null,
+    });
+    const streamSpy = vi
+      .spyOn(client, 'streamLocalAgentTurn')
+      .mockImplementation(async (_projectId, _req, onEvent) => {
+        onEvent({ type: 'run_started', runId: 'r2', sessionId: 's-new', provider: 'claude' });
+        onEvent({ type: 'run_completed', runId: 'r2', messageId: 'm2', text: 'Done.' });
+      });
+
+    useAgentPanelStore.getState().queuePendingPrompt({
+      projectId: 'p-new',
+      prompt: 'Build a launch film',
+      mode: 'director',
+    });
+
+    await act(async () => {
+      root = createRoot(host);
+      root.render(<AgentSidebarPanel projectId="p-other" />);
+    });
+    expect(streamSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      root!.render(<AgentSidebarPanel projectId="p-new" />);
+    });
+
+    expect(streamSpy).toHaveBeenCalledWith(
+      'p-new',
+      expect.objectContaining({
+        provider: 'claude',
+        mode: 'director',
+        prompt: 'Build a launch film',
+      }),
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
+    expect(useAgentPanelStore.getState().pendingPrompt).toBeNull();
   });
 });
