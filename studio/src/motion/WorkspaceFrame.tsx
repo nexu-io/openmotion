@@ -334,7 +334,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   useEffect(() => setSidebarOpen(editorRoute && !narrow), [editorRoute, narrow]);
   const navigationCollapsed = !editorActive;
   const toggleSidebar = useCallback(() => setSidebarOpen(open => !open), []);
-  const openEditor = useCallback(() => { navigatePage({ motion: false, templates: false }); if (narrow) setSidebarOpen(false); }, [navigatePage, narrow]);
+  const openEditor = useCallback(() => { navigatePage({ motion: false, assets: false, skills: false, settings: null, templates: false }); if (narrow) setSidebarOpen(false); }, [navigatePage, narrow]);
   const openAssets = useCallback(() => { navigatePage({ assets: true, assetId: null, assetVersion: null, templates: false }); }, [navigatePage]);
   const openSkills = useCallback((skillCategory: SkillCategory | null = null, trigger?: HTMLElement) => {
     skillsTrigger.current = trigger ?? null;
@@ -821,10 +821,23 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       <ApplicationHeader atExploreHome={videoStudioOnly ? Boolean(page.motion && !templatesPage && !settings && !assetsOpen) : (page.explore && !page.community && !page.medium && !connectionsOpen)}
         specialty={page.specialty} onChooseStudio={chooseStudio} openSettings={openSettings}
         openMotion={() => navigatePage({ motion: true, assets: false, skills: false, settings: null, templates: false })}
+        openProjects={() => {
+          if (editorActive && !templatesPage && !settings && !assetsOpen) {
+            if (!sidebarOpen) setSidebarOpen(true);
+            return;
+          }
+          if (projectId && !motionEditorDisabled) {
+            openEditor();
+            if (!narrow) setSidebarOpen(true);
+            return;
+          }
+          void openMotionEditor('last');
+        }}
+        projectsActive={Boolean(editorActive && !templatesPage && !settings && !assetsOpen)}
         openTemplates={trigger => openLibrary(trigger)}
         templatesOpen={Boolean(templatesPage && !settings)}
         openAsset={(assetId, assetVersion) => navigatePage({ assets: true, assetId, assetVersion, templates: false })}
-        onCommunity={feed => navigatePage({ explore: true, community: feed.id, medium: null, templates: false })} onSkill={openSkill} currentPage={currentPage} trackingPage={navTrackingPage} onOpenPage={openPage} settings={visibleSettings} destination={templatesPage ? null : page.studio} soundTab={templatesPage ? null : page.soundTab ?? null} motionActive={!templatesPage && (page.motion || editorActive)}
+        onCommunity={feed => navigatePage({ explore: true, community: feed.id, medium: null, templates: false })} onSkill={openSkill} currentPage={currentPage} trackingPage={navTrackingPage} onOpenPage={openPage} settings={visibleSettings} destination={templatesPage ? null : page.studio} soundTab={templatesPage ? null : page.soundTab ?? null} motionActive={!templatesPage && (videoStudioOnly ? page.motion : (page.motion || editorActive))}
         designActive={designStudioEnabled && !templatesPage && Boolean(page.designScene)} cinemaActive={!templatesPage && page.cinemaLanding}
         scenarioActive={workflowsEnabled && !templatesPage && !settings ? (page.scenario ?? (page.scenarioHub ? 'hub' : null)) : null}
         onOpenScenario={workflowsEnabled ? (id, runId) => openScenario(id, runId) : undefined}

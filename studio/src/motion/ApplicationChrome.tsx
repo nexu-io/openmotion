@@ -38,12 +38,14 @@ import { isVideoStudioOnlyMode } from '../../../shared/product-profile';
 const avatarSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const themeLabels = { light: 'Light', dark: 'Dark', system: 'System' } as const;
 
-export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset, onCommunity, openSettings, openMotion, openTemplates, templatesOpen, ...navigation }: CreativeNavigationProps & {
+export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset, onCommunity, openSettings, openMotion, openProjects, projectsActive, openTemplates, templatesOpen, ...navigation }: CreativeNavigationProps & {
   onSkill: (id: string) => void;
   atExploreHome: boolean;
   settings: SettingsSection | null;
   openSettings: (section: SettingsSection) => void;
   openMotion?: () => void;
+  openProjects?: () => void;
+  projectsActive?: boolean;
   openTemplates?: (trigger?: HTMLElement) => void;
   templatesOpen?: boolean;
   openAsset: (assetId: string, version: string) => void;
@@ -53,7 +55,9 @@ export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset,
   const videoStudioOnly = isVideoStudioOnlyMode();
   const brandKitEnabled = useCloudFeatureEnabled('brandKit');
   const { openAssets, openHome, assetsOpen } = useWorkspaceChrome();
-  const homeHint = atExploreHome ? undefined : t(videoStudioOnly ? 'Projects' : 'Back to Explore');
+  const homeHint = atExploreHome ? undefined : t(videoStudioOnly ? 'Home' : 'Back to Explore');
+  const videoHomeActive = Boolean(navigation.motionActive && !projectsActive && !assetsOpen && !templatesOpen && !settings);
+  const videoProjectsActive = Boolean(projectsActive && !assetsOpen && !templatesOpen && !settings);
   const header = useRef<HTMLElement>(null);
   const desktopChrome = useDesktopChrome();
   const desktopBridge = getDesktopHostBridge();
@@ -82,10 +86,19 @@ export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset,
             variant="plain"
             type="button"
             className="om-nav-item"
-            aria-current={navigation.motionActive && !assetsOpen && !templatesOpen && !settings ? 'page' : undefined}
+            aria-current={videoHomeActive ? 'page' : undefined}
             onPointerEnter={() => preloadWorkspacePage('motion')}
             onFocus={() => preloadWorkspacePage('motion')}
             onClick={() => (openMotion ? openMotion() : openHome())}
+          >
+            {t('Home')}
+          </Button>
+          <Button
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-current={videoProjectsActive ? 'page' : undefined}
+            onClick={() => openProjects?.()}
           >
             {t('Projects')}
           </Button>

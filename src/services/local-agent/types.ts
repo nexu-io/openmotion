@@ -44,6 +44,7 @@ export interface LocalAgentAdapterRunResult {
   readonly thinking: string;
   readonly cliSessionId?: string;
   readonly aborted: boolean;
+  readonly timedOut?: boolean;
 }
 
 export interface LocalAgentAdapter {

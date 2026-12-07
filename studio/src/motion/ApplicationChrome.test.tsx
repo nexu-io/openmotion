@@ -334,20 +334,23 @@ it('shows wallet balance alone in the account popover when quota is absent', asy
   expect(items[1]?.textContent).toContain('剩余 $12.50');
 });
 
-it('renders focused video studio header navigation inside the shared horizontal strip', () => {
+it('renders focused video studio header navigation with Home and Projects tabs', async () => {
   setVideoStudioOnlyOverride(true);
   const openMotion = vi.fn();
+  const openProjects = vi.fn();
   const openTemplates = vi.fn();
   mountHost(
     <I18nProvider initialLocale="en">
       <ApplicationHeader
         settings={null}
-        atExploreHome={false}
+        atExploreHome
         onSkill={vi.fn()}
         openAsset={vi.fn()}
         onCommunity={vi.fn()}
         openSettings={vi.fn()}
         openMotion={openMotion}
+        openProjects={openProjects}
+        projectsActive={false}
         openTemplates={openTemplates}
         templatesOpen={false}
         specialty="motion"
@@ -363,6 +366,41 @@ it('renders focused video studio header navigation inside the shared horizontal 
   expect(nav).not.toBeNull();
   expect(strip).not.toBeNull();
   const navButtons = [...(strip?.querySelectorAll('button.om-nav-item') ?? [])];
-  expect(navButtons.map(button => button.textContent?.trim())).toEqual(['Projects', 'Templates', 'Assets']);
+  expect(navButtons.map(button => button.textContent?.trim())).toEqual(['Home', 'Projects', 'Templates', 'Assets']);
   expect(navButtons[0]?.getAttribute('aria-current')).toBe('page');
+  expect(navButtons[1]?.getAttribute('aria-current')).toBeNull();
+
+  await click(navButtons[1]!);
+  expect(openProjects).toHaveBeenCalledTimes(1);
+  await click(navButtons[0]!);
+  expect(openMotion).toHaveBeenCalledTimes(1);
+});
+
+it('highlights Projects when the editor workspace route is active in focused mode', () => {
+  setVideoStudioOnlyOverride(true);
+  mountHost(
+    <I18nProvider initialLocale="en">
+      <ApplicationHeader
+        settings={null}
+        atExploreHome={false}
+        onSkill={vi.fn()}
+        openAsset={vi.fn()}
+        onCommunity={vi.fn()}
+        openSettings={vi.fn()}
+        openMotion={vi.fn()}
+        openProjects={vi.fn()}
+        projectsActive
+        openTemplates={vi.fn()}
+        templatesOpen={false}
+        specialty="motion"
+        onChooseStudio={vi.fn()}
+        destination={null}
+        motionActive={false}
+        onNavigate={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  const navButtons = [...document.querySelectorAll('.om-app-header .om-creative-strip button.om-nav-item')];
+  expect(navButtons[0]?.getAttribute('aria-current')).toBeNull();
+  expect(navButtons[1]?.getAttribute('aria-current')).toBe('page');
 });

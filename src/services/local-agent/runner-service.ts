@@ -427,6 +427,26 @@ export class LocalAgentRunnerService {
         });
       }
 
+      if (outcome.timedOut) {
+        const minutes = Math.max(1, Math.round(this.deps.config.LOCAL_AGENT_TURN_TIMEOUT_MS / 60_000));
+        const timeoutMessage = `Agent turn timed out after ${minutes} min. Progress and CLI session were saved — send "continue" to resume.`;
+        if (outcome.text.trim()) {
+          await this.deps.workspace
+            .appendMessage(auth, project.sessionId, {
+              role: 'assistant',
+              content: clampStoredMessage(`${outcome.text.trim()}\n\n[Timed out after ${minutes} min]`),
+            })
+            .catch(() => {});
+        }
+        onEvent({
+          type: 'run_failed',
+          runId,
+          code: 'LOCAL_AGENT_TIMEOUT',
+          error: timeoutMessage,
+        });
+        return;
+      }
+
       if (outcome.aborted) {
         if (outcome.text.trim()) {
           await this.deps.workspace

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setVideoStudioOnlyOverride } from '../../../shared/product-profile';
 import { useAgentPanelStore } from '../components/agent/agentPanelStore';
 import * as localAgentClient from '../components/agent/localAgentClient';
+import * as assetClient from './assetClient';
 import { useDockLayoutStore } from '../components/dock/dockLayoutStore';
 import { I18nProvider } from '../i18n/I18n';
 import * as studioApiFetchModule from '../utils/studioApiFetch';
@@ -157,8 +158,8 @@ describe('MotionPromptHero', () => {
       chip!.click();
     });
 
-    const textarea = host.querySelector<HTMLTextAreaElement>('.om-motion-composer-textarea')!;
-    expect(textarea.value).toContain('15 秒');
+    const editor = host.querySelector<HTMLDivElement>('.om-motion-composer-textarea')!;
+    expect(editor.textContent).toContain('15 秒');
 
     const submit = host.querySelector<HTMLButtonElement>('.om-motion-prompt-submit')!;
     expect(submit.disabled).toBe(false);
@@ -315,17 +316,17 @@ describe('MotionPromptHero', () => {
       chip.click();
     });
 
-    const textarea = host.querySelector<HTMLTextAreaElement>('.om-motion-composer-textarea')!;
+    const editor = host.querySelector<HTMLDivElement>('.om-motion-composer-textarea')!;
 
     await act(async () => {
-      textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true }));
     });
     expect(create).not.toHaveBeenCalled();
 
     const safariImeEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
     Object.defineProperty(safariImeEvent, 'keyCode', { value: 229 });
     await act(async () => {
-      textarea.dispatchEvent(safariImeEvent);
+      editor.dispatchEvent(safariImeEvent);
     });
     expect(create).not.toHaveBeenCalled();
   });
@@ -358,6 +359,152 @@ describe('MotionPromptHero', () => {
       expect.objectContaining({
         action: 'create_project',
         instruction: expect.stringContaining('15-second'),
+      }),
+    );
+  });
+
+  it('inserts an inline @ mention capsule inside text, supports in-place rename, and serializes exact project path for Agent', async () => {
+    const libraryAsset = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: '029f3c24.png',
+      modality: 'image' as const,
+      createdAt: 1,
+      updatedAt: 1,
+      currentVersionId: '22222222-2222-4222-8222-222222222222',
+      versions: [
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          createdAt: 1,
+          source: 'upload' as const,
+          filename: 'logo.png',
+          mimeType: 'image/png',
+          bytes: 2048,
+          sha256: 'abc',
+          references: [],
+        },
+      ],
+    };
+    const assetSpy = vi.spyOn(assetClient, 'assetRequest').mockImplementation(async (args) => {
+      if (args.action === 'list') {
+        return { assets: [libraryAsset], total: 1, nextOffset: null };
+      }
+      if (args.action === 'rename') {
+        return { asset: { ...libraryAsset, name: String(args.name) } };
+      }
+      if (args.action === 'import_to_project') {
+        return {
+          projectId: args.projectId,
+          status: 'completed',
+          items: [
+            {
+              itemId: `library-${libraryAsset.id}-${libraryAsset.currentVersionId}`,
+              assetId: libraryAsset.id,
+              versionId: libraryAsset.currentVersionId,
+              status: 'imported',
+              path: 'assets/logo.png',
+            },
+          ],
+        };
+      }
+      return {};
+    });
+    const create = vi.fn(async (_instruction?: string, _requestId?: string, extra?: { title?: string; onCreated?: (id: string) => void | Promise<void> }) => {
+      await extra?.onCreated?.('proj-lib');
+      return true;
+    });
+
+    await act(async () => {
+      root = createRoot(host);
+      root.render(
+        <I18nProvider initialLocale="zh-CN">
+          <WorkspaceChromeContext.Provider value={makeChrome({ create })}>
+            <MotionPromptHero editorDisabled={false} onOpenEditor={vi.fn()} />
+          </WorkspaceChromeContext.Provider>
+        </I18nProvider>,
+      );
+    });
+
+    const editor = host.querySelector<HTMLDivElement>('.om-motion-composer-textarea')!;
+    const textNode = document.createTextNode('片头展示 @');
+    editor.appendChild(textNode);
+    const range = document.createRange();
+    range.setStart(textNode, textNode.data.length);
+    range.collapse(true);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await act(async () => {
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const popover = document.querySelector('[data-testid="asset-mention-popover"]');
+    expect(popover).not.toBeNull();
+    const row = popover!.querySelector<HTMLElement>('.om-mention-row')!;
+    expect(row.textContent).toContain('029f3c24.png');
+
+    await act(async () => {
+      row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    });
+    const preview = document.querySelector('[data-testid="asset-mention-preview"]');
+    expect(preview).not.toBeNull();
+    expect(preview!.querySelector('img')?.getAttribute('src')).toContain(libraryAsset.id);
+
+    // In-place rename right inside the @ popover list
+    const renameBtn = row.querySelector<HTMLButtonElement>('.om-mention-rename-btn')!;
+    await act(async () => {
+      renameBtn.click();
+    });
+    const renameInput = popover!.querySelector<HTMLInputElement>('.om-mention-rename-input')!;
+    const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      inputSetter.call(renameInput, '品牌Logo');
+      renameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      renameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(assetSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'rename',
+        assetId: libraryAsset.id,
+        name: '品牌Logo',
+      }),
+    );
+
+    const renamedOption = popover!.querySelector<HTMLButtonElement>('[role="option"]')!;
+    expect(renamedOption.textContent).toContain('品牌Logo');
+
+    await act(async () => {
+      renamedOption.click();
+    });
+
+    // Capsule is rendered inline inside the editor text flow
+    const inlineChip = editor.querySelector<HTMLElement>('.om-inline-mention');
+    expect(inlineChip).not.toBeNull();
+    expect(inlineChip!.textContent).toContain('品牌Logo');
+    expect(editor.textContent).toContain('片头展示');
+
+    const submit = host.querySelector<HTMLButtonElement>('.om-motion-prompt-submit')!;
+    await act(async () => {
+      submit.click();
+    });
+
+    expect(assetSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'import_to_project',
+        projectId: 'proj-lib',
+        assetId: libraryAsset.id,
+        versionId: libraryAsset.currentVersionId,
+      }),
+    );
+    expect(useAgentPanelStore.getState().pendingPrompt).toEqual(
+      expect.objectContaining({
+        projectId: 'proj-lib',
+        prompt: expect.stringContaining('片头展示 [@品牌Logo](assets/logo.png)'),
+        attachmentPaths: ['assets/logo.png'],
       }),
     );
   });

@@ -7,6 +7,7 @@ import { useAssetPreviewStore } from '../../utils/assetPreviewStore';
 import { AgentSidebarPanel } from './AgentSidebarPanel';
 import { useAgentPanelStore } from './agentPanelStore';
 import * as agentAttachments from './agentAttachments';
+import * as assetClient from '../../motion/assetClient';
 import * as client from './localAgentClient';
 
 vi.mock('../../i18n/I18n', () => ({
@@ -400,5 +401,118 @@ describe('AgentSidebarPanel', () => {
     expect(assistantBubble.querySelector('strong')?.textContent).toBe('Summary');
     expect(assistantBubble.querySelectorAll('ul > li').length).toBe(2);
     expect(assistantBubble.querySelector('.om-agent-md-inline-code')?.textContent).toBe('index.html');
+  });
+
+  it('inserts inline @ mention capsules inside text, imports zero-copy on send, and renders inline capsules in chat bubbles', async () => {
+    const libraryAsset = {
+      id: '33333333-3333-4333-8333-333333333333',
+      name: 'bg-music.mp3',
+      modality: 'audio' as const,
+      createdAt: 1,
+      updatedAt: 1,
+      currentVersionId: '44444444-4444-4444-8444-444444444444',
+      versions: [
+        {
+          id: '44444444-4444-4444-8444-444444444444',
+          createdAt: 1,
+          source: 'upload' as const,
+          filename: 'bg-music.mp3',
+          mimeType: 'audio/mpeg',
+          bytes: 4096,
+          sha256: 'def',
+          references: [],
+        },
+      ],
+    };
+    vi.spyOn(client, 'fetchLocalAgentStatus').mockResolvedValue({
+      enabled: true,
+      defaultProvider: 'claude',
+      providers: [{ id: 'claude', label: 'Claude Code', bin: 'claude', installed: true, models: [] }],
+    });
+    vi.spyOn(client, 'fetchLocalAgentHistory').mockResolvedValue({
+      projectId: 'p1',
+      sessionId: 's1',
+      messages: [],
+      threads: {},
+      activeRun: null,
+    });
+    vi.spyOn(assetClient, 'assetRequest').mockResolvedValue({
+      assets: [libraryAsset],
+      total: 1,
+      nextOffset: null,
+    });
+    const importSpy = vi
+      .spyOn(agentAttachments, 'importLibraryAttachmentsToProject')
+      .mockResolvedValue({
+        importedPaths: ['assets/bg-music.mp3'],
+        pathByAssetKey: {
+          [`${libraryAsset.id}/${libraryAsset.currentVersionId}`]: 'assets/bg-music.mp3',
+        },
+        failedCount: 0,
+      });
+    const streamSpy = vi
+      .spyOn(client, 'streamLocalAgentTurn')
+      .mockImplementation(async (_projectId, _req, onEvent) => {
+        onEvent({ type: 'run_started', runId: 'r4', sessionId: 's1', provider: 'claude' });
+        onEvent({ type: 'run_completed', runId: 'r4', messageId: 'm4', text: 'Added bg-music.mp3.' });
+      });
+
+    const onRefreshProject = vi.fn();
+    await act(async () => {
+      root = createRoot(host);
+      root.render(<AgentSidebarPanel projectId="p1" onRefreshProject={onRefreshProject} />);
+    });
+
+    const editor = host.querySelector<HTMLDivElement>('.om-agent-textarea')!;
+    const textNode = document.createTextNode('Add @');
+    editor.appendChild(textNode);
+    const range = document.createRange();
+    range.setStart(textNode, textNode.data.length);
+    range.collapse(true);
+    const sel = window.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await act(async () => {
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    const popover = document.querySelector('[data-testid="asset-mention-popover"]');
+    expect(popover).not.toBeNull();
+    expect(popover!.textContent).toContain('bg-music.mp3');
+
+    await act(async () => {
+      editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+
+    const inlineChip = editor.querySelector<HTMLElement>('.om-inline-mention');
+    expect(inlineChip).not.toBeNull();
+    expect(inlineChip!.textContent).toContain('bg-music.mp3');
+
+    const sendBtn = host.querySelector<HTMLButtonElement>('.om-agent-send-btn')!;
+    await act(async () => {
+      sendBtn.click();
+    });
+
+    expect(importSpy).toHaveBeenCalledWith(
+      'p1',
+      [expect.objectContaining({ assetId: libraryAsset.id, versionId: libraryAsset.currentVersionId })],
+    );
+    expect(onRefreshProject).toHaveBeenCalled();
+    expect(streamSpy).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({
+        prompt: expect.stringContaining('Add [@bg-music.mp3](assets/bg-music.mp3)'),
+        attachmentPaths: ['assets/bg-music.mp3'],
+      }),
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
+
+    const inlineBubbleChip = host.querySelector<HTMLButtonElement>('.om-agent-msg[data-role="user"] .om-bubble-inline-asset');
+    expect(inlineBubbleChip).not.toBeNull();
+    expect(inlineBubbleChip!.textContent).toContain('@bg-music.mp3');
   });
 });

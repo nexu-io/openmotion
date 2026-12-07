@@ -325,39 +325,45 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
     const stderrChunks: string[] = [];
 
     try {
-      const result = await new Promise<{ code: number | null; signal: NodeJS.Signals | null; aborted: boolean }>(
-        (resolve, reject) => {
-          const child = spawn(binPath, args, {
-            cwd: input.cwd,
-            env: childEnv,
-            shell: false,
-            stdio: ['pipe', 'pipe', 'pipe'],
-          });
+      const result = await new Promise<{
+        code: number | null;
+        signal: NodeJS.Signals | null;
+        aborted: boolean;
+        timedOut: boolean;
+      }>((resolve, reject) => {
+        const child = spawn(binPath, args, {
+          cwd: input.cwd,
+          env: childEnv,
+          shell: false,
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
 
-          let settled = false;
-          let aborted = false;
-          let killTimer: NodeJS.Timeout | null = null;
+        let settled = false;
+        let aborted = false;
+        let timedOut = false;
+        let killTimer: NodeJS.Timeout | null = null;
 
-          const terminate = () => {
-            if (settled) return;
-            aborted = true;
+        const terminate = () => {
+          if (settled) return;
+          aborted = true;
+          try {
+            child.kill('SIGTERM');
+          } catch {
+            // ignore
+          }
+          killTimer = setTimeout(() => {
             try {
-              child.kill('SIGTERM');
+              child.kill('SIGKILL');
             } catch {
               // ignore
             }
-            killTimer = setTimeout(() => {
-              try {
-                child.kill('SIGKILL');
-              } catch {
-                // ignore
-              }
-            }, 3000);
-          };
+          }, 3000);
+        };
 
-          const timeoutTimer = setTimeout(() => {
-            terminate();
-          }, input.timeoutMs);
+        const timeoutTimer = setTimeout(() => {
+          timedOut = true;
+          terminate();
+        }, input.timeoutMs);
 
           const onAbort = () => terminate();
           if (input.signal.aborted) {
@@ -394,7 +400,7 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
             if (killTimer) clearTimeout(killTimer);
             input.signal.removeEventListener('abort', onAbort);
             rl.close();
-            resolve({ code, signal, aborted });
+            resolve({ code, signal, aborted, timedOut });
           });
 
           child.stdin.on('error', () => {
@@ -411,6 +417,16 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
       );
 
       const state = parser.getState();
+      if (result.timedOut) {
+        return {
+          text: state.streamedText,
+          thinking: state.streamedThinking,
+          cliSessionId: state.cliSessionId,
+          aborted: false,
+          timedOut: true,
+        };
+      }
+
       if (result.aborted) {
         return {
           text: state.streamedText,

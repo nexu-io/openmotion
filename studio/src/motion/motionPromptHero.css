@@ -64,78 +64,7 @@
 .om-motion-attachment-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--motion-space-8);
-}
-
-.om-motion-attachment-item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--motion-space-8);
-  max-width: 220px;
-  padding: var(--motion-space-4) var(--motion-space-6) var(--motion-space-4) var(--motion-space-6);
-  border-radius: var(--motion-radius-md);
-  border: 1px solid var(--motion-border);
-  background: var(--motion-workspace);
-}
-
-.om-motion-attachment-thumb {
-  width: var(--motion-space-28);
-  height: var(--motion-space-28);
-  border-radius: var(--motion-radius-sm);
-  object-fit: cover;
-  flex-shrink: 0;
-  background: var(--motion-inset);
-}
-
-.om-motion-attachment-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--motion-space-28);
-  height: var(--motion-space-28);
-  border-radius: var(--motion-radius-sm);
-  background: var(--motion-inset);
-  color: var(--motion-muted);
-  flex-shrink: 0;
-}
-
-.om-motion-attachment-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.om-motion-attachment-name {
-  font-size: var(--motion-text-sm);
-  font-weight: var(--motion-weight-medium);
-  color: var(--motion-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.om-motion-attachment-size {
-  font-size: var(--motion-text-xs);
-  color: var(--motion-dim);
-  line-height: 1.2;
-}
-
-.om-motion-attachment-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  width: var(--motion-space-20);
-  height: var(--motion-space-20);
-  border-radius: var(--motion-radius-sm);
-  color: var(--motion-muted);
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.om-motion-attachment-remove:hover:not(:disabled) {
-  background: var(--motion-hover);
-  color: var(--motion-strong);
+  gap: var(--motion-space-6);
 }
 
 .om-motion-composer-textarea {

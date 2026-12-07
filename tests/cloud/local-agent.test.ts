@@ -503,4 +503,57 @@ describe('createLocalAgentRoutes and LocalAgentRunnerService', () => {
     await runningPromise;
     assert.ok(events.some((e) => e.type === 'run_aborted'));
   });
+
+  it('emits run_failed with LOCAL_AGENT_TIMEOUT and preserves session when a turn times out', async () => {
+    const { db, projectState } = makeFakeDb({
+      id: PROJECT_ID,
+      workspaceId: WORKSPACE_ID,
+      sessionId: SESSION_ID,
+      title: 'Timeout Demo',
+      sourceMeta: null,
+    });
+    const { workspace, messages } = makeFakeWorkspace();
+    const timeoutAdapter: LocalAgentAdapter = {
+      id: 'codex',
+      label: 'Codex CLI',
+      bin: 'codex',
+      async detect(): Promise<LocalAgentProviderStatus> {
+        return { id: 'codex', label: 'Codex CLI', bin: 'codex', installed: true, models: [] };
+      },
+      async runTurn(input: LocalAgentAdapterRunInput): Promise<LocalAgentAdapterRunResult> {
+        input.onEvent({ type: 'text_delta', runId: input.runId, delta: 'Partial progress.' });
+        return {
+          text: 'Partial progress.',
+          thinking: '',
+          cliSessionId: 'cli-timeout-1',
+          aborted: false,
+          timedOut: true,
+        };
+      },
+    };
+
+    const runner = new LocalAgentRunnerService({
+      config: parseConfig(
+        baseEnv({ LOCAL_AGENT_BRIDGE_ENABLED: 'true', LOCAL_AGENT_TURN_TIMEOUT_MS: '1800000' }),
+      ),
+      db,
+      workspace,
+      adapters: [timeoutAdapter],
+    });
+
+    const events: AgentStreamEvent[] = [];
+    await runner.runTurn(TEST_AUTH, PROJECT_ID, { provider: 'codex', prompt: 'Long render' }, (ev) =>
+      events.push(ev),
+    );
+
+    const failed = events.find((e) => e.type === 'run_failed');
+    assert.ok(failed && failed.type === 'run_failed');
+    assert.equal(failed.code, 'LOCAL_AGENT_TIMEOUT');
+    assert.match(failed.error, /30 min/);
+    assert.equal(events.some((e) => e.type === 'run_aborted'), false);
+    assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {
+      codex: 'cli-timeout-1',
+    });
+    assert.match(messages[1]?.content ?? '', /Timed out after 30 min/);
+  });
 });

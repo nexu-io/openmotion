@@ -8,24 +8,39 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type ClipboardEvent,
   type DragEvent,
   type FormEvent,
-  type KeyboardEvent,
 } from 'react';
+import type { AssetReference, LibraryAsset } from '../../../shared/asset-library';
 import { isVideoStudioOnlyMode } from '../../../shared/product-profile';
 import {
   AGENT_ATTACHMENT_ACCEPT,
   MAX_AGENT_ATTACHMENTS,
-  agentAttachmentIcon,
   appendUniqueAttachments,
+  collectUniqueLibraryMentions,
   composePromptWithAttachments,
-  formatAttachmentSize,
+  createLibraryAttachment,
+  importLibraryAttachmentsToProject,
+  libraryAttachmentKey,
   revokeAttachmentPreviews,
+  serializeComposerSegments,
   uploadAttachmentsToProject,
+  type ComposerSegment,
   type PendingAgentAttachment,
+  type PendingLocalAttachment,
 } from '../components/agent/agentAttachments';
+import {
+  AgentAttachmentPills,
+  AssetMentionPopover,
+  useAssetMentionState,
+} from '../components/agent/AssetMentionComposerTools';
+import {
+  InlineMentionEditor,
+  attachmentFromAsset,
+  type InlineMentionEditorHandle,
+} from '../components/agent/InlineMentionEditor';
 import { useAgentPanelStore } from '../components/agent/agentPanelStore';
+import { AssetPicker } from './AssetBrowser';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSubmenu } from '../components/ui/Menu';
 import { useToast } from '../hooks/useToast';
@@ -76,17 +91,28 @@ const PROMPT_SUGGESTIONS: readonly PromptSuggestion[] = [
   },
 ];
 
-function deriveProjectTitle(prompt: string, attachments: readonly PendingAgentAttachment[]): string {
-  const normalized = prompt.replace(/\s+/g, ' ').trim();
-  if (normalized) {
-    const firstSentence = normalized.split(/[。！？.!?\n]/, 1)[0]?.trim() || normalized;
+function deriveProjectTitle(
+  segments: readonly ComposerSegment[],
+  attachments: readonly PendingAgentAttachment[],
+): string {
+  const plain = segments
+    .map((seg) => (seg.type === 'text' ? seg.text : seg.attachment.name))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain) {
+    const firstSentence = plain.split(/[。！？.!?\n]/, 1)[0]?.trim() || plain;
     const maxLen = 48;
     return firstSentence.length > maxLen ? `${firstSentence.slice(0, maxLen).trimEnd()}…` : firstSentence;
   }
-  const firstFile = attachments[0]?.file.name;
+  const firstFile = attachments[0]?.name;
   if (!firstFile) return '';
   const stem = firstFile.replace(/\.[^.]+$/, '').trim() || firstFile;
-  return stem.length > 48 ? `${stem.slice(0, 48).trimEnd()}…` : stem;
+  return stem.length > 48 ? `${stem.slice(0, maxLenSafe(48)).trimEnd()}…` : stem;
+}
+
+function maxLenSafe(limit: number): number {
+  return limit;
 }
 
 export interface MotionPromptHeroProps {
@@ -100,17 +126,20 @@ export function MotionPromptHero({
   onOpenEditor,
   onStartScenario,
 }: MotionPromptHeroProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isZh = locale.toLowerCase().startsWith('zh');
   const { workspace, switchingDisabled, guestMode, startGuestSignIn } = useWorkspaceChrome();
   const toast = useToast();
   const videoStudioOnly = isVideoStudioOnlyMode();
-  const [prompt, setPrompt] = useState('');
+  const [segments, setSegments] = useState<ComposerSegment[]>([]);
   const [attachments, setAttachments] = useState<PendingAgentAttachment[]>([]);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<'idle' | 'creating' | 'uploading'>('idle');
   const inputId = useId();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const editorRef = useRef<InlineMentionEditorHandle>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const attachmentsRef = useRef<PendingAgentAttachment[]>([]);
   attachmentsRef.current = attachments;
@@ -172,6 +201,51 @@ export function MotionPromptHero({
     [t, toast],
   );
 
+  const inlineLibraryMentions = useMemo(() => collectUniqueLibraryMentions(segments), [segments]);
+  const totalAttachmentCount = attachments.length + inlineLibraryMentions.length;
+
+  const attachedVersionKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const item of inlineLibraryMentions) {
+      keys.add(libraryAttachmentKey(item.assetId, item.versionId));
+    }
+    return keys;
+  }, [inlineLibraryMentions]);
+
+  const insertPickedLibraryAssets = useCallback(
+    (incoming: readonly { reference: AssetReference; asset: LibraryAsset }[]) => {
+      if (incoming.length === 0) return;
+      const remaining = Math.max(0, MAX_AGENT_ATTACHMENTS - totalAttachmentCount);
+      const allowed = incoming.slice(0, remaining);
+      for (const entry of allowed) {
+        editorRef.current?.insertMention(
+          createLibraryAttachment(entry.asset, entry.reference.versionId, false),
+          false,
+        );
+      }
+      if (incoming.length > remaining) {
+        toast.showToast(t('Up to {count} attachments per prompt.', { count: MAX_AGENT_ATTACHMENTS }), 'info', 'feedback');
+      }
+    },
+    [totalAttachmentCount, t, toast],
+  );
+
+  const mentionState = useAssetMentionState({
+    anchorElRef: formRef,
+    disabled: Boolean(submitting || guestMode),
+    onSelectAsset: (asset) => {
+      const key = libraryAttachmentKey(asset.id, asset.currentVersionId);
+      if (!attachedVersionKeys.has(key) && totalAttachmentCount >= MAX_AGENT_ATTACHMENTS) {
+        toast.showToast(t('Up to {count} attachments per prompt.', { count: MAX_AGENT_ATTACHMENTS }), 'info', 'feedback');
+        return;
+      }
+      editorRef.current?.insertMention(attachmentFromAsset(asset, true), true);
+    },
+    onAssetRenamed: (assetId, nextName) => {
+      editorRef.current?.renameAsset(assetId, nextName);
+    },
+  });
+
   const removeAttachment = useCallback((id: string) => {
     setAttachments((previous) => {
       const target = previous.find((item) => item.id === id);
@@ -191,13 +265,6 @@ export function MotionPromptHero({
     const picked = event.target.files ? Array.from(event.target.files) : [];
     addFiles(picked);
     event.target.value = '';
-  };
-
-  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedFiles = Array.from(event.clipboardData?.files ?? []);
-    if (pastedFiles.length > 0) {
-      addFiles(pastedFiles);
-    }
   };
 
   const handleDragOver = (event: DragEvent<HTMLFormElement>) => {
@@ -221,57 +288,73 @@ export function MotionPromptHero({
     }
   };
 
-  const trimmed = prompt.trim();
-  const hasContent = trimmed.length > 0 || attachments.length > 0;
+  const hasContent = useMemo(
+    () =>
+      attachments.length > 0
+      || segments.some((seg) => seg.type === 'mention' || seg.text.trim().length > 0),
+    [attachments.length, segments],
+  );
   const createDisabled = submitting || (!guestMode && (switchingDisabled || workspace.busy));
   const canSubmit = hasContent && !createDisabled;
 
   const handleSelectSuggestion = (suggestion: PromptSuggestion) => {
     const localized = t(suggestion.prompt);
-    setPrompt(localized);
+    editorRef.current?.setText(localized);
     reportCreativeClick('creative_studio', 'studio_bar', 'try_prompt', {
       studio: 'motion',
       template: suggestion.id,
     });
     requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(localized.length, localized.length);
+      editorRef.current?.focus();
     });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const handleSubmit = async (event?: FormEvent<HTMLFormElement>) => {
+    event?.preventDefault();
     if (!canSubmit) return;
+    const currentSegments = editorRef.current?.getSegments() ?? segments;
+    const currentAttachments = [...attachments];
+    const libraryItems = collectUniqueLibraryMentions(currentSegments);
     const fallbackPrompt = t('Create a motion video using the attached files.');
-    const initialInstruction = trimmed || fallbackPrompt;
+    const initialInstruction =
+      serializeComposerSegments(currentSegments, {}) || fallbackPrompt;
     if (guestMode && startGuestSignIn) {
       startGuestSignIn({ action: 'create_project', instruction: initialInstruction });
       return;
     }
 
-    const currentAttachments = [...attachments];
     setSubmitting(true);
     setSubmitPhase('creating');
     reportCreativeClick('creative_studio', 'studio_bar', 'new_creation', { studio: 'motion' });
     try {
       const created = await workspace.create(undefined, undefined, {
-        title: deriveProjectTitle(trimmed, currentAttachments),
+        title: deriveProjectTitle(currentSegments, currentAttachments),
         onCreated: async (createdProjectId) => {
-          let uploadedPaths: string[] = [];
-          if (currentAttachments.length > 0) {
+          const uploadedPaths: string[] = [];
+          let pathByAssetKey: Record<string, string> = {};
+          let failedCount = 0;
+          const localFiles = currentAttachments
+            .filter((item): item is PendingLocalAttachment => item.source === 'local')
+            .map((item) => item.file);
+          if (localFiles.length > 0 || libraryItems.length > 0) {
             setSubmitPhase('uploading');
-            const result = await uploadAttachmentsToProject(
-              createdProjectId,
-              currentAttachments.map((item) => item.file),
-            );
-            uploadedPaths = result.uploadedPaths;
-            if (result.failedCount > 0) {
+            if (localFiles.length > 0) {
+              const localRes = await uploadAttachmentsToProject(createdProjectId, localFiles);
+              uploadedPaths.push(...localRes.uploadedPaths);
+              failedCount += localRes.failedCount;
+            }
+            if (libraryItems.length > 0) {
+              const libRes = await importLibraryAttachmentsToProject(createdProjectId, libraryItems);
+              uploadedPaths.push(...libRes.importedPaths);
+              pathByAssetKey = libRes.pathByAssetKey;
+              failedCount += libRes.failedCount;
+            }
+            if (failedCount > 0) {
               toast.showToast(t('Some attachments could not be uploaded.'), 'error', 'feedback');
             }
           }
-          const finalPrompt = composePromptWithAttachments(trimmed, uploadedPaths, fallbackPrompt);
+          const inlinePrompt = serializeComposerSegments(currentSegments, pathByAssetKey);
+          const finalPrompt = composePromptWithAttachments(inlinePrompt, uploadedPaths, fallbackPrompt);
           useAgentPanelStore.getState().queuePendingPrompt({
             projectId: createdProjectId,
             prompt: finalPrompt,
@@ -282,25 +365,12 @@ export function MotionPromptHero({
         },
       });
       if (created) {
-        setPrompt('');
+        editorRef.current?.clear();
         clearAttachments();
       }
     } finally {
       setSubmitting(false);
       setSubmitPhase('idle');
-    }
-  };
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      // Guard IME composition across Chromium/Firefox (isComposing) and Safari (keyCode 229).
-      if (event.nativeEvent.isComposing || event.keyCode === 229) {
-        return;
-      }
-      if (canSubmit) {
-        event.currentTarget.form?.requestSubmit();
-      }
     }
   };
 
@@ -321,7 +391,8 @@ export function MotionPromptHero({
       </div>
 
       <form
-        className="om-motion-composer-card"
+        ref={formRef}
+        className="om-motion-composer-card om-mention-anchor"
         data-drag-active={dragActive || undefined}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
@@ -338,72 +409,78 @@ export function MotionPromptHero({
           onChange={handleFileChange}
         />
 
-        {attachments.length > 0 && (
-          <div className="om-motion-attachment-list" role="list" aria-label={t('Add attachment')}>
-            {attachments.map((item) => (
-              <div key={item.id} className="om-motion-attachment-item" role="listitem">
-                {item.previewUrl ? (
-                  <img
-                    className="om-motion-attachment-thumb"
-                    src={item.previewUrl}
-                    alt={item.file.name}
-                    draggable={false}
-                  />
-                ) : (
-                  <span className="om-motion-attachment-icon" aria-hidden="true">
-                    <RemixIcon name={agentAttachmentIcon(item.kind)} size={14} />
-                  </span>
-                )}
-                <span className="om-motion-attachment-meta">
-                  <span className="om-motion-attachment-name" title={item.file.name}>
-                    {item.file.name}
-                  </span>
-                  <span className="om-motion-attachment-size">{formatAttachmentSize(item.file.size)}</span>
-                </span>
-                <IconButton
-                  type="button"
-                  variant="plain"
-                  className="om-motion-attachment-remove"
-                  disabled={submitting}
-                  aria-label={t('Remove attachment')}
-                  title={t('Remove attachment')}
-                  icon={<RemixIcon name="close-line" size={12} />}
-                  onClick={() => removeAttachment(item.id)}
-                />
-              </div>
-            ))}
-          </div>
-        )}
+        <AgentAttachmentPills
+          attachments={attachments}
+          disabled={submitting}
+          listClassName="om-motion-attachment-list"
+          itemClassName="om-motion-attachment-item"
+          nameClassName="om-motion-attachment-name"
+          onRemove={removeAttachment}
+        />
 
-        <label htmlFor={inputId} className="sr-only">
-          {t('Describe the video you want to create')}
-        </label>
-        <textarea
-          ref={textareaRef}
+        <InlineMentionEditor
+          ref={editorRef}
           id={inputId}
           className="om-motion-composer-textarea"
-          value={prompt}
-          maxLength={8000}
-          rows={3}
+          ariaLabel={t('Describe the video you want to create')}
           disabled={submitting}
-          placeholder={dragActive ? t('Drop files to attach') : t('Describe the video you want to create…')}
-          onChange={(event) => setPrompt(event.target.value)}
-          onPaste={handlePaste}
-          onKeyDown={handleKeyDown}
+          placeholder={
+            dragActive
+              ? t('Drop files to attach')
+              : isZh
+                ? '描述你想制作的视频，输入 @ 可在句中引用素材库…'
+                : t('Describe the video you want to create…')
+          }
+          onSegmentsChange={setSegments}
+          onMentionChange={mentionState.setMentionContext}
+          onMentionKeyDown={mentionState.handleKeyDown}
+          onSubmit={() => {
+            if (canSubmit) formRef.current?.requestSubmit();
+          }}
+          onPasteFiles={addFiles}
+          onAssetRenamed={(assetId, nextName) => mentionState.applyRenamedAsset(assetId, nextName)}
+        />
+
+        <AssetMentionPopover
+          state={mentionState}
+          placement="below"
+          attachedVersionKeys={attachedVersionKeys}
+          onBrowseAll={() => setLibraryPickerOpen(true)}
         />
 
         <div className="om-motion-composer-footer">
           <div className="om-motion-composer-tools">
-            <Button
-              type="button"
-              variant="plain"
-              className="om-motion-composer-pill"
-              disabled={submitting || attachments.length >= MAX_AGENT_ATTACHMENTS}
-              onClick={() => fileInputRef.current?.click()}
+            <Menu
+              aria-label={t('Add attachment')}
+              className="om-selection-panel om-menu-panel"
+              align="start"
+              side="bottom"
+              trigger={
+                <Button
+                  type="button"
+                  variant="plain"
+                  className="om-motion-composer-pill"
+                  disabled={submitting || totalAttachmentCount >= MAX_AGENT_ATTACHMENTS}
+                >
+                  <RemixIcon name="add-line" size={14} />
+                  <span>{t('Add attachment')}</span>
+                </Button>
+              }
             >
-              <RemixIcon name="add-line" size={14} />
-              <span>{t('Add attachment')}</span>
-            </Button>
+              <MenuItem onClick={() => fileInputRef.current?.click()}>
+                <span className="om-menu-label">
+                  <RemixIcon name="upload-2-line" size={15} />
+                  <span>{t('Upload from computer')}</span>
+                </span>
+              </MenuItem>
+              <MenuItem onClick={() => setLibraryPickerOpen(true)}>
+                <span className="om-menu-label">
+                  <RemixIcon name="folder-open-line" size={15} />
+                  <span>{isZh ? '从素材库选择' : t('Import from asset library')}</span>
+                </span>
+                <span className="om-menu-detail">@</span>
+              </MenuItem>
+            </Menu>
 
             {activeProvider && providerList.length > 0 && (
               <Menu
@@ -560,6 +637,21 @@ export function MotionPromptHero({
           </Button>
         ))}
       </div>
+
+      {libraryPickerOpen && (
+        <AssetPicker
+          multiple
+          maxSelect={Math.max(1, MAX_AGENT_ATTACHMENTS - totalAttachmentCount)}
+          attachedVersionKeys={attachedVersionKeys}
+          title={isZh ? '从素材库选择' : 'Choose from asset library'}
+          multiConfirmLabel={isZh ? '添加 ({count})' : 'Attach ({count})'}
+          onClose={() => setLibraryPickerOpen(false)}
+          onPickMany={(items) => {
+            insertPickedLibraryAssets(items);
+            setLibraryPickerOpen(false);
+          }}
+        />
+      )}
 
       <StudioToastViewport {...toast} />
     </header>

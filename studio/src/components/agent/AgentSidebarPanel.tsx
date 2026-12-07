@@ -7,9 +7,9 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type ClipboardEvent,
   type DragEvent,
 } from 'react';
+import type { AssetReference, LibraryAsset } from '../../../../shared/asset-library';
 import {
   type AgentWorkflowMode,
   type LocalAgentChatMessage,
@@ -24,6 +24,7 @@ import {
   Sparkle,
   Square,
 } from '../../icons/RemixIcons';
+import { AssetPicker } from '../../motion/AssetBrowser';
 import { liveTime } from '../../player';
 import { resolveMediaPreviewUrl } from '../../player/components/thumbnailUtils';
 import { useAssetPreviewStore } from '../../utils/assetPreviewStore';
@@ -34,14 +35,31 @@ import {
   MAX_AGENT_ATTACHMENTS,
   agentAttachmentIcon,
   appendUniqueAttachments,
+  collectUniqueLibraryMentions,
   composePromptWithAttachments,
-  formatAttachmentSize,
+  createLibraryAttachment,
+  importLibraryAttachmentsToProject,
+  libraryAttachmentKey,
+  parseInlineAssetReferences,
   parseMessageAttachments,
   revokeAttachmentPreviews,
+  serializeComposerSegments,
   uploadAttachmentsToProject,
+  type ComposerSegment,
   type MessageAttachmentRef,
   type PendingAgentAttachment,
+  type PendingLocalAttachment,
 } from './agentAttachments';
+import {
+  AgentAttachmentPills,
+  AssetMentionPopover,
+  useAssetMentionState,
+} from './AssetMentionComposerTools';
+import {
+  InlineMentionEditor,
+  attachmentFromAsset,
+  type InlineMentionEditorHandle,
+} from './InlineMentionEditor';
 import { AgentActivityPanel } from './AgentActivityPanel';
 import { AgentMarkdown } from './AgentMarkdown';
 import { useAgentPanelStore } from './agentPanelStore';
@@ -245,7 +263,30 @@ function MessageItem({
       )}
 
       {message.role === 'user' && displayText && (
-        <div className="om-agent-bubble">{displayText}</div>
+        <div className="om-agent-bubble">
+          {parseInlineAssetReferences(displayText).map((part, index) =>
+            part.type === 'text' ? (
+              <span key={index}>{part.text}</span>
+            ) : (
+              <Button
+                key={`${part.path}-${index}`}
+                type="button"
+                variant="plain"
+                className="om-bubble-inline-asset"
+                disabled={!projectId}
+                title={part.path}
+                onClick={() => {
+                  if (projectId) {
+                    useAssetPreviewStore.getState().setPreviewAsset(part.path, projectId);
+                  }
+                }}
+              >
+                <RemixIcon name={agentAttachmentIcon(part.kind)} size={12} aria-hidden />
+                <span className="om-bubble-inline-asset-label">@{part.label}</span>
+              </Button>
+            ),
+          )}
+        </div>
       )}
 
       {message.role === 'assistant' && hasAnswerText && (
@@ -275,13 +316,17 @@ export function AgentSidebarPanel({
   onRefreshProject,
   showToast,
 }: AgentSidebarPanelProps) {
-  const { t } = useI18n();
-  const [draft, setDraft] = useState('');
+  const { t, locale } = useI18n();
+  const isZh = locale.toLowerCase().startsWith('zh');
+  const [segments, setSegments] = useState<ComposerSegment[]>([]);
   const [attachments, setAttachments] = useState<PendingAgentAttachment[]>([]);
+  const [libraryPickerOpen, setLibraryPickerOpen] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const inputBoxRef = useRef<HTMLDivElement | null>(null);
+  const editorRef = useRef<InlineMentionEditorHandle | null>(null);
   const autoScrollRef = useRef(true);
   const attachmentsRef = useRef<PendingAgentAttachment[]>([]);
   attachmentsRef.current = attachments;
@@ -380,6 +425,35 @@ export function AgentSidebarPanel({
     [showToast, t],
   );
 
+  const inlineLibraryMentions = useMemo(() => collectUniqueLibraryMentions(segments), [segments]);
+  const totalAttachmentCount = attachments.length + inlineLibraryMentions.length;
+
+  const attachedVersionKeys = useMemo(() => {
+    const keys = new Set<string>();
+    for (const item of inlineLibraryMentions) {
+      keys.add(libraryAttachmentKey(item.assetId, item.versionId));
+    }
+    return keys;
+  }, [inlineLibraryMentions]);
+
+  const insertPickedLibraryAssets = useCallback(
+    (incoming: readonly { reference: AssetReference; asset: LibraryAsset }[]) => {
+      if (incoming.length === 0) return;
+      const remaining = Math.max(0, MAX_AGENT_ATTACHMENTS - totalAttachmentCount);
+      const allowed = incoming.slice(0, remaining);
+      for (const entry of allowed) {
+        editorRef.current?.insertMention(
+          createLibraryAttachment(entry.asset, entry.reference.versionId, false),
+          false,
+        );
+      }
+      if (incoming.length > remaining) {
+        showToast?.(t('Up to {count} attachments per prompt.', { count: MAX_AGENT_ATTACHMENTS }));
+      }
+    },
+    [totalAttachmentCount, showToast, t],
+  );
+
   const removeAttachment = useCallback((id: string) => {
     setAttachments((previous) => {
       const target = previous.find((item) => item.id === id);
@@ -399,13 +473,6 @@ export function AgentSidebarPanel({
     const picked = event.target.files ? Array.from(event.target.files) : [];
     addFiles(picked);
     event.target.value = '';
-  };
-
-  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const pastedFiles = Array.from(event.clipboardData?.files ?? []);
-    if (pastedFiles.length > 0) {
-      addFiles(pastedFiles);
-    }
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
@@ -446,42 +513,64 @@ export function AgentSidebarPanel({
       overrideAttachmentPaths?: readonly string[],
     ) => {
       if (!projectId || running || uploading) return;
-      const baseText = (overridePrompt ?? draft).trim();
-      const pendingFiles = overridePrompt ? [] : [...attachmentsRef.current];
-      if (!baseText && pendingFiles.length === 0) return;
+      const currentSegments = overridePrompt ? [] : (editorRef.current?.getSegments() ?? segments);
+      const pendingItems = overridePrompt ? [] : [...attachmentsRef.current];
+      const libraryItems = overridePrompt ? [] : collectUniqueLibraryMentions(currentSegments);
+      const localFiles = pendingItems
+        .filter((item): item is PendingLocalAttachment => item.source === 'local')
+        .map((item) => item.file);
+      const hasInlineContent = overridePrompt
+        ? overridePrompt.trim().length > 0
+        : currentSegments.some((seg) => seg.type === 'mention' || seg.text.trim().length > 0);
+      if (!hasInlineContent && localFiles.length === 0) return;
 
-      let finalPrompt = baseText;
+      let finalPrompt = overridePrompt ? overridePrompt.trim() : '';
       let uploadedPaths: readonly string[] = overrideAttachmentPaths ?? [];
-      if (pendingFiles.length > 0) {
-        setUploading(true);
-        try {
-          const result = await uploadAttachmentsToProject(
-            projectId,
-            pendingFiles.map((item) => item.file),
-          );
-          if (result.failedCount > 0) {
-            showToast?.(t('Some attachments could not be uploaded.'));
+      if (!overridePrompt) {
+        let pathByAssetKey: Record<string, string> = {};
+        if (localFiles.length > 0 || libraryItems.length > 0) {
+          setUploading(true);
+          try {
+            const paths: string[] = [];
+            let failedCount = 0;
+            if (localFiles.length > 0) {
+              const localRes = await uploadAttachmentsToProject(projectId, localFiles);
+              paths.push(...localRes.uploadedPaths);
+              failedCount += localRes.failedCount;
+            }
+            if (libraryItems.length > 0) {
+              const libRes = await importLibraryAttachmentsToProject(projectId, libraryItems);
+              paths.push(...libRes.importedPaths);
+              pathByAssetKey = libRes.pathByAssetKey;
+              failedCount += libRes.failedCount;
+            }
+            if (failedCount > 0) {
+              showToast?.(t('Some attachments could not be uploaded.'));
+            }
+            if (paths.length > 0) {
+              onRefreshProject?.();
+            }
+            const inlineText = serializeComposerSegments(currentSegments, pathByAssetKey);
+            if (!inlineText && paths.length === 0) {
+              return;
+            }
+            uploadedPaths = paths;
+            finalPrompt = composePromptWithAttachments(
+              inlineText,
+              paths,
+              t('Create a motion video using the attached files.'),
+            );
+          } finally {
+            setUploading(false);
           }
-          if (result.uploadedPaths.length > 0) {
-            onRefreshProject?.();
-          }
-          if (!baseText && result.uploadedPaths.length === 0) {
-            return;
-          }
-          uploadedPaths = result.uploadedPaths;
-          finalPrompt = composePromptWithAttachments(
-            baseText,
-            result.uploadedPaths,
-            t('Create a motion video using the attached files.'),
-          );
-        } finally {
-          setUploading(false);
+        } else {
+          finalPrompt = serializeComposerSegments(currentSegments, {});
         }
       }
 
       if (overrideMode) setMode(overrideMode);
       if (!overridePrompt) {
-        setDraft('');
+        editorRef.current?.clear();
         clearAttachments();
       }
       autoScrollRef.current = true;
@@ -499,7 +588,7 @@ export function AgentSidebarPanel({
       projectId,
       running,
       uploading,
-      draft,
+      segments,
       setMode,
       sendMessage,
       buildEditorContext,
@@ -519,7 +608,7 @@ export function AgentSidebarPanel({
     if (status?.enabled && activeProviderStatus?.installed) {
       void handleSend(queued.prompt, queued.mode, queued.attachmentPaths);
     } else {
-      setDraft(queued.prompt);
+      editorRef.current?.setText(queued.prompt);
     }
   }, [
     projectId,
@@ -552,7 +641,29 @@ export function AgentSidebarPanel({
   }, [loadStatus, showToast, t]);
 
   const inputDisabled = !projectId || !status?.enabled || !activeProviderStatus?.installed || busy;
-  const canSend = !inputDisabled && (draft.trim().length > 0 || attachments.length > 0);
+  const hasComposerContent = useMemo(
+    () =>
+      attachments.length > 0
+      || segments.some((seg) => seg.type === 'mention' || seg.text.trim().length > 0),
+    [attachments.length, segments],
+  );
+  const canSend = !inputDisabled && hasComposerContent;
+
+  const mentionState = useAssetMentionState({
+    anchorElRef: inputBoxRef,
+    disabled: inputDisabled,
+    onSelectAsset: (asset) => {
+      const key = libraryAttachmentKey(asset.id, asset.currentVersionId);
+      if (!attachedVersionKeys.has(key) && totalAttachmentCount >= MAX_AGENT_ATTACHMENTS) {
+        showToast?.(t('Up to {count} attachments per prompt.', { count: MAX_AGENT_ATTACHMENTS }));
+        return;
+      }
+      editorRef.current?.insertMention(attachmentFromAsset(asset, true), true);
+    },
+    onAssetRenamed: (assetId, nextName) => {
+      editorRef.current?.renameAsset(assetId, nextName);
+    },
+  });
 
   const contextLabel = useMemo(() => {
     const parts: string[] = [];
@@ -698,7 +809,8 @@ export function AgentSidebarPanel({
         </div>
 
         <div
-          className="om-agent-input-box"
+          ref={inputBoxRef}
+          className="om-agent-input-box om-mention-anchor"
           data-drag-active={dragActive || undefined}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -714,80 +826,80 @@ export function AgentSidebarPanel({
             onChange={handleFileChange}
           />
 
-          {attachments.length > 0 && (
-            <div className="om-agent-attachment-list" role="list" aria-label={t('Add attachment')}>
-              {attachments.map((item) => (
-                <div key={item.id} className="om-agent-attachment-item" role="listitem">
-                  {item.previewUrl ? (
-                    <img
-                      className="om-agent-attachment-thumb"
-                      src={item.previewUrl}
-                      alt={item.file.name}
-                      draggable={false}
-                    />
-                  ) : (
-                    <span className="om-agent-attachment-icon" aria-hidden="true">
-                      <RemixIcon name={agentAttachmentIcon(item.kind)} size={13} />
-                    </span>
-                  )}
-                  <span className="om-agent-attachment-meta">
-                    <span className="om-agent-attachment-name" title={item.file.name}>
-                      {item.file.name}
-                    </span>
-                    <span className="om-agent-attachment-size">{formatAttachmentSize(item.file.size)}</span>
-                  </span>
-                  <IconButton
-                    type="button"
-                    variant="plain"
-                    className="om-agent-attachment-remove"
-                    disabled={busy}
-                    aria-label={t('Remove attachment')}
-                    title={t('Remove attachment')}
-                    icon={<RemixIcon name="close-line" size={12} />}
-                    onClick={() => removeAttachment(item.id)}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
+          <AssetMentionPopover
+            state={mentionState}
+            placement="above"
+            attachedVersionKeys={attachedVersionKeys}
+            onBrowseAll={() => setLibraryPickerOpen(true)}
+          />
 
-          <textarea
+          <AgentAttachmentPills
+            attachments={attachments}
+            disabled={busy}
+            listClassName="om-agent-attachment-list"
+            itemClassName="om-agent-attachment-item"
+            nameClassName="om-agent-attachment-name"
+            onRemove={removeAttachment}
+          />
+
+          <InlineMentionEditor
+            ref={editorRef}
             className="om-agent-textarea"
-            value={draft}
+            ariaLabel={t('Ask your local Agent to plan, edit, or remix this video…')}
+            disabled={inputDisabled}
             placeholder={
               dragActive
                 ? t('Drop files to attach')
                 : status?.enabled
-                  ? t('Ask your local Agent to plan, edit, or remix this video…')
+                  ? isZh
+                    ? '向本地 Agent 提问或规划剪辑，输入 @ 可在句中引用素材库…'
+                    : t('Ask your local Agent to plan, edit, or remix this video…')
                   : t('Enable LOCAL_AGENT_BRIDGE_ENABLED=true on the local backend…')
             }
-            disabled={inputDisabled}
-            rows={2}
-            onChange={(e) => setDraft(e.target.value)}
-            onPaste={handlePaste}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                if (canSend) void handleSend();
-              }
+            onSegmentsChange={setSegments}
+            onMentionChange={mentionState.setMentionContext}
+            onMentionKeyDown={mentionState.handleKeyDown}
+            onSubmit={() => {
+              if (canSend) void handleSend();
             }}
+            onPasteFiles={addFiles}
+            onAssetRenamed={(assetId, nextName) => mentionState.applyRenamedAsset(assetId, nextName)}
           />
 
           <div className="om-agent-composer-actions">
             <div className="om-agent-composer-tools">
-              <Tooltip label={t('Add attachment')}>
-                <IconButton
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="om-agent-attach-btn"
-                  aria-label={t('Add attachment')}
-                  disabled={inputDisabled || attachments.length >= MAX_AGENT_ATTACHMENTS}
-                  icon={<RemixIcon name="add-line" size={15} />}
-                  onClick={() => fileInputRef.current?.click()}
-                />
-              </Tooltip>
+              <Menu
+                tooltip={t('Add attachment')}
+                aria-label={t('Add attachment')}
+                className="om-selection-panel om-menu-panel"
+                align="start"
+                side="top"
+                trigger={
+                  <IconButton
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="om-agent-attach-btn"
+                    aria-label={t('Add attachment')}
+                    disabled={inputDisabled || totalAttachmentCount >= MAX_AGENT_ATTACHMENTS}
+                    icon={<RemixIcon name="add-line" size={15} />}
+                  />
+                }
+              >
+                <MenuItem onClick={() => fileInputRef.current?.click()}>
+                  <span className="om-menu-label">
+                    <RemixIcon name="upload-2-line" size={15} />
+                    <span>{t('Upload from computer')}</span>
+                  </span>
+                </MenuItem>
+                <MenuItem onClick={() => setLibraryPickerOpen(true)}>
+                  <span className="om-menu-label">
+                    <RemixIcon name="folder-open-line" size={15} />
+                    <span>{isZh ? '从素材库选择' : t('Import from asset library')}</span>
+                  </span>
+                  <span className="om-menu-detail">@</span>
+                </MenuItem>
+              </Menu>
 
               {activeProviderStatus && (
                 <Menu
@@ -911,6 +1023,21 @@ export function AgentSidebarPanel({
           </div>
         </div>
       </div>
+
+      {libraryPickerOpen && (
+        <AssetPicker
+          multiple
+          maxSelect={Math.max(1, MAX_AGENT_ATTACHMENTS - totalAttachmentCount)}
+          attachedVersionKeys={attachedVersionKeys}
+          title={isZh ? '从素材库选择' : 'Choose from asset library'}
+          multiConfirmLabel={isZh ? '添加 ({count})' : 'Attach ({count})'}
+          onClose={() => setLibraryPickerOpen(false)}
+          onPickMany={(items) => {
+            insertPickedLibraryAssets(items);
+            setLibraryPickerOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
