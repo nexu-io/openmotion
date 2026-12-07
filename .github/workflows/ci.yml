@@ -194,6 +194,8 @@ jobs:
         run: |
           npm run build:motion
           npm run test:motion
+          npm run build:motion-remote
+          npm run test:motion-remote
       - name: Studio regression
         if: steps.scope.outputs.full == 'true'
         run: npm run test:studio -- --maxWorkers=2 --shard=${{ matrix.shard }}/2

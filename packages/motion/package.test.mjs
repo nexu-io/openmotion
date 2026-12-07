@@ -15,11 +15,10 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { validateManifest } from "@opendesignai/contracts";
-import { assertContract, checkProduct } from "@opendesignai/contracts/testing";
-import { Window } from "happy-dom";
 import { build, parseAst } from "vite";
 import manifest from "@opendesignai/motion/open-design.json" with { type: "json" };
 import { inventoryProblems } from "../../scripts/boundary/inventory.ts";
+import { assertBuiltCssScope } from "./check-built-css.mjs";
 import pkg from "./package.json" with { type: "json" };
 
 const dist = new URL("./dist/", import.meta.url);
@@ -68,38 +67,7 @@ test("the entry imports only eager CSS and the package styles honor Motion scope
   for (const file of cssFiles)
     assert.ok(chunkImports.has(file), `${file} is not imported by any chunk`);
 
-  const window = new Window({ url: "http://localhost/motion" });
-  try {
-    const styles = cssFiles.map((file) => {
-      const css = readOutput(file);
-      assert.doesNotMatch(css, /--lightningcss-(?:light|dark)\b/, file);
-      const style = window.document.createElement("style");
-      style.textContent = css;
-      // Scan the emitted text without a round trip through the DOM emulator's CSS serializer.
-      Object.defineProperty(style, "sheet", { value: null });
-      return style;
-    });
-    const report = await checkProduct({
-      manifest,
-      document: window.document,
-      mount(element) {
-        window.document.head.append(...styles);
-        const content = element.appendChild(window.document.createElement("div"));
-        return {
-          unmount() {
-            for (const style of styles) style.remove();
-            content.remove();
-          },
-        };
-      },
-    });
-    assertContract(report);
-    const cssChecks = report.checks.filter(({ id }) => id === "globals.styles");
-    assert.ok(cssChecks.length > 0, "the contract did not check the built styles");
-    for (const check of cssChecks) assert.equal(check.status, "pass", check.details.join("\n"));
-  } finally {
-    await window.close();
-  }
+  await assertBuiltCssScope(cssFiles, readOutput);
   t.diagnostic(`${cssFiles.length} CSS files, 0 scope violations`);
 });
 

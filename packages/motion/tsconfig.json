@@ -1,4 +1,4 @@
 {
   "extends": "../../studio/tsconfig.json",
-  "include": ["src", "vite.config.ts", "../../studio/src/**/*.d.ts"]
+  "include": ["src", "vite.config.ts", "vite.remote.config.ts", "../../studio/src/**/*.d.ts"]
 }
