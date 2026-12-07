@@ -103,7 +103,11 @@ export async function checkI18n(): Promise<void> {
     }
   }
 
-  for (const dir of ["studio/src/i18n", "studio/src/i18n/skill-library", "studio/src/motion/i18n"]) {
+  for (const dir of [
+    "studio/src/i18n",
+    "studio/src/i18n/skill-library",
+    "studio/src/motion/i18n",
+  ]) {
     for (const entry of await readdir(path.join(root, dir))) {
       if (!entry.endsWith(".json")) continue;
       const rel = `${dir}/${entry}`;

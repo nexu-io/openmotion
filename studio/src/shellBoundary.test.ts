@@ -152,7 +152,9 @@ describe("Studio entry shell dependency boundary", () => {
     }
 
     // Ensure no raw Studio i18n locale JSON files or per-locale virtual bundles are statically pulled into main.tsx.
-    const i18nDirs = ["i18n", "motion/i18n"].map((dir) => path.resolve(studioSrcDir, dir) + path.sep);
+    const i18nDirs = ["i18n", "motion/i18n"].map(
+      (dir) => path.resolve(studioSrcDir, dir) + path.sep,
+    );
     for (const file of graph.files) {
       expect(
         file.endsWith(".json") && i18nDirs.some((dir) => file.startsWith(dir)),
