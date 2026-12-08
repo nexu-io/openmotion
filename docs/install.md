@@ -40,6 +40,7 @@ If this machine previously used local OpenMotion or local OpenGame, an old local
 - **Claude Code**:
   - Check `claude mcp list` / `claude mcp get openmotion`. If `openmotion` uses `stdio` or another origin, run `claude mcp remove openmotion` (matching its scope such as `-s user` or `-s local`). If a repository `.mcp.json` still registers local `stdio` `openmotion`, warn the user instead of editing unrelated repository files.
 - **WorkBuddy**:
+  - Local development Studio includes WorkBuddy under **Settings → General** when the local Agent bridge is enabled. Run `npm run agent:workbuddy:login` on the local API computer and complete the printed browser authorization once. See [embedded project conversations](local-agents.md#embedded-project-conversations) for bundled-engine requirements and compatibility limits. The external MCP connection below is for conversations inside WorkBuddy itself.
   - Inspect **`~/.workbuddy-ai/mcp.json`** (or `${WORKBUDDY_CONFIG_DIR}/mcp.json` — WorkBuddy 5.9+ reads `~/.workbuddy-ai/mcp.json`, **not** `~/.workbuddy/mcp.json`). Replace any legacy local `stdio` `"openmotion"` entry with the remote Streamable HTTP endpoint `{{ORIGIN}}/mcp`.
 - **Cursor / Claude Desktop / Other MCP clients**:
   - Replace any legacy local `stdio` `"openmotion"` entry with the remote Streamable HTTP endpoint (in Claude Desktop, remove any legacy `stdio` `"openmotion"` entry from `claude_desktop_config.json` before adding the Custom Connector so both do not coexist).

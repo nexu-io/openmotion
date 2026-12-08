@@ -27,6 +27,7 @@ interface ClaudeParserState {
   sawDeltaText: boolean;
   emittedToolCalls: Set<string>;
   toolNameById: Map<string, string>;
+  sawResult: boolean;
   resultError?: string;
   fallbackResultText?: string;
 }
@@ -60,6 +61,7 @@ export function createClaudeStreamParser(
     sawDeltaText: false,
     emittedToolCalls: new Set(),
     toolNameById: new Map(),
+    sawResult: false,
   };
 
   function emitText(delta: string, fromStreamEvent: boolean) {
@@ -176,6 +178,7 @@ export function createClaudeStreamParser(
     }
 
     if (type === 'result') {
+      state.sawResult = true;
       if (payload.is_error === true || (typeof payload.subtype === 'string' && payload.subtype.startsWith('error'))) {
         const errors = Array.isArray(payload.errors) ? payload.errors.map(String).join('; ') : '';
         state.resultError =
@@ -269,200 +272,230 @@ export class ClaudeCliAdapter implements LocalAgentAdapter {
       throw new Error('Claude Code CLI (`claude`) was not found on PATH.');
     }
 
-    const tempConfigPath = path.join(os.tmpdir(), `openmotion-claude-mcp-${randomUUID()}.json`);
-    const mcpConfig = {
-      mcpServers: {
-        openmotion: {
-          type: 'http',
-          url: input.mcp.mcpUrl,
-          headers: {
-            Authorization: `Bearer ${input.mcp.bearerToken}`,
-          },
+    return runClaudeCompatibleTurn(input, { command: binPath, provider: this.id, label: this.label });
+  }
+}
+
+/** Execute the shared stream-json protocol without changing either Agent's account settings. */
+export async function runClaudeCompatibleTurn(
+  input: LocalAgentAdapterRunInput,
+  runtime: {
+    readonly command: string;
+    readonly provider: string;
+    readonly label: string;
+    readonly prefixArgs?: readonly string[];
+    readonly extraArgs?: readonly string[];
+    readonly env?: NodeJS.ProcessEnv;
+    readonly promptAsArgument?: boolean;
+    readonly imageTool?: 'Read' | 'ViewImage';
+    readonly eagerMcpTools?: boolean;
+  },
+): Promise<LocalAgentAdapterRunResult> {
+  const tempConfigPath = path.join(os.tmpdir(), `openmotion-${runtime.provider}-mcp-${randomUUID()}.json`);
+  const mcpConfig = {
+    mcpServers: {
+      openmotion: {
+        type: 'http',
+        ...(runtime.eagerMcpTools ? { defer_loading: false } : {}),
+        url: input.mcp.mcpUrl,
+        headers: {
+          Authorization: `Bearer ${input.mcp.bearerToken}`,
         },
       },
-    };
-    await writeFile(tempConfigPath, JSON.stringify(mcpConfig, null, 2), { encoding: 'utf8', mode: 0o600 });
-    await chmod(tempConfigPath, 0o600).catch(() => {});
+    },
+  };
+  await writeFile(tempConfigPath, JSON.stringify(mcpConfig, null, 2), { encoding: 'utf8', mode: 0o600 });
+  await chmod(tempConfigPath, 0o600).catch(() => {});
 
-    const hasImageFiles = Boolean(input.imageFiles?.length);
-    const args: string[] = [
-      '-p',
-      '--output-format',
-      'stream-json',
-      '--verbose',
-      '--include-partial-messages',
-      '--strict-mcp-config',
-      '--mcp-config',
-      tempConfigPath,
-      '--allowedTools',
-      hasImageFiles ? 'mcp__openmotion__*,Read' : 'mcp__openmotion__*',
-    ];
-    if (hasImageFiles && input.imageFiles) {
-      const dirs = Array.from(new Set(input.imageFiles.map((item) => path.dirname(item.localPath))));
-      for (const dir of dirs) {
-        args.push('--add-dir', dir);
-      }
+  const hasImageFiles = Boolean(input.imageFiles?.length);
+  const imageTool = runtime.imageTool ?? 'Read';
+  const promptPayload = hasImageFiles && input.imageFiles
+    ? `${input.prompt}\n\n[Attached image files staged locally for visual inspection — call ${imageTool} on these paths to view the image contents:\n${input.imageFiles
+      .map((img) => `- ${img.localPath} (project path: ${img.projectPath})`)
+      .join('\n')}]`
+    : input.prompt;
+  const args: string[] = [
+    ...(runtime.prefixArgs ?? []),
+    '-p',
+    '--output-format',
+    'stream-json',
+    '--verbose',
+    '--include-partial-messages',
+    '--strict-mcp-config',
+    '--mcp-config',
+    tempConfigPath,
+    '--allowedTools',
+    'mcp__openmotion__*',
+    ...(hasImageFiles ? [imageTool] : []),
+  ];
+  args.push(...(runtime.extraArgs ?? []));
+  if (hasImageFiles && input.imageFiles) {
+    const dirs = Array.from(new Set(input.imageFiles.map((item) => path.dirname(item.localPath))));
+    for (const dir of dirs) {
+      args.push('--add-dir', dir);
     }
-    if (input.cliSessionId) {
-      args.push('--resume', input.cliSessionId);
-    }
-    if (input.model?.trim()) {
-      args.push('--model', input.model.trim());
-    }
-    if (input.effort?.trim()) {
-      args.push('--effort', input.effort.trim());
-    }
+  }
+  if (input.cliSessionId) {
+    args.push('--resume', input.cliSessionId);
+  }
+  if (input.model?.trim()) {
+    args.push('--model', input.model.trim());
+  }
+  if (input.effort?.trim()) {
+    args.push('--effort', input.effort.trim());
+  }
+  if (runtime.promptAsArgument) args.push('--', promptPayload);
 
-    const childEnv: NodeJS.ProcessEnv = {
-      ...process.env,
-      PATH: buildAugmentedPath(),
-    };
-    // Prevent nested Claude Code session guard if the dev server was launched from Claude Code.
-    delete childEnv.CLAUDECODE;
-    delete childEnv.CLAUDE_CODE_ENTRYPOINT;
+  const childEnv: NodeJS.ProcessEnv = {
+    ...(runtime.env ?? process.env),
+    PATH: buildAugmentedPath(),
+  };
+  // Prevent nested Claude Code session guard if the dev server was launched from Claude Code.
+  delete childEnv.CLAUDECODE;
+  delete childEnv.CLAUDE_CODE_ENTRYPOINT;
 
-    const parser = createClaudeStreamParser(input.runId, input.onEvent);
-    const stderrChunks: string[] = [];
+  const parser = createClaudeStreamParser(input.runId, input.onEvent);
+  const stderrChunks: string[] = [];
 
-    try {
-      const result = await new Promise<{
-        code: number | null;
-        signal: NodeJS.Signals | null;
-        aborted: boolean;
-        timedOut: boolean;
-      }>((resolve, reject) => {
-        const child = spawn(binPath, args, {
-          cwd: input.cwd,
-          env: childEnv,
-          shell: false,
-          stdio: ['pipe', 'pipe', 'pipe'],
-        });
+  try {
+    const result = await new Promise<{
+      code: number | null;
+      signal: NodeJS.Signals | null;
+      aborted: boolean;
+      timedOut: boolean;
+    }>((resolve, reject) => {
+      const child = spawn(runtime.command, args, {
+        cwd: input.cwd,
+        env: childEnv,
+        shell: false,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
 
-        let settled = false;
-        let aborted = false;
-        let timedOut = false;
-        let killTimer: NodeJS.Timeout | null = null;
+      let settled = false;
+      let aborted = false;
+      let timedOut = false;
+      let killTimer: NodeJS.Timeout | null = null;
 
-        const terminate = () => {
-          if (settled) return;
-          aborted = true;
+      const terminate = () => {
+        if (settled || aborted) return;
+        aborted = true;
+        try {
+          child.kill('SIGTERM');
+        } catch {
+          // ignore
+        }
+        killTimer = setTimeout(() => {
           try {
-            child.kill('SIGTERM');
+            child.kill('SIGKILL');
           } catch {
             // ignore
           }
-          killTimer = setTimeout(() => {
-            try {
-              child.kill('SIGKILL');
-            } catch {
-              // ignore
-            }
-          }, 3000);
-        };
+        }, 3000);
+      };
 
-        const timeoutTimer = setTimeout(() => {
-          timedOut = true;
-          terminate();
-        }, input.timeoutMs);
+      const timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        terminate();
+      }, input.timeoutMs);
 
-          const onAbort = () => terminate();
-          if (input.signal.aborted) {
-            terminate();
-          } else {
-            input.signal.addEventListener('abort', onAbort, { once: true });
-          }
-
-          const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
-          rl.on('line', (line) => {
-            parser.feedLine(line);
-          });
-
-          child.stderr.on('data', (chunk: Buffer) => {
-            if (stderrChunks.length < 20) {
-              stderrChunks.push(chunk.toString('utf8'));
-            }
-          });
-
-          child.on('error', (err) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timeoutTimer);
-            if (killTimer) clearTimeout(killTimer);
-            input.signal.removeEventListener('abort', onAbort);
-            rl.close();
-            reject(err);
-          });
-
-          child.on('close', (code, signal) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timeoutTimer);
-            if (killTimer) clearTimeout(killTimer);
-            input.signal.removeEventListener('abort', onAbort);
-            rl.close();
-            resolve({ code, signal, aborted, timedOut });
-          });
-
-          child.stdin.on('error', () => {
-            // ignore broken pipe if process exited early
-          });
-          const promptPayload =
-            input.imageFiles && input.imageFiles.length > 0
-              ? `${input.prompt}\n\n[Attached image files staged locally for visual inspection — call Read on these paths to view the image contents:\n${input.imageFiles
-                  .map((img) => `- ${img.localPath} (project path: ${img.projectPath})`)
-                  .join('\n')}]`
-              : input.prompt;
-          child.stdin.end(promptPayload, 'utf8');
-        },
-      );
-
-      const state = parser.getState();
-      if (result.timedOut) {
-        return {
-          text: state.streamedText,
-          thinking: state.streamedThinking,
-          cliSessionId: state.cliSessionId,
-          aborted: false,
-          timedOut: true,
-        };
+      const onAbort = () => terminate();
+      if (input.signal.aborted) {
+        terminate();
+      } else {
+        input.signal.addEventListener('abort', onAbort, { once: true });
       }
 
-      if (result.aborted) {
-        return {
-          text: state.streamedText,
-          thinking: state.streamedThinking,
-          cliSessionId: state.cliSessionId,
-          aborted: true,
-        };
-      }
+      const rl = readline.createInterface({ input: child.stdout, crlfDelay: Infinity });
+      rl.on('line', (line) => {
+        parser.feedLine(line);
+      });
 
-      if (state.resultError) {
-        throw new Error(state.resultError);
-      }
+      child.stderr.on('data', (chunk: Buffer) => {
+        if (stderrChunks.length < 20) {
+          stderrChunks.push(chunk.toString('utf8'));
+        }
+      });
 
-      if (result.code !== 0) {
-        const stderrText = stderrChunks.join('').trim();
-        throw new Error(
-          stderrText
-            ? `Claude Code exited with code ${result.code}: ${stderrText.slice(0, 400)}`
-            : `Claude Code exited with code ${result.code ?? 'unknown'}.`,
-        );
-      }
+      child.on('error', (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutTimer);
+        if (killTimer) clearTimeout(killTimer);
+        input.signal.removeEventListener('abort', onAbort);
+        rl.close();
+        reject(err);
+      });
 
-      let finalText = state.streamedText;
-      if (!finalText.trim() && state.fallbackResultText) {
-        finalText = state.fallbackResultText;
-        input.onEvent({ type: 'text_delta', runId: input.runId, delta: finalText });
-      }
+      child.on('close', (code, signal) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutTimer);
+        if (killTimer) clearTimeout(killTimer);
+        input.signal.removeEventListener('abort', onAbort);
+        rl.close();
+        resolve({ code, signal, aborted, timedOut });
+      });
 
+      child.stdin.on('error', () => {
+        // ignore broken pipe if process exited early
+      });
+      child.stdin.end(runtime.promptAsArgument ? undefined : promptPayload, 'utf8');
+    });
+
+    const state = parser.getState();
+    if (result.timedOut) {
       return {
-        text: finalText,
+        text: state.streamedText,
         thinking: state.streamedThinking,
         cliSessionId: state.cliSessionId,
         aborted: false,
+        timedOut: true,
       };
-    } finally {
-      await rm(tempConfigPath, { force: true }).catch(() => {});
     }
+
+    if (result.aborted) {
+      return {
+        text: state.streamedText,
+        thinking: state.streamedThinking,
+        cliSessionId: state.cliSessionId,
+        aborted: true,
+      };
+    }
+
+    if (state.resultError) {
+      throw new Error(state.resultError === 'Claude Code reported an error.' ? `${runtime.label} reported an error.` : state.resultError);
+    }
+
+    if (result.code !== 0) {
+      const stderrText = stderrChunks.join('').trim();
+      throw new Error(
+        stderrText
+          ? `${runtime.label} exited with code ${result.code}: ${stderrText.slice(0, 400)}`
+          : `${runtime.label} exited with code ${result.code ?? 'unknown'}.`,
+      );
+    }
+
+    if (!state.sawResult) {
+      throw new Error(`${runtime.label} exited without a completion result. Check its runtime compatibility and authentication.`);
+    }
+
+    let finalText = state.streamedText;
+    if (!finalText.trim() && state.fallbackResultText) {
+      finalText = state.fallbackResultText;
+      input.onEvent({ type: 'text_delta', runId: input.runId, delta: finalText });
+    }
+
+    if (!finalText.trim() && state.emittedToolCalls.size === 0) {
+      throw new Error(`${runtime.label} returned no reply or tool activity. Check its runtime compatibility and authentication.`);
+    }
+
+    return {
+      text: finalText,
+      thinking: state.streamedThinking,
+      cliSessionId: state.cliSessionId,
+      aborted: false,
+    };
+  } finally {
+    await rm(tempConfigPath, { force: true }).catch(() => {});
   }
 }

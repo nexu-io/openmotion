@@ -1,4 +1,4 @@
-export const LOCAL_AGENT_PROVIDERS = ['claude', 'codex'] as const;
+export const LOCAL_AGENT_PROVIDERS = ['claude', 'codex', 'workbuddy'] as const;
 export type LocalAgentProviderId = (typeof LOCAL_AGENT_PROVIDERS)[number];
 
 export const AGENT_WORKFLOW_MODES = ['auto', 'director', 'edit', 'template'] as const;

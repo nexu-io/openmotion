@@ -13,6 +13,7 @@ import type {
   LocalAgentProviderStatus,
   LocalAgentTurnRequest,
 } from '../../../shared/local-agent-chat.ts';
+import { LOCAL_AGENT_PROVIDERS } from '../../../shared/local-agent-chat.ts';
 import type { AuthContext } from '../../contracts/auth.ts';
 import { CloudError } from '../../contracts/errors.ts';
 import type { Database } from '../../db/client.ts';
@@ -24,6 +25,7 @@ import { loadProjectOrThrow, type ProjectFilesService } from '../project-files-s
 import type { WorkspaceService } from '../workspace-service.ts';
 import { ClaudeCliAdapter } from './claude-adapter.ts';
 import { CodexCliAdapter } from './codex-adapter.ts';
+import { WorkBuddyCliAdapter } from './workbuddy-adapter.ts';
 import {
   buildEmbeddedAgentPrompt,
   type LocalAgentAdapter,
@@ -73,11 +75,9 @@ function readThreadsFromSourceMeta(
   if (!raw || typeof raw !== 'object') return {};
   const result: Partial<Record<LocalAgentProviderId, string>> = {};
   const record = raw as Record<string, unknown>;
-  if (typeof record.claude === 'string' && record.claude.trim()) {
-    result.claude = record.claude.trim();
-  }
-  if (typeof record.codex === 'string' && record.codex.trim()) {
-    result.codex = record.codex.trim();
+  for (const provider of LOCAL_AGENT_PROVIDERS) {
+    const value = record[provider];
+    if (typeof value === 'string' && value.trim()) result[provider] = value.trim();
   }
   return result;
 }
@@ -98,7 +98,7 @@ export class LocalAgentRunnerService {
 
   constructor(deps: LocalAgentRunnerDeps) {
     this.deps = deps;
-    const adapterList = deps.adapters ?? [new ClaudeCliAdapter(), new CodexCliAdapter()];
+    const adapterList = deps.adapters ?? [new ClaudeCliAdapter(), new CodexCliAdapter(), new WorkBuddyCliAdapter()];
     this.adapters = new Map(adapterList.map((adapter) => [adapter.id, adapter]));
   }
 
@@ -224,8 +224,7 @@ export class LocalAgentRunnerService {
     if (provider) {
       delete nextThreads[provider];
     } else {
-      delete nextThreads.claude;
-      delete nextThreads.codex;
+      for (const id of LOCAL_AGENT_PROVIDERS) delete nextThreads[id];
     }
     currentMeta.localAgentThreads = nextThreads;
 

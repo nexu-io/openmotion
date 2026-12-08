@@ -113,6 +113,7 @@ describe('local-agent config guardrails', () => {
     const devCfg = parseConfig(baseEnv());
     assert.equal(devCfg.LOCAL_AGENT_BRIDGE_ENABLED, false);
     assert.equal(devCfg.LOCAL_AGENT_DEFAULT_PROVIDER, 'claude');
+    assert.equal(parseConfig(baseEnv({ LOCAL_AGENT_DEFAULT_PROVIDER: 'workbuddy' })).LOCAL_AGENT_DEFAULT_PROVIDER, 'workbuddy');
 
     assert.throws(
       () =>
@@ -342,102 +343,108 @@ describe('createLocalAgentRoutes and LocalAgentRunnerService', () => {
     assert.equal(turnRes.status, 403);
   });
 
-  it('streams SSE events, persists messages & CLI thread ID, and resets thread', async () => {
-    const { db, projectState } = makeFakeDb({
-      id: PROJECT_ID,
-      workspaceId: WORKSPACE_ID,
-      sessionId: SESSION_ID,
-      title: 'Demo',
-      sourceMeta: null,
-    });
-    const { workspace, messages } = makeFakeWorkspace();
-    const seenSessionIds: Array<string | undefined> = [];
+  for (const provider of ['claude', 'workbuddy'] as const) {
+    it(`streams, resumes and resets the ${provider} project thread`, async () => {
+      const { db, projectState } = makeFakeDb({
+        id: PROJECT_ID,
+        workspaceId: WORKSPACE_ID,
+        sessionId: SESSION_ID,
+        title: 'Demo',
+        sourceMeta: { localAgentThreads: { codex: 'other-agent-thread' } },
+      });
+      const { workspace, messages } = makeFakeWorkspace();
+      const seenSessionIds: Array<string | undefined> = [];
 
-    const mockAdapter: LocalAgentAdapter = {
-      id: 'claude',
-      label: 'Claude Code',
-      bin: 'claude',
-      async detect(): Promise<LocalAgentProviderStatus> {
-        return {
-          id: 'claude',
-          label: 'Claude Code',
-          bin: 'claude',
-          installed: true,
-          version: '2.1.303',
-          models: [{ id: 'sonnet', label: 'Sonnet' }],
-        };
-      },
-      async runTurn(input: LocalAgentAdapterRunInput): Promise<LocalAgentAdapterRunResult> {
-        seenSessionIds.push(input.cliSessionId);
-        input.onEvent({
-          type: 'tool_call',
-          runId: input.runId,
-          callId: 'c1',
-          name: 'openmotion_get_project',
-        });
-        input.onEvent({
-          type: 'tool_result',
-          runId: input.runId,
-          callId: 'c1',
-          name: 'openmotion_get_project',
-          ok: true,
-          summary: 'ok',
-        });
-        input.onEvent({ type: 'text_delta', runId: input.runId, delta: 'All set!' });
-        return {
-          text: 'All set!',
-          thinking: '',
-          cliSessionId: 'cli-sess-001',
-          aborted: false,
-        };
-      },
-    };
+      const mockAdapter: LocalAgentAdapter = {
+        id: provider,
+        label: 'Claude Code',
+        bin: provider,
+        async detect(): Promise<LocalAgentProviderStatus> {
+          return {
+            id: provider,
+            label: 'Claude Code',
+            bin: provider,
+            installed: true,
+            version: '2.1.303',
+            models: [{ id: 'sonnet', label: 'Sonnet' }],
+          };
+        },
+        async runTurn(input: LocalAgentAdapterRunInput): Promise<LocalAgentAdapterRunResult> {
+          seenSessionIds.push(input.cliSessionId);
+          input.onEvent({
+            type: 'tool_call',
+            runId: input.runId,
+            callId: 'c1',
+            name: 'openmotion_get_project',
+          });
+          input.onEvent({
+            type: 'tool_result',
+            runId: input.runId,
+            callId: 'c1',
+            name: 'openmotion_get_project',
+            ok: true,
+            summary: 'ok',
+          });
+          input.onEvent({ type: 'text_delta', runId: input.runId, delta: 'All set!' });
+          return {
+            text: 'All set!',
+            thinking: '',
+            cliSessionId: 'cli-sess-001',
+            aborted: false,
+          };
+        },
+      };
 
-    const runner = new LocalAgentRunnerService({
-      config: parseConfig(baseEnv({ LOCAL_AGENT_BRIDGE_ENABLED: 'true' })),
-      db,
-      workspace,
-      adapters: [mockAdapter],
-    });
-    const routes = createLocalAgentRoutes({ runner, resolveAuth: () => TEST_AUTH });
+      const runner = new LocalAgentRunnerService({
+        config: parseConfig(baseEnv({ LOCAL_AGENT_BRIDGE_ENABLED: 'true' })),
+        db,
+        workspace,
+        adapters: [mockAdapter],
+      });
+      const routes = createLocalAgentRoutes({ runner, resolveAuth: () => TEST_AUTH });
 
-    const res = await routes.request(`/projects/${PROJECT_ID}/turns`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: 'claude', mode: 'edit', prompt: 'Update title' }),
-    });
-    assert.equal(res.status, 200);
-    const sseBody = await res.text();
-    assert.match(sseBody, /event: run_started/);
-    assert.match(sseBody, /event: tool_call/);
-    assert.match(sseBody, /event: tool_result/);
-    assert.match(sseBody, /event: text_delta/);
-    assert.match(sseBody, /event: run_completed/);
+      const res = await routes.request(`/projects/${PROJECT_ID}/turns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: provider, mode: 'edit', prompt: 'Update title' }),
+      });
+      assert.equal(res.status, 200);
+      const sseBody = await res.text();
+      assert.match(sseBody, /event: run_started/);
+      assert.match(sseBody, /event: tool_call/);
+      assert.match(sseBody, /event: tool_result/);
+      assert.match(sseBody, /event: text_delta/);
+      assert.match(sseBody, /event: run_completed/);
 
-    assert.equal(messages.length, 2);
-    assert.equal(messages[0]?.role, 'user');
-    assert.equal(messages[1]?.content, 'All set!');
-    assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {
-      claude: 'cli-sess-001',
-    });
+      assert.equal(messages.length, 2);
+      assert.equal(messages[0]?.role, 'user');
+      assert.equal(messages[1]?.content, 'All set!');
+      assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {
+        codex: 'other-agent-thread',
+        [provider]: 'cli-sess-001',
+      });
 
-    // Second turn should resume the persisted CLI session ID
-    const res2 = await routes.request(`/projects/${PROJECT_ID}/turns`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: 'claude', prompt: 'Make it brighter' }),
-    });
-    assert.equal(res2.status, 200);
-    await res2.text();
-    assert.deepEqual(seenSessionIds, [undefined, 'cli-sess-001']);
+      // Second turn should resume the persisted CLI session ID
+      const res2 = await routes.request(`/projects/${PROJECT_ID}/turns`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: provider, prompt: 'Make it brighter' }),
+      });
+      assert.equal(res2.status, 200);
+      await res2.text();
+      assert.deepEqual(seenSessionIds, [undefined, 'cli-sess-001']);
 
-    // Resetting thread clears the stored CLI session ID
-    const resetRes = await routes.request(`/projects/${PROJECT_ID}/thread?provider=claude`, {
-      method: 'DELETE',
+      // Resetting thread clears the stored CLI session ID
+      const resetRes = await routes.request(`/projects/${PROJECT_ID}/thread?provider=${provider}`, {
+        method: 'DELETE',
+      });
+      assert.equal(resetRes.status, 200);
+      assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, { codex: 'other-agent-thread' });
+      const clearAll = await routes.request(`/projects/${PROJECT_ID}/thread`, { method: 'DELETE' });
+      assert.equal(clearAll.status, 200);
+      assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {});
     });
-    assert.equal(resetRes.status, 200);
-    assert.deepEqual((projectState.sourceMeta as Record<string, unknown>)?.localAgentThreads, {});
-  });
+  }
 
   it('enforces single-flight per project and supports aborting an active run', async () => {
     const { db } = makeFakeDb({

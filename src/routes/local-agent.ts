@@ -162,7 +162,7 @@ export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Varia
     }
 
     if (!isLocalAgentProviderId(body.provider)) {
-      throw new CloudError('INVALID_ARGUMENT', 'provider must be "claude" or "codex".', {
+      throw new CloudError('INVALID_ARGUMENT', 'provider must be "claude", "codex", or "workbuddy".', {
         status: 400,
         applied: false,
       });

@@ -42,6 +42,13 @@ const SAMPLE_STATUS: LocalAgentBridgeStatus = {
         { id: 'codex/gpt-6.1-sol', label: 'GPT-6.1-Sol · Codex' },
       ],
     },
+    {
+      id: 'workbuddy',
+      label: 'WorkBuddy',
+      bin: 'workbuddy',
+      installed: true,
+      models: [{ id: 'balanced-model', label: 'Balanced' }],
+    },
   ],
 };
 
@@ -175,6 +182,36 @@ describe('LocalAgentDefaultsCard & persisted default preferences', () => {
     expect(useAgentPanelStore.getState().provider).toBe('claude');
     expect(useAgentPanelStore.getState().modelByProvider.claude).toBe('opus');
     expect(readPersistedLocalAgentDefaults().defaultProvider).toBe('codex');
+  });
+
+  it('selects WorkBuddy, restores its saved model, and sends the turn to that provider', async () => {
+    vi.spyOn(client, 'fetchLocalAgentStatus').mockResolvedValue(SAMPLE_STATUS);
+    vi.spyOn(client, 'fetchLocalAgentHistory').mockResolvedValue({ projectId: 'p1', messages: [], threads: {}, activeRun: null });
+    const stream = vi.spyOn(client, 'streamLocalAgentTurn').mockResolvedValue(undefined);
+    await act(async () => {
+      root = createRoot(host);
+      root.render(<I18nProvider initialLocale="en"><LocalAgentDefaultsCard /><AgentSidebarPanel projectId="p1" /></I18nProvider>);
+    });
+    const card = host.querySelector('[data-testid="local-agent-defaults-card"]')!;
+    await act(async () => { card.querySelector<HTMLButtonElement>('button[aria-label="Choose Agent"]')!.click(); });
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.includes('WorkBuddy'))!;
+    expect(option).toBeTruthy();
+    await act(async () => { option.click(); });
+    await act(async () => { card.querySelector<HTMLButtonElement>('button[aria-label="Agent model"]')!.click(); });
+    const model = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.includes('Balanced'))!;
+    await act(async () => { model.click(); });
+    expect(readPersistedLocalAgentDefaults()).toEqual({ defaultProvider: 'workbuddy', defaultModelByProvider: { workbuddy: 'balanced-model' } });
+    const sidebar = host.querySelector('[data-testid="agent-sidebar-panel"]')!;
+    expect(sidebar.querySelector('button[aria-label="Select local Agent and model"]')?.textContent).toContain('WorkBuddy');
+    await act(async () => {
+      resetStore();
+      useAgentPanelStore.getState().syncDefaultsFromStorage();
+      await useAgentPanelStore.getState().loadStatus(true);
+    });
+    expect(useAgentPanelStore.getState().provider).toBe('workbuddy');
+    expect(useAgentPanelStore.getState().modelByProvider.workbuddy).toBe('balanced-model');
+    await act(async () => { await useAgentPanelStore.getState().sendMessage({ projectId: 'p1', prompt: 'Update title' }); });
+    expect(stream.mock.calls[0]?.[1]).toMatchObject({ provider: 'workbuddy', model: 'balanced-model', prompt: 'Update title' });
   });
 
   it('renders nothing when local Agent bridge is disabled', async () => {

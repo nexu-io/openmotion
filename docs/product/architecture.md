@@ -166,7 +166,13 @@ All Studio interface surfaces consume [`packages/design-system`](../../packages/
 - **Floating Toast feedback**: All transient operation feedback (copy, save, upload, PAT create/revoke, workspace switch, sync, failure) uses `useToast` + `StudioToastViewport` without shifting document layout.
 - **Shared ODUI controls**: New actions and range controls reuse `Button`, `IconButton`, and `Slider`, maintaining `packages/open-design-ui/registry.json` exercised consumers (`CaptionsPanel.tsx`, `TimelineCaptionActions.tsx`, `GenerationParameters.tsx`) and tightening `scripts/studio-native-controls.json` as legacy controls are retired.
 
-### Retired Local-Only Desktop UI
+### Development-only embedded Agents
+
+With `LOCAL_AGENT_BRIDGE_ENABLED=true` on a non-production API server, Studio's project Agent panel runs Claude Code, Codex and WorkBuddy through `LocalAgentRunnerService`. Settings → General stores the default Agent and per-Agent model in browser preferences. All project reads and edits use the same authenticated `/mcp` domain operations and revision checks as external clients. Conversation messages and separate per-Agent session IDs are retained per project. Streaming output, cancellation and timeout handling share the runner contract.
+
+The WorkBuddy adapter uses the engine bundled with its desktop installation and cached product configuration. macOS installations are detected automatically; other locations can set `WORKBUDDY_CLI_PATH`. `WORKBUDDY_CONFIG_DIR` selects its configuration directory (default `~/.workbuddy`), whose enabled CLI model IDs and labels are exposed without credentials. `npm run agent:workbuddy:login` obtains OpenMotion's own browser authorization using the community desktop sign-in protocol documented by the Magpie plugin. Private token storage and refresh live outside the checkout (`WORKBUDDY_AUTH_FILE`, default `~/.config/openmotion/workbuddy-auth.json`); the adapter supplies the authorized account to the engine without importing another application's credentials. No separately registered Open API application is required for this route. The runner enables OpenMotion MCP tools eagerly and `ViewImage` only for staged image attachments, excludes user/project settings and plugins, and disables plugin management. Studio conversation, image/text attachments, MCP editing, native Undo/Redo, cancellation and continuation were verified with WorkBuddy 5.11.3 / engine 2.176.0 on macOS; other platforms, runtime versions and team authorization remain unverified. See [local Agent setup and limits](../local-agents.md#embedded-project-conversations). This version-dependent integration does not enable local execution in hosted production.
+
+### Retired legacy desktop UI
 
 The following host-local features from the legacy desktop runtime have been removed in Cloud Phase 1:
 
