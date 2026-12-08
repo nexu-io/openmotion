@@ -266,4 +266,77 @@ describe('GameStudio server-side gallery pagination', () => {
     expect(offsets).toEqual(['0', '24', '0']);
     expect(document.querySelector('[data-game-id="paged-puzzle-3"]')).not.toBeNull();
   });
+
+  it('loads and renders live server games when switching from the paged gallery to Leaderboards', async () => {
+    const requestedUrls: URL[] = [];
+    const liveTopGame: GameCardWithMeta = {
+      ...baseTemplate,
+      id: 'prism-live-leaderboard-hit',
+      title: 'Prism Live Leaderboard Hit',
+      genre: 'arcade',
+      genreId: 'arcade',
+      plays: 999999,
+      createdAt: '2026-12-08T00:00:00Z',
+    };
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const url = new URL(input, 'https://studio.example.test');
+      if (url.pathname === '/motion-api/games') {
+        requestedUrls.push(url);
+        const sort = url.searchParams.get('sort');
+        if (sort === 'plays' && url.searchParams.get('limit') === '100') {
+          return Response.json({
+            schemaVersion: 1,
+            playOrigin: 'https://play.example.test',
+            publicationId: 'pub-v1',
+            counts: { all: 3, arcade: 1 },
+            availableTags: [],
+            total: 3,
+            offset: 0,
+            limit: 100,
+            nextOffset: null,
+            games: [liveTopGame, ...pageOneCards],
+          });
+        }
+        return Response.json({
+          schemaVersion: 1,
+          playOrigin: 'https://play.example.test',
+          publicationId: 'pub-v1',
+          counts: { all: 3, arcade: 1 },
+          availableTags: [],
+          total: 3,
+          offset: 0,
+          limit: 24,
+          nextOffset: 24,
+          games: pageOneCards,
+        });
+      }
+      return Response.json({}, { status: 404 });
+    }));
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <GameStudio onExplore={vi.fn()} onOpenMcp={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await flush();
+
+    const leaderboardTab = document.querySelector<HTMLButtonElement>('[role="tab"][data-category="leaderboard"]')!;
+    expect(leaderboardTab).not.toBeNull();
+    await act(async () => leaderboardTab.click());
+    await flush();
+
+    expect(requestedUrls.some((url) =>
+      url.searchParams.get('category') === 'all'
+      && url.searchParams.get('sort') === 'plays'
+      && url.searchParams.get('limit') === '100',
+    )).toBe(true);
+    expect(document.querySelector('.om-game-boards')?.textContent).toContain('Prism Live Leaderboard Hit');
+  });
 });

@@ -149,6 +149,7 @@ export function GameStudio({
     locale,
   });
   const effectivePlayOrigin = gallery.playOrigin ?? playOrigin;
+  const pagedBackendActive = usePagedCatalog && gallery.supportsPaging;
 
   // ?game=<id> or a requested game from Fable Hub opens that game's detail page directly.
   const [openId, setOpenIdState] = useState<string | null>(() => requestedGameId ?? new URLSearchParams(location.search).get('game'));
@@ -222,7 +223,7 @@ export function GameStudio({
 
   // Lazily fetch top played single-locale templates only when entering Leaderboards in paged mode.
   useEffect(() => {
-    if (!usePagedCatalog || !gallery.paged || marketCategory !== 'leaderboard') return;
+    if (!pagedBackendActive || marketCategory !== 'leaderboard') return;
     if (leaderboardGames?.locale === locale) return;
     const controller = new AbortController();
     const qs = new URLSearchParams({ category: 'all', sort: 'plays', locale, limit: '100', offset: '0' }).toString();
@@ -234,7 +235,7 @@ export function GameStudio({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [usePagedCatalog, gallery.paged, marketCategory, locale, leaderboardGames?.locale]);
+  }, [pagedBackendActive, marketCategory, locale, leaderboardGames?.locale]);
 
   // Only poll every 4 s when cloud/local hosted drafts are active; Stage 1 catalog is read-only static.
   useEffect(() => {
@@ -389,7 +390,7 @@ export function GameStudio({
     [communityPublished, tag],
   );
   const pagedCategoryCounts = useMemo<Record<string, number> | undefined>(() => {
-    if (!pagedMode) return undefined;
+    if (!pagedBackendActive) return undefined;
     const counts: Record<string, number> = {
       all: (gallery.counts.all ?? 0) + communityTagged.length,
       'top-earning': (gallery.counts['top-earning'] ?? 0) + communityTagged.filter(isTopEarningGame).length,
@@ -399,15 +400,15 @@ export function GameStudio({
       counts[genreId] = (gallery.counts[genreId] ?? 0) + communityTagged.filter(game => gameCatalogGenre(game) === genreId).length;
     }
     return counts;
-  }, [pagedMode, gallery.counts, communityTagged]);
+  }, [pagedBackendActive, gallery.counts, communityTagged]);
 
   const pagedAvailableTags = useMemo<readonly string[] | undefined>(() => {
-    if (!pagedMode) return undefined;
+    if (!pagedBackendActive) return undefined;
     return [...new Set([
       ...gallery.availableTags,
       ...communityPublished.flatMap(game => game.tagIds ?? []),
     ])].filter(id => !id.startsWith('genre-')).sort();
-  }, [pagedMode, gallery.availableTags, communityPublished]);
+  }, [pagedBackendActive, gallery.availableTags, communityPublished]);
 
   const searchOutcome = useMemo(() => {
     if (pagedMode) {
@@ -758,7 +759,7 @@ export function GameStudio({
         )}
         {marketCategory === 'leaderboard' ? (
           <GameLeaderboards
-            games={pagedMode && leaderboardGames?.locale === locale ? [...leaderboardGames.games, ...communityPublished] : published}
+            games={pagedBackendActive && leaderboardGames?.locale === locale ? [...leaderboardGames.games, ...communityPublished] : published}
             getTitle={game => gameTitle(game as GameCardWithMeta)}
             onOpen={game => open(game as GameCardWithMeta)}
             onRemix={game => void remix(game as GameCardWithMeta)}

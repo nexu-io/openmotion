@@ -14,7 +14,6 @@ export interface GameCatalogRoutesDeps {
 const CATALOG_LIST_CACHE_CONTROL = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
 const COVER_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
 const KIT_FILE_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
-const BUNDLE_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
 
 function matchesIfNoneMatch(headerValue: string | null | undefined, etag: string): boolean {
   if (!headerValue) return false;
@@ -280,16 +279,29 @@ export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
 
   app.get('/:id/cover', handleCover);
 
-  // 3b. Official template source ZIP download (for Prism-backed catalog Remix / MCP clients)
-  app.get('/:id/bundle.zip', async (c) => {
-    const id = c.req.param('id') ?? '';
-    const bundle = await gameCatalog.readBundleZip(id);
+  // 3b. Official template source ZIP download (version-pinned `/:id/bundles/:sha256.zip` + revalidating `/:id/bundle.zip`)
+  const sendBundleResponse = (
+    c: {
+      req: {
+        method: string;
+        header: (key: string) => string | undefined;
+      };
+    },
+    id: string,
+    bundle: {
+      bytes: Buffer;
+      mimeType: string;
+      etag: string;
+      sizeBytes: number;
+      cacheControl: string;
+    },
+  ) => {
     if (matchesIfNoneMatch(c.req.header('if-none-match'), bundle.etag)) {
       return new Response(null, {
         status: 304,
         headers: {
           ETag: bundle.etag,
-          'Cache-Control': BUNDLE_CACHE_CONTROL,
+          'Cache-Control': bundle.cacheControl,
           Vary: 'Origin',
         },
       });
@@ -302,11 +314,28 @@ export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
         'Content-Length': String(bundle.sizeBytes),
         'Content-Disposition': `attachment; filename="${safeFilename}"`,
         ETag: bundle.etag,
-        'Cache-Control': BUNDLE_CACHE_CONTROL,
+        'Cache-Control': bundle.cacheControl,
         Vary: 'Origin',
         'X-Content-Type-Options': 'nosniff',
       },
     });
+  };
+
+  app.get('/:id/bundles/:bundleFile', async (c) => {
+    const id = c.req.param('id') ?? '';
+    const bundleFile = c.req.param('bundleFile') ?? '';
+    const match = /^([a-f0-9]{64})\.zip$/.exec(bundleFile);
+    if (!match) {
+      throw new CloudError('NOT_FOUND', `Game bundle '${id}/${bundleFile}' not found`, { status: 404, applied: false });
+    }
+    const bundle = await gameCatalog.readBundleZip(id, match[1]);
+    return sendBundleResponse(c, id, bundle);
+  });
+
+  app.get('/:id/bundle.zip', async (c) => {
+    const id = c.req.param('id') ?? '';
+    const bundle = await gameCatalog.readBundleZip(id);
+    return sendBundleResponse(c, id, bundle);
   });
 
   // 3c. Dynamic cookieless game play assets (strictly requires isolated play/preview origin;
@@ -375,6 +404,76 @@ export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
       c.req.method === 'HEAD',
     );
   });
+
+  return app;
+}
+
+/**
+ * Isolated-host-only legacy static play route (`/games/:id/*`), matching the
+ * `${GAME_PLAY_PUBLIC_ORIGIN}/games/<id>/index.html` URL contract used by
+ * Studio's bundled fallback and the packaged catalog. On the main app origin
+ * this router falls through immediately without serving executable game HTML.
+ */
+export function createIsolatedLegacyGamePlayRoutes(deps: GameCatalogRoutesDeps): Hono {
+  const app = new Hono();
+  const { gameCatalog, logger, isIsolatedGamePlayRequest } = deps;
+
+  app.onError((error, c) => {
+    if (isCloudError(error)) {
+      return c.json(error.toJSON(), error.status as ContentfulStatusCode);
+    }
+    logger?.error('Unhandled isolated legacy game play route error', { error, path: c.req.path });
+    return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
+  });
+
+  const handleLegacyPlay = async (
+    c: {
+      req: {
+        raw: Request;
+        url: string;
+        method: string;
+        param: (key: string) => string;
+        header: (key: string) => string | undefined;
+      };
+    },
+    next: () => Promise<void>,
+  ) => {
+    if (!isIsolatedGamePlayRequest?.(c.req.raw)) {
+      await next();
+      return;
+    }
+    const id = c.req.param('id') ?? '';
+    const pathname = new URL(c.req.url).pathname;
+    const match = /^\/games\/[^/]+(?:\/(.*))?$/.exec(pathname);
+    const relativePath = match?.[1] ? decodeURIComponent(match[1]) : 'index.html';
+    const file = await gameCatalog.readPlayFile(id, relativePath);
+    if (matchesIfNoneMatch(c.req.header('if-none-match'), file.etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: file.etag,
+          'Cache-Control': file.cacheControl,
+          Vary: 'Origin',
+        },
+      });
+    }
+    return new Response(c.req.method === 'HEAD' ? null : new Uint8Array(file.bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': file.mimeType,
+        'Content-Length': String(file.sizeBytes),
+        ETag: file.etag,
+        'Cache-Control': file.cacheControl,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Access-Control-Allow-Origin': '*',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      },
+    });
+  };
+
+  app.get('/:id', handleLegacyPlay);
+  app.get('/:id/*', handleLegacyPlay);
 
   return app;
 }

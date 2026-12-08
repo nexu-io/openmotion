@@ -95,6 +95,7 @@ export function useGameGallery(enabled: boolean, options: UseGameGalleryOptions)
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [availableTags, setAvailableTags] = useState<string[]>([]);
   const [playOrigin, setPlayOrigin] = useState<string | null>(null);
+  const [supportsPaging, setSupportsPaging] = useState(false);
   const legacySnapshot = useRef<GameGalleryState | null>(null);
 
   const current = useRef<{
@@ -160,6 +161,7 @@ export function useGameGallery(enabled: boolean, options: UseGameGalleryOptions)
       const nextTags = Array.isArray(result.availableTags) ? result.availableTags : [];
       setCounts(nextCounts);
       setAvailableTags(nextTags);
+      setSupportsPaging(true);
 
       const previous = offset === 0 ? [] : session.page.games;
       const seen = new Set(previous.map((game) => game.id));
@@ -237,6 +239,7 @@ export function useGameGallery(enabled: boolean, options: UseGameGalleryOptions)
       fetchPage,
       page: legacySnapshot.current,
       paged: false,
+      supportsPaging: false,
       pending: false,
       error: false,
       settled: true,
@@ -252,6 +255,7 @@ export function useGameGallery(enabled: boolean, options: UseGameGalleryOptions)
     fetchPage,
     page: matches ? state.page : emptyPage,
     paged: matches && state.paged,
+    supportsPaging,
     pending: enabled && (!matches || state.pending),
     error: matches && state.error,
     settled: matches && state.settled,

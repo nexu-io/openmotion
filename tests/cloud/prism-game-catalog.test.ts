@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -422,7 +422,7 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
         prismGameFetcher: createMockPrismFetcher(delivery, artifacts, requests),
       });
 
-      // 1. Main origin returns Prism catalog with isolated playUrl & public bundleUrl (never leaking internal origin)
+      // 1. Main origin returns Prism catalog with pinned playUrl & bundleUrl (including synthesized single-file ZIP digest)
       const listRes = await app.request('https://apps.open-design.ai/motion-api/games', {
         headers: { Host: 'apps.open-design.ai' },
       });
@@ -434,10 +434,33 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       assert.ok(racerCard);
       assert.equal(
         racerCard.playUrl,
-        `https://play-api.open-design.app/motion-api/games/neon-racer/play/index.html?pub=${PUBLICATION_ID}`,
+        `https://play-api.open-design.app/motion-api/games/neon-racer/play/v/${artifacts.zipSha}/index.html`,
       );
-      assert.equal(racerCard.bundleUrl, 'https://apps.open-design.ai/motion-api/games/neon-racer/bundle.zip');
+      assert.equal(
+        racerCard.bundleUrl,
+        `https://apps.open-design.ai/motion-api/games/neon-racer/bundles/${artifacts.zipSha}.zip`,
+      );
+      assert.equal(racerCard.bundleSha256, artifacts.zipSha);
       assert.doesNotMatch(JSON.stringify(listBody), /internal-cms\.example\.test/);
+
+      // Single-file HTML template exposes deterministic synthesized ZIP digest matching downloaded bundle.zip
+      const soloCard = listBody.games.find((g) => g.id === 'solo-html-game');
+      assert.ok(soloCard);
+      assert.equal(typeof soloCard.bundleSha256, 'string');
+      assert.notEqual(soloCard.bundleSha256, artifacts.singleFileSha);
+      assert.equal(
+        soloCard.bundleUrl,
+        `https://apps.open-design.ai/motion-api/games/solo-html-game/bundles/${soloCard.bundleSha256}.zip`,
+      );
+      assert.equal(typeof soloCard.bundleBytes, 'number');
+      const soloZipRes = await app.request(String(soloCard.bundleUrl), {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(soloZipRes.status, 200);
+      assert.equal(soloZipRes.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+      const soloZipBytes = Buffer.from(await soloZipRes.arrayBuffer());
+      assert.equal(sha256(soloZipBytes), soloCard.bundleSha256);
+      assert.equal(soloZipBytes.byteLength, soloCard.bundleBytes);
 
       // 2. Main origin MUST refuse to execute game HTML directly
       const mainPlayRes = await app.request('https://apps.open-design.ai/motion-api/games/neon-racer/play/index.html', {
@@ -447,9 +470,9 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       const mainPlayBody = await mainPlayRes.json() as { code: string };
       assert.equal(mainPlayBody.code, 'FORBIDDEN');
 
-      // 3. Isolated GAME_PLAY_PUBLIC_ORIGIN serves game HTML & JS with cookieless isolation headers
+      // 3. Isolated GAME_PLAY_PUBLIC_ORIGIN serves version-pinned & legacy play HTML/JS with cookieless isolation headers
       const isolatedPlayRes = await app.request(
-        `https://play-api.open-design.app/motion-api/games/neon-racer/play/index.html?pub=${PUBLICATION_ID}`,
+        `https://play-api.open-design.app/motion-api/games/neon-racer/play/v/${artifacts.zipSha}/index.html`,
         { headers: { Host: 'play-api.open-design.app', Origin: 'https://apps.open-design.ai' } },
       );
       assert.equal(isolatedPlayRes.status, 200);
@@ -458,14 +481,47 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       assert.equal(isolatedPlayRes.headers.get('referrer-policy'), 'no-referrer');
       assert.equal(isolatedPlayRes.headers.get('cross-origin-resource-policy'), 'cross-origin');
       assert.equal(isolatedPlayRes.headers.get('origin-agent-cluster'), '?1');
+      assert.equal(isolatedPlayRes.headers.get('cache-control'), 'public, max-age=86400, immutable');
       assert.match(await isolatedPlayRes.text(), /Neon Racer/);
 
-      const isolatedJsRes = await app.request(
+      const isolatedPinnedJsRes = await app.request(
+        `https://play-api.open-design.app/motion-api/games/neon-racer/play/v/${artifacts.zipSha}/app.js`,
+        { headers: { Host: 'play-api.open-design.app' } },
+      );
+      assert.equal(isolatedPinnedJsRes.status, 200);
+      assert.equal(isolatedPinnedJsRes.headers.get('cache-control'), 'public, max-age=86400, immutable');
+      assert.match(await isolatedPinnedJsRes.text(), /neon racer ok/);
+
+      // Mismatched artifact pin returns 404 (never silently serves another version under an immutable URL)
+      const stalePinRes = await app.request(
+        `https://play-api.open-design.app/motion-api/games/neon-racer/play/v/${'9'.repeat(64)}/app.js`,
+        { headers: { Host: 'play-api.open-design.app' } },
+      );
+      assert.equal(stalePinRes.status, 404);
+
+      // Unpinned mutable play URLs must require revalidation
+      const isolatedUnpinnedJsRes = await app.request(
         'https://play-api.open-design.app/motion-api/games/neon-racer/play/app.js',
         { headers: { Host: 'play-api.open-design.app' } },
       );
-      assert.equal(isolatedJsRes.status, 200);
-      assert.match(await isolatedJsRes.text(), /neon racer ok/);
+      assert.equal(isolatedUnpinnedJsRes.status, 200);
+      assert.equal(isolatedUnpinnedJsRes.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+
+      // Legacy `/games/:id/*` contract works on the repointed isolated play host (and not on main origin)
+      const legacyPlayRes = await app.request(
+        'https://play-api.open-design.app/games/neon-racer/index.html',
+        { headers: { Host: 'play-api.open-design.app' } },
+      );
+      assert.equal(legacyPlayRes.status, 200);
+      assert.equal(legacyPlayRes.headers.get('origin-agent-cluster'), '?1');
+      assert.equal(legacyPlayRes.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
+      assert.match(await legacyPlayRes.text(), /Neon Racer/);
+
+      const mainLegacyRes = await app.request(
+        'https://apps.open-design.ai/games/neon-racer/index.html',
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.doesNotMatch(await mainLegacyRes.text(), /Neon Racer/);
 
       // 4. Isolated GAME_PLAY_PUBLIC_ORIGIN MUST block non-play API routes and mutations
       const blockedListRes = await app.request('https://play-api.open-design.app/motion-api/games', {
@@ -478,12 +534,27 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       });
       assert.equal(blockedPostRes.status, 403);
 
-      // 5. Main origin serves verified bundle.zip with ETag 304 support
+      // 5. Main origin serves verified pinned & unpinned bundles with proper caching and ETag 304 support
+      const pinnedBundleRes = await app.request(
+        `https://apps.open-design.ai/motion-api/games/neon-racer/bundles/${artifacts.zipSha}.zip`,
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(pinnedBundleRes.status, 200);
+      assert.equal(pinnedBundleRes.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+      assert.equal(sha256(Buffer.from(await pinnedBundleRes.arrayBuffer())), artifacts.zipSha);
+
+      const wrongBundlePinRes = await app.request(
+        `https://apps.open-design.ai/motion-api/games/neon-racer/bundles/${'8'.repeat(64)}.zip`,
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(wrongBundlePinRes.status, 404);
+
       const bundleRes = await app.request('https://apps.open-design.ai/motion-api/games/neon-racer/bundle.zip', {
         headers: { Host: 'apps.open-design.ai' },
       });
       assert.equal(bundleRes.status, 200);
       assert.equal(bundleRes.headers.get('content-type'), 'application/zip');
+      assert.equal(bundleRes.headers.get('cache-control'), 'public, max-age=0, must-revalidate');
       const bundleEtag = bundleRes.headers.get('etag');
       assert.ok(bundleEtag);
       const bundleBytes = Buffer.from(await bundleRes.arrayBuffer());
@@ -552,6 +623,129 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
         { headers: { Host: 'apps.open-design.ai' } },
       );
       assert.equal(invalidLimitRes.status, 400);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('bounds disk cache via LRU eviction within the same publication and sweeps superseded entries without a new publish', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-budget-test-'));
+    try {
+      const artifacts = buildGameArchiveFixture();
+      let currentDelivery = buildPrismDeliveryFixture('prod', artifacts, PUBLICATION_ID);
+      let nowMs = 1_700_000_000_000;
+      const requests: string[] = [];
+
+      const catalog = new PrismGameCatalog('prod', {
+        publicOrigin: PUBLIC_ORIGIN,
+        internalOrigin: INTERNAL_ORIGIN,
+        cacheDir,
+        maxCacheBytes: 3_500, // Fits 1 materialized game (~2.2 KB), forcing LRU eviction when a 2nd game is materialized (~4.4 KB).
+        retirementGraceMs: 60_000,
+        ttlMs: 1_000,
+        now: () => nowMs,
+        fetchImpl: (input, init) => createMockPrismFetcher(currentDelivery, artifacts, requests)(input, init),
+      });
+
+      // 1. Materialize first game at t=0, then second game at t=+10s -> first game evicted by maxCacheBytes.
+      await catalog.materializeGame('neon-racer');
+      const unpackedRoot = path.join(cacheDir, 'unpacked');
+      assert.equal((await readdir(unpackedRoot)).length, 1);
+
+      nowMs += 10_000;
+      await catalog.materializeGame('solo-html-game');
+      const afterSecond = await readdir(unpackedRoot);
+      assert.equal(afterSecond.length, 1);
+      assert.ok(afterSecond[0]?.startsWith('solo-html-game-'));
+
+      // 2. Publish a new publication removing solo-html-game while within grace, then advance past grace with NO new publish.
+      const nextPubId = '7b2f4d19-2e30-4c9a-9a4a-94cf28c88f10';
+      const nextDelivery = buildPrismDeliveryFixture('prod', artifacts, nextPubId);
+      nextDelivery.locales.en.games = nextDelivery.locales.en.games.filter((g) => g.id !== 'solo-html-game');
+      nextDelivery.locales['zh-CN'].games = nextDelivery.locales['zh-CN'].games.filter((g) => g.id !== 'solo-html-game');
+      nextDelivery.locales['pt-br'].games = nextDelivery.locales['pt-br'].games.filter((g) => g.id !== 'solo-html-game');
+      currentDelivery = nextDelivery;
+
+      nowMs += 5_000; // Past ttlMs (1s) so refresh runs, but solo-html-game is still younger than retirementGraceMs (60s).
+      catalog.getPublication();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      assert.equal((await readdir(unpackedRoot)).length, 1);
+
+      // Advance past retirementGraceMs with the SAME publication (next === prev): refresh still sweeps superseded cache.
+      nowMs += 70_000;
+      catalog.getPublication();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      assert.equal((await readdir(unpackedRoot)).length, 0);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps official kit routes returning 200 even when the Prism publication fetcher fails', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-kits-test-'));
+    try {
+      const config = parseConfig({
+        NODE_ENV: 'test',
+        APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai',
+        PREVIEW_PUBLIC_ORIGIN: 'https://preview.open-design.ai',
+        GAME_PLAY_PUBLIC_ORIGIN: 'https://play-api.open-design.app',
+        PRISM_CONTENT_ENV: 'prod',
+        PRISM_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
+        PRISM_INTERNAL_ORIGIN: INTERNAL_ORIGIN,
+        PRISM_GAME_CATALOG_ENABLED: 'true',
+        PRISM_GAME_CACHE_DIR: cacheDir,
+        DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:5432/openmotion',
+        REDIS_URL: 'redis://127.0.0.1:6379',
+        AUTH_MODE: 'dev',
+        MODEL_GATEWAY_MODE: 'mock',
+      });
+
+      const authStore = new InMemoryAuthStore();
+      await authStore.ensureDevTenant({ workspaceId: config.DEV_WORKSPACE_ID, userId: config.DEV_USER_ID });
+      const { app } = createApiApp({
+        config,
+        db: {} as any,
+        storage: {
+          headObject: async () => null,
+          getObject: async () => null,
+          putObject: async () => ({ sha256: '0'.repeat(64), sizeBytes: 0, etag: 'e' }),
+          presignGet: async () => 'https://storage.example.test/obj',
+          presignPut: async () => 'https://storage.example.test/put',
+          deleteObject: async () => {},
+        } as any,
+        queues: {
+          enqueueMediaIngest: async () => 'job-1',
+          enqueueMediaGenerate: async () => 'job-2',
+          enqueueRenderExport: async () => 'job-3',
+          renderExport: {},
+        } as any,
+        eventBus: {
+          publish: async () => 0,
+          subscribe: async () => async () => {},
+          getRenderWorkersHealth: async () => [],
+        },
+        authStore,
+        authCache: new InMemoryAuthCache(),
+        mcpSessionStore: new InMemoryMcpSessionStore(),
+        disableWelcomeBootstrap: true,
+        runtimeRoot: REPO_ROOT,
+        prismGameFetcher: async () => {
+          throw new Error('Prism upstream unreachable');
+        },
+      });
+
+      const kitsRes = await app.request('https://apps.open-design.ai/motion-api/games/kits', {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(kitsRes.status, 200);
+      const kitsBody = await kitsRes.json() as { total: number; kits: Array<{ id: string }> };
+      assert.equal(kitsBody.total, 4);
+
+      const kitDetailRes = await app.request(
+        `https://apps.open-design.ai/motion-api/games/kits/${kitsBody.kits[0]!.id}`,
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(kitDetailRes.status, 200);
     } finally {
       await rm(cacheDir, { recursive: true, force: true });
     }

@@ -132,7 +132,7 @@ import { createArchivesRouter } from '../routes/archives.ts';
 import { createAssetRoutes } from '../routes/assets.ts';
 import { createCatalogRoutes } from '../routes/catalog.ts';
 import { createExportRoutes } from '../routes/exports.ts';
-import { createGameCatalogRoutes } from '../routes/games.ts';
+import { createGameCatalogRoutes, createIsolatedLegacyGamePlayRoutes } from '../routes/games.ts';
 import { createModelRoutes, type MediaJobPort } from '../routes/models.ts';
 import { createOnboardingRoutes } from '../routes/onboarding.ts';
 import { renderCloudInstallGuide } from '../services/cloud-onboarding.ts';
@@ -170,6 +170,7 @@ const MAX_ACTIVE_MEDIA_GENERATIONS = 20;
 const WELCOME_CACHE_LIMIT = 10_000;
 const PREVIEW_PROJECT_PATH_RE = /^\/api\/projects\/([^/]+)\/preview(?:\/.*)?$/;
 const PREVIEW_GAME_PLAY_PATH_RE = /^\/(?:motion-api|api)\/games\/([^/]+)\/play(?:\/.*)?$/;
+const LEGACY_STATIC_GAME_PLAY_PATH_RE = /^\/games\/([^/]+)(?:\/.*)?$/;
 const PREVIEW_FONT_VIEWER_ID = '00000000-0000-4000-8000-000000000000';
 
 export function resolveApiCorsAllowedOrigins(
@@ -2680,7 +2681,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
       return rejectIsolated(`Method ${method} is blocked on the isolated preview origin.`);
     }
 
-    const gamePlayMatch = gameCatalog.isPrismBacked ? PREVIEW_GAME_PLAY_PATH_RE.exec(pathname) : null;
+    const gamePlayMatch =
+      (gameCatalog.isPrismBacked ? PREVIEW_GAME_PLAY_PATH_RE.exec(pathname) : null)
+      ?? (isGamePlayHost ? LEGACY_STATIC_GAME_PLAY_PATH_RE.exec(pathname) : null);
 
     if (isGamePlayHost && !isPreviewHost) {
       const isLiveProbe = pathname === '/api/health/live';
@@ -2975,6 +2978,14 @@ export function createApiApp(deps: CreateApiAppDeps): {
   });
   app.route('/api/games', gameCatalogRoutes);
   app.route('/motion-api/games', gameCatalogRoutes);
+  app.route(
+    '/games',
+    createIsolatedLegacyGamePlayRoutes({
+      gameCatalog,
+      logger,
+      isIsolatedGamePlayRequest: (request) => isolatedGamePlayRequests.has(request),
+    }),
+  );
 
   // -------------------------------------------------------------------------
   // 6. Authenticated Cloud Integration, Runtime, Connect & Telemetry Endpoints
