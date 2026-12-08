@@ -192,7 +192,7 @@ export function buildLoginUrl(returnTo?: string, attribution?: { hookId?: string
   const target = returnTo ?? (typeof window !== 'undefined'
     ? `${window.location.pathname}${window.location.search}${window.location.hash}`
     : '/');
-  const params = new URLSearchParams({ returnTo: target || '/' });
+  const params = new URLSearchParams({ returnTo: target || '/', prompt: 'login' });
   if (attribution?.hookId) params.set('hook_id', attribution.hookId);
   if (attribution?.entryId) params.set('entry_id', attribution.entryId);
   const deviceId = attribution?.deviceId
@@ -703,7 +703,7 @@ export function AccountSettings({
   const signIn = (
     <Button variant="ghost" className="om-button h-auto" data-primary disabled={busy} onClick={signInWithOidc}>
       <RemixIcon name="login-box-line" size={17} />
-      {t('Sign in with OpenDesign')}
+      {t('Sign in')}
     </Button>
   );
 
@@ -778,7 +778,7 @@ export function AccountSettings({
           {signedOutGuide && (
             campaign ? (
               <SubscriptionGuide kind="sign-in">
-                <Button variant="plain" title={t('Sign in with OpenDesign')} disabled={busy} onClick={signInWithOidc}>
+                <Button variant="plain" title={t('Sign in')} disabled={busy} onClick={signInWithOidc}>
                   {t('Sign in now')}
                   <RemixIcon name="arrow-right-up-line" size={14} />
                 </Button>
@@ -789,7 +789,7 @@ export function AccountSettings({
                   <h2 className="om-title">{t('Sign in to start multimodal generation')}</h2>
                   <span className="om-badge" data-active="true">{t('Plus and above')}</span>
                 </div>
-                <p className="om-muted">{t('Sign in with OpenDesign to access your cloud workspace, personal access tokens, and unified image, video, speech and music generation.')}</p>
+                <p className="om-muted">{t('Sign in to access your workspace and personal access tokens.')}</p>
                 {capabilities}
                 {offerNote}
                 <div className="om-settings-actions">{signIn}</div>

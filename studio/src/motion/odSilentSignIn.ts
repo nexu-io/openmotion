@@ -55,6 +55,7 @@ function isEligibleEnvironment(): boolean {
   if (window.parent !== window) return false;
   if (isDesktopApp()) return false;
   if (!isCloudWebMode()) return false;
+  if (document.head.querySelector('meta[name="openmotion-oidc-silent-signin"][content="disabled"]')) return false;
   const nav = window.navigator as Navigator & { webdriver?: boolean };
   if (nav.webdriver || AUTOMATED_AGENT_RE.test(nav.userAgent ?? '')) return false;
   return true;

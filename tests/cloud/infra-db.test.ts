@@ -180,6 +180,27 @@ describe('P1 Infra Config Validation & Safety Latch', () => {
 });
 
 describe('S3 Tenant-Scoped Keyspace, Dual Clients & CORS Spec', () => {
+  it('signs readable OSS S3 URLs without unsupported response header overrides', async () => {
+    const storage = new StorageService({
+      bucket: 'fixtures', region: 'cn-beijing', endpoint: 'https://s3.oss-cn-beijing.aliyuncs.com',
+      accessKeyId: 'fixture-access-key', secretAccessKey: 'fixture-secret', forcePathStyle: false,
+    });
+    try {
+      const url = new URL(await storage.presignGet(workspaceBlobKey(WID_A, SHA_A), {
+        responseContentType: 'image/png', responseContentDisposition: 'inline',
+      }));
+      assert.equal(url.hostname, 'fixtures.s3.oss-cn-beijing.aliyuncs.com');
+      assert.equal(url.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
+      assert.equal(url.searchParams.has('response-content-type'), false);
+      assert.equal(url.searchParams.has('response-content-disposition'), false);
+      assert.equal(url.searchParams.has('response-cache-control'), false);
+      assert.equal(url.searchParams.get('X-Amz-Expires'), '7200');
+    } finally {
+      storage.internalClient.destroy();
+      storage.signerClient.destroy();
+    }
+  });
+
   it('builds exact frozen tenant and catalog keys', () => {
     assert.equal(workspaceBlobKey(WID_A, SHA_A), `workspaces/${WID_A}/blobs/${SHA_A}`);
     assert.equal(catalogBlobKey(SHA_A), `catalog/blobs/${SHA_A}`);

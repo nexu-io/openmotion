@@ -3,7 +3,7 @@ import { translate } from './I18n';
 import { importValidationMessage } from './importMessages';
 import { splitFailureMessage } from './editorErrors';
 import { systemMessage } from './systemMessages';
-import { languages } from './messages';
+import { applyBrandCopy, languages } from './messages';
 import { SCRIPT_DEPENDENCY_DELETE_MESSAGE } from '../utils/deleteScriptDependencies';
 import { toastErrorMessage } from '../components/ui/toastErrorMessage';
 
@@ -121,7 +121,7 @@ it('explains audio tasks and split resume rejections in every interface language
   for (const source of [...resumeRefusals, settled]) {
     for (const { locale } of languages) {
       const message = translate(locale, source);
-      if (locale === 'en') expect(message).toBe(source);
+      if (locale === 'en') expect(message).toBe(applyBrandCopy(source, locale));
       else expect(message).not.toBe(source);
     }
   }

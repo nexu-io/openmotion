@@ -74,6 +74,7 @@ export interface OidcClientConfig {
   discovery?: OidcDiscoveryDocument;
   jwks?: JWTVerifyGetKey;
   fetcher?: typeof fetch;
+  logger?: { warn(message: string, fields: Record<string, unknown>): void };
 }
 
 export function oidcConfigFromAppConfig(config: AppConfig): OidcClientConfig {
@@ -117,6 +118,8 @@ interface OidcTransactionRecord {
 }
 
 const OIDC_TX_TTL_SEC = 600; // 10 minutes
+// Independent hosts can cross a second boundary during a fresh token exchange.
+const OIDC_CLOCK_TOLERANCE_SEC = 5;
 
 export function oidcTxCacheKey(state: string): string {
   return `om:oidc:tx:${state}`;
@@ -149,6 +152,7 @@ export class OidcService {
 
   async discover(): Promise<OidcDiscoveryDocument> {
     if (this.cachedDiscovery && Date.now() < this.cachedDiscovery.expiresAt) {
+      this.assertIssuer(this.cachedDiscovery.doc.issuer);
       return this.cachedDiscovery.doc;
     }
     const url = `${this.cfg.issuer.replace(/\/$/, '')}/.well-known/openid-configuration`;
@@ -173,6 +177,7 @@ export class OidcService {
       );
     }
     const doc = (await response.json()) as Partial<OidcDiscoveryDocument>;
+    this.assertIssuer(doc.issuer);
     const jwksUri =
       typeof doc.jwks_uri === 'string' && doc.jwks_uri.trim().length > 0
         ? doc.jwks_uri.trim()
@@ -205,6 +210,12 @@ export class OidcService {
     return resolved;
   }
 
+  private assertIssuer(issuer: unknown): void {
+    if (issuer !== this.cfg.issuer.replace(/\/$/, '')) {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'OIDC discovery issuer mismatch', { status: 502 });
+    }
+  }
+
   async getJwks(): Promise<JWTVerifyGetKey | null> {
     if (this.cachedJwks) return this.cachedJwks;
     const doc = await this.discover();
@@ -233,6 +244,7 @@ export class OidcService {
         issuer: doc.issuer,
         audience: this.cfg.clientId,
         algorithms: [...SYMMETRIC_OIDC_ALGS],
+        clockTolerance: OIDC_CLOCK_TOLERANCE_SEC,
       });
       return verified.payload;
     }
@@ -246,6 +258,7 @@ export class OidcService {
         issuer: doc.issuer,
         audience: this.cfg.clientId,
         algorithms: [...ASYMMETRIC_OIDC_ALGS],
+        clockTolerance: OIDC_CLOCK_TOLERANCE_SEC,
       });
       return verified.payload;
     }
@@ -454,7 +467,13 @@ export class OidcService {
     let payload: JWTPayload;
     try {
       payload = await this.verifyIdToken(tokenJson.id_token, doc);
-    } catch {
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      const claim = error && typeof error === 'object' && 'claim' in error ? error.claim : undefined;
+      this.cfg.logger?.warn('OIDC id_token verification failed', {
+        code: typeof code === 'string' && /^ERR_[A-Z_]+$/.test(code) ? code : 'INVALID_ID_TOKEN',
+        ...(typeof claim === 'string' && ['iss', 'aud', 'exp', 'nbf', 'iat'].includes(claim) ? { claim } : {}),
+      });
       throw new CloudError('UNAUTHORIZED', 'OIDC id_token verification failed', { status: 401 });
     }
 
@@ -553,6 +572,7 @@ export class OidcService {
         issuer: doc.issuer,
         ...(audience ? { audience } : {}),
         algorithms: [...ASYMMETRIC_OIDC_ALGS],
+        clockTolerance: OIDC_CLOCK_TOLERANCE_SEC,
       });
       payload = verified.payload;
     } catch {

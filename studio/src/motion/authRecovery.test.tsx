@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
+import { translate } from '../i18n/messages';
 import {
   AUTH_PENDING_DRAFT_KEY,
   AuthRecoveryNotice,
@@ -187,11 +188,11 @@ describe('authRecovery (A01 / A03)', () => {
     });
     let banner = host.querySelector('[data-kind="auth_required"]')!;
     expect(banner.getAttribute('data-auth-state')).toBe('guest');
-    expect(banner.textContent).toContain('请先使用 OpenDesign 登录以继续。');
+    expect(banner.textContent).toContain(translate('zh-CN', 'Sign in with OpenDesign to continue.'));
     expect(banner.textContent).not.toContain('Your session has expired');
     expect(banner.textContent).not.toContain('草稿');
-    expect(banner.textContent).toContain('使用 OpenDesign 登录');
-    const guestSignInBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes('使用 OpenDesign 登录'))!;
+    expect(banner.textContent).toContain(translate('zh-CN', 'Sign in with OpenDesign'));
+    const guestSignInBtn = [...host.querySelectorAll('button')].find((b) => b.textContent?.includes(translate('zh-CN', 'Sign in with OpenDesign')))!;
     await act(async () => guestSignInBtn.click());
     expect(onGuestLogin).toHaveBeenCalledTimes(1);
     const guestLoginUrl = new URL(String(onGuestLogin.mock.calls[0]?.[0] ?? ''), 'https://cloud.example.test');
@@ -209,7 +210,7 @@ describe('authRecovery (A01 / A03)', () => {
       });
     });
     banner = host.querySelector('[data-kind="auth_required"]')!;
-    expect(banner.textContent).toContain('请先使用 OpenDesign 登录以继续，你输入的内容已保留。');
+    expect(banner.textContent).toContain(translate('zh-CN', 'Sign in with OpenDesign to continue. Your unsaved input is preserved.'));
 
     // 3. Real session expiration WITHOUT draft -> localized expired prompt without claiming a draft exists.
     window.sessionStorage.clear();
@@ -284,7 +285,7 @@ describe('authRecovery (A01 / A03)', () => {
       const guide = host.querySelector('[data-guest-auth-guide="true"]');
       expect(guide).not.toBeNull();
       expect(guide?.textContent).toContain('登录后查看你的资产');
-      expect(guide?.textContent).toContain('使用 OpenDesign 登录');
+      expect(guide?.textContent).toContain(translate('zh-CN', 'Sign in with OpenDesign'));
       expect(host.textContent).not.toContain('无法加载资产');
       expect(recoveryEvents).toHaveLength(0);
 

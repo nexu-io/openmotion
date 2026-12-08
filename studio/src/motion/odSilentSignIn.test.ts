@@ -32,6 +32,18 @@ afterEach(() => {
   odSilentSignInFrame.run = originalRun;
   vi.useRealTimers();
   document.body.innerHTML = '';
+  document.head.querySelector('meta[name="openmotion-oidc-silent-signin"]')?.remove();
+});
+
+it('publishes signed-out state immediately when self-hosted runtime disables provider iframe sync', () => {
+  const meta = document.createElement('meta');
+  meta.name = 'openmotion-oidc-silent-signin';
+  meta.content = 'disabled';
+  document.head.appendChild(meta);
+  odSilentSignInFrame.run = vi.fn(() => Promise.resolve());
+  expect(startOdSilentSignInIfEligible()).toBeNull();
+  expect(isOdSilentSignInPending()).toBe(false);
+  expect(odSilentSignInFrame.run).not.toHaveBeenCalled();
 });
 
 it('targets a prompt=none sign-in that lands on the lightweight same-origin page', () => {

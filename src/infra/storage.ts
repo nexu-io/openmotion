@@ -359,12 +359,16 @@ export class StorageService implements StoragePort {
   private readonly defaultPresignGetTtlSec: number;
   private readonly defaultPresignCacheWindowSec: number;
   private readonly publicOrigin?: string;
+  private readonly responseHeaderOverrides: boolean;
 
   constructor(options: StorageServiceOptions) {
     this.bucket = options.bucket;
     if (options.textRevisionDb) this.revisions = new TextRevisionStorage(options.textRevisionDb, this);
     this.internalClient = buildS3Client(options, options.endpoint);
     const signerEndpoint = options.publicEndpoint ?? options.endpoint;
+    // OSS's S3 compatibility API rejects response-* query overrides. Stored object
+    // metadata remains authoritative for content type on this endpoint.
+    this.responseHeaderOverrides = !signerEndpoint || !/(^|\.)s3\.oss-[a-z0-9-]+\.aliyuncs\.com$/.test(new URL(signerEndpoint).hostname);
     this.signerClient =
       signerEndpoint === options.endpoint
         ? this.internalClient
@@ -637,11 +641,11 @@ export class StorageService implements StoragePort {
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
-      ...(options.responseContentDisposition
+      ...(this.responseHeaderOverrides && options.responseContentDisposition
         ? { ResponseContentDisposition: options.responseContentDisposition }
         : {}),
-      ...(options.responseContentType ? { ResponseContentType: options.responseContentType } : {}),
-      ...(responseCacheControl ? { ResponseCacheControl: responseCacheControl } : {}),
+      ...(this.responseHeaderOverrides && options.responseContentType ? { ResponseContentType: options.responseContentType } : {}),
+      ...(this.responseHeaderOverrides && responseCacheControl ? { ResponseCacheControl: responseCacheControl } : {}),
     });
     return getSignedUrl(this.signerClient, command, {
       expiresIn,
