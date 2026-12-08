@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { I18nProvider, type Locale } from '../i18n/I18n';
+import { translate } from '../i18n/messages';
 import { AccountSettings, buildLoginUrl, type CloudAccountSummary, type PersonalAccessTokenRecord } from './AccountSettings';
 import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT } from './campaignAttribution';
 import { getBrowserTrackingDeviceId, resetBrowserTrackingDeviceIdForTests } from './trackingDeviceId';
@@ -354,9 +355,9 @@ it.each(['account', 'subscription'] as const)('shows the evergreen sign-in benef
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(BLACK_FRIDAY_ENDS_AT + 60_000);
   const page = await open({ state: 'signed-out' }, 'zh-CN', section);
-  expect(page.querySelector('.om-plan-guide h2')?.textContent).toBe('登录 OpenDesign，开始多模态生成');
+  expect(page.querySelector('.om-plan-guide h2')?.textContent).toBe(translate('zh-CN', 'Sign in to start multimodal generation'));
   expect(page.querySelector('.om-plan-guide .om-badge')?.textContent).toBe('Plus 及以上');
-  expect(page.querySelector('.om-plan-guide .om-button')?.textContent).toBe('使用 OpenDesign 登录');
+  expect(page.querySelector('.om-plan-guide .om-button')?.textContent).toBe(translate('zh-CN', 'Sign in'));
   expect([...page.querySelectorAll('.om-account-capabilities li')].map(item => item.textContent)).toEqual(['图片', '视频', '配音', '音乐']);
   expect(page.querySelector('[data-guide="upgrade"]')).toBeNull();
 });
@@ -528,7 +529,7 @@ it('shows the upgrade guide and honest billing notice when billing is unavailabl
   expect(upgrade.textContent).toContain('升级到 Plus');
   expect(new URL(upgrade.href).searchParams.get('od_entry_source')).toBe('openmotion_manage_subscription');
   expect(new URL(manage.href).searchParams.get('od_entry_source')).toBe('openmotion_manage_subscription');
-  expect(page.textContent).toContain('当前工作区暂无可用媒体模型，请前往 OpenDesign 查看或升级订阅方案。');
+  expect(page.textContent).toContain(translate('zh-CN', "Couldn't load your plan and balance. No media models are currently available for this workspace — check or upgrade your plan in OpenDesign."));
   expect(page.textContent).not.toContain('账户模型不受影响，可以照常使用');
 });
 
@@ -657,6 +658,7 @@ it('attaches the browser tracking device_id to buildLoginUrl for OIDC sign-in at
   const url = new URL(buildLoginUrl('/studio', { hookId: 'bf_banner', entryId: '11111111-1111-4111-8111-111111111111' }), 'https://cloud.example.test');
   expect(url.pathname).toBe('/auth/login');
   expect(url.searchParams.get('returnTo')).toBe('/studio');
+  expect(url.searchParams.get('prompt')).toBe('login');
   expect(url.searchParams.get('hook_id')).toBe('bf_banner');
   expect(url.searchParams.get('entry_id')).toBe('11111111-1111-4111-8111-111111111111');
   expect(url.searchParams.get('device_id')).toBe(deviceId);

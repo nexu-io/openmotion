@@ -148,6 +148,7 @@ const rawConfigSchema = z.object({
 
   // Local embedded CLI Agent bridge (opt-in for local dev only; strictly disabled in production)
   LOCAL_AGENT_BRIDGE_ENABLED: booleanEnv.default(false),
+  LOCAL_AGENT_OPERATOR_OIDC_SUB: optionalNonEmptyString,
   LOCAL_AGENT_DEFAULT_PROVIDER: z.enum(['claude', 'codex', 'workbuddy']).default('claude'),
   LOCAL_AGENT_TURN_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(1_800_000).default(600_000),
 });

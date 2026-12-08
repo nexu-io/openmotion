@@ -57,6 +57,38 @@ Remove all local state and volumes:
 docker compose -f deploy/docker-compose.yml down -v
 ```
 
+## Self-hosted Casdoor OIDC on a local workstation
+
+Use a dedicated Casdoor business organization and confidential OpenMotion application. Enable Authorization Code with S256 PKCE, `client_secret_post`, RS256 and `JWT-Standard`; request `openid profile email`. Register the exact callback, such as `http://127.0.0.1:4173/auth/callback`, and keep public sign-up disabled for an administrator-provisioned installation. The browser and API must use the same canonical issuer.
+
+Keep the complete native API runtime profile outside the checkout, for example `~/.config/openmotion/local-oidc.env` with mode `0600`. Preserve the existing database, Redis, storage and model-gateway settings. Configure `AUTH_MODE=oidc`, the canonical `APP_PUBLIC_ORIGIN`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, server-only `OIDC_CLIENT_SECRET`, exact `OIDC_CALLBACK_URL`, and a stable random `SESSION_SECRET` of at least 32 characters. Leave `OIDC_CLAIM_WORKSPACE` unset. For self-hosting, leave OpenDesign identity/One Tap credentials unset and disable `OPENDESIGN_BILLING_SYNC_ENABLED`.
+
+For native embedded Agents, retain `NODE_ENV=development`, explicitly enable `LOCAL_AGENT_BRIDGE_ENABLED=true` and set `LOCAL_AGENT_OPERATOR_OIDC_SUB` to the authorized operator's verified immutable subject. These settings do not enable host execution in production or install host CLIs in API containers. See [local Agent privileges](../docs/local-agents.md#oidc-local-operator-access).
+
+### Preserve an existing development workspace
+
+First verify the designated account's subject through an isolated real OIDC login and the trusted provider directory. Write a private identity JSON file with `issuer` and `target` (`oidcSub`, `email`, `displayName`, `avatarUrl`). Do not place this file, credentials or recovery records in Git. Pause local Agent turns and writes and stop the API before the final dry run/application.
+
+```sh
+node --env-file=/absolute/path/to/previous-runtime.env --experimental-strip-types scripts/adopt-dev-identity.ts --identity /absolute/private/identity.json --user-id <existing-user-uuid> --workspace-id <existing-workspace-uuid> --record /absolute/private/adoption.json
+node --env-file=/absolute/path/to/previous-runtime.env --experimental-strip-types scripts/adopt-dev-identity.ts --record /absolute/private/adoption.json --apply
+```
+
+The dry run writes only the private recovery record. Application checks ownership, memberships, subject collisions and the frozen content inventory in a database transaction, retains internal IDs, clears the synthetic dev plan, revokes old sessions/PATs/OAuth tokens and pending codes, and removes the selected user's cached auth/consent state. Repeating an applied record makes no additional changes. Cache failure or a failed database precondition stops application; revoked credentials are never restored by recovery.
+
+Launch the native API using the external OIDC profile after building Studio:
+
+```sh
+npm run build:studio
+node --env-file=/absolute/path/to/local-oidc.env --experimental-strip-types src/entrypoints/api.ts
+```
+
+`npm run dev` loads `.env.development`, and Compose uses its own environment interpolation. Verify the effective configuration of the launch path being used rather than editing a different profile. A dev process targeting an already adopted user is refused. Existing dev fixtures on separate databases remain supported.
+
+A deliberate local rollback uses the same private record with `--rollback --apply` after stopping conflicting writes. It checks the expected identity binding, preserves both existing and newer project content, and requires an explicit switch to the previous local launch profile. Test recovery on an isolated schema/database first; never restore the whole content database for routine authentication recovery.
+
+Use the [migration acceptance matrix](../docs/plans/2026-12-08-casdoor-oidc-migration.md#acceptance-and-validation) to verify real login, content retention, cross-account isolation, old-credential rejection, OAuth/PAT MCP, each previously working Agent, editing/upload/export, restart and provider-outage recovery. Browser logout ends the local OpenMotion session; Casdoor SSO can remain signed in. Interactive sign-in requests a fresh provider login and self-hosted shells disable hidden-frame session sync.
+
 ## Connect an AI Agent (Streamable HTTP MCP)
 
 OpenMotion exposes MCP directly over **Streamable HTTP** at `/mcp` without any local stdio process or container-exec wrapper.
@@ -108,6 +140,8 @@ All runtime variables are validated strictly by [`src/infra/config.ts`](../src/i
 | `OPENMOTION_TRACERT_SPM_A` | *(empty)* | Optional Tracert site identifier injected into Studio `index.html` at runtime by `api`. Leave empty to keep browser Tracert reporting disabled (zero SDK download, zero requests for self-hosted deployments). |
 | `OPENMOTION_TRACERT_ENDPOINT` | *(empty)* | Optional Tracert collector endpoint override (HTTPS URL or same-origin reverse-proxy path such as `/t/events`). Omit to use the SDK default collector when `OPENMOTION_TRACERT_SPM_A` is set. |
 | `RENDER_SHM_SIZE` / `RENDER_MEM_LIMIT` | `512m` / `2g` | Chromium `/dev/shm` and container memory limit on `worker-render`. Raise to `1g`–`2g` / `4g` on `>= 8 GiB` hosts. |
+
+Aliyun OSS S3 compatibility endpoints (`s3.oss-<region>.aliyuncs.com`) reject `response-*` overrides in presigned GET URLs. The storage adapter omits those parameters for these endpoints and uses stored object content types; per-request download filename and cache-header overrides are unavailable there. Other S3 endpoints retain the existing overrides and aligned signing windows.
 
 ### Web Sentry SourceMaps & Observability Guide
 

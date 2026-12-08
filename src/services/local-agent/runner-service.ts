@@ -54,6 +54,7 @@ export interface LocalAgentRunnerDeps {
     | 'AUTH_MODE'
     | 'DEV_PAT'
     | 'LOCAL_AGENT_BRIDGE_ENABLED'
+    | 'LOCAL_AGENT_OPERATOR_OIDC_SUB'
     | 'LOCAL_AGENT_DEFAULT_PROVIDER'
     | 'LOCAL_AGENT_TURN_TIMEOUT_MS'
   >;
@@ -116,6 +117,25 @@ export class LocalAgentRunnerService {
     }
   }
 
+  isOperator(auth: AuthContext): boolean {
+    return this.isEnabled() && this.deps.config.AUTH_MODE === auth.authMode && (auth.authMode === 'dev' ||
+      Boolean(this.deps.config.LOCAL_AGENT_OPERATOR_OIDC_SUB &&
+        auth.authUserId === this.deps.config.LOCAL_AGENT_OPERATOR_OIDC_SUB));
+  }
+
+  assertOperator(auth: AuthContext): void {
+    this.assertEnabled();
+    if (!this.isOperator(auth)) {
+      throw new CloudError('FORBIDDEN', 'Local Agent access is limited to this computer\'s designated operator.', {
+        status: 403, applied: false,
+      });
+    }
+  }
+
+  disabledStatus(): LocalAgentBridgeStatus {
+    return { enabled: false, defaultProvider: this.deps.config.LOCAL_AGENT_DEFAULT_PROVIDER, providers: [] };
+  }
+
   async getStatus(options?: { forceRefresh?: boolean }): Promise<LocalAgentBridgeStatus> {
     if (!this.isEnabled()) {
       return {
@@ -158,7 +178,7 @@ export class LocalAgentRunnerService {
   }
 
   async getProjectHistory(auth: AuthContext, projectId: string): Promise<LocalAgentProjectHistory> {
-    this.assertEnabled();
+    this.assertOperator(auth);
     const project = await loadProjectOrThrow(this.deps.db, auth.workspaceId, projectId, { auth });
     const conv = await this.workspaceConversation(auth, projectId);
     const threads = readThreadsFromSourceMeta(project.sourceMeta);
@@ -216,7 +236,7 @@ export class LocalAgentRunnerService {
     projectId: string,
     provider?: LocalAgentProviderId,
   ): Promise<{ projectId: string; threads: Partial<Record<LocalAgentProviderId, string>> }> {
-    this.assertEnabled();
+    this.assertOperator(auth);
     const project = await loadProjectOrThrow(this.deps.db, auth.workspaceId, projectId, { auth });
     const currentMeta =
       project.sourceMeta && typeof project.sourceMeta === 'object' ? { ...project.sourceMeta } : {};
@@ -237,6 +257,7 @@ export class LocalAgentRunnerService {
   }
 
   abortRun(auth: AuthContext, runId: string): boolean {
+    this.assertOperator(auth);
     this.assertEnabled();
     const active = this.activeByRunId.get(runId);
     if (!active || active.workspaceId !== auth.workspaceId) return false;
@@ -283,7 +304,7 @@ export class LocalAgentRunnerService {
     onEvent: (event: AgentStreamEvent) => void,
     externalSignal?: AbortSignal,
   ): Promise<void> {
-    this.assertEnabled();
+    this.assertOperator(auth);
 
     const adapter = this.adapters.get(request.provider);
     if (!adapter) {

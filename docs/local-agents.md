@@ -44,6 +44,15 @@ The [Assets workspace](assets.md) can execute conversations through an installed
 
 ## Embedded project conversations
 
+### OIDC local operator access
+
+A native local API can keep `NODE_ENV=development` and `LOCAL_AGENT_BRIDGE_ENABLED=true` while using `AUTH_MODE=oidc`. Set `LOCAL_AGENT_OPERATOR_OIDC_SUB` to the designated operator's immutable provider subject. Owning another workspace does not authorize host access. Without an exact subject match, status returns disabled with no provider metadata and execution, history, thread controls and WorkBuddy authorization return 403. Production continues to prohibit the host CLI bridge.
+
+OIDC turns receive a temporary user/workspace-scoped MCP PAT with no `workspace:admin` scope, a lifetime bounded by the turn timeout plus 60 seconds, and cleanup on completion, cancellation, timeout or failure. Auth-cache expiration covers an interrupted process. These credentials do not create entries in Account Settings. External Agents continue to use normal OAuth 2.1 or user-managed PATs; browser session cookies are never MCP credentials.
+
+For existing development content, use the documented [Casdoor identity-adoption procedure](../deploy/README.md#self-hosted-casdoor-oidc-on-a-local-workstation) before changing the active launch profile.
+
+
 On a local development server with `LOCAL_AGENT_BRIDGE_ENABLED=true`, Settings → General and the project Agent panel offer Claude Code, Codex and WorkBuddy. Select the default Agent and a model (or follow the Agent default); the selection persists in this browser. Conversations retain a separate session for each Agent on the same project. Replies and MCP tool activity stream into Studio. Stop terminates the active turn; resetting the selected Agent's thread preserves other Agents' threads. The bridge is disabled in production and executes on the local API computer.
 
 WorkBuddy uses the `cli/bin/codebuddy` launcher and lite engine bundled with its desktop application. This is a version-dependent integration, not a confirmed standalone WorkBuddy CLI distribution. Standard macOS installations under `/Applications` or `~/Applications` are detected. Other installation paths require the absolute `WORKBUDDY_CLI_PATH` pointing to that bundled launcher and a compatible `dist/codebuddy-lite-wb.mjs` beside it. `WORKBUDDY_CONFIG_DIR` defaults to `~/.workbuddy`; launch WorkBuddy once to create its cached product configuration. Model discovery exposes enabled CLI model IDs and names from that cache, without asserting current account entitlement.

@@ -3974,6 +3974,7 @@ describe('Cloud API Entrypoint — OAuth Agent Workspace Access & Cross-User Iso
       workspaceId,
       email: 'owner@example.test',
       displayName: 'Owner',
+      oidcSub: 'dev:local',
     });
     const rawAccessToken = `om_oat_${'a'.repeat(40)}`;
     const tokenHash = createHash('sha256').update(rawAccessToken).digest('hex');
@@ -4590,7 +4591,7 @@ describe('Cloud API Entrypoint — OAuth Agent Project Visibility', () => {
     const otherUserId = randomUUID();
     const workspaceId = config.DEV_WORKSPACE_ID;
     const clientId = 'oauth-client-visibility';
-    authStore.seedWorkspace({ userId, workspaceId, email: 'owner@example.test', displayName: 'Owner' });
+    authStore.seedWorkspace({ userId, workspaceId, email: 'owner@example.test', displayName: 'Owner', oidcSub: 'dev:local' });
     const rawAccessToken = `om_oat_${'v'.repeat(40)}`;
     await authStore.createOAuthToken({
       clientId,

@@ -33,6 +33,7 @@ async function requireAuth(
     throw new CloudError('UNAUTHORIZED', 'Authentication is required.', { status: 401, applied: false });
   }
   assertAuthAccess(auth, requirements);
+  deps.runner.assertOperator(auth);
   return auth;
 }
 
@@ -92,9 +93,6 @@ export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Varia
   async function signInOwner(c: Context<{ Variables: ProductRouteVariables }>) {
     const auth = await requireAuth(c, deps, { scope: 'projects:write', minRole: 'owner' });
     deps.runner.assertEnabled();
-    if (auth.authMode !== 'dev') {
-      throw new CloudError('FORBIDDEN', 'WorkBuddy host authorization is available only in local development mode.', { status: 403, applied: false });
-    }
     return `${auth.workspaceId}:${auth.userId}`;
   }
 
@@ -110,7 +108,10 @@ export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Varia
 
   // GET /motion-api/local-agent/status
   app.get('/status', async (c) => {
-    await requireAuth(c, deps, READ_REQ);
+    const auth = deps.resolveAuth ? await deps.resolveAuth(c) : c.get('auth');
+    if (!auth) throw new CloudError('UNAUTHORIZED', 'Authentication is required.', { status: 401, applied: false });
+    assertAuthAccess(auth, READ_REQ);
+    if (!deps.runner.isOperator(auth)) return c.json(deps.runner.disabledStatus(), 200);
     const forceRefresh = c.req.query('refresh') === '1' || c.req.query('refresh') === 'true';
     const status = await deps.runner.getStatus({ forceRefresh });
     return c.json(status, 200);

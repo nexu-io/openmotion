@@ -19,9 +19,51 @@ import {
   type AuthStore,
   type PatRecord,
 } from './store.ts';
+import { randomUUID } from 'node:crypto';
 
 const PAT_FORMAT_REGEX = /^om_pat_([a-f0-9]{8})_([A-Za-z0-9_-]{32,96})$/;
 const PAT_TOUCH_THROTTLE_SEC = 60;
+const EPHEMERAL_PAT_PREFIX = 'om:pat:ephemeral:';
+
+/** Server-only credentials for one bounded Agent turn; never enter the PAT directory. */
+export async function createEphemeralPat(
+  cache: AuthKeyValueCache,
+  auth: AuthContext,
+  lifetimeMs: number,
+): Promise<{ token: string; expiresAt: Date; cleanup: () => Promise<void> }> {
+  if (!Number.isInteger(lifetimeMs) || lifetimeMs < 1 || lifetimeMs > 1_860_000) {
+    throw new CloudError('INVALID_ARGUMENT', 'Invalid temporary Agent credential lifetime', { status: 400 });
+  }
+  const tokenPrefix = `om_pat_${randomHex(4)}`;
+  const token = `${tokenPrefix}_${randomBase64Url(36)}`;
+  const tokenHash = sha256Hex(token);
+  const expiresAt = new Date(Date.now() + lifetimeMs);
+  const record: PatRecord = {
+    id: randomUUID(), workspaceId: auth.workspaceId, userId: auth.userId,
+    name: 'Local Agent turn', tokenPrefix, tokenHash,
+    scopes: intersectScopesWithRole(DEFAULT_PAT_SCOPES, auth.role).filter(scope => auth.scopes.includes(scope)),
+    expiresAt, lastUsedAt: null, revokedAt: null, createdAt: new Date(),
+  };
+  const key = `${EPHEMERAL_PAT_PREFIX}${tokenHash}`;
+  await cache.set(key, JSON.stringify(record), Math.ceil(lifetimeMs / 1000));
+  return { token, expiresAt, cleanup: () => cache.del(key) };
+}
+
+async function readEphemeralPat(cache: AuthKeyValueCache | undefined, hash: string): Promise<PatRecord | null> {
+  const raw = await cache?.get(`${EPHEMERAL_PAT_PREFIX}${hash}`);
+  if (!raw) return null;
+  try {
+    const row = JSON.parse(raw) as PatRecord;
+    const expiresAt = new Date(row.expiresAt!);
+    if (row.tokenHash !== hash || !row.userId || !row.workspaceId || !row.id ||
+      !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() ||
+      row.revokedAt || !Array.isArray(row.scopes) ||
+      row.scopes.some(scope => !isValidPatScope(scope) || scope === 'workspace:admin')) return null;
+    return { ...row, expiresAt, createdAt: new Date(row.createdAt) };
+  } catch {
+    return null;
+  }
+}
 
 export function isPatToken(token: string): boolean {
   return PAT_FORMAT_REGEX.test(token);
@@ -162,7 +204,8 @@ export async function verifyPat(
 ): Promise<AuthContext | null> {
   if (!isPatToken(rawToken)) return null;
   const computedHash = sha256Hex(rawToken);
-  const row = await store.findActivePatByHash(computedHash);
+  const stored = await store.findActivePatByHash(computedHash);
+  const row = stored ?? await readEphemeralPat(options.cache, computedHash);
   if (!row) return null;
 
   if (!timingSafeStringEqual(computedHash, row.tokenHash)) {
@@ -176,13 +219,13 @@ export async function verifyPat(
 
   // Throttle `last_used_at` writes to at most once per minute per token.
   const throttleKey = `om:pat:touch:${row.id}`;
-  if (options.cache) {
+  if (stored && options.cache) {
     const recentlyTouched = await options.cache.get(throttleKey);
     if (!recentlyTouched) {
       await options.cache.set(throttleKey, '1', PAT_TOUCH_THROTTLE_SEC);
       void store.touchPat(row.id).catch(() => {});
     }
-  } else {
+  } else if (stored) {
     void store.touchPat(row.id).catch(() => {});
   }
 

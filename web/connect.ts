@@ -84,8 +84,8 @@ export function mountConnection(root: HTMLElement, options: { close: () => void;
     element('download-config').hidden = !info || blocked();
     element<HTMLButtonElement>('copy-setup').disabled = blocked();
     for (const id of ['copy-config', 'copy-preview-template']) element<HTMLButtonElement>(id).disabled = !info || blocked();
-    language.text(element('setup-prompt'), setupPrompt(info, host));
-    language.text(element('manual-config'), info ? manualConnection(info, host) : "Reconnect to the workspace to view the configuration.");
+    element('setup-prompt').textContent = setupPrompt(info, host);
+    element('manual-config').textContent = info ? manualConnection(info, host) : t("Reconnect to the workspace to view the configuration.");
     language.text(element('config-description'), host === 'deepseek' ? "Add this plugin entry to your Harness configuration, keeping your existing plugins." : host === 'chatgpt' ? "This workspace uses local stdio. A remote MCP service is not available yet." : "Use this configuration to connect, keeping your existing services.");
     language.text(element('connection-help'), host === 'deepseek'
       ? "Start the native service through @deepseek-ai/dsh-mcp-client. After reloading, call mcp__openmotion__openmotion_get_project to verify the workspace; DeepSeek model credentials are configured separately in Harness."

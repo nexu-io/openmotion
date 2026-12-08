@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import type { AgentStreamEvent, LocalAgentProviderStatus } from '../../shared/local-agent-chat.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { parseConfig } from '../../src/infra/config.ts';
+import { InMemoryAuthCache, InMemoryAuthStore, createEphemeralPat, verifyPat, listPats } from '../../src/auth/index.ts';
 import { createLocalAgentRoutes } from '../../src/routes/local-agent.ts';
 import {
   LocalAgentRunnerService,
@@ -311,6 +312,67 @@ describe('CodexCliAdapter stream parser and args', () => {
 });
 
 describe('createLocalAgentRoutes and LocalAgentRunnerService', () => {
+  for (const outcome of ['success', 'cancel', 'timeout', 'error'] as const) {
+    it(`revokes the scoped OIDC credential after Agent ${outcome}`, async () => {
+      const store = new InMemoryAuthStore();
+      store.seedWorkspace({ userId: USER_ID, workspaceId: WORKSPACE_ID, oidcSub: 'operator' });
+      const cache = new InMemoryAuthCache();
+      const auth: AuthContext = { ...TEST_AUTH, authMode: 'oidc', authMethod: 'session_cookie', authUserId: 'operator', scopes: [...TEST_AUTH.scopes, 'workspace:admin'] };
+      const { db } = makeFakeDb({ id: PROJECT_ID, workspaceId: WORKSPACE_ID, sessionId: SESSION_ID, title: 'Demo', sourceMeta: null });
+      const { workspace } = makeFakeWorkspace();
+      let token = '';
+      const adapter: LocalAgentAdapter = { id: 'claude', label: 'Fixture', bin: 'fixture',
+        async detect() { return { id: 'claude', label: 'Fixture', bin: 'fixture', installed: true, models: [] }; },
+        async runTurn(input) {
+          const current = await verifyPat(store, input.mcp.bearerToken, { authMode: 'oidc', cache });
+          assert.ok(current);
+          assert.equal(current.scopes.includes('workspace:admin'), false);
+          if (outcome === 'error') throw new Error('Controlled provider error');
+          return { text: 'Completed', thinking: '', aborted: outcome === 'cancel', timedOut: outcome === 'timeout' };
+        },
+      };
+      const runner = new LocalAgentRunnerService({ config: parseConfig(baseEnv({
+        AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.test', OIDC_CLIENT_ID: 'motion',
+        SESSION_SECRET: '0'.repeat(32), LOCAL_AGENT_BRIDGE_ENABLED: 'true', LOCAL_AGENT_OPERATOR_OIDC_SUB: 'operator',
+      })), db, workspace, adapters: [adapter],
+        async resolveMcpConnection(current) {
+          const credential = await createEphemeralPat(cache, current, 660_000);
+          token = credential.token;
+          return { connection: { mcpUrl: 'http://127.0.0.1:4173/mcp', bearerToken: token }, cleanup: credential.cleanup };
+        },
+      });
+      const events: AgentStreamEvent[] = [];
+      await runner.runTurn(auth, PROJECT_ID, { provider: 'claude', prompt: 'Read this project' }, event => events.push(event));
+      assert.ok(token);
+      assert.equal(await verifyPat(store, token, { authMode: 'oidc', cache }), null);
+      assert.deepEqual(await listPats(store, auth), []);
+      assert.ok(events.some(event => event.type === (outcome === 'success' ? 'run_completed' : outcome === 'cancel' ? 'run_aborted' : 'run_failed')));
+    });
+  }
+  it('hides host state and denies every local route for non-operator OIDC workspace owners', async () => {
+    const { db } = makeFakeDb({ id: PROJECT_ID, workspaceId: WORKSPACE_ID, sessionId: SESSION_ID, title: 'Demo', sourceMeta: null });
+    const { workspace } = makeFakeWorkspace();
+    const runner = new LocalAgentRunnerService({ config: parseConfig(baseEnv({
+      AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.test', OIDC_CLIENT_ID: 'motion',
+      SESSION_SECRET: '0'.repeat(32), LOCAL_AGENT_BRIDGE_ENABLED: 'true', LOCAL_AGENT_OPERATOR_OIDC_SUB: 'designated-operator',
+    })), db, workspace, adapters: [] });
+    const auth: AuthContext = { ...TEST_AUTH, authMode: 'oidc', authMethod: 'session_cookie', authUserId: 'different-owner' };
+    const routes = createLocalAgentRoutes({ runner, resolveAuth: () => auth });
+    assert.deepEqual((await (await routes.request('/status')).json() as { providers: unknown[] }).providers, []);
+    assert.equal((await (await routes.request('/status')).json() as { enabled: boolean }).enabled, false);
+    for (const [method, url] of [
+      ['GET', `/projects/${PROJECT_ID}/history`], ['DELETE', `/projects/${PROJECT_ID}/thread`],
+      ['POST', `/projects/${PROJECT_ID}/turns`], ['POST', '/runs/unknown/abort'],
+      ['GET', '/workbuddy/sign-in'], ['POST', '/workbuddy/sign-in'], ['POST', '/workbuddy/sign-in/unknown/cancel'],
+    ]) assert.equal((await routes.request(url, { method })).status, 403, `${method} ${url}`);
+    assert.equal(runner.isOperator({ ...auth, authUserId: 'designated-operator' }), true);
+    assert.equal(runner.isOperator({ ...auth, authMode: 'dev' }), false);
+    const withoutBinding = new LocalAgentRunnerService({ config: parseConfig(baseEnv({
+      AUTH_MODE: 'oidc', OIDC_ISSUER: 'https://idp.example.test', OIDC_CLIENT_ID: 'motion',
+      SESSION_SECRET: '0'.repeat(32), LOCAL_AGENT_BRIDGE_ENABLED: 'true',
+    })), db, workspace, adapters: [] });
+    assert.equal(withoutBinding.isOperator({ ...auth, authUserId: 'designated-operator' }), false);
+  });
   it('blocks history and turns with 403 when LOCAL_AGENT_BRIDGE_ENABLED=false', async () => {
     const { db } = makeFakeDb({
       id: PROJECT_ID,
