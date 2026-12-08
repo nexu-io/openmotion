@@ -38,6 +38,7 @@ const MAX_PUBLICATION_BYTES = 64 * 1024 * 1024;
 const ARCHIVE_TIMEOUT_MS = 60_000;
 const RETIREMENT_GRACE_MS = 60 * 60 * 1000;
 const DEFAULT_MAX_CACHE_BYTES = Math.floor(2.5 * 1024 * 1024 * 1024);
+const MAX_CONCURRENT_MATERIALIZATIONS = 4;
 const IMMUTABLE_PLAY_CACHE_CONTROL = 'public, max-age=86400, immutable';
 const REVALIDATE_PLAY_CACHE_CONTROL = 'public, max-age=0, must-revalidate';
 const IMMUTABLE_BUNDLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -708,6 +709,9 @@ export class PrismGameCatalog {
   private readonly inflightMaterializations = new Map<string, Promise<MaterializedGame>>();
   private readonly bundleMetaCache = new Map<string, PrismBundleMeta>();
   private readonly activeCacheKeys = new Map<string, number>();
+  private readonly evictingCacheKeys = new Set<string>();
+  private activeMaterializations = 0;
+  private readonly materializationWaiters: Array<() => void> = [];
   private cleanupPromise: Promise<void> | null = null;
 
   constructor(environment: PrismEnvironment, options: PrismGameCatalogOptions = {}) {
@@ -820,17 +824,54 @@ export class PrismGameCatalog {
     };
   }
 
-  private async withCachePin<T>(keys: readonly string[], fn: () => Promise<T>): Promise<T> {
-    for (const key of keys) {
-      this.activeCacheKeys.set(key, (this.activeCacheKeys.get(key) ?? 0) + 1);
+  private async withMaterializationSlot<T>(fn: () => Promise<T>): Promise<T> {
+    while (this.activeMaterializations >= MAX_CONCURRENT_MATERIALIZATIONS) {
+      await new Promise<void>((resolve) => {
+        this.materializationWaiters.push(resolve);
+      });
     }
+    this.activeMaterializations += 1;
     try {
       return await fn();
     } finally {
+      this.activeMaterializations -= 1;
+      const next = this.materializationWaiters.shift();
+      next?.();
+    }
+  }
+
+  /**
+   * Synchronously acquires active read pins for `keys` iff none of them are currently
+   * selected for eviction. Because JS executes the check + increment without awaiting,
+   * an entry can never both be evicted and acquired by a concurrent reader.
+   */
+  private tryAcquireCachePin(keys: readonly string[]): (() => void) | null {
+    for (const key of keys) {
+      if (this.evictingCacheKeys.has(key)) return null;
+    }
+    for (const key of keys) {
+      this.activeCacheKeys.set(key, (this.activeCacheKeys.get(key) ?? 0) + 1);
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
       for (const key of keys) {
         const next = (this.activeCacheKeys.get(key) ?? 1) - 1;
         if (next <= 0) this.activeCacheKeys.delete(key);
         else this.activeCacheKeys.set(key, next);
+      }
+    };
+  }
+
+  private async acquireCachePinAfterEviction(keys: readonly string[]): Promise<() => void> {
+    while (true) {
+      const release = this.tryAcquireCachePin(keys);
+      if (release) return release;
+      if (this.cleanupPromise) {
+        await this.cleanupPromise;
+      } else {
+        await Promise.resolve();
       }
     }
   }
@@ -844,28 +885,46 @@ export class PrismGameCatalog {
     const bundleZipName = `${pinnedArtifactSha}.zip`;
     const bundleZipPath = path.join(objectsDir, bundleZipName);
 
-    if (!(await pathExists(readyPath)) || !(await pathExists(bundleZipPath))) return null;
-    const marker = parseReadyMarker(await readFile(readyPath, 'utf8').catch(() => ''));
-    if (!marker || marker.artifactSha256 !== pinnedArtifactSha) return null;
-    if (!(await pathExists(path.join(unpackedDir, 'index.html')))) return null;
+    const release = this.tryAcquireCachePin([unpackedDirName, bundleZipName]);
+    if (!release) return null;
+    try {
+      if (!(await pathExists(readyPath)) || !(await pathExists(bundleZipPath))) return null;
+      const marker = parseReadyMarker(await readFile(readyPath, 'utf8').catch(() => ''));
+      if (!marker || marker.artifactSha256 !== pinnedArtifactSha) return null;
+      if (!(await pathExists(path.join(unpackedDir, 'index.html')))) return null;
 
-    const nowDate = new Date(this.now());
-    void utimes(unpackedDir, nowDate, nowDate).catch(() => undefined);
-    void utimes(bundleZipPath, nowDate, nowDate).catch(() => undefined);
-    this.bundleMetaCache.set(`${id}:${pinnedArtifactSha}`, {
-      bundleSha256: marker.bundleSha256,
-      bundleBytes: marker.bundleBytes,
+      const nowDate = new Date(this.now());
+      void utimes(unpackedDir, nowDate, nowDate).catch(() => undefined);
+      void utimes(bundleZipPath, nowDate, nowDate).catch(() => undefined);
+      this.bundleMetaCache.set(`${id}:${pinnedArtifactSha}`, {
+        bundleSha256: marker.bundleSha256,
+        bundleBytes: marker.bundleBytes,
+      });
+      return {
+        id,
+        sha256: pinnedArtifactSha,
+        bundleSha256: marker.bundleSha256,
+        bundleBytes: marker.bundleBytes,
+        unpackedDir,
+        unpackedDirName,
+        bundleZipPath,
+        bundleZipName,
+      };
+    } finally {
+      release();
+    }
+  }
+
+  private materializeEntry(entry: PrismGameEntry, artifact: PrismGameArtifact): Promise<MaterializedGame> {
+    const key = `${entry.id}:${artifact.sha256}`;
+    const existing = this.inflightMaterializations.get(key);
+    if (existing) return existing;
+
+    const promise = this.withMaterializationSlot(() => this.ensureMaterialized(entry, artifact)).finally(() => {
+      this.inflightMaterializations.delete(key);
     });
-    return {
-      id,
-      sha256: pinnedArtifactSha,
-      bundleSha256: marker.bundleSha256,
-      bundleBytes: marker.bundleBytes,
-      unpackedDir,
-      unpackedDirName,
-      bundleZipPath,
-      bundleZipName,
-    };
+    this.inflightMaterializations.set(key, promise);
+    return promise;
   }
 
   async materializeGame(id: string): Promise<MaterializedGame> {
@@ -880,17 +939,7 @@ export class PrismGameCatalog {
         applied: false,
       });
     }
-
-    const { sha256 } = entry.artifact;
-    const key = `${id}:${sha256}`;
-    const existing = this.inflightMaterializations.get(key);
-    if (existing) return existing;
-
-    const promise = this.ensureMaterialized(entry, entry.artifact).finally(() => {
-      this.inflightMaterializations.delete(key);
-    });
-    this.inflightMaterializations.set(key, promise);
-    return promise;
+    return this.materializeEntry(entry, entry.artifact);
   }
 
   private async ensureMaterialized(entry: PrismGameEntry, artifact: PrismGameArtifact): Promise<MaterializedGame> {
@@ -904,115 +953,124 @@ export class PrismGameCatalog {
     const unpackedDirName = `${entry.id}-${artifact.sha256.slice(0, 16)}`;
     const unpackedDir = path.join(unpackedRoot, unpackedDirName);
 
-    await mkdir(objectsDir, { recursive: true });
-    await mkdir(unpackedRoot, { recursive: true });
-
-    let rawBytes: Buffer;
+    const releaseWritePin = await this.acquireCachePinAfterEviction([unpackedDirName, bundleZipName]);
+    let materialized: MaterializedGame;
     try {
-      const response = await this.fetchImpl(artifact.url, {
-        redirect: 'error',
-        signal: AbortSignal.timeout(ARCHIVE_TIMEOUT_MS),
-      });
-      rawBytes = await boundedMediaBody(response, MAX_GAME_BUNDLE_BYTES);
-    } catch (error) {
-      throw new CloudError(
-        'TEMPLATE_MEDIA_UNAVAILABLE',
-        `Failed to fetch game template '${entry.id}' from Prism storage`,
-        { status: 502, applied: false, details: { reason: error instanceof Error ? error.message : String(error) } },
-      );
-    }
+      const rechecked = await this.findCachedMaterialization(entry.id, artifact.sha256);
+      if (rechecked) return rechecked;
 
-    const actualDigest = mediaDigest(rawBytes);
-    if (actualDigest !== artifact.sha256) {
-      throw new CloudError('TEMPLATE_MEDIA_UNAVAILABLE', `Integrity check failed for game template '${entry.id}'`, {
-        status: 502,
-        applied: false,
-      });
-    }
+      await mkdir(objectsDir, { recursive: true });
+      await mkdir(unpackedRoot, { recursive: true });
 
-    let fileMap: Map<string, Buffer>;
-    let zipBytes: Buffer;
-
-    if (isZipBuffer(rawBytes)) {
-      const unzipped = readProjectZip(rawBytes);
-      fileMap = new Map();
-      for (const [relative, data] of unzipped) {
-        if (!includedGameBundlePath(relative)) continue;
-        fileMap.set(relative, data);
+      let rawBytes: Buffer;
+      try {
+        const response = await this.fetchImpl(artifact.url, {
+          redirect: 'error',
+          signal: AbortSignal.timeout(ARCHIVE_TIMEOUT_MS),
+        });
+        rawBytes = await boundedMediaBody(response, MAX_GAME_BUNDLE_BYTES);
+      } catch (error) {
+        throw new CloudError(
+          'TEMPLATE_MEDIA_UNAVAILABLE',
+          `Failed to fetch game template '${entry.id}' from Prism storage`,
+          { status: 502, applied: false, details: { reason: error instanceof Error ? error.message : String(error) } },
+        );
       }
-      const rawIndex = fileMap.get('index.html');
-      if (!rawIndex) {
-        throw new CloudError('TEMPLATE_MEDIA_UNAVAILABLE', `Game template archive '${entry.id}' is missing index.html`, {
+
+      const actualDigest = mediaDigest(rawBytes);
+      if (actualDigest !== artifact.sha256) {
+        throw new CloudError('TEMPLATE_MEDIA_UNAVAILABLE', `Integrity check failed for game template '${entry.id}'`, {
           status: 502,
           applied: false,
         });
       }
-      const prepared = prepareStaticPlayHtml(rawIndex, entry.id);
-      fileMap.set('index.html', prepared.html);
-      if (!fileMap.has('game.json')) {
-        fileMap.set('game.json', synthesizeGameJson(entry));
+
+      let fileMap: Map<string, Buffer>;
+      let zipBytes: Buffer;
+
+      if (isZipBuffer(rawBytes)) {
+        const unzipped = readProjectZip(rawBytes);
+        fileMap = new Map();
+        for (const [relative, data] of unzipped) {
+          if (!includedGameBundlePath(relative)) continue;
+          fileMap.set(relative, data);
+        }
+        const rawIndex = fileMap.get('index.html');
+        if (!rawIndex) {
+          throw new CloudError('TEMPLATE_MEDIA_UNAVAILABLE', `Game template archive '${entry.id}' is missing index.html`, {
+            status: 502,
+            applied: false,
+          });
+        }
+        const prepared = prepareStaticPlayHtml(rawIndex, entry.id);
+        fileMap.set('index.html', prepared.html);
+        if (!fileMap.has('game.json')) {
+          fileMap.set('game.json', synthesizeGameJson(entry));
+        }
+        zipBytes = rawBytes;
+      } else {
+        const prepared = prepareStaticPlayHtml(rawBytes, entry.id);
+        const gameJson = synthesizeGameJson(entry);
+        fileMap = new Map<string, Buffer>([
+          ['index.html', prepared.html],
+          ['game.json', gameJson],
+        ]);
+        zipBytes = deflateZip([
+          { name: 'index.html', data: rawBytes },
+          { name: 'game.json', data: gameJson },
+        ]);
       }
-      zipBytes = rawBytes;
-    } else {
-      const prepared = prepareStaticPlayHtml(rawBytes, entry.id);
-      const gameJson = synthesizeGameJson(entry);
-      fileMap = new Map<string, Buffer>([
-        ['index.html', prepared.html],
-        ['game.json', gameJson],
-      ]);
-      zipBytes = deflateZip([
-        { name: 'index.html', data: rawBytes },
-        { name: 'game.json', data: gameJson },
-      ]);
-    }
 
-    const bundleSha256 = isZipBuffer(rawBytes) ? artifact.sha256 : mediaDigest(zipBytes);
-    const bundleBytes = zipBytes.byteLength;
+      const bundleSha256 = isZipBuffer(rawBytes) ? artifact.sha256 : mediaDigest(zipBytes);
+      const bundleBytes = zipBytes.byteLength;
 
-    const tmpZip = `${bundleZipPath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
-    try {
-      await writeFile(tmpZip, zipBytes);
-      await rename(tmpZip, bundleZipPath);
-    } finally {
-      await rm(tmpZip, { force: true }).catch(() => undefined);
-    }
-
-    const tmpDir = path.join(unpackedRoot, `.stage-${entry.id}-${process.pid}-${Math.random().toString(16).slice(2)}`);
-    try {
-      await mkdir(tmpDir, { recursive: true });
-      for (const [relative, data] of fileMap) {
-        if (!isSafeRelativePlayPath(relative)) continue;
-        const dest = path.join(tmpDir, relative);
-        await mkdir(path.dirname(dest), { recursive: true });
-        await writeFile(dest, data);
+      const tmpZip = `${bundleZipPath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
+      try {
+        await writeFile(tmpZip, zipBytes);
+        await rename(tmpZip, bundleZipPath);
+      } finally {
+        await rm(tmpZip, { force: true }).catch(() => undefined);
       }
-      const readyPayload: ReadyMarker = {
-        artifactSha256: artifact.sha256,
+
+      const tmpDir = path.join(unpackedRoot, `.stage-${entry.id}-${process.pid}-${Math.random().toString(16).slice(2)}`);
+      try {
+        await mkdir(tmpDir, { recursive: true });
+        for (const [relative, data] of fileMap) {
+          if (!isSafeRelativePlayPath(relative)) continue;
+          const dest = path.join(tmpDir, relative);
+          await mkdir(path.dirname(dest), { recursive: true });
+          await writeFile(dest, data);
+        }
+        const readyPayload: ReadyMarker = {
+          artifactSha256: artifact.sha256,
+          bundleSha256,
+          bundleBytes,
+        };
+        await writeFile(path.join(tmpDir, '.ready'), `${JSON.stringify(readyPayload)}\n`, 'utf8');
+        await rm(unpackedDir, { recursive: true, force: true });
+        await rename(tmpDir, unpackedDir);
+        const nowDate = new Date(this.now());
+        await utimes(unpackedDir, nowDate, nowDate).catch(() => undefined);
+        await utimes(bundleZipPath, nowDate, nowDate).catch(() => undefined);
+      } finally {
+        await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+      }
+
+      this.bundleMetaCache.set(`${entry.id}:${artifact.sha256}`, { bundleSha256, bundleBytes });
+
+      materialized = {
+        id: entry.id,
+        sha256: artifact.sha256,
         bundleSha256,
         bundleBytes,
+        unpackedDir,
+        unpackedDirName,
+        bundleZipPath,
+        bundleZipName,
       };
-      await writeFile(path.join(tmpDir, '.ready'), `${JSON.stringify(readyPayload)}\n`, 'utf8');
-      await rm(unpackedDir, { recursive: true, force: true });
-      await rename(tmpDir, unpackedDir);
-      const nowDate = new Date(this.now());
-      await utimes(unpackedDir, nowDate, nowDate).catch(() => undefined);
-      await utimes(bundleZipPath, nowDate, nowDate).catch(() => undefined);
     } finally {
-      await rm(tmpDir, { recursive: true, force: true }).catch(() => undefined);
+      releaseWritePin();
     }
-
-    this.bundleMetaCache.set(`${entry.id}:${artifact.sha256}`, { bundleSha256, bundleBytes });
-
-    const materialized: MaterializedGame = {
-      id: entry.id,
-      sha256: artifact.sha256,
-      bundleSha256,
-      bundleBytes,
-      unpackedDir,
-      unpackedDirName,
-      bundleZipPath,
-      bundleZipName,
-    };
 
     await this.enforceCacheBudget(this.cached, new Set([unpackedDirName, bundleZipName])).catch((error) => {
       this.onRefreshError?.(error);
@@ -1027,48 +1085,77 @@ export class PrismGameCatalog {
     const pinnedSha = pinnedMatch?.[1];
     const cleanPath = (pinnedMatch ? (pinnedMatch[2] ?? '') : trimmed).replace(/^\/+/, '') || 'index.html';
 
-    let materialized: MaterializedGame;
-    if (pinnedSha) {
-      if (typeof id !== 'string' || !GAME_TEMPLATE_ID_PATTERN.test(id) || !isListedGameTemplate(id)) {
-        throw new CloudError('NOT_FOUND', `Game template '${id}' not found`, { status: 404, applied: false });
-      }
-      const snapshot = await this.getSnapshot({ requirePublication: true });
-      const entry = snapshot.byId.get(id);
-      if (entry?.artifact?.sha256 === pinnedSha) {
-        materialized = await this.materializeGame(id);
-      } else {
-        const cached = await this.findCachedMaterialization(id, pinnedSha);
-        if (!cached) {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      let materialized: MaterializedGame;
+      if (pinnedSha) {
+        if (typeof id !== 'string' || !GAME_TEMPLATE_ID_PATTERN.test(id) || !isListedGameTemplate(id)) {
+          throw new CloudError('NOT_FOUND', `Game template '${id}' not found`, { status: 404, applied: false });
+        }
+        const snapshot = await this.getSnapshot({ requirePublication: true });
+        const entry = snapshot.byId.get(id);
+        if (entry?.artifact?.sha256 === pinnedSha) {
+          // Materialize the exact checked entry/artifact directly so an interleaved publication
+          // refresh can never serve a new artifact under an older immutable pinned URL.
+          materialized = await this.materializeEntry(entry, entry.artifact);
+        } else {
+          const cached = await this.findCachedMaterialization(id, pinnedSha);
+          if (!cached) {
+            throw new CloudError('NOT_FOUND', `Pinned game asset '${id}@${pinnedSha.slice(0, 12)}' not found`, {
+              status: 404,
+              applied: false,
+            });
+          }
+          materialized = cached;
+        }
+        if (materialized.sha256 !== pinnedSha) {
           throw new CloudError('NOT_FOUND', `Pinned game asset '${id}@${pinnedSha.slice(0, 12)}' not found`, {
             status: 404,
             applied: false,
           });
         }
-        materialized = cached;
+      } else {
+        materialized = await this.materializeGame(id);
       }
-    } else {
-      materialized = await this.materializeGame(id);
+
+      const releasePin = this.tryAcquireCachePin([materialized.unpackedDirName, materialized.bundleZipName]);
+      if (!releasePin) {
+        if (this.cleanupPromise) await this.cleanupPromise;
+        continue;
+      }
+      try {
+        if (!(await pathExists(path.join(materialized.unpackedDir, '.ready')))) {
+          if (attempt === 0) continue;
+          throw new CloudError('NOT_FOUND', `Game play asset '${id}/${cleanPath}' not found`, {
+            status: 404,
+            applied: false,
+          });
+        }
+        const resolved = await resolveContainedFile(materialized.unpackedDir, cleanPath);
+        if (!resolved) {
+          throw new CloudError('NOT_FOUND', `Game play asset '${id}/${cleanPath}' not found`, {
+            status: 404,
+            applied: false,
+          });
+        }
+        const bytes = await readFile(resolved);
+        const nowDate = new Date(this.now());
+        void utimes(materialized.unpackedDir, nowDate, nowDate).catch(() => undefined);
+        const etag = `"sha256:${createHash('sha256').update(bytes).digest('hex')}"`;
+        return {
+          bytes,
+          mimeType: contentTypeForStaticGamePath(cleanPath),
+          etag,
+          sizeBytes: bytes.byteLength,
+          cacheControl: pinnedSha ? IMMUTABLE_PLAY_CACHE_CONTROL : REVALIDATE_PLAY_CACHE_CONTROL,
+        };
+      } finally {
+        releasePin();
+      }
     }
 
-    return await this.withCachePin([materialized.unpackedDirName, materialized.bundleZipName], async () => {
-      const resolved = await resolveContainedFile(materialized.unpackedDir, cleanPath);
-      if (!resolved) {
-        throw new CloudError('NOT_FOUND', `Game play asset '${id}/${cleanPath}' not found`, {
-          status: 404,
-          applied: false,
-        });
-      }
-      const bytes = await readFile(resolved);
-      const nowDate = new Date(this.now());
-      void utimes(materialized.unpackedDir, nowDate, nowDate).catch(() => undefined);
-      const etag = `"sha256:${createHash('sha256').update(bytes).digest('hex')}"`;
-      return {
-        bytes,
-        mimeType: contentTypeForStaticGamePath(cleanPath),
-        etag,
-        sizeBytes: bytes.byteLength,
-        cacheControl: pinnedSha ? IMMUTABLE_PLAY_CACHE_CONTROL : REVALIDATE_PLAY_CACHE_CONTROL,
-      };
+    throw new CloudError('NOT_FOUND', `Game play asset '${id}/${cleanPath}' not found`, {
+      status: 404,
+      applied: false,
     });
   }
 
@@ -1076,34 +1163,64 @@ export class PrismGameCatalog {
     if (expectedBundleSha !== undefined && !isSha256Hex(expectedBundleSha)) {
       throw new CloudError('NOT_FOUND', `Invalid game bundle version for '${id}'`, { status: 404, applied: false });
     }
-    const materialized = await this.materializeGame(id);
-    return await this.withCachePin([materialized.unpackedDirName, materialized.bundleZipName], async () => {
-      if (expectedBundleSha && materialized.bundleSha256 !== expectedBundleSha) {
-        // Also check whether a recently superseded cached materialization for this id matches expectedBundleSha.
-        const unpackedRoot = path.join(this.cacheDir, 'unpacked');
-        const entries = await readdir(unpackedRoot, { withFileTypes: true }).catch(() => []);
-        const prefix = `${id}-`;
-        let fallbackZipPath: string | null = null;
-        for (const item of entries) {
-          if (!item.isDirectory() || !item.name.startsWith(prefix)) continue;
-          const marker = parseReadyMarker(await readFile(path.join(unpackedRoot, item.name, '.ready'), 'utf8').catch(() => ''));
-          if (marker?.bundleSha256 === expectedBundleSha) {
-            const candidateZip = path.join(this.cacheDir, 'objects', `${marker.artifactSha256}.zip`);
-            if (await pathExists(candidateZip)) {
-              fallbackZipPath = candidateZip;
-              break;
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const materialized = await this.materializeGame(id);
+      const releasePin = this.tryAcquireCachePin([materialized.unpackedDirName, materialized.bundleZipName]);
+      if (!releasePin) {
+        if (this.cleanupPromise) await this.cleanupPromise;
+        continue;
+      }
+      try {
+        if (expectedBundleSha && materialized.bundleSha256 !== expectedBundleSha) {
+          const unpackedRoot = path.join(this.cacheDir, 'unpacked');
+          const entries = await readdir(unpackedRoot, { withFileTypes: true }).catch(() => []);
+          const prefix = `${id}-`;
+          for (const item of entries) {
+            if (!item.isDirectory() || !item.name.startsWith(prefix)) continue;
+            const releaseFallbackDir = this.tryAcquireCachePin([item.name]);
+            if (!releaseFallbackDir) continue;
+            try {
+              const marker = parseReadyMarker(await readFile(path.join(unpackedRoot, item.name, '.ready'), 'utf8').catch(() => ''));
+              if (marker?.bundleSha256 !== expectedBundleSha) continue;
+              const zipName = `${marker.artifactSha256}.zip`;
+              const releaseFallbackZip = this.tryAcquireCachePin([zipName]);
+              if (!releaseFallbackZip) continue;
+              try {
+                const candidateZip = path.join(this.cacheDir, 'objects', zipName);
+                if (!(await pathExists(candidateZip))) continue;
+                const bytes = await readFile(candidateZip);
+                const actualSha = mediaDigest(bytes);
+                if (actualSha !== expectedBundleSha) continue;
+                return {
+                  bytes,
+                  mimeType: 'application/zip',
+                  etag: `"sha256:${actualSha}"`,
+                  sizeBytes: bytes.byteLength,
+                  sha256: actualSha,
+                  cacheControl: IMMUTABLE_BUNDLE_CACHE_CONTROL,
+                };
+              } finally {
+                releaseFallbackZip();
+              }
+            } finally {
+              releaseFallbackDir();
             }
           }
-        }
-        if (!fallbackZipPath) {
           throw new CloudError('NOT_FOUND', `Pinned game bundle '${id}@${expectedBundleSha.slice(0, 12)}' not found`, {
             status: 404,
             applied: false,
           });
         }
-        const bytes = await readFile(fallbackZipPath);
-        const actualSha = mediaDigest(bytes);
-        if (actualSha !== expectedBundleSha) {
+        if (!(await pathExists(materialized.bundleZipPath))) {
+          if (attempt === 0) continue;
+          throw new CloudError('NOT_FOUND', `Game bundle for '${id}' not found`, { status: 404, applied: false });
+        }
+        const bytes = await readFile(materialized.bundleZipPath);
+        const nowDate = new Date(this.now());
+        void utimes(materialized.bundleZipPath, nowDate, nowDate).catch(() => undefined);
+        const sha256 = mediaDigest(bytes);
+        if (expectedBundleSha && sha256 !== expectedBundleSha) {
           throw new CloudError('NOT_FOUND', `Pinned game bundle '${id}@${expectedBundleSha.slice(0, 12)}' not found`, {
             status: 404,
             applied: false,
@@ -1112,32 +1229,24 @@ export class PrismGameCatalog {
         return {
           bytes,
           mimeType: 'application/zip',
-          etag: `"sha256:${actualSha}"`,
+          etag: `"sha256:${sha256}"`,
           sizeBytes: bytes.byteLength,
-          sha256: actualSha,
-          cacheControl: IMMUTABLE_BUNDLE_CACHE_CONTROL,
+          sha256,
+          cacheControl: expectedBundleSha ? IMMUTABLE_BUNDLE_CACHE_CONTROL : REVALIDATE_BUNDLE_CACHE_CONTROL,
         };
+      } finally {
+        releasePin();
       }
-      const bytes = await readFile(materialized.bundleZipPath);
-      const nowDate = new Date(this.now());
-      void utimes(materialized.bundleZipPath, nowDate, nowDate).catch(() => undefined);
-      const sha256 = mediaDigest(bytes);
-      return {
-        bytes,
-        mimeType: 'application/zip',
-        etag: `"sha256:${sha256}"`,
-        sizeBytes: bytes.byteLength,
-        sha256,
-        cacheControl: expectedBundleSha ? IMMUTABLE_BUNDLE_CACHE_CONTROL : REVALIDATE_BUNDLE_CACHE_CONTROL,
-      };
-    });
+    }
+
+    throw new CloudError('NOT_FOUND', `Game bundle for '${id}' not found`, { status: 404, applied: false });
   }
 
   /**
    * Bounds pod-local disk usage independently of Prism publication changes:
    * 1. Sweeps superseded entries older than `retirementGraceMs` whenever inactive.
    * 2. Enforces `maxCacheBytes` across ALL cached games (including current publication) via LRU eviction,
-   *    always skipping entries with active reads or explicitly protected keys.
+   *    re-checking live read pins synchronously before marking any entry as evicting.
    */
   async enforceCacheBudget(
     current?: PrismGamePublicationSnapshot,
@@ -1151,6 +1260,24 @@ export class PrismGameCatalog {
     });
     this.cleanupPromise = run;
     await run;
+  }
+
+  private async tryEvictCacheEntry(
+    key: string,
+    targetPath: string,
+    kind: 'dir' | 'file',
+    protectedKeys: ReadonlySet<string>,
+  ): Promise<boolean> {
+    if (protectedKeys.has(key) || (this.activeCacheKeys.get(key) ?? 0) > 0 || this.evictingCacheKeys.has(key)) {
+      return false;
+    }
+    this.evictingCacheKeys.add(key);
+    try {
+      await rm(targetPath, { recursive: kind === 'dir', force: true }).catch(() => undefined);
+      return true;
+    } finally {
+      this.evictingCacheKeys.delete(key);
+    }
   }
 
   private async runCacheCleanup(
@@ -1168,9 +1295,6 @@ export class PrismGameCatalog {
       }
     }
 
-    const isProtected = (key: string) =>
-      protectedKeys.has(key) || (this.activeCacheKeys.get(key) ?? 0) > 0;
-
     const unpackedRoot = path.join(this.cacheDir, 'unpacked');
     const objectsDir = path.join(this.cacheDir, 'objects');
 
@@ -1181,7 +1305,6 @@ export class PrismGameCatalog {
       bytes: number;
       mtimeMs: number;
       superseded: boolean;
-      protected: boolean;
     };
 
     const units: CacheUnit[] = [];
@@ -1192,10 +1315,8 @@ export class PrismGameCatalog {
       const info = await stat(targetPath).catch(() => null);
       if (!info) continue;
       const superseded = Boolean(current) && !retainedDirs.has(entry.name);
-      const unitProtected = isProtected(entry.name);
-      if (superseded && !unitProtected && info.mtimeMs < cutoff) {
-        await rm(targetPath, { recursive: true, force: true }).catch(() => undefined);
-        continue;
+      if (superseded && info.mtimeMs < cutoff) {
+        if (await this.tryEvictCacheEntry(entry.name, targetPath, 'dir', protectedKeys)) continue;
       }
       const bytes = await computeDirectoryBytes(targetPath);
       units.push({
@@ -1205,7 +1326,6 @@ export class PrismGameCatalog {
         bytes,
         mtimeMs: info.mtimeMs,
         superseded,
-        protected: unitProtected,
       });
     }
 
@@ -1218,10 +1338,8 @@ export class PrismGameCatalog {
       const info = await stat(targetPath).catch(() => null);
       if (!info) continue;
       const superseded = Boolean(current) && !retainedHashes.has(digest);
-      const unitProtected = isProtected(entry.name);
-      if (superseded && !unitProtected && info.mtimeMs < cutoff) {
-        await rm(targetPath, { force: true }).catch(() => undefined);
-        continue;
+      if (superseded && info.mtimeMs < cutoff) {
+        if (await this.tryEvictCacheEntry(entry.name, targetPath, 'file', protectedKeys)) continue;
       }
       units.push({
         key: entry.name,
@@ -1230,7 +1348,6 @@ export class PrismGameCatalog {
         bytes: info.size,
         mtimeMs: info.mtimeMs,
         superseded,
-        protected: unitProtected,
       });
     }
 
@@ -1238,14 +1355,14 @@ export class PrismGameCatalog {
     if (totalBytes <= this.maxCacheBytes) return;
 
     // Evict superseded inactive units first, then oldest-accessed (LRU) inactive units until within budget.
-    const evictable = units
-      .filter((unit) => !unit.protected)
+    const evictable = [...units]
       .sort((a, b) => Number(b.superseded) - Number(a.superseded) || a.mtimeMs - b.mtimeMs);
 
     for (const unit of evictable) {
       if (totalBytes <= this.maxCacheBytes) break;
-      await rm(unit.targetPath, { recursive: unit.kind === 'dir', force: true }).catch(() => undefined);
-      totalBytes -= unit.bytes;
+      if (await this.tryEvictCacheEntry(unit.key, unit.targetPath, unit.kind, protectedKeys)) {
+        totalBytes -= unit.bytes;
+      }
     }
   }
 }

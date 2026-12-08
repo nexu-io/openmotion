@@ -339,4 +339,66 @@ describe('GameStudio server-side gallery pagination', () => {
     )).toBe(true);
     expect(document.querySelector('.om-game-boards')?.textContent).toContain('Prism Live Leaderboard Hit');
   });
+
+  it('still loads live server leaderboard games when switching to Leaderboards before page 0 finishes', async () => {
+    const requestedUrls: URL[] = [];
+    const pendingFirstPage = Promise.withResolvers<Response>();
+    const liveTopGame: GameCardWithMeta = {
+      ...baseTemplate,
+      id: 'prism-pending-leaderboard-hit',
+      title: 'Prism Pending Leaderboard Hit',
+      genre: 'arcade',
+      genreId: 'arcade',
+      plays: 888888,
+      createdAt: '2026-12-08T00:00:00Z',
+    };
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const url = new URL(input, 'https://studio.example.test');
+      if (url.pathname === '/motion-api/games') {
+        requestedUrls.push(url);
+        if (url.searchParams.get('sort') === 'plays' && url.searchParams.get('limit') === '100') {
+          return Response.json({
+            schemaVersion: 1,
+            playOrigin: 'https://play.example.test',
+            publicationId: 'pub-v1',
+            counts: { all: 1, arcade: 1 },
+            availableTags: [],
+            total: 1,
+            offset: 0,
+            limit: 100,
+            nextOffset: null,
+            games: [liveTopGame],
+          });
+        }
+        return pendingFirstPage.promise;
+      }
+      return Response.json({}, { status: 404 });
+    }));
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <GameStudio onExplore={vi.fn()} onOpenMcp={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+
+    // Click Leaderboards immediately while page 0 is still in-flight (aborted on tab switch).
+    const leaderboardTab = document.querySelector<HTMLButtonElement>('[role="tab"][data-category="leaderboard"]')!;
+    expect(leaderboardTab).not.toBeNull();
+    await act(async () => leaderboardTab.click());
+    await flush();
+
+    expect(requestedUrls.some((url) =>
+      url.searchParams.get('category') === 'all'
+      && url.searchParams.get('sort') === 'plays'
+      && url.searchParams.get('limit') === '100',
+    )).toBe(true);
+    expect(document.querySelector('.om-game-boards')?.textContent).toContain('Prism Pending Leaderboard Hit');
+  });
 });

@@ -750,4 +750,224 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       await rm(cacheDir, { recursive: true, force: true });
     }
   });
+
+  it('protects active read pins during concurrent cache eviction and preserves pinned artifacts across interleaved publication updates', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-concurrency-test-'));
+    try {
+      const oldArtifacts = buildGameArchiveFixture();
+      const newIndexHtml = Buffer.from('<!doctype html><html><head><title>Neon Racer V2</title></head><body>V2</body></html>', 'utf8');
+      const newZipBytes = deflateZip([
+        { name: 'index.html', data: newIndexHtml },
+        { name: 'app.js', data: Buffer.from('console.log("v2");', 'utf8') },
+      ]);
+      const newZipSha = sha256(newZipBytes);
+
+      const oldDelivery = buildPrismDeliveryFixture('prod', oldArtifacts, PUBLICATION_ID);
+      const newDelivery = buildPrismDeliveryFixture('prod', {
+        ...oldArtifacts,
+        zipBytes: newZipBytes,
+        zipSha: newZipSha,
+      }, '9c1e5b24-1a30-4f88-9b7a-81d0a7f5e102');
+
+      let currentDelivery = oldDelivery;
+      let nowMs = 1_700_000_000_000;
+      const requests: string[] = [];
+      let releaseOldArchiveFetch: (() => void) | null = null;
+      const oldArchiveStarted = new Promise<void>((resolve) => {
+        releaseOldArchiveFetch = resolve;
+      });
+      let holdOldArchive = true;
+      let gateOldArchive: (() => void) | null = null;
+      const oldArchiveGate = new Promise<void>((resolve) => {
+        gateOldArchive = resolve;
+      });
+
+      const catalog = new PrismGameCatalog('prod', {
+        publicOrigin: PUBLIC_ORIGIN,
+        internalOrigin: INTERNAL_ORIGIN,
+        cacheDir,
+        maxCacheBytes: 1, // Forces every inactive entry to be targeted for eviction during cleanup.
+        ttlMs: 1_000,
+        now: () => nowMs,
+        fetchImpl: async (input, init) => {
+          const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          if (url === `${INTERNAL_ORIGIN}/files/${oldArtifacts.zipSha}` && holdOldArchive) {
+            holdOldArchive = false;
+            releaseOldArchiveFetch?.();
+            await oldArchiveGate;
+            return new Response(new Uint8Array(oldArtifacts.zipBytes), { status: 200 });
+          }
+          if (url === `${INTERNAL_ORIGIN}/files/${newZipSha}`) {
+            return new Response(new Uint8Array(newZipBytes), { status: 200 });
+          }
+          return createMockPrismFetcher(currentDelivery, oldArtifacts, requests)(input, init);
+        },
+      });
+
+      // 1. Prime initial snapshot, then start a pinned play read for oldArtifacts.zipSha.
+      await catalog.getSnapshot({ requirePublication: true });
+      const pinnedReadPromise = catalog.readPlayFile('neon-racer', `v/${oldArtifacts.zipSha}/index.html`);
+      await oldArchiveStarted;
+
+      // Interleave a publication switch to newZipSha while old pinned read is mid-materialization.
+      currentDelivery = newDelivery;
+      nowMs += 5_000;
+      catalog.getPublication();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal((await catalog.getSnapshot()).byId.get('neon-racer')?.artifact?.sha256, newZipSha);
+
+      // Release the old archive fetch -> pinned read MUST still return old V1 HTML, never V2!
+      gateOldArchive!();
+      const pinnedResult = await pinnedReadPromise;
+      assert.match(pinnedResult.bytes.toString('utf8'), /Neon Racer<\/title>/);
+      assert.doesNotMatch(pinnedResult.bytes.toString('utf8'), /Neon Racer V2/);
+      assert.equal(pinnedResult.cacheControl, 'public, max-age=86400, immutable');
+
+      // 2. Concurrent cache eviction must NOT break an active read on a materialized entry.
+      const v2Mat = await catalog.materializeGame('neon-racer');
+      assert.equal(v2Mat.sha256, newZipSha);
+      const cleanupPromise = catalog.enforceCacheBudget(await catalog.getSnapshot());
+      const concurrentRead = catalog.readPlayFile('neon-racer', `v/${newZipSha}/index.html`);
+      const [, readResult] = await Promise.all([cleanupPromise, concurrentRead]);
+      assert.match(readResult.bytes.toString('utf8'), /Neon Racer V2/);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('caps single-file bundle enrichment during bulk catalog listing while still resolving detail requests', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-cap-test-'));
+    try {
+      const htmlMap = new Map<string, Buffer>();
+      const games = Array.from({ length: 10 }, (_, idx) => {
+        const html = Buffer.from(`<!doctype html><html><head><title>HTML Game ${idx}</title></head><body>${idx}</body></html>`, 'utf8');
+        const digest = sha256(html);
+        htmlMap.set(digest, html);
+        return {
+          id: `html-game-${idx}`,
+          name: `HTML Game ${idx}`,
+          summary: `Single-file HTML #${idx}`,
+          controls: 'Click',
+          genre: 'Arcade',
+          genreId: 'arcade',
+          style: 'Minimalist',
+          orientation: 'landscape',
+          playerCount: 1,
+          isVisible: true,
+          coverImageUrl: COVER_URL,
+          url: `${PUBLIC_ORIGIN}/files/${digest}`,
+        };
+      });
+
+      const version = '0.9.0';
+      const prefix = `/resources/${PRISM_GAME_RESOURCE_ID}/channels/default/versions/${version}`;
+      const enBody = Buffer.from(JSON.stringify({ pageId: 'templates.game', games }), 'utf8');
+      const manifest = {
+        manifestVersion: 'v4',
+        resourceId: PRISM_GAME_RESOURCE_ID,
+        channel: 'default',
+        environment: 'prod',
+        publicationId: PUBLICATION_ID,
+        contentPublicationId: PUBLICATION_ID,
+        versionId: 'ver_' + 'b'.repeat(32),
+        version,
+        generation: 1,
+        defaultLocale: 'en',
+        mainUrl: `${prefix}/main.json`,
+        contents: [{ locale: 'en', contentUrl: `${prefix}/en.json`, byteLength: enBody.byteLength, sha256: sha256(enBody) }],
+      };
+
+      let totalHtmlFetches = 0;
+      let activeFetches = 0;
+      let peakConcurrentFetches = 0;
+
+      const config = parseConfig({
+        NODE_ENV: 'test',
+        APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai',
+        PREVIEW_PUBLIC_ORIGIN: 'https://preview.open-design.ai',
+        GAME_PLAY_PUBLIC_ORIGIN: 'https://play-api.open-design.app',
+        PRISM_CONTENT_ENV: 'prod',
+        PRISM_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
+        PRISM_GAME_CATALOG_ENABLED: 'true',
+        PRISM_GAME_CACHE_DIR: cacheDir,
+        DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:5432/openmotion',
+        REDIS_URL: 'redis://127.0.0.1:6379',
+        AUTH_MODE: 'dev',
+        MODEL_GATEWAY_MODE: 'mock',
+      });
+
+      const authStore = new InMemoryAuthStore();
+      await authStore.ensureDevTenant({ workspaceId: config.DEV_WORKSPACE_ID, userId: config.DEV_USER_ID });
+      const { app } = createApiApp({
+        config,
+        db: {} as any,
+        storage: {
+          headObject: async () => null,
+          getObject: async () => null,
+          putObject: async () => ({ sha256: '0'.repeat(64), sizeBytes: 0, etag: 'e' }),
+          presignGet: async () => 'https://storage.example.test/obj',
+          presignPut: async () => 'https://storage.example.test/put',
+          deleteObject: async () => {},
+        } as any,
+        queues: {
+          enqueueMediaIngest: async () => 'job-1',
+          enqueueMediaGenerate: async () => 'job-2',
+          enqueueRenderExport: async () => 'job-3',
+          renderExport: {},
+        } as any,
+        eventBus: {
+          publish: async () => 0,
+          subscribe: async () => async () => {},
+          getRenderWorkersHealth: async () => [],
+        },
+        authStore,
+        authCache: new InMemoryAuthCache(),
+        mcpSessionStore: new InMemoryMcpSessionStore(),
+        disableWelcomeBootstrap: true,
+        runtimeRoot: REPO_ROOT,
+        prismGameFetcher: async (input) => {
+          const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          const parsed = new URL(url);
+          if (parsed.pathname.endsWith('/manifest.json')) return Response.json(manifest);
+          if (parsed.pathname.endsWith('/main.json')) {
+            return Response.json({ ...manifest, mainVersion: 'v2', content: { en: { pageId: 'templates.game', games } } });
+          }
+          const digest = /^\/files\/([a-f0-9]{64})$/.exec(parsed.pathname)?.[1];
+          const body = digest ? htmlMap.get(digest) : undefined;
+          if (body) {
+            totalHtmlFetches += 1;
+            activeFetches += 1;
+            peakConcurrentFetches = Math.max(peakConcurrentFetches, activeFetches);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+            activeFetches -= 1;
+            return new Response(new Uint8Array(body), { status: 200 });
+          }
+          return new Response('not found', { status: 404 });
+        },
+      });
+
+      const listRes = await app.request('https://apps.open-design.ai/motion-api/games', {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(listRes.status, 200);
+      const listBody = await listRes.json() as { games: Array<{ id: string; bundleSha256: string | null; bundleUrl: string | null }> };
+      assert.equal(listBody.games.length, 10);
+      assert.ok(totalHtmlFetches <= 4, `Expected <= 4 bounded fetches during listing, got ${totalHtmlFetches}`);
+      assert.ok(peakConcurrentFetches <= 2, `Expected <= 2 concurrent fetches during listing, got ${peakConcurrentFetches}`);
+
+      // An un-enriched item from the tail of the list still resolves cleanly on its detail endpoint.
+      const unenriched = listBody.games.find((g) => g.bundleSha256 === null);
+      assert.ok(unenriched);
+      assert.equal(unenriched.bundleUrl, null);
+      const detailRes = await app.request(`https://apps.open-design.ai/motion-api/games/${unenriched.id}`, {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(detailRes.status, 200);
+      const detail = await detailRes.json() as { game: { bundleSha256: string | null; bundleUrl: string | null } };
+      assert.equal(typeof detail.game.bundleSha256, 'string');
+      assert.ok(detail.game.bundleUrl?.includes(`/bundles/${detail.game.bundleSha256}.zip`));
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
 });

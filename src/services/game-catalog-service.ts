@@ -276,6 +276,15 @@ function normalizeSetting(raw: unknown): GameSetting | null {
     : null;
 }
 
+const MAX_LIST_BUNDLE_ENRICH_COUNT = 4;
+const MAX_LIST_BUNDLE_ENRICH_CONCURRENCY = 2;
+const LIST_BUNDLE_ENRICH_BUDGET_MS = 2_000;
+
+interface BundleEnrichLimits {
+  maxItems: number;
+  concurrency: number;
+  timeoutMs: number;
+}
 interface LoadedCatalogSnapshot {
   records: GameTemplateRecord[];
   byId: Map<string, GameTemplateRecord>;
@@ -380,34 +389,65 @@ export class GameCatalogService {
     return { card, coverFile: null, hasInRepoIndex: false };
   }
 
-  private async enrichPrismBundleCards(cards: GameCard[], snapshot: LoadedCatalogSnapshot): Promise<GameCard[]> {
+  private async enrichPrismBundleCards(
+    cards: GameCard[],
+    snapshot: LoadedCatalogSnapshot,
+    limits: BundleEnrichLimits = {
+      maxItems: MAX_LIST_BUNDLE_ENRICH_COUNT,
+      concurrency: MAX_LIST_BUNDLE_ENRICH_CONCURRENCY,
+      timeoutMs: LIST_BUNDLE_ENRICH_BUDGET_MS,
+    },
+  ): Promise<GameCard[]> {
     if (!this.prismCatalog) return cards;
     const pending = cards.filter((card) => Boolean(card.playUrl) && !card.bundleSha256);
     if (pending.length === 0) return cards;
+
     const resolvedById = new Map<string, { bundleUrl: string; bundleSha256: string; bundleBytes: number }>();
-    await Promise.all(pending.map(async (card) => {
-      try {
-        const meta = await this.prismCatalog!.resolveBundleMeta(card.id);
-        if (!meta) return;
-        const bundleUrl = this.buildPrismBundleUrl(card.id, meta.bundleSha256);
-        resolvedById.set(card.id, {
-          bundleUrl,
-          bundleSha256: meta.bundleSha256,
-          bundleBytes: meta.bundleBytes,
-        });
-        const cachedRecord = snapshot.byId.get(card.id);
-        if (cachedRecord) {
-          cachedRecord.card = {
-            ...cachedRecord.card,
+    const toFetch = pending.slice(0, Math.max(0, limits.maxItems));
+    const deadline = Date.now() + Math.max(100, limits.timeoutMs);
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < toFetch.length) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) break;
+        const card = toFetch[cursor++];
+        if (!card) break;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const meta = await Promise.race([
+            this.prismCatalog!.resolveBundleMeta(card.id),
+            new Promise<null>((resolve) => {
+              timer = setTimeout(() => resolve(null), remainingMs);
+            }),
+          ]);
+          if (!meta) continue;
+          const bundleUrl = this.buildPrismBundleUrl(card.id, meta.bundleSha256);
+          resolvedById.set(card.id, {
             bundleUrl,
             bundleSha256: meta.bundleSha256,
             bundleBytes: meta.bundleBytes,
-          };
+          });
+          const cachedRecord = snapshot.byId.get(card.id);
+          if (cachedRecord) {
+            cachedRecord.card = {
+              ...cachedRecord.card,
+              bundleUrl,
+              bundleSha256: meta.bundleSha256,
+              bundleBytes: meta.bundleBytes,
+            };
+          }
+        } catch {
+          // Leave bundleUrl/bundleSha256 null when upstream artifact fetch fails.
+        } finally {
+          if (timer) clearTimeout(timer);
         }
-      } catch {
-        // Leave bundleUrl/bundleSha256 null when upstream artifact fetch fails.
       }
-    }));
+    };
+
+    const workerCount = Math.min(Math.max(1, limits.concurrency), toFetch.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
     if (resolvedById.size === 0) return cards;
     return cards.map((card) => {
       const patch = resolvedById.get(card.id);
@@ -713,7 +753,11 @@ export class GameCatalogService {
     if (!record) {
       throw new CloudError('NOT_FOUND', `Game template '${id}' not found`, { status: 404, applied: false });
     }
-    const [enriched] = await this.enrichPrismBundleCards([record.card], snapshot);
+    const [enriched] = await this.enrichPrismBundleCards([record.card], snapshot, {
+      maxItems: 1,
+      concurrency: 1,
+      timeoutMs: 15_000,
+    });
     return enriched ?? record.card;
   }
 

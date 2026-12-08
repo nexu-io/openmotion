@@ -221,21 +221,26 @@ export function GameStudio({
     void load();
   }, [cloudHostedGames]);
 
-  // Lazily fetch top played single-locale templates only when entering Leaderboards in paged mode.
+  // Lazily fetch top played single-locale templates when entering Leaderboards in hosted mode
+  // (independent of whether the initial gallery page finished or was aborted on tab switch).
   useEffect(() => {
-    if (!pagedBackendActive || marketCategory !== 'leaderboard') return;
+    if (!usePagedCatalog || gallery.isLegacyCatalog || marketCategory !== 'leaderboard') return;
     if (leaderboardGames?.locale === locale) return;
     const controller = new AbortController();
     const qs = new URLSearchParams({ category: 'all', sort: 'plays', locale, limit: '100', offset: '0' }).toString();
-    void motionApi<GameGalleryPage>(`/games?${qs}`, { signal: controller.signal, suppressAuthRecovery: true })
+    void motionApi<Partial<GameGalleryPage> & { items?: GameCardWithMeta[] }>(`/games?${qs}`, {
+      signal: controller.signal,
+      suppressAuthRecovery: true,
+    })
       .then((page) => {
-        if (!controller.signal.aborted && Array.isArray(page.games)) {
-          setLeaderboardGames({ locale, games: page.games });
-        }
+        if (controller.signal.aborted) return;
+        if (page.playOrigin) setPlayOrigin(page.playOrigin);
+        const list = Array.isArray(page.games) ? page.games : Array.isArray(page.items) ? page.items : null;
+        if (list) setLeaderboardGames({ locale, games: list });
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [pagedBackendActive, marketCategory, locale, leaderboardGames?.locale]);
+  }, [usePagedCatalog, gallery.isLegacyCatalog, marketCategory, locale, leaderboardGames?.locale]);
 
   // Only poll every 4 s when cloud/local hosted drafts are active; Stage 1 catalog is read-only static.
   useEffect(() => {
@@ -759,7 +764,7 @@ export function GameStudio({
         )}
         {marketCategory === 'leaderboard' ? (
           <GameLeaderboards
-            games={pagedBackendActive && leaderboardGames?.locale === locale ? [...leaderboardGames.games, ...communityPublished] : published}
+            games={usePagedCatalog && !gallery.isLegacyCatalog && leaderboardGames?.locale === locale ? [...leaderboardGames.games, ...communityPublished] : published}
             getTitle={game => gameTitle(game as GameCardWithMeta)}
             onOpen={game => open(game as GameCardWithMeta)}
             onRemix={game => void remix(game as GameCardWithMeta)}
