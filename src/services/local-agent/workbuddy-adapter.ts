@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { LocalAgentModelOption, LocalAgentProviderStatus } from '../../../shared/local-agent-chat.ts';
 import { runClaudeCompatibleTurn } from './claude-adapter.ts';
 import type { LocalAgentAdapter, LocalAgentAdapterRunInput, LocalAgentAdapterRunResult } from './types.ts';
-import { getWorkBuddyCredentials, readWorkBuddyCredentials, workBuddyAuthFile } from './workbuddy-auth.ts';
+import { getWorkBuddyCredentials, readWorkBuddyCredentials, workBuddyAuthFile, workBuddyAuthorizationStatus } from './workbuddy-auth.ts';
 
 interface WorkBuddyRuntime {
   readonly launcher: string;
@@ -114,10 +114,12 @@ export class WorkBuddyCliAdapter implements LocalAgentAdapter {
       ...(runtime ? { resolvedPath: runtime.launcher, version: runtime.version } : {}),
       ...(runtime?.defaultModel ? { defaultModel: runtime.defaultModel } : {}),
       models: runtime?.models ?? [],
+      authorization: workBuddyAuthorizationStatus(credentials),
+      setupRequired: Boolean(runtime && !runtime.configPath),
       ...(runtime && !runtime.configPath
         ? { error: 'Open WorkBuddy to generate its runtime configuration, then refresh its models.' }
         : runtime && !credentials
-          ? { error: 'Connect your WorkBuddy account with npm run agent:workbuddy:login on the local backend computer.' }
+          ? { error: 'Connect WorkBuddy in Settings → General before starting a conversation.' }
           : {}),
     };
   }
@@ -152,7 +154,7 @@ export class WorkBuddyCliAdapter implements LocalAgentAdapter {
       });
     } catch (error) {
       if (error instanceof Error && /Authentication required|sign in|\/login/i.test(error.message)) {
-        throw new Error('WorkBuddy could not use its authorization. Run npm run agent:workbuddy:login on the local backend computer to sign in again.');
+        throw new Error('WorkBuddy could not use its authorization. Connect WorkBuddy again in Settings → General.');
       }
       throw error;
     }

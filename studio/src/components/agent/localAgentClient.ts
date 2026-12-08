@@ -4,9 +4,22 @@ import type {
   LocalAgentProjectHistory,
   LocalAgentProviderId,
   LocalAgentTurnRequest,
+  WorkBuddySignInStatus,
 } from '../../../../shared/local-agent-chat';
 
 const BASE = '/motion-api/local-agent';
+
+async function workBuddySignInRequest(method: 'GET' | 'POST', suffix = ''): Promise<WorkBuddySignInStatus | null> {
+  const response = await fetch(`${BASE}/workbuddy/sign-in${suffix}`, {
+    method, credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store', signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(await readErrorMessage(response));
+  return response.json();
+}
+
+export const fetchWorkBuddySignIn = () => workBuddySignInRequest('GET');
+export const startWorkBuddySignIn = () => workBuddySignInRequest('POST');
+export const cancelWorkBuddySignIn = (id: string) => workBuddySignInRequest('POST', `/${encodeURIComponent(id)}/cancel`);
 
 async function readErrorMessage(response: Response): Promise<string> {
   try {

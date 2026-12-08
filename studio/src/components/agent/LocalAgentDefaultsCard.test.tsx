@@ -48,6 +48,7 @@ const SAMPLE_STATUS: LocalAgentBridgeStatus = {
       bin: 'workbuddy',
       installed: true,
       models: [{ id: 'balanced-model', label: 'Balanced' }],
+      authorization: 'connected',
     },
   ],
 };
@@ -79,6 +80,7 @@ describe('LocalAgentDefaultsCard & persisted default preferences', () => {
     localStorage.clear();
     sessionStorage.clear();
     resetStore();
+    vi.spyOn(client, 'fetchWorkBuddySignIn').mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -232,5 +234,22 @@ describe('LocalAgentDefaultsCard & persisted default preferences', () => {
     });
 
     expect(host.querySelector('[data-testid="local-agent-defaults-card"]')).toBeNull();
+  });
+
+  it('keeps an uninstalled WorkBuddy selectable and shows its setup guide with models disabled', async () => {
+    vi.spyOn(client, 'fetchLocalAgentStatus').mockResolvedValue({
+      ...SAMPLE_STATUS,
+      providers: SAMPLE_STATUS.providers.map((item) => item.id === 'workbuddy' ? { ...item, installed: false, authorization: 'required' } : item),
+    });
+    await act(async () => {
+      root = createRoot(host);
+      root.render(<I18nProvider initialLocale="en"><LocalAgentDefaultsCard /></I18nProvider>);
+    });
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Choose Agent"]')!.click());
+    const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find((el) => el.textContent?.includes('WorkBuddy'))!;
+    expect(option.getAttribute('aria-disabled')).not.toBe('true');
+    await act(async () => option.click());
+    expect(host.querySelector('[data-testid="workbuddy-connection"]')?.textContent).toContain('Install WorkBuddy');
+    expect(host.querySelector<HTMLButtonElement>('button[aria-label="Agent model"]')!.disabled).toBe(true);
   });
 });

@@ -19,7 +19,16 @@ export interface LocalAgentProviderStatus {
   readonly version?: string;
   readonly defaultModel?: string;
   readonly models: readonly LocalAgentModelOption[];
+  readonly authorization?: 'required' | 'connected' | 'expired';
+  readonly setupRequired?: boolean;
   readonly error?: string;
+}
+
+export interface WorkBuddySignInStatus {
+  readonly id: string;
+  readonly status: 'pending' | 'connected' | 'cancelled' | 'expired' | 'failed';
+  readonly url: string;
+  readonly expiresAt: number;
 }
 
 export interface LocalAgentBridgeStatus {

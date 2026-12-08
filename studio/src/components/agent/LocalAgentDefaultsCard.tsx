@@ -8,6 +8,7 @@ import { StudioToastViewport } from '../StudioToastViewport';
 import { Select, type SelectOption } from '../ui/Select';
 import { Tooltip } from '../ui/Tooltip';
 import { useAgentPanelStore } from './agentPanelStore';
+import { WorkBuddyConnection } from './WorkBuddyConnection';
 
 const DEFAULT_MODEL_SENTINEL = '__default__';
 
@@ -46,7 +47,7 @@ export function LocalAgentDefaultsCard({ context = 'general' }: LocalAgentDefaul
   const selectedProvider = useMemo(() => {
     if (providers.length === 0) return null;
     if (defaultProvider) {
-      const preferred = installedProviders.find((item) => item.id === defaultProvider);
+      const preferred = providers.find((item) => item.id === defaultProvider);
       if (preferred) return preferred;
     }
     if (status?.defaultProvider) {
@@ -68,7 +69,7 @@ export function LocalAgentDefaultsCard({ context = 'general' }: LocalAgentDefaul
         label: item.label,
         icon: item.installed ? <span className="om-status-dot" aria-hidden="true" /> : undefined,
         description: item.installed ? item.version || t('Installed') : t('Not installed'),
-        disabled: !item.installed,
+        disabled: !item.installed && item.id !== 'workbuddy',
       })),
     [providers, t],
   );
@@ -139,7 +140,7 @@ export function LocalAgentDefaultsCard({ context = 'general' }: LocalAgentDefaul
           <span>{t('Choose Agent')}</span>
           <Select
             label={t('Choose Agent')}
-            disabled={loadingStatus || installedProviders.length === 0}
+            disabled={loadingStatus}
             value={selectedProviderId}
             options={agentOptions}
             onCommit={(next) => {
@@ -154,7 +155,7 @@ export function LocalAgentDefaultsCard({ context = 'general' }: LocalAgentDefaul
           <span>{t('Agent model')}</span>
           <Select
             label={t('Agent model')}
-            disabled={loadingStatus || !selectedProvider.installed}
+            disabled={loadingStatus || !selectedProvider.installed || selectedProvider.setupRequired || (selectedProvider.authorization !== undefined && selectedProvider.authorization !== 'connected')}
             value={selectedModelValue}
             options={modelOptions}
             onCommit={(next) => {
@@ -165,6 +166,8 @@ export function LocalAgentDefaultsCard({ context = 'general' }: LocalAgentDefaul
           />
         </div>
       </div>
+
+      {selectedProvider.id === 'workbuddy' && <WorkBuddyConnection provider={selectedProvider} />}
 
       <p className="om-muted">
         {context === 'models'
