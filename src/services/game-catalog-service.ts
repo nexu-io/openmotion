@@ -366,9 +366,15 @@ export class GameCatalogService {
       status: 'published',
       cover: entry.cover,
       playUrl: artifact ? this.buildPrismPlayUrl(entry.id, artifact.sha256) : null,
-      bundleUrl: knownSha ? this.buildPrismBundleUrl(entry.id, knownSha) : null,
-      bundleSha256: knownSha,
-      bundleBytes: knownBytes,
+      ...(artifact === null
+        ? { bundleUrl: null, bundleSha256: null, bundleBytes: null }
+        : knownSha
+          ? {
+            bundleUrl: this.buildPrismBundleUrl(entry.id, knownSha),
+            bundleSha256: knownSha,
+            bundleBytes: knownBytes,
+          }
+          : {}),
       topEarning: entry.topEarning,
       plays: entry.plays,
       likes: entry.likes,
@@ -399,7 +405,7 @@ export class GameCatalogService {
     },
   ): Promise<GameCard[]> {
     if (!this.prismCatalog) return cards;
-    const pending = cards.filter((card) => Boolean(card.playUrl) && !card.bundleSha256);
+    const pending = cards.filter((card) => Boolean(card.playUrl) && card.bundleUrl !== null && !card.bundleSha256);
     if (pending.length === 0) return cards;
 
     const resolvedById = new Map<string, { bundleUrl: string; bundleSha256: string; bundleBytes: number }>();
@@ -758,7 +764,11 @@ export class GameCatalogService {
       concurrency: 1,
       timeoutMs: 15_000,
     });
-    return enriched ?? record.card;
+    const result = enriched ?? record.card;
+    if (this.prismCatalog && result.playUrl && !result.bundleSha256) {
+      return { ...result, bundleUrl: null, bundleSha256: null, bundleBytes: null };
+    }
+    return result;
   }
 
   async readCover(id: string): Promise<ReadGameAssetResult> {

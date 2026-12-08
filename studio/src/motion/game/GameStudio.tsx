@@ -327,10 +327,29 @@ export function GameStudio({
           structuredBrief: communityBriefFor(game),
         });
       } else {
+        let resolvedGame = game;
+        if (
+          usePagedCatalog
+          && !gallery.isLegacyCatalog
+          && !gallery.initialFailed
+          && game.source === 'template'
+          && game.bundleUrl === undefined
+        ) {
+          try {
+            const detail = await gameApi.lookup(game.id);
+            if (detail) {
+              resolvedGame = detail;
+              if (openRef.current === detail.id) setLookedUpGame(detail);
+            }
+          } catch {
+            // Fall back to existing card metadata if detail enrichment fails.
+          }
+        }
+        if (!canRemixGame(resolvedGame)) return;
         setLaunchModal({
           kind: 'official-remix',
-          game,
-          isTopEarning: isTopEarningGame(game),
+          game: resolvedGame,
+          isTopEarning: isTopEarningGame(resolvedGame),
         });
       }
       return;
@@ -362,14 +381,20 @@ export function GameStudio({
     return [...officialAndMine, ...communityGames];
   }, [sourceGames]);
 
-  // Deep-link lookup (`?game=<id>`) when the requested template has not been scrolled into view yet.
+  // Deep-link lookup (`?game=<id>`) or lazy detail enrichment when an un-enriched template card
+  // (bundleUrl === undefined) is opened from a paginated list or leaderboard.
+  const listOpened = openId ? (all.find(game => game.id === openId) ?? null) : null;
+  const needsDetailLookup = Boolean(
+    openId
+    && lookedUpGame?.id !== openId
+    && (!listOpened || (usePagedCatalog && !gallery.isLegacyCatalog && !gallery.initialFailed && listOpened.source === 'template' && listOpened.bundleUrl === undefined)),
+  );
   useEffect(() => {
     if (!openId) {
       setLookedUpGame(null);
       return;
     }
-    if (all.some(game => game.id === openId)) return;
-    if (lookedUpGame?.id === openId) return;
+    if (!needsDetailLookup) return;
     const controller = new AbortController();
     void gameApi.lookup(openId, controller.signal)
       .then((card) => {
@@ -377,10 +402,10 @@ export function GameStudio({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [openId, all, lookedUpGame?.id]);
+  }, [openId, needsDetailLookup]);
 
   const opened = openId
-    ? (all.find(game => game.id === openId) ?? (lookedUpGame?.id === openId ? lookedUpGame : null))
+    ? (lookedUpGame?.id === openId ? lookedUpGame : listOpened)
     : null;
   const openedTitle = opened ? (opened.i18n?.[locale]?.title ?? opened.title) : null;
   useRouteDocumentTitle(openedTitle ? `${openedTitle} · ${t('Game Studio')} — OpenDesign` : `${t('Game Studio')} — OpenDesign`);

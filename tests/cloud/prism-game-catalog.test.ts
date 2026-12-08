@@ -955,10 +955,11 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       assert.ok(totalHtmlFetches <= 4, `Expected <= 4 bounded fetches during listing, got ${totalHtmlFetches}`);
       assert.ok(peakConcurrentFetches <= 2, `Expected <= 2 concurrent fetches during listing, got ${peakConcurrentFetches}`);
 
-      // An un-enriched item from the tail of the list still resolves cleanly on its detail endpoint.
-      const unenriched = listBody.games.find((g) => g.bundleSha256 === null);
+      // An un-enriched item from the tail of the list omits bundleUrl (distinct from explicit null)
+      // so Studio keeps Remix available and resolves its exact digest on the detail endpoint.
+      const unenriched = listBody.games.find((g) => g.bundleSha256 === undefined);
       assert.ok(unenriched);
-      assert.equal(unenriched.bundleUrl, null);
+      assert.equal(unenriched.bundleUrl, undefined);
       const detailRes = await app.request(`https://apps.open-design.ai/motion-api/games/${unenriched.id}`, {
         headers: { Host: 'apps.open-design.ai' },
       });

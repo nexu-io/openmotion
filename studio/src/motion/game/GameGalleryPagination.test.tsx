@@ -401,4 +401,78 @@ describe('GameStudio server-side gallery pagination', () => {
     )).toBe(true);
     expect(document.querySelector('.om-game-boards')?.textContent).toContain('Prism Pending Leaderboard Hit');
   });
+
+  it('keeps Remix available for un-enriched single-file list cards and resolves their digest on detail open', async () => {
+    const requestedUrls: URL[] = [];
+    const digest = 'a'.repeat(64);
+    const unenrichedListCard: GameCardWithMeta = {
+      ...baseTemplate,
+      id: 'single-file-tail-card',
+      title: 'Single File Tail Card',
+      genre: 'arcade',
+      genreId: 'arcade',
+      playUrl: 'https://play.example.test/motion-api/games/single-file-tail-card/play/v/' + 'b'.repeat(64) + '/index.html',
+      bundleUrl: undefined,
+      bundleSha256: undefined,
+      bundleBytes: undefined,
+    };
+    const enrichedDetailCard: GameCardWithMeta = {
+      ...unenrichedListCard,
+      bundleUrl: `https://studio.example.test/motion-api/games/single-file-tail-card/bundles/${digest}.zip`,
+      bundleSha256: digest,
+      bundleBytes: 2048,
+    };
+
+    vi.stubGlobal('IntersectionObserver', class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      const url = new URL(input, 'https://studio.example.test');
+      requestedUrls.push(url);
+      if (url.pathname === '/motion-api/games/single-file-tail-card') {
+        return Response.json({ game: enrichedDetailCard, playOrigin: 'https://play.example.test' });
+      }
+      if (url.pathname === '/motion-api/games') {
+        return Response.json({
+          schemaVersion: 1,
+          playOrigin: 'https://play.example.test',
+          publicationId: 'pub-v1',
+          counts: { all: 1, arcade: 1 },
+          availableTags: [],
+          total: 1,
+          offset: 0,
+          limit: 24,
+          nextOffset: null,
+          games: [unenrichedListCard],
+        });
+      }
+      return Response.json({}, { status: 404 });
+    }));
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <GameStudio onExplore={vi.fn()} onOpenMcp={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await flush();
+
+    const tileButton = document.querySelector<HTMLButtonElement>('[data-game-id="single-file-tail-card"] .om-game-tile-cover')!;
+    expect(tileButton).not.toBeNull();
+    await act(async () => tileButton.click());
+    await flush();
+
+    // Opening the un-enriched card fetches GET /motion-api/games/:id and exposes Remix with the detail card.
+    expect(requestedUrls.some((url) => url.pathname === '/motion-api/games/single-file-tail-card')).toBe(true);
+    const remixBtn = document.querySelector<HTMLButtonElement>('[data-testid="game-detail-remix-btn"]');
+    expect(remixBtn).not.toBeNull();
+    await act(async () => remixBtn!.click());
+    await flush();
+
+    expect(document.body.textContent).toContain('Remix official template');
+    expect(document.body.textContent).toContain('single-file-tail-card');
+  });
 });
