@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { MotionTemplateShelf } from './MotionTemplateShelf';
+import { MotionStudioComposer } from './MotionStudioComposer';
 import { reportCreativeClick } from './exploreTracking';
 import { BackToExploreButton } from './BackToExploreButton';
 import { motionStudioCover } from './skillCatalog';
@@ -37,6 +38,7 @@ export function MotionStudioPage({ active, editorDisabled, onOpenEditor, onBackT
         {t('Start workflow')}<RemixIcon name="arrow-right-line" size={16} />
       </Button>}
     </StudioLandingHero>
+    <MotionStudioComposer active={active} />
     <MotionTemplateShelf key={locale} root={root} active={active} />
   </div></main>;
 }

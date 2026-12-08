@@ -342,7 +342,9 @@
     "Use selected ({count})": "使用所选（{count}）",
     "{count} / {max} selected": "已选 {count} / {max}",
     "Select up to {count} images.": "最多可选择 {count} 张图片。",
-    "Already attached": "已添加"
+    "Already attached": "已添加",
+    "Random inspiration": "随机灵感",
+    "Quick start prompts": "快速开始灵感"
   },
   "ja": {
     "Open Motion Editor": "Motion エディターを開く",
@@ -687,7 +689,9 @@
     "Use selected ({count})": "選択を使用（{count}）",
     "{count} / {max} selected": "{count} / {max} 件選択中",
     "Select up to {count} images.": "最大 {count} 枚の画像を選択できます。",
-    "Already attached": "添付済み"
+    "Already attached": "添付済み",
+    "Random inspiration": "ランダムなアイデア",
+    "Quick start prompts": "クイックスタートの例"
   },
   "ko": {
     "Open Motion Editor": "Motion 편집기 열기",
@@ -1032,7 +1036,9 @@
     "Use selected ({count})": "선택 항목 사용 ({count})",
     "{count} / {max} selected": "{count} / {max}개 선택됨",
     "Select up to {count} images.": "최대 {count}장의 이미지를 선택하세요.",
-    "Already attached": "이미 첨부됨"
+    "Already attached": "이미 첨부됨",
+    "Random inspiration": "랜덤 아이디어",
+    "Quick start prompts": "빠른 시작 프롬프트"
   },
   "de": {
     "Open Motion Editor": "Motion-Editor öffnen",
@@ -1377,7 +1383,9 @@
     "Use selected ({count})": "Auswahl verwenden ({count})",
     "{count} / {max} selected": "{count} / {max} ausgewählt",
     "Select up to {count} images.": "Bis zu {count} Bilder auswählen.",
-    "Already attached": "Bereits angehängt"
+    "Already attached": "Bereits angehängt",
+    "Random inspiration": "Zufällige Inspiration",
+    "Quick start prompts": "Schnellstart-Prompts"
   },
   "fr": {
     "Open Motion Editor": "Ouvrir l’éditeur Motion",
@@ -1722,7 +1730,9 @@
     "Use selected ({count})": "Utiliser la sélection ({count})",
     "{count} / {max} selected": "{count} / {max} sélectionnées",
     "Select up to {count} images.": "Sélectionnez jusqu’à {count} images.",
-    "Already attached": "Déjà jointe"
+    "Already attached": "Déjà jointe",
+    "Random inspiration": "Inspiration aléatoire",
+    "Quick start prompts": "Idées de démarrage rapide"
   },
   "ru": {
     "Open Motion Editor": "Открыть редактор Motion",
@@ -2067,7 +2077,9 @@
     "Use selected ({count})": "Использовать выбранные ({count})",
     "{count} / {max} selected": "Выбрано {count} из {max}",
     "Select up to {count} images.": "Выберите до {count} изображений.",
-    "Already attached": "Уже прикреплено"
+    "Already attached": "Уже прикреплено",
+    "Random inspiration": "Случайная идея",
+    "Quick start prompts": "Быстрые идеи для старта"
   },
   "es": {
     "Open Motion Editor": "Abrir el editor de Motion",
@@ -2412,7 +2424,9 @@
     "Use selected ({count})": "Usar selección ({count})",
     "{count} / {max} selected": "{count} / {max} seleccionadas",
     "Select up to {count} images.": "Selecciona hasta {count} imágenes.",
-    "Already attached": "Ya adjuntada"
+    "Already attached": "Ya adjuntada",
+    "Random inspiration": "Inspiración aleatoria",
+    "Quick start prompts": "Ideas de inicio rápido"
   },
   "pt-BR": {
     "Open Motion Editor": "Abrir o editor do Motion",
@@ -2757,7 +2771,9 @@
     "Use selected ({count})": "Usar selecionadas ({count})",
     "{count} / {max} selected": "{count} / {max} selecionadas",
     "Select up to {count} images.": "Selecione até {count} imagens.",
-    "Already attached": "Já anexada"
+    "Already attached": "Já anexada",
+    "Random inspiration": "Inspiração aleatória",
+    "Quick start prompts": "Ideias de início rápido"
   },
   "it": {
     "Open Motion Editor": "Apri l’editor di Motion",
@@ -3102,7 +3118,9 @@
     "Use selected ({count})": "Usa selezionate ({count})",
     "{count} / {max} selected": "{count} / {max} selezionate",
     "Select up to {count} images.": "Seleziona fino a {count} immagini.",
-    "Already attached": "Già allegata"
+    "Already attached": "Già allegata",
+    "Random inspiration": "Ispirazione casuale",
+    "Quick start prompts": "Spunti rapidi"
   },
   "tr": {
     "Open Motion Editor": "Motion düzenleyicisini aç",
@@ -3447,6 +3465,8 @@
     "Use selected ({count})": "Seçilenleri kullan ({count})",
     "{count} / {max} selected": "{count} / {max} seçildi",
     "Select up to {count} images.": "En fazla {count} görsel seçin.",
-    "Already attached": "Zaten eklendi"
+    "Already attached": "Zaten eklendi",
+    "Random inspiration": "Rastgele ilham",
+    "Quick start prompts": "Hızlı başlangıç fikirleri"
   }
 }
