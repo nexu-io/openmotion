@@ -404,7 +404,7 @@ export function ApplicationAccountMenu({ settings, openSettings, trackingPage }:
                 window.location.assign(loginUrl);
               }}
             >
-              <span className="om-menu-label"><RemixIcon name="login-box-line" size={16} />{t('Sign in with OpenDesign')}</span>
+              <span className="om-menu-label"><RemixIcon name="login-box-line" size={16} />{t('Sign in')}</span>
             </MenuItem>
           )}
         </>

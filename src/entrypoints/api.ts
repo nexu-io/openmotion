@@ -73,6 +73,7 @@ import {
   createAuthMiddleware,
   createAuthRoutes,
   createDevTenantProvisioner,
+  createEphemeralPat,
   createPgAuthStore,
   createRedisAuthCache,
   getAuthContext,
@@ -2295,7 +2296,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const authCache = deps.authCache ?? new InMemoryAuthCache();
   const oidc =
     deps.oidc ??
-    (config.AUTH_MODE === 'oidc' ? new OidcService(oidcConfigFromAppConfig(config), authCache) : undefined);
+    (config.AUTH_MODE === 'oidc' ? new OidcService({ ...oidcConfigFromAppConfig(config), logger }, authCache) : undefined);
   const oauth21 = buildOAuth21Config(config);
   const newApiProvisioner = createNewApiProvisionerFromConfig(config, { db, logger });
   const gateway =
@@ -2441,6 +2442,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
       workspace,
       files,
       logger,
+      resolveMcpConnection: config.AUTH_MODE === 'oidc' ? async auth => {
+        const credential = await createEphemeralPat(authCache, auth, config.LOCAL_AGENT_TURN_TIMEOUT_MS + 60_000);
+        return {
+          connection: { mcpUrl: `http://127.0.0.1:${config.PORT}/mcp`, bearerToken: credential.token },
+          cleanup: credential.cleanup,
+        };
+      } : undefined,
     });
 
   const services: ApiAppServices = {
@@ -3659,7 +3667,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? `<link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="/api/projects/${projectId}?view=editor" fetchpriority="high"><link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="${projectSourceReadUrl(projectId, 'index.html')}">`
         : '';
       const studioHtml = renderedHtml.replace('</head>',
-        `${preconnectHints}${projectHints}<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query">${previewOriginMeta}${gamePlayOriginMeta}${consoleUrlMeta}${pricingUrlMeta}</head>`);
+        `${preconnectHints}${projectHints}<meta name="openmotion-runtime" content="cloud-diskless" data-editor-open="1" data-file-source="query"><meta name="openmotion-oidc-silent-signin" content="${amrIdentity ? 'enabled' : 'disabled'}">${previewOriginMeta}${gamePlayOriginMeta}${consoleUrlMeta}${pricingUrlMeta}</head>`);
       const bytes = Buffer.from(studioHtml, 'utf8');
       const etag = `"sha256:${createHash('sha256').update(bytes).digest('hex')}"`;
       const originAgentClusterHeaders: Record<string, string> = previewHostIsolationEnabled
@@ -3813,6 +3821,7 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
         logger.warn('Startup dev welcome bootstrap skipped', { error });
       });
     } catch (error) {
+      if (isCloudError(error) && error.code === 'FORBIDDEN') throw error;
       logger.warn('Startup dev tenant pre-provisioning skipped', { error });
     }
   }

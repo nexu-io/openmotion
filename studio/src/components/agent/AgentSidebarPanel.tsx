@@ -30,6 +30,7 @@ import { resolveMediaPreviewUrl } from '../../player/components/thumbnailUtils';
 import { useAssetPreviewStore } from '../../utils/assetPreviewStore';
 import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSubmenu } from '../ui/Menu';
 import { Tooltip } from '../ui/Tooltip';
+import { WorkBuddyConnection } from './WorkBuddyConnection';
 import {
   AGENT_ATTACHMENT_ACCEPT,
   MAX_AGENT_ATTACHMENTS,
@@ -386,6 +387,8 @@ export function AgentSidebarPanel({
     () => providerList.find((item) => item.id === provider) ?? providerList[0] ?? null,
     [providerList, provider],
   );
+  const needsWorkBuddyConnection = activeProviderStatus?.id === 'workbuddy'
+    && (!activeProviderStatus.installed || activeProviderStatus.setupRequired || activeProviderStatus.authorization !== 'connected');
 
   const activeModelBadge = useMemo(() => {
     if (!activeProviderStatus) return '';
@@ -605,7 +608,7 @@ export function AgentSidebarPanel({
     const queued = consumePendingPrompt(projectId);
     if (!queued) return;
     if (queued.mode) setMode(queued.mode);
-    if (status?.enabled && activeProviderStatus?.installed) {
+    if (status?.enabled && activeProviderStatus?.installed && !needsWorkBuddyConnection) {
       void handleSend(queued.prompt, queued.mode, queued.attachmentPaths);
     } else {
       editorRef.current?.setText(queued.prompt);
@@ -618,6 +621,7 @@ export function AgentSidebarPanel({
     statusError,
     pendingPrompt,
     activeProviderStatus?.installed,
+    needsWorkBuddyConnection,
     consumePendingPrompt,
     setMode,
     handleSend,
@@ -640,7 +644,7 @@ export function AgentSidebarPanel({
     }
   }, [loadStatus, showToast, t]);
 
-  const inputDisabled = !projectId || !status?.enabled || !activeProviderStatus?.installed || busy;
+  const inputDisabled = !projectId || !status?.enabled || !activeProviderStatus?.installed || needsWorkBuddyConnection || busy;
   const hasComposerContent = useMemo(
     () =>
       attachments.length > 0
@@ -746,6 +750,8 @@ export function AgentSidebarPanel({
             </p>
             <code className="om-agent-empty-code">LOCAL_AGENT_BRIDGE_ENABLED=true npm start</code>
           </div>
+        ) : needsWorkBuddyConnection && activeProviderStatus ? (
+          <div className="om-agent-empty"><WorkBuddyConnection provider={activeProviderStatus} /></div>
         ) : status?.enabled && activeProviderStatus && !activeProviderStatus.installed ? (
           <div className="om-agent-empty">
             <h3 className="om-agent-empty-title">

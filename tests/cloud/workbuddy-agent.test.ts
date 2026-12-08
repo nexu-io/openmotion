@@ -167,7 +167,7 @@ describe('WorkBuddy bundled engine adapter', () => {
       const result = await adapter.runTurn(input(root, [], { prompt: 'wait', timeoutMs: 500 }));
       assert.equal(result.timedOut, true);
       assert.equal(result.aborted, false);
-      await assert.rejects(adapter.runTurn(input(root, [], { prompt: 'auth-error' })), /agent:workbuddy:login/);
+      await assert.rejects(adapter.runTurn(input(root, [], { prompt: 'auth-error' })), /Settings → General/);
     });
   });
 
@@ -185,8 +185,8 @@ describe('WorkBuddy bundled engine adapter', () => {
   it('requires independent WorkBuddy authorization without using inherited account tokens', async () => {
     await fixture(async (adapter, root, env) => {
       await rm(env.WORKBUDDY_AUTH_FILE!);
-      assert.match((await adapter.detect()).error!, /agent:workbuddy:login/);
-      await assert.rejects(adapter.runTurn(input(root, [])), /Connect your WorkBuddy account first/);
+      assert.match((await adapter.detect()).error!, /Settings → General/);
+      await assert.rejects(adapter.runTurn(input(root, [])), /Connect WorkBuddy in Settings/);
       await assert.rejects(stat(path.join(root, 'capture.json')), { code: 'ENOENT' });
     });
   });

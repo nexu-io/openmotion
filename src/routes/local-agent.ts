@@ -10,11 +10,13 @@ import {
 import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { LocalAgentRunnerService } from '../services/local-agent/index.ts';
+import { WorkBuddySignInService } from '../services/local-agent/workbuddy-sign-in.ts';
 import { assertAuthAccess } from '../studio/context.ts';
 import type { ProductRouteVariables } from './projects.ts';
 
 export interface LocalAgentRouterDeps {
   readonly runner: LocalAgentRunnerService;
+  readonly workBuddySignIn?: WorkBuddySignInService;
   readonly resolveAuth?: (c: Context<{ Variables: ProductRouteVariables }>) => AuthContext | Promise<AuthContext>;
 }
 
@@ -31,6 +33,7 @@ async function requireAuth(
     throw new CloudError('UNAUTHORIZED', 'Authentication is required.', { status: 401, applied: false });
   }
   assertAuthAccess(auth, requirements);
+  deps.runner.assertOperator(auth);
   return auth;
 }
 
@@ -85,6 +88,13 @@ function parseAttachmentPaths(raw: unknown): string[] | undefined {
 
 export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
+  const workBuddySignIn = deps.workBuddySignIn ?? new WorkBuddySignInService();
+
+  async function signInOwner(c: Context<{ Variables: ProductRouteVariables }>) {
+    const auth = await requireAuth(c, deps, { scope: 'projects:write', minRole: 'owner' });
+    deps.runner.assertEnabled();
+    return `${auth.workspaceId}:${auth.userId}`;
+  }
 
   app.onError((err, c) => {
     if (isCloudError(err)) {
@@ -98,10 +108,36 @@ export function createLocalAgentRoutes(deps: LocalAgentRouterDeps): Hono<{ Varia
 
   // GET /motion-api/local-agent/status
   app.get('/status', async (c) => {
-    await requireAuth(c, deps, READ_REQ);
+    const auth = deps.resolveAuth ? await deps.resolveAuth(c) : c.get('auth');
+    if (!auth) throw new CloudError('UNAUTHORIZED', 'Authentication is required.', { status: 401, applied: false });
+    assertAuthAccess(auth, READ_REQ);
+    if (!deps.runner.isOperator(auth)) return c.json(deps.runner.disabledStatus(), 200);
     const forceRefresh = c.req.query('refresh') === '1' || c.req.query('refresh') === 'true';
     const status = await deps.runner.getStatus({ forceRefresh });
     return c.json(status, 200);
+  });
+
+  app.get('/workbuddy/sign-in', async (c) => {
+    const owner = await signInOwner(c);
+    c.header('Cache-Control', 'no-store');
+    return c.json(workBuddySignIn.current(owner));
+  });
+
+  app.post('/workbuddy/sign-in', async (c) => {
+    const owner = await signInOwner(c);
+    const status = await deps.runner.getStatus({ forceRefresh: true });
+    const provider = status.providers.find((item) => item.id === 'workbuddy');
+    if (!provider?.installed || provider.setupRequired) {
+      throw new CloudError('INVALID_ARGUMENT', 'Install and open WorkBuddy on this computer, then refresh its status.', { status: 400, applied: false });
+    }
+    c.header('Cache-Control', 'no-store');
+    return c.json(await workBuddySignIn.start(owner));
+  });
+
+  app.post('/workbuddy/sign-in/:id/cancel', async (c) => {
+    const owner = await signInOwner(c);
+    c.header('Cache-Control', 'no-store');
+    return c.json(await workBuddySignIn.cancel(owner, c.req.param('id')));
   });
 
   // GET /motion-api/local-agent/projects/:projectId/history

@@ -103,7 +103,7 @@ export async function getWorkBuddyCredentials(file: string, request: typeof fetc
   if (active) return active;
   const operation = (async () => {
     const saved = await readWorkBuddyCredentials(file);
-    if (!saved) throw new Error('Connect your WorkBuddy account first. Run npm run agent:workbuddy:login on the local backend computer.');
+    if (!saved) throw new Error('Connect WorkBuddy in Settings → General before starting a conversation.');
     const now = Date.now();
     const refreshSoon = saved.refreshExpiresAt && saved.refreshExpiresAt > now && saved.refreshExpiresAt < now + 86_400_000;
     if ((!saved.expires || saved.expires > now + 60_000) && !refreshSoon) return saved;
@@ -126,6 +126,14 @@ export async function getWorkBuddyCredentials(file: string, request: typeof fetc
   } finally {
     refreshes.delete(file);
   }
+}
+
+export function workBuddyAuthorizationStatus(credentials: WorkBuddyCredentials | null): 'required' | 'connected' | 'expired' {
+  if (!credentials) return 'required';
+  const now = Date.now();
+  const accessValid = !credentials.expires || credentials.expires > now;
+  const refreshValid = credentials.refresh && (!credentials.refreshExpiresAt || credentials.refreshExpiresAt > now);
+  return accessValid || refreshValid ? 'connected' : 'expired';
 }
 
 /** A separate browser authorization; never imports another application's saved account. */
@@ -157,6 +165,7 @@ export async function beginWorkBuddySignIn(request: typeof fetch = fetch) {
   }
   return {
     url: url.toString(),
+    expiresAt: deadline,
     async complete(signal: AbortSignal = AbortSignal.timeout(SIGN_IN_MS)): Promise<WorkBuddyCredentials> {
       const token = await poll('/v2/plugin/auth/token', 11217, {}, signal);
       const credentials = mergeTokens({ access: '', refresh: '', expires: 0, uid: '', domain: 'copilot.tencent.com' }, token);

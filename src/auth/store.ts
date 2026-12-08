@@ -593,6 +593,10 @@ export class InMemoryAuthStore implements AuthStore {
     email?: string;
     displayName?: string;
   }): Promise<MembershipResolution> {
+    const user = await this.findUserById(input.userId);
+    if (user && user.oidcSub !== 'dev:local') {
+      throw new CloudError('FORBIDDEN', 'Development authentication cannot use an adopted identity.', { status: 403 });
+    }
     const existing = await this.findMembership(input.workspaceId, input.userId);
     if (existing) return existing;
     return this.seedWorkspace({
@@ -1258,6 +1262,10 @@ export function createPgAuthStore(db: Database): AuthStore {
 
     async ensureDevTenant(input) {
       return db.transaction(async (tx) => {
+        const [existingUser] = await tx.select().from(users).where(eq(users.id, input.userId)).limit(1).for('update');
+        if (existingUser && existingUser.oidcSub !== 'dev:local') {
+          throw new CloudError('FORBIDDEN', 'Development authentication cannot use an adopted identity.', { status: 403 });
+        }
         const displayName = input.displayName ?? 'Local Developer';
         const email = input.email ?? 'dev@localhost';
 

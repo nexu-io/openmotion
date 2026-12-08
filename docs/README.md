@@ -50,6 +50,7 @@
 - [npm release acceptance](release-guide.md)
 - [Manual npm publication workflow](release-workflows.md)
 - [product/architecture.md](product/architecture.md)
+- [Self-hosted OIDC migration with Casdoor](plans/2026-12-08-casdoor-oidc-migration.md) — proposal; implementation pending.
 - [Platform export: user stories, Agent handoff and verification](product/platform-export.md)
 - [product/media-generation-design.md](product/media-generation-design.md)
 - [project-workspace.md](project-workspace.md)
