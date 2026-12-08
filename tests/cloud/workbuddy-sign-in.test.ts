@@ -91,6 +91,10 @@ describe('WorkBuddy page authorization', () => {
     let auth: AuthContext = { workspaceId: 'workspace', userId: 'owner', role: 'owner', scopes: ['projects:read', 'projects:write'], authMode: 'dev', authMethod: 'dev_bypass' };
     const runner = {
       assertEnabled() { if (!enabled) throw new CloudError('FORBIDDEN', 'disabled', { status: 403 }); },
+      assertOperator(ctx: AuthContext) {
+        if (!enabled) throw new CloudError('FORBIDDEN', 'disabled', { status: 403 });
+        if (ctx.authMode !== 'dev') throw new CloudError('FORBIDDEN', 'operator required', { status: 403 });
+      },
       getStatus: async () => ({ enabled, defaultProvider: 'workbuddy', providers: [{ id: 'workbuddy', installed }] }),
     } as unknown as LocalAgentRunnerService;
     const routes = createLocalAgentRoutes({ runner, workBuddySignIn: f.service, resolveAuth: () => auth });
