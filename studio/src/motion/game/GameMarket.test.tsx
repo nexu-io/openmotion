@@ -33,7 +33,7 @@ beforeEach(() => {
   setCachedCloudDisklessMode(true);
   setCloudFeatureOverridesForTest({ gameStudio: true, cloudHostedGames: false });
   fetchMock = vi.fn(async (input: string) => {
-    if (input === '/motion-api/games') return Response.json({ games: catalog, playOrigin: 'https://play.example.test' });
+    if (new URL(input, location.origin).pathname === '/motion-api/games') return Response.json({ games: catalog, playOrigin: 'https://play.example.test' });
     return Response.json({}, { status: 404 });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -90,7 +90,7 @@ describe('Game Studio market', () => {
   it('uses imported catalog genres and intersects them with the selected tag', async () => {
     const arcade = { ...railway, id: 'test-arcade', genre: 'casual', genreId: 'arcade', tagIds: ['genre-arcade', 'platform-wechat'] } satisfies GameCardWithMeta;
     const cooking = { ...railway, id: 'test-cooking', genre: 'casual', genreId: 'simulation', tagIds: ['genre-simulation', 'platform-douyin'] } satisfies GameCardWithMeta;
-    fetchMock.mockImplementation(async (input: string) => input === '/motion-api/games'
+    fetchMock.mockImplementation(async (input: string) => new URL(input, location.origin).pathname === '/motion-api/games'
       ? Response.json({ games: [...catalog, arcade, cooking] })
       : Response.json({}, { status: 404 }));
     await mount();

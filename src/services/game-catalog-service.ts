@@ -23,6 +23,11 @@ import {
   type GameStatus,
   type GameStyle,
 } from '../../shared/game-contract.ts';
+import {
+  gameGalleryPage,
+  type GameGalleryPage,
+  type GameGalleryPageOptions,
+} from '../../shared/game-gallery.ts';
 import { buildGameBundleUrl as buildSharedGameBundleUrl } from '../../shared/game-static-play.ts';
 import { isPublicCmsFileUrl, mediaOrigin } from '../../shared/repository-media.ts';
 import { CloudError } from '../contracts/errors.ts';
@@ -271,6 +276,7 @@ interface LoadedCatalogSnapshot {
   records: GameTemplateRecord[];
   byId: Map<string, GameTemplateRecord>;
   topEarningCount: number;
+  publicationId: string;
   kits: GameKitDetail[];
   kitsById: Map<GameKitId, GameKitDetail>;
 }
@@ -290,6 +296,7 @@ export class GameCatalogService {
   private readonly previewPublicOrigin: string | null;
   private readonly prismCatalog: PrismGameCatalog | null;
   private snapshotPromise: Promise<LoadedCatalogSnapshot> | null = null;
+  private prismSnapshotCache: { publicationId: string; snapshot: LoadedCatalogSnapshot } | null = null;
   private kitsPromise: Promise<{ kits: GameKitDetail[]; kitsById: Map<GameKitId, GameKitDetail> }> | null = null;
 
   constructor(options: GameCatalogServiceOptions) {
@@ -413,6 +420,9 @@ export class GameCatalogService {
         this.prismCatalog.getSnapshot({ requirePublication: true }),
         this.loadKits(),
       ]);
+      if (this.prismSnapshotCache?.publicationId === prism.publicationId) {
+        return this.prismSnapshotCache.snapshot;
+      }
       const records: GameTemplateRecord[] = [];
       const byId = new Map<string, GameTemplateRecord>();
       for (const entry of prism.entries) {
@@ -420,13 +430,16 @@ export class GameCatalogService {
         records.push(record);
         byId.set(entry.id, record);
       }
-      return {
+      const snapshot: LoadedCatalogSnapshot = {
         records,
         byId,
         topEarningCount: prism.topEarningCount,
+        publicationId: prism.publicationId,
         kits: kitBundle.kits,
         kitsById: kitBundle.kitsById,
       };
+      this.prismSnapshotCache = { publicationId: prism.publicationId, snapshot };
+      return snapshot;
     }
     if (!this.snapshotPromise) {
       this.snapshotPromise = this.buildSnapshot().catch((err) => {
@@ -547,7 +560,30 @@ export class GameCatalogService {
     records.sort((a, b) => compareGameCatalogOrder(a.card, b.card));
 
     const { kits, kitsById } = await this.loadKits();
-    return { records, byId, topEarningCount, kits, kitsById };
+    return { records, byId, topEarningCount, publicationId: 'static', kits, kitsById };
+  }
+
+  async listGalleryPage(options: GameGalleryPageOptions = {}): Promise<GameGalleryPage> {
+    const snapshot = await this.loadSnapshot();
+    const cards = snapshot.records.map((record) => record.card);
+    let page: GameGalleryPage;
+    try {
+      page = gameGalleryPage(cards, options);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw new CloudError('INVALID_ARGUMENT', error.message, { status: 400, applied: false });
+      }
+      throw error;
+    }
+    return {
+      schemaVersion: 1,
+      playOrigin: this.playOrigin,
+      bundleBaseUrl: this.prismCatalog
+        ? (this.publicOrigin ? `${this.publicOrigin}/motion-api/games` : '/motion-api/games')
+        : GAME_BUNDLE_BASE_URL,
+      publicationId: snapshot.publicationId,
+      ...page,
+    };
   }
 
   async listTemplates(options: GameCatalogFilterOptions = {}): Promise<GameCatalogListResponse> {

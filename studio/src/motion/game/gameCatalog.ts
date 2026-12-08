@@ -263,6 +263,15 @@ export const gameApi = {
         .sort(compareGameCatalogOrder),
     };
   },
+  lookup: async (id: string, signal?: AbortSignal): Promise<GameCardWithMeta | null> => {
+    const detail = await motionApi<{ game?: GameCardWithMeta; playOrigin?: string | null } & Partial<GameCardWithMeta>>(
+      `/games/${encodeURIComponent(id)}`,
+      { signal, suppressAuthRecovery: true },
+    );
+    if (detail.playOrigin) setRuntimeGamePlayOrigin(detail.playOrigin);
+    const card = detail.game ?? (detail.id ? (detail as GameCardWithMeta) : null);
+    return card && (card.source !== 'template' || isListedGameTemplate(card.id)) ? card : null;
+  },
   create: (brief: GameBrief) => motionApi<GameCreated>('/games', json(brief)),
   remix: (id: string) => motionApi<GameCreated>(`/games/${encodeURIComponent(id)}/remix`, json({})),
   play: (id: string) => motionApi<GameCard>(`/games/${encodeURIComponent(id)}/play`, json({})),

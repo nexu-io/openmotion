@@ -493,6 +493,65 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
         headers: { Host: 'apps.open-design.ai', 'If-None-Match': bundleEtag },
       });
       assert.equal(notModifiedRes.status, 304);
+
+      // 6. Paginated single-locale gallery API returns counts, availableTags, nextOffset, and strips unused locales
+      const page1Res = await app.request(
+        'https://apps.open-design.ai/motion-api/games?category=all&sort=relevance&locale=zh-CN&offset=0&limit=1',
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(page1Res.status, 200);
+      const page1 = await page1Res.json() as {
+        publicationId: string;
+        total: number;
+        offset: number;
+        limit: number;
+        nextOffset: number | null;
+        counts: Record<string, number>;
+        availableTags: string[];
+        games: Array<{ id: string; i18n?: Record<string, unknown> }>;
+      };
+      assert.equal(page1.publicationId, PUBLICATION_ID);
+      assert.equal(page1.total, 2);
+      assert.equal(page1.offset, 0);
+      assert.equal(page1.limit, 1);
+      assert.equal(page1.nextOffset, 1);
+      assert.equal(page1.games.length, 1);
+      assert.equal(page1.counts.all, 2);
+      assert.equal(page1.counts['top-earning'], 1);
+      assert.equal(page1.counts.portrait, 1);
+      assert.equal(page1.counts.racing, 1);
+      assert.equal(page1.counts.arcade, 1);
+      assert.ok(page1.availableTags.includes('platform-wechat'));
+      if (page1.games[0]?.i18n) {
+        assert.deepEqual(Object.keys(page1.games[0].i18n), ['zh-CN']);
+      }
+
+      const page2Res = await app.request(
+        'https://apps.open-design.ai/motion-api/games?category=all&sort=relevance&locale=zh-CN&offset=1&limit=1',
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(page2Res.status, 200);
+      const page2 = await page2Res.json() as { nextOffset: number | null; games: Array<{ id: string }> };
+      assert.equal(page2.games.length, 1);
+      assert.notEqual(page2.games[0]?.id, page1.games[0]?.id);
+      assert.equal(page2.nextOffset, null);
+
+      const categoryRes = await app.request(
+        'https://apps.open-design.ai/motion-api/games?category=racing&locale=en&offset=0&limit=24',
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(categoryRes.status, 200);
+      const categoryPage = await categoryRes.json() as { total: number; nextOffset: number | null; games: Array<{ id: string; i18n?: Record<string, unknown> }> };
+      assert.equal(categoryPage.total, 1);
+      assert.equal(categoryPage.nextOffset, null);
+      assert.equal(categoryPage.games[0]?.id, 'neon-racer');
+      assert.equal(categoryPage.games[0]?.i18n, undefined);
+
+      const invalidLimitRes = await app.request(
+        'https://apps.open-design.ai/motion-api/games?category=all&locale=en&offset=0&limit=200',
+        { headers: { Host: 'apps.open-design.ai' } },
+      );
+      assert.equal(invalidLimitRes.status, 400);
     } finally {
       await rm(cacheDir, { recursive: true, force: true });
     }

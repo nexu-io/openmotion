@@ -429,7 +429,7 @@ describe('OpenGame Stage 1 — Game Studio 288+ Market, Guest Zero-Error & Indep
 
   it('keeps a play-only template available without offering its broken remix download', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
-      if (input.toString() === '/motion-api/games') {
+      if (input.toString().split('?')[0] === '/motion-api/games') {
         return Response.json({
           games: [{ ...sampleOfficialTemplate, bundleUrl: null }],
           playOrigin: 'https://play.example.test',
@@ -465,7 +465,7 @@ describe('OpenGame Stage 1 — Game Studio 288+ Market, Guest Zero-Error & Indep
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
       calls.push({ url, method: init?.method ?? 'GET' });
-      if (url === '/motion-api/games') {
+      if (url.split('?')[0] === '/motion-api/games') {
         return Response.json({
           games: [sampleOfficialTemplate],
           playOrigin: 'https://play.example.test',
@@ -1125,7 +1125,7 @@ describe('OpenGame Stage 1 — Analytics Schema & Domain Hygiene', () => {
       playUrl: '/api/games/missing-template/play/',
     };
     vi.stubGlobal('fetch', vi.fn(async (input: string) => {
-      if (input.endsWith('/motion-api/games')) {
+      if (input.split('?')[0].endsWith('/motion-api/games')) {
         return Response.json({ games: [sameOriginTemplate], playOrigin: null });
       }
       if (input.includes('/motion-api/games/missing-template/play/')) {

@@ -161,6 +161,9 @@ export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
     };
   }) => {
     const q = c.req.query('q') ?? c.req.query('query') ?? undefined;
+    const category = c.req.query('category');
+    const sort = c.req.query('sort');
+    const locale = c.req.query('locale');
     const genre = c.req.query('genre') || undefined;
     const style = c.req.query('style') || undefined;
     const setting = c.req.query('setting') || undefined;
@@ -169,6 +172,19 @@ export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
     const topEarning = parseOptionalBool(c.req.query('topEarning'));
     const offset = parseOptionalInt(c.req.query('offset'), 'offset');
     const limit = parseOptionalInt(c.req.query('limit'), 'limit');
+
+    if (category !== undefined || sort !== undefined || locale !== undefined) {
+      const page = await gameCatalog.listGalleryPage({
+        category,
+        tag,
+        query: q,
+        sort,
+        locale,
+        offset,
+        limit,
+      });
+      return buildPublicJsonResponse(page, c.req.header('if-none-match'), c.req.method === 'HEAD');
+    }
 
     const payload = await gameCatalog.listTemplates({
       q,
