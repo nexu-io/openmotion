@@ -971,4 +971,112 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
       await rm(cacheDir, { recursive: true, force: true });
     }
   });
+
+  it('serves already-cached warm games immediately even when all cold-download slots are occupied', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-warm-slot-test-'));
+    try {
+      const warmArtifacts = buildGameArchiveFixture();
+      const coldGames = Array.from({ length: 4 }, (_, idx) => {
+        const html = Buffer.from(`<!doctype html><html><head><title>Cold ${idx}</title></head><body>${idx}</body></html>`, 'utf8');
+        return { id: `cold-game-${idx}`, html, sha: sha256(html) };
+      });
+      const games = [
+        {
+          id: 'warm-racer',
+          name: 'Warm Racer',
+          summary: 'Already cached.',
+          controls: 'Tap',
+          genre: 'Racing',
+          genreId: 'racing',
+          style: 'Minimalist',
+          orientation: 'landscape',
+          playerCount: 1,
+          isVisible: true,
+          coverImageUrl: COVER_URL,
+          source: `${INTERNAL_ORIGIN}/files/${warmArtifacts.zipSha}`,
+        },
+        ...coldGames.map((g) => ({
+          id: g.id,
+          name: g.id,
+          summary: 'Cold slow download.',
+          controls: 'Click',
+          genre: 'Arcade',
+          genreId: 'arcade',
+          style: 'Minimalist',
+          orientation: 'landscape',
+          playerCount: 1,
+          isVisible: true,
+          coverImageUrl: COVER_URL,
+          url: `${PUBLIC_ORIGIN}/files/${g.sha}`,
+        })),
+      ];
+      const version = '0.9.1';
+      const prefix = `/resources/${PRISM_GAME_RESOURCE_ID}/channels/default/versions/${version}`;
+      const enBody = Buffer.from(JSON.stringify({ pageId: 'templates.game', games }), 'utf8');
+      const manifest = {
+        manifestVersion: 'v4',
+        resourceId: PRISM_GAME_RESOURCE_ID,
+        channel: 'default',
+        environment: 'prod',
+        publicationId: PUBLICATION_ID,
+        contentPublicationId: PUBLICATION_ID,
+        versionId: 'ver_' + 'c'.repeat(32),
+        version,
+        generation: 1,
+        defaultLocale: 'en',
+        mainUrl: `${prefix}/main.json`,
+        contents: [{ locale: 'en', contentUrl: `${prefix}/en.json`, byteLength: enBody.byteLength, sha256: sha256(enBody) }],
+      };
+
+      let startedCold = 0;
+      let notifyAllColdStarted: (() => void) | null = null;
+      const allColdStarted = new Promise<void>((resolve) => { notifyAllColdStarted = resolve; });
+      let releaseColdDownloads: (() => void) | null = null;
+      const coldGate = new Promise<void>((resolve) => { releaseColdDownloads = resolve; });
+
+      const catalog = new PrismGameCatalog('prod', {
+        publicOrigin: PUBLIC_ORIGIN,
+        internalOrigin: INTERNAL_ORIGIN,
+        cacheDir,
+        fetchImpl: async (input) => {
+          const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+          const parsed = new URL(url);
+          if (parsed.pathname.endsWith('/manifest.json')) return Response.json(manifest);
+          if (parsed.pathname.endsWith('/main.json')) {
+            return Response.json({ ...manifest, mainVersion: 'v2', content: { en: { pageId: 'templates.game', games } } });
+          }
+          if (url === `${INTERNAL_ORIGIN}/files/${warmArtifacts.zipSha}`) {
+            return new Response(new Uint8Array(warmArtifacts.zipBytes), { status: 200 });
+          }
+          const cold = coldGames.find((g) => url === `${PUBLIC_ORIGIN}/files/${g.sha}`);
+          if (cold) {
+            startedCold += 1;
+            if (startedCold === coldGames.length) notifyAllColdStarted?.();
+            await coldGate;
+            return new Response(new Uint8Array(cold.html), { status: 200 });
+          }
+          return new Response('not found', { status: 404 });
+        },
+      });
+
+      // Prime warm-racer on disk first.
+      await catalog.materializeGame('warm-racer');
+
+      // Occupy all 4 cold-download slots with held downloads.
+      const coldPromises = coldGames.map((g) => catalog.materializeGame(g.id));
+      await allColdStarted;
+
+      // Reading warm-racer's cached app.js MUST complete immediately without waiting on coldGate!
+      const warmRead = await Promise.race([
+        catalog.readPlayFile('warm-racer', `v/${warmArtifacts.zipSha}/app.js`),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Warm cache read stalled behind cold slots')), 500)),
+      ]);
+      assert.match(warmRead.bytes.toString('utf8'), /neon racer ok/);
+
+      releaseColdDownloads!();
+      await Promise.all(coldPromises);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
 });

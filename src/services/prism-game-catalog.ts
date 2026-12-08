@@ -915,7 +915,12 @@ export class PrismGameCatalog {
     }
   }
 
-  private materializeEntry(entry: PrismGameEntry, artifact: PrismGameArtifact): Promise<MaterializedGame> {
+  private async materializeEntry(entry: PrismGameEntry, artifact: PrismGameArtifact): Promise<MaterializedGame> {
+    // Fast-path warm disk cache hit BEFORE acquiring a cold-download slot so 4 slow cold fetches
+    // can never stall reads for already-cached games.
+    const cached = await this.findCachedMaterialization(entry.id, artifact.sha256);
+    if (cached) return cached;
+
     const key = `${entry.id}:${artifact.sha256}`;
     const existing = this.inflightMaterializations.get(key);
     if (existing) return existing;
