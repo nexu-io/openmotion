@@ -14,6 +14,7 @@ import {
   type CatalogFilmstripBakeStatePort,
 } from '../services/catalog-filmstrip-autobake.ts';
 import { PrismMotionCatalog } from '../services/prism-motion-catalog.ts';
+import { PrismGameCatalog } from '../services/prism-game-catalog.ts';
 import { commitCaptionCommand } from '../mcp/caption-mutations.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -168,6 +169,7 @@ const DEFAULT_RUNTIME_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const MAX_ACTIVE_MEDIA_GENERATIONS = 20;
 const WELCOME_CACHE_LIMIT = 10_000;
 const PREVIEW_PROJECT_PATH_RE = /^\/api\/projects\/([^/]+)\/preview(?:\/.*)?$/;
+const PREVIEW_GAME_PLAY_PATH_RE = /^\/(?:motion-api|api)\/games\/([^/]+)\/play(?:\/.*)?$/;
 const PREVIEW_FONT_VIEWER_ID = '00000000-0000-4000-8000-000000000000';
 
 export function resolveApiCorsAllowedOrigins(
@@ -367,6 +369,8 @@ export interface CreateApiAppDeps {
   readonly runtimeRoot?: string;
   readonly fontsDir?: string;
   readonly gameCatalog?: GameCatalogService;
+  readonly prismGameCatalog?: PrismGameCatalog;
+  readonly prismGameFetcher?: typeof fetch;
   readonly gameAssetSearch?: GameAssetSearchService;
   readonly gameAssetSearchFetcher?: typeof fetch;
   readonly checkDbHealth?: () => Promise<boolean>;
@@ -2323,12 +2327,26 @@ export function createApiApp(deps: CreateApiAppDeps): {
     presignGetTtlSec: config.S3_PRESIGN_GET_TTL_SEC,
   });
   const welcomeBootstrap = deps.welcomeBootstrap ?? new WelcomeBootstrapService({ db, catalog, logger });
+  const prismGameCatalog =
+    deps.prismGameCatalog ??
+    (config.PRISM_GAME_CATALOG_ENABLED && config.PRISM_CONTENT_ENV
+      ? new PrismGameCatalog(config.PRISM_CONTENT_ENV, {
+          publicOrigin: config.PRISM_PUBLIC_ORIGIN,
+          internalOrigin: config.PRISM_INTERNAL_ORIGIN,
+          cacheDir: config.PRISM_GAME_CACHE_DIR,
+          fetchImpl: deps.prismGameFetcher,
+          onRefreshError: (error) => logger.warn('Prism game catalog refresh failed', { error }),
+        })
+      : undefined);
+
   const gameCatalog =
     deps.gameCatalog ??
     new GameCatalogService({
       runtimeRoot,
       publicOrigin: config.APP_PUBLIC_ORIGIN,
       gamePlayPublicOrigin: config.GAME_PLAY_PUBLIC_ORIGIN,
+      previewPublicOrigin: config.PREVIEW_PUBLIC_ORIGIN,
+      prismCatalog: prismGameCatalog,
     });
   const gameAssetSearch =
     deps.gameAssetSearch ??
@@ -2499,10 +2517,14 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const previewHostIsolationEnabled = Boolean(
     previewOriginUrl && previewOriginUrl.host.toLowerCase() !== appOriginUrl.host.toLowerCase(),
   );
+  const gamePlayHostIsolationEnabled = Boolean(
+    gamePlayOriginUrl && gamePlayOriginUrl.host.toLowerCase() !== appOriginUrl.host.toLowerCase(),
+  );
   const corsAllowedOrigins = resolveApiCorsAllowedOrigins(config);
   const corsAllowedOriginSet = new Set(corsAllowedOrigins);
   const previewTokenSecret = resolvePreviewTokenSecret(config);
   const previewHostRequests = new WeakSet<Request>();
+  const isolatedGamePlayRequests = new WeakSet<Request>();
 
   const authWithWelcome = async (c: Context<AuthEnv>, next: () => Promise<void>) => {
     if (previewHostRequests.has(c.req.raw)) {
@@ -2616,18 +2638,28 @@ export function createApiApp(deps: CreateApiAppDeps): {
   }
 
   // -------------------------------------------------------------------------
-  // 0. Cookie-less Preview Subdomain Isolation Middleware (c5)
-  //    Active whenever PREVIEW_PUBLIC_ORIGIN is configured on a distinct host.
-  //    Never reads or sets session cookies; blocks all API/Auth/MCP/mutating routes.
+  // 0. Cookie-less Preview & Game Play Subdomain Isolation Middleware (c5)
+  //    Active whenever PREVIEW_PUBLIC_ORIGIN or GAME_PLAY_PUBLIC_ORIGIN is configured
+  //    on a distinct host. Never reads or sets session cookies; blocks all API/Auth/MCP/mutating routes.
   // -------------------------------------------------------------------------
   app.use('*', async (c, next) => {
-    if (!previewHostIsolationEnabled || !previewOriginUrl) {
+    if (!previewHostIsolationEnabled && !gamePlayHostIsolationEnabled) {
       await next();
       return;
     }
 
     const incomingHost = resolveIncomingRequestHost(c.req.raw, config.TRUST_PROXY_HOPS);
-    if (normalizeHostForOrigin(incomingHost, previewOriginUrl) !== previewOriginUrl.host.toLowerCase()) {
+    const isPreviewHost = Boolean(
+      previewHostIsolationEnabled &&
+      previewOriginUrl &&
+      normalizeHostForOrigin(incomingHost, previewOriginUrl) === previewOriginUrl.host.toLowerCase(),
+    );
+    const isGamePlayHost = Boolean(
+      gamePlayHostIsolationEnabled &&
+      gamePlayOriginUrl &&
+      normalizeHostForOrigin(incomingHost, gamePlayOriginUrl) === gamePlayOriginUrl.host.toLowerCase(),
+    );
+    if (!isPreviewHost && !isGamePlayHost) {
       await next();
       return;
     }
@@ -2648,6 +2680,37 @@ export function createApiApp(deps: CreateApiAppDeps): {
       return rejectIsolated(`Method ${method} is blocked on the isolated preview origin.`);
     }
 
+    const gamePlayMatch = gameCatalog.isPrismBacked ? PREVIEW_GAME_PLAY_PATH_RE.exec(pathname) : null;
+
+    if (isGamePlayHost && !isPreviewHost) {
+      const isLiveProbe = pathname === '/api/health/live';
+      if (!isLiveProbe && !gamePlayMatch) {
+        return rejectIsolated(`Route ${pathname} is blocked on the isolated game play origin.`);
+      }
+      if (method === 'OPTIONS') {
+        return applyIsolatedPreviewHeaders(
+          new Response(null, {
+            status: 204,
+            headers: {
+              'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+              'Access-Control-Allow-Headers': 'Range, If-None-Match',
+              'Access-Control-Max-Age': '600',
+            },
+          }),
+          appOriginUrl.origin,
+          corsAllowedOriginSet,
+          requestOrigin,
+        );
+      }
+      if (gamePlayMatch) {
+        isolatedGamePlayRequests.add(c.req.raw);
+        previewHostRequests.add(c.req.raw);
+      }
+      await next();
+      c.res = applyIsolatedPreviewHeaders(c.res, appOriginUrl.origin, corsAllowedOriginSet, requestOrigin);
+      return;
+    }
+
     const isPublicPreviewAsset =
       pathname === '/api/health/live' ||
       pathname === '/api/runtime.js' ||
@@ -2658,7 +2721,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     const isReadOnlyFontAsset = pathname === '/api/fonts' || pathname.startsWith('/api/fonts/');
     const projectPreviewMatch = PREVIEW_PROJECT_PATH_RE.exec(pathname);
 
-    if (!isPublicPreviewAsset && !isReadOnlyFontAsset && !projectPreviewMatch) {
+    if (!isPublicPreviewAsset && !isReadOnlyFontAsset && !projectPreviewMatch && !gamePlayMatch) {
       return rejectIsolated(`Route ${pathname} is blocked on the isolated preview origin.`);
     }
 
@@ -2678,7 +2741,10 @@ export function createApiApp(deps: CreateApiAppDeps): {
       );
     }
 
-    if (projectPreviewMatch) {
+    if (gamePlayMatch) {
+      isolatedGamePlayRequests.add(c.req.raw);
+      previewHostRequests.add(c.req.raw);
+    } else if (projectPreviewMatch && previewOriginUrl) {
       let projectId: string;
       try {
         projectId = decodeURIComponent(projectPreviewMatch[1]);
@@ -2902,7 +2968,11 @@ export function createApiApp(deps: CreateApiAppDeps): {
   //     through to Section 8 (`501 FEATURE_DEFERRED_P2`).
   // -------------------------------------------------------------------------
 
-  const gameCatalogRoutes = createGameCatalogRoutes({ gameCatalog, logger });
+  const gameCatalogRoutes = createGameCatalogRoutes({
+    gameCatalog,
+    logger,
+    isIsolatedGamePlayRequest: (request) => isolatedGamePlayRequests.has(request),
+  });
   app.route('/api/games', gameCatalogRoutes);
   app.route('/motion-api/games', gameCatalogRoutes);
 
@@ -2913,7 +2983,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const buildIntegrationPayload = (auth?: AuthContext) =>
     buildCloudIntegrationInfo({
       publicOrigin: config.APP_PUBLIC_ORIGIN,
-      gamePlayOrigin: config.GAME_PLAY_PUBLIC_ORIGIN,
+      gamePlayOrigin: gameCatalog.playOrigin ?? config.GAME_PLAY_PUBLIC_ORIGIN,
       version: VERSION,
       ...(auth ? { workspaceId: auth.workspaceId } : {}),
       authMode: config.AUTH_MODE,

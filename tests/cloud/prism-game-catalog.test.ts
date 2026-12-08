@@ -1,0 +1,500 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { InMemoryAuthCache, InMemoryAuthStore } from '../../src/auth/index.ts';
+import { createApiApp } from '../../src/entrypoints/api.ts';
+import { parseConfig } from '../../src/infra/config.ts';
+import { InMemoryMcpSessionStore } from '../../src/mcp/http-transport.ts';
+import {
+  PRISM_GAME_RESOURCE_ID,
+  PrismGameCatalog,
+  normalizePrismLocaleKey,
+  parsePrismGamePublication,
+} from '../../src/services/prism-game-catalog.ts';
+import { deflateZip } from '../../shared/game-static-play.ts';
+import { readProjectZip } from '../../shared/project-zip.ts';
+import { TOP_EARNING_GAME_TAG } from '../../shared/game-contract.ts';
+
+const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const PUBLIC_ORIGIN = 'https://r.open-design.ai';
+const INTERNAL_ORIGIN = 'https://r-internal.powerformer.net';
+const PUBLICATION_ID = '4f7d3a96-0b11-47e5-8aba-f067ade4fd1c';
+const COVER_SHA = '1'.repeat(64);
+const COVER_URL = `${PUBLIC_ORIGIN}/files/${COVER_SHA}`;
+
+function sha256(bytes: Buffer | string): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function buildGameArchiveFixture() {
+  const indexHtml = Buffer.from(
+    '<!doctype html><html><head><title>Neon Racer</title></head><body><script src="./app.js"></script></body></html>',
+    'utf8',
+  );
+  const appJs = Buffer.from('console.log("neon racer ok");', 'utf8');
+  const gameJson = Buffer.from(JSON.stringify({ id: 'neon-racer', title: 'Neon Racer' }), 'utf8');
+  const zipBytes = deflateZip([
+    { name: 'index.html', data: indexHtml },
+    { name: 'app.js', data: appJs },
+    { name: 'game.json', data: gameJson },
+  ]);
+  const zipSha = sha256(zipBytes);
+
+  const singleFileHtml = Buffer.from(
+    '<!doctype html><html><head><title>Single File</title><link rel="manifest" href="app.webmanifest"></head><body><script data-single-file-assets="1">window.top.location = "https://evil.example";</script></body></html>',
+    'utf8',
+  );
+  const singleFileSha = sha256(singleFileHtml);
+
+  return { zipBytes, zipSha, appJs, singleFileHtml, singleFileSha };
+}
+
+function buildPrismDeliveryFixture(
+  environment: 'dev' | 'prod',
+  artifacts: ReturnType<typeof buildGameArchiveFixture>,
+  publicationId = PUBLICATION_ID,
+) {
+  const enGames = [
+    {
+      id: 'neon-racer',
+      name: 'Neon Racer',
+      summary: 'High-speed neon track racer.',
+      controls: 'Tap to steer.',
+      genre: 'Racing',
+      genreId: 'racing',
+      style: 'Minimalist',
+      orientation: 'portrait',
+      playerCount: 1,
+      isVisible: true,
+      coverImageUrl: COVER_URL,
+      source: `${INTERNAL_ORIGIN}/files/${artifacts.zipSha}`,
+      tagIds: ['platform-wechat', 'format-2d'],
+      badges: ['top-earning'],
+    },
+    {
+      id: 'solo-html-game',
+      name: 'Solo HTML Game',
+      summary: 'Single-file HTML export hosted on public CMS.',
+      controls: 'Click to play.',
+      genre: 'Arcade',
+      genreId: 'arcade',
+      style: '3D',
+      orientation: 'landscape',
+      playerCount: 2,
+      isVisible: true,
+      coverImageUrl: COVER_URL,
+      source: 'https://poki.com/en/g/solo-html-game',
+      url: `${PUBLIC_ORIGIN}/files/${artifacts.singleFileSha}`,
+      tagIds: ['format-3d'],
+    },
+    {
+      id: 'hidden-game',
+      name: 'Hidden Game',
+      summary: 'Should not appear.',
+      controls: 'None',
+      genre: 'Casual',
+      isVisible: false,
+      coverImageUrl: COVER_URL,
+      source: `${INTERNAL_ORIGIN}/files/${artifacts.zipSha}`,
+    },
+    {
+      id: 'school-tycoon-3d',
+      name: 'Withdrawn Game',
+      summary: 'Must always stay excluded.',
+      controls: 'None',
+      genre: 'Casual',
+      isVisible: true,
+      coverImageUrl: COVER_URL,
+      source: `${INTERNAL_ORIGIN}/files/${artifacts.zipSha}`,
+    },
+  ];
+
+  const zhGames = [
+    {
+      id: 'neon-racer',
+      name: '霓虹竞速',
+      summary: '高速霓虹赛道竞速。',
+      controls: '点击转向。',
+      genre: '竞速',
+      style: '极简',
+      isVisible: true,
+      coverImageUrl: COVER_URL,
+      source: `${INTERNAL_ORIGIN}/files/${artifacts.zipSha}`,
+    },
+    {
+      id: 'solo-html-game',
+      name: '单文件小游戏',
+      summary: '公网单文件导出。',
+      controls: '点击开始。',
+      genre: '街机',
+      style: '3D',
+      isVisible: true,
+      coverImageUrl: COVER_URL,
+      source: 'https://poki.com/en/g/solo-html-game',
+      url: `${PUBLIC_ORIGIN}/files/${artifacts.singleFileSha}`,
+    },
+  ];
+
+  const ptBrGames = [
+    {
+      id: 'neon-racer',
+      name: 'Corrida Neon',
+      summary: 'Corrida em pista neon.',
+      controls: 'Toque para virar.',
+      isVisible: true,
+    },
+  ];
+
+  const version = environment === 'dev' ? '0.20261208.27' : '0.3.3';
+  const prefix = `/resources/${PRISM_GAME_RESOURCE_ID}/channels/default/versions/${version}`;
+  const locales = {
+    'zh-CN': { pageId: 'templates.game', games: zhGames },
+    en: { pageId: 'templates.game', games: enGames },
+    'pt-br': { pageId: 'templates.game', games: ptBrGames },
+  };
+  const payloads = new Map<string, Buffer>();
+  const contents = Object.entries(locales).map(([locale, value]) => {
+    const contentUrl = `${prefix}/${locale}.json`;
+    const bytes = Buffer.from(JSON.stringify(value), 'utf8');
+    payloads.set(contentUrl, bytes);
+    return {
+      locale,
+      contentUrl,
+      byteLength: bytes.length,
+      sha256: sha256(bytes),
+    };
+  });
+
+  const manifest = {
+    manifestVersion: 'v4',
+    resourceId: PRISM_GAME_RESOURCE_ID,
+    channel: 'default',
+    environment,
+    publicationId,
+    contentPublicationId: publicationId,
+    versionId: 'ver_' + 'a'.repeat(32),
+    version,
+    generation: 4,
+    defaultLocale: 'zh-CN',
+    mainUrl: `${prefix}/main.json`,
+    contents,
+  };
+
+  return { manifest, payloads, locales };
+}
+
+function createMockPrismFetcher(
+  delivery: ReturnType<typeof buildPrismDeliveryFixture>,
+  artifacts: ReturnType<typeof buildGameArchiveFixture>,
+  requests: string[],
+): typeof fetch {
+  return (async (input: string | URL | Request, init?: RequestInit) => {
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    requests.push(rawUrl);
+    assert.equal(init?.redirect, 'error');
+    const parsed = new URL(rawUrl);
+    if (parsed.pathname.endsWith('/manifest.json')) {
+      return Response.json(delivery.manifest);
+    }
+    if (parsed.pathname.endsWith('/main.json')) {
+      return Response.json({
+        ...delivery.manifest,
+        mainVersion: 'v2',
+        content: delivery.locales,
+      });
+    }
+    const localeBody = delivery.payloads.get(parsed.pathname);
+    if (localeBody) {
+      return new Response(new Uint8Array(localeBody), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (rawUrl === `${INTERNAL_ORIGIN}/files/${artifacts.zipSha}`) {
+      return new Response(new Uint8Array(artifacts.zipBytes), {
+        status: 200,
+        headers: { 'Content-Type': 'application/zip' },
+      });
+    }
+    if (rawUrl === `${PUBLIC_ORIGIN}/files/${artifacts.singleFileSha}`) {
+      return new Response(new Uint8Array(artifacts.singleFileHtml), {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    }
+    return new Response('Not found', { status: 404 });
+  }) as typeof fetch;
+}
+
+describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolation', () => {
+  it('normalizes canonical locales, filters hidden & withdrawn cards, and maps badges/genres', () => {
+    assert.equal(normalizePrismLocaleKey('pt-br'), 'pt-BR');
+    assert.equal(normalizePrismLocaleKey('zh-cn'), 'zh-CN');
+
+    const artifacts = buildGameArchiveFixture();
+    const delivery = buildPrismDeliveryFixture('prod', artifacts);
+    const parsed = parsePrismGamePublication(
+      { ...delivery.manifest, content: delivery.locales },
+      'prod',
+      { publicOrigin: PUBLIC_ORIGIN, internalOrigin: INTERNAL_ORIGIN },
+    );
+
+    assert.equal(parsed.entries.length, 2);
+    assert.equal(parsed.byId.has('hidden-game'), false);
+    assert.equal(parsed.byId.has('school-tycoon-3d'), false);
+    assert.equal(parsed.topEarningCount, 1);
+
+    const racer = parsed.byId.get('neon-racer');
+    assert.ok(racer);
+    assert.equal(racer.title, 'Neon Racer');
+    assert.equal(racer.genre, 'racing');
+    assert.equal(racer.genreId, 'racing');
+    assert.equal(racer.style, 'minimal');
+    assert.equal(racer.topEarning, true);
+    assert.ok(racer.tags?.includes(TOP_EARNING_GAME_TAG));
+    assert.equal(racer.i18n?.['pt-BR']?.title, 'Corrida Neon');
+    assert.equal(racer.i18n?.['zh-CN']?.title, '霓虹竞速');
+    assert.equal(racer.artifact?.sourceKind, 'internal');
+    assert.equal(racer.artifact?.sha256, artifacts.zipSha);
+
+    const solo = parsed.byId.get('solo-html-game');
+    assert.ok(solo);
+    assert.equal(solo.genre, 'casual');
+    assert.equal(solo.genreId, 'arcade');
+    assert.equal(solo.multiplayer, true);
+    assert.equal(solo.maxPlayers, 2);
+    assert.equal(solo.artifact?.sourceKind, 'public');
+    assert.equal(solo.artifact?.sha256, artifacts.singleFileSha);
+  });
+
+  it('caches unchanged publications, materializes ZIP and single-file HTML on demand, and strips frame-busting', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-games-test-'));
+    try {
+      const artifacts = buildGameArchiveFixture();
+      const delivery = buildPrismDeliveryFixture('prod', artifacts);
+      const requests: string[] = [];
+      let clock = 1_000_000;
+
+      const catalog = new PrismGameCatalog('prod', {
+        publicOrigin: PUBLIC_ORIGIN,
+        internalOrigin: INTERNAL_ORIGIN,
+        cacheDir,
+        fetchImpl: createMockPrismFetcher(delivery, artifacts, requests),
+        now: () => clock,
+        ttlMs: 60_000,
+      });
+
+      const snap1 = await catalog.getSnapshot();
+      assert.equal(snap1.entries.length, 2);
+      const initialFetchCount = requests.length;
+      assert.equal(initialFetchCount, 2); // manifest + main.json
+
+      // Advance past TTL: manifest is re-checked, unchanged publicationId skips re-downloading main.json.
+      clock += 120_000;
+      catalog.getPublication();
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(requests.length, initialFetchCount + 1);
+
+      // Materialize internal ZIP game & serve both index.html and relative app.js
+      const racerHtml = await catalog.readPlayFile('neon-racer', 'index.html');
+      assert.match(racerHtml.mimeType, /^text\/html/);
+      const htmlText = racerHtml.bytes.toString('utf8');
+      assert.match(htmlText, /data-om-static-viewport="1"/);
+      assert.match(htmlText, /data-om-game-ready-signal="1"/);
+
+      const racerJs = await catalog.readPlayFile('neon-racer', 'app.js');
+      assert.equal(racerJs.bytes.toString('utf8'), artifacts.appJs.toString('utf8'));
+
+      // Second read hits disk cache without another archive fetch.
+      const archiveFetchesBefore = requests.filter((u) => u.includes(artifacts.zipSha)).length;
+      assert.equal(archiveFetchesBefore, 1);
+      await catalog.readPlayFile('neon-racer', 'index.html');
+      assert.equal(requests.filter((u) => u.includes(artifacts.zipSha)).length, 1);
+
+      // Materialize single-file HTML game: confines frame-busting, omits broken manifest link, synthesizes valid bundle.zip
+      const soloHtml = await catalog.readPlayFile('solo-html-game', 'index.html');
+      const soloText = soloHtml.bytes.toString('utf8');
+      assert.doesNotMatch(soloText, /window\.top\.location\s*=/);
+      assert.match(soloText, /window\.location\s*=/);
+      assert.doesNotMatch(soloText, /app\.webmanifest/);
+
+      const soloBundle = await catalog.readBundleZip('solo-html-game');
+      const unpackedBundle = readProjectZip(soloBundle.bytes);
+      assert.ok(unpackedBundle.has('index.html'));
+      assert.ok(unpackedBundle.has('game.json'));
+
+      // Traversal rejected
+      await assert.rejects(() => catalog.readPlayFile('neon-racer', '../.ready'));
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces config validation for PRISM_GAME_CATALOG_ENABLED and PRISM_INTERNAL_ORIGIN', () => {
+    const baseEnv = {
+      NODE_ENV: 'test',
+      AUTH_MODE: 'dev',
+      MODEL_GATEWAY_MODE: 'mock',
+      DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:5432/openmotion',
+      REDIS_URL: 'redis://127.0.0.1:6379',
+    };
+
+    assert.throws(
+      () => parseConfig({ ...baseEnv, PRISM_GAME_CATALOG_ENABLED: 'true' }),
+      /PRISM_CONTENT_ENV/,
+    );
+    assert.throws(
+      () => parseConfig({
+        ...baseEnv,
+        PRISM_CONTENT_ENV: 'prod',
+        PRISM_GAME_CATALOG_ENABLED: 'true',
+        PRISM_INTERNAL_ORIGIN: 'http://r-internal.powerformer.net',
+      }),
+      /PRISM_INTERNAL_ORIGIN/,
+    );
+    const valid = parseConfig({
+      ...baseEnv,
+      PRISM_CONTENT_ENV: 'prod',
+      PRISM_GAME_CATALOG_ENABLED: 'true',
+      PRISM_INTERNAL_ORIGIN: INTERNAL_ORIGIN,
+      GAME_PLAY_PUBLIC_ORIGIN: 'https://play-api.open-design.app',
+    });
+    assert.equal(valid.PRISM_GAME_CATALOG_ENABLED, true);
+    assert.equal(valid.PRISM_INTERNAL_ORIGIN, INTERNAL_ORIGIN);
+  });
+
+  it('serves dynamic play strictly on isolated GAME_PLAY_PUBLIC_ORIGIN and blocks main origin & non-play routes', async () => {
+    const cacheDir = await mkdtemp(path.join(tmpdir(), 'om-prism-api-test-'));
+    try {
+      const artifacts = buildGameArchiveFixture();
+      const delivery = buildPrismDeliveryFixture('prod', artifacts);
+      const requests: string[] = [];
+
+      const config = parseConfig({
+        NODE_ENV: 'test',
+        APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai',
+        PREVIEW_PUBLIC_ORIGIN: 'https://preview.open-design.ai',
+        GAME_PLAY_PUBLIC_ORIGIN: 'https://play-api.open-design.app',
+        PRISM_CONTENT_ENV: 'prod',
+        PRISM_PUBLIC_ORIGIN: PUBLIC_ORIGIN,
+        PRISM_INTERNAL_ORIGIN: INTERNAL_ORIGIN,
+        PRISM_GAME_CATALOG_ENABLED: 'true',
+        PRISM_GAME_CACHE_DIR: cacheDir,
+        DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:5432/openmotion',
+        REDIS_URL: 'redis://127.0.0.1:6379',
+        AUTH_MODE: 'dev',
+        MODEL_GATEWAY_MODE: 'mock',
+      });
+
+      const authStore = new InMemoryAuthStore();
+      await authStore.ensureDevTenant({ workspaceId: config.DEV_WORKSPACE_ID, userId: config.DEV_USER_ID });
+      const { app } = createApiApp({
+        config,
+        db: {} as any,
+        storage: {
+          headObject: async () => null,
+          getObject: async () => null,
+          putObject: async () => ({ sha256: '0'.repeat(64), sizeBytes: 0, etag: 'e' }),
+          presignGet: async () => 'https://storage.example.test/obj',
+          presignPut: async () => 'https://storage.example.test/put',
+          deleteObject: async () => {},
+        } as any,
+        queues: {
+          enqueueMediaIngest: async () => 'job-1',
+          enqueueMediaGenerate: async () => 'job-2',
+          enqueueRenderExport: async () => 'job-3',
+          renderExport: {},
+        } as any,
+        eventBus: {
+          publish: async () => 0,
+          subscribe: async () => async () => {},
+          getRenderWorkersHealth: async () => [],
+        },
+        authStore,
+        authCache: new InMemoryAuthCache(),
+        mcpSessionStore: new InMemoryMcpSessionStore(),
+        disableWelcomeBootstrap: true,
+        runtimeRoot: REPO_ROOT,
+        prismGameFetcher: createMockPrismFetcher(delivery, artifacts, requests),
+      });
+
+      // 1. Main origin returns Prism catalog with isolated playUrl & public bundleUrl (never leaking internal origin)
+      const listRes = await app.request('https://apps.open-design.ai/motion-api/games', {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(listRes.status, 200);
+      const listBody = await listRes.json() as { total: number; playOrigin: string; games: Array<Record<string, unknown>> };
+      assert.equal(listBody.total, 2);
+      assert.equal(listBody.playOrigin, 'https://play-api.open-design.app');
+      const racerCard = listBody.games.find((g) => g.id === 'neon-racer');
+      assert.ok(racerCard);
+      assert.equal(
+        racerCard.playUrl,
+        `https://play-api.open-design.app/motion-api/games/neon-racer/play/index.html?pub=${PUBLICATION_ID}`,
+      );
+      assert.equal(racerCard.bundleUrl, 'https://apps.open-design.ai/motion-api/games/neon-racer/bundle.zip');
+      assert.doesNotMatch(JSON.stringify(listBody), /r-internal\.powerformer\.net/);
+
+      // 2. Main origin MUST refuse to execute game HTML directly
+      const mainPlayRes = await app.request('https://apps.open-design.ai/motion-api/games/neon-racer/play/index.html', {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(mainPlayRes.status, 403);
+      const mainPlayBody = await mainPlayRes.json() as { code: string };
+      assert.equal(mainPlayBody.code, 'FORBIDDEN');
+
+      // 3. Isolated GAME_PLAY_PUBLIC_ORIGIN serves game HTML & JS with cookieless isolation headers
+      const isolatedPlayRes = await app.request(
+        `https://play-api.open-design.app/motion-api/games/neon-racer/play/index.html?pub=${PUBLICATION_ID}`,
+        { headers: { Host: 'play-api.open-design.app', Origin: 'https://apps.open-design.ai' } },
+      );
+      assert.equal(isolatedPlayRes.status, 200);
+      assert.equal(isolatedPlayRes.headers.get('set-cookie'), null);
+      assert.equal(isolatedPlayRes.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(isolatedPlayRes.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(isolatedPlayRes.headers.get('cross-origin-resource-policy'), 'cross-origin');
+      assert.equal(isolatedPlayRes.headers.get('origin-agent-cluster'), '?1');
+      assert.match(await isolatedPlayRes.text(), /Neon Racer/);
+
+      const isolatedJsRes = await app.request(
+        'https://play-api.open-design.app/motion-api/games/neon-racer/play/app.js',
+        { headers: { Host: 'play-api.open-design.app' } },
+      );
+      assert.equal(isolatedJsRes.status, 200);
+      assert.match(await isolatedJsRes.text(), /neon racer ok/);
+
+      // 4. Isolated GAME_PLAY_PUBLIC_ORIGIN MUST block non-play API routes and mutations
+      const blockedListRes = await app.request('https://play-api.open-design.app/motion-api/games', {
+        headers: { Host: 'play-api.open-design.app' },
+      });
+      assert.equal(blockedListRes.status, 403);
+      const blockedPostRes = await app.request('https://play-api.open-design.app/motion-api/games/neon-racer/play/index.html', {
+        method: 'POST',
+        headers: { Host: 'play-api.open-design.app' },
+      });
+      assert.equal(blockedPostRes.status, 403);
+
+      // 5. Main origin serves verified bundle.zip with ETag 304 support
+      const bundleRes = await app.request('https://apps.open-design.ai/motion-api/games/neon-racer/bundle.zip', {
+        headers: { Host: 'apps.open-design.ai' },
+      });
+      assert.equal(bundleRes.status, 200);
+      assert.equal(bundleRes.headers.get('content-type'), 'application/zip');
+      const bundleEtag = bundleRes.headers.get('etag');
+      assert.ok(bundleEtag);
+      const bundleBytes = Buffer.from(await bundleRes.arrayBuffer());
+      assert.equal(sha256(bundleBytes), artifacts.zipSha);
+
+      const notModifiedRes = await app.request('https://apps.open-design.ai/motion-api/games/neon-racer/bundle.zip', {
+        headers: { Host: 'apps.open-design.ai', 'If-None-Match': bundleEtag },
+      });
+      assert.equal(notModifiedRes.status, 304);
+    } finally {
+      await rm(cacheDir, { recursive: true, force: true });
+    }
+  });
+});

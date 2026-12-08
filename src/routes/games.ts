@@ -8,11 +8,13 @@ import type { GameCatalogService } from '../services/game-catalog-service.ts';
 export interface GameCatalogRoutesDeps {
   gameCatalog: GameCatalogService;
   logger?: Logger;
+  isIsolatedGamePlayRequest?: (request: Request) => boolean;
 }
 
 const CATALOG_LIST_CACHE_CONTROL = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
 const COVER_CACHE_CONTROL = 'public, max-age=86400, stale-while-revalidate=604800';
 const KIT_FILE_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
+const BUNDLE_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
 
 function matchesIfNoneMatch(headerValue: string | null | undefined, etag: string): boolean {
   if (!headerValue) return false;
@@ -107,13 +109,41 @@ function extractKitSubpath(requestUrl: string, kitId: string): string {
   return decoded.join('/');
 }
 
+function extractPlaySubpath(requestUrl: string): string {
+  const pathname = new URL(requestUrl).pathname;
+  const match = /\/games\/[^/]+\/play(?:\/(.*))?$/.exec(pathname);
+  const rawTail = (match?.[1] ?? '').replace(/^\/+/, '').replace(/\/+$/, '');
+  if (!rawTail) return 'index.html';
+  const parts = rawTail.split('/');
+  const decoded: string[] = [];
+  for (const part of parts) {
+    let segment: string;
+    try {
+      segment = decodeURIComponent(part);
+    } catch {
+      throw new CloudError('INVALID_PATH', 'Malformed percent-encoding in game play path', {
+        status: 400,
+        applied: false,
+      });
+    }
+    if (!segment || segment === '.' || segment === '..' || segment.includes('/') || segment.includes('\\')) {
+      throw new CloudError('INVALID_PATH', 'Game play path contains invalid segments or traversal', {
+        status: 400,
+        applied: false,
+      });
+    }
+    decoded.push(segment);
+  }
+  return decoded.join('/');
+}
+
 /**
  * Guest-accessible, read-only public Game Catalog sub-router (mounted at both `/api/games` and `/motion-api/games`).
  * Zero authentication required for browsing, filtering, cover images, and official kit downloads.
  */
 export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
   const app = new Hono();
-  const { gameCatalog, logger } = deps;
+  const { gameCatalog, logger, isIsolatedGamePlayRequest } = deps;
 
   app.onError((error, c) => {
     if (isCloudError(error)) {
@@ -233,7 +263,88 @@ export function createGameCatalogRoutes(deps: GameCatalogRoutesDeps): Hono {
   };
 
   app.get('/:id/cover', handleCover);
-  app.get('/:id/play/cover.webp', handleCover);
+
+  // 3b. Official template source ZIP download (for Prism-backed catalog Remix / MCP clients)
+  app.get('/:id/bundle.zip', async (c) => {
+    const id = c.req.param('id') ?? '';
+    const bundle = await gameCatalog.readBundleZip(id);
+    if (matchesIfNoneMatch(c.req.header('if-none-match'), bundle.etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: bundle.etag,
+          'Cache-Control': BUNDLE_CACHE_CONTROL,
+          Vary: 'Origin',
+        },
+      });
+    }
+    const safeFilename = id.replace(/[^a-zA-Z0-9._-]/g, '_') + '.zip';
+    return new Response(c.req.method === 'HEAD' ? null : new Uint8Array(bundle.bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': bundle.mimeType,
+        'Content-Length': String(bundle.sizeBytes),
+        'Content-Disposition': `attachment; filename="${safeFilename}"`,
+        ETag: bundle.etag,
+        'Cache-Control': BUNDLE_CACHE_CONTROL,
+        Vary: 'Origin',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    });
+  });
+
+  // 3c. Dynamic cookieless game play assets (strictly requires isolated play/preview origin;
+  //     retains backwards-compatible `/play/cover.webp` alias on main origin for static catalog mode).
+  const handlePlay = async (c: {
+    req: {
+      raw: Request;
+      url: string;
+      method: string;
+      param: (key: string) => string;
+      header: (key: string) => string | undefined;
+    };
+  }) => {
+    const id = c.req.param('id') ?? '';
+    const relativePath = extractPlaySubpath(c.req.url);
+    const isolated = isIsolatedGamePlayRequest?.(c.req.raw) ?? false;
+    if (!isolated) {
+      if (!gameCatalog.isPrismBacked && relativePath === 'cover.webp') {
+        return handleCover(c);
+      }
+      throw new CloudError(
+        'FORBIDDEN',
+        'Game template HTML/assets must be requested from the isolated cookieless play origin.',
+        { status: 403, applied: false },
+      );
+    }
+    const file = await gameCatalog.readPlayFile(id, relativePath);
+    if (matchesIfNoneMatch(c.req.header('if-none-match'), file.etag)) {
+      return new Response(null, {
+        status: 304,
+        headers: {
+          ETag: file.etag,
+          'Cache-Control': file.cacheControl,
+          Vary: 'Origin',
+        },
+      });
+    }
+    return new Response(c.req.method === 'HEAD' ? null : new Uint8Array(file.bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': file.mimeType,
+        'Content-Length': String(file.sizeBytes),
+        ETag: file.etag,
+        'Cache-Control': file.cacheControl,
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Access-Control-Allow-Origin': '*',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      },
+    });
+  };
+
+  app.get('/:id/play', handlePlay);
+  app.get('/:id/play/*', handlePlay);
 
   // 4. Public official template detail (rejects the 3 withdrawn IDs with 404)
   app.get('/:id', async (c) => {
