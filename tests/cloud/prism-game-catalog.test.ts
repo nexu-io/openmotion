@@ -21,7 +21,7 @@ import { TOP_EARNING_GAME_TAG } from '../../shared/game-contract.ts';
 
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PUBLIC_ORIGIN = 'https://r.open-design.ai';
-const INTERNAL_ORIGIN = 'https://r-internal.powerformer.net';
+const INTERNAL_ORIGIN = 'https://internal-cms.example.test';
 const PUBLICATION_ID = '4f7d3a96-0b11-47e5-8aba-f067ade4fd1c';
 const COVER_SHA = '1'.repeat(64);
 const COVER_URL = `${PUBLIC_ORIGIN}/files/${COVER_SHA}`;
@@ -352,7 +352,7 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
         ...baseEnv,
         PRISM_CONTENT_ENV: 'prod',
         PRISM_GAME_CATALOG_ENABLED: 'true',
-        PRISM_INTERNAL_ORIGIN: 'http://r-internal.powerformer.net',
+        PRISM_INTERNAL_ORIGIN: 'http://internal-cms.example.test',
       }),
       /PRISM_INTERNAL_ORIGIN/,
     );
@@ -437,7 +437,7 @@ describe('PrismGameCatalog — parsing, caching, and dynamic play/bundle isolati
         `https://play-api.open-design.app/motion-api/games/neon-racer/play/index.html?pub=${PUBLICATION_ID}`,
       );
       assert.equal(racerCard.bundleUrl, 'https://apps.open-design.ai/motion-api/games/neon-racer/bundle.zip');
-      assert.doesNotMatch(JSON.stringify(listBody), /r-internal\.powerformer\.net/);
+      assert.doesNotMatch(JSON.stringify(listBody), /internal-cms\.example\.test/);
 
       // 2. Main origin MUST refuse to execute game HTML directly
       const mainPlayRes = await app.request('https://apps.open-design.ai/motion-api/games/neon-racer/play/index.html', {

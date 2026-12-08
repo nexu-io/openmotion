@@ -32,7 +32,6 @@ import { CloudError } from '../contracts/errors.ts';
 import type { PrismEnvironment } from './prism-motion-catalog.ts';
 
 export const PRISM_GAME_RESOURCE_ID = 'b298833a-6acd-4353-8244-1b9353648f67';
-export const DEFAULT_PRISM_DEV_PUBLIC_ORIGIN = 'https://r.powerformer.net';
 export const DEFAULT_PRISM_PROD_PUBLIC_ORIGIN = publicCmsOrigin;
 export const DEFAULT_PRISM_GAME_CACHE_DIR = path.join(tmpdir(), 'openmotion-prism-games');
 
@@ -343,7 +342,6 @@ export function parsePrismGamePublication(
   assert.equal(data.environment, environment, 'Unexpected Prism game publication environment');
 
   const allowedPublicOrigins = new Set<string>([DEFAULT_PRISM_PROD_PUBLIC_ORIGIN]);
-  if (environment === 'dev') allowedPublicOrigins.add(DEFAULT_PRISM_DEV_PUBLIC_ORIGIN);
   if (options.publicOrigin) allowedPublicOrigins.add(normalizeOriginUrl(options.publicOrigin, 'PRISM_PUBLIC_ORIGIN'));
 
   const allowedInternalOrigins = new Set<string>();
@@ -647,7 +645,8 @@ export class PrismGameCatalog {
   constructor(environment: PrismEnvironment, options: PrismGameCatalogOptions = {}) {
     assert(environment === 'dev' || environment === 'prod', 'Unknown Prism environment');
     const configuredPublic = options.publicOrigin
-      ?? (environment === 'dev' ? DEFAULT_PRISM_DEV_PUBLIC_ORIGIN : DEFAULT_PRISM_PROD_PUBLIC_ORIGIN);
+      ?? (environment === 'prod' ? DEFAULT_PRISM_PROD_PUBLIC_ORIGIN : undefined);
+    assert(configuredPublic, 'Set PRISM_PUBLIC_ORIGIN for the dev catalog');
     this.environment = environment;
     this.publicOrigin = normalizeOriginUrl(configuredPublic, 'PRISM_PUBLIC_ORIGIN');
     this.internalOrigin = options.internalOrigin
