@@ -116,21 +116,28 @@ export async function publicProviderFetch(raw: Parameters<Fetcher>[0], init: Req
 }
 export const MAX_MEDIA_BYTES = 256 * 1024 * 1024;
 /** Streaming, credential-free transport for resumable media. Validate and pin every redirect's DNS. */
-export async function streamMedia(raw: string, init: RequestInit, redirects = 0): Promise<Response> {
+export async function streamMedia(
+  raw: string,
+  init: RequestInit,
+  redirects = 0,
+  options?: { resolveAddresses?: (hostname: string, signal: AbortSignal) => Promise<Array<{ address: string; family: number }>> },
+): Promise<Response> {
   const url = new URL(raw); providerOrigin(url.origin);
-  const addresses = await lookup(url.hostname, { all: true });
+  const addresses = options?.resolveAddresses
+    ? await options.resolveAddresses(url.hostname, init.signal ?? new AbortController().signal)
+    : await lookup(url.hostname, { all: true });
   if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) throw new Error('Generated media points to a non-public address');
   return new Promise<Response>((resolve, reject) => {
     const req = https.get(url, { headers: Object.fromEntries(new Headers(init.headers)), signal: init.signal ?? undefined,
-      lookup: (_host, options, done) => {
-        if ((options as { all?: boolean }).all) (done as Function)(null, addresses);
+      lookup: (_host, lookupOptions, done) => {
+        if ((lookupOptions as { all?: boolean }).all) (done as Function)(null, addresses);
         else done(null, addresses[0].address, addresses[0].family);
       } }, res => {
       const status = res.statusCode ?? 502;
       if (status >= 300 && status < 400 && res.headers.location) {
         res.resume();
         if (redirects >= 3) { reject(new Error('Too many media redirects')); return; }
-        streamMedia(new URL(res.headers.location, url).href, init, redirects + 1).then(resolve, reject); return;
+        streamMedia(new URL(res.headers.location, url).href, init, redirects + 1, options).then(resolve, reject); return;
       }
       resolve(new Response([204, 205, 304].includes(status) ? null : Readable.toWeb(res) as ReadableStream<Uint8Array>, { status,
         headers: Object.fromEntries(Object.entries(res.headers).filter((entry): entry is [string, string] => typeof entry[1] === 'string')) }));

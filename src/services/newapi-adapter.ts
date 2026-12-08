@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { resolveBrandAddresses } from '../../gateway/brand-network.ts';
 import {
   ProviderError,
   readCappedText,
@@ -78,6 +79,8 @@ export interface NewApiGatewayOptions {
   fetcher?: Fetcher;
   /** Custom streaming media fetcher for external URLs (defaults to SSRF-checked `streamMedia`). */
   mediaStreamer?: (url: string, init: RequestInit) => Promise<Response>;
+  /** Opt-in DoH public-IP fallback when OS DNS returns proxy Fake-IP (`198.18.0.0/15`). */
+  allowDohFakeIpFallback?: boolean;
   /** Optional Redis/in-memory model catalog cache. */
   cache?: ModelCatalogCache;
 }
@@ -376,7 +379,15 @@ export class NewApiModelGateway implements PlatformModelGateway {
       options.mediaStreamer ??
       (options.fetcher
         ? (url, init) => options.fetcher!(url, { ...init, redirect: 'follow' })
-        : (url, init) => streamMedia(url, init));
+        : (url, init) =>
+            streamMedia(
+              url,
+              init,
+              0,
+              options.allowDohFakeIpFallback
+                ? { resolveAddresses: resolveBrandAddresses }
+                : undefined,
+            ));
     this.cache = options.cache;
 
     this.overrideMap = new Map<string, NewApiModelOverride>();

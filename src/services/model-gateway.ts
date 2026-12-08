@@ -266,6 +266,7 @@ export function createPlatformModelGateway(
         | 'NEW_API_API_KEY'
         | 'NEW_API_MODEL_CATALOG_JSON'
         | 'NEW_API_ASR_MODEL'
+        | 'ALLOW_DOH_FAKEIP_FALLBACK'
       >
     >,
   options: CreateGatewayOptions = {},
@@ -290,6 +291,7 @@ export function createPlatformModelGateway(
       ...(resolveApiKey ? { resolveApiKey } : {}),
       catalogOverridesJson: config.NEW_API_MODEL_CATALOG_JSON,
       defaultAsrModel: config.NEW_API_ASR_MODEL,
+      allowDohFakeIpFallback: config.ALLOW_DOH_FAKEIP_FALLBACK,
       ...options.newapi,
     });
   }
