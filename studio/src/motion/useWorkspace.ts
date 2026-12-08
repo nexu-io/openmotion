@@ -329,7 +329,7 @@ export function useWorkspace(
     };
   }, [effectiveProjectId, request, connectionCheck, sessionWithoutProject]);
 
-  const transition = useCallback(async (path?: string, options?: { instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string }, route: { session?: boolean; revealArtifact?: boolean; existing?: OpenTarget } = {}) => {
+  const transition = useCallback(async (path?: string, options?: { title?: string; instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string }, route: { session?: boolean; revealArtifact?: boolean; existing?: OpenTarget; onCreated?: (projectId: string) => void | Promise<void> } = {}) => {
     if (acting.current) return false;
     acting.current = true; setBusy(true); setError('');
     try {
@@ -361,6 +361,7 @@ export function useWorkspace(
       });
       if (options?.instruction) { try { localStorage.removeItem('motion.home.draft.v1'); } catch {} }
       clearAuthPendingDraft();
+      if (next.projectId) await route.onCreated?.(next.projectId);
       navigate(route.session && next.sessionId ? sessionHref(next.sessionId, next.projectId, route.revealArtifact ?? true) : projectHref(next.projectId));
       return true;
     } catch (err) {
@@ -381,11 +382,12 @@ export function useWorkspace(
   }, [waitForSaves, effectiveProjectId, request, navigate]);
   const open = useCallback((kind: 'templates' | 'projects', id: string) => transition(`/${kind}/${encodeURIComponent(id)}/open`, undefined, { existing: kind === 'projects' ? { projectId: id } : undefined }), [transition]);
   const followActiveProject = useCallback((id: string) => navigate(projectHref(id), true), [navigate]);
-  const create = useCallback((instruction?: string, requestId?: string) => {
-    const payload: { instruction?: string; requestId?: string } = {};
+  const create = useCallback((instruction?: string, requestId?: string, extra?: { title?: string; onCreated?: (projectId: string) => void | Promise<void> }) => {
+    const payload: { title?: string; instruction?: string; requestId?: string } = {};
+    if (extra?.title?.trim()) payload.title = extra.title.trim();
     if (instruction?.trim()) payload.instruction = instruction.trim();
     if (requestId) payload.requestId = requestId;
-    return transition('/projects', Object.keys(payload).length > 0 ? payload : undefined);
+    return transition('/projects', Object.keys(payload).length > 0 ? payload : undefined, extra?.onCreated ? { onCreated: extra.onCreated } : undefined);
   }, [transition]);
   const home = useCallback(() => transition(), [transition]);
   const startSession = useCallback(async (instruction?: string, templateId?: string, mode: CreationMode = 'motion', requestId?: string) => {

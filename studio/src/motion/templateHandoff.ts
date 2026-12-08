@@ -108,23 +108,75 @@ export function templateHandoffPrompt(template: GalleryTemplate, locale: string,
   const localized = formatLocalizedTemplateHandoff(template, editable, locale, cloudSetupUrl);
   if (localized !== undefined) return localized;
   if (cloudSetupUrl) {
-    return locale === 'zh-CN' ? `使用说明：请使用已连接的 OpenMotion 云端 MCP（需核对为当前云端 Streamable HTTP 端点）；如未接入或仍连接着旧版 local stdio OpenMotion MCP / 本地插件，请先按 ${cloudSetupUrl} 移除旧本地配置、接入云端 MCP 并完成 OAuth 授权（保留本地工程文件，不要按本地 GitHub 仓库重新部署，不要执行新建模板引导，接入后直接基于下方指定模板继续）。
+    return locale === 'zh-CN' ? `使用说明：请使用已连接的 LXZH Motion 云端 MCP（需核对为当前云端 Streamable HTTP 端点）；如未接入或仍连接着旧版 local stdio MCP / 本地插件，请先按 ${cloudSetupUrl} 移除旧本地配置、接入云端 MCP 并完成 OAuth 授权（保留本地工程文件，不要执行新建模板引导，接入后直接基于下方指定模板继续）。
 指定模板：${template.title}（${template.id}）；资源类型：${editable ? '可编辑工程' : '参考创作，仅有参考视频与动效说明，没有原片工程'}。
 创作要求：先读取这条准确资源，${editable ? '基于完整模板创建独立工程，再按我的要求修改' : '根据参考和我的内容创建独立作品，不承诺精确复刻'}；保留已有工程。先核对产品名、功能文案；需要界面展示时核对截图或录屏，缺必要材料先说明。Logo可用文字品牌，未提供音频时静音。交付时返回准确工程链接，打开并检查自己的内容，后续在同一工程接着改。
 我的要求：
-` : `Instructions: Use the connected OpenMotion Cloud MCP (verify it targets this cloud Streamable HTTP endpoint). If not connected yet, or if a legacy local stdio OpenMotion MCP server or local plugin is still configured, follow ${cloudSetupUrl} to remove the legacy local registration, connect Cloud MCP, and authorize via OAuth 2.1 (keep local project files intact; do not install or self-host locally from GitHub; skip generic template onboarding and continue directly with the selected template below).
+` : `Instructions: Use the connected LXZH Motion Cloud MCP (verify it targets this cloud Streamable HTTP endpoint). If not connected yet, or if a legacy local stdio MCP server or local plugin is still configured, follow ${cloudSetupUrl} to remove the legacy local registration, connect Cloud MCP, and authorize via OAuth 2.1 (keep local project files intact; skip generic template onboarding and continue directly with the selected template below).
 Selected template: ${template.title} (${template.id}). Resource: ${editable ? 'editable project' : 'reference video and motion guidance; no original editable project'}.
 Creation requirements: Read this exact resource. ${editable ? 'Create an independent project from the complete template, then adapt it to my request.' : 'Create an independent work from the reference and my content; do not promise an exact reconstruction.'} Preserve existing projects. Check product name, copy and any required screenshots or recordings; ask for missing essential inputs. A text brand may replace a logo. Use silence if no audio is supplied. Return the exact project link, open it to check my content, and continue in that same project.
 My request:
 `;
   }
-  return locale === 'zh-CN' ? `使用说明：请使用已连接的 OpenMotion 插件；未安装时先按 https://github.com/nexu-io/openmotion 安装并验证连接。
+  return locale === 'zh-CN' ? `使用说明：请使用已连接的 LXZH Motion 插件并验证连接。
 指定模板：${template.title}（${template.id}）；资源类型：${editable ? '可编辑工程' : '参考创作，仅有参考视频与动效说明，没有原片工程'}。
 创作要求：先读取这条准确资源，${editable ? '基于完整模板创建独立工程，再按我的要求修改' : '根据参考和我的内容创建独立作品，不承诺精确复刻'}；保留已有工程。先核对产品名、功能文案；需要界面展示时核对截图或录屏，缺必要材料先说明。Logo可用文字品牌，未提供音频时静音。交付时返回准确工程链接，打开并检查自己的内容，后续在同一工程接着改。
 我的要求：
-` : `Instructions: Use the connected OpenMotion plugin. If needed, install it from https://github.com/nexu-io/openmotion and verify the connection.
+` : `Instructions: Use the connected LXZH Motion plugin and verify the connection.
 Selected template: ${template.title} (${template.id}). Resource: ${editable ? 'editable project' : 'reference video and motion guidance; no original editable project'}.
 Creation requirements: Read this exact resource. ${editable ? 'Create an independent project from the complete template, then adapt it to my request.' : 'Create an independent work from the reference and my content; do not promise an exact reconstruction.'} Preserve existing projects. Check product name, copy and any required screenshots or recordings; ask for missing essential inputs. A text brand may replace a logo. Use silence if no audio is supplied. Return the exact project link, open it to check my content, and continue in that same project.
 My request:
 `;
+}
+
+/** Concise recreation prompt tailored for the embedded local CLI Agent already connected to the active project. */
+export function buildLocalAgentTemplatePrompt(template: GalleryTemplate, locale: string): string {
+  const editable = isEditableTemplate(template);
+  const isZh = locale.toLowerCase().startsWith('zh');
+  const specs: string[] = [];
+  if (typeof template.duration === 'number' && Number.isFinite(template.duration)) {
+    specs.push(`${Number(template.duration.toFixed(1))}s`);
+  }
+  if (template.width && template.height) {
+    specs.push(`${template.width}×${template.height}`);
+  } else if (template.ratio) {
+    specs.push(template.ratio);
+  }
+  const specLine = specs.length > 0 ? specs.join(' · ') : '';
+
+  if (isZh) {
+    const lines = [
+      editable
+        ? '请基于当前已打开的可编辑模板项目为我进行复刻与创作：'
+        : '请参考以下模板，直接在当前已打开的项目中为我复刻创作一支动效视频：',
+      `- 模板名称：${template.title}（ID: ${template.id}）`,
+      `- 资源类型：${editable ? '可编辑工程（已克隆至当前项目）' : '参考创作（参考视频与动效说明，无现成工程）'}`,
+    ];
+    if (specLine) lines.push(`- 规格参考：${specLine}`);
+    if (template.description?.trim()) lines.push(`- 内容与节奏：${template.description.trim()}`);
+    if (template.motionDocumentUrl?.trim()) lines.push(`- 动效参考文档：${template.motionDocumentUrl.trim()}`);
+    lines.push(
+      editable
+        ? '要求：先通过 `openmotion_get_project` 检查当前项目结构、文字与素材占位，保留核心动效与转场节奏，并直接列出可替换的品牌/文案项或按当前主题完成首版可预览效果（不要另建新项目）。'
+        : '要求：先通过 OpenMotion MCP 读取该模板信息与动效参考（如 `opendesign_catalog` / `openmotion_get_template`），拆解镜头结构、动态字体与转场节奏，直接在当前项目中编写可编辑的 HTML/CSS/GSAP 源码（不要另建新项目）。缺少品牌素材时先用贴合主题的高质感占位文案与图形完成可预览首版，完成后简要总结分镜与可替换项。',
+    );
+    return lines.join('\n');
+  }
+
+  const lines = [
+    editable
+      ? 'Adapt and recreate this editable template inside the currently open project:'
+      : 'Recreate a motion video inspired by this template directly inside the currently open project:',
+    `- Template: ${template.title} (ID: ${template.id})`,
+    `- Resource type: ${editable ? 'Editable project (already cloned into this project)' : 'Reference creation (reference video & motion guidance; no editable source project)'}`,
+  ];
+  if (specLine) lines.push(`- Target specs: ${specLine}`);
+  if (template.description?.trim()) lines.push(`- Concept & pacing: ${template.description.trim()}`);
+  if (template.motionDocumentUrl?.trim()) lines.push(`- Motion guide URL: ${template.motionDocumentUrl.trim()}`);
+  lines.push(
+    editable
+      ? 'Instructions: Inspect the active project with `openmotion_get_project`, keep the core motion and transition pacing intact, and summarize customizable brand/copy slots or apply a clean previewable first pass directly in this project (do not create another project).'
+      : 'Instructions: Inspect the template reference via OpenMotion MCP (`opendesign_catalog` / `openmotion_get_template`), break down its shot cadence, typography, and transitions, and author editable HTML/CSS/GSAP directly into the active project (do not create another project). Use cohesive placeholder copy/graphics where custom brand assets are not yet provided so the preview plays end-to-end, then briefly summarize the scenes and customizable slots.',
+  );
+  return lines.join('\n');
 }

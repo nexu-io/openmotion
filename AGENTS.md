@@ -2,6 +2,19 @@
 
 OpenMotion is a standalone container-first application at the repository root (stateless Hono API server `src/entrypoints/api.ts`, workload-split `api` / `worker-media` / `worker-render` / `catalog-sync` services backed by PostgreSQL, Redis/BullMQ, and S3 content-addressed storage, plus the diskless Studio SPA). Run commands here with the Node version pinned in `.github/workflows/ci.yml`. Preserve `package-lock.json` and `scripts/runtime-lock.json`; do not introduce workspace-only dependencies. Follow the [migration guide](docs/repository-migration.md), keep user data and credentials outside the checkout, and preserve third-party licenses.
 
+## Product fork and self-hosted model gateway
+
+This repository is being customized into a self-hosted, privately deployable video production product built on OpenMotion. Product scope covers LLM orchestration alongside image, video, and audio generation through Studio and MCP.
+
+Because the upstream `opendesign` model gateway (`OpenDesignModelGateway` in `src/services/opendesign-adapter.ts`) depends on the cloud-only OpenDesign AMR service and does not support private deployment, this fork targets a **self-hosted New API** deployment as its primary model gateway:
+
+1. **Preserve the `PlatformModelGateway` boundary.** Route all model discovery, media generation, task polling, output download, and ASR calls through `PlatformModelGateway` (`src/services/model-gateway.ts`), keeping `MODEL_GATEWAY_MODE=mock` intact for deterministic local development and CI. Do not scatter direct New API HTTP calls into routes, workers, or Studio components.
+2. **Use New API's unified protocols and Bearer auth.** Target standard `Authorization: Bearer <token>` authentication against New API endpoints: `GET /v1/models` and `/v1/chat/completions` (or `/v1/responses`) for LLM; `POST /v1/images/generations` and `/v1/images/edits` for images; the unified `openai_video` host protocol (`POST /v1/videos`, `GET /v1/videos/:task_id`, `GET /v1/videos/:task_id/content`, plus `/v1/video/generations` or `/v1/tasks/:key` where required by a plugin) for async video models; and `POST /v1/audio/speech` / `POST /v1/audio/transcriptions` (plus music plugins where enabled) for audio and ASR.
+3. **Respect private-network vs. SSRF boundaries.** `gateway/network.ts` (`providerOrigin`, `publicProviderFetch`, `streamMedia`) blocks `http://`, `localhost`, and RFC1918/private IPs by default. Support explicitly configured trusted private origins for the self-hosted New API gateway without weakening SSRF protection for untrusted user-supplied URLs.
+4. **Decouple from cloud-only OpenDesign billing and upload assumptions.** Do not gate model availability on OpenDesign AMR subscription tiers or billing endpoints (`OPENDESIGN_BILLING_SYNC_ENABLED`), and do not assume OpenDesign's 3-step `/api/v1/media/uploads` presigned PUT flow. Handle New API reference image inputs (multipart upload, data URL, or reachable URL) inside the gateway adapter while preserving immutable CAS asset snapshots, and maintain explicit modality/capability metadata plus `shared/generation-options.ts` parameter profiles since `GET /v1/models` returns flat model IDs.
+
+`AGENTS.md` owns this requirement; `CLAUDE.md` links here. Apply it when designing, implementing, or reviewing model gateway, media generation, deployment, or Studio/MCP model-configuration changes.
+
 ## Project editing
 
 Follow the [project editing contract](docs/product/edit-core.md) for changes to persisted edits. Hosted Studio runs edit-core locally and submits prepared changes through the ordered project queue. Keep subsequent edits responsive while earlier receipts are outstanding. Remote MCP can run the same edit-core in the cloud. Verify identical saved results and project undo behavior.

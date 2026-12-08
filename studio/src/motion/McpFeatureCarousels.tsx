@@ -142,7 +142,7 @@ function FeatureModuleCarousel({
                 <div className="om-mcp-carousel-scrim" aria-hidden="true" />
                 <h3 className="om-mcp-carousel-title">{currentText.title}</h3>
                 <p className="om-mcp-carousel-prompt">
-                  <span className="om-mcp-at-brand">@OpenDesign</span>
+                  <span className="om-mcp-at-brand">@LXZH Motion</span>
                   {currentText.prompt}
                 </p>
               </div>

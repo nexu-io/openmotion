@@ -57,7 +57,7 @@ function normalizeDirectory(
   const gatewayProvider = status?.providers?.find(item => item.id === 'opendesign') ?? status?.providers?.[0];
   const provider: ProviderConnection = {
     id: 'opendesign',
-    label: gatewayProvider?.label ?? 'OpenDesign',
+    label: gatewayProvider?.label ?? 'LXZH Motion',
     protocol: 'media',
     baseUrl: '',
     kinds: ['image', 'video', 'audio'],

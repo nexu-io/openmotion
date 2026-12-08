@@ -651,7 +651,7 @@ it('shows Motion Studio landing from the header, opens templates, and returns to
   expect(page()).toMatchObject({ motion: true, templates: false });
   expect(container.querySelector('#om-project-navigation')).toBeNull();
   expect(button('Open project list')).toBeUndefined();
-  expect(container.querySelector('main[aria-label="Motion templates"] .om-discovery-hero h1')?.textContent).toBe('Motion Studio');
+  expect(container.querySelector('main[aria-label="Motion templates"] .om-motion-prompt-hero h1')?.textContent).toContain('Make videos with your AI agent.');
   expect(fetcher.mock.calls.some(([input]) => {
     const url = new URL(input, location.origin);
     return url.pathname.endsWith('/template-catalog') && url.searchParams.get('category') === 'all';
@@ -850,7 +850,7 @@ it('restores the narrow Motion Studio landing and opens the editor from its bann
   vi.stubGlobal('innerWidth', 700);
   history.replaceState(null, '', firstUrl.replace('#', '&page=motion#'));
   await mount();
-  expect(container.querySelector('h1')?.textContent).toBe('Motion Studio');
+  expect(container.querySelector('h1')?.textContent).toContain('Make videos with your AI agent.');
   expect(container.querySelector('.om-studio-template-grid > article')?.getAttribute('data-new-project')).toBe('true');
   expect(container.querySelector('[aria-label="Editor draft"]')).toBeNull();
   expect(button('Open project list')).toBeUndefined();

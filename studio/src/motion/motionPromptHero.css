@@ -1,0 +1,450 @@
+.om-motion-prompt-hero {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 920px);
+  margin-inline: auto;
+  padding-block: clamp(var(--motion-space-32), 5.5vw, var(--motion-space-64)) var(--motion-space-32);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-24);
+}
+
+/* Subtle studio editing-desk dot grid fading seamlessly into workspace */
+.om-motion-prompt-hero::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--motion-space-16) * -1) calc(var(--motion-space-24) * -1) var(--motion-space-12);
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      ellipse 62% 52% at 50% 16%,
+      color-mix(in srgb, var(--motion-accent) 6%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      circle,
+      color-mix(in srgb, var(--motion-strong) 14%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 100% 100%, 22px 22px;
+  background-position: center top, center top;
+  mask-image: radial-gradient(
+    ellipse 74% 84% at 50% 34%,
+    var(--motion-strong) 18%,
+    transparent 78%
+  );
+}
+
+/* Refined section rhythm hairline separating Creator Stage and Template Gallery */
+.om-motion-prompt-hero::after {
+  content: '';
+  position: absolute;
+  inset-inline: clamp(var(--motion-space-16), 8%, var(--motion-space-64));
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--motion-border-subtle) 22%,
+    var(--motion-border-subtle) 78%,
+    transparent 100%
+  );
+}
+
+.om-motion-prompt-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--motion-space-12);
+  text-align: center;
+  max-width: min(100%, 760px);
+}
+
+.om-motion-prompt-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  padding: var(--motion-space-4) var(--motion-space-12);
+  border-radius: var(--motion-radius-full);
+  border: 1px solid var(--motion-border-subtle);
+  background: var(--motion-panel);
+  color: var(--motion-muted);
+  font-family: var(--motion-font-mono);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.4;
+}
+
+.om-motion-prompt-hero[data-zh="true"] .om-motion-prompt-eyebrow {
+  font-family: var(--motion-font-sans);
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.om-motion-keyframe-mark {
+  width: var(--motion-space-6);
+  height: var(--motion-space-6);
+  border-radius: 1px;
+  background: var(--motion-accent);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.om-motion-prompt-title {
+  margin: 0;
+  font-family: var(--motion-font-display);
+  font-weight: var(--motion-weight-bold);
+  font-size: clamp(var(--motion-text-display-sm), 4vw, var(--motion-text-display-lg));
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--motion-strong);
+  text-wrap: balance;
+}
+
+.om-motion-prompt-hero[data-zh="true"] .om-motion-prompt-title {
+  letter-spacing: -0.015em;
+  line-height: 1.22;
+}
+
+.om-motion-prompt-subtitle {
+  margin: 0;
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-heading);
+  font-weight: var(--motion-weight-regular);
+  line-height: var(--motion-leading-body);
+  letter-spacing: -0.005em;
+  color: var(--motion-muted);
+  text-wrap: balance;
+}
+
+.om-motion-title-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-block: 0.06em;
+  margin-block: -0.06em;
+}
+
+.om-motion-title-line,
+.om-motion-subtitle-line {
+  display: inline-block;
+}
+
+.om-motion-composer-card {
+  width: min(100%, 720px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-12);
+  padding: var(--motion-space-18) var(--motion-space-18) var(--motion-space-12);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-xl);
+  box-shadow: var(--motion-shadow-md);
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-composer-card:hover {
+  border-color: var(--motion-border-strong);
+}
+
+.om-motion-composer-card:focus-within {
+  border-color: color-mix(in srgb, var(--motion-accent) 48%, var(--motion-border-strong));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--motion-accent) 14%, transparent),
+    var(--motion-shadow-md);
+}
+
+.om-motion-composer-card[data-drag-active="true"] {
+  border-color: var(--motion-accent);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--motion-accent) 18%, transparent),
+    var(--motion-shadow-md);
+}
+
+.om-motion-attachment-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--motion-space-6);
+}
+
+.om-motion-composer-textarea {
+  width: 100%;
+  height: auto;
+  field-sizing: content;
+  min-block-size: 3lh;
+  max-block-size: 8lh;
+  margin: 0;
+  padding: var(--motion-space-2) var(--motion-space-4);
+  border: 0;
+  background: transparent;
+  resize: none;
+  color: var(--motion-strong);
+  font-family: var(--motion-font-sans);
+  font-size: var(--motion-text-heading);
+  line-height: var(--motion-leading-body);
+}
+
+.om-motion-composer-textarea::placeholder {
+  color: var(--motion-placeholder);
+}
+
+.om-motion-composer-textarea:focus,
+.om-motion-composer-textarea:focus-visible,
+:root[data-motion-ui] .om-motion-composer-textarea:is(:focus, :focus-visible) {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.om-motion-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+  padding-top: var(--motion-space-6);
+  border-top: 1px solid var(--motion-border-subtle);
+}
+
+.om-motion-composer-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--motion-space-4);
+  min-width: 0;
+}
+
+/* Quiet borderless controls inside composer to avoid box-in-box clutter */
+.om-motion-composer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: var(--motion-control);
+  padding: 0 var(--motion-space-10);
+  border-radius: var(--motion-radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-medium);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-composer-pill:hover:not(:disabled) {
+  background: var(--motion-hover);
+  color: var(--motion-strong);
+}
+
+.om-motion-composer-pill:disabled {
+  opacity: 0.6;
+}
+
+.om-motion-agent-trigger {
+  color: var(--motion-text);
+}
+
+.om-motion-agent-model-tag {
+  color: var(--motion-muted);
+  font-weight: var(--motion-weight-regular);
+  padding-inline-start: var(--motion-space-6);
+  border-inline-start: 1px solid var(--motion-border-subtle);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-motion-agent-dot {
+  width: var(--motion-space-6);
+  height: var(--motion-space-6);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-border-strong);
+  flex-shrink: 0;
+}
+
+.om-motion-agent-dot[data-ready="true"] {
+  background: var(--motion-status-on);
+}
+
+.om-motion-agent-menu,
+.om-motion-model-submenu {
+  min-width: 200px;
+}
+
+.om-motion-prompt-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: var(--motion-space-32);
+  height: var(--motion-space-32);
+  flex-shrink: 0;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-accent);
+  color: var(--motion-on-action);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-prompt-submit:hover:not(:disabled) {
+  background: var(--motion-accent-hover);
+  color: var(--motion-on-action);
+}
+
+.om-motion-prompt-submit:disabled {
+  background: var(--motion-hover);
+  color: var(--motion-dim);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.om-motion-prompt-chips {
+  width: min(100%, 740px);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--motion-space-8);
+}
+
+.om-motion-prompt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  height: var(--motion-control-sm);
+  padding: 0 var(--motion-space-12);
+  border-radius: var(--motion-radius-full);
+  border: 1px solid var(--motion-border-subtle);
+  background: var(--motion-workspace);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-prompt-chip-icon {
+  color: var(--motion-dim);
+  flex-shrink: 0;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-motion-prompt-chip:hover:not(:disabled) {
+  background: var(--motion-panel);
+  border-color: var(--motion-border-strong);
+  color: var(--motion-strong);
+}
+
+.om-motion-prompt-chip:hover:not(:disabled) .om-motion-prompt-chip-icon {
+  color: var(--motion-accent);
+}
+
+/* Entrance choreography & motion accents: opt-in only when motion is allowed */
+@keyframes om-motion-prompt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes om-motion-mask-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(108%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes om-motion-stage-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes om-motion-keyframe-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.35) rotate(0deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .om-motion-prompt-eyebrow {
+    animation: om-motion-stage-rise 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .om-motion-keyframe-mark {
+    animation: om-motion-keyframe-settle 500ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  }
+
+  .om-motion-title-line {
+    animation: om-motion-mask-reveal 520ms cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+  }
+
+  .om-motion-subtitle-line {
+    animation: om-motion-mask-reveal 460ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+  }
+
+  .om-motion-composer-card {
+    animation: om-motion-stage-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 210ms both;
+  }
+
+  .om-motion-prompt-chips {
+    animation: om-motion-stage-rise 440ms cubic-bezier(0.16, 1, 0.3, 1) 290ms both;
+  }
+
+  .om-motion-prompt-submit:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .om-motion-prompt-submit:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .om-motion-prompt-submit[aria-busy="true"] svg {
+    animation: om-motion-prompt-spin var(--motion-duration-loading) linear infinite;
+  }
+}
+
+@container (max-width: 600px) {
+  .om-motion-prompt-hero {
+    padding-block: var(--motion-space-20) var(--motion-space-24);
+    gap: var(--motion-space-16);
+  }
+
+  .om-motion-prompt-subtitle {
+    font-size: var(--motion-text-body);
+  }
+
+  .om-motion-composer-card {
+    padding: var(--motion-space-12);
+  }
+
+  .om-motion-composer-textarea {
+    font-size: var(--motion-text-body);
+  }
+}

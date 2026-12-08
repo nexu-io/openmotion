@@ -108,8 +108,12 @@ const rawConfigSchema = z.object({
   OAUTH_DCR_BLOCKED_HTTPS_HOSTS: optionalNonEmptyString,
   OAUTH_DCR_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(1000).default(30),
 
-  // Unified OpenDesign Model Gateway & AMR Identity
-  MODEL_GATEWAY_MODE: z.enum(['opendesign', 'mock']).default('opendesign'),
+  // Unified Model Gateway (OpenDesign AMR, self-hosted New API, or deterministic mock)
+  MODEL_GATEWAY_MODE: z.enum(['opendesign', 'newapi', 'mock']).default('opendesign'),
+  NEW_API_BASE_URL: optionalUrl,
+  NEW_API_API_KEY: optionalNonEmptyString,
+  NEW_API_MODEL_CATALOG_JSON: optionalNonEmptyString,
+  NEW_API_ASR_MODEL: optionalNonEmptyString,
   OPENDESIGN_API_URL: z.string().url().default('https://amr-api.open-design.ai'),
   OPENDESIGN_LINK_URL: z.string().url().default('https://amr-link.open-design.ai'),
   // OpenDesign web console that account/plan links open; non-production environments point at their own console.
@@ -141,6 +145,11 @@ const rawConfigSchema = z.object({
   // Cloud web analytics (Tracert spmA injected into Studio HTML at runtime; empty = disabled)
   OPENMOTION_TRACERT_SPM_A: optionalNonEmptyString,
   OPENMOTION_TRACERT_ENDPOINT: optionalNonEmptyString,
+
+  // Local embedded CLI Agent bridge (opt-in for local dev only; strictly disabled in production)
+  LOCAL_AGENT_BRIDGE_ENABLED: booleanEnv.default(false),
+  LOCAL_AGENT_DEFAULT_PROVIDER: z.enum(['claude', 'codex', 'workbuddy']).default('claude'),
+  LOCAL_AGENT_TURN_TIMEOUT_MS: z.coerce.number().int().min(10_000).max(1_800_000).default(600_000),
 });
 
 export type AppConfig = Omit<z.infer<typeof rawConfigSchema>, 'OPENDESIGN_CONSOLE_URL'> & {
@@ -170,6 +179,13 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     );
   }
 
+  // Hard production safety latch: never allow host CLI execution bridge in production.
+  if (config.NODE_ENV === 'production' && config.LOCAL_AGENT_BRIDGE_ENABLED) {
+    throw new Error(
+      'INSECURE_CONFIG: Refusing startup with NODE_ENV=production and LOCAL_AGENT_BRIDGE_ENABLED=true. The local CLI agent bridge is restricted to local development hosts.',
+    );
+  }
+
   // OIDC requirements on API role.
   if (config.WORKER_ROLE === 'api' && config.AUTH_MODE === 'oidc') {
     const missing: string[] = [];
@@ -193,6 +209,21 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error(
       'INVALID_CONFIG: MODEL_GATEWAY_MODE=opendesign requires OPENDESIGN_INTERNAL_API_TOKEN (or OPENDESIGN_S2S_API_KEY; set MODEL_GATEWAY_MODE=mock for local dev/tests).',
     );
+  }
+
+  // Self-hosted New API gateway requirements when active on api or media worker.
+  if (
+    (config.WORKER_ROLE === 'api' || config.WORKER_ROLE === 'media') &&
+    config.MODEL_GATEWAY_MODE === 'newapi'
+  ) {
+    const missing: string[] = [];
+    if (!config.NEW_API_BASE_URL) missing.push('NEW_API_BASE_URL');
+    if (!config.NEW_API_API_KEY) missing.push('NEW_API_API_KEY');
+    if (missing.length > 0) {
+      throw new Error(
+        `INVALID_CONFIG: MODEL_GATEWAY_MODE=newapi requires ${missing.join(', ')}`,
+      );
+    }
   }
 
   if (config.SENTRY_WEB_DSN && !parseSentryDsn(config.SENTRY_WEB_DSN)) {

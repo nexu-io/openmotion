@@ -901,7 +901,7 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
               title={t('Connect MCP')}
             >
               <RemixIcon name="checkbox-circle-fill" size={16} />
-              {t('Connected to {provider}', { provider: gateway?.label ?? 'OpenDesign' })} · MCP
+              {t('Connected to {provider}', { provider: gateway?.label ?? 'LXZH Motion' })} · MCP
             </Button>
           ) : (
             <Button

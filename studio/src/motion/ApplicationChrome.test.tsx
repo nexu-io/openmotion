@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanupMounted, mountHost, trackedRoot } from '../components/ui/mountHost.testHelpers';
 import { I18nProvider, LOCALE_STORAGE_KEY } from '../i18n/I18n';
 import { readStudioUiPreferences } from '../utils/studioUiPreferences';
-import { ApplicationAccountMenu } from './ApplicationChrome';
+import { setVideoStudioOnlyOverride } from '../../../shared/product-profile';
+import { ApplicationAccountMenu, ApplicationHeader } from './ApplicationChrome';
 import { SettingsCenter } from './SettingsCenter';
 import { resetMotionTrackingForTests } from './tracking';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
@@ -17,7 +18,7 @@ const accountHook = vi.hoisted(() => ({
   resetIdentity: vi.fn(),
   tracertEnabled: false,
 }));
-vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({ openHome: vi.fn(), openLibrary: vi.fn(), switchingDisabled: false, navigationCollapsed: false }) }));
+vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({ openHome: vi.fn(), openLibrary: vi.fn(), openAssets: vi.fn(), assetsOpen: false, switchingDisabled: false, navigationCollapsed: false }) }));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: accountHook.account, refresh: accountHook.refresh, setAccount: accountHook.setAccount }), AccountSettings: () => null, buildLoginUrl: () => '/auth/login' }));
 vi.mock('./tracertClient', () => ({
   captureTracertEvent: vi.fn(),
@@ -49,6 +50,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanupMounted();
+  setVideoStudioOnlyOverride(null);
   delete document.documentElement.dataset.theme;
   delete document.documentElement.dataset.themePreference;
   delete window.google;
@@ -76,17 +78,13 @@ it('switches the shared locale from the account submenu and keeps settings in sy
   expect(document.querySelector('[role="menuitemradio"][aria-checked="true"]')?.textContent).toBe('简体中文');
 });
 
-it('uses the same direct GitHub destinations in the account menu and settings resources', async () => {
+it('hides upstream GitHub and community links in the account menu and settings resources', async () => {
   mountHost(<I18nProvider initialLocale="en"><ApplicationAccountMenu settings="help" openSettings={() => {}} /><SettingsCenter section="help" onSection={() => {}} openConnections={() => {}} /></I18nProvider>);
   await settle();
   await click(document.querySelector('[aria-label="Account menu"]'));
-  for (const [label, href] of [["What's new", 'https://github.com/nexu-io/openmotion/releases'], ['Feedback', 'https://github.com/nexu-io/openmotion/issues/new/choose']]) {
-    const links = [...document.querySelectorAll<HTMLAnchorElement>('a')].filter(link => link.textContent === label);
-    expect(links).toHaveLength(2);
-    expect(links.every(link => link.href === href && link.target === '_blank' && link.rel.includes('noopener'))).toBe(true);
-    expect(links.some(link => link.getAttribute('role') === 'menuitem')).toBe(true);
-    expect(links.some(link => link.closest('.om-settings-main'))).toBe(true);
-  }
+  const anchors = [...document.querySelectorAll<HTMLAnchorElement>('a')];
+  expect(anchors.some(link => /github\.com\/nexu-io\/openmotion/i.test(link.href))).toBe(false);
+  expect(anchors.some(link => /discord\.com|feishu\.cn/i.test(link.href))).toBe(false);
 });
 
 it('switches the theme from the appearance submenu without navigating to settings', async () => {
@@ -334,4 +332,75 @@ it('shows wallet balance alone in the account popover when quota is absent', asy
   expect(items[0]?.textContent).toContain('免费版');
   expect(items[1]?.textContent).toContain('可用余额');
   expect(items[1]?.textContent).toContain('剩余 $12.50');
+});
+
+it('renders focused video studio header navigation with Home and Projects tabs', async () => {
+  setVideoStudioOnlyOverride(true);
+  const openMotion = vi.fn();
+  const openProjects = vi.fn();
+  const openTemplates = vi.fn();
+  mountHost(
+    <I18nProvider initialLocale="en">
+      <ApplicationHeader
+        settings={null}
+        atExploreHome
+        onSkill={vi.fn()}
+        openAsset={vi.fn()}
+        onCommunity={vi.fn()}
+        openSettings={vi.fn()}
+        openMotion={openMotion}
+        openProjects={openProjects}
+        projectsActive={false}
+        openTemplates={openTemplates}
+        templatesOpen={false}
+        specialty="motion"
+        onChooseStudio={vi.fn()}
+        destination={null}
+        motionActive
+        onNavigate={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  const nav = document.querySelector('.om-app-header nav.om-creative-navigation');
+  const strip = nav?.querySelector('.om-creative-strip');
+  expect(nav).not.toBeNull();
+  expect(strip).not.toBeNull();
+  const navButtons = [...(strip?.querySelectorAll('button.om-nav-item') ?? [])];
+  expect(navButtons.map(button => button.textContent?.trim())).toEqual(['Home', 'Projects', 'Templates', 'Assets']);
+  expect(navButtons[0]?.getAttribute('aria-current')).toBe('page');
+  expect(navButtons[1]?.getAttribute('aria-current')).toBeNull();
+
+  await click(navButtons[1]!);
+  expect(openProjects).toHaveBeenCalledTimes(1);
+  await click(navButtons[0]!);
+  expect(openMotion).toHaveBeenCalledTimes(1);
+});
+
+it('highlights Projects when the editor workspace route is active in focused mode', () => {
+  setVideoStudioOnlyOverride(true);
+  mountHost(
+    <I18nProvider initialLocale="en">
+      <ApplicationHeader
+        settings={null}
+        atExploreHome={false}
+        onSkill={vi.fn()}
+        openAsset={vi.fn()}
+        onCommunity={vi.fn()}
+        openSettings={vi.fn()}
+        openMotion={vi.fn()}
+        openProjects={vi.fn()}
+        projectsActive
+        openTemplates={vi.fn()}
+        templatesOpen={false}
+        specialty="motion"
+        onChooseStudio={vi.fn()}
+        destination={null}
+        motionActive={false}
+        onNavigate={vi.fn()}
+      />
+    </I18nProvider>,
+  );
+  const navButtons = [...document.querySelectorAll('.om-app-header .om-creative-strip button.om-nav-item')];
+  expect(navButtons[0]?.getAttribute('aria-current')).toBeNull();
+  expect(navButtons[1]?.getAttribute('aria-current')).toBe('page');
 });

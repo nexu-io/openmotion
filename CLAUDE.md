@@ -6,6 +6,10 @@ Use `CLAUDE.md` as the Claude Code instruction entry. Record future repository-r
 
 Follow the [project editing contract](docs/product/edit-core.md) when changing Studio, cloud or headless editing behavior. Hosted Studio submits locally prepared edits in order. Programmatic clients can submit semantic commands.
 
+## Product fork and self-hosted model gateway
+
+Follow [Product fork and self-hosted model gateway](AGENTS.md#product-fork-and-self-hosted-model-gateway). This fork builds a privately deployable video production product on OpenMotion using a self-hosted **New API** instance as its model gateway (LLM, image, video, audio/ASR) instead of the cloud-only OpenDesign AMR gateway. Keep all gateway traffic behind `PlatformModelGateway` (`src/services/model-gateway.ts`), preserve `MODEL_GATEWAY_MODE=mock` for local dev/CI, target New API's unified Bearer-authenticated endpoints (`/v1/models`, `/v1/images/*`, `/v1/videos*`, `/v1/audio/*`), handle trusted private origins cleanly without weakening SSRF checks for untrusted URLs, and decouple model availability, reference uploads, and capability/option metadata from cloud-only OpenDesign AMR assumptions.
+
 ## Branch workflow
 
 Branch new work from the latest `main` and target all pull requests at `main`. Merge reviewed changes directly into `main` when authorized; do not use `feature/motion` as an intermediate integration branch.

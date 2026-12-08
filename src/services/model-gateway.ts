@@ -3,6 +3,7 @@ import type { AuthContext } from '../contracts/auth.ts';
 import type { WorkspaceDefaultModels } from '../db/schema/auth.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { MockModelGateway, type MockModelGatewayOptions } from './mock-model-adapter.ts';
+import { NewApiModelGateway, type NewApiGatewayOptions } from './newapi-adapter.ts';
 import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from './opendesign-adapter.ts';
 
 export interface GatewayCallContext {
@@ -112,7 +113,7 @@ export interface TranscriptSegment {
 
 export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
-  readonly mode: 'opendesign' | 'mock';
+  readonly mode: 'opendesign' | 'newapi' | 'mock';
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   uploadReference(
@@ -243,6 +244,7 @@ export function buildGatewayPollError(input: {
 
 export interface CreateGatewayOptions {
   opendesign?: Partial<OpenDesignGatewayOptions>;
+  newapi?: Partial<NewApiGatewayOptions>;
   mock?: MockModelGatewayOptions;
 }
 
@@ -256,11 +258,38 @@ export function createPlatformModelGateway(
     | 'OPENDESIGN_ASR_URL'
     | 'OPENDESIGN_BILLING_SYNC_ENABLED'
   > &
-    Partial<Pick<AppConfig, 'OPENDESIGN_INTERNAL_API_TOKEN'>>,
+    Partial<
+      Pick<
+        AppConfig,
+        | 'OPENDESIGN_INTERNAL_API_TOKEN'
+        | 'NEW_API_BASE_URL'
+        | 'NEW_API_API_KEY'
+        | 'NEW_API_MODEL_CATALOG_JSON'
+        | 'NEW_API_ASR_MODEL'
+      >
+    >,
   options: CreateGatewayOptions = {},
 ): PlatformModelGateway {
   if (config.MODEL_GATEWAY_MODE === 'mock') {
     return new MockModelGateway(options.mock);
+  }
+  if (config.MODEL_GATEWAY_MODE === 'newapi') {
+    const baseUrl = options.newapi?.baseUrl ?? config.NEW_API_BASE_URL;
+    const apiKey = options.newapi?.apiKey ?? config.NEW_API_API_KEY;
+    if (!baseUrl || !apiKey) {
+      throw new GatewayError(
+        'unauthorized',
+        'MODEL_GATEWAY_MODE=newapi requires NEW_API_BASE_URL and NEW_API_API_KEY',
+        { status: 500 },
+      );
+    }
+    return new NewApiModelGateway({
+      baseUrl,
+      apiKey,
+      catalogOverridesJson: config.NEW_API_MODEL_CATALOG_JSON,
+      defaultAsrModel: config.NEW_API_ASR_MODEL,
+      ...options.newapi,
+    });
   }
   const internalToken = config.OPENDESIGN_INTERNAL_API_TOKEN ?? config.OPENDESIGN_S2S_API_KEY;
   if (!internalToken) {

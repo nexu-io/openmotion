@@ -6,9 +6,9 @@ export { providerIcons, modelBrandId } from './provider-icons.js';
 export const designSystemBase = '/design-system';
 export const designSystemAsset = (name) => `${designSystemBase}/${name}`;
 export const brand = Object.freeze({
-  productName: 'OpenMotion',
-  website: Object.freeze({ name: 'OpenDesign Motion', tagline: 'The fullstack agentic video editor' }),
-  editorName: 'OpenDesign',
+  productName: 'LXZH Motion',
+  website: Object.freeze({ name: 'LXZH Motion', tagline: 'The fullstack agentic video editor' }),
+  editorName: 'LXZH Motion',
   editorLogo: Object.freeze({ light: 'opendesign-dark.svg', dark: 'opendesign-light.svg' }),
   productLogo: 'brand/openmotion-logo.svg',
   loadingMark: 'brand/loading-mark.svg',

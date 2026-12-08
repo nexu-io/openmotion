@@ -170,7 +170,7 @@ export function EntitlementPromoModal({
             <Button variant="plain" type="button" className="om-epm-close" onClick={handleClose} aria-label={t('Close')}>×</Button>
 
                 <div className="om-epm-hero">
-                  <div className="om-epm-mark"><OpenDesignLogo /><span>OpenDesign</span></div>
+                  <div className="om-epm-mark"><OpenDesignLogo /><span>LXZH Motion</span></div>
                   <h1 className="om-epm-h1" id="om-epm-title">
                     {isGuest ? (
                       <>{t('Sign in to continue')} <span className="om-epm-pl">{t('creating')}</span></>

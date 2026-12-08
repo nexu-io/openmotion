@@ -114,6 +114,23 @@ export function sourceMessage(message: string, locale: Locale = 'zh-CN'): string
   return message;
 }
 
+const BRAND_NAME = 'LXZH Motion';
+
+export function applyBrandCopy(text: string, locale: Locale): string {
+  if (locale !== 'en' && locale !== 'zh-CN') return text;
+  return text
+    .replace(/\bOpenDesign\s+Motion\b/g, BRAND_NAME)
+    .replace(/\bOpenDesign\s+Cloud\b/g, BRAND_NAME)
+    .replace(/\bOpenMotion\s+Cloud\b/g, BRAND_NAME)
+    .replace(/\bOpenDesign\s+Workbench\b/g, BRAND_NAME)
+    .replace(/\bOpenDesign\s+Console\b/g, BRAND_NAME)
+    .replace(/\bOpenMotion\b/g, BRAND_NAME)
+    .replace(/\bOpen\s+Motion\b/g, BRAND_NAME)
+    .replace(/\bOpenDesign\b/g, BRAND_NAME)
+    .replace(/\bOpen\s+Design\b/g, BRAND_NAME)
+    .replace(/support@open-design\.ai/gi, locale === 'zh-CN' ? '管理员' : 'your administrator');
+}
+
 export function translate(locale: Locale, message: string, values: MessageValues = {}, context?: string): string {
   // Prism returns a legacy Chinese warning followed by an untouched diagnostic.
   const warningPrefix = '模板更新失败，使用已缓存目录：';
@@ -124,5 +141,6 @@ export function translate(locale: Locale, message: string, values: MessageValues
   const category = typeof values.count === 'number' ? pluralRules[locale].select(values.count) : 'other';
   let text = typeof value === 'string' ? value : value?.[category] ?? value?.other ?? message;
   if (locale === 'en' && category === 'one') text = singular[message] ?? text;
+  text = applyBrandCopy(text, locale);
   return text.replace(/\{(\w+)\}/g, (match, key: string) => values[key] === undefined ? match : String(values[key]));
 }

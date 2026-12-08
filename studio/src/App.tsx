@@ -55,6 +55,7 @@ import {
 } from "./hooks/useStudioContextValue";
 import { resolveDomEditSelection, type DomEditSelection } from "./components/editor/domEditing";
 import { StudioHeader } from "./components/StudioHeader";
+import { EditorAgentColumn } from "./components/agent/EditorAgentColumn";
 import { useGestureCommit } from "./hooks/useGestureCommit";
 import { useGestureTrailOverlay } from "./hooks/useGestureTrailOverlay";
 import { EditorShell } from "./components/EditorShell";
@@ -615,12 +616,13 @@ export function StudioApp({ readOnlyPreview = false, readOnlyPreviewReason, reso
             <DomEditProvider value={domEditSession}>
               <AppFrame>
               <div
-                className="flex flex-col h-full w-full bg-neutral-950 relative"
+                className="flex flex-row h-full w-full bg-neutral-950 relative"
                 onDragOver={fileDrop.onDragOver}
                 onDrop={fileDrop.onDrop}
               >
+                <EditorAgentColumn onReloadPreview={reloadPreview} />
                 <div
-                  className="flex flex-col flex-1 min-h-0"
+                  className="flex flex-col flex-1 min-w-0 min-h-0"
                   inert={editorReadiness.blocking || undefined}
                   aria-hidden={editorReadiness.blocking || undefined}
                 >

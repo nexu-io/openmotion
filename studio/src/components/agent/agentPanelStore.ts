@@ -1,0 +1,847 @@
+import { create } from 'zustand';
+import { isVideoStudioOnlyMode } from '../../../../shared/product-profile';
+import {
+  isLocalAgentProviderId,
+  type AgentStreamEvent,
+  type AgentWorkflowMode,
+  type LocalAgentBridgeStatus,
+  type LocalAgentChatMessage,
+  type LocalAgentEditorContext,
+  type LocalAgentProviderId,
+  type LocalAgentToolStep,
+} from '../../../../shared/local-agent-chat';
+import {
+  abortLocalAgentRun,
+  fetchLocalAgentHistory,
+  fetchLocalAgentStatus,
+  resetLocalAgentThread,
+  streamLocalAgentTurn,
+} from './localAgentClient';
+
+export interface ProjectAgentState {
+  readonly loaded: boolean;
+  readonly loadingHistory: boolean;
+  readonly messages: readonly LocalAgentChatMessage[];
+  readonly threads: Partial<Record<LocalAgentProviderId, string>>;
+  readonly running: boolean;
+  readonly activeRunId: string | null;
+  readonly error: string | null;
+}
+
+const EMPTY_PROJECT_STATE: ProjectAgentState = {
+  loaded: false,
+  loadingHistory: false,
+  messages: [],
+  threads: {},
+  running: false,
+  activeRunId: null,
+  error: null,
+};
+
+export interface PendingAgentPrompt {
+  readonly projectId: string;
+  readonly prompt: string;
+  readonly mode?: AgentWorkflowMode;
+  readonly attachmentPaths?: readonly string[];
+  readonly createdAt: number;
+}
+
+const PENDING_PROMPT_STORAGE_KEY = 'openmotion.pending-agent-prompt.v1';
+const PENDING_PROMPT_TTL_MS = 120_000;
+export const LOCAL_AGENT_DEFAULTS_STORAGE_KEY = 'openmotion.local-agent.defaults.v1';
+export const AGENT_COLUMN_STORAGE_KEY = 'openmotion.agent-column.v1';
+export const AGENT_COLUMN_DEFAULT_WIDTH = 348;
+export const AGENT_COLUMN_MIN_WIDTH = 280;
+export const AGENT_COLUMN_MAX_WIDTH = 520;
+
+export function clampAgentColumnWidth(width: number): number {
+  if (!Number.isFinite(width)) return AGENT_COLUMN_DEFAULT_WIDTH;
+  return Math.max(AGENT_COLUMN_MIN_WIDTH, Math.min(AGENT_COLUMN_MAX_WIDTH, Math.round(width)));
+}
+
+function readPersistedColumnState(): { open: boolean; width: number } {
+  const defaultOpen = isVideoStudioOnlyMode();
+  if (typeof window === 'undefined') {
+    return { open: defaultOpen, width: AGENT_COLUMN_DEFAULT_WIDTH };
+  }
+  try {
+    const raw = window.localStorage.getItem(AGENT_COLUMN_STORAGE_KEY);
+    if (!raw) return { open: defaultOpen, width: AGENT_COLUMN_DEFAULT_WIDTH };
+    const parsed = JSON.parse(raw) as { open?: unknown; width?: unknown };
+    return {
+      open: typeof parsed?.open === 'boolean' ? parsed.open : defaultOpen,
+      width: typeof parsed?.width === 'number' ? clampAgentColumnWidth(parsed.width) : AGENT_COLUMN_DEFAULT_WIDTH,
+    };
+  } catch {
+    return { open: defaultOpen, width: AGENT_COLUMN_DEFAULT_WIDTH };
+  }
+}
+
+function persistColumnState(next: { open: boolean; width: number }): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      AGENT_COLUMN_STORAGE_KEY,
+      JSON.stringify({
+        open: Boolean(next.open),
+        width: clampAgentColumnWidth(next.width),
+      }),
+    );
+  } catch {
+    // localStorage may be unavailable in restricted contexts
+  }
+}
+
+export interface LocalAgentDefaultPreferences {
+  readonly defaultProvider: LocalAgentProviderId | null;
+  readonly defaultModelByProvider: Partial<Record<LocalAgentProviderId, string>>;
+}
+
+export function readPersistedLocalAgentDefaults(): LocalAgentDefaultPreferences {
+  if (typeof window === 'undefined') {
+    return { defaultProvider: null, defaultModelByProvider: {} };
+  }
+  try {
+    const raw = window.localStorage.getItem(LOCAL_AGENT_DEFAULTS_STORAGE_KEY);
+    if (!raw) return { defaultProvider: null, defaultModelByProvider: {} };
+    const parsed = JSON.parse(raw) as {
+      defaultProvider?: unknown;
+      defaultModelByProvider?: unknown;
+    };
+    const defaultProvider = isLocalAgentProviderId(parsed?.defaultProvider)
+      ? parsed.defaultProvider
+      : null;
+    const defaultModelByProvider: Partial<Record<LocalAgentProviderId, string>> = {};
+    if (parsed?.defaultModelByProvider && typeof parsed.defaultModelByProvider === 'object') {
+      for (const [key, value] of Object.entries(parsed.defaultModelByProvider)) {
+        if (isLocalAgentProviderId(key) && typeof value === 'string') {
+          const trimmed = value.trim();
+          if (trimmed) defaultModelByProvider[key] = trimmed;
+        }
+      }
+    }
+    return { defaultProvider, defaultModelByProvider };
+  } catch {
+    return { defaultProvider: null, defaultModelByProvider: {} };
+  }
+}
+
+function persistLocalAgentDefaults(prefs: LocalAgentDefaultPreferences): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const cleanModels: Partial<Record<LocalAgentProviderId, string>> = {};
+    for (const [key, value] of Object.entries(prefs.defaultModelByProvider)) {
+      if (isLocalAgentProviderId(key) && typeof value === 'string') {
+        const trimmed = value.trim();
+        if (trimmed) cleanModels[key] = trimmed;
+      }
+    }
+    if (!prefs.defaultProvider && Object.keys(cleanModels).length === 0) {
+      window.localStorage.removeItem(LOCAL_AGENT_DEFAULTS_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(
+        LOCAL_AGENT_DEFAULTS_STORAGE_KEY,
+        JSON.stringify({
+          defaultProvider: prefs.defaultProvider,
+          defaultModelByProvider: cleanModels,
+        }),
+      );
+    }
+  } catch {
+    // localStorage may be unavailable in restricted contexts
+  }
+}
+
+function persistPendingPrompt(entry: PendingAgentPrompt | null): void {
+  try {
+    if (!entry) {
+      sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(PENDING_PROMPT_STORAGE_KEY, JSON.stringify(entry));
+    }
+  } catch {
+    // sessionStorage may be unavailable in restricted contexts
+  }
+}
+
+function readPersistedPendingPrompt(): PendingAgentPrompt | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_PROMPT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingAgentPrompt>;
+    if (
+      typeof parsed.projectId !== 'string' ||
+      !parsed.projectId ||
+      typeof parsed.prompt !== 'string' ||
+      !parsed.prompt.trim() ||
+      typeof parsed.createdAt !== 'number'
+    ) {
+      sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
+      return null;
+    }
+    if (Date.now() - parsed.createdAt > PENDING_PROMPT_TTL_MS) {
+      sessionStorage.removeItem(PENDING_PROMPT_STORAGE_KEY);
+      return null;
+    }
+    const attachmentPaths = Array.isArray(parsed.attachmentPaths)
+      ? parsed.attachmentPaths.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : undefined;
+    return {
+      projectId: parsed.projectId,
+      prompt: parsed.prompt,
+      ...(parsed.mode ? { mode: parsed.mode } : {}),
+      ...(attachmentPaths && attachmentPaths.length > 0 ? { attachmentPaths } : {}),
+      createdAt: parsed.createdAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface AgentPanelStoreState {
+  status: LocalAgentBridgeStatus | null;
+  loadingStatus: boolean;
+  statusError: string | null;
+  defaultProvider: LocalAgentProviderId | null;
+  defaultModelByProvider: Partial<Record<LocalAgentProviderId, string>>;
+  providerExplicitlySelected: boolean;
+  provider: LocalAgentProviderId;
+  modelByProvider: Partial<Record<LocalAgentProviderId, string>>;
+  mode: AgentWorkflowMode;
+  includeContext: boolean;
+  pendingPrompt: PendingAgentPrompt | null;
+  columnOpen: boolean;
+  columnWidth: number;
+  byProject: Record<string, ProjectAgentState>;
+
+  loadStatus: (forceRefresh?: boolean) => Promise<LocalAgentBridgeStatus | null>;
+  loadProjectHistory: (projectId: string) => Promise<void>;
+  setProvider: (provider: LocalAgentProviderId) => void;
+  setModel: (provider: LocalAgentProviderId, model: string) => void;
+  setDefaultAgent: (provider: LocalAgentProviderId) => void;
+  setDefaultModel: (provider: LocalAgentProviderId, model: string) => void;
+  syncDefaultsFromStorage: () => void;
+  setColumnOpen: (open: boolean) => void;
+  toggleColumnOpen: () => void;
+  setColumnWidth: (width: number) => void;
+  setMode: (mode: AgentWorkflowMode) => void;
+  setIncludeContext: (include: boolean) => void;
+  queuePendingPrompt: (entry: {
+    projectId: string;
+    prompt: string;
+    mode?: AgentWorkflowMode;
+    attachmentPaths?: readonly string[];
+  }) => void;
+  consumePendingPrompt: (projectId: string) => PendingAgentPrompt | null;
+  sendMessage: (params: {
+    projectId: string;
+    prompt: string;
+    editorContext?: LocalAgentEditorContext;
+    attachmentPaths?: readonly string[];
+    onToolsCompleted?: () => void;
+  }) => Promise<void>;
+  abortProjectRun: (projectId: string) => Promise<void>;
+  resetThread: (projectId: string) => Promise<void>;
+}
+
+const activeControllers = new Map<string, AbortController>();
+
+function makeClientId(prefix: string): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID()}`;
+  }
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function getProjectSlice(byProject: Record<string, ProjectAgentState>, projectId: string): ProjectAgentState {
+  return byProject[projectId] ?? EMPTY_PROJECT_STATE;
+}
+
+const initialDefaults = readPersistedLocalAgentDefaults();
+const initialColumn = readPersistedColumnState();
+
+export const useAgentPanelStore = create<AgentPanelStoreState>((set, get) => ({
+  status: null,
+  loadingStatus: false,
+  statusError: null,
+  defaultProvider: initialDefaults.defaultProvider,
+  defaultModelByProvider: initialDefaults.defaultModelByProvider,
+  providerExplicitlySelected: false,
+  provider: initialDefaults.defaultProvider ?? 'claude',
+  modelByProvider: { ...initialDefaults.defaultModelByProvider },
+  mode: 'auto',
+  includeContext: true,
+  pendingPrompt: null,
+  columnOpen: initialColumn.open,
+  columnWidth: initialColumn.width,
+  byProject: {},
+
+  async loadStatus(forceRefresh = false) {
+    if (get().loadingStatus && !forceRefresh) return get().status;
+    set({ loadingStatus: true, statusError: null });
+    try {
+      const rawStatus = await fetchLocalAgentStatus(forceRefresh);
+      const providers = Array.isArray(rawStatus?.providers) ? rawStatus.providers : [];
+      const state = get();
+      const isInstalled = (id: LocalAgentProviderId | null | undefined): id is LocalAgentProviderId =>
+        Boolean(id && providers.some((p) => p.id === id && p.installed));
+      const preferredDefault: LocalAgentProviderId = isInstalled(state.defaultProvider)
+        ? state.defaultProvider
+        : isInstalled(rawStatus?.defaultProvider)
+          ? rawStatus.defaultProvider
+          : providers.find((p) => p.installed)?.id ?? state.provider;
+      const nextProvider: LocalAgentProviderId = state.providerExplicitlySelected
+        ? (isInstalled(state.provider) ? state.provider : preferredDefault)
+        : preferredDefault;
+      const nextModels: Partial<Record<LocalAgentProviderId, string>> = { ...state.modelByProvider };
+      for (const [key, value] of Object.entries(state.defaultModelByProvider)) {
+        if (isLocalAgentProviderId(key) && typeof value === 'string' && nextModels[key] === undefined) {
+          nextModels[key] = value;
+        }
+      }
+      const status: LocalAgentBridgeStatus = {
+        enabled: Boolean(rawStatus?.enabled),
+        defaultProvider: rawStatus?.defaultProvider ?? nextProvider,
+        providers,
+        ...(rawStatus?.reason ? { reason: rawStatus.reason } : {}),
+      };
+      set({
+        status,
+        loadingStatus: false,
+        statusError: null,
+        provider: nextProvider,
+        modelByProvider: nextModels,
+      });
+      return status;
+    } catch (error) {
+      set({
+        loadingStatus: false,
+        statusError: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
+  },
+
+  async loadProjectHistory(projectId: string) {
+    if (!projectId) return;
+    const status = get().status ?? (await get().loadStatus());
+    if (!status?.enabled) return;
+
+    const current = getProjectSlice(get().byProject, projectId);
+    if (current.running || current.loadingHistory) return;
+
+    set((state) => ({
+      byProject: {
+        ...state.byProject,
+        [projectId]: { ...getProjectSlice(state.byProject, projectId), loadingHistory: true, error: null },
+      },
+    }));
+
+    try {
+      const history = await fetchLocalAgentHistory(projectId);
+      set((state) => {
+        const latest = getProjectSlice(state.byProject, projectId);
+        // Do not clobber an active local stream if the user sent a turn while loading.
+        if (latest.running) return state;
+        return {
+          byProject: {
+            ...state.byProject,
+            [projectId]: {
+              loaded: true,
+              loadingHistory: false,
+              messages: history.messages,
+              threads: history.threads,
+              running: Boolean(history.activeRun),
+              activeRunId: history.activeRun?.runId ?? null,
+              error: null,
+            },
+          },
+        };
+      });
+    } catch (error) {
+      set((state) => ({
+        byProject: {
+          ...state.byProject,
+          [projectId]: {
+            ...getProjectSlice(state.byProject, projectId),
+            loaded: true,
+            loadingHistory: false,
+            error: error instanceof Error ? error.message : String(error),
+          },
+        },
+      }));
+    }
+  },
+
+  setProvider(provider) {
+    set((state) => {
+      const fallbackModel = state.defaultModelByProvider[provider];
+      const nextModels =
+        state.modelByProvider[provider] === undefined && fallbackModel
+          ? { ...state.modelByProvider, [provider]: fallbackModel }
+          : state.modelByProvider;
+      return {
+        provider,
+        providerExplicitlySelected: true,
+        modelByProvider: nextModels,
+      };
+    });
+  },
+
+  setModel(provider, model) {
+    set((state) => ({
+      modelByProvider: {
+        ...state.modelByProvider,
+        [provider]: model,
+      },
+    }));
+  },
+
+  setDefaultAgent(provider) {
+    set((state) => {
+      persistLocalAgentDefaults({
+        defaultProvider: provider,
+        defaultModelByProvider: state.defaultModelByProvider,
+      });
+      return {
+        defaultProvider: provider,
+        provider,
+        providerExplicitlySelected: false,
+        modelByProvider: {
+          ...state.modelByProvider,
+          [provider]: state.defaultModelByProvider[provider] ?? '',
+        },
+      };
+    });
+  },
+
+  setDefaultModel(provider, model) {
+    set((state) => {
+      const trimmed = model.trim();
+      const nextDefaultModels: Partial<Record<LocalAgentProviderId, string>> = {
+        ...state.defaultModelByProvider,
+      };
+      if (trimmed) {
+        nextDefaultModels[provider] = trimmed;
+      } else {
+        delete nextDefaultModels[provider];
+      }
+      const nextDefaultProvider = state.defaultProvider ?? provider;
+      persistLocalAgentDefaults({
+        defaultProvider: nextDefaultProvider,
+        defaultModelByProvider: nextDefaultModels,
+      });
+      return {
+        defaultProvider: nextDefaultProvider,
+        defaultModelByProvider: nextDefaultModels,
+        provider: nextDefaultProvider,
+        providerExplicitlySelected: false,
+        modelByProvider: {
+          ...state.modelByProvider,
+          [provider]: trimmed,
+        },
+      };
+    });
+  },
+
+  syncDefaultsFromStorage() {
+    const persisted = readPersistedLocalAgentDefaults();
+    set((state) => {
+      const providers = state.status?.providers ?? [];
+      const isInstalled = (id: LocalAgentProviderId | null | undefined): id is LocalAgentProviderId =>
+        Boolean(id && (providers.length === 0 || providers.some((p) => p.id === id && p.installed)));
+      const nextProvider = isInstalled(persisted.defaultProvider)
+        ? persisted.defaultProvider
+        : state.status?.defaultProvider ?? state.provider;
+      return {
+        defaultProvider: persisted.defaultProvider,
+        defaultModelByProvider: persisted.defaultModelByProvider,
+        provider: state.providerExplicitlySelected ? state.provider : nextProvider,
+        modelByProvider: {
+          ...persisted.defaultModelByProvider,
+          ...(state.providerExplicitlySelected ? state.modelByProvider : {}),
+        },
+      };
+    });
+  },
+
+  setMode(mode) {
+    set({ mode });
+  },
+
+  setIncludeContext(includeContext) {
+    set({ includeContext });
+  },
+
+  setColumnOpen(open) {
+    set((state) => {
+      persistColumnState({ open, width: state.columnWidth });
+      return { columnOpen: open };
+    });
+  },
+
+  toggleColumnOpen() {
+    set((state) => {
+      const next = !state.columnOpen;
+      persistColumnState({ open: next, width: state.columnWidth });
+      return { columnOpen: next };
+    });
+  },
+
+  setColumnWidth(width) {
+    const clamped = clampAgentColumnWidth(width);
+    set((state) => {
+      persistColumnState({ open: state.columnOpen, width: clamped });
+      return { columnWidth: clamped };
+    });
+  },
+
+  queuePendingPrompt({ projectId, prompt, mode, attachmentPaths }) {
+    const trimmed = prompt.trim();
+    if (!projectId || !trimmed) return;
+    const cleanAttachments = attachmentPaths?.filter((p) => p.trim().length > 0);
+    const entry: PendingAgentPrompt = {
+      projectId,
+      prompt: trimmed,
+      ...(mode ? { mode } : {}),
+      ...(cleanAttachments && cleanAttachments.length > 0 ? { attachmentPaths: cleanAttachments } : {}),
+      createdAt: Date.now(),
+    };
+    persistPendingPrompt(entry);
+    set({ pendingPrompt: entry });
+  },
+
+  consumePendingPrompt(projectId) {
+    if (!projectId) return null;
+    const candidate = get().pendingPrompt ?? readPersistedPendingPrompt();
+    if (!candidate) return null;
+    if (Date.now() - candidate.createdAt > PENDING_PROMPT_TTL_MS) {
+      persistPendingPrompt(null);
+      if (get().pendingPrompt) set({ pendingPrompt: null });
+      return null;
+    }
+    if (candidate.projectId !== projectId) return null;
+    persistPendingPrompt(null);
+    set({ pendingPrompt: null });
+    return candidate;
+  },
+
+  async sendMessage({ projectId, prompt, editorContext, attachmentPaths, onToolsCompleted }) {
+    const trimmed = prompt.trim();
+    if (!projectId || !trimmed) return;
+    const slice = getProjectSlice(get().byProject, projectId);
+    if (slice.running) return;
+
+    const { provider, modelByProvider, mode, includeContext } = get();
+    const selectedModel = modelByProvider[provider]?.trim() || undefined;
+    const userMsgId = makeClientId('user');
+    const assistantMsgId = makeClientId('assistant');
+    const nowIso = new Date().toISOString();
+
+    const userMsg: LocalAgentChatMessage = {
+      id: userMsgId,
+      role: 'user',
+      content: trimmed,
+      createdAt: nowIso,
+      provider,
+      mode,
+    };
+
+    const assistantDraft: LocalAgentChatMessage = {
+      id: assistantMsgId,
+      role: 'assistant',
+      content: '',
+      createdAt: nowIso,
+      provider,
+      mode,
+      thinking: '',
+      toolSteps: [],
+    };
+
+    const controller = new AbortController();
+    activeControllers.set(projectId, controller);
+
+    set((state) => {
+      const prev = getProjectSlice(state.byProject, projectId);
+      return {
+        byProject: {
+          ...state.byProject,
+          [projectId]: {
+            ...prev,
+            loaded: true,
+            running: true,
+            activeRunId: null,
+            error: null,
+            messages: [...prev.messages, userMsg, assistantDraft],
+          },
+        },
+      };
+    });
+
+    let sawToolCalls = false;
+    let sawTerminalEvent = false;
+
+    const updateAssistant = (updater: (msg: LocalAgentChatMessage) => LocalAgentChatMessage) => {
+      set((state) => {
+        const prev = getProjectSlice(state.byProject, projectId);
+        const nextMessages = prev.messages.map((msg) => (msg.id === assistantMsgId ? updater(msg) : msg));
+        return {
+          byProject: {
+            ...state.byProject,
+            [projectId]: {
+              ...prev,
+              messages: nextMessages,
+            },
+          },
+        };
+      });
+    };
+
+    const handleEvent = (event: AgentStreamEvent) => {
+      switch (event.type) {
+        case 'run_started':
+          set((state) => {
+            const prev = getProjectSlice(state.byProject, projectId);
+            return {
+              byProject: {
+                ...state.byProject,
+                [projectId]: {
+                  ...prev,
+                  activeRunId: event.runId,
+                  threads: event.cliSessionId
+                    ? { ...prev.threads, [event.provider]: event.cliSessionId }
+                    : prev.threads,
+                },
+              },
+            };
+          });
+          break;
+
+        case 'text_delta':
+          updateAssistant((msg) => ({
+            ...msg,
+            content: msg.content + event.delta,
+          }));
+          break;
+
+        case 'thinking_delta':
+          updateAssistant((msg) => ({
+            ...msg,
+            thinking: (msg.thinking ?? '') + event.delta,
+          }));
+          break;
+
+        case 'tool_call':
+          sawToolCalls = true;
+          updateAssistant((msg) => {
+            const existing = msg.toolSteps ?? [];
+            const already = existing.find((step) => step.callId === event.callId);
+            if (already) {
+              if (!event.inputPreview || already.inputPreview === event.inputPreview) return msg;
+              return {
+                ...msg,
+                toolSteps: existing.map((step) =>
+                  step.callId === event.callId ? { ...step, inputPreview: event.inputPreview } : step,
+                ),
+              };
+            }
+            const nextStep: LocalAgentToolStep = {
+              callId: event.callId,
+              name: event.name,
+              status: 'running',
+              inputPreview: event.inputPreview,
+              startedAt: Date.now(),
+            };
+            return { ...msg, toolSteps: [...existing, nextStep] };
+          });
+          break;
+
+        case 'tool_result':
+          updateAssistant((msg) => {
+            const existing = msg.toolSteps ?? [];
+            const found = existing.some((step) => step.callId === event.callId);
+            const nextSteps: LocalAgentToolStep[] = found
+              ? existing.map((step) =>
+                  step.callId === event.callId
+                    ? {
+                        ...step,
+                        status: event.ok ? 'done' : 'error',
+                        summary: event.summary,
+                        finishedAt: Date.now(),
+                      }
+                    : step,
+                )
+              : [
+                  ...existing,
+                  {
+                    callId: event.callId,
+                    name: event.name,
+                    status: event.ok ? 'done' : 'error',
+                    summary: event.summary,
+                    startedAt: Date.now(),
+                    finishedAt: Date.now(),
+                  },
+                ];
+            return { ...msg, toolSteps: nextSteps };
+          });
+          break;
+
+        case 'run_completed':
+          sawTerminalEvent = true;
+          set((state) => {
+            const prev = getProjectSlice(state.byProject, projectId);
+            const nextMessages = prev.messages.map((msg) =>
+              msg.id === assistantMsgId
+                ? {
+                    ...msg,
+                    id: event.messageId || msg.id,
+                    content: msg.content || event.text,
+                  }
+                : msg,
+            );
+            return {
+              byProject: {
+                ...state.byProject,
+                [projectId]: {
+                  ...prev,
+                  running: false,
+                  activeRunId: null,
+                  messages: nextMessages,
+                  threads: event.cliSessionId
+                    ? { ...prev.threads, [provider]: event.cliSessionId }
+                    : prev.threads,
+                },
+              },
+            };
+          });
+          if (sawToolCalls) {
+            onToolsCompleted?.();
+          }
+          break;
+
+        case 'run_aborted':
+          sawTerminalEvent = true;
+          updateAssistant((msg) => ({ ...msg, aborted: true }));
+          set((state) => {
+            const prev = getProjectSlice(state.byProject, projectId);
+            return {
+              byProject: {
+                ...state.byProject,
+                [projectId]: { ...prev, running: false, activeRunId: null },
+              },
+            };
+          });
+          break;
+
+        case 'run_failed':
+          sawTerminalEvent = true;
+          updateAssistant((msg) => ({ ...msg, error: event.error }));
+          set((state) => {
+            const prev = getProjectSlice(state.byProject, projectId);
+            return {
+              byProject: {
+                ...state.byProject,
+                [projectId]: { ...prev, running: false, activeRunId: null, error: event.error },
+              },
+            };
+          });
+          break;
+
+        case 'stage_update':
+        case 'artifact_card':
+          // Phase 2 (Form B) structured UI hooks — safely ignored in Phase 1.
+          break;
+      }
+    };
+
+    try {
+      await streamLocalAgentTurn(
+        projectId,
+        {
+          provider,
+          mode,
+          prompt: trimmed,
+          ...(selectedModel ? { model: selectedModel } : {}),
+          ...(includeContext && editorContext ? { editorContext } : {}),
+          ...(attachmentPaths && attachmentPaths.length > 0 ? { attachmentPaths } : {}),
+        },
+        handleEvent,
+        controller.signal,
+      );
+      if (!sawTerminalEvent) {
+        set((state) => {
+          const prev = getProjectSlice(state.byProject, projectId);
+          return {
+            byProject: {
+              ...state.byProject,
+              [projectId]: { ...prev, running: false, activeRunId: null },
+            },
+          };
+        });
+      }
+    } catch (error) {
+      const aborted = controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError');
+      if (aborted) {
+        updateAssistant((msg) => ({ ...msg, aborted: true }));
+        set((state) => {
+          const prev = getProjectSlice(state.byProject, projectId);
+          return {
+            byProject: {
+              ...state.byProject,
+              [projectId]: { ...prev, running: false, activeRunId: null },
+            },
+          };
+        });
+      } else {
+        const message = error instanceof Error ? error.message : String(error);
+        updateAssistant((msg) => ({ ...msg, error: message }));
+        set((state) => {
+          const prev = getProjectSlice(state.byProject, projectId);
+          return {
+            byProject: {
+              ...state.byProject,
+              [projectId]: { ...prev, running: false, activeRunId: null, error: message },
+            },
+          };
+        });
+      }
+    } finally {
+      activeControllers.delete(projectId);
+    }
+  },
+
+  async abortProjectRun(projectId: string) {
+    const slice = getProjectSlice(get().byProject, projectId);
+    const controller = activeControllers.get(projectId);
+    if (slice.activeRunId) {
+      await abortLocalAgentRun(slice.activeRunId).catch(() => {});
+    }
+    controller?.abort();
+  },
+
+  async resetThread(projectId: string) {
+    if (!projectId) return;
+    const provider = get().provider;
+    const result = await resetLocalAgentThread(projectId, provider);
+    set((state) => {
+      const prev = getProjectSlice(state.byProject, projectId);
+      return {
+        byProject: {
+          ...state.byProject,
+          [projectId]: {
+            ...prev,
+            threads: result.threads,
+          },
+        },
+      };
+    });
+  },
+}));
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === LOCAL_AGENT_DEFAULTS_STORAGE_KEY) {
+      useAgentPanelStore.getState().syncDefaultsFromStorage();
+    }
+  });
+}

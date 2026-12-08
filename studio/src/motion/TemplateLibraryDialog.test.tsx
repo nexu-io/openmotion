@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider, useI18n, type Locale } from '../i18n/I18n';
 import { translate } from '../i18n/messages';
 import { TemplateLibraryDialog } from './TemplateLibraryDialog';
+import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
+import { useAgentPanelStore } from '../components/agent/agentPanelStore';
 import { MAX_TEMPLATE_PLAYERS } from './useTemplatePlayback';
 import { validProperties } from '../../../tracking/core.ts';
 import { studioEvents } from '../../../tracking/events.ts';
@@ -1885,4 +1887,69 @@ it('recommends matching Skills on ordinary library zero-result search and invoke
   expect(protonButton).toBeDefined();
   await act(async () => protonButton!.click());
   expect(onOpenSkill).toHaveBeenCalledWith('proton', protonButton);
+});
+
+it('shows one-click recreate and queues the local Agent prompt when local Agent bridge is enabled', async () => {
+  const create = vi.fn(async (_instruction?: string, _reqId?: string, extra?: { title?: string; onCreated?: (projectId: string) => void | Promise<void> }) => {
+    await extra?.onCreated?.('proj-recreate-1');
+    return true;
+  });
+  const fakeChrome = {
+    workspace: { create, busy: false },
+    switchingDisabled: false,
+    saveState: 'saved',
+    openLibrary: vi.fn(),
+    openConnections: vi.fn(),
+    openModelSettings: vi.fn(),
+    openHome: vi.fn(),
+    openAssets: vi.fn(),
+    assetsOpen: false,
+    openSkills: vi.fn(),
+    skillsOpen: false,
+    toggleSidebar: vi.fn(),
+    sidebarOpen: true,
+    navigationCollapsed: false,
+    registerEditor: vi.fn(),
+    beforeViewChange: vi.fn(async () => {}),
+  } as unknown as WorkspaceChrome;
+
+  useAgentPanelStore.setState({
+    status: {
+      enabled: true,
+      defaultProvider: 'codex',
+      providers: [{ id: 'codex', label: 'Codex CLI', bin: 'codex', installed: true, models: [] }],
+    },
+    loadingStatus: false,
+    pendingPrompt: null,
+    columnOpen: false,
+  });
+
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="zh-CN">
+        <WorkspaceChromeContext.Provider value={fakeChrome}>
+          <TemplateLibraryDialog open detailOnly templateId="two" initialTemplate={items[1] as never} busy={false} error="" onClose={() => {}} onOpen={() => {}} />
+        </WorkspaceChromeContext.Provider>
+      </I18nProvider>,
+    ));
+
+    const detail = host.querySelector<HTMLDialogElement>('dialog[aria-label="模板预览"]')!;
+    expect(detail).not.toBeNull();
+    const recreateBtn = [...detail.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('一键复刻'));
+    expect(recreateBtn).toBeDefined();
+    expect(detail.textContent).not.toContain('复制指令给本地 Agent 复刻');
+    expect(detail.querySelector('button[aria-label="复制复刻指令"]')).not.toBeNull();
+
+    await act(async () => recreateBtn!.click());
+
+    expect(create).toHaveBeenCalledWith(undefined, undefined, expect.objectContaining({ title: 'Second' }));
+    const queued = useAgentPanelStore.getState().pendingPrompt;
+    expect(queued?.projectId).toBe('proj-recreate-1');
+    expect(queued?.mode).toBe('template');
+    expect(queued?.prompt).toContain('Second');
+    expect(queued?.prompt).toContain('two');
+    expect(useAgentPanelStore.getState().columnOpen).toBe(true);
+  } finally {
+    useAgentPanelStore.setState({ status: null, pendingPrompt: null });
+  }
 });

@@ -18,11 +18,8 @@ import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
 import { clearPrivateSwrCache } from './swrCache';
 import { markAuthenticatedSession } from './authRecoveryStore';
 import { optOutOfOdSilentSignIn, useOdSilentSignInPending } from './odSilentSignIn';
-import { CommunityLink } from './CommunityLink';
 import { clickMethod, clickOption, trackStudioClick } from './editorTracking';
 import { resetMotionTrackingIdentity, syncMotionTrackingIdentity } from './trackingIdentity';
-import { GitHubLink } from './GitHubLink';
-import { repositorySupportLinks } from './githubRepository';
 import type { SettingsSection } from './workspacePageRouting';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { setObservabilityContext } from '@openmotion/observability/browser';
@@ -36,22 +33,31 @@ import { WorkspaceResourceActions } from './WorkspaceResourceActions';
 import { WorkspaceSearch } from './WorkspaceSearch';
 import { preloadWorkspacePage } from '../router/lazyPages';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { isVideoStudioOnlyMode } from '../../../shared/product-profile';
 
 const avatarSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const themeLabels = { light: 'Light', dark: 'Dark', system: 'System' } as const;
 
-export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset, onCommunity, openSettings, ...navigation }: CreativeNavigationProps & {
+export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset, onCommunity, openSettings, openMotion, openProjects, projectsActive, openTemplates, templatesOpen, ...navigation }: CreativeNavigationProps & {
   onSkill: (id: string) => void;
   atExploreHome: boolean;
   settings: SettingsSection | null;
   openSettings: (section: SettingsSection) => void;
+  openMotion?: () => void;
+  openProjects?: () => void;
+  projectsActive?: boolean;
+  openTemplates?: (trigger?: HTMLElement) => void;
+  templatesOpen?: boolean;
   openAsset: (assetId: string, version: string) => void;
   onCommunity: (community: ExploreCommunity) => void;
 }) {
   const { t } = useI18n();
+  const videoStudioOnly = isVideoStudioOnlyMode();
   const brandKitEnabled = useCloudFeatureEnabled('brandKit');
-  const { openAssets, openHome } = useWorkspaceChrome();
-  const homeHint = atExploreHome ? undefined : t('Back to Explore');
+  const { openAssets, openHome, assetsOpen } = useWorkspaceChrome();
+  const homeHint = atExploreHome ? undefined : t(videoStudioOnly ? 'Home' : 'Back to Explore');
+  const videoHomeActive = Boolean(navigation.motionActive && !projectsActive && !assetsOpen && !templatesOpen && !settings);
+  const videoProjectsActive = Boolean(projectsActive && !assetsOpen && !templatesOpen && !settings);
   const header = useRef<HTMLElement>(null);
   const desktopChrome = useDesktopChrome();
   const desktopBridge = getDesktopHostBridge();
@@ -72,12 +78,76 @@ export function ApplicationHeader({ settings, atExploreHome, onSkill, openAsset,
   }
 
   return <header ref={header} className="om-app-header">
-    <Tooltip label={homeHint} side="bottom"><Button variant="plain" type="button" className="om-nav-item om-app-brand" onPointerEnter={() => preloadWorkspacePage('explore')} onFocus={() => preloadWorkspacePage('explore')} onClick={openHome} aria-label={homeHint ? `${brand.editorName} · ${homeHint}` : brand.editorName}><BrandLogo variant="editor" compact /></Button></Tooltip>
-    <CreativeNavigation {...navigation} overflowActions={compactActions ? workspaceActions : undefined} />
+    <Tooltip label={homeHint} side="bottom"><Button variant="plain" type="button" className="om-nav-item om-app-brand" onPointerEnter={() => preloadWorkspacePage(videoStudioOnly ? 'motion' : 'explore')} onFocus={() => preloadWorkspacePage(videoStudioOnly ? 'motion' : 'explore')} onClick={openHome} aria-label={homeHint ? `${brand.editorName} · ${homeHint}` : brand.editorName}><BrandLogo variant="editor" compact /></Button></Tooltip>
+    {videoStudioOnly ? (
+      <nav className="om-creative-navigation" aria-label={t('Primary navigation')}>
+        <div className="om-creative-strip">
+          <Button
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-current={videoHomeActive ? 'page' : undefined}
+            onPointerEnter={() => preloadWorkspacePage('motion')}
+            onFocus={() => preloadWorkspacePage('motion')}
+            onClick={() => (openMotion ? openMotion() : openHome())}
+          >
+            {t('Home')}
+          </Button>
+          <Button
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-current={videoProjectsActive ? 'page' : undefined}
+            onClick={() => openProjects?.()}
+          >
+            {t('Projects')}
+          </Button>
+          <Button
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-current={templatesOpen ? 'page' : undefined}
+            onClick={(event) => openTemplates?.(event.currentTarget)}
+          >
+            {t('Templates')}
+          </Button>
+          <Button
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-current={assetsOpen ? 'page' : undefined}
+            onPointerEnter={() => preloadWorkspacePage('assets')}
+            onFocus={() => preloadWorkspacePage('assets')}
+            onClick={openAssets}
+          >
+            {t('Assets')}
+          </Button>
+        </div>
+      </nav>
+    ) : (
+      <CreativeNavigation {...navigation} overflowActions={compactActions ? workspaceActions : undefined} />
+    )}
     <div className="om-app-header-actions">
-      {!compactActions && workspaceActions()}
-      <div className="om-app-header-links"><CommunityLink /><GitHubLink /></div>
-      <PricingEntry trackingPage={navigation.trackingPage} />
+      {videoStudioOnly ? (
+        <Tooltip label={t('Settings')} side="bottom">
+          <IconButton
+            variant="plain"
+            type="button"
+            className="om-nav-item"
+            aria-label={t('Settings')}
+            aria-current={settings ? 'page' : undefined}
+            onPointerEnter={() => preloadWorkspacePage('settings')}
+            onFocus={() => preloadWorkspacePage('settings')}
+            onClick={() => openSettings('general')}
+            icon={<RemixIcon name="settings-3-line" size={16} />}
+          />
+        </Tooltip>
+      ) : (
+        <>
+          {!compactActions && workspaceActions()}
+          <PricingEntry trackingPage={navigation.trackingPage} />
+        </>
+      )}
       <ApplicationAccountMenu settings={settings} openSettings={openSettings} trackingPage={navigation.trackingPage} />
       {desktopChrome?.customWindowControls && desktopBridge && (
         <div className="om-desktop-window-controls" role="group" aria-label={t('Window controls')}>
@@ -309,15 +379,6 @@ export function ApplicationAccountMenu({ settings, openSettings, trackingPage }:
         </MenuRadioGroup>
       </MenuSubmenu>
       <MenuSeparator />
-      {repositorySupportLinks.map(link => (
-        <MenuItem key={link.href} render={<a href={link.href} target="_blank" rel="noopener noreferrer" />}>
-          <span className="om-menu-label">
-            <RemixIcon name={link.icon} size={16} />
-            {t(link.label)}
-            <RemixIcon className="om-menu-external" name="external-link-line" size={14} />
-          </span>
-        </MenuItem>
-      ))}
       <MenuItem onClick={() => openSettings('help')}>
         <span className="om-menu-label"><RemixIcon name="question-line" size={16} />{t('Help')}</span>
       </MenuItem>

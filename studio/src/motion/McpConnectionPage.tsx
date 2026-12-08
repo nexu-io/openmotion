@@ -43,7 +43,7 @@ import { hasEntitlementModalListeners, openEntitlementModal, useCloudWebMode } f
 import { isDesktopApp } from '../utils/platformHost';
 import './McpConnectionPage.css';
 
-const DSH_PLUGIN_URL = 'https://github.com/nexu-io/openmotion/tree/main/integrations/dsh';
+const DSH_PLUGIN_URL = '';
 
 export function McpConnectionPage({
   openLibrary: openLibraryRaw,
@@ -98,7 +98,7 @@ export function McpConnectionPage({
   const client = stage1Cloud
     ? (primaryClients.find(item => item.id === clientId) ?? primaryClients[0])
     : (clients.find(item => item.id === clientId) ?? clients[0]);
-  useRouteDocumentTitle(inSettings ? null : `${t('Connect Agent')} — OpenDesign`);
+  useRouteDocumentTitle(inSettings ? null : `${t('Connect Agent')} — LXZH Motion`);
   const clientKey = client.id as tracking.McpClient;
   const manualOpen = setupMode === 'manual';
   const manualPanelId = useId();
@@ -456,7 +456,7 @@ export function McpConnectionPage({
                   <span className="om-mcp-h1-logo om-mcp-h1-od" aria-hidden="true">
                     <img src={designSystemAsset(brand.loadingMark)} alt="" />
                   </span>
-                  <span>OpenDesign</span>
+                  <span>LXZH Motion</span>
                 </span>
                 {heroLine2After.trim() ? <span>{heroLine2After.trim()}</span> : null}
               </span>
@@ -634,10 +634,12 @@ export function McpConnectionPage({
                       {!httpTransport && client.host === 'deepseek' && (
                         <div className="om-mcp-manual-note">
                           <span>{t('Optional: embed the Studio editor right inside DeepSeek Harness with the standalone host plugin (remove the plain MCP entry above first).')}</span>
-                          <a href={DSH_PLUGIN_URL} target="_blank" rel="noreferrer">
-                            <span>{t('DSH workspace plugin')}</span>
-                            <RemixIcon name="arrow-right-up-line" size={14} />
-                          </a>
+                          {DSH_PLUGIN_URL && (
+                            <a href={DSH_PLUGIN_URL} target="_blank" rel="noreferrer">
+                              <span>{t('DSH workspace plugin')}</span>
+                              <RemixIcon name="arrow-right-up-line" size={14} />
+                            </a>
+                          )}
                         </div>
                       )}
 
@@ -667,7 +669,7 @@ export function McpConnectionPage({
           >
             <div className="om-settings-row">
               <div className="om-control-row">
-                <span className="om-badge" data-active="true">{agent} · OpenDesign MCP</span>
+                <span className="om-badge" data-active="true">{agent} · LXZH Motion MCP</span>
                 {'tag' in matchedExample && typeof matchedExample.tag === 'string' && matchedExample.tag ? <span className="om-badge">{t(matchedExample.tag)}</span> : null}
               </div>
               <Button
@@ -755,16 +757,6 @@ export function McpConnectionPage({
               <p>{t(httpTransport
                 ? 'Connect, create, save and reuse—all in one guide.'
                 : 'Quick answers on setup, billing boundaries, local privacy and editable multi-track projects.')}</p>
-              <div className="om-mcp-contact">
-                <a className="om-text-link" href={community.href} target="_blank" rel="noopener noreferrer" onClick={() => click('mcp_faq', 'community')}>
-                  {community.label}
-                  <RemixIcon name="arrow-right-up-line" size={14} />
-                </a>
-                <a className="om-text-link" data-quiet href={`https://github.com/nexu-io/openmotion/issues/new/choose`} target="_blank" rel="noreferrer" onClick={() => click('mcp_faq', 'report_issue')}>
-                  {t('Report an issue')}
-                  <RemixIcon name="arrow-right-up-line" size={14} />
-                </a>
-              </div>
             </div>
 
             <div className="om-mcp-faq-acc-list">

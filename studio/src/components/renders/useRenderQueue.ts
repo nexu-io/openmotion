@@ -420,7 +420,7 @@ export function useRenderQueue(
         browserExportsRef.current.set(jobId, controller);
         requestResult("accepted");
         const baseName = sanitizeExportFilename(projectTitleRef.current);
-        const filename = `${baseName || `OpenMotion-${jobId.slice(0, 8)}`}.${format}`;
+        const filename = `${baseName || `LXZH-Motion-${jobId.slice(0, 8)}`}.${format}`;
         addSessionJob(
           {
             id: jobId,

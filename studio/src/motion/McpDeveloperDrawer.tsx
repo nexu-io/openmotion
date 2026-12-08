@@ -8,7 +8,6 @@ import { Tab, TabPanel, Tabs, TabsList } from '../components/ui/Tabs';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { GITHUB_REPOSITORY } from './githubRepository';
 import { filterMcpFaqEntries, mcpCapabilities, mcpClientComparison, mcpReviewGuide, mcpScenarios, mcpWorkflowComparison } from './mcpCapabilities';
 import { SettingsError } from './settingsPrimitives';
 
@@ -337,21 +336,11 @@ export function McpDeveloperDrawer({
                 isHttp
                   ? ['code-s-slash-line', 'Cloud HTTP API', 'Authenticated workspace REST endpoints for Studio, presigned S3 asset uploads, OpenDesign model jobs and remote-worker MP4 exports.', 'docs/product/architecture.md']
                   : ['code-s-slash-line', 'Local API & CLI', 'For local development and automation. Use the documented application boundary and project safeguards; no hosted public API is provided here.', 'docs/agent-adapters.md'],
-              ] as const).map(([icon, title, body, doc]) => (
+              ] as const).map(([icon, title, body]) => (
                 <article className="om-mcp-feature" key={title}>
                   <RemixIcon name={icon} size={22} />
                   <h3>{t(title)}</h3>
                   <p>{t(body)}</p>
-                  <a
-                    className="om-text-link"
-                    href={`${GITHUB_REPOSITORY}/blob/main/${doc}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => onDocLink(docId(doc))}
-                  >
-                    {t('Documentation')}
-                    <RemixIcon name="external-link-line" size={14} />
-                  </a>
                 </article>
               ))}
             </div>

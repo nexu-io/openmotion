@@ -142,7 +142,7 @@ export function McpHeroShowcaseStage({
 
           <div className="om-mcp-stage-prompt-bar">
             <span className="om-mcp-stage-prompt-text">
-              <span className="om-mcp-at-brand">@OpenDesign</span>
+              <span className="om-mcp-at-brand">@LXZH Motion</span>
               {currentText.prompt}
             </span>
             <Tooltip label={t(copied ? 'Copied' : 'Copy prompt')}>
