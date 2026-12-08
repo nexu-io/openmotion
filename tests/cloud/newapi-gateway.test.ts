@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
+import { redactString } from '../../src/infra/logger.ts';
+import {
+  decryptSecret,
+  encryptSecret,
+  maskSecretPrefix,
+  parseEncryptionKeyRing,
+} from '../../src/infra/secret-box.ts';
 import { createPlatformModelGateway, GatewayError } from '../../src/services/model-gateway.ts';
 import {
   NewApiModelGateway,
   classifyNewApiModel,
   parseNewApiCatalogOverrides,
 } from '../../src/services/newapi-adapter.ts';
+import {
+  InMemoryWorkspaceGatewayCredentialStore,
+  NewApiProvisioner,
+  createNewApiProvisionerFromConfig,
+} from '../../src/services/newapi-provisioner.ts';
 import {
   generateDeterministicMp4,
   generateDeterministicPng,
@@ -383,5 +395,185 @@ describe('NewApiModelGateway end-to-end protocol adapter', () => {
       (err: unknown) => err instanceof GatewayError && err.status === 429,
     );
     assert.equal(failSubmitCalls, 1, 'submitTask must never auto-retry');
+  });
+});
+
+describe('SecretBox AES-256-GCM encryption & key rotation', () => {
+  it('encrypts/decrypts with AAD binding, rejects tampering, supports key rotation, and redacts sk- keys', () => {
+    const key1 = randomBytes(32).toString('hex');
+    const key2 = randomBytes(32).toString('base64');
+
+    const ringV1 = parseEncryptionKeyRing(key1);
+    assert.equal(ringV1.activeVersion, 1);
+
+    const aad = 'ws-1:newapi:http://127.0.0.1:3000';
+    const secret = 'sk-abcdefghijklmnopqrstuvwxyz1234567890';
+    const { ciphertext, keyVersion } = encryptSecret(secret, ringV1, aad);
+    assert.equal(keyVersion, 1);
+    assert.ok(ciphertext.startsWith('v1:'));
+    assert.ok(!ciphertext.includes('abcdefghijklmnopqrstuvwxyz'));
+    assert.equal(decryptSecret(ciphertext, ringV1, aad), secret);
+
+    // AAD mismatch must fail authentication
+    assert.throws(() => decryptSecret(ciphertext, ringV1, 'ws-2:newapi:http://127.0.0.1:3000'));
+
+    // Multi-version ring decrypts v1 and encrypts new secrets with v2
+    const ringV2 = parseEncryptionKeyRing(`1:${key1},2:${key2}`);
+    assert.equal(ringV2.activeVersion, 2);
+    assert.equal(decryptSecret(ciphertext, ringV2, aad), secret);
+    const rotated = encryptSecret(secret, ringV2, aad);
+    assert.equal(rotated.keyVersion, 2);
+    assert.ok(rotated.ciphertext.startsWith('v2:'));
+    assert.equal(decryptSecret(rotated.ciphertext, ringV2, aad), secret);
+
+    assert.equal(maskSecretPrefix(secret), 'sk-abcd...');
+    assert.equal(redactString(`upstream rejected ${secret} on /v1/models`), 'upstream rejected [REDACTED] on /v1/models');
+  });
+});
+
+describe('NewApiProvisioner & multi-tenant NewApiModelGateway', () => {
+  it('validates multi-tenant admin provisioning env vars without requiring static NEW_API_API_KEY', () => {
+    const encKey = randomBytes(32).toString('hex');
+    assert.throws(
+      () =>
+        makeConfig({
+          NEW_API_API_KEY: undefined,
+          NEW_API_ADMIN_TOKEN: 'admin-pat-token',
+          GATEWAY_CREDENTIAL_ENCRYPTION_KEY: undefined,
+        }),
+      /GATEWAY_CREDENTIAL_ENCRYPTION_KEY/,
+    );
+
+    const cfg = makeConfig({
+      NEW_API_API_KEY: undefined,
+      NEW_API_ADMIN_TOKEN: 'admin-pat-token',
+      NEW_API_PROVISION_GROUP: 'creators',
+      NEW_API_PROVISION_INITIAL_QUOTA: '250000',
+      GATEWAY_CREDENTIAL_ENCRYPTION_KEY: encKey,
+    });
+    const store = new InMemoryWorkspaceGatewayCredentialStore();
+    const provisioner = createNewApiProvisionerFromConfig(cfg, { store });
+    assert.ok(provisioner instanceof NewApiProvisioner);
+
+    const gateway = createPlatformModelGateway(cfg, {
+      newapi: { resolveApiKey: (ctx) => provisioner.resolveApiKey(ctx) },
+    });
+    assert.ok(gateway instanceof NewApiModelGateway);
+  });
+
+  it('provisions per-workspace encrypted credentials idempotently, coalesces concurrency, and isolates model caches', async () => {
+    const encKey = randomBytes(32).toString('hex');
+    const store = new InMemoryWorkspaceGatewayCredentialStore();
+    const provisionCalls: Array<{ externalId: string; auth: string | null }> = [];
+    const modelCalls: Array<{ auth: string | null }> = [];
+    const wsA = randomUUID();
+    const wsB = randomUUID();
+    const wsAKey = 'sk-workspaceA111111111111111111111111111111111111';
+    const wsBKey = 'sk-workspaceB222222222222222222222222222222222222';
+
+    const provisioner = new NewApiProvisioner({
+      baseUrl: 'http://127.0.0.1:3000',
+      adminToken: 'admin-pat-secret',
+      encryptionKeyRing: parseEncryptionKeyRing(encKey),
+      store,
+      defaultGroup: 'creators',
+      initialQuota: 100000,
+      fetcher: async (input, init) => {
+        assert.equal(String(input), 'http://127.0.0.1:3000/api/user/provision');
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        const externalId = String(body.external_id ?? '');
+        provisionCalls.push({
+          externalId,
+          auth: new Headers(init?.headers).get('authorization'),
+        });
+        assert.equal(body.group, 'creators');
+        assert.equal(body.initial_quota, 100000);
+        // Simulate minor network latency so concurrent callers overlap.
+        await new Promise((r) => setTimeout(r, 15));
+        const isA = externalId === `om_ws:${wsA}`;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: '',
+            data: {
+              user_id: isA ? 101 : 202,
+              username: isA ? 'om_aaaa1111bbbb2222' : 'om_cccc3333dddd4444',
+              token_id: isA ? 1001 : 2002,
+              key: isA ? wsAKey : wsBKey,
+              created_user: true,
+              created_token: true,
+            },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
+    });
+
+    // Public pseudo-workspace must never trigger provisioning.
+    await assert.rejects(
+      () => provisioner.resolveApiKey({ workspaceId: 'public' }),
+      (err: unknown) => err instanceof GatewayError && err.status === 401,
+    );
+    assert.equal(provisionCalls.length, 0);
+
+    // Concurrent calls for workspace A coalesce to a single upstream provision call.
+    const [k1, k2, k3] = await Promise.all([
+      provisioner.resolveApiKey({ workspaceId: wsA }),
+      provisioner.resolveApiKey({ workspaceId: wsA }),
+      provisioner.resolveApiKey({ workspaceId: wsA }),
+    ]);
+    assert.equal(k1, wsAKey);
+    assert.equal(k2, wsAKey);
+    assert.equal(k3, wsAKey);
+    assert.equal(provisionCalls.length, 1);
+    assert.equal(provisionCalls[0].auth, 'Bearer admin-pat-secret');
+
+    // Stored record is encrypted and contains no plaintext key.
+    const storedA = store.getStoredRecord(wsA);
+    assert.ok(storedA);
+    assert.equal(storedA.externalUserId, 101);
+    assert.equal(storedA.externalTokenId, 1001);
+    assert.equal(storedA.tokenPrefix, 'sk-work...');
+    assert.ok(!storedA.keyCiphertext.includes(wsAKey));
+
+    // Subsequent call reads from encrypted store without calling New API again.
+    const k4 = await provisioner.resolveApiKey({ workspaceId: wsA });
+    assert.equal(k4, wsAKey);
+    assert.equal(provisionCalls.length, 1);
+
+    // Wire into NewApiModelGateway with shared cache and verify tenant isolation.
+    const cacheStore = new Map<string, string>();
+    const gateway = new NewApiModelGateway({
+      baseUrl: 'http://127.0.0.1:3000',
+      resolveApiKey: (ctx) => provisioner.resolveApiKey(ctx),
+      cache: {
+        async get(key) {
+          return cacheStore.get(key) ?? null;
+        },
+        async set(key, value) {
+          cacheStore.set(key, value);
+        },
+      },
+      fetcher: async (input, init) => {
+        assert.equal(String(input), 'http://127.0.0.1:3000/v1/models');
+        const auth = new Headers(init?.headers).get('authorization');
+        modelCalls.push({ auth });
+        const models = auth === `Bearer ${wsAKey}` ? [{ id: 'kling-v2-master' }] : [{ id: 'sora-2' }];
+        return new Response(JSON.stringify({ object: 'list', data: models }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+
+    const modelsA = await gateway.listMediaModels({ workspaceId: wsA });
+    const modelsB = await gateway.listMediaModels({ workspaceId: wsB });
+    const modelsACached = await gateway.listMediaModels({ workspaceId: wsA });
+
+    assert.deepEqual(modelsA.map((m) => m.modelId), ['kling-v2-master']);
+    assert.deepEqual(modelsB.map((m) => m.modelId), ['sora-2']);
+    assert.deepEqual(modelsACached.map((m) => m.modelId), ['kling-v2-master']);
+    assert.equal(modelCalls.length, 2, 'each workspace fetches once and caches under its own tenant key');
+    assert.equal(provisionCalls.length, 2, 'workspace B provisioned once on first use');
   });
 });

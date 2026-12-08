@@ -56,6 +56,7 @@ export interface StartWorkerRuntimeOptions {
   readonly logger?: Logger;
   readonly workerId?: string;
   readonly modelGateway?: PlatformModelGateway;
+  readonly createModelGateway?: (db: Database) => PlatformModelGateway;
   readonly cloudTracking?: CloudTrackingHandle;
   readonly shutdownCoordinator?: ShutdownCoordinator;
   readonly installSignals?: boolean;
@@ -515,7 +516,10 @@ export async function startWorkerRuntime(options: StartWorkerRuntimeOptions): Pr
   let workers: Worker[] = [];
   try {
     if (role === 'media') {
-      const gateway = options.modelGateway ?? createFallbackWorkerModelGateway(config);
+      const gateway =
+        options.modelGateway ??
+        options.createModelGateway?.(dbHandle.db) ??
+        createFallbackWorkerModelGateway(config);
       workers = await startMediaWorker({
         config,
         db: dbHandle.db,

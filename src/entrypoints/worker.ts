@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { getConfig } from '../infra/config.ts';
 import { createLogger } from '../infra/logger.ts';
 import { createPlatformModelGateway } from '../services/model-gateway.ts';
+import { createNewApiProvisionerFromConfig } from '../services/newapi-provisioner.ts';
 import { startWorkerRuntime, type WorkerRuntimeHandle } from '../workers/worker.ts';
 
 export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
@@ -19,12 +20,20 @@ export async function runWorkerEntrypoint(): Promise<WorkerRuntimeHandle> {
     renderCaptureWorkers: config.RENDER_CAPTURE_WORKERS,
     modelGatewayMode: config.MODEL_GATEWAY_MODE,
   });
-  const modelGateway =
-    config.WORKER_ROLE === 'media' ? createPlatformModelGateway(config) : undefined;
   return startWorkerRuntime({
     config,
     logger,
-    modelGateway,
+    createModelGateway:
+      config.WORKER_ROLE === 'media'
+        ? (db) => {
+            const provisioner = createNewApiProvisionerFromConfig(config, { db, logger });
+            return createPlatformModelGateway(config, {
+              newapi: provisioner
+                ? { resolveApiKey: (ctx) => provisioner.resolveApiKey(ctx) }
+                : undefined,
+            });
+          }
+        : undefined,
     installSignals: true,
   });
 }

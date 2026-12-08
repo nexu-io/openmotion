@@ -276,16 +276,18 @@ export function createPlatformModelGateway(
   if (config.MODEL_GATEWAY_MODE === 'newapi') {
     const baseUrl = options.newapi?.baseUrl ?? config.NEW_API_BASE_URL;
     const apiKey = options.newapi?.apiKey ?? config.NEW_API_API_KEY;
-    if (!baseUrl || !apiKey) {
+    const resolveApiKey = options.newapi?.resolveApiKey;
+    if (!baseUrl || (!apiKey && !resolveApiKey)) {
       throw new GatewayError(
         'unauthorized',
-        'MODEL_GATEWAY_MODE=newapi requires NEW_API_BASE_URL and NEW_API_API_KEY',
+        'MODEL_GATEWAY_MODE=newapi requires NEW_API_BASE_URL and either NEW_API_API_KEY or a workspace credential resolver',
         { status: 500 },
       );
     }
     return new NewApiModelGateway({
       baseUrl,
-      apiKey,
+      ...(apiKey ? { apiKey } : {}),
+      ...(resolveApiKey ? { resolveApiKey } : {}),
       catalogOverridesJson: config.NEW_API_MODEL_CATALOG_JSON,
       defaultAsrModel: config.NEW_API_ASR_MODEL,
       ...options.newapi,

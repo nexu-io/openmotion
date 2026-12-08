@@ -146,6 +146,7 @@ import { GameAssetSearchService } from '../services/game-asset-search-service.ts
 import { GameCatalogService } from '../services/game-catalog-service.ts';
 import { LocalAgentRunnerService } from '../services/local-agent/index.ts';
 import { createPlatformModelGateway, GATEWAY_ERROR_MESSAGES, type PlatformModelGateway } from '../services/model-gateway.ts';
+import { createNewApiProvisionerFromConfig } from '../services/newapi-provisioner.ts';
 import { ProjectArchiveService } from '../services/project-archive-service.ts';
 import { createOrCloneProject } from '../services/project-creation.ts';
 import {
@@ -2296,11 +2297,17 @@ export function createApiApp(deps: CreateApiAppDeps): {
     deps.oidc ??
     (config.AUTH_MODE === 'oidc' ? new OidcService(oidcConfigFromAppConfig(config), authCache) : undefined);
   const oauth21 = buildOAuth21Config(config);
+  const newApiProvisioner = createNewApiProvisionerFromConfig(config, { db, logger });
   const gateway =
     deps.gateway ??
     createPlatformModelGateway(config, {
       opendesign: { cache: authCache },
-      newapi: { cache: authCache },
+      newapi: {
+        cache: authCache,
+        ...(newApiProvisioner
+          ? { resolveApiKey: (ctx) => newApiProvisioner.resolveApiKey(ctx) }
+          : {}),
+      },
     });
 
   const catalogFilmstripAutoBake =
@@ -2837,7 +2844,25 @@ export function createApiApp(deps: CreateApiAppDeps): {
   // 2. Auth & OAuth 2.1 Routes (`/auth/*`, `/.well-known/*`, `/oauth/*`, `/motion-api/tokens*`)
   // -------------------------------------------------------------------------
 
-  app.route('/', createAuthRoutes({ ...authDeps, cloudTracking }));
+  app.route(
+    '/',
+    createAuthRoutes({
+      ...authDeps,
+      cloudTracking,
+      ...(newApiProvisioner
+        ? {
+            onWorkspaceAuthenticated: (info) => {
+              void newApiProvisioner.provisionWorkspace(info).catch((err) => {
+                logger.warn('Eager New API workspace provisioning failed; will retry on first model call', {
+                  workspaceId: info.workspaceId,
+                  error: err,
+                });
+              });
+            },
+          }
+        : {}),
+    }),
+  );
 
   // -------------------------------------------------------------------------
   // 3. Streamable HTTP MCP (`/mcp` — Strict Bearer-Only Auth + 10 MiB Limit)

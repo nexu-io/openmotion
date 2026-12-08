@@ -1,4 +1,5 @@
 export * from './auth.ts';
+export * from './gateway-credentials.ts';
 export * from './projects.ts';
 export * from './project-files.ts';
 export * from './blobs-assets.ts';

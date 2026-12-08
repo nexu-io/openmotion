@@ -336,6 +336,12 @@ function parseBasicClientAuth(header: string | undefined): { clientId: string; c
 export interface AuthRoutesDeps extends AuthMiddlewareDeps {
   oauth21?: OAuth21Config;
   cloudTracking?: CloudTrackingHandle;
+  /** Best-effort hook fired after interactive workspace authentication (e.g. eager gateway credential provisioning). */
+  onWorkspaceAuthenticated?: (input: {
+    workspaceId: string;
+    displayName?: string;
+    email?: string | null;
+  }) => void | Promise<void>;
 }
 
 const AUTH_ATTR_COOKIE_NAME = 'om_auth_attr';
@@ -781,6 +787,20 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       }
 
       failedStage = undefined;
+      if (deps.onWorkspaceAuthenticated) {
+        void Promise.resolve(
+          deps.onWorkspaceAuthenticated({
+            workspaceId: membership.workspace.id,
+            displayName: membership.workspace.name,
+            email: membership.user.email,
+          }),
+        ).catch((err) => {
+          oauthLog.warn('Post-authentication workspace hook failed', {
+            workspaceId: membership.workspace.id,
+            error: err,
+          });
+        });
+      }
       deps.cloudTracking?.trackWebSignInResult({
         outcome: 'success',
         ...(typeof isNewUser === 'boolean' ? { isNewUser } : {}),

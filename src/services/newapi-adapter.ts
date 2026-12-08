@@ -50,8 +50,13 @@ export interface NewApiModelOverride {
 export interface NewApiGatewayOptions {
   /** Base URL of the self-hosted New API deployment (e.g. `http://127.0.0.1:3000` or `http://new-api:3000`). */
   baseUrl: string;
-  /** New API Bearer token (`sk-...`). */
-  apiKey: string;
+  /** Static New API Bearer token (`sk-...`), used for local dev/single-tenant mode or fallback. */
+  apiKey?: string;
+  /**
+   * Dynamic per-workspace Bearer token resolver (e.g. backed by `NewApiProvisioner`).
+   * Takes precedence over static `apiKey` for authenticated workspaces.
+   */
+  resolveApiKey?: (ctx: GatewayCallContext) => Promise<string>;
   /** Optional model metadata overrides merged with `GET /v1/models`. */
   catalogOverrides?: readonly NewApiModelOverride[];
   /** Optional JSON string parsed into `catalogOverrides` (from `NEW_API_MODEL_CATALOG_JSON`). */
@@ -339,7 +344,8 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
   private readonly baseUrl: string;
   private readonly baseOrigin: string;
-  private readonly apiKey: string;
+  private readonly apiKey?: string;
+  private readonly resolveApiKey?: (ctx: GatewayCallContext) => Promise<string>;
   private readonly defaultAsrModel: string;
   private readonly maxRefImageBytes: number;
   private readonly overrideMap: Map<string, NewApiModelOverride>;
@@ -353,7 +359,15 @@ export class NewApiModelGateway implements PlatformModelGateway {
   constructor(options: NewApiGatewayOptions) {
     this.baseUrl = normalizeNewApiBaseUrl(options.baseUrl);
     this.baseOrigin = new URL(this.baseUrl).origin;
-    this.apiKey = options.apiKey;
+    this.apiKey = options.apiKey?.trim() || undefined;
+    this.resolveApiKey = options.resolveApiKey;
+    if (!this.apiKey && !this.resolveApiKey) {
+      throw new GatewayError(
+        'unauthorized',
+        'NewApiModelGateway requires either apiKey or resolveApiKey',
+        { status: 500 },
+      );
+    }
     this.defaultAsrModel = options.defaultAsrModel?.trim() || 'whisper-1';
     this.maxRefImageBytes = options.maxRefImageBytes ?? DEFAULT_MAX_REF_IMAGE_BYTES;
     this.resolveReferenceUrl = options.resolveReferenceUrl;
@@ -372,16 +386,37 @@ export class NewApiModelGateway implements PlatformModelGateway {
     }
   }
 
-  private buildHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  private async resolveBearerToken(ctx: GatewayCallContext): Promise<string> {
+    const workspaceId = ctx.workspaceId?.trim();
+    if (this.resolveApiKey && workspaceId && workspaceId !== 'public') {
+      const dynamicKey = (await this.resolveApiKey(ctx)).trim();
+      if (dynamicKey) return dynamicKey;
+    }
+    if (this.apiKey) {
+      return this.apiKey;
+    }
+    throw new GatewayError(
+      'unauthorized',
+      'No New API credential available for this workspace.',
+      { status: 401 },
+    );
+  }
+
+  private async buildHeaders(
+    ctx: GatewayCallContext,
+    extra: Record<string, string> = {},
+  ): Promise<Record<string, string>> {
+    const token = await this.resolveBearerToken(ctx);
     return {
-      Authorization: `Bearer ${this.apiKey}`,
+      Authorization: `Bearer ${token}`,
       Accept: 'application/json',
       ...extra,
     };
   }
 
-  private cacheKey(kind: 'media' | 'link'): string {
-    return `om:newapi:${kind}:${this.baseOrigin}`;
+  private cacheKey(kind: 'media' | 'link', ctx: GatewayCallContext): string {
+    const tenantScope = ctx.workspaceId?.trim() || 'global';
+    return `om:newapi:${kind}:${this.baseOrigin}:${tenantScope}`;
   }
 
   private pruneMaps(): void {
@@ -447,14 +482,18 @@ export class NewApiModelGateway implements PlatformModelGateway {
     }
   }
 
-  private async fetchRawModels(signal: AbortSignal): Promise<Array<{ id: string }>> {
+  private async fetchRawModels(
+    ctx: GatewayCallContext,
+    signal: AbortSignal,
+  ): Promise<Array<{ id: string }>> {
+    const headers = await this.buildHeaders(ctx);
     const body = await retryRead(
       () =>
         this.requestJson(
           `${this.baseUrl}/v1/models`,
           {
             method: 'GET',
-            headers: this.buildHeaders(),
+            headers,
             signal,
           },
           30_000,
@@ -483,7 +522,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
     ctx: GatewayCallContext,
     options: { refresh?: boolean } = {},
   ): Promise<Model[]> {
-    const key = this.cacheKey('media');
+    const key = this.cacheKey('media', ctx);
     if (this.cache && !options.refresh) {
       const cached = await this.cache.get(key);
       if (cached) {
@@ -497,7 +536,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
     }
 
     const signal = ctx.signal ?? new AbortController().signal;
-    const rawModels = await this.fetchRawModels(signal);
+    const rawModels = await this.fetchRawModels(ctx, signal);
     const mediaModels: Model[] = [];
 
     for (const row of rawModels) {
@@ -518,7 +557,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
   async listLinkModels(ctx: GatewayCallContext): Promise<LinkModelEntry[]> {
     const signal = ctx.signal ?? new AbortController().signal;
-    const rawModels = await this.fetchRawModels(signal);
+    const rawModels = await this.fetchRawModels(ctx, signal);
     const linkModels: LinkModelEntry[] = [];
     for (const row of rawModels) {
       const override = this.overrideMap.get(row.id);
@@ -609,7 +648,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
         `${this.baseUrl}/v1/images/edits`,
         {
           method: 'POST',
-          headers: this.buildHeaders(),
+          headers: await this.buildHeaders(ctx),
           body: form,
           signal: ctx.signal,
         },
@@ -625,7 +664,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
         `${this.baseUrl}/v1/images/generations`,
         {
           method: 'POST',
-          headers: this.buildHeaders({ 'Content-Type': 'application/json' }),
+          headers: await this.buildHeaders(ctx, { 'Content-Type': 'application/json' }),
           body: JSON.stringify(payload),
           signal: ctx.signal,
         },
@@ -722,7 +761,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
         `${this.baseUrl}/v1/videos`,
         {
           method: 'POST',
-          headers: this.buildHeaders(),
+          headers: await this.buildHeaders(ctx),
           body: form,
           signal: ctx.signal,
         },
@@ -741,7 +780,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
         `${this.baseUrl}/v1/videos`,
         {
           method: 'POST',
-          headers: this.buildHeaders({ 'Content-Type': 'application/json' }),
+          headers: await this.buildHeaders(ctx, { 'Content-Type': 'application/json' }),
           body: JSON.stringify(payload),
           signal: ctx.signal,
         },
@@ -802,7 +841,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
     const response = await this.fetcher(`${this.baseUrl}/v1/audio/speech`, {
       method: 'POST',
-      headers: this.buildHeaders({
+      headers: await this.buildHeaders(ctx, {
         'Content-Type': 'application/json',
         Accept: '*/*',
       }),
@@ -875,13 +914,14 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
     const signal = ctx.signal ?? new AbortController().signal;
     const taskUrl = `${this.baseUrl}/v1/videos/${encodeURIComponent(input.remoteTaskId)}`;
+    const headers = await this.buildHeaders(ctx);
     const result = await retryRead(
       () =>
         this.requestJson(
           taskUrl,
           {
             method: 'GET',
-            headers: this.buildHeaders(),
+            headers,
             signal,
           },
           30_000,
@@ -963,12 +1003,13 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
     if (output.contentPath) {
       const contentUrl = `${this.baseUrl}${output.contentPath}`;
+      const headers = await this.buildHeaders(ctx, { Accept: '*/*' });
       const responseOrRedirect = await retryRead<
         { redirectUrl: string } | { stream: ReadableStream<Uint8Array> }
       >(async () => {
         const res = await this.fetcher(contentUrl, {
           method: 'GET',
-          headers: this.buildHeaders({ Accept: '*/*' }),
+          headers,
           redirect: 'manual',
           signal,
         });
@@ -1046,7 +1087,7 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
     const response = await this.fetcher(`${this.baseUrl}/v1/audio/transcriptions`, {
       method: 'POST',
-      headers: this.buildHeaders(),
+      headers: await this.buildHeaders(ctx),
       body: form,
       redirect: 'error',
       signal: ctx.signal,

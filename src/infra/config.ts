@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseEncryptionKeyRing } from './secret-box.ts';
 import {
   DEFAULT_TRACES_SAMPLE_RATE,
   parseSentryDsn,
@@ -112,6 +113,13 @@ const rawConfigSchema = z.object({
   MODEL_GATEWAY_MODE: z.enum(['opendesign', 'newapi', 'mock']).default('opendesign'),
   NEW_API_BASE_URL: optionalUrl,
   NEW_API_API_KEY: optionalNonEmptyString,
+  NEW_API_ADMIN_TOKEN: optionalNonEmptyString,
+  NEW_API_PROVISION_GROUP: optionalNonEmptyString,
+  NEW_API_PROVISION_INITIAL_QUOTA: z.preprocess(
+    (v) => (v === '' || v === undefined ? undefined : v),
+    z.coerce.number().int().min(0).optional(),
+  ),
+  GATEWAY_CREDENTIAL_ENCRYPTION_KEY: optionalNonEmptyString,
   NEW_API_MODEL_CATALOG_JSON: optionalNonEmptyString,
   NEW_API_ASR_MODEL: optionalNonEmptyString,
   OPENDESIGN_API_URL: z.string().url().default('https://amr-api.open-design.ai'),
@@ -211,6 +219,16 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     );
   }
 
+  if (config.GATEWAY_CREDENTIAL_ENCRYPTION_KEY) {
+    try {
+      parseEncryptionKeyRing(config.GATEWAY_CREDENTIAL_ENCRYPTION_KEY);
+    } catch (error) {
+      throw new Error(
+        `INVALID_CONFIG: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   // Self-hosted New API gateway requirements when active on api or media worker.
   if (
     (config.WORKER_ROLE === 'api' || config.WORKER_ROLE === 'media') &&
@@ -218,7 +236,12 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   ) {
     const missing: string[] = [];
     if (!config.NEW_API_BASE_URL) missing.push('NEW_API_BASE_URL');
-    if (!config.NEW_API_API_KEY) missing.push('NEW_API_API_KEY');
+    if (config.NEW_API_ADMIN_TOKEN && !config.GATEWAY_CREDENTIAL_ENCRYPTION_KEY) {
+      missing.push('GATEWAY_CREDENTIAL_ENCRYPTION_KEY');
+    }
+    if (!config.NEW_API_API_KEY && !config.NEW_API_ADMIN_TOKEN) {
+      missing.push('NEW_API_API_KEY (or NEW_API_ADMIN_TOKEN + GATEWAY_CREDENTIAL_ENCRYPTION_KEY)');
+    }
     if (missing.length > 0) {
       throw new Error(
         `INVALID_CONFIG: MODEL_GATEWAY_MODE=newapi requires ${missing.join(', ')}`,
