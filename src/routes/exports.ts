@@ -4,12 +4,14 @@ import type { ExportExpectation } from '../../shared/export-spec.ts';
 import { hasMinRole, hasScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { JobProgressEvent } from '../contracts/events.ts';
+import type { Logger } from '../infra/logger.ts';
 import type { ExportFormat, ExportJobRecord, ExportService } from '../services/export-service.ts';
 
 export interface ExportRoutesDeps {
   readonly exportService: ExportService;
   readonly getAuth?: (c: Context) => AuthContext | undefined;
   readonly sseKeepaliveMs?: number;
+  readonly logger?: Logger;
 }
 
 const TERMINAL_STATES: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled']);
@@ -106,13 +108,8 @@ export function createExportRoutes(deps: ExportRoutesDeps): Hono {
     if (isCloudError(error)) {
       return c.json(error.toJSON(), error.status as ContentfulStatusCode);
     }
-    return c.json(
-      {
-        code: 'INTERNAL_ERROR',
-        error: error instanceof Error ? error.message : 'Unexpected export error',
-      },
-      500,
-    );
+    deps.logger?.error('Unhandled export route error', { error, path: c.req.path });
+    return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
   });
 
   // POST /projects/:projectId/exports & /projects/:projectId/render — freeze snapshot + enqueue export_render

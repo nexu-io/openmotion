@@ -4,11 +4,13 @@ import type { AssetListInput } from '../../shared/asset-library.ts';
 import { hasMinRole, hasScope, type AuthContext, type PatScope } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { AssetModality, UploadTicketPurpose } from '../db/schema/blobs-assets.ts';
+import type { Logger } from '../infra/logger.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
 
 export interface AssetRoutesDeps {
   readonly assetService: AssetLibraryService;
   readonly getAuth?: (c: Context) => AuthContext | undefined;
+  readonly logger?: Logger;
 }
 
 function resolveAuth(c: Context, deps: AssetRoutesDeps): AuthContext {
@@ -57,13 +59,8 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
     if (isCloudError(error)) {
       return c.json(error.toJSON(), error.status as ContentfulStatusCode);
     }
-    return c.json(
-      {
-        code: 'INTERNAL_ERROR',
-        error: error instanceof Error ? error.message : 'Unexpected asset error',
-      },
-      500,
-    );
+    deps.logger?.error('Unhandled asset route error', { error, path: c.req.path });
+    return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
   });
 
   // GET / — list workspace library assets
