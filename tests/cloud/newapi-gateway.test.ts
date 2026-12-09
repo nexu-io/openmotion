@@ -118,9 +118,13 @@ describe('NewApiModelGateway end-to-end protocol adapter', () => {
         },
       },
       fetcher: async (input, init) => {
-        calls += 1;
-        assert.equal(String(input), 'http://127.0.0.1:3000/v1/models');
+        const url = String(input);
         assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer sk-local-secret');
+        if (url === 'http://127.0.0.1:3000/v1/media/models') {
+          return new Response(JSON.stringify({ error: { message: 'not found' } }), { status: 404 });
+        }
+        calls += 1;
+        assert.equal(url, 'http://127.0.0.1:3000/v1/models');
         return new Response(
           JSON.stringify({
             object: 'list',
@@ -396,6 +400,146 @@ describe('NewApiModelGateway end-to-end protocol adapter', () => {
     );
     assert.equal(failSubmitCalls, 1, 'submitTask must never auto-retry');
   });
+
+  it('supports async /v1/audio/generations for Doubao TTS, Doubao Music, and fallback TTS plugins', async () => {
+    const jsonResponse = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
+    const sampleMp3 = Buffer.from('ID3-mock-mp3-audio-bytes');
+    let ttsPolls = 0;
+    let musicPolls = 0;
+    let speechFallbackHits = 0;
+    let capturedTtsPayload: Record<string, unknown> | undefined;
+    let capturedMusicPayload: Record<string, unknown> | undefined;
+
+    const gateway = new NewApiModelGateway({
+      baseUrl: 'http://127.0.0.1:3000',
+      apiKey: 'sk-newapi-audio',
+      fetcher: async (url, init) => {
+        if (url === 'http://127.0.0.1:3000/v1/audio/generations' && init?.method === 'POST') {
+          const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+          if (body.model === 'doubao-seed-tts-2.0') {
+            capturedTtsPayload = body;
+            return jsonResponse({
+              code: 20000000,
+              data: { task_id: 'task_tts_1', task_status: 1, message: 'OK' },
+            });
+          }
+          if (body.model === 'doubao-seed-music') {
+            capturedMusicPayload = body;
+            return jsonResponse({
+              ResponseMetadata: {},
+              Result: { TaskID: 'task_music_1' },
+            });
+          }
+          if (body.model === 'custom-async-tts') {
+            return jsonResponse({ task_id: 'task_custom_tts_1' });
+          }
+        }
+        if (url === 'http://127.0.0.1:3000/v1/audio/speech' && init?.method === 'POST') {
+          speechFallbackHits += 1;
+          return jsonResponse({ error: { code: 'model_not_found', message: '无可用渠道' } }, 404);
+        }
+        if (url === 'http://127.0.0.1:3000/v1/audio/generations/task_tts_1') {
+          ttsPolls += 1;
+          if (ttsPolls === 1) {
+            return jsonResponse({ code: 20000000, data: { task_id: 'task_tts_1', task_status: 1, message: 'OK' } });
+          }
+          return jsonResponse({
+            code: 20000000,
+            data: {
+              task_id: 'task_tts_1',
+              task_status: 2,
+              audio_url: 'https://cdn.example.com/tts-1.mp3',
+              message: 'OK',
+            },
+          });
+        }
+        if (url === 'http://127.0.0.1:3000/v1/audio/generations/task_music_1') {
+          musicPolls += 1;
+          if (musicPolls === 1) {
+            return jsonResponse({ Result: { TaskID: 'task_music_1', Status: 0 } });
+          }
+          return jsonResponse({
+            Result: {
+              TaskID: 'task_music_1',
+              Status: 2,
+              SongDetail: { AudioUrl: 'https://cdn.example.com/bgm-1.wav', Duration: 30 },
+            },
+          });
+        }
+        if (url === 'http://127.0.0.1:3000/v1/audio/generations/task_custom_tts_1') {
+          return jsonResponse({ status: 'completed' });
+        }
+        return jsonResponse({ error: { message: `unexpected ${url}` } }, 404);
+      },
+      mediaStreamer: async (url) => {
+        assert.match(url, /^https:\/\/cdn\.example\.com\/(tts-1\.mp3|bgm-1\.wav)$/);
+        return new Response(sampleMp3, { status: 200, headers: { 'content-type': 'audio/mpeg' } });
+      },
+    });
+
+    const ctx = { workspaceId: randomUUID() };
+
+    // 1. Doubao TTS routes straight to /v1/audio/generations without synthetic 'alloy' voice
+    const ttsSubmit = await gateway.submitTask(ctx, {
+      jobId: 'job-doubao-tts',
+      modality: 'audio',
+      mode: 'text-to-speech',
+      modelId: 'doubao-seed-tts-2.0',
+      prompt: '小米 SU7，为驾驶而生。',
+      parameters: { output_format: 'mp3', speed: 1.15 },
+      inputs: [],
+    });
+    assert.equal(ttsSubmit.remoteTaskId, 'task_tts_1');
+    assert.equal(capturedTtsPayload?.voice, undefined);
+    assert.equal(capturedTtsPayload?.response_format, 'mp3');
+    assert.equal(capturedTtsPayload?.speech_rate, 15);
+
+    const ttsPoll1 = await gateway.pollTask(ctx, { modality: 'audio', remoteTaskId: 'task_tts_1' });
+    assert.equal(ttsPoll1.status, 'running');
+    const ttsPoll2 = await gateway.pollTask(ctx, { modality: 'audio', remoteTaskId: 'task_tts_1' });
+    assert.equal(ttsPoll2.status, 'succeeded');
+    assert.equal(ttsPoll2.outputs?.[0]?.downloadUrl, 'https://cdn.example.com/tts-1.mp3');
+    assert.equal(ttsPoll2.outputs?.[0]?.mimeType, 'audio/mpeg');
+    const ttsBytes = await streamToBuffer(await gateway.downloadOutput(ctx, ttsPoll2.outputs![0]));
+    assert.deepEqual(ttsBytes, sampleMp3);
+
+    // 2. Doubao Music submits and polls via /v1/audio/generations
+    const musicSubmit = await gateway.submitTask(ctx, {
+      jobId: 'job-doubao-music',
+      modality: 'audio',
+      mode: 'text-to-audio',
+      modelId: 'doubao-seed-music',
+      prompt: 'Futuristic cinematic synthwave driving pulse for an electric sports car launch',
+      parameters: { duration_seconds: 30 },
+      inputs: [],
+    });
+    assert.equal(musicSubmit.remoteTaskId, 'task_music_1');
+    assert.equal(capturedMusicPayload?.duration, 30);
+
+    const musicPoll1 = await gateway.pollTask(ctx, { modality: 'audio', remoteTaskId: 'task_music_1' });
+    assert.equal(musicPoll1.status, 'pending');
+    const musicPoll2 = await gateway.pollTask(ctx, { modality: 'audio', remoteTaskId: 'task_music_1' });
+    assert.equal(musicPoll2.status, 'succeeded');
+    assert.equal(musicPoll2.outputs?.[0]?.downloadUrl, 'https://cdn.example.com/bgm-1.wav');
+    assert.equal(musicPoll2.outputs?.[0]?.mimeType, 'audio/wav');
+
+    // 3. Unknown TTS model falls back from /v1/audio/speech 404 to /v1/audio/generations & uses task artifact contentPath when no direct URL
+    const customSubmit = await gateway.submitTask(ctx, {
+      jobId: 'job-custom-tts',
+      modality: 'audio',
+      mode: 'text-to-speech',
+      modelId: 'custom-async-tts',
+      prompt: 'Hello fallback',
+      parameters: {},
+      inputs: [],
+    });
+    assert.equal(speechFallbackHits, 1);
+    assert.equal(customSubmit.remoteTaskId, 'task_custom_tts_1');
+    const customPoll = await gateway.pollTask(ctx, { modality: 'audio', remoteTaskId: 'task_custom_tts_1' });
+    assert.equal(customPoll.status, 'succeeded');
+    assert.equal(customPoll.outputs?.[0]?.contentPath, '/v1/tasks/task_custom_tts_1/artifacts/audio/content');
+  });
 });
 
 describe('SecretBox AES-256-GCM encryption & key rotation', () => {
@@ -555,7 +699,11 @@ describe('NewApiProvisioner & multi-tenant NewApiModelGateway', () => {
         },
       },
       fetcher: async (input, init) => {
-        assert.equal(String(input), 'http://127.0.0.1:3000/v1/models');
+        const url = String(input);
+        if (url === 'http://127.0.0.1:3000/v1/media/models') {
+          return new Response(JSON.stringify({ error: { message: 'not found' } }), { status: 404 });
+        }
+        assert.equal(url, 'http://127.0.0.1:3000/v1/models');
         const auth = new Headers(init?.headers).get('authorization');
         modelCalls.push({ auth });
         const models = auth === `Bearer ${wsAKey}` ? [{ id: 'kling-v2-master' }] : [{ id: 'sora-2' }];
@@ -575,5 +723,109 @@ describe('NewApiProvisioner & multi-tenant NewApiModelGateway', () => {
     assert.deepEqual(modelsACached.map((m) => m.modelId), ['kling-v2-master']);
     assert.equal(modelCalls.length, 2, 'each workspace fetches once and caches under its own tenant key');
     assert.equal(provisionCalls.length, 2, 'workspace B provisioned once on first use');
+  });
+
+  it('consumes rich capabilities from GET /v1/media/models and builds Studio generationOptions fields', async () => {
+    const gateway = new NewApiModelGateway({
+      baseUrl: 'http://127.0.0.1:3000',
+      apiKey: 'sk-rich-caps',
+      fetcher: async (input) => {
+        const url = String(input);
+        if (url === 'http://127.0.0.1:3000/v1/media/models') {
+          return new Response(
+            JSON.stringify({
+              success: true,
+              object: 'list',
+              models: [
+                {
+                  id: 'metaso-minimax-h3-image',
+                  label: 'metaso-minimax-h3-image',
+                  modality: 'image',
+                  mode: 'text-to-image',
+                  supports_image_reference: true,
+                  max_input_images: 3,
+                  capabilities: {
+                    edits: true,
+                    max_input_images: 3,
+                    sizes: { values: ['1024x1024', '1536x1024', '2560x1440'], default: '1024x1024' },
+                    output_formats: { values: ['jpeg', 'png', 'webp'], default: 'jpeg' },
+                    enhance_prompt: false,
+                  },
+                },
+                {
+                  id: 'metaso-minimax-h3',
+                  label: 'metaso-minimax-h3',
+                  modality: 'video',
+                  mode: 'text-to-video',
+                  max_input_images: 9,
+                  capabilities: {
+                    max_input_images: 9,
+                    resolutions: { values: ['768P', '2K'], default: '768P' },
+                    durations: { values: [4, 5, 6, 7, 8, 9, 10], default: 5 },
+                  },
+                },
+                {
+                  id: 'doubao-seed-tts-2.0',
+                  label: 'doubao-seed-tts-2.0',
+                  modality: 'audio',
+                  mode: 'text-to-speech',
+                  capabilities: {
+                    voices: { values: ['zh_female_vv_uranus_bigtts'], default: 'zh_female_vv_uranus_bigtts' },
+                    output_formats: { values: ['mp3', 'pcm', 'ogg_opus'], default: 'mp3' },
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (url === 'http://127.0.0.1:3000/v1/models') {
+          return new Response(
+            JSON.stringify({
+              object: 'list',
+              data: [
+                { id: 'metaso-minimax-h3-image' },
+                { id: 'metaso-minimax-h3' },
+                { id: 'doubao-seed-tts-2.0' },
+                { id: 'gpt-4o' },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        throw new Error(`Unexpected URL: ${url}`);
+      },
+    });
+
+    const ctx = { workspaceId: randomUUID() };
+    const media = await gateway.listMediaModels(ctx);
+    assert.equal(media.length, 3);
+
+    const img = media.find((m) => m.modelId === 'metaso-minimax-h3-image');
+    assert.ok(img);
+    assert.equal(img.maxInputImages, 3);
+    assert.deepEqual(
+      img.generationOptions?.fields.map((f) => f.key),
+      ['size', 'output_format', 'enhance_prompt'],
+    );
+
+    const vid = media.find((m) => m.modelId === 'metaso-minimax-h3');
+    assert.ok(vid);
+    assert.equal(vid.modality, 'video');
+    assert.deepEqual(
+      vid.generationOptions?.fields.map((f) => f.key),
+      ['resolution', 'duration'],
+    );
+
+    const tts = media.find((m) => m.modelId === 'doubao-seed-tts-2.0');
+    assert.ok(tts);
+    assert.deepEqual(
+      tts.generationOptions?.fields.map((f) => f.key),
+      ['voice', 'response_format'],
+    );
+
+    // Link models exclude media models declared by /v1/media/models (so metaso-minimax-h3 is not misclassified as LLM).
+    const link = await gateway.listLinkModels(ctx);
+    assert.deepEqual(link.map((m) => m.id), ['gpt-4o']);
   });
 });

@@ -44,6 +44,8 @@ export interface NewApiModelOverride {
   readonly supportsImageReference?: boolean;
   readonly maxInputImages?: number;
   readonly defaults?: Record<string, unknown>;
+  /** Optional provider capability metadata (sizes, profiles, ratios, resolutions, durations, output_formats, voices). */
+  readonly nativeOptions?: Record<string, unknown>;
   /** Set `false` to exclude a model returned by `GET /v1/models` from media discovery. */
   readonly enabled?: boolean;
 }
@@ -179,6 +181,9 @@ export function parseNewApiCatalogOverrides(rawJson?: string): NewApiModelOverri
       ...(row.defaults && typeof row.defaults === 'object' && !Array.isArray(row.defaults)
         ? { defaults: row.defaults as Record<string, unknown> }
         : {}),
+      ...(row.nativeOptions && typeof row.nativeOptions === 'object' && !Array.isArray(row.nativeOptions)
+        ? { nativeOptions: row.nativeOptions as Record<string, unknown> }
+        : {}),
       ...(typeof row.enabled === 'boolean' ? { enabled: row.enabled } : {}),
     });
   }
@@ -233,6 +238,7 @@ export function classifyNewApiModel(
             ? { maxInputImages: 1 }
             : {}),
       ...(override.defaults ? { defaults: override.defaults } : {}),
+      ...(override.nativeOptions ? { nativeOptions: override.nativeOptions } : {}),
     };
     const opts = generationOptions(model);
     if (opts) model.generationOptions = opts;
@@ -314,21 +320,167 @@ function mimeForAudioFormat(format: unknown): string {
   }
 }
 
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function isAsyncAudioTaskModel(modelId: string, mode?: string): boolean {
+  if (mode === 'text-to-audio') return true;
+  return /^doubao-(?:seed-)?(?:tts|music|song|audio)\b/i.test(modelId.trim());
+}
+
+function extractAsyncTaskId(body: Record<string, unknown>): string {
+  const data = asRecord(body.data);
+  const resultUpper = asRecord(body.Result);
+  const resultLower = asRecord(body.result);
+  const candidates: unknown[] = [
+    body.id,
+    body.task_id,
+    data?.task_id,
+    data?.id,
+    resultUpper?.TaskID,
+    resultUpper?.TaskId,
+    resultUpper?.task_id,
+    resultLower?.TaskID,
+    resultLower?.TaskId,
+    resultLower?.task_id,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return '';
+}
+
 function extractVideoDownloadUrl(body: Record<string, unknown>): string | undefined {
   const candidates: unknown[] = [
     body.video_url,
     body.url,
     body.output_url,
-    (body.data as Record<string, unknown> | undefined)?.video_url,
-    (body.data as Record<string, unknown> | undefined)?.url,
-    (body.output as Record<string, unknown> | undefined)?.video_url,
-    (body.output as Record<string, unknown> | undefined)?.url,
+    asRecord(body.data)?.video_url,
+    asRecord(body.data)?.url,
+    asRecord(body.output)?.video_url,
+    asRecord(body.output)?.url,
   ];
   for (const candidate of candidates) {
     if (typeof candidate === 'string' && /^https?:\/\//i.test(candidate)) {
       return candidate;
     }
   }
+  return undefined;
+}
+
+function extractAudioDownloadUrl(body: Record<string, unknown>): string | undefined {
+  const data = asRecord(body.data);
+  const resultUpper = asRecord(body.Result);
+  const resultLower = asRecord(body.result);
+  const songDetailUpper = asRecord(resultUpper?.SongDetail);
+  const songDetailLower = asRecord(resultLower?.SongDetail);
+  const output = asRecord(body.output);
+  const candidates: unknown[] = [
+    body.audio_url,
+    body.audioUrl,
+    body.url,
+    body.output_url,
+    data?.audio_url,
+    data?.audioUrl,
+    data?.url,
+    songDetailUpper?.AudioUrl,
+    songDetailUpper?.AudioURL,
+    resultUpper?.AudioUrl,
+    resultUpper?.AudioURL,
+    songDetailLower?.AudioUrl,
+    songDetailLower?.AudioURL,
+    resultLower?.AudioUrl,
+    resultLower?.AudioURL,
+    output?.audio_url,
+    output?.url,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && /^https?:\/\//i.test(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
+function parseAsyncAudioStatus(
+  body: Record<string, unknown>,
+): { kind: 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'unknown'; raw: string } {
+  const data = asRecord(body.data);
+  const resultUpper = asRecord(body.Result);
+  const resultLower = asRecord(body.result);
+  const rawVal =
+    body.status ??
+    data?.task_status ??
+    data?.status ??
+    resultUpper?.Status ??
+    resultUpper?.status ??
+    resultLower?.Status ??
+    resultLower?.status;
+
+  if (typeof rawVal === 'number' && Number.isInteger(rawVal)) {
+    if (rawVal === 0) return { kind: 'pending', raw: '0' };
+    if (rawVal === 1) return { kind: 'running', raw: '1' };
+    if (rawVal === 2) return { kind: 'succeeded', raw: '2' };
+    if (rawVal === 3) return { kind: 'failed', raw: '3' };
+    return { kind: 'unknown', raw: String(rawVal) };
+  }
+
+  const raw = typeof rawVal === 'string' ? rawVal.trim() : '';
+  const lower = raw.toLowerCase();
+  if (lower === '0' || ['queued', 'pending', 'submitted', 'not_start', 'created'].includes(lower)) {
+    return { kind: 'pending', raw };
+  }
+  if (lower === '1' || ['in_progress', 'running', 'processing'].includes(lower)) {
+    return { kind: 'running', raw };
+  }
+  if (lower === '2' || ['completed', 'succeeded', 'success'].includes(lower)) {
+    return { kind: 'succeeded', raw };
+  }
+  if (['cancelled', 'canceled'].includes(lower)) {
+    return { kind: 'cancelled', raw };
+  }
+  if (lower === '3' || ['failed', 'failure', 'error', 'expired'].includes(lower)) {
+    return { kind: 'failed', raw };
+  }
+  return { kind: 'unknown', raw };
+}
+
+function extractAsyncAudioErrorMessage(body: Record<string, unknown>): string | undefined {
+  const errObj = asRecord(body.error);
+  const data = asRecord(body.data);
+  const resultUpper = asRecord(body.Result);
+  const resultLower = asRecord(body.result);
+  const candidates: unknown[] = [
+    errObj?.message,
+    body.fail_reason,
+    data?.message,
+    resultUpper?.ErrorMessage,
+    resultUpper?.Message,
+    resultLower?.ErrorMessage,
+    resultLower?.Message,
+    body.message,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim() && candidate.trim().toUpperCase() !== 'OK') {
+      return candidate.trim();
+    }
+  }
+  return undefined;
+}
+
+function mimeForAudioUrl(url: string): string | undefined {
+  const pathname = url.split('?')[0]?.split('#')[0]?.toLowerCase() ?? '';
+  if (pathname.endsWith('.mp3')) return 'audio/mpeg';
+  if (pathname.endsWith('.wav')) return 'audio/wav';
+  if (pathname.endsWith('.ogg') || pathname.endsWith('.opus')) return 'audio/ogg';
+  if (pathname.endsWith('.m4a') || pathname.endsWith('.mp4')) return 'audio/mp4';
+  if (pathname.endsWith('.flac')) return 'audio/flac';
+  if (pathname.endsWith('.aac')) return 'audio/aac';
   return undefined;
 }
 
@@ -529,6 +681,120 @@ export class NewApiModelGateway implements PlatformModelGateway {
     return rows;
   }
 
+  private async fetchRichMediaModels(
+    ctx: GatewayCallContext,
+    signal: AbortSignal,
+  ): Promise<Model[] | null> {
+    const headers = await this.buildHeaders(ctx);
+    let body: Record<string, unknown>;
+    try {
+      body = await retryRead(
+        () =>
+          this.requestJson(
+            `${this.baseUrl}/v1/media/models`,
+            {
+              method: 'GET',
+              headers,
+              signal,
+            },
+            30_000,
+          ),
+        signal,
+        3,
+      );
+    } catch (error) {
+      // Older New API deployments without `/v1/media/models` return 404; fall back to `/v1/models`.
+      if (error instanceof GatewayError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+
+    if (!Array.isArray(body.models)) return null;
+
+    const mediaModels: Model[] = [];
+    const seen = new Set<string>();
+    for (const raw of body.models) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+      const row = raw as Record<string, unknown>;
+      const rawId = typeof row.id === 'string' ? row.id.trim() : '';
+      if (!VALID_MODEL_ID_REGEX.test(rawId) || seen.has(rawId)) continue;
+
+      const override = this.overrideMap.get(rawId);
+      if (override?.enabled === false) continue;
+
+      const modalityRaw = override?.modality ?? row.modality;
+      if (modalityRaw !== 'image' && modalityRaw !== 'video' && modalityRaw !== 'audio') continue;
+
+      const modeRaw = override?.mode ?? row.mode;
+      const mode =
+        modeRaw === 'text-to-image' ||
+        modeRaw === 'text-to-video' ||
+        modeRaw === 'text-to-audio' ||
+        modeRaw === 'text-to-speech'
+          ? modeRaw
+          : modalityRaw === 'image'
+            ? 'text-to-image'
+            : modalityRaw === 'video'
+              ? 'text-to-video'
+              : 'text-to-speech';
+
+      const rawCaps =
+        row.capabilities && typeof row.capabilities === 'object' && !Array.isArray(row.capabilities)
+          ? (row.capabilities as Record<string, unknown>)
+          : undefined;
+      const mergedNativeOptions =
+        rawCaps || override?.nativeOptions
+          ? { ...(rawCaps ?? {}), ...(override?.nativeOptions ?? {}) }
+          : undefined;
+
+      const supportsImageReference =
+        override?.supportsImageReference ??
+        (typeof row.supports_image_reference === 'boolean'
+          ? row.supports_image_reference
+          : typeof mergedNativeOptions?.edits === 'boolean'
+            ? mergedNativeOptions.edits
+            : undefined);
+
+      const maxInputImages =
+        override?.maxInputImages ??
+        (typeof row.max_input_images === 'number' &&
+        Number.isInteger(row.max_input_images) &&
+        row.max_input_images > 0
+          ? row.max_input_images
+          : typeof mergedNativeOptions?.max_input_images === 'number' &&
+              Number.isInteger(mergedNativeOptions.max_input_images) &&
+              mergedNativeOptions.max_input_images > 0
+            ? mergedNativeOptions.max_input_images
+            : undefined);
+
+      const label =
+        override?.label ??
+        (typeof row.label === 'string' && row.label.trim() ? row.label.trim() : rawId);
+
+      const model: Model = {
+        id: `opendesign:${rawId}`,
+        provider: 'opendesign',
+        modelId: rawId,
+        label,
+        modality: modalityRaw,
+        mode,
+        source: 'live',
+        ...(supportsImageReference !== undefined ? { supportsImageReference } : {}),
+        ...(maxInputImages !== undefined ? { maxInputImages } : {}),
+        ...(override?.defaults ? { defaults: override.defaults } : {}),
+        ...(mergedNativeOptions ? { nativeOptions: mergedNativeOptions } : {}),
+      };
+      const opts = generationOptions(model);
+      if (opts) model.generationOptions = opts;
+
+      seen.add(rawId);
+      mediaModels.push(model);
+    }
+
+    return mediaModels;
+  }
+
   async listMediaModels(
     ctx: GatewayCallContext,
     options: { refresh?: boolean } = {},
@@ -547,13 +813,15 @@ export class NewApiModelGateway implements PlatformModelGateway {
     }
 
     const signal = ctx.signal ?? new AbortController().signal;
-    const rawModels = await this.fetchRawModels(ctx, signal);
-    const mediaModels: Model[] = [];
-
-    for (const row of rawModels) {
-      const override = this.overrideMap.get(row.id);
-      const classified = classifyNewApiModel(row.id, override);
-      if (classified) mediaModels.push(classified);
+    let mediaModels = await this.fetchRichMediaModels(ctx, signal);
+    if (mediaModels === null) {
+      const rawModels = await this.fetchRawModels(ctx, signal);
+      mediaModels = [];
+      for (const row of rawModels) {
+        const override = this.overrideMap.get(row.id);
+        const classified = classifyNewApiModel(row.id, override);
+        if (classified) mediaModels.push(classified);
+      }
     }
 
     if (this.cache) {
@@ -568,9 +836,14 @@ export class NewApiModelGateway implements PlatformModelGateway {
 
   async listLinkModels(ctx: GatewayCallContext): Promise<LinkModelEntry[]> {
     const signal = ctx.signal ?? new AbortController().signal;
-    const rawModels = await this.fetchRawModels(ctx, signal);
+    const [rawModels, richMedia] = await Promise.all([
+      this.fetchRawModels(ctx, signal),
+      this.fetchRichMediaModels(ctx, signal).catch(() => null),
+    ]);
+    const richMediaIds = new Set((richMedia ?? []).map((m) => m.modelId));
     const linkModels: LinkModelEntry[] = [];
     for (const row of rawModels) {
+      if (richMediaIds.has(row.id)) continue;
       const override = this.overrideMap.get(row.id);
       if (classifyNewApiModel(row.id, override)) continue;
       linkModels.push({
@@ -820,29 +1093,97 @@ export class NewApiModelGateway implements PlatformModelGateway {
     return { remoteTaskId };
   }
 
+  private async submitAsyncAudioTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+  ): Promise<{ remoteTaskId: string }> {
+    const payload: Record<string, unknown> = {
+      model: input.modelId,
+      input: input.prompt,
+    };
+
+    if (input.mode === 'text-to-audio') {
+      const { duration, duration_seconds, seconds, lyrics, ...rest } = input.parameters;
+      Object.assign(payload, rest);
+      payload.model = input.modelId;
+      payload.input = input.prompt;
+      payload.prompt = input.prompt;
+      const rawDuration = duration ?? duration_seconds ?? seconds;
+      if (rawDuration !== undefined && rawDuration !== null && rawDuration !== '') {
+        const parsed = Number(rawDuration);
+        if (Number.isFinite(parsed)) {
+          payload.duration = Math.round(parsed);
+        }
+      }
+      if (typeof lyrics === 'string' && lyrics.trim()) {
+        payload.lyrics = lyrics.trim();
+      }
+    } else {
+      const { voice, speaker, response_format, output_format, speed, speech_rate, ...rest } = input.parameters;
+      Object.assign(payload, rest);
+      payload.model = input.modelId;
+      payload.input = input.prompt;
+      const resolvedVoice =
+        (typeof voice === 'string' && voice.trim()) ||
+        (typeof speaker === 'string' && speaker.trim()) ||
+        '';
+      if (resolvedVoice) {
+        payload.voice = resolvedVoice;
+      }
+      const resolvedFormat =
+        (typeof response_format === 'string' && response_format.trim()) ||
+        (typeof output_format === 'string' && output_format.trim()) ||
+        '';
+      if (resolvedFormat) {
+        payload.response_format = resolvedFormat;
+      }
+      if (speech_rate !== undefined && speech_rate !== null && speech_rate !== '') {
+        const parsedRate = Number(speech_rate);
+        if (Number.isFinite(parsedRate)) {
+          payload.speech_rate = Math.round(parsedRate);
+        }
+      } else if (typeof speed === 'number' && Number.isFinite(speed)) {
+        payload.speech_rate = Math.max(-50, Math.min(100, Math.round((speed - 1) * 100)));
+      }
+    }
+
+    const body = await this.requestJson(
+      `${this.baseUrl}/v1/audio/generations`,
+      {
+        method: 'POST',
+        headers: await this.buildHeaders(ctx, { 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload),
+        signal: ctx.signal,
+      },
+      120_000,
+    );
+
+    const remoteTaskId = extractAsyncTaskId(body);
+    if (!remoteTaskId) {
+      throw new GatewayError('provider_error', 'New API /v1/audio/generations did not return a valid task ID');
+    }
+    return { remoteTaskId };
+  }
+
   private async submitAudioTask(
     ctx: GatewayCallContext,
     input: GatewaySubmitInput,
   ): Promise<{ remoteTaskId: string }> {
-    if (input.mode === 'text-to-audio') {
-      // TODO: Wire plugin-specific music endpoints (e.g. New API `sunoapi` plugin via `/v1/responses` or `/suno/...`)
-      // once target music provider is selected.
-      throw new GatewayError(
-        'invalid_request',
-        `Music generation model "${input.modelId}" is not yet wired in NewApiModelGateway (only TTS /v1/audio/speech is enabled in the skeleton).`,
-        { status: 501 },
-      );
+    if (isAsyncAudioTaskModel(input.modelId, input.mode)) {
+      return this.submitAsyncAudioTask(ctx, input);
     }
 
-    const { voice, response_format, speed, ...rest } = input.parameters;
+    const { voice, response_format, output_format, speed, ...rest } = input.parameters;
+    const resolvedFormat =
+      (typeof response_format === 'string' && response_format.trim()) ||
+      (typeof output_format === 'string' && output_format.trim()) ||
+      'mp3';
     const payload: Record<string, unknown> = {
       ...rest,
       model: input.modelId,
       input: input.prompt,
       voice: typeof voice === 'string' && voice.trim() ? voice.trim() : 'alloy',
-      ...(typeof response_format === 'string' && response_format.trim()
-        ? { response_format: response_format.trim() }
-        : { response_format: 'mp3' }),
+      response_format: resolvedFormat,
       ...(typeof speed === 'number' ? { speed } : {}),
     };
 
@@ -864,6 +1205,13 @@ export class NewApiModelGateway implements PlatformModelGateway {
     if (!response.ok) {
       const rawText = await readCappedText(response, MAX_JSON_BYTES);
       const parsedErr = parseErrorBody(rawText);
+      const looksLikeNoSpeechChannel =
+        response.status === 404 ||
+        parsedErr.code === 'model_not_found' ||
+        (response.status === 503 && /无可用渠道|no available channel/i.test(parsedErr.message ?? rawText));
+      if (looksLikeNoSpeechChannel) {
+        return this.submitAsyncAudioTask(ctx, input);
+      }
       const code =
         parsedErr.code ??
         (response.status === 401
@@ -905,6 +1253,62 @@ export class NewApiModelGateway implements PlatformModelGateway {
     return { remoteTaskId };
   }
 
+  private async pollAsyncAudioTask(
+    ctx: GatewayCallContext,
+    remoteTaskId: string,
+    signal: AbortSignal,
+  ): Promise<GatewayTaskPollResult> {
+    const taskUrl = `${this.baseUrl}/v1/audio/generations/${encodeURIComponent(remoteTaskId)}`;
+    const headers = await this.buildHeaders(ctx);
+    const result = await retryRead(
+      () =>
+        this.requestJson(
+          taskUrl,
+          {
+            method: 'GET',
+            headers,
+            signal,
+          },
+          30_000,
+        ),
+      signal,
+      5,
+    );
+
+    const parsed = parseAsyncAudioStatus(result);
+    if (parsed.kind === 'pending') {
+      return { remoteTaskId, status: 'pending' };
+    }
+    if (parsed.kind === 'running') {
+      return { remoteTaskId, status: 'running' };
+    }
+    if (parsed.kind === 'succeeded') {
+      const directUrl = extractAudioDownloadUrl(result);
+      const output: GatewayTaskOutput = directUrl
+        ? { downloadUrl: directUrl, ...(mimeForAudioUrl(directUrl) ? { mimeType: mimeForAudioUrl(directUrl) } : {}) }
+        : { contentPath: `/v1/tasks/${encodeURIComponent(remoteTaskId)}/artifacts/audio/content` };
+      return {
+        remoteTaskId,
+        status: 'succeeded',
+        outputs: [output],
+      };
+    }
+    if (parsed.kind === 'failed' || parsed.kind === 'cancelled') {
+      return {
+        remoteTaskId,
+        status: parsed.kind,
+        error: buildGatewayPollError({
+          modality: 'audio',
+          code: parsed.kind === 'cancelled' ? 'cancelled' : 'provider_error',
+          message: extractAsyncAudioErrorMessage(result),
+          retryable: false,
+        }),
+      };
+    }
+
+    throw new GatewayError('provider_error', `Unknown New API audio task status: ${parsed.raw || '<empty>'}`);
+  }
+
   async pollTask(
     ctx: GatewayCallContext,
     input: { modality: Modality; remoteTaskId: string },
@@ -924,6 +1328,10 @@ export class NewApiModelGateway implements PlatformModelGateway {
     }
 
     const signal = ctx.signal ?? new AbortController().signal;
+    if (input.modality === 'audio') {
+      return this.pollAsyncAudioTask(ctx, input.remoteTaskId, signal);
+    }
+
     const taskUrl = `${this.baseUrl}/v1/videos/${encodeURIComponent(input.remoteTaskId)}`;
     const headers = await this.buildHeaders(ctx);
     const result = await retryRead(

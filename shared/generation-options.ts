@@ -395,6 +395,11 @@ export function generationOptions(model: Model, hasInputImage = false): Generati
     }
     const quality = publishedStrings(model.nativeOptions?.quality);
     if (quality) imageFields.push(choice('quality', 'Quality', quality.values, quality.default));
+    const outputFormats = publishedStrings(model.nativeOptions?.output_formats);
+    if (outputFormats) imageFields.push(choice('output_format', 'Output format', outputFormats.values, outputFormats.default));
+    if (typeof model.nativeOptions?.enhance_prompt === 'boolean') {
+      imageFields.push(toggle('enhance_prompt', 'Enhance prompt', model.nativeOptions.enhance_prompt));
+    }
     if (imageFields.length) fields = imageFields;
   }
   // Cloud and account video models publish allowed ratios, resolutions and integer durations via `capabilities`.
@@ -418,7 +423,23 @@ export function generationOptions(model: Model, hasInputImage = false): Generati
   }
   // Speech models without checked voices keep a free voice ID: the API publishes no voice list.
   // Eleven v3 has no speed control: ElevenLabs does not apply speed to v3, and 0.8x/1.2x produced the same duration.
-  if (cloudSpeech(model)) { const voices = checkedVoices(model); fields = [voices ? { key: 'voice', label: 'Speech voice', kind: 'choice', choices: voices, default: voices[0].value, allowCustom: true } : text('voice', 'Voice ID', true)]; }
+  if (cloudSpeech(model)) {
+    const publishedVoices = publishedStrings(model.nativeOptions?.voices, true);
+    const voices = publishedVoices
+      ? publishedVoices.values.map(value => ({ value, label: knownSpeechVoiceName(value) ?? value }))
+      : checkedVoices(model);
+    const defaultVoice = publishedVoices?.default ?? voices?.[0]?.value;
+    const speechFields: GenerationOption[] = [
+      voices
+        ? { key: 'voice', label: 'Speech voice', kind: 'choice', choices: voices, default: defaultVoice, allowCustom: true }
+        : text('voice', 'Voice ID', true),
+    ];
+    const speechFormats = publishedStrings(model.nativeOptions?.output_formats);
+    if (speechFormats) {
+      speechFields.push(choice('response_format', 'Output format', speechFormats.values, speechFormats.default));
+    }
+    fields = speechFields;
+  }
   // ElevenLabs documents up to 600 s, but the media gateway gives each music request 360 s, and
   // 599–600 s requests ended with an unknown outcome. Keep to the five minutes the Music overview documents.
   if (model.provider === 'opendesign' && model.modelId === 'elevenlabs-music-v2' && model.mode === 'text-to-audio') {
