@@ -11,8 +11,8 @@ import styles from './TemplateLibraryDialog.module.css';
 
 export function TemplateReviewSpecs({ template }: { template: GalleryTemplate }) {
   const { t } = useI18n();
+  if (template.duration == null && !template.width && !template.ratio) return null;
   return <div className={styles.reviewSpecs} aria-label={t('Video specifications')}>
-    <span className="om-badge">{t(isEditableTemplate(template) ? 'Editable project' : 'Reference creation')}</span>
     {template.duration != null && <span>{t('{value}s', { value: Number(template.duration.toFixed(1)) })}</span>}
     {(template.width || template.ratio) && <span>{templateRatio(template)}</span>}
   </div>;

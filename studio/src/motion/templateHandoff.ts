@@ -130,8 +130,12 @@ My request:
 }
 
 /** Concise recreation prompt tailored for the embedded local CLI Agent already connected to the active project. */
-export function buildLocalAgentTemplatePrompt(template: GalleryTemplate, locale: string): string {
-  const editable = isEditableTemplate(template);
+export function buildLocalAgentTemplatePrompt(
+  template: GalleryTemplate,
+  locale: string,
+  options?: { clonedEditable?: boolean },
+): string {
+  const editable = options?.clonedEditable ?? isEditableTemplate(template);
   const isZh = locale.toLowerCase().startsWith('zh');
   const specs: string[] = [];
   if (typeof template.duration === 'number' && Number.isFinite(template.duration)) {

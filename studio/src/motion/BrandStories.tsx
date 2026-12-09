@@ -1,16 +1,13 @@
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { isEditableTemplate, type GalleryTemplate } from '../../../shared/catalog';
+import type { GalleryTemplate } from '../../../shared/catalog';
 import { useI18n } from '../i18n/I18n';
 import { Skeleton } from '../components/ui/Skeleton';
-import { Tooltip } from '../components/ui/Tooltip';
-import { RemixIcon } from '../icons/RemixIcons';
 import { MotionIcon } from './icons';
 import { TemplateIdentity, TemplatePoster } from './TemplateGalleryCard';
 import { discoveryPurposes } from './templateDiscoveryTaxonomy';
 import { templateRatio } from './templateDiscovery';
-import detailStyles from './TemplateLibraryDialog.module.css';
 import { chronologicalItems, brandWorkTime, recordBrandReview, seriesNotes, type BrandSeries } from './brandStoryData';
 import { BrandFilmstrip } from './BrandFilmstrip';
 import { brandSceneFrame } from './brandStoryMotion';
@@ -44,67 +41,50 @@ export function BrandSeriesCard({ series, discovery = false, onOpen }: { series:
   </article>;
 }
 
-function BrandWorkActions({ template, onCopy, onDirectRecreate, onDownload, onDetails, trackingView }: {
-  trackingView?: SeriesView; template: GalleryTemplate; onCopy: (item: GalleryTemplate, submit?: boolean) => Promise<string | null>;
+function BrandWorkActions({ template, onDirectRecreate, onDetails }: {
+  template: GalleryTemplate;
   onDirectRecreate?: (item: GalleryTemplate) => Promise<void>;
-  onDownload: (item: GalleryTemplate) => Promise<void>; onDetails: () => void;
+  onDetails: () => void;
 }) {
   const { t, locale } = useI18n();
   const isZh = locale.toLowerCase().startsWith('zh');
-  const [copying, setCopying] = useState(false), [downloading, setDownloading] = useState(false);
-  const [manualCopy, setManualCopy] = useState('');
-  const recreate = async (submit = false) => {
-    setCopying(true);
+  const [recreating, setRecreating] = useState(false);
+  const recreate = async () => {
+    if (!onDirectRecreate) return;
+    setRecreating(true);
     try {
-      if (!submit && onDirectRecreate) {
-        await onDirectRecreate(template);
-        return;
-      }
-      setManualCopy(await onCopy(template, submit) ?? '');
+      await onDirectRecreate(template);
+    } finally {
+      setRecreating(false);
     }
-    finally { setCopying(false); }
   };
   return <div className={styles.actionDock} aria-label={t('Work actions')}>
     <div className={styles.storySpecs} aria-label={t('Work specs')}>
-      <span className="om-badge">{t(isEditableTemplate(template) ? 'Editable project' : 'Reference creation')}</span>
       {template.duration != null && <span>{t('{value}s', { value: Number(template.duration.toFixed(1)) })}</span>}
       {(template.width || template.ratio) && <span>{templateRatio(template)}</span>}
       <Button variant="plain" className={`om-button ${styles.detailsAction}`} onClick={onDetails}>{t('View full details')}<MotionIcon name="arrow-up-right" size={14} /></Button>
     </div>
     <div className={styles.storyActions}>
       <div className={styles.recreateRow}>
-        <Button variant="ghost" className="om-button h-auto" data-primary disabled={copying} onClick={() => void recreate()}>
-          {onDirectRecreate
-            ? copying
-              ? (isZh ? '正在启动 Agent…' : 'Starting Agent…')
-              : (isZh ? '一键复刻' : 'Recreate with Agent')
-            : copying ? t('Loading instruction…') : t('Recreate template')}
+        <Button variant="ghost" className="om-button h-auto" data-primary disabled={recreating || !onDirectRecreate} onClick={() => void recreate()}>
+          {recreating
+            ? (isZh ? '正在启动 Agent…' : 'Starting Agent…')
+            : (isZh ? '一键复刻' : 'Recreate with Agent')}
           <MotionIcon name="sparkles" size={17} />
         </Button>
-        {onDirectRecreate && (
-          <Tooltip withinDialog wrap label={isZh ? '复制复刻指令' : t('Copy instruction')}>
-            <IconButton variant="plain" className={`om-button om-icon-button ${styles.submitAction}`} disabled={copying} aria-label={isZh ? '复制复刻指令' : t('Copy instruction')} onClick={() => void onCopy(template, false)} icon={<RemixIcon name="file-copy-line" size={16} />} />
-          </Tooltip>
-        )}
       </div>
-      {template.motionDocumentUrl && (
-        <div className={styles.resourceLinks}>
-          <Button variant="plain" className="om-text-link" disabled={downloading} onClick={async () => { setDownloading(true); try { await onDownload(template); } finally { setDownloading(false); } }}><MotionIcon name="download" size={16} />{t(downloading ? 'Downloading…' : 'Download motion.md')}</Button>
-        </div>
-      )}
     </div>
-    {manualCopy && <textarea className={detailStyles.manualCopy} readOnly rows={5} value={manualCopy} aria-label={t('Content to copy')} onFocus={event => event.currentTarget.select()} />}
   </div>;
 }
 
-export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCompare, onCopy, onDirectRecreate, onDownload, motionTime, motionNotes, trackingView }: {
+export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCompare, onDirectRecreate, motionTime, motionNotes, trackingView }: {
   /** Absolute project time is supplied only by the MotionHarness authoring scene. */
   motionTime?: number;
   trackingView?: SeriesView;
   motionNotes?: Record<string, BrandStoryNotes>;
-  onCopy: (item: GalleryTemplate, submit?: boolean) => Promise<string | null>;
+  onCopy?: (item: GalleryTemplate, submit?: boolean) => Promise<string | null>;
   onDirectRecreate?: (item: GalleryTemplate) => Promise<void>;
-  onDownload: (item: GalleryTemplate) => Promise<void>;
+  onDownload?: (item: GalleryTemplate) => Promise<void>;
   series: BrandSeries; covered: boolean; onClose: () => void;
   onTemplate: (item: GalleryTemplate, guide?: boolean) => void; onCompare: (purpose: string) => void;
 }) {
@@ -232,7 +212,7 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
         {(lesson?.adapt || selectedNotes?.adaptation) && <details className={styles.adaptAdvice} onToggle={event => { if (event.currentTarget.open) { reportSeriesClick(trackingView, 'expand_learning', selected, { section_id: 'adapt' }); recordBrandReview('brand_adapt_open', { brand: series.name, templateId: selected.id }); } }}><summary>{t('Adapt it to your product')}<MotionIcon name="chevron-down" size={14} /></summary>{lesson && <ol>{lesson.steps.map((step, index) => <li key={step}><span>{String(index + 1).padStart(2,'0')}</span>{step}</li>)}</ol>}<p>{lesson?.adapt || selectedNotes?.adaptation}</p></details>}
         {learningPaths.length > 0 && <details className={styles.brandLearning} onToggle={event => { if (event.currentTarget.open) { reportSeriesClick(trackingView, 'expand_learning', selected, { section_id: 'habits' }); recordBrandReview('brand_learning_open', { brand: series.name }); } }}><summary>{t('More storytelling patterns from Figma')}</summary><div>{learningPaths.map(path => <section key={path.label}><h3>{path.label}</h3><p>{path.description}</p><div>{path.examples.map(item => <Button variant="ghost" className="om-button h-auto" key={item.id} onClick={() => { if (purpose && !discoveryPurposes(item).includes(purpose)) setPurpose(''); choose(item); recordBrandReview('brand_learning_example', { brand: series.name, templateId: item.id }); }}>{item.title}<MotionIcon name="arrow-right" size={14} /></Button>)}</div></section>)}</div></details>}
 
-        {discoveryPurposes(selected)[0] && <Button variant="plain" className={styles.compareLink} onClick={() => { stop(); reportSeriesClick(trackingView, 'compare_brands', selected, { purpose: discoveryPurposes(selected)[0] }); recordBrandReview('brand_compare', { brand: series.name, templateId: selected.id }); onCompare(discoveryPurposes(selected)[0]); }}>{t('Compare {purpose} from other brands', { purpose: t(discoveryPurposes(selected)[0]) })}<MotionIcon name="arrow-right" size={15} /></Button>}</div><BrandWorkActions key={selected.id} template={selected} trackingView={trackingView} onCopy={onCopy} onDirectRecreate={onDirectRecreate} onDownload={onDownload} onDetails={() => openTemplate(selected)} /></div>
+        {discoveryPurposes(selected)[0] && <Button variant="plain" className={styles.compareLink} onClick={() => { stop(); reportSeriesClick(trackingView, 'compare_brands', selected, { purpose: discoveryPurposes(selected)[0] }); recordBrandReview('brand_compare', { brand: series.name, templateId: selected.id }); onCompare(discoveryPurposes(selected)[0]); }}>{t('Compare {purpose} from other brands', { purpose: t(discoveryPurposes(selected)[0]) })}<MotionIcon name="arrow-right" size={15} /></Button>}</div><BrandWorkActions key={selected.id} template={selected} onDirectRecreate={onDirectRecreate} onDetails={() => openTemplate(selected)} /></div>
       </section>}
     </div>
   </dialog>;

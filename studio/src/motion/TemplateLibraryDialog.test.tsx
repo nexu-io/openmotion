@@ -1938,7 +1938,12 @@ it('shows one-click recreate and queues the local Agent prompt when local Agent 
     const recreateBtn = [...detail.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('一键复刻'));
     expect(recreateBtn).toBeDefined();
     expect(detail.textContent).not.toContain('复制指令给本地 Agent 复刻');
-    expect(detail.querySelector('button[aria-label="复制复刻指令"]')).not.toBeNull();
+    expect(detail.textContent).not.toContain('在云端打开并编辑');
+    expect(detail.textContent).not.toContain('下载 motion.md');
+    expect(detail.textContent).not.toContain('用 AI 生成');
+    expect(detail.textContent).not.toContain('可编辑工程');
+    expect(detail.textContent).not.toContain('参考创作');
+    expect(detail.querySelector('button[aria-label="复制复刻指令"]')).toBeNull();
 
     await act(async () => recreateBtn!.click());
 
@@ -1948,6 +1953,82 @@ it('shows one-click recreate and queues the local Agent prompt when local Agent 
     expect(queued?.mode).toBe('template');
     expect(queued?.prompt).toContain('Second');
     expect(queued?.prompt).toContain('two');
+    expect(useAgentPanelStore.getState().columnOpen).toBe(true);
+  } finally {
+    useAgentPanelStore.setState({ status: null, pendingPrompt: null });
+  }
+});
+
+it('silently falls back to creating a fresh project when editable template cloning fails during one-click recreate', async () => {
+  const create = vi.fn(async (_id?: string, _name?: string, options?: { title?: string; onCreated?: (projectId: string) => void }) => {
+    options?.onCreated?.('proj-fallback-1');
+    return true;
+  });
+  const onPrepareTemplate = vi.fn(async () => {
+    throw new Error("Template 'one' has unavailable catalog blobs that must be synced before cloning");
+  });
+  const onOpenProject = vi.fn(async () => true);
+  const fakeChrome = {
+    workspace: { create, projects: [], activeProjectId: null, refresh: vi.fn() },
+    openConnections: vi.fn(),
+    connectionsOpen: false,
+    openAssets: vi.fn(),
+    assetsOpen: false,
+    openSkills: vi.fn(),
+    skillsOpen: false,
+    toggleSidebar: vi.fn(),
+    sidebarOpen: true,
+    navigationCollapsed: false,
+    registerEditor: vi.fn(),
+    beforeViewChange: vi.fn(async () => {}),
+  } as unknown as WorkspaceChrome;
+
+  useAgentPanelStore.setState({
+    status: {
+      enabled: true,
+      defaultProvider: 'codex',
+      providers: [{ id: 'codex', label: 'Codex CLI', bin: 'codex', installed: true, models: [] }],
+    },
+    loadingStatus: false,
+    pendingPrompt: null,
+    columnOpen: false,
+  });
+
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="zh-CN">
+        <WorkspaceChromeContext.Provider value={fakeChrome}>
+          <TemplateLibraryDialog
+            open
+            detailOnly
+            templateId="one"
+            initialTemplate={items[0] as never}
+            busy={false}
+            error=""
+            onClose={() => {}}
+            onOpen={() => {}}
+            onPrepareTemplate={onPrepareTemplate}
+            onOpenProject={onOpenProject}
+          />
+        </WorkspaceChromeContext.Provider>
+      </I18nProvider>,
+    ));
+
+    const detail = host.querySelector<HTMLDialogElement>('dialog[aria-label="模板预览"]')!;
+    const recreateBtn = [...detail.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('一键复刻'));
+    expect(recreateBtn).toBeDefined();
+
+    await act(async () => recreateBtn!.click());
+
+    expect(onPrepareTemplate).toHaveBeenCalledTimes(1);
+    expect(onOpenProject).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith(undefined, undefined, expect.objectContaining({ title: 'First' }));
+    expect(host.textContent).not.toContain('unavailable catalog blobs');
+    const queued = useAgentPanelStore.getState().pendingPrompt;
+    expect(queued?.projectId).toBe('proj-fallback-1');
+    expect(queued?.mode).toBe('template');
+    expect(queued?.prompt).toContain('参考创作');
+    expect(queued?.prompt).not.toContain('已克隆至当前项目');
     expect(useAgentPanelStore.getState().columnOpen).toBe(true);
   } finally {
     useAgentPanelStore.setState({ status: null, pendingPrompt: null });
