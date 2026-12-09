@@ -37,7 +37,7 @@ Typography: before choosing faces for new text, redesigning text hierarchy or ad
 
 按共享的 [生成边界](../openmotion-production/references/materials.md#generation-boundary) 与 [生成时机阶梯](../openmotion-production/references/materials.md#generation-timing-ladder) 逐镜决定复用、原生代码、静图加原生动效还是生成视频；需要 AIGC 时进入 [openmotion-media](../openmotion-media/SKILL.md)。同一主体、商品或场景跨多个生成镜头时，应用共享的 [跨镜头一致性流水线](../openmotion-production/references/materials.md#cross-shot-consistency)（锁定锚点图、按连镜或换角度准备并通过动作起始态首帧目检、统一光影画风与衔接切点），避免多镜都直接绑回同一张初始原图导致切镜跳回。
 
-进入素材生成时，生成只升级动态影片，不替代它。先按完全不生成规划影片的关键视觉事件、主体变化、场景切换与转场，再挑出用生成素材升级的职责（写实产品、背景板、连续物理动作镜头），不因放进生成图而删减已规划的视觉事件，也不让一张主视觉图撑起全片。请求可配合运动的素材（干净/可去背主体、分离背景板、推拉摇移留白与文字安全区），预览前确认遮掉生成像素后动态结构仍成立。
+规划镜头时，生成只升级动态影片，不替代它，同时根据题材主动发挥已配置的 AIGC 与原生动效各自优势：写实产品、汽车、品牌宣传、人物与场景类影片，优先通过 [openmotion-media](../openmotion-media/SKILL.md) 生成 AI 关键静图、AI 视频镜头（以及可用的配音与配乐）作为主画面，再用原生 HTML/CSS/SVG/GSAP 承担可编辑标题、卖点参数、HUD、图表、字幕、转场与整体节奏；纯软件界面演示、数据图解或动态字体片则以原生代码为主。规划多镜头时避免只用一张主视觉撑起全片，并给叠加文字预留清晰的负空间与文字安全区。
 
 先写一句“观众将经历怎样的变化”，再划镜头；区分“文字宣告了什么”与“画面实际让观众经历了什么”。用户只给品牌或主题时，由导演补足可表演材料、关键视觉事件与记忆点（“高级、3D、丝滑”不算决定），无真实素材支持的设想标为概念。截图可用于真实证据或比较，不能自动成为每个卖点的容器。
 
@@ -55,11 +55,11 @@ Typography: before choosing faces for new text, redesigning text hierarchy or ad
 
 ### 4. 完成实现与全片
 
-按可用引擎规范实现，复用有效组件，重要对象与镜头保持可定位名称；相邻段落明确连续交接或刻意断裂，并根据实际素材、配音与布局更新脚本时间。成片就绪后按 [可编辑预览交接](../openmotion-production/references/native.md#editable-preview-handoff) 打开编辑器，再导出，并按 [成片交付](../openmotion-production/references/production.md#final-video-delivery) 在对话中展示成片。
+按可用引擎规范实现，复用有效组件，重要对象与镜头保持可定位名称；相邻段落明确连续交接或刻意断裂，并根据实际素材、配音与布局更新脚本时间。作品就绪后默认停在可编辑实时预览：按 [可编辑预览交接](../openmotion-production/references/native.md#editable-preview-handoff) 刷新或打开编辑器供用户直接播放和微调，不自动触发后台 MP4 渲染；仅当用户明确要求导出或渲染成片文件时，再执行导出并按 [成片交付](../openmotion-production/references/production.md#final-video-delivery) 展示成片。
 
 ### 5. 观看、修正、交付
 
-读取 [审片标准](../openmotion-production/references/review.md)，观看实际输出按时间点记录问题，先修表达与结构，再修节奏与运动细节，修复后复看受影响区间及接点，交付前检查全片播放；达到要求即停，不无限加效。用户点名的质量问题须落到实现修正并复验，或如实说明限制。交付时保留可编辑工程，按 [共享成片展示规则](../openmotion-production/references/production.md#choose-one-final-video-preview) 展示一次成片预览，注明占位、概念演示与未验证项。
+读取 [审片标准](../openmotion-production/references/review.md)，检查实际输出并按时间点记录问题，先修表达与结构，再修节奏与运动细节，修复后复查受影响区间及接点；达到要求即停，不无限加效。用户点名的质量问题须落到实现修正并复验，或如实说明限制。交付时保留可编辑工程并提示用户可在 Studio 预览继续微调，仅当已执行 MP4 导出时按 [共享成片展示规则](../openmotion-production/references/production.md#choose-one-final-video-preview) 展示一次成片预览，注明占位、概念演示与未验证项。
 
 ## 防止模板塑造所有作品
 

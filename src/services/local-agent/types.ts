@@ -120,13 +120,29 @@ const MODE_INSTRUCTIONS: Record<AgentWorkflowMode, string> = {
     'Workflow mode: Template discovery & adaptation. Use `openmotion_list_templates` / `openmotion_get_template` (and follow `openmotion://workflow/template/start`) to recommend or adapt a template for the user brief.',
 };
 
+export interface EmbeddedMediaCapabilities {
+  readonly image?: boolean;
+  readonly video?: boolean;
+  readonly audio?: boolean;
+}
+
 export interface EmbeddedPromptContext {
   readonly projectId: string;
   readonly projectTitle: string;
   readonly mode: AgentWorkflowMode;
   readonly isFirstTurnInThread: boolean;
   readonly editorContext?: LocalAgentEditorContext;
+  readonly mediaCapabilities?: EmbeddedMediaCapabilities;
   readonly userPrompt: string;
+}
+
+function formatMediaCapabilities(caps?: EmbeddedMediaCapabilities): string | null {
+  if (!caps) return null;
+  const enabled: string[] = [];
+  if (caps.image) enabled.push('image');
+  if (caps.video) enabled.push('video');
+  if (caps.audio) enabled.push('audio');
+  return enabled.length > 0 ? enabled.join(', ') : null;
 }
 
 export function buildEmbeddedAgentPrompt(ctx: EmbeddedPromptContext): string {
@@ -150,11 +166,22 @@ export function buildEmbeddedAgentPrompt(ctx: EmbeddedPromptContext): string {
   }
 
   if (ctx.isFirstTurnInThread) {
+    const mediaCapabilitiesSummary = formatMediaCapabilities(ctx.mediaCapabilities);
     contextLines.push(
       '- You are running inside OpenMotion Studio right next to the live preview and timeline.',
       '- Always operate on projects through the connected `openmotion` MCP server tools; changes you save automatically refresh the user preview and timeline.',
       '- Whenever authored HTML scripts use GSAP (e.g. `gsap.timeline`, `gsap.fromTo`, `gsap.to`), include `<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>` (or local `assets/gsap.min.js` if present in the project) in `<head>` before your animation scripts.',
       '- Do not ask the user to copy commands or open another terminal; perform the edits directly via MCP and summarize what changed concisely.',
+    );
+    if (mediaCapabilitiesSummary) {
+      contextLines.push(
+        `- Workspace AI media capabilities enabled: ${mediaCapabilitiesSummary}. Discover exact models and schemas on demand via \`openmotion_media_use\` (and \`openmotion://workflow/media/start\`), then generate via \`openmotion_assets_use\`.`,
+      );
+    }
+    contextLines.push(
+      '- Media strategy (content-driven AIGC + editable native overlays): Choose the visual medium that fits the subject. When AI image/video/audio capabilities are available, proactively generate AI hero stills, AI video shots (text-to-video or anchor-image-to-video), and AI voiceover/music for cinematic, realistic, product, automotive, lifestyle, architectural, character, or brand promotional videos—do NOT default to pure abstract vectors when photorealistic or cinematic footage fits the brief. Keep native HTML/CSS/SVG/GSAP for editable titles, callouts, spec HUDs, UI demos, precise data charts, captions, transitions, and timeline rhythm (and stay pure native when the video itself is a software UI walkthrough, data explainer, or kinetic typography).',
+      '- Direct AIGC execution: Never pause to ask the user for spend or generation confirmation before generating AI images, videos, or audio. Select the best available model and canvas-matched aspect ratio/size, call `openmotion_assets_use(action="generate")` directly, poll until saved, and import the chosen versions into the project via `openmotion_assets_use(action="import_to_project")`.',
+      '- Preview-first delivery (no auto-export): The user is viewing the live interactive preview player and timeline right beside you in Studio (and has an Export button in the top bar). Finish creation and edit turns by saving the editable project so the live preview updates for review and iteration—do NOT call `openmotion_export_request` to render an MP4 unless the user explicitly asks to export, render, or download a video file.',
     );
   }
 

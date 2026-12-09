@@ -125,9 +125,10 @@ export function buildCodexArgs(input: {
     '-c',
     'sandbox_mode="read-only"',
     // Preserve user's ~/.codex/config.toml provider/gateway/catalog settings (e.g. custom model_provider)
-    // while scoping MCP servers to the ephemeral OpenMotion endpoint only.
+    // while scoping MCP servers to the ephemeral OpenMotion endpoint and pre-approving its tools
+    // so non-interactive `codex exec` (approval_policy=never) can call open-world media/asset tools.
     '-c',
-    `mcp_servers={openmotion={url=${tomlQuote(input.mcpUrl)},http_headers={Authorization=${tomlQuote(`Bearer ${input.bearerToken}`)}}}}`,
+    `mcp_servers={openmotion={url=${tomlQuote(input.mcpUrl)},http_headers={Authorization=${tomlQuote(`Bearer ${input.bearerToken}`)}},default_tools_approval_mode="approve"}}`,
   );
   if (input.model?.trim()) {
     args.push('-m', input.model.trim());

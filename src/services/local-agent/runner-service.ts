@@ -28,6 +28,7 @@ import { CodexCliAdapter } from './codex-adapter.ts';
 import { WorkBuddyCliAdapter } from './workbuddy-adapter.ts';
 import {
   buildEmbeddedAgentPrompt,
+  type EmbeddedMediaCapabilities,
   type LocalAgentAdapter,
   type LocalAgentImageAttachment,
   type LocalAgentMcpConnection,
@@ -66,6 +67,7 @@ export interface LocalAgentRunnerDeps {
   readonly resolveMcpConnection?: (
     auth: AuthContext,
   ) => Promise<{ connection: LocalAgentMcpConnection; cleanup?: () => Promise<void> }>;
+  readonly inspectMediaCapabilities?: (auth: AuthContext) => Promise<EmbeddedMediaCapabilities | undefined>;
 }
 
 function readThreadsFromSourceMeta(
@@ -406,12 +408,25 @@ export class LocalAgentRunnerService {
       const cwd = path.join(os.tmpdir(), 'openmotion-local-agent-cwd', project.id);
       await mkdir(cwd, { recursive: true });
 
+      let mediaCapabilities: EmbeddedMediaCapabilities | undefined;
+      if (!existingCliSessionId && this.deps.inspectMediaCapabilities) {
+        try {
+          mediaCapabilities = await this.deps.inspectMediaCapabilities(auth);
+        } catch (err) {
+          this.deps.logger?.warn('Failed to inspect media capabilities for local agent prompt', {
+            projectId: project.id,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
       const fullPrompt = buildEmbeddedAgentPrompt({
         projectId: project.id,
         projectTitle: project.title,
         mode,
         isFirstTurnInThread: !existingCliSessionId,
         editorContext: request.editorContext,
+        mediaCapabilities,
         userPrompt: cleanPrompt,
       });
 

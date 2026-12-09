@@ -146,7 +146,12 @@ import { ExportService } from '../services/export-service.ts';
 import { GameAssetSearchService } from '../services/game-asset-search-service.ts';
 import { GameCatalogService } from '../services/game-catalog-service.ts';
 import { LocalAgentRunnerService } from '../services/local-agent/index.ts';
-import { createPlatformModelGateway, GATEWAY_ERROR_MESSAGES, type PlatformModelGateway } from '../services/model-gateway.ts';
+import {
+  createPlatformModelGateway,
+  gatewayCallContextFromAuth,
+  GATEWAY_ERROR_MESSAGES,
+  type PlatformModelGateway,
+} from '../services/model-gateway.ts';
 import { createNewApiProvisionerFromConfig } from '../services/newapi-provisioner.ts';
 import { ProjectArchiveService } from '../services/project-archive-service.ts';
 import { createOrCloneProject } from '../services/project-creation.ts';
@@ -2449,6 +2454,14 @@ export function createApiApp(deps: CreateApiAppDeps): {
           cleanup: credential.cleanup,
         };
       } : undefined,
+      inspectMediaCapabilities: async auth => {
+        const models = await gateway.listMediaModels(gatewayCallContextFromAuth(auth));
+        return {
+          image: models.some(model => model.modality === 'image'),
+          video: models.some(model => model.modality === 'video'),
+          audio: models.some(model => model.modality === 'audio'),
+        };
+      },
     });
 
   const services: ApiAppServices = {

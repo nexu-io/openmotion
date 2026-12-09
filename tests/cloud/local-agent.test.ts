@@ -156,6 +156,32 @@ describe('buildEmbeddedAgentPrompt', () => {
     assert.match(prompt, /openmotion:\/\/workflow\/director\/start/);
     assert.match(prompt, /User request:\nPlan an energetic opening reveal\./);
   });
+
+  it('injects lightweight enabled media modalities and direct AIGC policy on the first turn without listing model IDs', () => {
+    const firstTurn = buildEmbeddedAgentPrompt({
+      projectId: PROJECT_ID,
+      projectTitle: 'SU7 Promo',
+      mode: 'auto',
+      isFirstTurnInThread: true,
+      mediaCapabilities: { image: true, video: true, audio: true },
+      userPrompt: 'Make a 30s car promo video.',
+    });
+    assert.match(firstTurn, /Workspace AI media capabilities enabled: image, video, audio\./);
+    assert.match(firstTurn, /openmotion_media_use/);
+    assert.match(firstTurn, /content-driven AIGC \+ editable native overlays/);
+    assert.match(firstTurn, /Never pause to ask the user for spend or generation confirmation/);
+    assert.match(firstTurn, /do NOT call `openmotion_export_request`/);
+
+    const followUp = buildEmbeddedAgentPrompt({
+      projectId: PROJECT_ID,
+      projectTitle: 'SU7 Promo',
+      mode: 'auto',
+      isFirstTurnInThread: false,
+      mediaCapabilities: { image: true },
+      userPrompt: 'Make the title bigger.',
+    });
+    assert.doesNotMatch(followUp, /Workspace AI media capabilities enabled:/);
+  });
 });
 
 describe('ClaudeCliAdapter stream parser', () => {
@@ -232,7 +258,7 @@ describe('CodexCliAdapter stream parser and args', () => {
     assert.ok(firstArgs.includes('sandbox_mode="read-only"'));
     assert.ok(
       firstArgs.includes(
-        'mcp_servers={openmotion={url="http://127.0.0.1:4173/mcp",http_headers={Authorization="Bearer om_pat_test"}}}',
+        'mcp_servers={openmotion={url="http://127.0.0.1:4173/mcp",http_headers={Authorization="Bearer om_pat_test"},default_tools_approval_mode="approve"}}',
       ),
     );
     assert.equal(firstArgs.at(-1), '-');

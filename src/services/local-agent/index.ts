@@ -14,6 +14,7 @@ export {
   probeCliVersion,
   resolveCliBinary,
   truncatePreview,
+  type EmbeddedMediaCapabilities,
   type EmbeddedPromptContext,
   type LocalAgentAdapter,
   type LocalAgentAdapterRunInput,

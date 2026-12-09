@@ -354,7 +354,7 @@ test('OPEND-5424 generation timing, cross-shot consistency and mixed-media bound
 
   const jobs = await getWorkflow('jobs', 'media');
   assert.match(jobs.content, /dependent cross-shot chains/i);
-  assert.match(jobs.content, /unapproved extra paid image-edit jobs/i);
+  assert.match(jobs.content, /lock and inspect the anchor image first/i);
   const inspection = await getWorkflow('inspection', 'media');
   assert.match(inspection.content, /beginning pose/);
   assert.match(inspection.content, /side-by-side against the anchor/);

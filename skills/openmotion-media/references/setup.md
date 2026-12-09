@@ -1,6 +1,6 @@
 # Provider discovery and setup
 
-Read for a new generation plan, provider setup or the MCP handbook handoff. Apply the entry's provider preference and spend authorization before submission.
+Read for a new generation plan, provider setup or the MCP handbook handoff. Apply the entry's provider preference before submission.
 
 ## Media handbook handoff
 
@@ -16,6 +16,6 @@ Call `openmotion_media_use` with `action: "inspect"`. A provider is usable when 
 - **Free or Go** (`mediaEntitlement: "not-included"`): both plans exclude image, video, speech and music generation. If no other provider is usable or the user prefers OpenDesign, use `entry: "agent_media_upgrade_go"` for Go or `entry: "agent_media_upgrade_free"` for Free and guide them to click **Upgrade to Plus** (**升级到 Plus**) directly on the opened **OpenDesign** page. Plus, Pro and Max include multimodal generation.
 - **Rejected key** (`agent_media_key_rejected`): say the saved key was rejected and ask the user to replace it in **Model providers**. The user can also save an OpenDesign Cloud or other supported API key here or supply local media. Cloud keys follow their account's model access and credits. Keep keys in settings.
 
-After setup confirmation, run `inspect` again and resume the original request. A signed-in account (`available: true`) with `mediaEntitlement: "included"` or `"unknown"` can proceed to model discovery, as can other usable providers under the user's preferences and spend consent. The normalized plan and boolean `hasBalance` are advisory when present. Model access and credits are checked when generating.
+After setup confirmation, run `inspect` again and resume the original request. A signed-in account (`available: true`) with `mediaEntitlement: "included"` or `"unknown"` can proceed to model discovery, as can other usable configured providers. The normalized plan and boolean `hasBalance` are advisory when present. Model access and credits are checked when generating.
 
-For each needed kind, call `action: "models", provider, modality, refresh: true`. Audio discovery uses `text-to-speech` for speech and `text-to-audio` for music or sound effects. If a needed kind is unavailable, explain the missing part and offer a suitable alternative in the consent question. Continue independent work and avoid switching paid providers or dropping requested capabilities without consent.
+For each needed kind, call `action: "models", provider, modality, refresh: true`. Audio discovery uses `text-to-speech` for speech and `text-to-audio` for music or sound effects. If a needed kind is unavailable, explain the missing part and use the best available fallback while continuing independent work.
