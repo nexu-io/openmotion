@@ -214,4 +214,65 @@ describe('AgentActivityPanel', () => {
     expect(outerDetails.open).toBe(true);
     expect(host.querySelector('.om-agent-step-pre')?.textContent).toContain('"uri": "openmotion://workflow/director/actions"');
   });
+
+  it('keeps outer activity and inner thinking stably expanded across tool gaps and interim answer text while streaming', async () => {
+    const runningStep: LocalAgentToolStep = {
+      callId: 't1',
+      name: 'openmotion_media_use',
+      status: 'running',
+      inputPreview: '{"action":"inspect"}',
+      startedAt: 1000,
+    };
+
+    await act(async () => {
+      root = createRoot(host);
+      root.render(
+        <AgentActivityPanel
+          thinking="先检查可用媒体模型"
+          toolSteps={[runningStep]}
+          isStreaming={true}
+          hasAnswerText={true}
+        />,
+      );
+    });
+
+    const outerDetails = host.querySelector<HTMLDetailsElement>('details.om-agent-activity')!;
+    const thinkingDetails = host.querySelector<HTMLDetailsElement>('details.om-agent-step-thinking')!;
+    expect(outerDetails.open).toBe(true);
+    expect(thinkingDetails.open).toBe(true);
+    expect(outerDetails.dataset.status).toBe('running');
+
+    // Tool finishes while agent continues thinking for the next step — must NOT collapse or flash done
+    await act(async () => {
+      root!.render(
+        <AgentActivityPanel
+          thinking="先检查可用媒体模型\n接下来生成汽车首帧锚点图"
+          toolSteps={[{ ...runningStep, status: 'done', finishedAt: 1200 }]}
+          isStreaming={true}
+          hasAnswerText={true}
+        />,
+      );
+    });
+
+    expect(outerDetails.open).toBe(true);
+    expect(thinkingDetails.open).toBe(true);
+    expect(outerDetails.dataset.status).toBe('running');
+    expect(host.querySelector('.om-agent-activity-title')?.textContent).toBe('正在思考…（已完成 1 步）');
+
+    // Turn finishes — collapses once into the completed summary
+    await act(async () => {
+      root!.render(
+        <AgentActivityPanel
+          thinking="先检查可用媒体模型\n接下来生成汽车首帧锚点图"
+          toolSteps={[{ ...runningStep, status: 'done', finishedAt: 1200 }]}
+          isStreaming={false}
+          hasAnswerText={true}
+        />,
+      );
+    });
+
+    expect(outerDetails.open).toBe(false);
+    expect(thinkingDetails.open).toBe(false);
+    expect(outerDetails.dataset.status).toBe('done');
+  });
 });

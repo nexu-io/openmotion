@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LocalAgentToolStep } from '../../../../shared/local-agent-chat';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
@@ -123,17 +123,26 @@ export function AgentActivityPanel({
     return formatStepDuration(Math.min(...starts), Math.max(...ends));
   }, [toolSteps]);
 
-  const activeWork = isStreaming && (Boolean(runningStep) || !hasAnswerText);
+  const activeWork = isStreaming;
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
   const [thinkingUserOpen, setThinkingUserOpen] = useState<boolean | null>(null);
-
-  if (!hasThinking && !hasTools) return null;
+  const thinkingProseRef = useRef<HTMLDivElement | null>(null);
+  const thinkingPinnedToBottomRef = useRef(true);
 
   const isOpen = userOpen !== null ? userOpen : activeWork;
   const isThinkingOpen =
     thinkingUserOpen !== null
       ? thinkingUserOpen
-      : !hasTools || (isStreaming && !hasAnswerText && !runningStep);
+      : isStreaming || !hasTools;
+
+  useEffect(() => {
+    if (!isStreaming || !isOpen || !isThinkingOpen) return;
+    const el = thinkingProseRef.current;
+    if (!el || !thinkingPinnedToBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [trimmedThinking, isStreaming, isOpen, isThinkingOpen]);
+
+  if (!hasThinking && !hasTools) return null;
 
   // Compute concise, friendly header label
   let summaryTitle: string;
@@ -142,8 +151,14 @@ export function AgentActivityPanel({
     summaryTitle = runningInfo.target
       ? `${runningInfo.label} · ${runningInfo.target}`
       : runningInfo.label;
-  } else if (isStreaming && !hasAnswerText && hasThinking) {
-    summaryTitle = isZh ? '正在思考…' : 'Thinking…';
+  } else if (isStreaming) {
+    if (hasTools) {
+      summaryTitle = isZh
+        ? `正在思考…（已完成 ${toolSteps.length} 步）`
+        : `Thinking… (${toolSteps.length} ${toolSteps.length === 1 ? 'step' : 'steps'})`;
+    } else {
+      summaryTitle = isZh ? '正在思考…' : 'Thinking…';
+    }
   } else if (hasTools) {
     if (isZh) {
       summaryTitle =
@@ -210,7 +225,7 @@ export function AgentActivityPanel({
             >
               <span
                 className="om-agent-step-status"
-                data-status={isStreaming && !hasAnswerText ? 'running' : 'done'}
+                data-status={isStreaming ? 'running' : 'done'}
                 aria-hidden="true"
               >
                 <RemixIcon name="sparkling-line" size={12} />
@@ -223,7 +238,15 @@ export function AgentActivityPanel({
               )}
               <RemixIcon name="arrow-right-s-line" size={13} className="om-agent-step-chevron" aria-hidden />
             </summary>
-            <div className="om-agent-thinking-prose">
+            <div
+              ref={thinkingProseRef}
+              className="om-agent-thinking-prose"
+              onScroll={(event) => {
+                const el = event.currentTarget;
+                thinkingPinnedToBottomRef.current =
+                  el.scrollHeight - el.scrollTop - el.clientHeight <= 32;
+              }}
+            >
               <AgentMarkdown content={trimmedThinking} compact />
             </div>
           </details>
