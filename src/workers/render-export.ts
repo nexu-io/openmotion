@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 import {
   CANVAS_DIMENSIONS,
@@ -1172,6 +1172,7 @@ export async function processExportRenderJob(
         asUpdate(jobs, {
           state: 'running',
           stage: 'hydrating',
+          ...(deps.workerId.startsWith('lambda-') ? { inputPayload: sql`${jobs.inputPayload} - 'lambdaDispatchPending'` } : {}),
           progress: 5,
           workerId: deps.workerId,
           claimToken,

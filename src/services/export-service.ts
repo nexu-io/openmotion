@@ -1,3 +1,4 @@
+import { routesToLambda } from '../infra/render-lambda-queue.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { validateExportExpectation, type ExportExpectation } from '../../shared/export-spec.ts';
@@ -34,7 +35,7 @@ const EXPORT_DEADLINE_MS = 30 * 60_000;
 export interface ExportServiceDeps {
   readonly db: Database;
   readonly storage: StoragePort;
-  readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport'>;
+  readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'lambdaRender' | 'lambdaProjects' | 'onLambdaQueued'>;
   readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'>;
   readonly presignGetTtlSec?: number;
   readonly cloudTracking?: CloudTrackingHandle;
@@ -188,7 +189,7 @@ function toExportJobRecord(row: typeof jobs.$inferSelect): ExportJobRecord {
 export class ExportService {
   private readonly db: Database;
   private readonly storage: StoragePort;
-  private readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport'>;
+  private readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'lambdaRender' | 'lambdaProjects' | 'onLambdaQueued'>;
   private readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'>;
   private readonly presignGetTtlSec: number;
   private readonly cloudTracking?: CloudTrackingHandle;
@@ -438,6 +439,7 @@ export class ExportService {
         const actorUserId = ctx.appUserId ?? ctx.userId;
         const exportRoute: 'mcp' | 'studio' = opts.exportRoute ?? (ctx.entry === 'mcp' ? 'mcp' : 'studio');
 
+        const lambdaDispatch = this.queues.lambdaProjects && routesToLambda(this.queues.lambdaProjects, { projectId });
         const inserted = await tx
           .insert(jobs)
           .values(
@@ -456,6 +458,7 @@ export class ExportService {
               idempotencyKey: idempotencyKey ?? null,
               requestHash,
               inputPayload: {
+                ...(lambdaDispatch ? { lambdaDispatchPending: true } : {}),
                 compositionPath,
                 outputName,
                 format,
@@ -528,34 +531,38 @@ export class ExportService {
       const actorUserId = ctx.appUserId ?? ctx.userId;
       const exportRoute: 'mcp' | 'studio' = opts.exportRoute ?? (ctx.entry === 'mcp' ? 'mcp' : 'studio');
       try {
-        const enqueue = () => this.queues.enqueueRenderExport(
-          'export_render',
-          {
-            jobId: txOutcome.row.id,
-            workspaceId: ctx.workspaceId,
-            projectId,
-            versionId: txOutcome.snapshotVersionId,
-            revision: txOutcome.row.revision!,
-            compositionPath,
-            outputName: txOutcome.outputName,
-            format,
-            phase1: opts.phase1 ?? true,
-            userId: actorUserId,
-            ...(opts.workId ? { workId: opts.workId } : {}),
-            exportRoute,
-            ...(opts.settings ? { settings: opts.settings } : {}),
-            ...(validatedExpected ? { expected: validatedExpected } : {}),
-          },
-          { attempts: 1 },
-        );
-        try {
-          await enqueue();
-        } catch (error) {
-          // BullMQ deduplicates exports by the persisted job ID, including when
-          // Redis received the first request but the acknowledgment was lost.
-          const code = (error as NodeJS.ErrnoException | undefined)?.code;
-          if (!code || !['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE'].includes(code)) throw error;
-          await enqueue();
+        if (txOutcome.row.inputPayload?.lambdaDispatchPending === true) {
+          this.queues.onLambdaQueued?.(txOutcome.row.id);
+        } else {
+          const enqueue = () => this.queues.enqueueRenderExport(
+            'export_render',
+            {
+              jobId: txOutcome.row.id,
+              workspaceId: ctx.workspaceId,
+              projectId,
+              versionId: txOutcome.snapshotVersionId,
+              revision: txOutcome.row.revision!,
+              compositionPath,
+              outputName: txOutcome.outputName,
+              format,
+              phase1: opts.phase1 ?? true,
+              userId: actorUserId,
+              ...(opts.workId ? { workId: opts.workId } : {}),
+              exportRoute,
+              ...(opts.settings ? { settings: opts.settings } : {}),
+              ...(validatedExpected ? { expected: validatedExpected } : {}),
+            },
+            { attempts: 1 },
+          );
+          try {
+            await enqueue();
+          } catch (error) {
+            // BullMQ deduplicates exports by the persisted job ID, including when
+            // Redis received the first request but the acknowledgment was lost.
+            const code = (error as NodeJS.ErrnoException | undefined)?.code;
+            if (!code || !['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE'].includes(code)) throw error;
+            await enqueue();
+          }
         }
       } catch (error) {
         // Release the single-active-export lock if Redis enqueue fails so the project is not stuck.
@@ -756,10 +763,9 @@ export class ExportService {
     });
 
     if (outcome.wasQueued) {
-      await this.queues.renderExport
-        .getJob(jobId)
-        .then((queuedJob) => queuedJob?.remove())
-        .catch(() => {});
+      await Promise.all([this.queues.renderExport, this.queues.lambdaRender].map(queue =>
+        queue?.getJob(jobId).then(job => job?.remove()).catch(() => {}),
+      ));
     }
 
     if (outcome.shouldPublishCancel) {

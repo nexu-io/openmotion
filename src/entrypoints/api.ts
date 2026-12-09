@@ -1,3 +1,5 @@
+import { reconcileLambdaExports } from '../services/lambda-export-dispatch.ts';
+import { startRenderWakeDispatcher } from '../infra/render-lambda-queue.ts';
 import { projectSourceReadUrl } from '../../shared/project-source-url.ts';
 import { formatFileVersion } from '../studio/etag.ts';
 import { readMcpProjectFile, type ProjectFileQuery } from '../mcp/project-file-read.ts';
@@ -3818,8 +3820,18 @@ export async function startApiServer(options: StartApiServerOptions = {}): Promi
   const eventBus = new RedisEventBus(config.REDIS_URL);
   shutdown.register('redis-event-bus', () => eventBus.close());
 
-  const queues = new QueueService(config.REDIS_URL);
+  const queues = new QueueService(config.REDIS_URL, config.RENDER_LAMBDA_PROJECTS, Boolean(config.RENDER_WAKE_QUEUE_URL));
   shutdown.register('bullmq-queues', () => queues.close());
+  if (config.RENDER_WAKE_QUEUE_URL && queues.lambdaRender) {
+    const queue = queues.lambdaRender;
+    const dispatcher = startRenderWakeDispatcher({
+      queue, redis: redisCmd, url: config.RENDER_WAKE_QUEUE_URL, region: config.S3_REGION,
+      concurrency: config.RENDER_LAMBDA_CONCURRENCY, logger,
+      dispatch: (notify, ids) => reconcileLambdaExports(dbHandle.db, queue, eventBus, notify, ids),
+    });
+    queues.onLambdaQueued = dispatcher.wake;
+    shutdown.register('render-wake-dispatcher', () => dispatcher.close());
+  }
 
   const hotTextCache = new HotTextCache(redisCache, config.REDIS_CACHE_TTL_SEC);
   const catalogFilmstripBakeState = new RedisCatalogFilmstripBakeState(redisCmd);

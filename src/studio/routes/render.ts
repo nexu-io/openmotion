@@ -1,3 +1,4 @@
+import { routesToLambda } from '../../infra/render-lambda-queue.ts';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { Hono } from 'hono';
@@ -327,6 +328,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       }
     }
 
+    const lambdaDispatch = deps.queues?.lambdaProjects && routesToLambda(deps.queues.lambdaProjects, { projectId: project.id });
     const telemetryOptOut = body.telemetryOptOut === true;
     let workId: string | null = null;
     if (!telemetryOptOut && deps.workRounds) {
@@ -365,6 +367,7 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
           requestId: requestId ?? null,
           idempotencyKey: requestId ?? null,
           inputPayload: {
+            ...(lambdaDispatch ? { lambdaDispatchPending: true } : {}),
             outputName: filename,
             format,
             compositionPath: compositionPath ?? 'index.html',
@@ -396,7 +399,9 @@ export function createStudioRenderRoutes(deps: DisklessStudioDeps): Hono<{ Varia
       throw error;
     }
 
-    if (deps.queues) {
+    if (lambdaDispatch) {
+      deps.queues?.onLambdaQueued?.(jobId);
+    } else if (deps.queues) {
       try {
         await deps.queues.enqueueRenderExport('export_render', {
           jobId,

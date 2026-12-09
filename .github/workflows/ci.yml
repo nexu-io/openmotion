@@ -230,6 +230,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Start isolated render queue test services
+        if: steps.scope.outputs.full == 'true'
+        run: |
+          docker run -d --name render-test-redis -p 127.0.0.1::6379 redis:7-alpine
+          docker run -d --name render-test-postgres -p 127.0.0.1::5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17-bookworm
+          timeout 30 bash -c 'until docker exec render-test-postgres pg_isready -U postgres; do sleep 1; done'
+          echo "TEST_REDIS_URL=redis://$(docker port render-test-redis 6379)" >> "$GITHUB_ENV"
+          echo "TEST_RENDER_DATABASE_URL=postgres://postgres@$(docker port render-test-postgres 5432)/postgres" >> "$GITHUB_ENV"
       - name: Run cloud backend and integration test suite
         if: steps.scope.outputs.full == 'true'
         run: |
@@ -267,6 +275,7 @@ jobs:
           docker buildx build --check -f deploy/Dockerfile --target api .
           docker buildx build --check -f deploy/Dockerfile --target worker-media .
           docker buildx build --check -f deploy/Dockerfile --target worker-render .
+          docker buildx build --check -f deploy/Dockerfile --target worker-render-lambda .
           docker buildx build --check -f deploy/Dockerfile --target catalog-sync .
       - name: Check presentation documentation
         if: steps.scope.outputs.full != 'true'

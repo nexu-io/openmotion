@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import { DelayedError, Worker, type Job } from 'bullmq';
+import { LAMBDA_RENDER_QUEUE } from '../infra/render-lambda-queue.ts';
 import { VERSION } from '../../shared/version.ts';
 import { createCloudTracking, type CloudTrackingHandle } from '../cloud-tracking.ts';
 import {
@@ -59,6 +60,7 @@ export interface StartWorkerRuntimeOptions {
   readonly cloudTracking?: CloudTrackingHandle;
   readonly shutdownCoordinator?: ShutdownCoordinator;
   readonly installSignals?: boolean;
+  readonly singleRenderInvocation?: boolean;
   readonly onShutdownComplete?: (clean: boolean) => void;
 }
 
@@ -273,6 +275,7 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
 }
 
 export interface RenderWorkerDeps {
+  readonly singleRenderInvocation?: boolean;
   readonly config: AppConfig;
   readonly db: Database;
   readonly storage: StoragePort;
@@ -318,6 +321,16 @@ export function registerRenderWorkerShutdownHooks(params: {
   });
 }
 
+export class InvocationRenderWorker extends Worker {
+  async processOne(): Promise<void> {
+    await this.startStalledCheckTimer();
+    this.lockManager.start();
+    const token = randomUUID();
+    const job = await this.getNextJob(token, { block: false });
+    if (job) await this.processJob(job, token, () => false);
+  }
+}
+
 /**
  * Start BullMQ consumer for `WORKER_ROLE=render`:
  * - Sweeps stale `/tmp/om-render-*`, `/tmp/om-thumb-*`, and `/tmp/om-filmstrip-*` directories left by prior crashes.
@@ -330,7 +343,8 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
   heartbeat: RenderHealthHeartbeatHandle;
 }> {
   const { config, db, storage, eventBus, queues, logger, workerId, cloudTracking, shutdown } = deps;
-  const concurrency = config.RENDER_CONCURRENCY;
+  const concurrency = deps.singleRenderInvocation ? 1 : config.RENDER_CONCURRENCY;
+  const queueName = deps.singleRenderInvocation ? LAMBDA_RENDER_QUEUE : QUEUE_NAMES.renderExport;
 
   const swept = await sweepStaleRenderTempDirs(os.tmpdir(), logger);
   if (swept > 0) {
@@ -352,8 +366,8 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
     : undefined;
   let activeJobs = 0;
 
-  const renderWorker = new Worker(
-    QUEUE_NAMES.renderExport,
+  const renderWorker = new InvocationRenderWorker(
+    queueName,
     async (job: Job, token?: string) => {
       const name = job.name as RenderExportJobName;
       const validated = validateRenderExportPayload(name, job.data);
@@ -366,7 +380,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
             db,
             storage,
             eventBus,
-            logger: logger.child({ queue: QUEUE_NAMES.renderExport, bullJobId: job.id, jobName: name }),
+            logger: logger.child({ queue: queueName, bullJobId: job.id, jobName: name }),
             workerId,
             cloudTracking,
             concurrency,
@@ -389,6 +403,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
       }
     },
     {
+      autorun: !deps.singleRenderInvocation,
       connection: renderConn,
       concurrency,
       lockDuration: 120_000,
@@ -399,14 +414,14 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
 
   renderWorker.on('failed', (job, error) => {
     logger.error('Render worker job failed', {
-      queue: QUEUE_NAMES.renderExport,
+      queue: queueName,
       bullJobId: job?.id,
       jobName: job?.name,
       error,
     });
   });
   renderWorker.on('error', (error) => {
-    logger.error('Render worker runtime error', { queue: QUEUE_NAMES.renderExport, error });
+    logger.error('Render worker runtime error', { queue: queueName, error });
   });
 
   registerRenderWorkerShutdownHooks({
@@ -422,7 +437,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
     workerId,
     concurrency,
     captureWorkers: config.RENDER_CAPTURE_WORKERS,
-    queue: QUEUE_NAMES.renderExport,
+    queue: queueName,
   });
 
   return { workers: [renderWorker], heartbeat };
@@ -481,7 +496,7 @@ export async function startWorkerRuntime(options: StartWorkerRuntimeOptions): Pr
     publicOrigin: config.APP_PUBLIC_ORIGIN,
   });
   const eventBus = new RedisEventBus(config.REDIS_URL);
-  const queues = new QueueService(config.REDIS_URL);
+  const queues = new QueueService(config.REDIS_URL, undefined, options.singleRenderInvocation);
   const effectiveTrackingEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ...(config.OPENMOTION_TRACERT_SPM_A ? { OPENMOTION_TRACERT_SPM_A: config.OPENMOTION_TRACERT_SPM_A } : {}),
@@ -530,11 +545,12 @@ export async function startWorkerRuntime(options: StartWorkerRuntimeOptions): Pr
       });
     } else {
       const started = await startRenderWorker({
+        singleRenderInvocation: options.singleRenderInvocation,
         config,
         db: dbHandle.db,
         storage,
         eventBus,
-        queues,
+        queues: { renderExport: queues.lambdaRender ?? queues.renderExport },
         logger,
         workerId,
         cloudTracking,

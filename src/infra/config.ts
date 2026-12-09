@@ -67,6 +67,9 @@ const rawConfigSchema = z.object({
 
   // Redis
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
+  RENDER_LAMBDA_PROJECTS: optionalNonEmptyString,
+  RENDER_LAMBDA_CONCURRENCY: z.coerce.number().int().min(1).max(2).default(1),
+  RENDER_WAKE_QUEUE_URL: optionalUrl,
   REDIS_CACHE_URL: optionalNonEmptyString,
   REDIS_CACHE_TTL_SEC: z.coerce.number().int().min(10).max(86_400).default(3600),
 
@@ -174,6 +177,9 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   // OIDC requirements on API role.
+  if (config.RENDER_LAMBDA_PROJECTS && !config.RENDER_WAKE_QUEUE_URL) {
+    throw new Error('RENDER_LAMBDA_PROJECTS requires RENDER_WAKE_QUEUE_URL');
+  }
   if (config.WORKER_ROLE === 'api' && config.AUTH_MODE === 'oidc') {
     const missing: string[] = [];
     if (!config.OIDC_ISSUER) missing.push('OIDC_ISSUER');

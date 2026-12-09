@@ -244,3 +244,13 @@ CMD ["node", "--experimental-strip-types", "scripts/sync-catalog-cas.ts"]
 # -----------------------------------------------------------------------------
 FROM scratch AS studio-sourcemaps
 COPY --from=deps-build /app/studio-sourcemaps/ /
+
+# Use AWS's distribution of the Node-API runtime client and its third-party licenses.
+FROM public.ecr.aws/lambda/nodejs:24@sha256:5f161369102f24d3b088ca52e8e83eeee55e701080ee91af858b4cb2f762b6ef AS lambda-runtime
+
+FROM worker-render AS worker-render-lambda
+ENV LAMBDA_TASK_ROOT=/app LAMBDA_RUNTIME_DIR=/var/runtime _HANDLER=handler.handler
+COPY --from=lambda-runtime /var/runtime /var/runtime
+COPY deploy/lambda/handler.mjs /app/handler.mjs
+ENTRYPOINT ["/usr/local/bin/node", "/var/runtime/index.mjs"]
+CMD ["handler.handler"]
