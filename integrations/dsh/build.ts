@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -23,6 +23,15 @@ export async function buildPlugin(output: string): Promise<void> {
     path.join(output, "package.json"),
   );
   await copyFile(
+    path.join(directory, "plugin/cordis.patch.yml"),
+    path.join(output, "cordis.patch.yml"),
+  );
+  const locales = path.join(directory, "plugin/locale");
+  await mkdir(path.join(output, "locale"), { recursive: true });
+  for (const filename of await readdir(locales)) {
+    await copyFile(path.join(locales, filename), path.join(output, "locale", filename));
+  }
+  await copyFile(
     path.join(directory, "plugin/src/style.css"),
     path.join(output, "lib/style.css"),
   );
@@ -32,7 +41,6 @@ export async function buildPlugin(output: string): Promise<void> {
     format: "esm",
     platform: "node",
     bundle: true,
-    external: ["@deepseek-ai/dsh-mcp-client", "@deepseek-ai/dsh-llm"],
   });
   // The browser receives React from DSH; bundling another copy breaks its hooks.
   await build({

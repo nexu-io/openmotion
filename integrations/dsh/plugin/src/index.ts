@@ -1,8 +1,8 @@
 import { execFile } from "node:child_process";
+import { createRequire } from "node:module";
 import { promisify } from "node:util";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import * as mcpClient from "@deepseek-ai/dsh-mcp-client";
 import { studioOrigin } from "../../config.ts";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -20,20 +20,35 @@ type Route = {
   path: string;
   handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 };
-type HostContext = Parameters<typeof mcpClient.apply>[0] & {
+type McpClient = typeof import("@deepseek-ai/dsh-mcp-client");
+type Llm = typeof import("@deepseek-ai/dsh-llm");
+type HostContext = Parameters<McpClient["apply"]>[0] & {
   webServer: { register: (route: Route) => () => void };
   tools: { definitions: () => { name: string }[] };
 };
+
+/**
+ * Load one DSH package from the OpenMotion checkout's own installation. DSH
+ * ships these packages inside the application, not with a profile plugin, so
+ * resolving them here keeps a profile install self-contained and uses the same
+ * copies a source checkout already installs.
+ */
+async function loadCheckoutModule<T>(root: string, specifier: string): Promise<T> {
+  const require = createRequire(path.join(root, "integrations/dsh/package.json"));
+  return import(pathToFileURL(require.resolve(specifier)).href) as Promise<T>;
+}
 
 export const inject = ["webServer", "tools"];
 export async function apply(ctx: HostContext, config: Config) {
   if (!config?.root || !config.dataDirectory)
     throw new Error(
-      "Configure the OpenMotion root and dataDirectory before enabling this plugin.",
+      "OpenMotion needs its checkout and workspace: set config.root and config.dataDirectory on the openmotion-workspace row, or run `node integrations/dsh/install.ts --profile <name> --data-dir <absolute path>`.",
     );
   const root = path.resolve(config.root),
     data = path.resolve(config.dataDirectory);
   const executable = config.node || process.execPath;
+  const mcpClient = await loadCheckoutModule<McpClient>(root, "@deepseek-ai/dsh-mcp-client");
+  const { createUserMessage } = await loadCheckoutModule<Llm>(root, "@deepseek-ai/dsh-llm");
   const env = {
     ...process.env,
     MOTION_DATA_DIR: data,
@@ -65,7 +80,7 @@ export async function apply(ctx: HostContext, config: Config) {
     toolCallTimeoutMs: 180_000,
   });
   // Register when optional services become available, including after this plugin starts.
-  ctx.inject(["skills", "actionCards"], (inner) => registerOpenMotionTemplateCards(inner));
+  ctx.inject(["skills", "actionCards"], (inner) => registerOpenMotionTemplateCards(inner, createUserMessage));
   ctx.effect(() =>
     ctx.webServer.register({
       kind: "prefix", path: "/openmotion-dsh/design-system",
