@@ -22,6 +22,7 @@ import { jobs } from '../db/schema/jobs.ts';
 import type { Logger } from '../infra/logger.ts';
 import { cancelChannel, jobChannel, type RedisEventBus } from '../infra/redis.ts';
 import { thumbnailKey, workspaceBlobKey } from '../infra/storage.ts';
+import { GatewayError } from '../services/model-gateway.ts';
 import {
   defaultGenerateThumbnailBuffer,
   normalizeSdrPngFileIfApplicable,
@@ -86,6 +87,7 @@ export interface GatewayTaskPollResult {
 
 export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
+  readonly mode?: 'opendesign' | 'mock' | 'openrouter';
   listMediaModels(ctx: GatewayCallContext): Promise<Model[]>;
   uploadReference(
     ctx: GatewayCallContext,
@@ -434,6 +436,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         ? (payload as MediaGeneratePayloadMap['resume_generation']).remoteId
         : null);
 
+    if (remoteId === `openrouter-unconfirmed:${jobId}`) {
+      throw new GatewayError('request_state_unknown', 'OpenRouter submission may have run; it was not resubmitted.');
+    }
+
     if (!remoteId) {
       await publishProgress('running', 'uploading', 10);
       const uploadedInputs: GatewayUploadedInput[] = [];
@@ -453,6 +459,14 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       }
 
       await publishProgress('running', 'submitting', 20);
+      if (deps.gateway.mode === 'openrouter') {
+        // Leave a durable marker before the paid call, even if the worker exits before it receives an ID.
+        const marked = await deps.db.update(jobs)
+          .set(asUpdate(jobs, { remoteId: `openrouter-unconfirmed:${jobId}`, updatedAt: new Date() }))
+          .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken), eq(jobs.state, 'running')))
+          .returning({ id: jobs.id });
+        if (!marked.length) throw new Error('CLAIM_TOKEN_LOST');
+      }
       const submitted = await deps.gateway.submitTask(callCtx, {
         jobId,
         modality: spec.modality,

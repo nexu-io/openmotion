@@ -176,7 +176,11 @@ const rawConfigSchema = z.object({
   OAUTH_DCR_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(1000).default(30),
 
   // Unified OpenDesign Model Gateway & AMR Identity
-  MODEL_GATEWAY_MODE: z.enum(['opendesign', 'mock']).default('opendesign'),
+  MODEL_GATEWAY_MODE: z.enum(['opendesign', 'mock', 'openrouter']).default('opendesign'),
+  OPENROUTER_API_KEY: optionalNonEmptyString,
+  OPENROUTER_API_URL: z.string().url().default('https://openrouter.ai/api/v1'),
+  OPENROUTER_HTTP_REFERER: z.string().min(1).default('https://github.com/nexu-io/openmotion'),
+  OPENROUTER_APP_TITLE: z.string().min(1).default('OpenMotion'),
   OPENDESIGN_API_URL: z.string().url().default('https://amr-api.open-design.ai'),
   OPENDESIGN_LINK_URL: z.string().url().default('https://amr-link.open-design.ai'),
   // OpenDesign web console that account/plan links open; non-production environments point at their own console.
@@ -273,6 +277,16 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   ) {
     throw new Error(
       'INVALID_CONFIG: MODEL_GATEWAY_MODE=opendesign requires OPENDESIGN_INTERNAL_API_TOKEN (or OPENDESIGN_S2S_API_KEY; set MODEL_GATEWAY_MODE=mock for local dev/tests).',
+    );
+  }
+
+  if (
+    (config.WORKER_ROLE === 'api' || config.WORKER_ROLE === 'media') &&
+    config.MODEL_GATEWAY_MODE === 'openrouter' &&
+    !config.OPENROUTER_API_KEY
+  ) {
+    throw new Error(
+      'INVALID_CONFIG: MODEL_GATEWAY_MODE=openrouter requires OPENROUTER_API_KEY (set MODEL_GATEWAY_MODE=mock for local dev/tests).',
     );
   }
 

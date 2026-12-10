@@ -1,6 +1,11 @@
 # Model Router / Gateway
 
-Updated: 2026-11-15.
+Updated: 2026-12-10.
+
+## Opt-in OpenRouter gateway (`MODEL_GATEWAY_MODE=openrouter`)
+
+Self-hosted deployments can set `MODEL_GATEWAY_MODE=openrouter` with `OPENROUTER_API_KEY` to route image (`POST /images`), video (`POST /videos`, `GET /videos/{id}`), and speech (`POST /audio/speech`, requiring `parameters.voice`) through OpenRouter. Requests send `HTTP-Referer` (default `https://github.com/nexu-io/openmotion`) and `X-Title` / `X-OpenRouter-Title` (default `OpenMotion`), configurable via `OPENROUTER_HTTP_REFERER` and `OPENROUTER_APP_TITLE`. Default remains `MODEL_GATEWAY_MODE=opendesign`.
+
 
 本文维护当前能力、接口和运行限制。跨模块的产品目标、对象归属、D1–D11 设计取舍、时间轴交互和扩展准入条件见 [素材生成设计与架构决策](product/media-generation-design.md)，整体分层见 [产品架构](product/architecture.md#职责分层与依赖方向)。
 

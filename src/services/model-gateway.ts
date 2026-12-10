@@ -4,6 +4,7 @@ import type { WorkspaceDefaultModels } from '../db/schema/auth.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { MockModelGateway, type MockModelGatewayOptions } from './mock-model-adapter.ts';
 import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from './opendesign-adapter.ts';
+import { OpenRouterModelGateway, type OpenRouterGatewayOptions } from './openrouter-adapter.ts';
 
 export interface GatewayCallContext {
   readonly workspaceId: string;
@@ -112,7 +113,7 @@ export interface TranscriptSegment {
 
 export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
-  readonly mode: 'opendesign' | 'mock';
+  readonly mode: 'opendesign' | 'mock' | 'openrouter';
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   uploadReference(
@@ -243,6 +244,7 @@ export function buildGatewayPollError(input: {
 
 export interface CreateGatewayOptions {
   opendesign?: Partial<OpenDesignGatewayOptions>;
+  openrouter?: Partial<OpenRouterGatewayOptions>;
   mock?: MockModelGatewayOptions;
 }
 
@@ -256,11 +258,37 @@ export function createPlatformModelGateway(
     | 'OPENDESIGN_ASR_URL'
     | 'OPENDESIGN_BILLING_SYNC_ENABLED'
   > &
-    Partial<Pick<AppConfig, 'OPENDESIGN_INTERNAL_API_TOKEN'>>,
+    Partial<
+      Pick<
+        AppConfig,
+        | 'OPENDESIGN_INTERNAL_API_TOKEN'
+        | 'OPENROUTER_API_KEY'
+        | 'OPENROUTER_API_URL'
+        | 'OPENROUTER_HTTP_REFERER'
+        | 'OPENROUTER_APP_TITLE'
+      >
+    >,
   options: CreateGatewayOptions = {},
 ): PlatformModelGateway {
   if (config.MODEL_GATEWAY_MODE === 'mock') {
     return new MockModelGateway(options.mock);
+  }
+  if (config.MODEL_GATEWAY_MODE === 'openrouter') {
+    const apiKey = config.OPENROUTER_API_KEY;
+    if (!apiKey) {
+      throw new GatewayError(
+        'unauthorized',
+        'MODEL_GATEWAY_MODE=openrouter requires OPENROUTER_API_KEY',
+        { status: 500 },
+      );
+    }
+    return new OpenRouterModelGateway({
+      apiUrl: config.OPENROUTER_API_URL ?? 'https://openrouter.ai/api/v1',
+      apiKey,
+      httpReferer: config.OPENROUTER_HTTP_REFERER,
+      appTitle: config.OPENROUTER_APP_TITLE,
+      ...options.openrouter,
+    });
   }
   const internalToken = config.OPENDESIGN_INTERNAL_API_TOKEN ?? config.OPENDESIGN_S2S_API_KEY;
   if (!internalToken) {
