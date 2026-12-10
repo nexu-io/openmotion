@@ -17,12 +17,13 @@ describe("DSH profile patch", () => {
       "      config:",
       "        root: /srv/openmotion",
       "        dataDirectory: /srv/openmotion-data",
+      "        templateSource: hosted",
       "",
     ].join("\n");
     const output = await workspacePatch(legacy, root, data, node);
     expect(output).not.toContain("dist/plugin/lib/index.js");
     expect(row(output, "openmotion-workspace")).toEqual([
-      { id: "openmotion-workspace", config: { root, dataDirectory: data, node } },
+      { id: "openmotion-workspace", config: { root, dataDirectory: data, templateSource: "hosted", node } },
     ]);
   });
 
@@ -33,11 +34,13 @@ describe("DSH profile patch", () => {
       "    root: /srv/openmotion",
       "    dataDirectory: /srv/openmotion-data",
       "    node: /old/node",
+      "    templateSource: hosted",
       "",
     ].join("\n");
     const found = row(await workspacePatch(existing, root, data, node), "openmotion-workspace");
     expect(found).toHaveLength(1);
     expect(found[0].config.node).toBe(node);
+    expect(found[0].config.templateSource).toBe("hosted");
   });
 
   test("refuses a profile bound to another installation", async () => {

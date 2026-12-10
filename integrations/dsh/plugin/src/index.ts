@@ -34,11 +34,13 @@ type HostContext = Parameters<McpClient["apply"]>[0] & {
  * copies a source checkout already installs. A source build also resolves from
  * its own install, which keeps older layouts working.
  */
-async function loadCheckoutModule<T>(root: string, specifier: string): Promise<T> {
-  const bases = [
-    path.join(root, "integrations/dsh/package.json"),
-    fileURLToPath(new URL("../package.json", import.meta.url)),
-  ];
+export async function loadCheckoutModule<T>(root: string, specifier: string): Promise<T> {
+  const bases = [path.join(root, "integrations/dsh/package.json")];
+  try {
+    bases.push(fileURLToPath(new URL("../package.json", import.meta.url)));
+  } catch {
+    // A test runner or other non-file loader has no package directory to add.
+  }
   for (const base of bases) {
     try {
       return await import(pathToFileURL(createRequire(base).resolve(specifier)).href) as T;

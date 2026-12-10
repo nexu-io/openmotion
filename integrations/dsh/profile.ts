@@ -39,12 +39,19 @@ export async function workspacePatch(text: string, root: string, data: string, n
       }
     }
   }
+  // Supported settings such as `templateSource` live on the legacy row and must
+  // survive the move to the bundle override; only the installation paths change.
+  const carried: Record<string, unknown> = {};
   for (const { row, list } of legacy) {
     for (const [key, wanted] of [["root", root], ["dataDirectory", data]]) {
       const existing = row.getIn(["config", key]);
       assert(typeof existing === "string" && path.resolve(existing) === wanted,
         "The profile uses another OpenMotion installation/workspace; keep it or choose a different profile");
     }
+    const config = (row.toJS(doc) as { config?: Record<string, unknown> } | undefined)?.config;
+    if (config !== undefined)
+      for (const [key, value] of Object.entries(config))
+        if (!["root", "dataDirectory", "node"].includes(key) && carried[key] === undefined) carried[key] = value;
     if (list === undefined) {
       doc.contents.items.splice(doc.contents.items.indexOf(row), 1);
       continue;
@@ -61,12 +68,14 @@ export async function workspacePatch(text: string, root: string, data: string, n
         assert(typeof existing === "string" && path.resolve(existing) === wanted,
           "The profile uses another OpenMotion installation/workspace; keep it or choose a different profile");
     }
+    for (const [key, value] of Object.entries(carried))
+      if (override.getIn(["config", key]) === undefined) override.setIn(["config", key], value);
     override.setIn(["config", "root"], root);
     override.setIn(["config", "dataDirectory"], data);
     override.setIn(["config", "node"], node);
     override.delete("disabled");
   } else {
-    doc.add({ id: "openmotion-workspace", config: { root, dataDirectory: data, node } });
+    doc.add({ id: "openmotion-workspace", config: { root, dataDirectory: data, node, ...carried } });
   }
   const cards = [
     { id: "action-cards", name: "@deepseek-ai/dsh-action-cards" },
