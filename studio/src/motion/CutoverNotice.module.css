@@ -121,8 +121,6 @@
   inset: 0;
   z-index: 2000;
   background: var(--motion-entitlement-scrim);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   animation: cutoverFadeIn 0.24s ease-out;
 }
 

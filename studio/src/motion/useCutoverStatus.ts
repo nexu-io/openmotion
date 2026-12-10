@@ -76,7 +76,9 @@ export function canPerformCutoverReload(now = Date.now(), storage?: Pick<Storage
       })()
     : storage;
 
-  if (!targetStorage) return true;
+  // Fail closed when sessionStorage is unavailable so sandboxed/blocked-storage tabs
+  // never enter an unguarded infinite reload loop (users can still click the CTA manually).
+  if (!targetStorage) return false;
   try {
     const raw = targetStorage.getItem(RELOAD_GUARD_KEY);
     if (raw) {

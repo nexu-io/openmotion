@@ -128,5 +128,7 @@ describe('CutoverNotice', () => {
     expect(canPerformCutoverReload(100_000, storage)).toBe(true);
     expect(canPerformCutoverReload(105_000, storage)).toBe(false);
     expect(canPerformCutoverReload(131_000, storage)).toBe(true);
+    // Fail closed when sessionStorage is unavailable/blocked.
+    expect(canPerformCutoverReload(200_000, null)).toBe(false);
   });
 });
