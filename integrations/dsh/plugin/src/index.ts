@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { createRequire } from "node:module";
 import { promisify } from "node:util";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { studioOrigin } from "../../config.ts";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -31,11 +31,23 @@ type HostContext = Parameters<McpClient["apply"]>[0] & {
  * Load one DSH package from the OpenMotion checkout's own installation. DSH
  * ships these packages inside the application, not with a profile plugin, so
  * resolving them here keeps a profile install self-contained and uses the same
- * copies a source checkout already installs.
+ * copies a source checkout already installs. A source build also resolves from
+ * its own install, which keeps older layouts working.
  */
 async function loadCheckoutModule<T>(root: string, specifier: string): Promise<T> {
-  const require = createRequire(path.join(root, "integrations/dsh/package.json"));
-  return import(pathToFileURL(require.resolve(specifier)).href) as Promise<T>;
+  const bases = [
+    path.join(root, "integrations/dsh/package.json"),
+    fileURLToPath(new URL("../package.json", import.meta.url)),
+  ];
+  for (const base of bases) {
+    try {
+      return await import(pathToFileURL(createRequire(base).resolve(specifier)).href) as T;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "ERR_MODULE_NOT_FOUND" && code !== "MODULE_NOT_FOUND" && code !== "ERR_PACKAGE_PATH_NOT_EXPORTED") throw error;
+    }
+  }
+  throw new Error(`OpenMotion cannot load ${specifier}; run \`npm ci --prefix integrations/dsh\` in ${root}, then retry.`);
 }
 
 export const inject = ["webServer", "tools"];

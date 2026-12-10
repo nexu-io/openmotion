@@ -7,7 +7,7 @@ This source-checkout integration targets DSH **0.2.2-rc.1**. It is separate from
 ## Prerequisites
 
 - Node 26 (the OpenMotion CI runtime), npm and a working OpenMotion source checkout with this integration.
-- Run `npm ci` and `npm run build:studio` at the OpenMotion repository root.
+- Run `npm ci`, `npm ci --prefix integrations/dsh` and `npm run build:studio` at the OpenMotion repository root. The plugin loads DSH's adapter from `integrations/dsh`, so that install must exist even when the tarball is the only plugin source.
 - A model configured in DSH. The plugin neither supplies model access nor copies credentials from another Agent. Media generation additionally needs an OpenMotion media provider.
 
 ## Install into the current DSH session
