@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { CutoverBlockingModal, CutoverTopBanner } from './CutoverNotice';
-import { canPerformCutoverReload } from './useCutoverStatus';
+import { canPerformCutoverReload, executeCutoverReload, navigateToCutoverTarget } from './useCutoverStatus';
 import type { CutoverStatusPayload } from '../../../shared/cutover-status';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -130,5 +130,28 @@ describe('CutoverNotice', () => {
     expect(canPerformCutoverReload(131_000, storage)).toBe(true);
     // Fail closed when sessionStorage is unavailable/blocked.
     expect(canPerformCutoverReload(200_000, null)).toBe(false);
+  });
+
+  it('allows explicit manual navigation to preserve a cross-origin target even when storage is blocked', () => {
+    const reload = vi.fn();
+    const replace = vi.fn();
+    const fakeLocation = {
+      origin: 'https://old.open-design.ai',
+      pathname: '/editor/proj-123',
+      search: '?tab=timeline',
+      hash: '#frame=10',
+      reload,
+      replace,
+    };
+
+    // Automatic reload stays blocked when storage is unavailable
+    expect(executeCutoverReload('https://apps.open-design.ai', { storage: null, location: fakeLocation })).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+
+    // Explicit manual navigation still navigates to the configured target origin preserving path/query/hash
+    expect(navigateToCutoverTarget('https://apps.open-design.ai', { location: fakeLocation })).toBe(true);
+    expect(replace).toHaveBeenCalledWith('https://apps.open-design.ai/editor/proj-123?tab=timeline#frame=10');
+    expect(reload).not.toHaveBeenCalled();
   });
 });

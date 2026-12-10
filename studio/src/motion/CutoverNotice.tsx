@@ -4,7 +4,7 @@ import { Button } from 'open-design-ui/button';
 import { Check, X } from '@phosphor-icons/react';
 import type { CutoverPhase, CutoverStatusPayload } from '../../../shared/cutover-status';
 import { useI18n } from '../i18n/I18n';
-import { executeCutoverReload } from './useCutoverStatus';
+import { executeCutoverReload, navigateToCutoverTarget } from './useCutoverStatus';
 import styles from './CutoverNotice.module.css';
 
 function formatScheduledTime(
@@ -168,9 +168,8 @@ export function CutoverBlockingModal({
     }
     reloadTriggeredRef.current = true;
     setRefreshing(true);
-    const started = executeCutoverReload(status.targetUrl);
-    if (!started) {
-      window.location.reload();
+    if (!navigateToCutoverTarget(status.targetUrl)) {
+      setRefreshing(false);
     }
   };
 

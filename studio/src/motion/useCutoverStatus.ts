@@ -94,27 +94,42 @@ export function canPerformCutoverReload(now = Date.now(), storage?: Pick<Storage
   }
 }
 
-export function executeCutoverReload(targetUrl: string | null): boolean {
-  if (typeof window === 'undefined') return false;
-  if (!canPerformCutoverReload()) return false;
+export interface CutoverNavigationDeps {
+  location?: Pick<Location, 'origin' | 'pathname' | 'search' | 'hash' | 'reload' | 'replace'>;
+}
+
+export function navigateToCutoverTarget(
+  targetUrl: string | null,
+  deps: CutoverNavigationDeps = {},
+): boolean {
+  const loc = deps.location ?? (typeof window !== 'undefined' ? window.location : null);
+  if (!loc) return false;
   if (targetUrl) {
     try {
-      const dest = new URL(targetUrl, window.location.origin);
-      if (dest.origin === window.location.origin) {
-        window.location.reload();
+      const dest = new URL(targetUrl, loc.origin);
+      if (dest.origin === loc.origin) {
+        loc.reload();
         return true;
       }
-      // Preserve current path & query when moving to an explicit target origin.
-      const next = new URL(window.location.pathname + window.location.search + window.location.hash, dest.origin);
-      window.location.replace(next.href);
+      // Preserve current path, query, and hash when moving to an explicit target origin.
+      const next = new URL(loc.pathname + loc.search + loc.hash, dest.origin);
+      loc.replace(next.href);
       return true;
     } catch {
-      window.location.reload();
+      loc.reload();
       return true;
     }
   }
-  window.location.reload();
+  loc.reload();
   return true;
+}
+
+export function executeCutoverReload(
+  targetUrl: string | null,
+  deps: CutoverNavigationDeps & { storage?: Pick<Storage, 'getItem' | 'setItem'> | null; now?: number } = {},
+): boolean {
+  if (!canPerformCutoverReload(deps.now, deps.storage)) return false;
+  return navigateToCutoverTarget(targetUrl, deps);
 }
 
 export interface UseCutoverStatusOptions {
