@@ -44,6 +44,8 @@ import { ApplicationHeader, WorkspaceUtilityActions } from './ApplicationChrome'
 import { MotionGoogleOneTap, type RegisteredLoginErrorCode } from './googleOneTap';
 import { useOdSilentSignInOneTapAllowed } from './odSilentSignIn';
 import { BlackFridayTopBanner } from './BlackFridayTopBanner';
+import { CutoverBlockingModal, CutoverDevPreviewBar, CutoverTopBanner } from './CutoverNotice';
+import { useCutoverStatus } from './useCutoverStatus';
 import { DesktopUpdatePrompt } from './DesktopUpdatePrompt';
 import { dismissBannerToday, shouldShowBlackFridayBanner, useExploreCampaign, useMinuteCondition } from './campaignAttribution';
 import type { McpEntry } from './pageTracking';
@@ -103,6 +105,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
 
 function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
   const { t, locale } = useI18n();
+  const cutover = useCutoverStatus();
   const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
@@ -793,6 +796,16 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     <StudioToastViewport {...navigationToast} />
     <StudioConnectionToast reconnecting={reconnecting} />
     <DesktopUpdatePrompt />
+    <CutoverBlockingModal
+      status={cutover.status}
+      checking={cutover.checking}
+      isPreview={cutover.previewPhase !== null}
+      onCheckNow={() => { void cutover.checkNow(); }}
+    />
+    <CutoverDevPreviewBar
+      previewPhase={cutover.previewPhase}
+      onSelectPhase={cutover.setPreviewPhase}
+    />
     {archives.manager}
     <Dialog.Root open={sidebarOpen && narrow && editorActive && !mobileEditorGate} onOpenChange={setSidebarOpen}>
     <div ref={applicationRef} className="om-application" data-embedded={presentation.embedded} data-host-chrome={hostChrome} data-has-bf-banner={bfBannerVisible || undefined} data-navigation-collapsed={navigationCollapsed}>
@@ -806,6 +819,11 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         onOpenScenario={workflowsEnabled ? (id, runId) => openScenario(id, runId) : undefined}
         onOpenScenarioHub={workflowsEnabled ? () => openScenarioHub() : undefined}
         onNavigate={openStudio} onNavigateSound={openAudioNav} />
+      <CutoverTopBanner
+        status={cutover.status}
+        dismissed={cutover.bannerDismissed}
+        onDismiss={cutover.dismissBanner}
+      />
       <AuthRecoveryNotice
         signedIn={!guestMode && Boolean(workspace.status)}
         onRetry={workspace.retryConnection}
