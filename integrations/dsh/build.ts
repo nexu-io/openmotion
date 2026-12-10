@@ -31,6 +31,11 @@ export async function buildPlugin(output: string): Promise<void> {
   for (const filename of await readdir(locales)) {
     await copyFile(path.join(locales, filename), path.join(output, "locale", filename));
   }
+  const docs = path.join(directory, "plugin/docs");
+  await mkdir(path.join(output, "docs"), { recursive: true });
+  for (const filename of await readdir(docs)) {
+    await copyFile(path.join(docs, filename), path.join(output, "docs", filename));
+  }
   await copyFile(
     path.join(directory, "plugin/src/style.css"),
     path.join(output, "lib/style.css"),

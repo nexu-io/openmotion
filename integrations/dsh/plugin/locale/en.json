@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "OpenMotion",
-    "description": "Browse projects, templates and assets, and edit in Studio beside the agent."
+    "description": "Browse projects, templates and assets, and edit in Studio beside the agent.",
+    "detail": "docs/DETAIL.md"
   }
 }

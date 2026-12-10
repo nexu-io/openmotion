@@ -7,8 +7,9 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
-    "./package.json": "./package.json",
-    "./locale/*.json": "./locale/*.json"
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
   },
   "dsh": {
     "bundle": {
@@ -28,6 +29,7 @@
     "lib",
     "locale/*.json",
     "cordis.patch.yml",
+    "docs/*.md",
     "LICENSE",
     "remix-icon-LICENSE.txt",
     "remix-icon-NOTICE.txt",
