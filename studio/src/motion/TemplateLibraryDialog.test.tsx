@@ -2029,6 +2029,7 @@ it('falls back to creating a fresh project with a friendly notice when editable 
     expect(queued?.projectId).toBe('proj-fallback-1');
     expect(queued?.mode).toBe('template');
     expect(queued?.prompt).toContain('参考创作');
+    expect(queued?.prompt).toContain('原创无版权配乐');
     expect(queued?.prompt).not.toContain('已克隆至当前项目');
     expect(useAgentPanelStore.getState().columnOpen).toBe(true);
   } finally {
