@@ -17,6 +17,14 @@ test('README installation instructions and executable examples retain their full
   assert.notEqual(documentationContract('~~~sh\nnode a.mjs\n~~~'), documentationContract('~~~sh\nnode b.mjs\n~~~'));
 });
 
+test('Arabic installation sections retain their full gate', () => {
+  const before = '# نظرة عامة\nنص أصلي\n## التثبيت من المصدر\nاختر المضيف.\n### يدوي\nاحتفظ بالإعداد.\n## عرض\nفيلم.\n';
+  assert.equal(documentationContract(before), documentationContract(before.replace('نص أصلي', 'نص جديد')));
+  for (const [from, to] of [['اختر المضيف.', 'استنتج المضيف.'], ['احتفظ بالإعداد.', 'أزِل الإعداد.']]) {
+    assert.notEqual(documentationContract(before), documentationContract(before.replace(from, to)));
+  }
+});
+
 test('only presentation documents skip Studio and cloud checks', () => {
   assert.equal(classifyChanges(['README.md', 'docs/README.ja.md']).full, false);
   assert.equal(classifyChanges(['README.md']).maintainability, false);
