@@ -8,6 +8,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import os from 'node:os';
 import path from 'node:path';
 import { DesktopAuthHandoffManager, verifyElectronSessionDelivered } from './auth-handoff.ts';
+import { applyMigrationPreferences, parseMigrationPreferences, type MigrationPreferences } from './migration-demo-preferences.ts';
 
 declare const __MIGRATION_DEMO_UI_CSS__: string;
 const origin = 'http://127.0.0.1:4173';
@@ -44,7 +45,11 @@ function isolatedProfile() {
 }
 
 let profile: string;
-try { profile = isolatedProfile(); } catch {
+let migratedPreferences: MigrationPreferences | undefined;
+try {
+  migratedPreferences = parseMigrationPreferences(process.env.MOTION_MIGRATION_DEMO_PREFERENCES);
+  profile = isolatedProfile();
+} catch {
   // No application data path may be touched on a rejected invocation.
   process.exit(1);
 }
@@ -212,6 +217,10 @@ async function run() {
   });
   await win.loadURL(origin);
   if (httpStatus !== 200) throw new Error('Studio did not load successfully.');
+  if (migratedPreferences !== undefined) {
+    await applyMigrationPreferences(win, origin, profile, jobId, migratedPreferences);
+    if (httpStatus !== 200) throw new Error('Studio preference reload failed.');
+  }
   const verified = await getIdentity();
   result = await request<MigrationResult>(route + '/result');
   if (verified.authMethod !== 'session_cookie' || verified.user.id !== identity.user.id ||
