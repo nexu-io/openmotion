@@ -96,6 +96,16 @@ function isSafeHttpsUrl(value: unknown): value is string {
   }
 }
 
+/**
+ * Validates the target of a catalogue redirect before it becomes a `Location` header. Catalogue
+ * metadata is authored remotely, so a value that is not an absolute HTTPS URL without credentials
+ * must not be handed to the browser; the poster, cover and preview paths gate their URLs the same
+ * way.
+ */
+export function safeCatalogRedirectLocation(value: unknown): string | undefined {
+  return isSafeHttpsUrl(value) ? value : undefined;
+}
+
 export function buildTemplateRecipe(template: GalleryTemplate): string {
   const workflow = templateWorkflow(template);
   const editable = isEditableTemplate(template);
@@ -690,7 +700,7 @@ export class CatalogService implements CatalogPort {
       'poster.jpg': card.posterUrl, 'preview.webm': card.previewUrl,
       'motion.md': card.motionDocumentUrl, 'preview.html': card.motionGuideUrl,
     } : {};
-    const location = file?.remoteUrl ?? links[path];
+    const location = safeCatalogRedirectLocation(file?.remoteUrl ?? links[path]);
     if (location) return {
       ...headers, kind: 'redirect', location, mimeType: file?.mimeType ?? mimeTypeForPath(path),
       metadata: file?.metadata ?? null,
