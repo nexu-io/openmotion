@@ -18,6 +18,7 @@ export type AutoUpdaterLike = {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
   allowPrerelease?: boolean;
+  allowDowngrade?: boolean;
   channel?: string | null;
   setFeedURL: (options: GenericUpdateFeedOptions) => void;
   on: (event: string, listener: (...args: any[]) => void) => unknown;
@@ -420,6 +421,10 @@ export class DesktopUpdaterController {
         url: this.feedConfig.url,
         channel: this.feedConfig.channel,
       });
+      // electron-updater enables downgrades as a side effect of assigning
+      // channel. Repointing a stable feed at an older manifest must only
+      // stop new updates, not silently downgrade already-installed clients.
+      if (this.feedConfig.channel === 'stable') updater.allowDowngrade = false;
 
       updater.on('checking-for-update', () => {
         this.setState({ status: 'checking', message: undefined });

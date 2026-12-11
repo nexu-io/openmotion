@@ -736,8 +736,17 @@ test('resolveDesktopReleaseVersion implements Scheme A monotonic SemVer and Wind
   assert.throws(() => resolveDesktopReleaseVersion({ baseVersion: '0.2.1', channel: 'test', runNumber: 70000 }));
 });
 
-test('DesktopUpdaterController enables allowPrerelease on test channel and disables it on stable', async () => {
+test('DesktopUpdaterController preserves test channel downgrade behavior and keeps stable updates monotonic', async () => {
+  // Match electron-updater's channel setter: setting a channel enables downgrades.
+  const channelSetter = {
+    get channel() { return this.selectedChannel; },
+    set channel(value) {
+      this.selectedChannel = value;
+      this.allowDowngrade = true;
+    },
+  };
   const testFake = createFakeAutoUpdater();
+  Object.defineProperty(testFake.updater, 'channel', Object.getOwnPropertyDescriptor(channelSetter, 'channel'));
   const testController = new DesktopUpdaterController({
     currentVersion: '0.2.1',
     isPackaged: true,
@@ -746,9 +755,11 @@ test('DesktopUpdaterController enables allowPrerelease on test channel and disab
   });
   await testController.checkForUpdates();
   assert.equal(testFake.updater.allowPrerelease, true);
+  assert.equal(testFake.updater.allowDowngrade, true);
   assert.equal(testFake.updater.channel, 'test');
 
   const stableFake = createFakeAutoUpdater();
+  Object.defineProperty(stableFake.updater, 'channel', Object.getOwnPropertyDescriptor(channelSetter, 'channel'));
   const stableController = new DesktopUpdaterController({
     currentVersion: '0.2.1',
     isPackaged: true,
@@ -757,6 +768,7 @@ test('DesktopUpdaterController enables allowPrerelease on test channel and disab
   });
   await stableController.checkForUpdates();
   assert.equal(stableFake.updater.allowPrerelease, false);
+  assert.equal(stableFake.updater.allowDowngrade, false);
   assert.equal(stableFake.updater.channel, 'stable');
 });
 
