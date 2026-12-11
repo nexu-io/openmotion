@@ -129,8 +129,9 @@ The commands and snippets below use `openmotion` as an example name. Use **only*
    - **CLI hosts without a built-in browser (Codex CLI / Claude Code)**:
      - **Codex CLI**: run `codex mcp login openmotion` directly in the shell with a generous timeout (`180–300s`). It automatically opens the user's system browser and listens for the OAuth callback (continue on exit `0`; report briefly and stop on non-zero exit).
      - **Claude Code**: run `claude mcp login openmotion` directly with a generous timeout (`180–300s`). If the shell reports stdin is not a terminal, launch it inside a PTY and poll the log until authentication completes (if the browser did not open, share the printed authorization URL):
-       - macOS: `script -qF /tmp/openmotion-login.log claude mcp login openmotion < /dev/null > /dev/null 2>&1 &`
-       - Linux: `script -qfc "claude mcp login openmotion" /tmp/openmotion-login.log > /dev/null 2>&1 &`
+       - macOS: `log=$(mktemp); script -qF "$log" claude mcp login openmotion < /dev/null > /dev/null 2>&1 & echo "$log"`
+       - Linux: `log=$(mktemp); script -qfc "claude mcp login openmotion" "$log" > /dev/null 2>&1 & echo "$log"`
+       - The command echoes the log path. Poll that file for the authorization URL, then remove it (`rm -f <path>`) after sign-in.
        - Once authenticated (`Authenticated with` / exit `0`), proceed immediately to Step 3. If denied/failed, report briefly and stop.
 3. **Fallback when shell cannot open a browser or bind localhost (sandboxed / remote / headless)**:
    - If the host exposes a non-blocking OAuth RPC (e.g. Codex Desktop `config/mcpServer/reload` + `mcpServer/oauth/login` with `{ "name": "openmotion", "timeoutSecs": 300 }`), call it to get `authorizationUrl`, open it in the built-in browser when available or send only the clickable link with a brief note to sign in / click **Allow / 同意授权** and reply when done (never mention onboarding, templates, or internal verification), and end your turn to wait.
