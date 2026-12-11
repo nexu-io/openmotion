@@ -4,10 +4,28 @@ import { test } from 'node:test';
 import { migrationDemoEnabled } from '../../src/routes/migration-demo.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { buildProjectZip } from '../../src/services/project-archive-service.ts';
+import { migrationBegin } from '../../src/services/migration-demo-service.ts';
 
 const origin = 'http://127.0.0.1:4173';
 const base = origin + '/motion-api/migration-demo';
 const hash = (v: string | Buffer) => createHash('sha256').update(v).digest('hex');
+
+test('migration manifest validation preserves the consent title bytes', () => {
+  const projects = [{
+    sourceProjectId: 'synthetic-title',
+    title: '  Synthetic title  ',
+    archiveSha256: hash('synthetic'),
+    bytes: 9,
+  }];
+  const input = {
+    jobId: randomUUID(), sourceInstallation: randomUUID(), pairingChallenge: hash('synthetic'),
+    manifestHash: hash(JSON.stringify(projects)), projects,
+  };
+  assert.equal(hash(JSON.stringify(migrationBegin.parse(input).projects)), input.manifestHash);
+  for (const title of ['   ', 'Invalid\nTitle', 'a'.repeat(101)]) {
+    assert.equal(migrationBegin.safeParse({ ...input, projects: [{ ...projects[0], title }] }).success, false);
+  }
+});
 
 test('migration demo requires explicit local mock-only configuration', () => {
   const config = parseConfig({

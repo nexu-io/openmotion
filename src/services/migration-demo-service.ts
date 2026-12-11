@@ -22,7 +22,9 @@ export const migrationJobId = z.string().uuid();
 export const migrationVerifier = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const projectSpec = z.object({
   sourceProjectId: migrationProjectId,
-  title: z.string().trim().min(1).max(100),
+  // Hash the exact consent fields, not a schema-transformed title. The archive
+  // service normalizes the display title only after the manifest is verified.
+  title: z.string().min(1).max(100).refine(title => title.trim().length > 0 && !/[\x00-\x1f]/.test(title)),
   archiveSha256: hex,
   bytes: z.number().int().min(1).max(MIGRATION_DEMO_MAX_BYTES),
 }).strict();
