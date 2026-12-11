@@ -82,7 +82,7 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
     return response.json();
   }
   const zip = buildProjectZip(new Map([
-    ['index.html', Buffer.from('<!doctype html><html><body><div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="3"><div data-start="0" data-duration="3" data-track-index="0">Synthetic migration</div></div></body></html>')],
+    ['index.html', Buffer.from('<!doctype html><html><body><div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="3" data-no-timeline><div data-start="0" data-duration="3" data-track-index="0">Synthetic migration</div></div></body></html>')],
   ]));
   const sourceInstallation = randomUUID();
   const projects = [{ sourceProjectId: 'demo-' + randomUUID(), title: 'Synthetic demo', archiveSha256: hash(zip), bytes: zip.length }];
@@ -198,6 +198,46 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
   assert.equal(trash.status, 200);
   await assertTrashed(unavailableCopy.projectId, true);
   await post(unavailable + '/finalize', proof, 400);
+
+  // A valid selected project cannot mask a second rejected project.
+  const malformed = buildProjectZip(new Map([['index.html', Buffer.from('<html><body>Ordinary design</body></html>')]]));
+  const blockedProject = { sourceProjectId: 'design', title: 'Synthetic design', archiveSha256: hash(malformed), bytes: malformed.length };
+  const mixed = await begin([...projects, blockedProject], randomUUID());
+  const goodTicket = (await post(mixed + '/ticket', ticketBody)).ticket;
+  const good = await fetch(base + mixed + '/upload/' + sourceProjectId, {
+    method: 'PUT', headers: { authorization: 'Bearer ' + goodTicket }, body: new Uint8Array(zip),
+  });
+  assert.equal(good.status, 200);
+  const badProof = { ...proof, sourceProjectId: blockedProject.sourceProjectId };
+  const badTicket = (await post(mixed + '/ticket', badProof)).ticket;
+  const bad = await fetch(base + mixed + '/upload/design', {
+    method: 'PUT', headers: { authorization: 'Bearer ' + badTicket }, body: new Uint8Array(malformed),
+  });
+  assert.equal(bad.status, 400);
+  assert.deepEqual((await bad.json()).details, { outcome: 'stay_on_old', reason: 'UNSUPPORTED_KIND' });
+  const blocked = await post(mixed + '/status', proof);
+  assert.equal(blocked.projects[1].state, 'stay_on_old');
+  assert.equal(blocked.projects[1].projectId, undefined);
+  await post(mixed + '/ticket', badProof, 409);
+  await post(mixed + '/finalize', proof, 409);
+  const blockedResult = await fetch(base + mixed + '/result', { headers: { cookie } });
+  assert.notEqual((await blockedResult.json()).state, 'ready');
+
+  // Changing the imported revision before finalization invalidates readiness.
+  const changed = await begin(projects, randomUUID());
+  const changedTicket = (await post(changed + '/ticket', ticketBody)).ticket;
+  const changedUpload = await fetch(base + changed + '/upload/' + sourceProjectId, {
+    method: 'PUT', headers: { authorization: 'Bearer ' + changedTicket }, body: new Uint8Array(zip),
+  });
+  assert.equal(changedUpload.status, 200);
+  const changedId = (await changedUpload.json()).projectId;
+  const changedSource = await (await fetch(origin + '/api/projects/' + changedId + '/files/index.html', { headers: { cookie } })).json();
+  const changedWrite = await fetch(origin + '/api/projects/' + changedId + '/files/index.html', {
+    method: 'PUT', headers: { cookie, origin, 'content-type': 'text/plain', 'if-match': changedSource.version },
+    body: '<html><body>Changed after validation</body></html>',
+  });
+  assert.equal(changedWrite.status, 200);
+  await post(changed + '/finalize', proof, 409);
 
   const revokedSession = await begin(projects, randomUUID());
   const issuedBeforeLogout = (await post(revokedSession + '/ticket', ticketBody)).ticket;

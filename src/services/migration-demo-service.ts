@@ -9,11 +9,11 @@ import { CloudError } from '../contracts/errors.ts';
 import type { Database, DbTransaction } from '../db/client.ts';
 import { asUpdate } from '../db/helpers.ts';
 import { authSessions } from '../db/schema/auth.ts';
-import { readProjectZip } from '../../shared/project-zip.ts';
 import type { ProjectArchiveService, ArchiveImportedProjectEntry } from './project-archive-service.ts';
 import type { WorkspaceService } from './workspace-service.ts';
+import { MIGRATION_DEMO_MAX_BYTES, MIGRATION_PREFLIGHT_VERSION, preflightMigrationArchive, type MigrationPreflightReason } from './migration-demo-preflight.ts';
 
-export const MIGRATION_DEMO_MAX_BYTES = 20 * 1024 * 1024;
+export { MIGRATION_DEMO_MAX_BYTES } from './migration-demo-preflight.ts';
 const JOB_TTL_MS = 30 * 60 * 1000;
 const TICKET_TTL_MS = 120_000;
 const hex = z.string().regex(/^[a-f0-9]{64}$/);
@@ -36,10 +36,12 @@ export const migrationBegin = z.object({
   projects: z.array(projectSpec).max(20),
 }).strict();
 type Begin = z.infer<typeof migrationBegin>;
+type ImportedCopy = ArchiveImportedProjectEntry & { preflightVersion?: number };
 type Item = z.infer<typeof projectSpec> & {
   ticketHash?: string;
   ticketExpires?: number;
-  imported?: ArchiveImportedProjectEntry;
+  imported?: ImportedCopy;
+  rejection?: MigrationPreflightReason;
   owned?: boolean;
   revoked?: boolean;
 };
@@ -64,7 +66,7 @@ const ledger = pgTable('migration_demo_ledger', {
   sourceProjectId: text('source_project_id').notNull(),
   manifestHash: text('manifest_hash').notNull(),
   ownerJob: uuid('owner_job').notNull(),
-  result: jsonb('result').$type<ArchiveImportedProjectEntry>(),
+  result: jsonb('result').$type<ImportedCopy>(),
   revoked: integer('revoked').notNull().default(0),
   reused: integer('reused').notNull().default(0),
 }, t => [primaryKey({ columns: [t.workspaceId, t.sourceInstallation, t.sourceProjectId, t.manifestHash] })]);
@@ -74,13 +76,24 @@ function fail(message: string, status = 409): never {
     message, { status, applied: false });
 }
 
+function stayOnOld(reason: MigrationPreflightReason, status = 400): never {
+  throw new CloudError(status === 409 ? 'REQUEST_ID_CONFLICT' : 'INVALID_ARGUMENT',
+    'This project cannot be migrated. Continue using the old client.',
+    { status, applied: false, details: { outcome: 'stay_on_old', reason } });
+}
+
+function verified(copy: ImportedCopy | undefined): copy is ImportedCopy {
+  return copy?.preflightVersion === MIGRATION_PREFLIGHT_VERSION;
+}
+
 function view(job: Job) {
   return {
     jobId: job.jobId, state: job.state, manifestHash: job.manifestHash,
     workspaceId: job.workspaceId, userId: job.userId,
     projects: job.projects.map(p => ({
       sourceProjectId: p.sourceProjectId, title: p.title,
-      state: p.revoked ? 'revoked' : p.imported ? 'imported' : 'pending',
+      state: p.revoked ? 'revoked' : p.rejection || (p.imported && !verified(p.imported)) ? 'stay_on_old' : p.imported ? 'imported' : 'pending',
+      ...(p.rejection ? { reason: p.rejection } : p.imported && !verified(p.imported) ? { reason: 'PREFLIGHT_UNAVAILABLE' } : {}),
       projectId: p.imported?.projectId,
     })),
   };
@@ -95,6 +108,7 @@ export class MigrationDemoService {
   // requests waiting for a job lock cannot starve the nested archive receipt
   // transaction of a pool connection. Database locks still fence the ledger.
   private queue: Promise<void> = Promise.resolve();
+  private preflightQueue: Promise<void> = Promise.resolve();
 
   async initialize() {
     await this.deps.db.execute(sql`CREATE TABLE IF NOT EXISTS migration_demo_jobs (
@@ -116,6 +130,7 @@ export class MigrationDemoService {
     return this.withJob(input.jobId, async current => {
       if (current.pairingChallenge !== input.pairingChallenge || current.sourceInstallation !== input.sourceInstallation ||
         current.manifestHash !== input.manifestHash) fail('Job already exists.');
+      if (current.state === 'ready') await this.assertReadyCopies(current, await this.boundAuth(current));
       return { jobId: current.jobId, state: current.state };
     });
   }
@@ -162,7 +177,11 @@ export class MigrationDemoService {
 
   async confirm(id: string, auth: AuthContext) {
     return this.withJob(id, async job => {
-      if (job.state !== 'pairing') { this.owner(job, auth); return view(job); }
+      if (job.state !== 'pairing') {
+        this.owner(job, auth);
+        if (job.state === 'ready') await this.assertReadyCopies(job, auth);
+        return view(job);
+      }
       if (job.expiresAt <= Date.now() || auth.role !== 'owner' || auth.authMethod !== 'session_cookie' || !auth.sessionId) fail('Migration is not eligible.');
       job.userId = auth.userId;
       job.workspaceId = auth.workspaceId;
@@ -175,12 +194,17 @@ export class MigrationDemoService {
   async result(id: string, auth: AuthContext) {
     return this.withJob(id, async job => {
       if (job.state !== 'pairing') this.owner(job, auth);
+      if (job.state === 'ready') await this.assertReadyCopies(job, auth);
       return view(job);
     });
   }
 
   async status(id: string, verifier: string) {
-    return this.withJob(id, async job => { this.proof(job, verifier); return view(job); });
+    return this.withJob(id, async job => {
+      this.proof(job, verifier);
+      if (job.state === 'ready') await this.assertReadyCopies(job, await this.boundAuth(job));
+      return view(job);
+    });
   }
 
   private key(job: Job, item: Item) {
@@ -206,6 +230,9 @@ export class MigrationDemoService {
   }
 
   private async recordReuse(job: Job, item: Item, tx: DbTransaction, row: typeof ledger.$inferSelect) {
+    // A legacy receipt predates the compatibility gate. Neither a retry nor
+    // a new job may turn that unchecked copy into a readiness receipt.
+    if (!verified(row.result ?? undefined)) stayOnOld('PREFLIGHT_UNAVAILABLE', 409);
     if (row.ownerJob !== job.jobId) {
       await tx.update(ledger).set(asUpdate(ledger, { reused: 1 })).where(this.ledgerFilter(job, item));
     }
@@ -218,6 +245,7 @@ export class MigrationDemoService {
       this.proof(job, verifier); this.active(job); await this.boundAuth(job);
       const item = job.projects.find(p => p.sourceProjectId === projectId);
       if (!item) fail('Project is not in consent manifest.', 403);
+      if (item.rejection) stayOnOld(item.rejection, 409);
       const row = await this.getLedger(job, item, tx);
       if (row?.result) {
         await this.recordReuse(job, item, tx, row);
@@ -233,12 +261,39 @@ export class MigrationDemoService {
 
   async upload(id: string, projectId: string, ticket: string, bytes: Buffer) {
     // Consume the credential in a committed transaction before parsing/importing.
-    await this.withJob(id, async job => {
+    const spec = await this.withJob(id, async job => {
       this.active(job);
       const item = job.projects.find(p => p.sourceProjectId === projectId);
       if (!item || (!item.ticketHash || !timingSafeStringEqual(item.ticketHash, sha256Hex(ticket))) || (item.ticketExpires ?? 0) <= Date.now()) fail('Upload ticket expired or invalid.', 403);
       delete item.ticketHash; delete item.ticketExpires;
+      return { title: item.title, archiveSha256: item.archiveSha256, bytes: item.bytes };
     });
+    // Byte mismatch may be retried with the original frozen bytes. A
+    // deterministic preflight rejection of those exact bytes is persisted
+    // before returning the per-project stay-on-old outcome.
+    if (bytes.length !== spec.bytes || sha256Hex(bytes) !== spec.archiveSha256) fail('Archive does not match consent manifest.', 400);
+    const run = this.preflightQueue.then(async () => {
+      // Recheck authorization before potentially expensive local decoding;
+      // the import transaction independently checks it again after decoding.
+      await this.withJob(id, async job => {
+        this.active(job);
+        await this.boundAuth(job);
+        const item = job.projects.find(p => p.sourceProjectId === projectId)!;
+        if (item.rejection) stayOnOld(item.rejection, 409);
+      });
+      return preflightMigrationArchive({ ...spec, archive: bytes });
+    });
+    this.preflightQueue = run.then(() => undefined, () => undefined);
+    const preflight = await run;
+    if (preflight.outcome === 'stay_on_old') {
+      await this.withJob(id, async job => {
+        this.active(job);
+        await this.boundAuth(job);
+        const item = job.projects.find(p => p.sourceProjectId === projectId)!;
+        item.rejection = preflight.reason;
+      });
+      stayOnOld(preflight.reason);
+    }
     // Persist the ledger owner *before* the independent archive/create
     // receipts commit. After a crash, a different job cannot take ownership
     // of a copy already created by this job but not yet attached to the ledger.
@@ -246,17 +301,16 @@ export class MigrationDemoService {
       this.active(job);
       await this.boundAuth(job);
       const item = job.projects.find(p => p.sourceProjectId === projectId)!;
-      if (bytes.length !== item.bytes || sha256Hex(bytes) !== item.archiveSha256) fail('Archive does not match consent manifest.', 400);
-      let files: Map<string, Buffer>;
-      try { files = readProjectZip(bytes); } catch { fail('Invalid project ZIP.', 400); }
-      if (!files.has('index.html') || files.has('openmotion-projects.json')) fail('Expected a single standalone composition.', 400);
+      if (item.rejection) stayOnOld(item.rejection, 409);
       const row = await this.claim(job, item, tx);
       if (!row.result && row.ownerJob !== id) fail('Another migration owns the pending import.');
+      if (row.result && !verified(row.result)) stayOnOld('PREFLIGHT_UNAVAILABLE', 409);
     });
     return this.withJob(id, async (job, tx) => {
       this.active(job);
       const auth = await this.boundAuth(job);
       const item = job.projects.find(p => p.sourceProjectId === projectId)!;
+      if (item.rejection) stayOnOld(item.rejection, 409);
       const row = (await this.getLedger(job, item, tx))!;
       if (!row.result && row.ownerJob !== id) fail('Another migration owns the pending import.');
       if (!row.result) {
@@ -265,7 +319,7 @@ export class MigrationDemoService {
         const imported = await this.deps.archives.importProjects(auth, {
           requestId, zipBytes: bytes, migrationTitle: item.title,
         });
-        const result = imported.imported[0];
+        const result: ImportedCopy = { ...imported.imported[0], preflightVersion: MIGRATION_PREFLIGHT_VERSION };
         await tx.update(ledger).set(asUpdate(ledger, { result })).where(and(
           eq(ledger.workspaceId, key.workspaceId), eq(ledger.sourceInstallation, key.sourceInstallation),
           eq(ledger.sourceProjectId, key.sourceProjectId), eq(ledger.manifestHash, key.manifestHash),
@@ -282,11 +336,21 @@ export class MigrationDemoService {
       this.proof(job, verifier);
       if (job.state !== 'ready') this.active(job);
       const auth = await this.boundAuth(job);
-      if (job.projects.some(p => !p.imported || p.revoked)) fail('Selected projects are not ready.');
-      for (const item of job.projects) await this.deps.workspace.getProject(auth, item.imported!.projectId, { allowTrashed: false });
+      await this.assertReadyCopies(job, auth);
       job.state = 'ready';
       return view(job);
     });
+  }
+
+  private async assertReadyCopies(job: Job, auth: AuthContext) {
+    const rejected = job.projects.find(p => p.rejection);
+    if (rejected?.rejection) stayOnOld(rejected.rejection, 409);
+    if (job.projects.some(p => !p.imported || p.revoked)) fail('Selected projects are not ready.');
+    for (const item of job.projects) {
+      if (!verified(item.imported)) stayOnOld('PREFLIGHT_UNAVAILABLE', 409);
+      const current = await this.deps.workspace.getProject(auth, item.imported.projectId, { allowTrashed: false });
+      if (current.revision !== item.imported.revision) stayOnOld('PREFLIGHT_UNAVAILABLE', 409);
+    }
   }
 
   async cancel(id: string, verifier: string) {
