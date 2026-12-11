@@ -2,6 +2,7 @@
 // upload or copying a browser profile.
 import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import type { BrowserWindow } from 'electron';
 
 const locales = ['en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr'] as const;
@@ -17,6 +18,7 @@ export function validMigrationPreferences(v: unknown): v is MigrationPreferences
 
 export function parseMigrationPreferences(raw: string | undefined): MigrationPreferences | undefined {
   if (raw === undefined) return undefined;
+  if (raw.length > 4096) throw new Error('Invalid local preference handoff.');
   let value: unknown;
   try { value = JSON.parse(raw); } catch { throw new Error('Invalid local preference handoff.'); }
   if (!validMigrationPreferences(value)) throw new Error('Invalid local preference handoff.');
@@ -29,6 +31,7 @@ type PreferenceWindow = Pick<BrowserWindow, 'loadURL' | 'webContents'>;
 // validated enums, never arbitrary script, old localStorage or session bytes.
 export async function applyMigrationPreferences(
   win: PreferenceWindow, origin: string, profile: string, jobId: string, preferences: MigrationPreferences,
+  assertLoaded: () => void = () => {},
 ): Promise<void> {
   if (!validMigrationPreferences(preferences)) throw new Error('Invalid local preference handoff.');
   const receipt = path.join(profile, 'migration-preferences-receipt.json');
@@ -65,6 +68,7 @@ export async function applyMigrationPreferences(
   // consume the persisted choices, then verify both storage and rendered state.
   if (Object.keys(preferences).length) await win.loadURL(origin);
   if (new URL(win.webContents.getURL()).origin !== origin) throw new Error('Unexpected Studio preference reload origin.');
+  assertLoaded();
   const verified = await win.webContents.executeJavaScript(`new Promise(resolve => {
     if (location.origin !== ${originLiteral} || window.top !== window.self) { resolve(false); return; }
     const value = ${payload};
@@ -74,9 +78,12 @@ export async function applyMigrationPreferences(
       try {
         const root = document.documentElement;
         const languageOk = value.locale === undefined || (localStorage.getItem('motion.studio.locale') === value.locale && root.lang === value.locale);
+        const resolvedTheme = value.theme === 'system' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : value.theme;
+        // Studio's boot contract sets data-theme=paper for light and removes
+        // the attribute for dark; also verify its explicit preference token.
         const themeOk = value.theme === undefined || (JSON.parse(localStorage.getItem('hf-studio-ui-preferences') || '{}').theme === value.theme &&
           root.dataset.themePreference === value.theme &&
-          (value.theme === 'system' || (value.theme === 'light' ? root.dataset.theme === 'paper' : root.dataset.theme !== 'paper')));
+          (resolvedTheme === 'light' ? root.dataset.theme === 'paper' : root.dataset.theme === undefined));
         if (languageOk && themeOk) finish(true);
       } catch { finish(false); }
     };
@@ -84,7 +91,7 @@ export async function applyMigrationPreferences(
     timer = setTimeout(() => finish(false), 12000); check();
   })`);
   if (verified !== true) throw new Error('Local preference application was not verified.');
-  const tmp = receipt + '.tmp';
+  const tmp = receipt + '.' + randomUUID() + '.tmp';
   writeFileSync(tmp, JSON.stringify({ jobId, state: 'applied', preferences }), { mode: 0o600, flag: 'wx' });
   renameSync(tmp, receipt);
 }

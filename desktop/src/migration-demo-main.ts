@@ -4,6 +4,7 @@
  * from the previous client.
  */
 import { app, BrowserWindow, dialog, shell } from 'electron';
+import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -218,8 +219,9 @@ async function run() {
   await win.loadURL(origin);
   if (httpStatus !== 200) throw new Error('Studio did not load successfully.');
   if (migratedPreferences !== undefined) {
-    await applyMigrationPreferences(win, origin, profile, jobId, migratedPreferences);
-    if (httpStatus !== 200) throw new Error('Studio preference reload failed.');
+    await applyMigrationPreferences(win, origin, profile, jobId, migratedPreferences, () => {
+      if (httpStatus !== 200) throw new Error('Studio preference reload failed.');
+    });
   }
   const verified = await getIdentity();
   result = await request<MigrationResult>(route + '/result');
@@ -230,7 +232,7 @@ async function run() {
   await showMigrationResult(result.projects.length ? 'success' : 'skipped', result.projects.map(p => p.title), win);
   const receipt = path.join(profile, path.basename(rawReceipt));
   if (existsSync(receipt)) throw new Error('Activation requires a fresh readiness receipt path.');
-  const temporary = receipt + '.tmp';
+  const temporary = receipt + '.' + randomUUID() + '.tmp';
   writeFileSync(temporary, JSON.stringify({
     jobId, state: 'ready', userId: identity.user.id, workspaceId: identity.activeWorkspaceId,
     projects: result.projects.map(p => ({ sourceProjectId: p.sourceProjectId, projectId: p.projectId })),

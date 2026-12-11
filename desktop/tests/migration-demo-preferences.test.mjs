@@ -35,3 +35,22 @@ test('local preferences require application/readback and never reapply after rec
     await assert.rejects(applyMigrationPreferences(win, origin, profile, 'other', preferences), /mismatch/);
   } finally { rmSync(profile, { recursive: true, force: true }); }
 });
+
+test('does not issue a receipt if write/readback or reload fails; empty scope is local only', async () => {
+  const profile = mkdtempSync(path.join(realpathSync(tmpdir()), 'motion-prefs-test-'));
+  const origin = 'http://127.0.0.1:4173';
+  try {
+    const fail = { loadURL: async () => {}, webContents: { getURL: () => origin, executeJavaScript: async () => false } };
+    await assert.rejects(applyMigrationPreferences(fail, origin, profile, 'job', { locale: 'ja' }), /could not be applied/);
+    assert.throws(() => readFileSync(path.join(profile, 'migration-preferences-receipt.json')), /ENOENT/);
+    let reloads = 0;
+    const ok = { loadURL: async () => { reloads++; }, webContents: { getURL: () => origin, executeJavaScript: async () => true } };
+    await assert.rejects(applyMigrationPreferences(ok, origin, profile, 'job', { theme: 'dark' }, () => { throw Error('reload not ready'); }), /reload not ready/);
+    assert.throws(() => readFileSync(path.join(profile, 'migration-preferences-receipt.json')), /ENOENT/);
+    reloads = 0;
+    await applyMigrationPreferences(ok, origin, profile, 'job', {});
+    assert.equal(reloads, 0);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(profile, 'migration-preferences-receipt.json'), 'utf8')), { jobId: 'job', state: 'applied', preferences: {} });
+    await assert.rejects(applyMigrationPreferences(ok, origin, profile, 'job', { locale: 'en' }), /mismatch/);
+  } finally { rmSync(profile, { recursive: true, force: true }); }
+});
