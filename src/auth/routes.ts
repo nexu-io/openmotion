@@ -515,6 +515,31 @@ function parseAuthAttributionCookie(raw: string | undefined): {
 }
 
 /**
+ * A consent token records the user, workspace and client shown on the consent screen. Approval must
+ * match the user and the client, and it must match the recorded workspace unless the request carries
+ * an explicit workspace selection: the consent screen offers that selector to accounts with more
+ * than one workspace, and `resolveBrowserSession` has already verified membership for the selection.
+ * Without a selection the recorded workspace still has to match, so a session that moved between
+ * rendering the form and submitting it cannot bind the code to an unshown workspace.
+ */
+export function oauthConsentRecordMatches(
+  record: unknown,
+  expected: { userId: string; workspaceId: string; clientId: string; requireWorkspaceMatch?: boolean },
+): boolean {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+  const candidate = record as Record<string, unknown>;
+  return (
+    typeof candidate.userId === 'string' &&
+    typeof candidate.workspaceId === 'string' &&
+    typeof candidate.clientId === 'string' &&
+    timingSafeStringEqual(candidate.userId, expected.userId) &&
+    (expected.requireWorkspaceMatch === false ||
+      timingSafeStringEqual(candidate.workspaceId, expected.workspaceId)) &&
+    timingSafeStringEqual(candidate.clientId, expected.clientId)
+  );
+}
+
+/**
  * Mounts:
  * - `/auth/login`, `/auth/callback`, `/auth/logout`, `/auth/me`
  * - `/auth/desktop/start`, `/auth/desktop/exchange`
@@ -2028,8 +2053,20 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           400,
         );
       }
-      const parsed = JSON.parse(stored) as { userId: string; clientId: string };
-      if (!timingSafeStringEqual(parsed.userId, auth.userId) || parsed.clientId !== fields.client_id) {
+      const parsed = JSON.parse(stored) as unknown;
+      if (
+        !oauthConsentRecordMatches(parsed, {
+          userId: auth.userId,
+          workspaceId: auth.workspaceId,
+          clientId: String(fields.client_id ?? ''),
+          // An explicit selection is the workspace the user chose on the consent screen, so the
+          // recorded workspace does not have to match it; membership is checked when the session is
+          // resolved with that id.
+          requireWorkspaceMatch: !(
+            typeof fields.selected_workspace_id === 'string' && isUuid(fields.selected_workspace_id)
+          ),
+        })
+      ) {
         return c.json({ error: 'access_denied', error_description: 'Consent token mismatch' }, 403);
       }
     }
