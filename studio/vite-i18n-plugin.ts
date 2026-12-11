@@ -14,6 +14,14 @@ import {
 
 const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
+// Shared multi-locale modules come from the manifest, so the HMR allowlist and the
+// bundled sources cannot drift apart again.
+const SHARED_LOCALE_MODULES = new Set(
+  I18N_EXTENSION_SOURCES.flatMap(source =>
+    source.kind === 'multi-locale-json' && source.path.startsWith('shared/') ? [source.path] : [],
+  ),
+);
+
 const VIRTUAL_META_ID = 'virtual:openmotion-i18n/meta';
 const RESOLVED_META_ID = '\0openmotion-i18n/meta.js';
 const VIRTUAL_LOCALE_PREFIX = 'virtual:openmotion-i18n/locale/';
@@ -113,9 +121,10 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
   };
 }
 
-function isLocaleJsonFile(absolutePath: string): boolean {
+export function isLocaleJsonFile(absolutePath: string): boolean {
   const relative = path.relative(repoRoot, absolutePath).split(path.sep).join('/');
-  return relative === 'shared/asset-name-ui.json' || (relative.startsWith('studio/src/i18n/') && relative.endsWith('.json'));
+  if (SHARED_LOCALE_MODULES.has(relative)) return true;
+  return relative.startsWith('studio/src/i18n/') && relative.endsWith('.json');
 }
 
 /**
