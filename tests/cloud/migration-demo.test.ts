@@ -1,10 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { migrationDemoEnabled } from '../../src/routes/migration-demo.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { buildProjectZip } from '../../src/services/project-archive-service.ts';
 
+// Byte-identical catalogue from the old demo tests. All excluded values are
+// inert markers, not credential material or real user paths.
+const classification = JSON.parse(readFileSync(new URL('./fixtures/migration-demo/data-classification.json', import.meta.url), 'utf8')) as {
+  selected: { sourceProjectId: string; title: string; archive: Record<string, string> };
+  excluded: { id: string; path: string; content: string }[];
+  otherProjects: string[];
+  pendingAcceptance: { id: string; side: string; reason: string }[];
+};
 const origin = 'http://127.0.0.1:4173';
 const base = origin + '/motion-api/migration-demo';
 const hash = (v: string | Buffer) => createHash('sha256').update(v).digest('hex');
@@ -63,11 +73,15 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
     assert.equal(response.status, expected, route);
     return response.json();
   }
-  const zip = buildProjectZip(new Map([
-    ['index.html', Buffer.from('<!doctype html><html><body><div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="3"><div data-start="0" data-duration="3" data-track-index="0">Synthetic migration</div></div></body></html>')],
-  ]));
+  const zip = buildProjectZip(new Map(Object.entries(classification.selected.archive).map(
+    ([name, contents]) => [name, Buffer.from(contents)],
+  )));
   const sourceInstallation = randomUUID();
-  const projects = [{ sourceProjectId: 'demo-' + randomUUID(), title: 'Synthetic demo', archiveSha256: hash(zip), bytes: zip.length }];
+  const projects = [{
+    sourceProjectId: classification.selected.sourceProjectId,
+    title: classification.selected.title,
+    archiveSha256: hash(zip), bytes: zip.length,
+  }];
   const proof = { verifier };
   async function begin(selected = projects, installation = sourceInstallation) {
     const jobId = randomUUID();
@@ -83,9 +97,23 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
     await post('/' + jobId + '/confirm', {}, 200, true);
     return '/' + jobId;
   }
+  // Reject extra local metadata at the manifest boundary; no local profiles
+  // or absolute paths are an allowed part of the request contract.
+  await post('/begin', {
+    jobId: randomUUID(), sourceInstallation, pairingChallenge: hash(verifier),
+    manifestHash: hash(JSON.stringify(projects)), projects,
+    localMetadata: classification.excluded[0].content,
+  }, 400);
+  const additionalProjectMetadata = [{ ...projects[0], localMetadata: classification.excluded[0].content }];
+  await post('/begin', {
+    jobId: randomUUID(), sourceInstallation, pairingChallenge: hash(verifier),
+    manifestHash: hash(JSON.stringify(additionalProjectMetadata)), projects: additionalProjectMetadata,
+  }, 400);
   const first = await begin();
   await post(first + '/status', { verifier: randomBytes(32).toString('base64url') }, 403);
-  await post(first + '/ticket', { ...proof, sourceProjectId: 'unselected' }, 403);
+  for (const id of classification.otherProjects) {
+    await post(first + '/ticket', { ...proof, sourceProjectId: id }, 403);
+  }
   await post(first + '/finalize', proof, 409);
   const sourceProjectId = projects[0].sourceProjectId;
   const ticketBody = { ...proof, sourceProjectId };
@@ -97,6 +125,10 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
     assert.equal(response.status, expected);
     return response.json();
   };
+  // T01: measure the actual ticket expiry on a separate pending job. No
+  // database clock mutation, no shared fixture reuse, no network outside loopback.
+  const expiringJob = process.env.RUN_MIGRATION_DEMO_EXPIRY === '1' ? await begin(projects, randomUUID()) : undefined;
+  const expiringTicket = expiringJob ? await post(expiringJob + '/ticket', ticketBody) : undefined;
   const issued = await post(first + '/ticket', ticketBody);
   const ttl = Date.parse(issued.expiresAt) - Date.now();
   assert.ok(ttl > 0 && ttl <= 120_000);
@@ -106,6 +138,20 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
   ticket = (await post(first + '/ticket', ticketBody)).ticket;
   const imported = await upload(ticket, zip, 200);
   await upload(ticket, zip, 403);
+  // X02/U01: verify the actual persisted cloud file list, not just the
+  // acknowledgement. The same standalone composition is exported by old.
+  async function assertOnlySelectedFile(projectId: string) {
+    const listing = await fetch(origin + '/api/projects/' + projectId + '/files', { headers: { cookie } });
+    assert.equal(listing.status, 200);
+    const { files } = await listing.json();
+    assert.deepEqual(files.map((file: { path: string }) => file.path).sort(), Object.keys(classification.selected.archive).sort());
+    for (const [name, contents] of Object.entries(classification.selected.archive)) {
+      const file = await fetch(origin + '/api/projects/' + projectId + '/files/' + name, { headers: { cookie } });
+      assert.equal(file.status, 200);
+      assert.equal((await file.json()).content, contents);
+    }
+  }
+  await assertOnlySelectedFile(imported.projectId);
   const ready = await post(first + '/finalize', proof);
   assert.equal(ready.state, 'ready');
   assert.equal(ready.projects[0].projectId, imported.projectId);
@@ -133,8 +179,22 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
   assert.equal(leftReceipt.projectId, rightReceipt.projectId);
   assert.ok(leftReceipt.projectId);
 
+  // X03/U02/R01: empty scope and cancellation never grant a new upload.
   const skipped = await begin([]);
-  assert.equal((await post(skipped + '/finalize', proof)).state, 'ready');
+  await post(skipped + '/ticket', ticketBody, 403);
+  const skippedReady = await post(skipped + '/finalize', proof);
+  assert.equal(skippedReady.state, 'ready');
+  assert.deepEqual(skippedReady.projects, []);
+  const canceled = await begin(projects, randomUUID());
+  const canceledTicket = (await post(canceled + '/ticket', ticketBody)).ticket;
+  await post(canceled + '/cancel', proof);
+  await post(canceled + '/ticket', ticketBody, 409);
+  await post(canceled + '/finalize', proof, 409);
+  const canceledUpload = await fetch(base + canceled + '/upload/' + sourceProjectId, {
+    method: 'PUT', headers: { authorization: 'Bearer ' + canceledTicket }, body: new Uint8Array(zip),
+  });
+  assert.equal(canceledUpload.status, 409);
+  assert.equal((await post(canceled + '/revoke', {}, 200, true)).projects[0].state, 'pending');
   // This independent installation owns a distinct copy; cancel and trash only that copy.
   const third = await begin(projects, randomUUID());
   const newTicket = (await post(third + '/ticket', ticketBody)).ticket;
@@ -149,6 +209,27 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
   assert.equal(revoked.projects[0].state, 'revoked');
   await assertTrashed(thirdCopy.projectId, true);
   await assertTrashed(imported.projectId, false);
+  // D01/D02: revoke is recoverable trash, not a promise of physical erasure.
+  // Ordinary explicit permanent deletion is only allowed after trash.
+  const deleteCopy = (id: string, requestId: string) => fetch(
+    origin + '/motion-api/projects/' + id + '?requestId=' + requestId,
+    { method: 'DELETE', headers: { ...headers, cookie } },
+  );
+  assert.equal((await deleteCopy(imported.projectId, randomUUID())).status, 400);
+  const deletionRequest = randomUUID();
+  const deleted = await deleteCopy(thirdCopy.projectId, deletionRequest);
+  assert.equal(deleted.status, 200);
+  const deletion = await deleted.json();
+  assert.equal(deletion.deleted, true);
+  assert.ok(deletion.decrementedBlobRefs > 0);
+  const repeatedDelete = await deleteCopy(thirdCopy.projectId, deletionRequest);
+  assert.equal(repeatedDelete.status, 200);
+  assert.equal((await repeatedDelete.json()).replayed, true);
+  assert.equal((await fetch(origin + '/motion-api/projects/' + thirdCopy.projectId, { headers: { cookie } })).status, 404);
+  assert.equal((await fetch(origin + '/api/projects/' + thirdCopy.projectId + '/files/index.html', { headers: { cookie } })).status, 404);
+  await assertOnlySelectedFile(imported.projectId); // other copy still references the same bytes
+  await post(third + '/revoke', {}, 200, true); // repeated revoke is harmless
+  await post(third + '/finalize', proof, 409);
 
   const editedJob = await begin(projects, randomUUID());
   const editedTicket = (await post(editedJob + '/ticket', ticketBody)).ticket;
@@ -181,6 +262,16 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
   await assertTrashed(unavailableCopy.projectId, true);
   await post(unavailable + '/finalize', proof, 400);
 
+  if (expiringJob && expiringTicket) {
+    const remaining = Date.parse(expiringTicket.expiresAt) - Date.now();
+    await delay(Math.max(0, remaining) + 100);
+    const expiredUpload = await fetch(base + expiringJob + '/upload/' + sourceProjectId, {
+      method: 'PUT', headers: { authorization: 'Bearer ' + expiringTicket.ticket }, body: new Uint8Array(zip),
+    });
+    assert.equal(expiredUpload.status, 403);
+    assert.equal((await post(expiringJob + '/status', proof)).projects[0].state, 'pending');
+    await post(expiringJob + '/cancel', proof);
+  }
   const revokedSession = await begin(projects, randomUUID());
   const issuedBeforeLogout = (await post(revokedSession + '/ticket', ticketBody)).ticket;
   assert.equal((await fetch(origin + '/auth/logout', { method: 'POST', headers: { ...headers, cookie } })).status, 200);
@@ -190,4 +281,12 @@ test('local migration pairing, PKCE session, ticket scope, ledger and safe revoc
     method: 'PUT', headers: { authorization: 'Bearer ' + issuedBeforeLogout }, body: new Uint8Array(zip),
   });
   assert.equal(afterLogout.status, 403);
+  const revokedStatus = await post(revokedSession + '/status', proof);
+  assert.equal(revokedStatus.projects[0].state, 'pending');
+  assert.equal(revokedStatus.projects[0].projectId, undefined);
 });
+
+
+for (const item of classification.pendingAcceptance.filter(item => item.side === 'next' || item.side === 'both')) {
+  test.todo(item.id + ': ' + item.reason);
+}
