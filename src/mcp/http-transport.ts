@@ -287,6 +287,31 @@ export function isAllowedMcpOrigin(
   return false;
 }
 
+/** Rate-limit quota and window for `/mcp`, charged once per JSON-RPC message in the request. */
+export const MCP_RATE_LIMIT_MAX = 120;
+export const MCP_RATE_LIMIT_WINDOW_MS = 60_000;
+
+/**
+ * Upper bound on the number of JSON-RPC messages a single POST may carry. The rate limiter charges
+ * one unit per message, so an arbitrarily long batch would let one request spend a workspace's whole
+ * window and lock out every other client of that workspace.
+ *
+ * The cap has to stay strictly below `MCP_RATE_LIMIT_MAX`: a batch of exactly the quota would pass
+ * the rejection check and still drain the window in one request. 100 leaves the window 20 units of
+ * headroom for ordinary single-message calls from other clients.
+ */
+export const MAX_JSON_RPC_BATCH = 100;
+
+if (MAX_JSON_RPC_BATCH >= MCP_RATE_LIMIT_MAX) {
+  throw new Error(
+    'INVALID_CONFIG: MAX_JSON_RPC_BATCH must stay below MCP_RATE_LIMIT_MAX, otherwise one batch can spend the whole /mcp rate-limit window',
+  );
+}
+
+export function isOversizedJsonRpcBatch(parsedBody: unknown): boolean {
+  return Array.isArray(parsedBody) && parsedBody.length > MAX_JSON_RPC_BATCH;
+}
+
 export class McpStreamableHttpHandler {
   private readonly deps: McpHttpTransportDeps;
   private readonly allowedHosts: string[];
@@ -347,10 +372,24 @@ export class McpStreamableHttpHandler {
 
     const method = request.method.toUpperCase();
     const parsedBody = method === 'POST' ? await this.readPostBody(request) : undefined;
+    // Reject an oversized batch before the rate limiter is consulted: the batch length becomes the
+    // charge, and it must not be able to drain the workspace window for other clients.
+    if (isOversizedJsonRpcBatch(parsedBody)) {
+      return jsonRpcErrorResponse(
+        400,
+        -32600,
+        `Invalid Request: JSON-RPC batch exceeds ${MAX_JSON_RPC_BATCH} messages`,
+      );
+    }
     if (this.deps.rateLimiter) {
       // A JSON-RPC envelope can carry multiple messages. A single tool call may itself edit several files.
       const cost = Array.isArray(parsedBody) ? Math.max(1, parsedBody.length) : 1;
-      const rl = await this.deps.rateLimiter.consume(`mcp:${auth.workspaceId}`, 120, 60_000, cost);
+      const rl = await this.deps.rateLimiter.consume(
+        `mcp:${auth.workspaceId}`,
+        MCP_RATE_LIMIT_MAX,
+        MCP_RATE_LIMIT_WINDOW_MS,
+        cost,
+      );
       if (!rl.allowed) {
         const res = jsonRpcErrorResponse(429, -32000, 'MCP rate limit exceeded');
         res.headers.set('Retry-After', String(rl.retryAfterSec));
