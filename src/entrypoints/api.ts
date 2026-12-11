@@ -2447,7 +2447,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       mediaJobs,
       cloudTracking,
     }),
-    { cloudTracking },
+    { cloudTracking, logger },
   );
 
   const services: ApiAppServices = {
