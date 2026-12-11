@@ -22,8 +22,9 @@ function isZhLocale(locale?: string): boolean {
 
 function truncateLabelText(text: string, maxChars = 24): string {
   const singleLine = text.replace(/\s+/g, ' ').trim();
-  if (singleLine.length <= maxChars) return singleLine;
-  return `${singleLine.slice(0, maxChars - 1)}…`;
+  const characters = Array.from(singleLine);
+  if (characters.length <= maxChars) return singleLine;
+  return `${characters.slice(0, maxChars - 1).join('')}…`;
 }
 
 /**
