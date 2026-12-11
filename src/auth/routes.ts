@@ -1909,15 +1909,21 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
     const userWorkspaces = await deps.store.listUserWorkspaces(userId);
 
-    // Bind consent submission to a single-use CSRF token stored in cache.
-    const consentToken = randomBase64Url(24);
-    if (deps.cache) {
-      await deps.cache.set(
-        `om:oauth:consent:${sha256Hex(consentToken)}`,
-        JSON.stringify({ userId, workspaceId, clientId: validated.client.clientId }),
-        OAUTH_CONSENT_TTL_SEC,
+    // Bind consent submission to a single-use CSRF token stored in cache. Without
+    // the cache the binding cannot be enforced, so fail closed instead of silently
+    // accepting an unbound consent POST later.
+    if (!deps.cache) {
+      return c.json(
+        { error: 'temporarily_unavailable', error_description: 'Consent storage is unavailable' },
+        503,
       );
     }
+    const consentToken = randomBase64Url(24);
+    await deps.cache.set(
+      `om:oauth:consent:${sha256Hex(consentToken)}`,
+      JSON.stringify({ userId, workspaceId, clientId: validated.client.clientId }),
+      OAUTH_CONSENT_TTL_SEC,
+    );
 
     const html = renderOAuthConsentHtml({
       clientName: validated.client.clientName,
@@ -2014,24 +2020,29 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       return c.json({ error: 'access_denied', error_description: 'Authentication required' }, 401);
     }
 
-    // Require and verify single-use consent token whenever cache is available.
-    if (deps.cache) {
-      if (!fields.consent_token) {
-        return c.json({ error: 'invalid_request', error_description: 'Missing consent_token' }, 400);
-      }
-      const key = `om:oauth:consent:${sha256Hex(fields.consent_token)}`;
-      const stored = await deps.cache.get(key);
-      await deps.cache.del(key);
-      if (!stored) {
-        return c.json(
-          { error: 'invalid_request', error_description: 'Consent token expired or already used' },
-          400,
-        );
-      }
-      const parsed = JSON.parse(stored) as { userId: string; clientId: string };
-      if (!timingSafeStringEqual(parsed.userId, auth.userId) || parsed.clientId !== fields.client_id) {
-        return c.json({ error: 'access_denied', error_description: 'Consent token mismatch' }, 403);
-      }
+    // Require and verify the single-use consent token. Without the cache the
+    // binding cannot be checked, so fail closed rather than skip the control.
+    if (!deps.cache) {
+      return c.json(
+        { error: 'temporarily_unavailable', error_description: 'Consent storage is unavailable' },
+        503,
+      );
+    }
+    if (!fields.consent_token) {
+      return c.json({ error: 'invalid_request', error_description: 'Missing consent_token' }, 400);
+    }
+    const key = `om:oauth:consent:${sha256Hex(fields.consent_token)}`;
+    const stored = await deps.cache.get(key);
+    await deps.cache.del(key);
+    if (!stored) {
+      return c.json(
+        { error: 'invalid_request', error_description: 'Consent token expired or already used' },
+        400,
+      );
+    }
+    const parsed = JSON.parse(stored) as { userId: string; clientId: string };
+    if (!timingSafeStringEqual(parsed.userId, auth.userId) || parsed.clientId !== fields.client_id) {
+      return c.json({ error: 'access_denied', error_description: 'Consent token mismatch' }, 403);
     }
 
     let validated;
