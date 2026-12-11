@@ -3,6 +3,7 @@
   "title": "Chamber Block Clear",
   "description": "Outsmart tight stone-chamber puzzles by sliding interlocking jewel blocks toward matching exits before the move counter runs out.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "medieval",
   "multiplayer": false,

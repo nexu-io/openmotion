@@ -3,6 +3,7 @@
   "title": "Pipe Twist Flow",
   "description": "Rotate elbows, junctions, and straight conduits on a crisp puzzle grid to build a sealed circuit and send pressurized water rushing from source to outlet.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

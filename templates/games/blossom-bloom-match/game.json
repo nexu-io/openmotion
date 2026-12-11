@@ -3,6 +3,7 @@
   "title": "Blossom Bloom Match",
   "description": "Sort vibrant roses, sunflowers, and tulips across sunny wooden garden shelves—pair three identical blossoms in a pot to clear dazzling floral combos.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Hammer & Screw Jam",
   "description": "Unscrew bolts from overlapping steel plates and wooden boards in exact sequence so every heavy plank tumbles cleanly off the wall.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

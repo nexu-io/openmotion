@@ -87,6 +87,11 @@ export type StaticGameDeployManifest = {
   games: StaticGameManifestEntry[];
 };
 
+/** Canonical root manifest bytes shared by full and targeted static publishing. */
+export function serializeStaticGameDeployManifest(manifest: StaticGameDeployManifest): Buffer {
+  return Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`);
+}
+
 export type StaticGameAuditResult = {
   id: string;
   ok: boolean;
@@ -441,12 +446,24 @@ function insertAfterHeadOpen(html: string, snippet: string): string {
   return `${snippet}\n${html}`;
 }
 
+const STATIC_HTML_REGIONS = /<!--[\s\S]*?(?:-->|$)|(<(script|style|textarea|title|xmp)(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>)([\s\S]*?)(<\/\2\s*>|$)|(<link(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>)/gi;
+const PARENT_NAVIGATION = /(?<![\w$]|\.\s*)(?:(?:window|self|this|globalThis|(?:window\s*\.\s*)?document\s*\.\s*defaultView)\s*\.\s*)?(?:top|parent)\s*\.\s*location(?=\s*(?:(?:\.\s*href\s*)?=(?!=|>)|\.\s*(?:assign|replace)\s*\())/g;
+const INLINE_ASSET_SCRIPT = /\sdata-single-file-assets\s*=\s*["']1["']/i;
+const LEGACY_INLINE_XHR = /^var ox=XMLHttpRequest\.prototype\.open,os=XMLHttpRequest\.prototype\.send;[^\n]*\r?\nXMLHttpRequest\.prototype\.send=function\(\)\{[^\n]*\r?\n(?=function guard\(proto,prop\))/m;
+const NATIVE_INLINE_XHR = [
+  'var nativeXhrOpen = XMLHttpRequest.prototype.open;',
+  'XMLHttpRequest.prototype.open = function (method, url, ...options) {',
+  '  return nativeXhrOpen.call(this, method, data(url) || url, ...options);',
+  '};',
+  '',
+].join('\n');
+
 /**
  * Prepare a game's `index.html` for pure-static hosting on an independent
  * cookieless playable domain (desktop iframe + direct mobile browser play).
  * Idempotent: running twice produces byte-identical output.
  */
-export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
+export function prepareStaticPlayHtml(rawHtml: string | Buffer, templateId?: string): {
   html: Buffer;
   injectedViewport: boolean;
   injectedCocosGuard: boolean;
@@ -458,6 +475,30 @@ export function prepareStaticPlayHtml(rawHtml: string | Buffer): {
   let injectedCocosGuard = false;
   let injectedTouchGuard = false;
   let injectedReadySignal = false;
+
+  const singleFile = Array.from(html.matchAll(STATIC_HTML_REGIONS)).some(
+    ([, opening, element]) => element?.toLowerCase() === 'script' && INLINE_ASSET_SCRIPT.test(opening),
+  );
+  if (singleFile) {
+    html = html.replace(STATIC_HTML_REGIONS, (region, opening, element, body, closing, link) => {
+      // Keep legacy engine navigation inside the standalone game.
+      if (element?.toLowerCase() === 'script') {
+        const confinedScript = body.replace(PARENT_NAVIGATION, 'window.location');
+        // Stickman Race reads gameplay JSON via XHR. Its bundled bridge writes
+        // read-only response properties, so Chromium returns an empty status-0 response.
+        const script = templateId === 'stickman-race' && INLINE_ASSET_SCRIPT.test(opening)
+          ? confinedScript.replace(LEGACY_INLINE_XHR, NATIVE_INLINE_XHR)
+          : confinedScript;
+        return opening + script + closing;
+      }
+      if (!link) return region;
+      // Omit optional storefront metadata that single-file exports may not ship.
+      const rel = /\srel\s*=\s*["']([^"']+)["']/i.exec(link)?.[1]?.toLowerCase();
+      const href = /\shref\s*=\s*["']([^"']+)["']/i.exec(link)?.[1];
+      return rel && /^(?:manifest|(?:shortcut )?icon|apple-touch-icon(?:-precomposed)?)$/.test(rel)
+        && href && !/^(?:[a-z]+:|\/|#)/i.test(href) ? '' : region;
+    });
+  }
 
   if (!/<meta\b[^>]*\bname=["']viewport["']/i.test(html)) {
     html = insertAfterHeadOpen(html, MOBILE_VIEWPORT_META);
@@ -534,6 +575,13 @@ function extractInlineChunkKeys(html: string): Set<string> {
     }
   }
   return keys;
+}
+
+/** Remove script bodies so HTML snippets inside JavaScript are not treated as markup. */
+export function staticGameMarkup(html: string): string {
+  return html.replace(STATIC_HTML_REGIONS, (_region, opening, _element, _body, closing, link) => (
+    opening ? opening + closing : link ?? ''
+  ));
 }
 
 /**
@@ -614,7 +662,7 @@ export function auditStaticGameFiles(
       errors.push(`HTML CSP meta blocks iframe embedding: ${cspMeta[1]}`);
     }
 
-    if (/\b(?:top|parent)\.location(?:\.href)?\s*=|\bwindow\.top\s*!==?\s*window\.self\b/i.test(htmlNoComments)) {
+    if (htmlNoComments.search(PARENT_NAVIGATION) !== -1 || /\bwindow\.top\s*!==?\s*window\.self\b/.test(htmlNoComments)) {
       errors.push('HTML contains frame-busting script incompatible with desktop iframe play');
     }
 
@@ -626,7 +674,7 @@ export function auditStaticGameFiles(
     // Check HTML <script src>, <link href>, <img src>, <audio src>, <source src> references.
     const chunkKeys = extractInlineChunkKeys(htmlNoComments);
     const refPattern = /<(?:script|link|img|audio|video|source)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi;
-    for (const match of htmlNoComments.matchAll(refPattern)) {
+    for (const match of staticGameMarkup(html).matchAll(refPattern)) {
       const rawRef = match[1].trim();
       if (!rawRef || /^(?:https?:|data:|blob:|#|\/\/|mailto:|javascript:)/i.test(rawRef)) continue;
       const cleanRef = rawRef.split('?')[0].split('#')[0];

@@ -3,6 +3,7 @@
   "title": "Sort Stack",
   "description": "Pour matching top rings between poles, undo mistakes and solve five increasingly complex sorting puzzles.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

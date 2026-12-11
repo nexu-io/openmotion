@@ -3,6 +3,7 @@
   "title": "Crowd Rush 3D",
   "description": "Lead a growing 3D squad down sky-high obstacle tracks, choosing the highest multiplier gates to storm rival forces and smash the fortress.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

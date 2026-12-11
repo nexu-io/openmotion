@@ -2,7 +2,8 @@ import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { gameGenres, gameSettings, gameStyles, type GameCard, type GameCreated, type GameGenre, type GameSetting, type GameStyle } from '../../../../shared/game-contract';
+import { gameCatalogGenre, gameCatalogGenres, gameGenres, gameSettings, gameStyles, type GameCard, type GameCreated, type GameGenre, type GameSetting, type GameStyle } from '../../../../shared/game-contract';
+import { interleavePortrait, type GameGalleryPage } from '../../../../shared/game-gallery';
 import { preservePresentation } from '../../../../shared/workspace-url';
 import { StudioToastViewport } from '../../components/StudioToastViewport';
 import { Popover } from '../../components/ui/Popover';
@@ -14,6 +15,7 @@ import { useCloudFeatureEnabled } from '../../utils/cloudFeatures';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { MotionIcon } from '../icons';
 import { isDeferredP2Error } from '../p2Deferred';
+import { motionApi } from '../useWorkspace';
 import { projectHref } from '../workspaceRouting';
 import { GameAgentLaunchModal, type GameAgentLaunchTarget } from './GameAgentLaunchModal';
 import { GameLandingHero, type GameHeroTheme } from './GameLandingHero';
@@ -22,11 +24,13 @@ import { GameMarketBar, type MarketCategory, type MarketSort } from './GameMarke
 import { GameSearchRecovery } from './GameSearchRecovery';
 import { buildGameSearchCreatePrompt, popularGameSearchTopics, searchGamesWithFallback } from './gameSearch';
 import { GameTilePreview } from './GameTilePreview';
+import { useGameGallery } from './useGameGallery';
 import {
   bundledGames,
   communityBriefFor,
   communityGames,
   communityRemixPrompt,
+  canRemixGame,
   composeBrief,
   coverUrl,
   formatPlays,
@@ -35,6 +39,7 @@ import {
   genreCovers,
   genreFigures,
   genreLabels,
+  catalogGenreLabels,
   genrePlaceholders,
   getRuntimeGamePlayOrigin,
   isCrossOriginPlayableUrl,
@@ -73,7 +78,7 @@ const pending = (game: GameCard) => game.source === 'mine' && (game.status === '
 
 /**
  * Game Studio.
- * - Stage 1 Cloud mode (`cloudHostedGames === false`): opens the 288+ playable game market (274 official
+ * - Stage 1 Cloud mode (`cloudHostedGames === false`): opens the game market (375 official
  *   templates on an independent cookieless static playable domain + community showcases), provides a
  *   standalone "Connect Cloud MCP" header entry, and routes New Game & Remix directly into the unified
  *   multi-client local Agent launch modal with zero login/401/501 errors for guests.
@@ -127,8 +132,24 @@ export function GameStudio({
   const deferredRef = useRef(false);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<MarketCategory>('all');
+  const [tag, setTag] = useState('');
   const [sort, setSort] = useState<MarketSort>('relevance');
   const [launchModal, setLaunchModal] = useState<GameAgentLaunchTarget | null>(null);
+  const [lookedUpGame, setLookedUpGame] = useState<GameCardWithMeta | null>(null);
+  const [leaderboardGames, setLeaderboardGames] = useState<{ locale: string; games: GameCardWithMeta[] } | null>(null);
+  const loadMoreSentinel = useRef<HTMLDivElement>(null);
+
+  const marketCategory = category === 'mine' && !cloudHostedGames ? 'all' : category;
+  const usePagedCatalog = !cloudHostedGames;
+  const gallery = useGameGallery(usePagedCatalog && marketCategory !== 'leaderboard', {
+    category: marketCategory,
+    tag,
+    query,
+    sort,
+    locale,
+  });
+  const effectivePlayOrigin = gallery.playOrigin ?? playOrigin;
+  const pagedBackendActive = usePagedCatalog && gallery.supportsPaging;
 
   // ?game=<id> or a requested game from Fable Hub opens that game's detail page directly.
   const [openId, setOpenIdState] = useState<string | null>(() => requestedGameId ?? new URLSearchParams(location.search).get('game'));
@@ -146,13 +167,13 @@ export function GameStudio({
     consumeRequestedGameRef.current?.();
   }, [requestedGameId]);
 
-  const [scrolledUp, setScrolledUp] = useState(false);
   const [heroVisible, setHeroVisible] = useState(true);
   const hero = useRef<HTMLElement>(null);
   const [toggled, setToggled] = useState<boolean | null>(null);
   const [focused, setFocused] = useState(false);
   const root = useRef<HTMLDivElement>(null), input = useRef<HTMLTextAreaElement>(null);
-  const expanded = toggled ?? (scrolledUp || focused);
+  const dockInput = useRef<HTMLTextAreaElement>(null);
+  const expanded = toggled ?? focused;
   const notify = (message: string, tone: 'info' | 'error') => toast.showToast(message, tone);
 
   const statuses = useRef(new Map<string, GameCard['status']>());
@@ -195,7 +216,31 @@ export function GameStudio({
     if (cloudHostedGames) setOffline(true);
   });
 
-  useEffect(() => { void load(); }, [cloudHostedGames]);
+  useEffect(() => {
+    if (!cloudHostedGames) return;
+    void load();
+  }, [cloudHostedGames]);
+
+  // Lazily fetch top played single-locale templates when entering Leaderboards in hosted mode
+  // (independent of whether the initial gallery page finished or was aborted on tab switch).
+  useEffect(() => {
+    if (!usePagedCatalog || gallery.isLegacyCatalog || marketCategory !== 'leaderboard') return;
+    if (leaderboardGames?.locale === locale) return;
+    const controller = new AbortController();
+    const qs = new URLSearchParams({ category: 'all', sort: 'plays', locale, limit: '100', offset: '0' }).toString();
+    void motionApi<Partial<GameGalleryPage> & { items?: GameCardWithMeta[] }>(`/games?${qs}`, {
+      signal: controller.signal,
+      suppressAuthRecovery: true,
+    })
+      .then((page) => {
+        if (controller.signal.aborted) return;
+        if (page.playOrigin) setPlayOrigin(page.playOrigin);
+        const list = Array.isArray(page.games) ? page.games : Array.isArray(page.items) ? page.items : null;
+        if (list) setLeaderboardGames({ locale, games: list });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [usePagedCatalog, gallery.isLegacyCatalog, marketCategory, locale, leaderboardGames?.locale]);
 
   // Only poll every 4 s when cloud/local hosted drafts are active; Stage 1 catalog is read-only static.
   useEffect(() => {
@@ -213,14 +258,14 @@ export function GameStudio({
     const onScroll = () => {
       const top = scroller.scrollTop;
       if (performance.now() - settledAt < 250) { last = top; return; }
-      if (top < last - 24) { setScrolledUp(true); settledAt = performance.now(); }
-      else if (top > last + 24) { setScrolledUp(false); settledAt = performance.now(); }
-      else return;
-      if (Math.abs(top - last) > 6) setToggled(null);
+      if (Math.abs(top - last) <= 24) return;
+      // Downward browsing still releases a manual expansion; scrolling back up never opens the dock.
+      if (top > last) setToggled(null);
+      settledAt = performance.now();
       last = top;
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
-    const observer = new IntersectionObserver(([entry]) => { setHeroVisible(entry.isIntersecting); if (entry.isIntersecting) { setScrolledUp(false); setToggled(null); } }, { root: scroller, threshold: 0.15 });
+    const observer = new IntersectionObserver(([entry]) => { setHeroVisible(entry.isIntersecting); if (entry.isIntersecting) { setFocused(false); setToggled(null); } }, { root: scroller, threshold: 0.15 });
     if (hero.current) observer.observe(hero.current);
     return () => { scroller.removeEventListener('scroll', onScroll); observer.disconnect(); };
   }, []);
@@ -272,6 +317,7 @@ export function GameStudio({
   };
 
   const remix = async (game: GameCardWithMeta) => {
+    if (!canRemixGame(game)) return;
     // Stage 1: open unified multi-client modal with official template ID or community inspiration remake prompt.
     if (!cloudHostedGames) {
       if (game.external) {
@@ -281,10 +327,29 @@ export function GameStudio({
           structuredBrief: communityBriefFor(game),
         });
       } else {
+        let resolvedGame = game;
+        if (
+          usePagedCatalog
+          && !gallery.isLegacyCatalog
+          && !gallery.initialFailed
+          && game.source === 'template'
+          && game.bundleUrl === undefined
+        ) {
+          try {
+            const detail = await gameApi.lookup(game.id);
+            if (detail) {
+              resolvedGame = detail;
+              if (openRef.current === detail.id) setLookedUpGame(detail);
+            }
+          } catch {
+            // Fall back to existing card metadata if detail enrichment fails.
+          }
+        }
+        if (!canRemixGame(resolvedGame)) return;
         setLaunchModal({
           kind: 'official-remix',
-          game,
-          isTopEarning: isTopEarningGame(game),
+          game: resolvedGame,
+          isTopEarning: isTopEarningGame(resolvedGame),
         });
       }
       return;
@@ -304,23 +369,122 @@ export function GameStudio({
     setOpenId(game.id);
   };
 
-  const all = useMemo(() => {
-    const officialAndMine = games.filter(game => game.source !== 'community');
-    return [...officialAndMine, ...communityGames];
-  }, [games]);
+  const sourceGames = useMemo(() => {
+    if (!usePagedCatalog) return games;
+    if (gallery.initialFailed) return bundledGames;
+    if (gallery.settled) return gallery.page.games;
+    return bundledGames;
+  }, [usePagedCatalog, games, gallery.initialFailed, gallery.settled, gallery.page.games]);
 
-  const opened = openId ? all.find(game => game.id === openId) ?? null : null;
+  const all = useMemo(() => {
+    const officialAndMine = sourceGames.filter(game => game.source !== 'community');
+    return [...officialAndMine, ...communityGames];
+  }, [sourceGames]);
+
+  // Deep-link lookup (`?game=<id>`) or lazy detail enrichment when an un-enriched template card
+  // (bundleUrl === undefined) is opened from a paginated list or leaderboard.
+  const listOpened = openId ? (all.find(game => game.id === openId) ?? null) : null;
+  const needsDetailLookup = Boolean(
+    openId
+    && lookedUpGame?.id !== openId
+    && (!listOpened || (usePagedCatalog && !gallery.isLegacyCatalog && !gallery.initialFailed && listOpened.source === 'template' && listOpened.bundleUrl === undefined)),
+  );
+  useEffect(() => {
+    if (!openId) {
+      setLookedUpGame(null);
+      return;
+    }
+    if (!needsDetailLookup) return;
+    const controller = new AbortController();
+    void gameApi.lookup(openId, controller.signal)
+      .then((card) => {
+        if (!controller.signal.aborted && card) setLookedUpGame(card);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [openId, needsDetailLookup]);
+
+  const opened = openId
+    ? (lookedUpGame?.id === openId ? lookedUpGame : listOpened)
+    : null;
   const openedTitle = opened ? (opened.i18n?.[locale]?.title ?? opened.title) : null;
   useRouteDocumentTitle(openedTitle ? `${openedTitle} · ${t('Game Studio')} — OpenDesign` : `${t('Game Studio')} — OpenDesign`);
   const published = useMemo(() => all.filter(game => game.source !== 'mine' && game.status === 'published'), [all]);
+  const taggedPublished = useMemo(() => tag ? published.filter(game => game.tagIds?.includes(tag)) : published, [published, tag]);
   const mine = useMemo(() => games.filter(game => game.source === 'mine').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [games]);
-  const marketCategory = category === 'mine' && !cloudHostedGames ? 'all' : category;
+
+  const pagedMode = usePagedCatalog && gallery.paged;
+  const communityPublished = useMemo(() => communityGames.filter(game => game.status === 'published'), []);
+  const communityTagged = useMemo(
+    () => tag ? communityPublished.filter(game => game.tagIds?.includes(tag)) : communityPublished,
+    [communityPublished, tag],
+  );
+  const pagedCategoryCounts = useMemo<Record<string, number> | undefined>(() => {
+    if (!pagedBackendActive) return undefined;
+    const counts: Record<string, number> = {
+      all: (gallery.counts.all ?? 0) + communityTagged.length,
+      'top-earning': (gallery.counts['top-earning'] ?? 0) + communityTagged.filter(isTopEarningGame).length,
+      portrait: (gallery.counts.portrait ?? 0) + communityTagged.filter(game => game.orientation === 'portrait').length,
+    };
+    for (const genreId of gameCatalogGenres) {
+      counts[genreId] = (gallery.counts[genreId] ?? 0) + communityTagged.filter(game => gameCatalogGenre(game) === genreId).length;
+    }
+    return counts;
+  }, [pagedBackendActive, gallery.counts, communityTagged]);
+
+  const pagedAvailableTags = useMemo<readonly string[] | undefined>(() => {
+    if (!pagedBackendActive) return undefined;
+    return [...new Set([
+      ...gallery.availableTags,
+      ...communityPublished.flatMap(game => game.tagIds ?? []),
+    ])].filter(id => !id.startsWith('genre-')).sort();
+  }, [pagedBackendActive, gallery.availableTags, communityPublished]);
+
   const searchOutcome = useMemo(() => {
+    if (pagedMode) {
+      const communityScoped = marketCategory === 'all'
+        ? communityTagged
+        : communityTagged.filter(game => marketCategory === 'top-earning' ? isTopEarningGame(game)
+          : marketCategory === 'portrait' ? game.orientation === 'portrait' : gameCatalogGenre(game) === marketCategory);
+      const communitySearch = searchGamesWithFallback(communityScoped, communityTagged, query, {
+        locale, t, isFilteredCategory: marketCategory !== 'all',
+      });
+      const communityMatches = sort === 'plays' ? [...communitySearch.matches].sort((a, b) => b.plays - a.plays)
+        : sort === 'newest' ? [...communitySearch.matches].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          : communitySearch.matches;
+      const officialGames = gallery.page.games;
+      const seenIds = new Set(officialGames.map(game => game.id));
+      const appendCommunity = gallery.page.nextOffset === null || officialGames.length === 0;
+      const combinedMatches = appendCommunity
+        ? [...officialGames, ...communityMatches.filter(game => !seenIds.has(game.id))]
+        : officialGames;
+
+      if (combinedMatches.length > 0 || !query.trim()) {
+        return {
+          matches: combinedMatches,
+          fallbackKind: 'none' as const,
+          fallbackGames: [] as GameCardWithMeta[],
+        };
+      }
+      if (gallery.page.fallbackGames.length > 0) {
+        return {
+          matches: [] as GameCardWithMeta[],
+          fallbackKind: gallery.page.fallbackKind,
+          fallbackGames: gallery.page.fallbackGames,
+        };
+      }
+      return {
+        matches: [] as GameCardWithMeta[],
+        fallbackKind: communitySearch.fallbackKind,
+        fallbackGames: communitySearch.fallbackGames,
+      };
+    }
+
     const scoped = marketCategory === 'mine' ? mine
-      : marketCategory === 'all' ? published
-        : published.filter(game => marketCategory === 'top-earning' ? isTopEarningGame(game)
-          : marketCategory === 'portrait' ? game.orientation === 'portrait' : game.genre === marketCategory);
-    const result = searchGamesWithFallback(scoped, published, query, {
+      : marketCategory === 'all' ? taggedPublished
+        : taggedPublished.filter(game => marketCategory === 'top-earning' ? isTopEarningGame(game)
+          : marketCategory === 'portrait' ? game.orientation === 'portrait' : gameCatalogGenre(game) === marketCategory);
+    const result = searchGamesWithFallback(scoped, taggedPublished, query, {
       locale, t, isFilteredCategory: marketCategory !== 'all' && marketCategory !== 'mine',
     });
     const matches = marketCategory === 'mine' ? result.matches
@@ -328,7 +492,27 @@ export function GameStudio({
         : sort === 'newest' ? [...result.matches].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           : query.trim() ? result.matches : interleavePortrait(result.matches);
     return { ...result, matches };
-  }, [published, mine, marketCategory, query, sort, t, locale]);
+  }, [pagedMode, gallery.page, communityTagged, taggedPublished, mine, marketCategory, query, sort, t, locale]);
+
+  const hasMorePages = pagedMode && marketCategory !== 'leaderboard' && (gallery.page.nextOffset !== null || gallery.error);
+
+  // Automatic continuous scrolling via IntersectionObserver (ported from OpenGame ModeResourceShowcase).
+  useEffect(() => {
+    const node = loadMoreSentinel.current;
+    if (!node || !hasMorePages || gallery.error || gallery.pending || typeof IntersectionObserver === 'undefined') return;
+    const scroller = root.current;
+    const ahead = scroller?.clientHeight || window.innerHeight;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void gallery.fetchPage();
+        }
+      },
+      { root: scroller, rootMargin: `0px 0px ${Math.max(280, ahead)}px 0px` },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMorePages, gallery.error, gallery.pending, gallery.page.nextOffset, gallery.fetchPage]);
 
   // Report settled search queries (debounced 400ms, never per keystroke) for #supply zero-result analytics.
   const lastReportedSearch = useRef<string>('');
@@ -503,10 +687,14 @@ export function GameStudio({
   };
 
   const renderComposer = (mode: 'hero' | 'dock') =>
-    <div className="om-game-composer" data-mode={mode} onFocus={() => mode === 'dock' && setFocused(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+    <div className="om-game-composer" data-mode={mode} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
       {mode === 'dock' && <IconButton variant="ghost" className="motion-icon-button om-game-dock-toggle" aria-expanded={expanded} aria-label={expanded ? t('Collapse') : t('Expand')}
-        onClick={() => { setToggled(!expanded); if (expanded) { setFocused(false); setOpenMenu(null); input.current?.blur(); } }} icon={<RemixIcon name="arrow-down-s-line" className={expanded ? undefined : 'rotate-180'} size={18} />} />}
-      <div className="om-game-input">
+        onClick={() => { setToggled(!expanded); if (expanded) { setFocused(false); setOpenMenu(null); dockInput.current?.blur(); } }} icon={<RemixIcon name="arrow-down-s-line" className={expanded ? undefined : 'rotate-180'} size={18} />} />}
+      <div className="om-game-input" onFocus={() => {
+        if (mode !== 'dock') return;
+        setFocused(true);
+        setToggled(current => current === false ? null : current);
+      }}>
         <div className="om-sa-composer-top-bar" role="group" aria-label={t('Game studio options')} data-collapsed={mode === 'dock' && !expanded}>
           {renderArtPicker(mode, { menuKey: 'game-genre', fallbackIcon: 'gamepad-line', label: 'Genre', clearLabel: 'Any genre', selectedId: genre, items: gameGenres, labels: genreLabels, covers: genreFigures, onSelect: id => setGenre(id as GameGenre | null) })}
           {renderArtPicker(mode, { menuKey: 'game-style', fallbackIcon: 'brush-line', label: 'Art style', clearLabel: 'Any style', selectedId: style, items: gameStyles, labels: styleLabels, covers: styleCovers, onSelect: id => setStyle(id as GameStyle | null) })}
@@ -516,7 +704,7 @@ export function GameStudio({
           {mode === 'dock' && orientation === 'portrait' && <label className="om-sa-composer-top-pill om-game-switch" data-active={adBuild || undefined}><input type="checkbox" role="switch" checked={playableAd} onChange={event => { setPlayableAd(event.target.checked); if (event.target.checked) setMultiplayer(false); }} /><span aria-hidden="true" />{t('Playable ad', undefined, 'game mode')}</label>}
           {cloudHostedGames && <label className="om-sa-composer-top-pill om-game-switch" data-active={(multiplayer && !adBuild) || undefined}><input type="checkbox" role="switch" checked={multiplayer && !adBuild} onChange={event => { setMultiplayer(event.target.checked); if (event.target.checked) setPlayableAd(false); }} /><span aria-hidden="true" />{t('Multiplayer')}</label>}
         </div>
-        <textarea ref={mode === 'hero' ? input : undefined} rows={3} maxLength={5000} value={prompt} placeholder={t(genrePlaceholders[genre ?? 'none'])} aria-label={t('Describe your game')}
+        <textarea ref={mode === 'hero' ? input : dockInput} rows={3} maxLength={5000} value={prompt} placeholder={t(genrePlaceholders[genre ?? 'none'])} aria-label={t('Describe your game')}
           onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(); } }} />
         <div className="om-game-input-bar">
           <IconButton variant="ghost" className="om-game-send" aria-label={t('Start building')} disabled={!brief || submitting} onClick={() => void submit()}
@@ -572,21 +760,28 @@ export function GameStudio({
         <h2 className="om-title om-game-explore-title">{t('Explore templates')}</h2>
         <GameMarketBar
           published={published}
+          taggedPublished={taggedPublished}
           mine={cloudHostedGames ? mine : undefined}
           category={marketCategory}
           onCategoryChange={setCategory}
+          tag={tag}
+          onTagChange={setTag}
           query={query}
           onQueryChange={setQuery}
           sort={sort}
           onSortChange={setSort}
+          categoryCounts={pagedCategoryCounts}
+          availableTagsOverride={pagedAvailableTags}
+          hasRandomTarget={pagedMode ? (pagedCategoryCounts?.all ?? 0) > 0 : taggedPublished.length > 0}
           onRandom={() => {
-            const game = published[Math.floor(Math.random() * published.length)];
+            const pool = pagedMode ? [...gallery.page.games, ...communityTagged] : taggedPublished;
+            const game = pool[Math.floor(Math.random() * pool.length)];
             if (game) open(game);
           }}
           scrollRoot={root}
         />
         {cloudHostedGames && offline && <p className="om-muted om-game-note">{t('Showing the built-in games. Your games appear once the local game service is running.')}</p>}
-        {onOpenModelHub && marketCategory === 'all' && !query.trim() && (
+        {onOpenModelHub && marketCategory === 'all' && !tag && !query.trim() && (
           <FableCollectionSpotlight
             variant="banner"
             onImpression={reportGameFableBannerView}
@@ -598,14 +793,30 @@ export function GameStudio({
         )}
         {marketCategory === 'leaderboard' ? (
           <GameLeaderboards
-            games={published}
+            games={usePagedCatalog && !gallery.isLegacyCatalog && leaderboardGames?.locale === locale ? [...leaderboardGames.games, ...communityPublished] : published}
             getTitle={game => gameTitle(game as GameCardWithMeta)}
             onOpen={game => open(game as GameCardWithMeta)}
             onRemix={game => void remix(game as GameCardWithMeta)}
             onCreateFromTrend={createFromTrend}
           />
         ) : searchOutcome.matches.length > 0 ? (
-          <GameMasonry games={searchOutcome.matches} render={renderMarketTile} />
+          <>
+            <GameMasonry games={searchOutcome.matches} render={renderMarketTile} />
+            {hasMorePages && (
+              <div className="om-game-load-more">
+                <div ref={loadMoreSentinel} className="om-game-load-more-sentinel" aria-hidden="true" />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="om-button om-game-load-more-btn"
+                  disabled={gallery.pending}
+                  onClick={() => void gallery.fetchPage()}
+                >
+                  {gallery.pending ? t('Loading more…') : gallery.error ? t('Retry') : t('Load more')}
+                </Button>
+              </div>
+            )}
+          </>
         ) : query.trim() ? (
           <div className="om-game-search-recovery" data-fallback-kind={searchOutcome.fallbackKind}>
             <GameSearchRecovery
@@ -636,7 +847,7 @@ export function GameStudio({
       <GameProject
         key={opened.id}
         game={opened}
-        playOrigin={playOrigin}
+        playOrigin={effectivePlayOrigin}
         cloudHostedGames={cloudHostedGames}
         offline={offline || deferred}
         suspendPreview={Boolean(launchModal)}
@@ -674,7 +885,7 @@ export function useGameTitle() {
   return (game: GameCardWithMeta) => game.i18n?.[locale]?.title ? game.i18n[locale]!.title!
     : game.source === 'mine' && /^Make an original game in the spirit of "([^"]+)"/.test(game.title) ? t('Make one like this') + ' · ' + /"([^"]+)"/.exec(game.title)![1]
     : game.source === 'mine' && /\b(style|setting)\b|with multiplayer/.test(game.title)
-    ? [game.setting && t(settingLabels[game.setting] ?? game.setting), game.style && t(styleLabels[game.style] ?? game.style), t(genreLabels[game.genre] ?? game.genre), game.multiplayer && t('Multiplayer')].filter(Boolean).join(' · ')
+    ? [game.setting && t(settingLabels[game.setting] ?? game.setting), game.style && t(styleLabels[game.style] ?? game.style), t(catalogGenreLabels[gameCatalogGenre(game)]), game.multiplayer && t('Multiplayer')].filter(Boolean).join(' · ')
     : game.title;
 }
 
@@ -888,7 +1099,7 @@ function GameProject({
         {status && <p className="om-game-status-line" data-tone={game.status}>{game.status === 'building' && <RemixIcon name="loader-4-line" size={14} />}{t(status)}</p>}
         {(gameTitle(game) === game.title || game.i18n?.[locale]?.title) && <p>{localized(game, 'description', locale)}</p>}
         <dl className="om-game-facts">
-          <div><dt>{t('Genre')}</dt><dd>{t(genreLabels[game.genre] ?? game.genre)}</dd></div>
+          <div><dt>{t('Genre')}</dt><dd>{t(catalogGenreLabels[gameCatalogGenre(game)])}</dd></div>
           {game.style && <div><dt>{t('Style')}</dt><dd>{t(styleLabels[game.style] ?? game.style)}</dd></div>}
           {game.setting && <div><dt>{t('Setting')}</dt><dd>{t(settingLabels[game.setting] ?? game.setting)}</dd></div>}
           <div><dt>{t('Players')}</dt><dd>{game.multiplayer ? t('{count} players', { count: game.maxPlayers }) : t('Single player')}</dd></div>
@@ -910,7 +1121,7 @@ function GameProject({
       {/* Single consolidated Remix / Share footer (zero duplicate buttons). Social reactions gated behind cloudHostedGames. */}
       {playable && !mine && (
         <footer className="om-game-actions" role="toolbar" aria-label={t('Game actions')}>
-          <Button
+          {canRemixGame(game) && <Button
             variant="ghost"
             className="om-button h-auto"
             data-primary
@@ -922,7 +1133,7 @@ function GameProject({
           >
             <RemixIcon name="add-line" size={16} />
             {t('Make one like this')}
-          </Button>
+          </Button>}
           {cloudHostedGames && !game.external && (
             <>
               <IconButton variant="ghost" className="motion-icon-button" aria-pressed={game.favorite} aria-label={game.favorite ? t('Remove from favorites') : t('Add to favorites')} onClick={() => act(() => gameApi.favorite(game.id, !game.favorite))} icon={<RemixIcon name={game.favorite ? 'bookmark-fill' : 'bookmark-line'} size={17} />} />
@@ -1056,15 +1267,6 @@ function GameProject({
       </div>
     </section>
   </div>;
-}
-
-/** Spreads portrait games through the list (one after every two landscape games) so the waterfall mixes both shapes. */
-function interleavePortrait(list: GameCardWithMeta[]) {
-  const portrait = list.filter(game => game.orientation === 'portrait'), others = list.filter(game => game.orientation !== 'portrait');
-  if (!portrait.length || !others.length) return list;
-  const mixed: GameCardWithMeta[] = [];
-  others.forEach((game, index) => { mixed.push(game); if (index % 2 === 1 && portrait.length) mixed.push(portrait.shift()!); });
-  return [...mixed, ...portrait];
 }
 
 const masonryGap = 12, masonryMinColumn = 248;

@@ -3,6 +3,7 @@
   "title": "Apex Food Chain",
   "description": "Start as a tiny critter and devour smaller creatures to evolve step by step—dodge apex predators until you grow into the ultimate king of the food chain.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

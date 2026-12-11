@@ -3,6 +3,7 @@
   "title": "Paper Maze Klotski",
   "description": "Immerse yourself in exquisite storybook paper-cut art—slide ornate blocks across atmospheric puzzle boards to guide the hero through mysterious realms.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

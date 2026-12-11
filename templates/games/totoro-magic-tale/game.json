@@ -3,6 +3,7 @@
   "title": "Forest Spirit Magic",
   "description": "Step into a whimsical enchanted forest—cast cozy spells, gather glowing acorns, and solve charming woodland puzzles with magical companions.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

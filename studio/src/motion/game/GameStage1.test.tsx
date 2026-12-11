@@ -14,8 +14,7 @@ import { I18nProvider } from '../../i18n/I18n';
 import { setCloudFeatureOverridesForTest } from '../../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import {
-  buildCursorMcpInstallDeeplink,
-  buildVsCodeMcpInstallDeeplink,
+  buildLocalCursorMcpInstallDeeplink,
   gameMcpClients,
 } from '../mcpClients';
 import * as reporting from '../reporting';
@@ -150,20 +149,9 @@ async function flush() {
 }
 
 describe('OpenGame Stage 1 — Cursor HTTP fix & client prompt builders', () => {
-  it('fixes Cursor one-click MCP install deeplink for Streamable HTTP cloud endpoints', () => {
-    const uri = buildCursorMcpInstallDeeplink(cloudInfo);
-    expect(uri).not.toBeNull();
-    expect(uri).toMatch(/^cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?name=openmotion&config=/);
-    const encoded = new URL(uri!).searchParams.get('config');
-    expect(encoded).toBeTruthy();
-    const decoded = JSON.parse(atob(encoded!));
-    expect(decoded).toEqual({ url: 'https://preview.example.test/mcp' });
-  });
-
-  it('builds a VS Code Streamable HTTP one-click install link', () => {
-    const uri = buildVsCodeMcpInstallDeeplink('https://preview.example.test/mcp');
-    expect(uri).toMatch(/^vscode:mcp\/install\?/);
-    expect(decodeURIComponent(uri)).toContain('https://preview.example.test/mcp');
+  it('never creates a direct cloud Cursor install URI when host conflicts cannot be inspected', () => {
+    expect(buildLocalCursorMcpInstallDeeplink(cloudInfo)).toBeNull();
+    expect(buildLocalCursorMcpInstallDeeplink(null)).toBeNull();
   });
 
   it('degrades prompts longer than 3,200 chars to empty-session client URIs', () => {
@@ -211,6 +199,7 @@ describe('OpenGame Stage 1 — Cursor HTTP fix & client prompt builders', () => 
       } else {
         expect(prompt).toContain(ask);
       }
+      expect(prompt.length).toBeLessThanOrEqual(MAX_PROTOCOL_PROMPT_CHARS);
       const action = buildClientLaunchAction('codex', prompt);
       expect(action?.degradedToEmptySession).toBe(false);
       expect(new URL(action!.uri).searchParams.get('prompt')).toBe(prompt);
@@ -244,6 +233,8 @@ describe('OpenGame Stage 1 — Cursor HTTP fix & client prompt builders', () => 
     expect(connect).toContain('信任');
     expect(connect).toContain('https://staging.example.test/mcp-setup');
     expect(connect).not.toContain('apps.open-design.ai');
+    expect(connect).toContain('获得用户明确同意');
+    expect(connect).toContain('确认备份可恢复');
 
     const newGame = buildNewGamePrompt({
       mcpUrl: 'https://staging.example.test/mcp',
@@ -257,6 +248,8 @@ describe('OpenGame Stage 1 — Cursor HTTP fix & client prompt builders', () => 
       locale: 'en',
     });
     expect(newGame).toContain('Playable Ad');
+    expect(newGame).toContain('explicit user consent');
+    expect(newGame).toContain('verifying a restorable backup');
     expect(newGame).toContain('opendesign://workflow/game/start');
   });
 });
@@ -301,9 +294,13 @@ describe('OpenGame Stage 1 — Unified Multi-Client Modal', () => {
     expect(document.querySelector('[data-testid="game-modal-primary-cta"]')?.textContent).toContain('Copy & Open in Codex');
     expect(document.querySelector('[data-testid="game-modal-copy-only-cta"]')?.textContent).toContain('Copy Prompt Only');
 
-    // Cursor shows fixed HTTP one-click install button
+    // Cursor keeps the safe Agent prompt and manual JSON, not an unguarded install action.
     await act(async () => document.querySelector<HTMLButtonElement>('[data-client-id="cursor"]')!.click());
-    expect(document.querySelector('[data-testid="cursor-one-click-install-btn"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="cursor-one-click-install-btn"]')).toBeNull();
+    expect(document.querySelector('[data-testid="cursor-http-install-banner"]')).toBeNull();
+    expect(document.querySelector('[data-testid="game-modal-primary-cta"]')?.textContent).toContain('Copy & Open in Cursor');
+    expect(document.querySelector('.om-game-launch-setup-body')?.textContent).toContain('explicit consent');
+    expect(document.querySelector('.om-game-launch-code')?.textContent).toContain('https://preview.example.test/mcp');
 
     // DeepSeek Harness shows collapsible PAT config & PAT settings shortcut
     await act(async () => document.querySelector<HTMLButtonElement>('[data-client-id="deepseek"]')!.click());
@@ -329,9 +326,11 @@ describe('OpenGame Stage 1 — Unified Multi-Client Modal', () => {
     expect(desktopWarning).not.toBeNull();
     expect(desktopWarning?.textContent).not.toContain('Stage 1');
 
-    // Other MCP clients shows VS Code install link
+    // Other clients retain manual configuration, not an unguarded VS Code install link.
     await act(async () => document.querySelector<HTMLButtonElement>('[data-client-id="mcp"]')!.click());
-    expect(document.querySelector<HTMLAnchorElement>('[data-testid="vscode-one-click-install-link"]')?.href).toMatch(/^vscode:mcp\/install\?/);
+    expect(document.querySelector('[data-testid="vscode-one-click-install-link"]')).toBeNull();
+    expect(document.querySelector('a[href^="vscode:mcp/install"]')).toBeNull();
+    expect(document.querySelector('.om-game-launch-setup-body')?.textContent).toContain('explicit consent');
   });
 
   it('falls back to a read-only select-all textarea when Clipboard API is blocked', async () => {
@@ -427,6 +426,34 @@ describe('OpenGame Stage 1 — Game Studio 288+ Market, Guest Zero-Error & Indep
     expect(isTopEarningGame(sampleCommunityGame)).toBe(false);
   });
 
+  it('keeps a play-only template available without offering its broken remix download', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (input.toString().split('?')[0] === '/motion-api/games') {
+        return Response.json({
+          games: [{ ...sampleOfficialTemplate, bundleUrl: null }],
+          playOrigin: 'https://play.example.test',
+        });
+      }
+      return Response.json({}, { status: 404 });
+    }));
+
+    await act(async () => {
+      root!.render(
+        <I18nProvider initialLocale="en">
+          <GameStudio onExplore={vi.fn()} onOpenMcp={vi.fn()} onOpenAccountTokens={vi.fn()} onOpenSuperAgent={vi.fn()} />
+        </I18nProvider>,
+      );
+    });
+    await flush();
+
+    const card = document.querySelector<HTMLButtonElement>('button[aria-label="Play Stack Tower"]')!;
+    await act(async () => card.click());
+    expect(document.querySelector('.om-game-stage iframe')?.getAttribute('src'))
+      .toBe('https://play.example.test/games/stack-tower/index.html');
+    expect(document.querySelector('[data-testid="game-detail-remix-btn"]')).toBeNull();
+    expect(document.querySelector('[data-testid="game-detail-share-btn"]')).not.toBeNull();
+  });
+
   it('runs guest zero-error flow, routes New Game & Remix to modal, hides reactions, and points iframe to static play domain', async () => {
     const meta = document.createElement('meta');
     meta.name = 'openmotion-game-play-origin';
@@ -437,7 +464,7 @@ describe('OpenGame Stage 1 — Game Studio 288+ Market, Guest Zero-Error & Indep
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
       calls.push({ url, method: init?.method ?? 'GET' });
-      if (url === '/motion-api/games') {
+      if (url.split('?')[0] === '/motion-api/games') {
         return Response.json({
           games: [sampleOfficialTemplate],
           playOrigin: 'https://play.example.test',
@@ -1097,7 +1124,7 @@ describe('OpenGame Stage 1 — Analytics Schema & Domain Hygiene', () => {
       playUrl: '/api/games/missing-template/play/',
     };
     vi.stubGlobal('fetch', vi.fn(async (input: string) => {
-      if (input.endsWith('/motion-api/games')) {
+      if (input.split('?')[0].endsWith('/motion-api/games')) {
         return Response.json({ games: [sameOriginTemplate], playOrigin: null });
       }
       if (input.includes('/motion-api/games/missing-template/play/')) {

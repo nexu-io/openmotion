@@ -3,6 +3,7 @@
   "title": "Mahjong Slide & Pair",
   "description": "No hand-counting required — shove whole rows and columns of classic tiles until twins collide, snap pairs off the emerald felt, and clear the table.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

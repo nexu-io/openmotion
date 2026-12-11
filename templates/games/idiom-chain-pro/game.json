@@ -3,6 +3,7 @@
   "title": "Idiom Chain Pro",
   "description": "Link timeless four-character Chinese idioms head-to-tail across crisp ink-paper stages—relaxing wordplay that boosts vocabulary effortlessly.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "medieval",
   "multiplayer": false,

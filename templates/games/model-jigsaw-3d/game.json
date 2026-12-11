@@ -3,6 +3,7 @@
   "title": "Model Jigsaw",
   "description": "Rotate and assemble charming miniature 3D models piece by piece, snapping each sculpted part cleanly into its slot to bring tiny dioramas to life.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

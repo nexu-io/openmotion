@@ -42,7 +42,10 @@ import { setObservabilityContext } from '@openmotion/observability/browser';
 import { trackMotion } from './tracking';
 import { ApplicationHeader, WorkspaceUtilityActions } from './ApplicationChrome';
 import { MotionGoogleOneTap, type RegisteredLoginErrorCode } from './googleOneTap';
+import { useOdSilentSignInOneTapAllowed } from './odSilentSignIn';
 import { BlackFridayTopBanner } from './BlackFridayTopBanner';
+import { CutoverBlockingModal, CutoverDevPreviewBar, CutoverTopBanner } from './CutoverNotice';
+import { useCutoverStatus } from './useCutoverStatus';
 import { DesktopUpdatePrompt } from './DesktopUpdatePrompt';
 import { dismissBannerToday, shouldShowBlackFridayBanner, useExploreCampaign, useMinuteCondition } from './campaignAttribution';
 import type { McpEntry } from './pageTracking';
@@ -70,7 +73,6 @@ import { isWorkspacePageOpen, resolveNavTrackingPage, resolveRouteArrival } from
 import { RouteViewport } from '../router/RouteViewport';
 import { OverlayLayer } from '../router/OverlayLayer';
 import { EntitlementModalHost } from './EntitlementModalHost';
-import { Magi2LaunchModal } from './Magi2LaunchModal';
 import { hasEntitlementModalListeners, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
 import { StudioRouterProvider } from '../router/createAppRouter';
 import { useWorkspaceBlocker } from '../router/useWorkspaceBlocker';
@@ -103,6 +105,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
 
 function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
   const { t, locale } = useI18n();
+  const cutover = useCutoverStatus();
   const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
@@ -281,11 +284,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const [mobileViewport, setMobileViewport] = useState(() => window.innerWidth < 640);
   const [phone] = useState(() => isMobile(window.navigator).phone);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 768);
-  // Shown inside the campaign window unless dismissed today or superseded by the active Explore takeover hero.
+  // Shown inside the campaign window unless dismissed today.
   const [bfBannerShown, setBfBannerShown] = useMinuteCondition(shouldShowBlackFridayBanner);
   const exploreCampaign = useExploreCampaign(lastExplore.current);
-  const exploreShowsHero = exploreCampaign.showHero && page.explore && !templatesPage && !settings;
-  const bfBannerVisible = !hostChrome && bfBannerShown && !exploreShowsHero;
+  const bfBannerVisible = !hostChrome && bfBannerShown;
   const closeBfBanner = useCallback(() => { dismissBannerToday(); setBfBannerShown(false); }, [setBfBannerShown]);
   const expireBfBanner = useCallback(() => setBfBannerShown(false), [setBfBannerShown]);
   const [projectQuery, setProjectQuery] = useState('');
@@ -794,6 +796,16 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     <StudioToastViewport {...navigationToast} />
     <StudioConnectionToast reconnecting={reconnecting} />
     <DesktopUpdatePrompt />
+    <CutoverBlockingModal
+      status={cutover.status}
+      checking={cutover.checking}
+      isPreview={cutover.previewPhase !== null}
+      onCheckNow={() => { void cutover.checkNow(); }}
+    />
+    <CutoverDevPreviewBar
+      previewPhase={cutover.previewPhase}
+      onSelectPhase={cutover.setPreviewPhase}
+    />
     {archives.manager}
     <Dialog.Root open={sidebarOpen && narrow && editorActive && !mobileEditorGate} onOpenChange={setSidebarOpen}>
     <div ref={applicationRef} className="om-application" data-embedded={presentation.embedded} data-host-chrome={hostChrome} data-has-bf-banner={bfBannerVisible || undefined} data-navigation-collapsed={navigationCollapsed}>
@@ -807,6 +819,11 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         onOpenScenario={workflowsEnabled ? (id, runId) => openScenario(id, runId) : undefined}
         onOpenScenarioHub={workflowsEnabled ? () => openScenarioHub() : undefined}
         onNavigate={openStudio} onNavigateSound={openAudioNav} />
+      <CutoverTopBanner
+        status={cutover.status}
+        dismissed={cutover.bannerDismissed}
+        onDismiss={cutover.dismissBanner}
+      />
       <AuthRecoveryNotice
         signedIn={!guestMode && Boolean(workspace.status)}
         onRetry={workspace.retryConnection}
@@ -886,7 +903,6 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     </Dialog.Root>
     <OverlayLayer {...overlaySharedProps} placement="portal" />
     <EntitlementModalHost />
-    <Magi2LaunchModal trackingPage={navTrackingPage} suppressed={hostChrome || presentation.embedded || page.specialty?.id === 'game' || page.superAgent} />
   </WorkspaceChromeContext.Provider>;
 }
 
@@ -905,6 +921,7 @@ export function WorkspaceGoogleOneTap({
 }) {
   const { locale, t } = useI18n();
   const { account, error, refresh } = useAccountSummary();
+  const allowAutomaticPrompt = useOdSilentSignInOneTapAllowed();
   const oneTapErrorToastIdRef = useRef<number | null>(null);
   const handleOneTapError = useCallback(
     (_errorMessage: string, errorCode?: RegisteredLoginErrorCode) => {
@@ -952,6 +969,7 @@ export function WorkspaceGoogleOneTap({
     <MotionGoogleOneTap
       account={account}
       accountError={error}
+      allowAutomaticPrompt={allowAutomaticPrompt}
       bfBannerVisible={bfBannerVisible}
       hostChrome={hostChrome}
       refreshAccount={() => refresh(false)}

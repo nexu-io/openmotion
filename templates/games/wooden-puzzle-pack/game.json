@@ -3,6 +3,7 @@
   "title": "Wooden Puzzle Pack",
   "description": "Enjoy a warm handcrafted wooden tabletop collection featuring classic block-fit, sliding, and logic brain-teasers all in one cozy package.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

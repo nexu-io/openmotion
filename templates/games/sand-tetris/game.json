@@ -3,6 +3,7 @@
   "title": "Sandfall Blocks",
   "description": "Drop vibrant blocks that shatter into flowing grains of colored sand on impact—connect a single color edge-to-edge to trigger huge cascading clears.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

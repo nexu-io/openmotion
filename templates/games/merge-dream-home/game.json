@@ -3,6 +3,7 @@
   "title": "Merge Dream Home",
   "description": "Drag and merge matching tools, flowers, and decor items on a cozy board to fulfill renovation orders and transform a fixer-upper villa into a dream home.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

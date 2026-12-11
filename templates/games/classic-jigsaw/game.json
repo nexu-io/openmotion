@@ -3,6 +3,7 @@
   "title": "Classic Jigsaw",
   "description": "Unwind with crisp interlocking jigsaw puzzles—drag curved pieces across the table, snap matching edges together, and reveal vibrant full-screen illustrations.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Boba Tea Adventure",
   "description": "Mix chewy pearls, creamy milk tea, and colorful toppings across fast-paced beverage orders—serve eager customers and unlock trendy new boba recipes.",
   "genre": "casual",
+  "genreId": "platformer",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

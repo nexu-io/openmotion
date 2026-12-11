@@ -3,6 +3,7 @@
   "title": "Glyph Garden",
   "description": "Trade petals. Trigger cascading blooms. Reach 2,200 points in 24 moves to wake the forgotten moon garden.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

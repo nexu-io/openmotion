@@ -3,6 +3,7 @@
   "title": "Billiards Trick Shot",
   "description": "Line up crisp bank angles, control cue power with smooth pullback physics, and pocket every striped and solid ball across precision pool drills.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

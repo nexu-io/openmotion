@@ -3,6 +3,7 @@ import { IconButton } from 'open-design-ui/icon-button';
 import * as tracking from './pageTracking';
 import { isBrowserTrackingSuppressed } from './tracking';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
+import { appendWebAttributionParams } from './webAttribution';
 import { resetMotionTrackingIdentity } from './trackingIdentity';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from 'react';
@@ -15,15 +16,14 @@ import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { gatewayRequest, type CloudApiError } from './gatewayClient';
 import { notifyProvidersChanged } from './useProviderDirectory';
-import { clearPrivateSwrCache, setPrivateSwrIdentity } from './swrCache';
+import { clearPrivateSwrCache, getPrivateCacheEpoch, setPrivateSwrIdentity, subscribeAccountBoundaryChange } from './swrCache';
 import { markAuthenticatedSession } from './authRecoveryStore';
-import { markOdSilentSignInResolved, optOutOfOdSilentSignIn, resetOdSilentSignInAfterSignIn, startOdSilentSignInIfEligible } from './odSilentSignIn';
+import { isOdSilentSignInOptedOut, markOdSilentSignInResolved, optOutOfOdSilentSignIn, resetOdSilentSignInAfterSignIn, startOdSilentSignInIfEligible } from './odSilentSignIn';
 import { activeAccountOffer, buildSubscriptionUrl, MULTIMODAL_CAPABILITIES, resolveDefaultConsoleUrl, subscriptionEntryId } from './accountOffer';
 import { isDisplayablePlan, planLabel } from './BalanceEntry';
-import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive, useBlackFridayActive } from './campaignAttribution';
+import { BLACK_FRIDAY_CAMPAIGN, blackFridayActive } from './campaignAttribution';
 import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
-import { ModelAvatar, SettingsError, SettingsLoading } from './settingsPrimitives';
-import offerStyles from './GenerationOffer.module.css';
+import { SettingsError, SettingsLoading } from './settingsPrimitives';
 import { useShownStudioTheme } from '../utils/studioTheme';
 // Same watercolor as the OpenDesign console plan card (AMR seats-plan-background), so both surfaces match.
 import planCardBackground from './scene-art/plan-card-background.webp';
@@ -198,6 +198,9 @@ export function buildLoginUrl(returnTo?: string, attribution?: { hookId?: string
   const deviceId = attribution?.deviceId
     ?? (typeof window !== 'undefined' && !isBrowserTrackingSuppressed() ? getBrowserTrackingDeviceId() : undefined);
   if (deviceId) params.set('device_id', deviceId);
+  if (typeof window !== 'undefined' && !isBrowserTrackingSuppressed()) {
+    appendWebAttributionParams(params);
+  }
   return `/auth/login?${params.toString()}`;
 }
 
@@ -265,6 +268,7 @@ let cachedAccountSummary: CloudAccountSummary | null = null;
 const accountSummaryListeners = new Set<(value: CloudAccountSummary | null) => void>();
 let accountRequestSequence = 0;
 let lastPublishedRequest = 0;
+let silentSignInRetry: Promise<void> | null = null;
 
 function publishAccountSummary(value: CloudAccountSummary | null, request = ++accountRequestSequence): void {
   lastPublishedRequest = request;
@@ -279,13 +283,43 @@ export function resetAccountSummaryCacheForTest(): void {
   publishAccountSummary(null);
 }
 
+subscribeAccountBoundaryChange(signedOut => {
+  if (signedOut) {
+    suppressOneTapAfterConfirmedLogout();
+    optOutOfOdSilentSignIn();
+    markAuthenticatedSession(false);
+    resetMotionTrackingIdentity();
+    publishAccountSummary({ state: 'signed-out', consoleUrl: resolveDefaultConsoleUrl(), authMode: 'oidc' });
+  } else {
+    publishAccountSummary(null);
+  }
+});
+
+function retryAccountAfterSilentSignIn(): void {
+  if (silentSignInRetry) return;
+  silentSignInRetry = (async () => {
+    for (const delayMs of [250, 750, 2000, 5000]) {
+      await new Promise(resolve => window.setTimeout(resolve, delayMs));
+      if (cachedAccountSummary?.state === 'signed-in' || isOdSilentSignInOptedOut()) return;
+      await refreshAccountSummary(false).catch(() => undefined);
+    }
+  })().finally(() => { silentSignInRetry = null; });
+}
+
+async function recheckAfterSilentSignIn(billing: boolean, notifyAccountChanged: boolean | undefined, completed: boolean) {
+  const account = await refreshAccountSummary(billing, { notifyAccountChanged });
+  if (completed && account?.state === 'signed-out') retryAccountAfterSilentSignIn();
+  return account;
+}
+
 export async function refreshAccountSummary(billing: boolean, options?: {
   notifyAccountChanged?: boolean;
   isCurrent?: () => boolean;
 }): Promise<CloudAccountSummary | undefined> {
   const request = ++accountRequestSequence;
+  const epoch = getPrivateCacheEpoch();
   // Consumers share one account and private cache identity. Compare reads across all of them.
-  const obsolete = () => request < lastPublishedRequest || options?.isCurrent?.() === false;
+  const obsolete = () => epoch !== getPrivateCacheEpoch() || request < lastPublishedRequest || options?.isCurrent?.() === false;
   let raw: CloudSummaryApiResponse;
   try {
     raw = await gatewayRequest<CloudSummaryApiResponse>('account/summary' + (billing ? '?refresh=true' : ''));
@@ -294,14 +328,18 @@ export async function refreshAccountSummary(billing: boolean, options?: {
     if ((error as CloudApiError).status !== 401) throw error;
     // A signed-out first load may still hold an OpenDesign session: keep the account loading (syncing avatar,
     // One Tap on hold) while the background sync runs, then read the account again and publish that result.
-    const silentSync = startOdSilentSignInIfEligible();
+    const silentSync = startOdSilentSignInIfEligible(() => {
+      void recheckAfterSilentSignIn(false, undefined, true).catch(() => undefined);
+    });
     if (silentSync) {
-      await silentSync;
-      return refreshAccountSummary(billing, { notifyAccountChanged: options?.notifyAccountChanged });
+      const result = await silentSync;
+      return recheckAfterSilentSignIn(billing, options?.notifyAccountChanged, result === 'complete');
     }
-    setPrivateSwrIdentity(null);
+    const wasSignedIn = cachedAccountSummary?.state === 'signed-in';
+    const scopeChanged = setPrivateSwrIdentity(null);
     const signedOut = { state: 'signed-out', consoleUrl: resolveDefaultConsoleUrl(), authMode: 'oidc' } as const;
     publishAccountSummary(signedOut, request);
+    if (scopeChanged || wasSignedIn) window.dispatchEvent(new CustomEvent('motion:account-changed', { detail: { accountSynced: true } }));
     return signedOut;
   }
   if (obsolete()) return;
@@ -311,12 +349,13 @@ export async function refreshAccountSummary(billing: boolean, options?: {
     markAuthenticatedSession(true);
     resetOdSilentSignInAfterSignIn();
   }
+  const accountStateChanged = cachedAccountSummary?.state === 'signed-in' && account.state === 'signed-out';
   const scopeChanged = setPrivateSwrIdentity(account.state === 'signed-in' ? {
-    userId: account.userId ?? account.user?.email ?? 'signed-in',
+    userId: account.userId ?? account.user?.email,
     workspaceId: account.activeWorkspace?.id ?? 'default',
   } : null);
   publishAccountSummary(account, request);
-  if (scopeChanged || options?.notifyAccountChanged) {
+  if (scopeChanged || accountStateChanged || options?.notifyAccountChanged) {
     window.dispatchEvent(new CustomEvent('motion:account-changed', { detail: { accountSynced: true } }));
   }
   return account;
@@ -379,13 +418,6 @@ function formatUsd(value: string | null | undefined): string {
   return Number.isFinite(amount) ? '$' + amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—';
 }
 
-const subscriptionImageModels = [
-  { id: 'gpt-image-2', name: 'GPT Image 2.0' },
-  { id: 'nano-banana-2', name: 'Nano Banana 2' },
-  { id: 'seedream-5.0', name: 'Seedream 5.0' },
-  { id: 'seedream-5.5', name: 'Seedream 5.5' },
-] as const;
-
 type SubscriptionLinkElement = 'manage_subscription' | 'view_plans' | 'open_console' | 'recharge';
 type SubscriptionLinkBuilder = (source: string, element: SubscriptionLinkElement) => {
   href: string;
@@ -395,60 +427,6 @@ type SubscriptionLinkBuilder = (source: string, element: SubscriptionLinkElement
   onClick: (event: MouseEvent<HTMLAnchorElement>) => void;
   onAuxClick: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
-
-function SubscriptionGuide({ kind, children }: { kind: 'sign-in' | 'upgrade'; children: ReactNode }) {
-  const { t } = useI18n();
-  const headingId = useId();
-  const signedOut = kind === 'sign-in';
-  const offerKind = signedOut ? 'sign_in' : 'upgrade';
-  const title = signedOut ? t('Sign in for {offer} on select models') : t('{offer} on select models');
-  const [before, after] = title.split('{offer}');
-  return (
-    <section
-      data-generation-offer={offerKind}
-      className={offerStyles.subscriptionCard}
-      data-guide={kind}
-      aria-labelledby={headingId}
-    >
-      <div className={offerStyles.subscriptionHeading}>
-        <h2 id={headingId}>
-          {before}
-          <span className={offerStyles.unlimitedText}>{t('7 days of unlimited use')}</span>
-          {after}
-        </h2>
-        <span className={offerStyles.dealTag}>
-          {t('Annual Pro & Max')}
-        </span>
-      </div>
-      <div className={offerStyles.benefits}>
-        <p className={offerStyles.modelSummary}>
-          {subscriptionImageModels.map(({ id, name }, index) => (
-            <span className={offerStyles.modelItem} key={id}>
-              <ModelAvatar modelId={id} name={name} />
-              {name}
-              {index < subscriptionImageModels.length - 1 && (
-                <span className={offerStyles.modelSeparator} aria-hidden="true">｜</span>
-              )}
-            </span>
-          ))}
-        </p>
-        {kind === 'upgrade' && (
-          <ul className={offerStyles.dealTags} aria-label={t('Subscription offers')}>
-            <li className={offerStyles.dealTag}>
-              {t('Go Max annual from')} <strong>{t('$100/mo')}</strong>
-            </li>
-            <li className={offerStyles.dealTag}>
-              Claude / GPT <strong>{t('up to 20% off')}</strong>
-            </li>
-          </ul>
-        )}
-      </div>
-      <div className={`om-settings-actions ${offerStyles.upgradeAction}`}>
-        {children}
-      </div>
-    </section>
-  );
-}
 
 /** Plan card and pay-as-you-go credits, laid out like the OpenDesign console dashboard. */
 function PlanUsagePanel({
@@ -645,7 +623,7 @@ export function AccountSettings({
       markAuthenticatedSession(false);
       // Publish signed-out before clearing private data so the page switches in one render (no sign-out flash).
       state.setAccount({ state: 'signed-out', consoleUrl: account?.consoleUrl || resolveDefaultConsoleUrl(), authMode: account?.authMode ?? 'oidc' });
-      clearPrivateSwrCache();
+      clearPrivateSwrCache('logout');
       resetMotionTrackingIdentity();
       notifyProvidersChanged();
       window.dispatchEvent(new Event('motion:account-changed'));
@@ -674,9 +652,16 @@ export function AccountSettings({
     switchInFlight.current = true;
     setSwitchingWorkspace(true);
     try {
+      const epoch = getPrivateCacheEpoch();
       await gatewayRequest('account/workspaces/switch', 'POST', { workspaceId });
-      clearPrivateSwrCache();
-      await state.refresh(true, { notifyAccountChanged: true });
+      if (epoch !== getPrivateCacheEpoch()) return;
+      // The server has committed the target workspace. Publish that known identity
+      // directly rather than broadcasting a temporary guest scope to sibling tabs.
+      const target = workspaces.find(ws => ws.id === workspaceId)!;
+      setPrivateSwrIdentity({ userId: account?.userId ?? account?.user?.email, workspaceId });
+      if (account) state.setAccount({ ...account, activeWorkspace: target, balance: undefined, quota: undefined, billingUnavailable: true });
+      window.dispatchEvent(new CustomEvent('motion:account-changed', { detail: { accountSynced: true } }));
+      await state.refresh(true);
       notifyProvidersChanged();
       toast.showToast(t('Workspace switched'), 'info');
     } catch (error) {
@@ -708,13 +693,11 @@ export function AccountSettings({
   );
 
   const signedOutGuide = !signedIn;
-  const campaign = useBlackFridayActive();
   const plan = signedIn && !account?.billingUnavailable ? account?.plan?.trim().toLowerCase() : undefined;
   const freeOrGoPlan = plan === 'free' || plan === 'go';
   const mediaIncluded = signedIn && !account?.billingUnavailable && account?.mediaEntitlement === 'included';
   const noAvailableModels = signedIn && !isDevMode && account?.modelGateway?.availableModelCount === 0;
   const upgradeGuide = freeOrGoPlan || (noAvailableModels && !mediaIncluded);
-  const showBlackFridayUpgradeCard = campaign && freeOrGoPlan;
   const desktopBillingHint = isDesktopApp() && (
     <p className="om-muted" data-desktop-billing-hint="true">
       {account?.user?.email
@@ -776,59 +759,41 @@ export function AccountSettings({
           )}
 
           {signedOutGuide && (
-            campaign ? (
-              <SubscriptionGuide kind="sign-in">
-                <Button variant="plain" title={t('Sign in with OpenDesign')} disabled={busy} onClick={signInWithOidc}>
-                  {t('Sign in now')}
-                  <RemixIcon name="arrow-right-up-line" size={14} />
-                </Button>
-              </SubscriptionGuide>
-            ) : (
-              <section className="om-card om-plan-guide" data-guide="sign-in">
-                <div className="om-plan-guide-head">
-                  <h2 className="om-title">{t('Sign in to start multimodal generation')}</h2>
-                  <span className="om-badge" data-active="true">{t('Plus and above')}</span>
-                </div>
-                <p className="om-muted">{t('Sign in with OpenDesign to access your cloud workspace, personal access tokens, and unified image, video, speech and music generation.')}</p>
-                {capabilities}
-                {offerNote}
-                <div className="om-settings-actions">{signIn}</div>
-              </section>
-            )
+            <section className="om-card om-plan-guide" data-guide="sign-in">
+              <div className="om-plan-guide-head">
+                <h2 className="om-title">{t('Sign in to start multimodal generation')}</h2>
+                <span className="om-badge" data-active="true">{t('Plus and above')}</span>
+              </div>
+              <p className="om-muted">{t('Sign in with OpenDesign to access your cloud workspace, personal access tokens, and unified image, video, speech and music generation.')}</p>
+              {capabilities}
+              {offerNote}
+              <div className="om-settings-actions">{signIn}</div>
+            </section>
           )}
 
           {upgradeGuide && (
-            showBlackFridayUpgradeCard ? (
-              <SubscriptionGuide kind="upgrade">
-                <a {...subscriptionLink('openmotion_manage_subscription', 'view_plans')}>
-                  {t('Upgrade to Plus', undefined, 'subscription offer')}
-                  <RemixIcon name="arrow-right-up-line" size={14} />
+            <section className="om-card om-plan-guide" data-guide="upgrade">
+              <div className="om-plan-guide-head">
+                <h2 className={freeOrGoPlan ? 'om-title om-plan-name' : 'om-title'}>
+                  {plan === 'free' ? t('Free plan') : plan === 'go' ? 'Go' : t('No media models available yet')}
+                </h2>
+                <span className="om-badge" data-active={!freeOrGoPlan ? 'true' : undefined}>
+                  {freeOrGoPlan ? t('Current plan') : t('Plus and above')}
+                </span>
+              </div>
+              <p className="om-muted">{t('Upgrade to Plus to generate images, video, voiceovers and music. Pro and Max include them too.')}</p>
+              {capabilities}
+              {offerNote}
+              <div className="om-settings-actions">
+                <a className="om-button" data-primary {...subscriptionLink('openmotion_manage_subscription', 'view_plans')}>
+                  <RemixIcon name="sparkling-line" size={16} />{t('Upgrade to Plus')}<RemixIcon name="external-link-line" size={15} />
                 </a>
-              </SubscriptionGuide>
-            ) : (
-              <section className="om-card om-plan-guide" data-guide="upgrade">
-                <div className="om-plan-guide-head">
-                  <h2 className={freeOrGoPlan ? 'om-title om-plan-name' : 'om-title'}>
-                    {plan === 'free' ? t('Free plan') : plan === 'go' ? 'Go' : t('No media models available yet')}
-                  </h2>
-                  <span className="om-badge" data-active={!freeOrGoPlan ? 'true' : undefined}>
-                    {freeOrGoPlan ? t('Current plan') : t('Plus and above')}
-                  </span>
-                </div>
-                <p className="om-muted">{t('Upgrade to Plus to generate images, video, voiceovers and music. Pro and Max include them too.')}</p>
-                {capabilities}
-                {offerNote}
-                <div className="om-settings-actions">
-                  <a className="om-button" data-primary {...subscriptionLink('openmotion_manage_subscription', 'view_plans')}>
-                    <RemixIcon name="sparkling-line" size={16} />{t('Upgrade to Plus')}<RemixIcon name="external-link-line" size={15} />
-                  </a>
-                  <a className="om-button" {...subscriptionLink('openmotion_manage_subscription', 'manage_subscription')}>
-                    {t('Manage subscription')}<RemixIcon name="external-link-line" size={15} />
-                  </a>
-                </div>
-                {desktopBillingHint}
-              </section>
-            )
+                <a className="om-button" {...subscriptionLink('openmotion_manage_subscription', 'manage_subscription')}>
+                  {t('Manage subscription')}<RemixIcon name="external-link-line" size={15} />
+                </a>
+              </div>
+              {desktopBillingHint}
+            </section>
           )}
 
           {subscription ? (
@@ -890,7 +855,7 @@ export function AccountSettings({
                   {t('Manage subscription')}<RemixIcon name="external-link-line" size={15} />
                 </a>
               )}
-              {signedIn && (!upgradeGuide || showBlackFridayUpgradeCard) && desktopBillingHint}
+              {signedIn && !upgradeGuide && desktopBillingHint}
             </section>
           ) : (
             <>

@@ -3,6 +3,7 @@
   "title": "My Burger Bistro",
   "description": "Run your own bustling 3D burger restaurant—flip patties, serve sizzling orders, collect cash stacks, hire staff, and expand counters and seating.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

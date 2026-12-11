@@ -3,6 +3,7 @@
   "title": "Hanzi Brain Spot",
   "description": "Dissect Chinese characters, spot hilarious visual puns, and solve clever wordplay stages inspired by viral Hanzi brain-teaser hits.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

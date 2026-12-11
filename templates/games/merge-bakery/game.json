@@ -3,6 +3,7 @@
   "title": "Merge Bakery",
   "description": "Bake dough, merge matching pastries and serve customer orders to earn $250 within 90 seconds.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

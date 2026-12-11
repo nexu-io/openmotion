@@ -21,7 +21,7 @@ export function verificationBinaries() {
 }
 
 type Check = { name: VerificationCheckName; status: 'passed' | 'failed' | 'not_run'; details: string; reason?: VerifyFailureReason };
-type Binaries = { ffmpeg: string; ffprobe: string };
+type Binaries = { ffmpeg: string; ffprobe: string; localOnly?: boolean };
 export type VerificationReport = {
   scope: 'technical';
   status: 'passed' | 'failed' | 'blocked';
@@ -48,7 +48,8 @@ function processFailure(error: unknown) {
 
 // This verifies encoded media, not creative quality or whether the soundtrack fits the brief.
 export async function verifyExport(filename: string, expectation: number | ExportExpectation, binaries: Binaries = verificationBinaries(), signal?: AbortSignal): Promise<VerificationReport> {
-  const checkedRun = (binary: string, args: string[]) => run(binary, args, signal);
+  const checkedRun = (binary: string, args: string[]) => run(binary,
+    binaries.localOnly ? ['-protocol_whitelist', 'file,pipe', ...args] : args, signal);
   if (typeof expectation === 'number' && (!Number.isFinite(expectation) || expectation < 0.5 || expectation > 60 || Math.abs(expectation * 24 - Math.round(expectation * 24)) > 0.001)) {
     throw new Error('Expected duration for legacy exports must be 0.5–60 seconds, aligned to 24 fps; use a JSON specification for native exports.');
   }

@@ -1,3 +1,4 @@
+import { desktopTrackingBlocked, desktopTrackingBridge, initializeDesktopTrackingConsent, subscribeDesktopTrackingConsent } from './desktopTrackingConsent';
 import { redactDiagnostic } from '../../../scripts/diagnostic-redaction.mjs';
 
 const storageKey = 'motion.local-diagnostics.v1';
@@ -9,6 +10,7 @@ const losses = { rateLimited: 0, repeated: 0, evicted: 0, delivery: 0 };
 const recent = new Map<string, number>();
 let loaded = false, active = false, timer: ReturnType<typeof setTimeout> | undefined, sending: Promise<void> | undefined;
 let windowStart = 0, errorCount = 0, activityCount = 0;
+let deliveryController: AbortController | undefined;
 let sequence = 0;
 const session = crypto.randomUUID();
 
@@ -43,11 +45,24 @@ export function browserDiagnostics(): DiagnosticEvent[] {
     time: new Date().toISOString(), kind: 'activity_summary', message: JSON.stringify({ session, ...losses }), stack: '',
   });
 }
+// Desktop usage consent governs automatic remote diagnostics as well as both
+// analytics sinks. Local diagnostics remain available for explicit export.
+function remoteDeliveryAllowed() {
+  return !desktopTrackingBridge() || (!desktopTrackingBlocked() && navigator.doNotTrack !== '1');
+}
+function discardRemoteDelivery() {
+  clearTimeout(timer); timer = undefined;
+  pending.entries = []; pending.bytes = 0;
+  deliveryController?.abort();
+}
+subscribeDesktopTrackingConsent(allowed => { if (!allowed) discardRemoteDelivery(); });
+
 function schedule() {
-  if (!timer && !sending && pending.entries.length) timer = setTimeout(() => { void flushBrowserDiagnostics(); }, 5000);
+  if (remoteDeliveryAllowed() && !timer && !sending && pending.entries.length) timer = setTimeout(() => { void flushBrowserDiagnostics(); }, 5000);
 }
 export function flushBrowserDiagnostics(): Promise<void> {
   clearTimeout(timer); timer = undefined;
+  if (!remoteDeliveryAllowed()) { discardRemoteDelivery(); return sending ?? Promise.resolve(); }
   if (sending) return sending;
   if (!pending.entries.length) return Promise.resolve();
   try { localStorage.setItem(storageKey, JSON.stringify(browserDiagnostics().filter(event => event.kind !== 'activity_summary'))); } catch { /* Best effort. */ }
@@ -55,13 +70,14 @@ export function flushBrowserDiagnostics(): Promise<void> {
   pending.bytes -= batch.reduce((sum, item) => sum + item.bytes, 0);
   // Logging has its own deadline and never shares the caller's signal or response body.
   const controller = new AbortController(), deadline = setTimeout(() => controller.abort(), 3000);
+  deliveryController = controller;
   sending = (async () => {
     try {
       const response = await fetch('/motion-api/diagnostics/events', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ errors: batch.map(item => item.event) }), signal: controller.signal, keepalive: true });
       if (!response.ok) losses.delivery += batch.length;
     } catch { losses.delivery += batch.length; }
-    finally { clearTimeout(deadline); }
+    finally { clearTimeout(deadline); if (deliveryController === controller) deliveryController = undefined; }
   })().finally(() => { sending = undefined; schedule(); });
   return sending;
 }
@@ -77,7 +93,8 @@ export function recordBrowserDiagnostic(kind: string, message: string, stack = '
     if (key && now - (recent.get(key) ?? -Infinity) < 30_000) { losses.repeated++; return; }
     if (key) { if (recent.size >= 32) recent.delete(recent.keys().next().value!); recent.set(key, now); }
     if (isActivity) activityCount++; else errorCount++;
-    retain(event); push(pending, event, 60, 24 * 1024 - 2); schedule();
+    retain(event);
+    if (remoteDeliveryAllowed()) { push(pending, event, 60, 24 * 1024 - 2); schedule(); }
   } catch { /* Diagnostic capture must not break the editor or recurse on failures. */ }
 }
 export function diagnosticsActive() { return active; }
@@ -87,7 +104,12 @@ export function initializeDiagnostics() {
   const browser = navigator.userAgent.match(/(?:Edg|Firefox)\/[\d.]+/)?.[0]
     ?? navigator.userAgent.match(/Chrome\/[\d.]+/)?.[0]
     ?? navigator.userAgent.match(/Version\/[\d.]+/)?.[0]?.replace('Version/', 'Safari/') ?? 'unknown';
-  recordBrowserDiagnostic('activity_session', `session=${session} browser=${browser} inFrame=${window.self !== window.top} viewport=${innerWidth}x${innerHeight}`);
+  const recordSession = () => {
+    if (active) recordBrowserDiagnostic('activity_session', `session=${session} browser=${browser} inFrame=${window.self !== window.top} viewport=${innerWidth}x${innerHeight}`);
+  };
+  if (desktopTrackingBridge() && navigator.doNotTrack !== '1') {
+    void initializeDesktopTrackingConsent().then(recordSession);
+  } else recordSession();
   const hide = () => { void flushBrowserDiagnostics(); };
   const visibility = () => { if (document.visibilityState === 'hidden') hide(); };
   window.addEventListener('pagehide', hide); document.addEventListener('visibilitychange', visibility);

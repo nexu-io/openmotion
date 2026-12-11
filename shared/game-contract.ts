@@ -8,6 +8,8 @@
  */
 
 export const gameGenres = ['shooter', 'platformer', 'story', 'casual', 'racing', 'horror', 'strategy'] as const;
+// Catalog imports use a broader taxonomy than the game creation form.
+export const gameCatalogGenres = [...gameGenres, 'puzzle', 'simulation', 'arcade', 'rpg', 'roguelike'] as const;
 export const gameStyles = ['pixel', 'minimal', 'ascii', 'voxel', 'anime', '3d'] as const;
 export const gameSettings = ['medieval', 'cyberpunk', 'retro', 'modern', 'space', 'fantasy'] as const;
 
@@ -31,6 +33,7 @@ export function isTopEarningGameTags(tags?: readonly string[] | null): boolean {
 }
 
 export type GameGenre = typeof gameGenres[number];
+export type GameCatalogGenre = typeof gameCatalogGenres[number];
 export type GameStyle = typeof gameStyles[number];
 export type GameSetting = typeof gameSettings[number];
 
@@ -61,6 +64,9 @@ export type GameCard = {
   multiplayer: boolean;
   /** Max players per room; 1 for single-player games. */
   maxPlayers: number;
+  /** Imported genre and tags used for catalog discovery. Older games may omit them. */
+  genreId?: GameCatalogGenre;
+  tagIds?: string[];
   /** Portrait games are built for a phone held upright (9:16); the stage shows them in a phone-shaped frame. */
   orientation?: 'portrait' | 'landscape';
   /** True when the game was built as a playable ad. */
@@ -99,6 +105,10 @@ export type GameCard = {
   createdAt: string;
   updatedAt: string;
 };
+
+export function gameCatalogGenre(game: Pick<GameCard, 'genre' | 'genreId'>): GameCatalogGenre {
+  return game.genreId ?? game.genre;
+}
 
 /**
  * Trailer pipeline: the server records gameplay headlessly, then composes a short trailer as an OpenMotion video

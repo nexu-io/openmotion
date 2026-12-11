@@ -3,6 +3,7 @@
   "title": "Pixel Block Clear",
   "description": "Blast luminous pixel-art mosaics block by block—match vivid color clusters, trigger crisp chain clears, and watch every pixel artwork pop into confetti.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "pixel",
   "setting": "retro",
   "multiplayer": false,

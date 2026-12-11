@@ -92,48 +92,28 @@ function renderExplore(onModelHub = vi.fn()) {
   return { onModelHub };
 }
 
-it('keeps the previous Explore layout before 2026-11-25 20:00 +08:00', () => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-  vi.setSystemTime(BLACK_FRIDAY_HERO_STARTS_AT - 1000);
-  renderExplore();
-
-  expect(container.querySelector('[data-bf-hero]')).toBeNull();
-  expect(container.querySelector('[data-bf-spotlight]')).toBeNull();
-  expect(container.querySelector('h1.om-explore-title')).not.toBeNull();
-});
-
-it('shows the Black Friday hero and spotlight cards during the campaign window and opens Seedance / GPT Image hubs', () => {
+it('retires the Explore Black Friday hero and keeps the clean spotlight cards at the top of Explore', () => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(BLACK_FRIDAY_HERO_STARTS_AT);
   const { onModelHub } = renderExplore();
 
-  expect(container.querySelector('[data-bf-hero]')).not.toBeNull();
+  expect(container.querySelector('[data-bf-hero]')).toBeNull();
   expect(container.querySelector('[data-bf-spotlight]')).not.toBeNull();
-  expect(container.querySelector('h1.om-explore-title')).toBeNull();
+  expect(container.querySelector('h1.om-explore-title')).not.toBeNull();
+  expect(container.querySelector('[data-scene="black-friday"]')).toBeNull();
+  expect(container.querySelector('.om-spotlight-badge')).toBeNull();
 
   const seedanceCard = container.querySelector<HTMLButtonElement>('[data-scene="seedance-2-5"]')!;
   const gptImageCard = container.querySelector<HTMLButtonElement>('[data-scene="gpt-image-2-6"]')!;
   expect(seedanceCard).not.toBeNull();
   expect(gptImageCard).not.toBeNull();
+  expect(seedanceCard.textContent).not.toContain('黑五');
+  expect(gptImageCard.textContent).not.toContain('7 天无限畅用');
 
   act(() => seedanceCard.click());
   act(() => gptImageCard.click());
   expect(onModelHub).toHaveBeenNthCalledWith(1, 'seedance-2-5');
   expect(onModelHub).toHaveBeenNthCalledWith(2, 'gpt-image-2-6');
-});
-
-it('removes the Black Friday hero and restores the previous Explore layout right after 2026-12-11 23:59:59 +08:00', async () => {
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-  vi.setSystemTime(BLACK_FRIDAY_HERO_ENDS_AT - 1000);
-  renderExplore();
-
-  expect(container.querySelector('[data-bf-hero]')).not.toBeNull();
-  expect(container.querySelector('[data-bf-spotlight]')).not.toBeNull();
-
-  await act(async () => { vi.advanceTimersByTime(1000); });
-  expect(container.querySelector('[data-bf-hero]')).toBeNull();
-  expect(container.querySelector('[data-bf-spotlight]')).toBeNull();
-  expect(container.querySelector('h1.om-explore-title')).not.toBeNull();
 });
 
 it('keeps the Black Friday 3D corridor artwork deck bounded to GPT Image 2.0 & Seedance 2.5 hub covers and lazy-loads deeper rings', () => {
@@ -162,7 +142,11 @@ it('keeps the Black Friday 3D corridor artwork deck bounded to GPT Image 2.0 & S
 
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(BLACK_FRIDAY_HERO_STARTS_AT);
-  renderExplore();
+  act(() => root.render(
+    <I18nProvider initialLocale="zh-CN">
+      <ExploreBlackFridayHero />
+    </I18nProvider>,
+  ));
 
   const corridorImgs = [...container.querySelectorAll<HTMLImageElement>('[data-bf-hero] [data-corridor-tile="art"] img')];
   expect(corridorImgs.length).toBeGreaterThan(0);

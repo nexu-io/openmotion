@@ -3,6 +3,7 @@
   "title": "Ring Stack Match",
   "description": "Drag concentric neon color rings onto a sleek grid—align three matching rings across rows, columns, or diagonals to ignite chain-reaction clears.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

@@ -21,9 +21,9 @@ import type { AssetDraft } from './AssetComposer';
 import { FableModelHubView } from './FableModelHubView';
 import { findModelHub, type HubShowcaseCase } from './modelHubs';
 import { HubVideoWall } from './HubVideoWall';
-import { reportHubCardImpression, reportHubClick, reportHubHeaderBannerView, reportHubPageView } from './exploreTracking';
-import { BLACK_FRIDAY_CAMPAIGN, campaignPricingUrl, newCampaignEntryId, pricingLinkTargetProps, useBlackFridayActive } from './campaignAttribution';
-import { hasEntitlementModalListeners, markExternalCheckoutPending, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
+import { reportHubCardImpression, reportHubClick, reportHubPageView } from './exploreTracking';
+import { newCampaignEntryId } from './campaignAttribution';
+import { hasEntitlementModalListeners, openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
 import { useTemplateImpressions } from './useTemplateImpressions';
 import { BackToExploreButton } from './BackToExploreButton';
 import { X_VIDEO_ESCAPE_EVENT, isXVideoUrl, xVideoDocument } from './xVideoEmbed';
@@ -135,7 +135,6 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
 }) {
   const { t, locale } = useI18n();
   const cloudWeb = useCloudWebMode();
-  const bfActive = useBlackFridayActive();
   const [entryId, setEntryId] = useState(newCampaignEntryId);
   const [query, setQuery] = useState('');
   const [mcpConnected, setMcpConnected] = useState(false);
@@ -278,18 +277,6 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
     reportHubPageView(hub.id, hasProject, signedIn);
   }, [hub, accountKnown, signedIn, hasProject]);
   const isShowcaseHub = Boolean(hub?.cases && hub.cases.length > 0 && hub.videos.length === 0);
-  const bfPillReportedRef = useRef<string | null>(null);
-  const showGameHubBfPill = Boolean(hub && bfActive && hub.kind === 'game');
-  useEffect(() => {
-    if (!hub || !showGameHubBfPill || !accountKnown || bfPillReportedRef.current === hub.id) return;
-    bfPillReportedRef.current = hub.id;
-    reportHubHeaderBannerView(hub.id, {
-      hookId: 'bf_hub',
-      campaignId: BLACK_FRIDAY_CAMPAIGN,
-      entryId,
-      signedIn,
-    });
-  }, [hub, showGameHubBfPill, accountKnown, entryId, signedIn]);
   const normalizedQuery = query.trim().toLowerCase();
   const filteredCases: HubShowcaseCase[] = (hub?.cases ?? []).filter(item => {
     if (isShowcaseHub && selectedTag !== 'all' && item.tag !== selectedTag) return false;
@@ -434,8 +421,6 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
   const eyebrowText = t(hub.eyebrow);
   const summaryText = t(hub.summary);
   const primaryCtaText = hub.primaryCta ? t(hub.primaryCta) : t('Open in {studio}', { studio: t('Motion Studio') });
-  const promoBadgeText = hub.promoBadge ? t(hub.promoBadge) : undefined;
-  const pricingHref = campaignPricingUrl(locale, 'openmotion_bf_hub', entryId);
 
   const showcaseTags = Array.from(new Map(
     (hub.cases ?? []).map(item => [item.tag, t(item.tag)])
@@ -443,24 +428,6 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
 
   const caseIndexById = new Map(filteredCases.map((item, idx) => [item.id, idx]));
   const masonryColumns = packMasonryColumns(filteredCases, Math.min(masonryCount, Math.max(1, filteredCases.length)));
-
-  const claimPromo = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    const clickedEntryId = entryId;
-    markExternalCheckoutPending('bf_hub', clickedEntryId);
-    track('hub_hero', 'claim_offer', {
-      campaignId: BLACK_FRIDAY_CAMPAIGN,
-      hookId: 'bf_hub',
-      entryId: clickedEntryId,
-      interactionMethod: event.detail === 0 ? 'keyboard' : 'pointer',
-    });
-    const targetUrl = campaignPricingUrl(locale, 'openmotion_bf_hub', clickedEntryId);
-    event.currentTarget.href = targetUrl;
-    window.setTimeout(() => setEntryId(newCampaignEntryId()), 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
-  };
 
   if (isShowcaseHub) {
     return (
@@ -471,19 +438,6 @@ export function ModelHub({ id, backLabel, onExplore, onProvider, onOpenMcp, onMo
               <div className="om-hub-editorial-title-block">
                 <div className="om-hub-editorial-heading-row">
                   <h1>{hub.latestModel}</h1>
-                  {bfActive && promoBadgeText && (
-                    <a
-                      className="om-hub-promo-pill"
-                      href={pricingHref}
-                      {...pricingLinkTargetProps()}
-                      onClick={claimPromo}
-                      onAuxClick={event => {
-                        if (event.button === 1) claimPromo(event);
-                      }}
-                    >
-                      {promoBadgeText}
-                    </a>
-                  )}
                 </div>
                 <p>{summaryText}</p>
               </div>

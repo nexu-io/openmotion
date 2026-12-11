@@ -3,6 +3,7 @@
   "title": "Paper Cut Master",
   "description": "Slice colored origami sheets with one clean geometric cut to match exact target silhouettes and drop excess pieces cleanly away.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

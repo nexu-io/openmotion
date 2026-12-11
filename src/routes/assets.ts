@@ -1,3 +1,4 @@
+import { motionHttpPaths as httpPaths } from '../openapi/paths.ts';
 import { Hono, type Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { AssetListInput } from '../../shared/asset-library.ts';
@@ -67,7 +68,7 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   });
 
   // GET / — list workspace library assets
-  app.get('/', async (c) => {
+  app.get(httpPaths.assets, async (c) => {
     const auth = resolveAuth(c, deps);
     assertAuthorized(auth, 'assets:read');
 
@@ -88,7 +89,7 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   });
 
   // POST /uploads/tickets — mint presigned PUT upload ticket (+ optional companion font license staging key)
-  app.post('/uploads/tickets', async (c) => {
+  app.post(httpPaths.uploadTicket, async (c) => {
     const auth = resolveAuth(c, deps);
     assertAuthorized(auth, 'assets:write', true);
     const body = await readJsonBody(c);
@@ -175,8 +176,8 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
     });
     return c.json(result, result.replayed ? 200 : 202);
   };
-  app.post('/uploads/:uploadId/confirm', handleConfirmUpload);
-  app.post('/uploads/:uploadId/complete', handleConfirmUpload);
+  app.post(httpPaths.confirmUpload, handleConfirmUpload);
+  app.post(httpPaths.completeUpload, handleConfirmUpload);
 
   // POST /import-url — SSRF-checked public HTTPS import into media-ingest (url_fetch)
   app.post('/import-url', async (c) => {
@@ -198,7 +199,7 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   });
 
   // GET /:assetId — asset details + versions
-  app.get('/:assetId', async (c) => {
+  app.get(httpPaths.asset, async (c) => {
     const auth = resolveAuth(c, deps);
     assertAuthorized(auth, 'assets:read');
     const assetId = c.req.param('assetId');
@@ -244,7 +245,7 @@ export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
   // GET & HEAD /:assetId/versions/:versionId/file
   // NOTE: Hono dispatches HEAD through GET handlers (`c.req.method === 'HEAD'`).
   // Answer HEAD directly from PG metadata (NEVER redirect HEAD to a GET-signed S3 URL!).
-  app.get('/:assetId/versions/:versionId/file', async (c) => {
+  app.get(httpPaths.assetFile, async (c) => {
     const auth = resolveAuth(c, deps);
     assertAuthorized(auth, 'assets:read');
     const assetId = requireParam(c, 'assetId');

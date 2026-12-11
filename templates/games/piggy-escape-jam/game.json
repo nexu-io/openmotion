@@ -3,6 +3,7 @@
   "title": "Piggy Farm Escape",
   "description": "Clear a bustling pasture packed with chubby piggies facing every direction—tap each animal in the right order to let the whole herd dash free.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

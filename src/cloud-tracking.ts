@@ -1,3 +1,4 @@
+import { isDesktopAnalyticsEvent } from '../tracking/desktop-events.ts';
 import crypto from 'node:crypto';
 import { TracertNode, type FlushResult as TracertFlushResult } from '@powerformer/tracert/node';
 import { isEntitlementHookId, type EntitlementHookId } from '../shared/entitlement-hooks.ts';
@@ -16,6 +17,11 @@ import { createTracker, deviceContext, slug, uuid, validProperties } from '../tr
 import { mcpToolNames, omEvents, studioEvents } from '../tracking/events.ts';
 import { identifyHost, type HostContext } from '../tracking/host.ts';
 import { createPosthogSender, type PosthogEventIdentity } from '../tracking/node.ts';
+import {
+  sanitizeBrowserAttribution,
+  sanitizeReferringDomain,
+  type BrowserAttribution,
+} from '../tracking/attribution.ts';
 import { type WebLoginStage, type renderFailureReasons, verificationCheckNames, type VerificationCheckName, type VerifyFailureReason, exportFailureCodes, exportFailureStages, toolFailureFields, toolInputFields } from '../tracking/tool-fields.ts';
 
 export { CLOUD_ALLOWED_STUDIO_EVENTS, CLOUD_BLOCKED_SURFACE_AREAS, isCloudFullTrackingEnabled };
@@ -48,6 +54,9 @@ export interface BrowserBatchActor {
   readonly platform?: string | null;
   readonly os?: string | null;
   readonly locale?: string | null;
+  readonly attribution?: unknown;
+  readonly siteHost?: string | null;
+  readonly electron?: boolean;
 }
 
 const LOCALE_HEADER_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -55,7 +64,7 @@ const LOCALE_HEADER_PATTERN = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 export function parseBrowserClientHeaders(
   userAgent: string | null | undefined,
   acceptLanguage: string | null | undefined,
-): { platform?: string; os?: string; locale?: string } {
+): { platform?: string; os?: string; locale?: string; electron?: true } {
   const ua = typeof userAgent === 'string' ? userAgent : '';
   let platform: string | undefined;
   let osName: string | undefined;
@@ -86,6 +95,7 @@ export function parseBrowserClientHeaders(
     ...(platform ? { platform } : {}),
     ...(osName ? { os: osName } : {}),
     ...(locale ? { locale } : {}),
+    ...(/(?:^|\s)Electron\/[\d.]+(?:\s|$)/i.test(ua) ? { electron: true as const } : {}),
   };
 }
 
@@ -99,10 +109,11 @@ export interface CloudTrackingHandle {
   isTracertEnabled(): boolean;
   lockReason(): 'environment' | null;
   browserConfig(): BrowserTrackingRuntimeConfig;
-  acceptBrowserBatch(payload: unknown, actor?: BrowserBatchActor): number;
+  acceptBrowserBatch(payload: unknown, actor?: BrowserBatchActor, nativeAcceptedIds?: string[]): number;
   trackWebSignInResult(params: {
     failedStage?: WebLoginStage;
     outcome: 'success' | 'failure' | 'cancelled';
+    cancelSource?: 'browser' | 'silent_sync';
     isNewUser?: boolean;
     hookId?: string | null;
     entryId?: string | null;
@@ -517,9 +528,21 @@ export function createCloudTracking(
       })
     : null;
 
+  const apiTracker = sender
+    ? createTracker({
+        registry: omEvents,
+        entrypoint: 'api',
+        enabled: true,
+        maxQueue: SERVER_TRACKER_MAX_QUEUE,
+        flushIntervalMs: STUDIO_TRACKER_FLUSH_INTERVAL_MS,
+        isEnabled: isPosthogActive,
+        send: sender,
+      })
+    : null;
+
   function emitServerEvent(params: {
     event: keyof typeof omEvents & string;
-    entrypoint: 'mcp' | 'worker';
+    entrypoint: 'mcp' | 'worker' | 'api';
     properties: Record<string, unknown>;
     userId?: string | null;
     deviceId?: string | null;
@@ -530,7 +553,8 @@ export function createCloudTracking(
     hostContext?: HostContext;
   }): void {
     if (!isActive()) return;
-    const targetTracker = params.entrypoint === 'worker' ? workerTracker : serverTracker;
+    const targetTracker = params.entrypoint === 'worker' ? workerTracker
+      : params.entrypoint === 'api' ? apiTracker : serverTracker;
     const posthogOn = Boolean(targetTracker && isPosthogActive());
     const tracertOn = Boolean(tracertNode && isTracertActive());
     if (!posthogOn && !tracertOn) return;
@@ -660,11 +684,11 @@ export function createCloudTracking(
         tracert: tracertConfig,
       });
     },
-    acceptBrowserBatch(payload: unknown, actor?: BrowserBatchActor): number {
+    acceptBrowserBatch(payload: unknown, actor?: BrowserBatchActor, nativeAcceptedIds?: string[]): number {
       if (!studioTracker || !isPosthogActive()) return 0;
       const payloadObj =
         payload && typeof payload === 'object' && !Array.isArray(payload)
-          ? (payload as { events?: unknown; device_id?: unknown })
+          ? (payload as { events?: unknown; device_id?: unknown; attribution?: unknown; client_type?: unknown })
           : null;
       const items = Array.isArray(payload)
         ? payload
@@ -680,8 +704,15 @@ export function createCloudTracking(
         typeof actor?.locale === 'string' && LOCALE_HEADER_PATTERN.test(actor.locale.trim())
           ? actor.locale.trim()
           : undefined;
+      const safeSiteHost = sanitizeReferringDomain(actor?.siteHost);
+      const safeAttribution: BrowserAttribution | undefined = sanitizeBrowserAttribution(
+        actor?.attribution ?? payloadObj?.attribution,
+        safeSiteHost,
+      );
+      // Client attribution is analytics metadata, not an authentication credential.
+      const desktop = actor?.electron === true && payloadObj?.client_type === 'desktop';
       const identityOverride: PosthogEventIdentity | null =
-        safeUserId || safeDeviceId || safePlatform || safeOs || safeLocale
+        safeUserId || safeDeviceId || safePlatform || safeOs || safeLocale || safeAttribution || safeSiteHost || desktop
           ? {
               ...(safeUserId || safeDeviceId ? { distinct_id: safeUserId ?? safeDeviceId } : {}),
               ...(safeDeviceId ? { device_id: safeDeviceId, device_id_source: 'browser' as const } : {}),
@@ -689,26 +720,44 @@ export function createCloudTracking(
               ...(safePlatform ? { platform: safePlatform } : {}),
               ...(safeOs ? { os: safeOs } : {}),
               ...(safeLocale ? { locale: safeLocale } : {}),
+              ...(safeAttribution ? { attribution: safeAttribution } : {}),
+              ...(safeSiteHost ? { site_host: safeSiteHost } : {}),
+              ...(desktop ? { client_type: 'desktop' as const } : {}),
             }
           : null;
 
       let accepted = 0;
       for (const raw of items.slice(0, MAX_BROWSER_BATCH_SIZE)) {
         if (!raw || typeof raw !== 'object') continue;
-        const record = raw as { entrypoint?: unknown; event_id?: unknown };
+        const record = raw as { entrypoint?: unknown; event_id?: unknown; event?: unknown };
         if (record.entrypoint !== 'studio') continue;
-        if (!isCloudBrowserEventAllowed(raw, env)) continue;
+        const native = typeof record.event === 'string' && isDesktopAnalyticsEvent(record.event);
+        // Native packets have their own closed registry and desktop-only admission.
+        // Keep the ordinary Studio/Tracert allowlist and its volume budget unchanged.
+        if (native ? !desktop : !isCloudBrowserEventAllowed(raw, env)) continue;
         const status = studioTracker.ingest(raw);
+        if (native && (status === 'queued' || status === 'duplicate') && typeof record.event_id === 'string') {
+          nativeAcceptedIds?.push(record.event_id);
+        }
         if (status === 'queued') {
           if (identityOverride && typeof record.event_id === 'string') {
-            rememberEventIdentity(record.event_id, identityOverride);
+            // Native events may be delivered after a new sign-in or on the next launch.
+            // Do not attribute an earlier shell lifecycle event to the current account or landing campaign.
+            if (native) {
+              const { user_id: _userId, distinct_id: _distinctId, attribution: _attribution, ...anonymous } = identityOverride;
+              rememberEventIdentity(record.event_id, {
+                ...anonymous, ...(safeDeviceId ? { distinct_id: safeDeviceId } : {}),
+              });
+            } else {
+              rememberEventIdentity(record.event_id, identityOverride);
+            }
           }
           accepted++;
         }
       }
       return accepted;
     },
-    trackWebSignInResult({ outcome, failedStage, isNewUser, hookId, entryId, deviceId, userId, durationMs }) {
+    trackWebSignInResult({ outcome, failedStage, cancelSource, isNewUser, hookId, entryId, deviceId, userId, durationMs }) {
       const attemptId = crypto.randomUUID();
       const safeHook: EntitlementHookId | 'openmotion_editor_login' =
         sanitizeHookId(hookId) ?? 'openmotion_editor_login';
@@ -719,7 +768,7 @@ export function createCloudTracking(
 
       emitServerEvent({
         event: 'account_sign_in_result',
-        entrypoint: 'mcp',
+        entrypoint: 'api',
         userId: trimmedUserId,
         deviceId: safeDeviceId,
         anonymousId: safeDeviceId ?? safeEntry ?? attemptId,
@@ -730,6 +779,7 @@ export function createCloudTracking(
           ...(typeof isNewUser === 'boolean' ? { is_new_user: isNewUser } : {}),
           source_product: 'openmotion',
           source_detail: safeHook,
+          ...(outcome === 'cancelled' && cancelSource ? { cancel_source: cancelSource } : {}),
           ...(safeEntry ? { entry_id: safeEntry } : {}),
           ...(safeAmrUserId ? { amr_user_id: safeAmrUserId } : {}),
           diagnostics_version: 1,
@@ -1066,6 +1116,7 @@ export function createCloudTracking(
         drainPosthogTracker(studioTracker, timeoutMs),
         drainPosthogTracker(serverTracker, timeoutMs),
         drainPosthogTracker(workerTracker, timeoutMs),
+        drainPosthogTracker(apiTracker, timeoutMs),
       ]);
       if (!tracertNode || !isTracertActive()) return null;
       try {
@@ -1080,11 +1131,13 @@ export function createCloudTracking(
         drainPosthogTracker(studioTracker, timeoutMs),
         drainPosthogTracker(serverTracker, timeoutMs),
         drainPosthogTracker(workerTracker, timeoutMs),
+        drainPosthogTracker(apiTracker, timeoutMs),
         tracertNode ? tracertNode.shutdown({ timeoutMs }) : Promise.resolve(),
       ]);
       studioTracker?.close();
       serverTracker?.close();
       workerTracker?.close();
+      apiTracker?.close();
     },
   };
 }

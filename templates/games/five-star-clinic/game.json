@@ -3,6 +3,7 @@
   "title": "Five-Star Clinic Tycoon",
   "description": "Turn a humble neighborhood clinic into a bustling five-star medical center—hire quirky doctors, unlock specialty wards, cure hilarious patients, and watch profits soar.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

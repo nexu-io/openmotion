@@ -3,6 +3,7 @@
   "title": "Gate Legion",
   "description": "Lead your squad through arithmetic gates and defeat the final army.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "pixel",
   "setting": "medieval",
   "multiplayer": false,

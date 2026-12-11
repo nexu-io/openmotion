@@ -3,6 +3,7 @@
   "title": "Backpack Hero",
   "description": "Arrange and merge swords, bows, and daggers inside your grid backpack between waves, then unleash auto-battles across 15 escalating monster raids.",
   "genre": "casual",
+  "genreId": "roguelike",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

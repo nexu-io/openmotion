@@ -9,6 +9,8 @@
 
 import { randomBytes } from 'node:crypto';
 import type { DesktopTelemetryOutcome } from '../../shared/desktop-telemetry.ts';
+import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
+import { parseExplicitLoopbackOrigin } from './env-switcher.ts';
 
 // No 0/O, 1/I/L: the reference is read aloud and copied from screenshots.
 const INCIDENT_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -37,7 +39,57 @@ export function classifyLoadFailure(code: string | undefined): LoadFailureClass 
   return { outcome: 'error', network: false };
 }
 
-export type ConnectivityVerdict = 'offline' | 'studio_unreachable' | 'not_checked';
+/** A newer top-level load supersedes every earlier load's watchdog and error handling. */
+export function createStudioLoadGeneration() {
+  let generation = 0;
+  return {
+    begin(): () => boolean {
+      const current = ++generation;
+      return () => generation === current;
+    },
+  };
+}
+
+/** Electron may report an empty error code for a canceled overlapping load. */
+export function isElectronNavigationAbort(error: unknown): boolean {
+  if (typeof error === 'object' && error !== null && 'errno' in error && error.errno === -3) return true;
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return message.startsWith('ERR_ABORTED (-3)');
+}
+
+/** A canceled navigation is not a load failure when its trusted document remains available. */
+export function isRetainedDocumentLoadAbort(options: {
+  error: unknown;
+  previousUrl: string;
+  currentUrl: string;
+  studioOrigin: string;
+}): boolean {
+  if (!isElectronNavigationAbort(options.error)) return false;
+  if (!options.previousUrl || options.previousUrl !== options.currentUrl) return false;
+  try {
+    const previous = new URL(options.previousUrl);
+    return previous.protocol === 'https:' && !previous.username && !previous.password && previous.origin === options.studioOrigin;
+  } catch {
+    return false;
+  }
+}
+
+export type ConnectivityVerdict = 'offline' | 'studio_unreachable' | 'local_unreachable' | 'not_checked';
+
+export function isLocalStudioRefusal(options: {
+  code: string;
+  targetUrl?: string;
+  activeStudioUrl: string;
+  channel: HostReleaseChannel;
+}): boolean {
+  if (options.code !== 'NET_-102' || options.channel === 'stable' || !options.targetUrl) return false;
+  const target = parseExplicitLoopbackOrigin(options.targetUrl);
+  return target !== null && target === parseExplicitLoopbackOrigin(options.activeStudioUrl);
+}
+
+export function studioLoadReportLevel(connectivity: ConnectivityVerdict): 'warning' | 'error' {
+  return connectivity === 'offline' || connectivity === 'local_unreachable' ? 'warning' : 'error';
+}
 
 type ProbeFetch = (
   url: string,
@@ -53,7 +105,7 @@ export async function probeConnectivity(
   referenceUrl: string,
   fetchImpl: ProbeFetch,
   timeoutMs = 3_000,
-): Promise<Exclude<ConnectivityVerdict, 'not_checked'>> {
+): Promise<'offline' | 'studio_unreachable'> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

@@ -1,3 +1,4 @@
+import { getPrivateCacheEpoch, getPrivateCacheSignal, subscribePrivateCacheInvalidation } from './swrCache';
 import { Button } from 'open-design-ui/button';
 import * as tracking from './pageTracking';
 import { destinationTarget, reportCreativePageView } from './exploreTracking';
@@ -202,8 +203,27 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
     return () => { selectionRequest.current++; };
   }, [active, routeId, routeVersion, onAssetRoute, onError, clearPreview, selectVersion, missingVersion]);
   useEffect(() => {
+    const onAccountChanged = () => {
+      clearPreview();
+      knownJobs.current = [];
+      resumedJobs.current.clear();
+      setJobs([]);
+      setSessionJobIds([]);
+      setDismissedJobIds(new Set());
+      setTaskId(undefined);
+      setHistoryLoading(true);
+      setHistoryError(undefined);
+      setHistoryRetry(value => value + 1);
+    };
+    const unsubscribe = subscribePrivateCacheInvalidation(onAccountChanged);
+    window.addEventListener('motion:account-changed', onAccountChanged);
+    return () => { unsubscribe(); window.removeEventListener('motion:account-changed', onAccountChanged); };
+  }, [clearPreview]);
+  useEffect(() => {
     if (!active) return;
     let cancelled = false, pending = false;
+    const epoch = getPrivateCacheEpoch();
+    const current = () => !cancelled && epoch === getPrivateCacheEpoch();
     let timer: ReturnType<typeof setInterval> | undefined;
     const stopPolling = () => {
       if (timer !== undefined) {
@@ -212,11 +232,11 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
       }
     };
     const poll = async () => {
-      if (pending || document.hidden) return;
+      if (!current() || pending || document.hidden) return;
       pending = true;
       try {
         const result = await assetRequest<{ jobs: GenerationJob[] }>({ action: 'jobs' });
-        if (cancelled) return;
+        if (!current()) return;
         setHistoryError(undefined);
         const next = mergeAssetJobs(knownJobs.current, result.jobs ?? []);
         if (JSON.stringify(next) !== JSON.stringify(knownJobs.current)) {
@@ -225,7 +245,7 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
           if (outputsChanged) refresh();
         }
       } catch (err: unknown) {
-        if (cancelled) return;
+        if (!current()) return;
         const status = (err as { status?: number } | null)?.status;
         if (status === 401) {
           // Signed-out guest state: do not surface a task-history failure pill or keep polling on 401.
@@ -236,7 +256,7 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
         setHistoryError('Could not load task history');
       } finally {
         pending = false;
-        if (!cancelled) setHistoryLoading(false);
+        if (current()) setHistoryLoading(false);
       }
     };
     const startPolling = () => {
@@ -244,15 +264,10 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
       void poll();
       timer = setInterval(() => void poll(), 2500);
     };
-    const onAccountChanged = () => {
-      if (!cancelled) startPolling();
-    };
     startPolling();
-    window.addEventListener('motion:account-changed', onAccountChanged);
     return () => {
       cancelled = true;
       stopPolling();
-      window.removeEventListener('motion:account-changed', onAccountChanged);
     };
   }, [active, refresh, historyRetry]);
   useEffect(() => {
@@ -277,16 +292,18 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
     const targetId = newVersion ? selected?.id : undefined, parentVersionId = newVersion ? versionId : undefined, request = selectionRequest.current;
     if (newVersion && !targetId) return;
     if (uploadingRef.current || !files.length) return;
+    const ownerSignal = getPrivateCacheSignal();
     uploadingRef.current = true;
     setUploading(true);
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
     let attempted = 0;
     try {
       for (const file of files) {
-        if (!mountedRef.current || (shouldContinue && !shouldContinue())) break;
+        if (ownerSignal.aborted || !mountedRef.current || (shouldContinue && !shouldContinue())) break;
         attempted++;
         try { const asset = await uploadLibraryAsset(file, { assetId: targetId, parentVersionId }); summary.uploaded++; if (mountedRef.current && request === selectionRequest.current) onImported?.(asset); if (newVersion && mountedRef.current && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset); }
         catch (error) {
+          if (ownerSignal.aborted) return;
           if (error instanceof AssetUploadError && error.outcome === 'rejected') {
             summary.failed++; if (error.reason) summary.reasons.add(error.reason);
             if ((error.reason === 'unsupported' || error.reason === 'unreadable') && (
@@ -296,7 +313,7 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
           } else summary.unknown++;
         }
       }
-      if (!mountedRef.current) return;
+      if (ownerSignal.aborted || !mountedRef.current) return;
       if (summary.uploaded || summary.unknown) refresh();
       if (attempted > 0 && (!shouldContinue || shouldContinue())) {
         toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');
@@ -535,6 +552,7 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
       for (const key of attachedInBatch) if (!liveKeys.has(key)) pendingDistinct++;
       return { count: liveKeys.size + pendingDistinct, liveKeys, attachLimit: ctx.attachLimit };
     };
+    const ownerSignal = getPrivateCacheSignal();
     uploadingRef.current = true;
     setUploading(true);
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
@@ -556,7 +574,7 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
           else unsupportedCount++;
           continue;
         }
-        if (!shouldContinue()) break;
+        if (ownerSignal.aborted || !shouldContinue()) break;
         const beforeUpload = currentEffectiveCount();
         if (beforeUpload.count >= beforeUpload.attachLimit) { truncated = true; break; }
         attempted++;
@@ -579,13 +597,14 @@ export function AssetsPage({ active, hasProject = false, studio, routeId, routeV
             return { ...current, references: [...current.references, item] };
           });
         } catch (error) {
+          if (ownerSignal.aborted) return;
           if (error instanceof AssetUploadError && error.outcome === 'rejected') {
             summary.failed++; if (error.reason) summary.reasons.add(error.reason);
             if (error.reason === 'unsupported' || error.reason === 'unreadable') summary.imageFormatHelp = true;
           } else summary.unknown++;
         }
       }
-      if (!mountedRef.current) return;
+      if (ownerSignal.aborted || !mountedRef.current) return;
       if (summary.uploaded || summary.unknown) refresh();
       if (attempted > 0) {
         toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');

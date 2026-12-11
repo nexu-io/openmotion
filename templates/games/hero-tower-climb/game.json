@@ -3,6 +3,7 @@
   "title": "Hero Tower Climb",
   "description": "Outcalculate every floor in viral number-battle tower puzzles—drag your knight to defeat weaker monsters, absorb their power, and slay the top boss.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

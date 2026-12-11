@@ -3,6 +3,7 @@
   "title": "Meme Spotter King",
   "description": "Conquer 30 laugh-out-loud viral meme stages—drag props, reveal hidden secrets, and uncover absurd plot twists in classic Douyin puzzle fashion.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

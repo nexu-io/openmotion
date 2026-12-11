@@ -3,6 +3,7 @@
   "title": "Candy Island Match",
   "description": "Journey across a sunlit tropical archipelago matching colorful candies, crafting striped and rainbow boosters, and clearing handcrafted island stages.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Block Gem Clear",
   "description": "Fit sparkling jewel polyominoes into an 8x8 board to shatter glowing lines and chain huge gemstone combos.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "fantasy",
   "multiplayer": false,

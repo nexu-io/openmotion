@@ -6,6 +6,7 @@ import type { Entry, Registry, PendingEvent, Receipt } from './core.ts';
 import { unknownHost } from './host.ts';
 import { unknownDevice } from './device.ts';
 import type { DeviceIdentity } from './device.ts';
+import { toPosthogAttributionProperties, type BrowserAttribution } from './attribution.ts';
 
 export type Identity = { installation_id: string; utm_source: string | null; created_at: string };
 const sourcePattern = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -54,7 +55,9 @@ export type PosthogEventIdentity = {
   platform?: string;
   os?: string;
   locale?: string;
-  client_type?: 'web' | 'cloud' | 'local';
+  client_type?: 'web' | 'desktop' | 'cloud' | 'local';
+  attribution?: BrowserAttribution;
+  site_host?: string;
 };
 
 export function createPosthogSender(options: {
@@ -86,12 +89,14 @@ export function createPosthogSender(options: {
                 : override.user_id,
           }
         : {};
-      // One Tap sign-in events carry their landing utm_source; other events keep the installation source.
+      // Preserve explicit event-level attribution (e.g. One Tap), then browser landing attribution
+      // (21 UTM/ClickID keys + referring_domain + landing_path), falling back to installation source.
+      const baseAttrProps = toPosthogAttributionProperties(override?.attribution, source);
       const eventUtmSource =
         typeof event.properties?.utm_source === 'string' && event.properties.utm_source.length > 0
           ? event.properties.utm_source
           : null;
-      const resolvedUtmSource = eventUtmSource ?? source;
+      const resolvedUtmSource = eventUtmSource ?? baseAttrProps.utm_source;
       const effectiveChannel = options.channel ?? 'standalone';
       const defaultClientType = event.entrypoint === 'studio'
         ? 'web'
@@ -99,15 +104,16 @@ export function createPosthogSender(options: {
           ? 'cloud'
           : 'local';
       return { event: event.event, uuid: event.event_id, timestamp: event.occurred_at,
-        properties: { ...event.properties, event_schema_version: 1, schema_version: 1, product: 'openmotion',
+        properties: { ...baseAttrProps, ...event.properties, event_schema_version: 1, schema_version: 1, product: 'openmotion',
           ...(event.host_context ?? unknownHost),
           app_version: options.appVersion, env: options.env, channel: effectiveChannel,
+          ...(override?.site_host ? { site_host: override.site_host } : {}),
           ...(options.testRunId ? { test_run_id: options.testRunId } : {}),
           event_id: event.event_id, $insert_id: event.event_id, occurred_at: event.occurred_at,
           installation_id: options.identity.installation_id, ...effectiveDevice,
           distinct_id: distinctId, ...userProps,
           utm_source: resolvedUtmSource, od_utm_source: resolvedUtmSource,
-          entrypoint: event.entrypoint, runtime: event.entrypoint === 'studio' ? 'browser' : 'node',
+          entrypoint: event.entrypoint, runtime: override?.client_type === 'desktop' ? 'electron' : event.entrypoint === 'studio' ? 'browser' : 'node',
           capture_source: 'explicit', client_type: override?.client_type ?? defaultClientType,
           platform: override?.platform ?? os.platform(), arch: os.arch(), $os: override?.os ?? os.type(), $os_version: os.release(),
           locale: override?.locale ?? Intl.DateTimeFormat().resolvedOptions().locale,

@@ -3,6 +3,7 @@
   "title": "Ink Word Defense",
   "description": "Deploy and upgrade ink-calligraphy defense towers across a scroll battlefield to hold back escalating waves of shadowy invaders.",
   "genre": "strategy",
+  "genreId": "shooter",
   "style": "minimal",
   "setting": "medieval",
   "multiplayer": false,

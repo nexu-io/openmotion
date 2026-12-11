@@ -3,6 +3,7 @@
   "title": "Cut the Rope Mini",
   "description": "Time every physics rope slice to swing the striped candy through floating golden stars and drop it straight into your hungry little monster’s mouth.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

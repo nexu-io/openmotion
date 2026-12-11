@@ -3,6 +3,7 @@
   "title": "Bistro Match Pop",
   "description": "Match sizzling burgers, desserts, and gourmet ingredients in a cheerful restaurant puzzle—chain power-up combos to satisfy VIP orders and renovate your diner.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

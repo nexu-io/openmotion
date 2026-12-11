@@ -3,6 +3,7 @@
   "title": "Tiny War Commander",
   "description": "Lead chibi blue squads, jeeps, and mini-tanks across tactical island battlefields to outnumber red garrisons and capture every enemy flag.",
   "genre": "strategy",
+  "genreId": "shooter",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

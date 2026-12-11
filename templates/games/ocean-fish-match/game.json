@@ -3,6 +3,7 @@
   "title": "Ocean Fish Match",
   "description": "Dive into a vibrant coral reef aquarium to match charming tropical sea tiles, unleash bubble boosters, and climb through relaxing underwater stages.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

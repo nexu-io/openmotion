@@ -3,6 +3,7 @@
   "title": "Fruit Gym Tycoon",
   "description": "Run a bustling retro gym for adorable fruits: drag members onto workout gear, sprint to serve water or wake up sleepy avocados, collect sweat coins, and expand across 7 themed days.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Video Jigsaw",
   "description": "Assemble live moving-video puzzle tiles while the clip plays in real time—track motion across seams and lock every animated piece into one seamless cinema frame.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

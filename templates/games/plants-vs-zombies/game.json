@@ -3,6 +3,7 @@
   "title": "Garden vs Zombies",
   "description": "Defend your backyard lawn by gathering falling sun, planting peashooters, sunflowers, and walnut barriers, and halting waves of quirky zombies.",
   "genre": "strategy",
+  "genreId": "shooter",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Classic Sokoban",
   "description": "Think three moves ahead inside tight warehouse mazes—push every wooden crate cleanly onto its glowing floor target without trapping a single box.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "pixel",
   "setting": "retro",
   "multiplayer": false,

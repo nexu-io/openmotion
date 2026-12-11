@@ -3,6 +3,7 @@
   "title": "Hexa Clear Puzzle",
   "description": "Fit jewel-like hexagonal block clusters onto a honeycomb board to wipe complete lines in three directions and ignite blazing combo streaks.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

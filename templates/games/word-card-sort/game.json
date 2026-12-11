@@ -3,6 +3,7 @@
   "title": "Word & Pic Solitaire",
   "description": "Flip, drag, and group mixed word and picture cards by shared topic into target category slots in a clever solitaire-style sorting puzzle.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

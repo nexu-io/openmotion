@@ -3,6 +3,7 @@
   "title": "Beach Soccer Pro",
   "description": "Kick up golden sand under sunny palm skies—time acrobatic bicycle volleys and crisp flick shots to dominate tropical beach football matches.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

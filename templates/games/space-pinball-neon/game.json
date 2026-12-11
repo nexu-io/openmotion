@@ -3,6 +3,7 @@
   "title": "Space Pinball Neon",
   "description": "Launch glowing energy spheres into a neon cosmic pinball table—smash glowing bumpers, trigger multiplier ramps, and keep the ball alive with crisp flippers.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "space",
   "multiplayer": false,

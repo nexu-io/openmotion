@@ -3,6 +3,7 @@
   "title": "Unbolt Escape Jam",
   "description": "Twist free trapped latches, iron bars, and color-coded bolts to spring open every locked contraption and break out cleanly.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

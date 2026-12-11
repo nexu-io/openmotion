@@ -3,6 +3,7 @@
   "title": "Mahjong Kong Pop",
   "description": "Combine classic Chinese Mahjong Chow, Pong, and Kong melds with brisk puzzle clearing—build winning hands rapidly for explosive score combos.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

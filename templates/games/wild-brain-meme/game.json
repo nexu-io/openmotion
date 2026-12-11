@@ -3,6 +3,7 @@
   "title": "Wild Brain Meme",
   "description": "Crack outrageous comic brain-teasers and spot hilarious hidden meme twists across dozens of absurdly funny puzzle stages.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

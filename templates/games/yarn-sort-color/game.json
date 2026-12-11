@@ -3,6 +3,7 @@
   "title": "Yarn Sort Studio",
   "description": "Sort cozy bundles of colorful wool yarn into matching trays of three to weave vibrant pixel-art tapestries stitch by stitch.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Duck King Arena",
   "description": "Waddle into a hilarious cartoon showdown—train, gear up, and battle quirky rival ducks to claim the golden crown of the pond.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

@@ -15,6 +15,7 @@ import {
   isValidGameTemplateId,
   resolveGameBundleOriginFromEnv,
   resolveStaticPlayOriginFromEnv,
+  staticGameMarkup,
   isTopEarningGameTags,
   TOP_EARNING_TAG,
   WITHDRAWN_GAME_TEMPLATE_IDS,
@@ -118,7 +119,7 @@ function extractLiveReferencedAssets(html: string): string[] {
     }
   }
   const refPattern = /<(?:script|link|img|audio|video|source)\b[^>]*\b(?:src|href)=["']([^"']+)["']/gi;
-  for (const match of htmlNoComments.matchAll(refPattern)) {
+  for (const match of staticGameMarkup(html).matchAll(refPattern)) {
     const rawRef = match[1].trim();
     if (!rawRef || /^(?:https?:|data:|blob:|#|\/\/|mailto:|javascript:)/i.test(rawRef)) continue;
     const cleanRef = rawRef.split('?')[0].split('#')[0];

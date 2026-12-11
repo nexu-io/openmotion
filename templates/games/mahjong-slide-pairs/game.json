@@ -3,6 +3,7 @@
   "title": "Mahjong Slide Pairs",
   "description": "Slide entire rows and columns of crisp Mahjong tiles so identical pieces bump together and vanish—a fresh Sichuan-style logic twist that hooks players fast.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

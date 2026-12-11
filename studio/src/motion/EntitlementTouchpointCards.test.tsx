@@ -91,8 +91,8 @@ describe('U6 insufficient balance failure CTA', () => {
   });
 });
 
-describe('FreePlanGenerationGate Black Friday offer card', () => {
-  it('shows the Black Friday flame offer card with modality-specific copy during the campaign and opens the cloud upgrade modal', () => {
+describe('FreePlanGenerationGate standard upgrade gate', () => {
+  it('renders the standard tonal upgrade gate without retired Black Friday copy and opens the cloud upgrade modal', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(BLACK_FRIDAY_STARTS_AT + 60_000);
     const modalRequests: EntitlementModalRequest[] = [];
@@ -111,14 +111,12 @@ describe('FreePlanGenerationGate Black Friday offer card', () => {
           </I18nProvider>,
         );
       });
-      const imageCard = host.querySelector('[data-generation-offer="upgrade"]');
-      expect(imageCard).not.toBeNull();
-      expect(imageCard?.classList.contains('om-entitlement-gate')).toBe(true);
-      expect(imageCard?.textContent).toContain('旗舰生图7天无限用');
-      expect(imageCard?.textContent).toContain('年度 Pro / Max 专享 · 黑五低至 5 折');
-      const upgradeButton = imageCard?.querySelector<HTMLButtonElement>('button')!;
-      expect(upgradeButton.textContent).toContain('立即升级');
-
+      expect(host.querySelector('[data-generation-offer]')).toBeNull();
+      const gate = host.querySelector('.om-entitlement-gate');
+      expect(gate).not.toBeNull();
+      expect(gate?.textContent).not.toContain('黑五');
+      expect(gate?.textContent).not.toContain('7天无限用');
+      const upgradeButton = gate?.querySelector<HTMLButtonElement>('button')!;
       act(() => upgradeButton.click());
       expect(modalRequests).toHaveLength(1);
       expect(modalRequests[0]).toMatchObject({
@@ -126,19 +124,6 @@ describe('FreePlanGenerationGate Black Friday offer card', () => {
         hookId: 'studio_free_gate',
         attribution: expect.objectContaining({ modality: 'image', modelId: 'gpt-image-2.6', userPlan: 'free' }),
       });
-
-      act(() => {
-        root!.render(
-          <I18nProvider initialLocale="zh-CN">
-            <FreePlanGenerationGate
-              hookId="studio_free_gate"
-              attribution={{ modality: 'video', modelId: 'seedance-2.5', userPlan: 'free' }}
-            />
-          </I18nProvider>,
-        );
-      });
-      expect(host.textContent).toContain('黑五首年最低5折');
-      expect(host.textContent).toContain('Plus 及以上即可享受');
     } finally {
       unsubscribe();
     }

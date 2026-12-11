@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { gameGenres } from '../../../../shared/game-contract';
+import { gameCatalogGenre, gameCatalogGenres } from '../../../../shared/game-contract';
 import { I18nProvider } from '../../i18n/I18n';
 import { setCloudFeatureOverridesForTest } from '../../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
@@ -33,7 +33,7 @@ beforeEach(() => {
   setCachedCloudDisklessMode(true);
   setCloudFeatureOverridesForTest({ gameStudio: true, cloudHostedGames: false });
   fetchMock = vi.fn(async (input: string) => {
-    if (input === '/motion-api/games') return Response.json({ games: catalog, playOrigin: 'https://play.example.test' });
+    if (new URL(input, location.origin).pathname === '/motion-api/games') return Response.json({ games: catalog, playOrigin: 'https://play.example.test' });
     return Response.json({}, { status: 404 });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -68,9 +68,11 @@ describe('Game Studio market', () => {
   it('counts every published category and filters portrait, genre and top-earning tabs', async () => {
     await mount();
     expect(tab('all').textContent).toContain('All games');
+    for (const genre of ['puzzle', 'rpg', 'roguelike']) expect(count(genre)).toBe(0);
+    expect(gameCatalogGenres.map(count).reduce((sum, value) => sum + value, 0)).toBe(count('all'));
     expect(count('all')).toBe(published.length);
     expect(count('top-earning')).toBe(published.filter(isTopEarningGame).length);
-    for (const genre of gameGenres) expect(count(genre)).toBe(published.filter(game => game.genre === genre).length);
+    for (const genre of gameCatalogGenres) expect(count(genre)).toBe(published.filter(game => gameCatalogGenre(game) === genre).length);
     expect(tab('portrait').textContent).toContain('Playable ads');
     expect(count('portrait')).toBe(published.filter(game => game.orientation === 'portrait').length);
     expect(tab('mine')).toBeNull();
@@ -78,11 +80,43 @@ describe('Game Studio market', () => {
     expect(tiles().sort()).toEqual(sortedIds(published.filter(game => game.orientation === 'portrait')));
     expect(tiles()).toContain(portrait.id); // Portrait counts even with playableAd=false.
     await click(tab('platformer'));
-    expect(tiles().sort()).toEqual(sortedIds(published.filter(game => game.genre === 'platformer')));
+    expect(tiles().sort()).toEqual(sortedIds(published.filter(game => gameCatalogGenre(game) === 'platformer')));
     await click(tab('top-earning'));
     expect(tiles().sort()).toEqual(sortedIds(published.filter(isTopEarningGame)));
     expect(document.querySelector('.om-game-tag-featured')?.textContent).toContain('Top Earning');
     expect(document.querySelector(`[data-game-id="${portrait.id}"] .om-game-tile-meta`)?.textContent).toContain('1,200');
+  });
+
+  it('uses imported catalog genres and intersects them with the selected tag', async () => {
+    const arcade = { ...railway, id: 'test-arcade', genre: 'casual', genreId: 'arcade', tagIds: ['genre-arcade', 'platform-wechat'] } satisfies GameCardWithMeta;
+    const cooking = { ...railway, id: 'test-cooking', genre: 'casual', genreId: 'simulation', tagIds: ['genre-simulation', 'platform-douyin'] } satisfies GameCardWithMeta;
+    fetchMock.mockImplementation(async (input: string) => new URL(input, location.origin).pathname === '/motion-api/games'
+      ? Response.json({ games: [...catalog, arcade, cooking] })
+      : Response.json({}, { status: 404 }));
+    await mount();
+    expect(count('arcade')).toBe(1);
+    expect(count('simulation')).toBe(1);
+    const genreCounts = gameCatalogGenres.map(count);
+    expect(genreCounts.reduce((sum, value) => sum + value, 0)).toBe(count('all'));
+    await click(tab('arcade'));
+    expect(tiles()).toEqual([arcade.id]);
+
+    const select = document.querySelector<HTMLSelectElement>('select[aria-label="Game tags"]')!;
+    const options = [...select.options];
+    const genreTabLabels = gameCatalogGenres.map(id => tab(id).querySelector('span')!.textContent);
+    expect(options.map(option => option.text)).toContain('WeChat Mini Games');
+    expect(options.filter(option => genreTabLabels.includes(option.text)).map(option => option.text)).toEqual([]);
+    await act(async () => {
+      select.value = 'platform-douyin';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(count('arcade')).toBe(0);
+    expect(tiles()).toEqual([]);
+    await click(tab('all'));
+    expect(count('all')).toBe(1);
+    expect(tiles()).toEqual([cooking.id]);
+    await enterQuery(arcade.id);
+    expect(tiles()).not.toContain(arcade.id);
   });
 
   it('exposes My games only behind the cloudHostedGames flag', async () => {

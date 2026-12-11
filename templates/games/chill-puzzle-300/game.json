@@ -3,6 +3,7 @@
   "title": "300 Relax Puzzles",
   "description": "Unwind with a huge collection of crisp tactile puzzle stages—slide directional blocks, untangle neat geometric paths, and pop clean clears at your own pace.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

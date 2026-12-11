@@ -3,6 +3,7 @@
   "title": "Mahjong Chill Sort",
   "description": "Stack, sort, and clear crisp Mahjong tiles in a relaxing brain-tickling sorting parlor—clean visual clarity and endlessly replayable layouts.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

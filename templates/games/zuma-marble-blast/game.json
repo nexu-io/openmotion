@@ -3,6 +3,7 @@
   "title": "Zuma Marble Blast",
   "description": "Rotate an ancient stone launcher in the heart of jungle ruins—shoot colorful marbles into rolling chains to spark explosive match-3 combos before they reach the skull.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

@@ -5,6 +5,8 @@ import {
   compareGameCatalogOrder,
   GAME_BUNDLE_OBJECT_PREFIX,
   GAME_TEMPLATE_ID_PATTERN,
+  gameCatalogGenre,
+  gameCatalogGenres,
   gameGenres,
   gameSettings,
   gameStyles,
@@ -14,15 +16,31 @@ import {
   WITHDRAWN_GAME_TEMPLATES,
   type GameCard,
   type GameCatalog,
+  type GameCatalogGenre,
   type GameGenre,
   type GameKitSummary,
   type GameSetting,
   type GameStatus,
   type GameStyle,
 } from '../../shared/game-contract.ts';
-import { buildGameBundleUrl as buildSharedGameBundleUrl } from '../../shared/game-static-play.ts';
-import { mediaOrigin } from '../../shared/repository-media.ts';
+import {
+  gameGalleryPage,
+  type GameGalleryPage,
+  type GameGalleryPageOptions,
+} from '../../shared/game-gallery.ts';
+import {
+  buildGameBundleUrl as buildSharedGameBundleUrl,
+  contentTypeForStaticGamePath,
+  prepareStaticPlayHtml,
+} from '../../shared/game-static-play.ts';
+import { isPublicCmsFileUrl, mediaOrigin } from '../../shared/repository-media.ts';
 import { CloudError } from '../contracts/errors.ts';
+import type {
+  PrismBundleZipResult,
+  PrismGameCatalog,
+  PrismGameEntry,
+  PrismPlayFileResult,
+} from './prism-game-catalog.ts';
 
 export const GAME_BUNDLE_BASE_URL = `${mediaOrigin}/${GAME_BUNDLE_OBJECT_PREFIX.replace(/\/+$/, '')}`;
 export const GAME_KIT_IDS = ['arcade-2d', 'coop-3d', 'characters', 'vendor'] as const;
@@ -30,6 +48,10 @@ export type GameKitId = typeof GAME_KIT_IDS[number];
 
 const GAME_ID_RE = GAME_TEMPLATE_ID_PATTERN;
 const SHA256_RE = /^[a-f0-9]{64}$/;
+const GAME_TAG_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const catalogGenreIds = new Set<string>(gameCatalogGenres);
+// The original Stickman Race archive stalls at 15% in a local preview.
+const BROKEN_STICKMAN_BUNDLE = '0f6952935d1091ead7f32635441eed661f52a6aa29f43cde5cee369d9bbbb34f';
 const MAX_KIT_TEXT_BYTES = 512 * 1024;
 
 const KIT_METADATA: Readonly<Record<GameKitId, { title: string; description: string; license: string }>> = {
@@ -103,6 +125,8 @@ interface RawGameJson {
   dislikes?: number;
   controls?: string;
   tags?: string[];
+  genreId?: string;
+  tagIds?: string[];
   i18n?: Record<string, { title?: string; description?: string; controls?: string }>;
   createdAt?: string;
   updatedAt?: string;
@@ -160,6 +184,8 @@ export interface GameCatalogServiceOptions {
   runtimeRoot: string;
   publicOrigin?: string;
   gamePlayPublicOrigin?: string | null;
+  previewPublicOrigin?: string | null;
+  prismCatalog?: PrismGameCatalog;
 }
 
 function normalizeOrigin(raw?: string | null): string | null {
@@ -250,10 +276,20 @@ function normalizeSetting(raw: unknown): GameSetting | null {
     : null;
 }
 
+const MAX_LIST_BUNDLE_ENRICH_COUNT = 4;
+const MAX_LIST_BUNDLE_ENRICH_CONCURRENCY = 2;
+const LIST_BUNDLE_ENRICH_BUDGET_MS = 2_000;
+
+interface BundleEnrichLimits {
+  maxItems: number;
+  concurrency: number;
+  timeoutMs: number;
+}
 interface LoadedCatalogSnapshot {
   records: GameTemplateRecord[];
   byId: Map<string, GameTemplateRecord>;
   topEarningCount: number;
+  publicationId: string;
   kits: GameKitDetail[];
   kitsById: Map<GameKitId, GameKitDetail>;
 }
@@ -270,7 +306,11 @@ export class GameCatalogService {
   private readonly downloadsPath: string;
   private readonly publicOrigin: string | null;
   private readonly gamePlayPublicOrigin: string | null;
+  private readonly previewPublicOrigin: string | null;
+  private readonly prismCatalog: PrismGameCatalog | null;
   private snapshotPromise: Promise<LoadedCatalogSnapshot> | null = null;
+  private prismSnapshotCache: { publicationId: string; snapshot: LoadedCatalogSnapshot } | null = null;
+  private kitsPromise: Promise<{ kits: GameKitDetail[]; kitsById: Map<GameKitId, GameKitDetail> }> | null = null;
 
   constructor(options: GameCatalogServiceOptions) {
     this.runtimeRoot = options.runtimeRoot;
@@ -279,13 +319,218 @@ export class GameCatalogService {
     this.downloadsPath = path.join(options.runtimeRoot, 'templates/game-downloads.json');
     this.publicOrigin = normalizeOrigin(options.publicOrigin);
     this.gamePlayPublicOrigin = normalizeOrigin(options.gamePlayPublicOrigin);
+    this.previewPublicOrigin = normalizeOrigin(options.previewPublicOrigin);
+    this.prismCatalog = options.prismCatalog ?? null;
+  }
+
+  get isPrismBacked(): boolean {
+    return this.prismCatalog !== null;
   }
 
   get playOrigin(): string | null {
+    if (this.prismCatalog) {
+      return this.gamePlayPublicOrigin ?? this.previewPublicOrigin;
+    }
     return this.gamePlayPublicOrigin;
   }
 
-  private loadSnapshot(): Promise<LoadedCatalogSnapshot> {
+  private buildPrismPlayUrl(id: string, artifactSha256: string): string | null {
+    const origin = this.playOrigin;
+    if (!origin) return null;
+    return `${origin}/motion-api/games/${encodeURIComponent(id)}/play/v/${artifactSha256}/index.html`;
+  }
+
+  private buildPrismBundleUrl(id: string, bundleSha256: string): string {
+    const pathPart = `/motion-api/games/${encodeURIComponent(id)}/bundles/${bundleSha256}.zip`;
+    return this.publicOrigin ? `${this.publicOrigin}${pathPart}` : pathPart;
+  }
+
+  private mapPrismEntryToRecord(entry: PrismGameEntry): GameTemplateRecord {
+    const artifact = entry.artifact;
+    const cachedMeta = artifact && this.prismCatalog
+      ? this.prismCatalog.getCachedBundleMeta(entry.id, artifact.sha256)
+      : undefined;
+    const knownSha = cachedMeta?.bundleSha256 ?? (artifact?.sourceKind === 'internal' ? artifact.sha256 : null);
+    const knownBytes = cachedMeta?.bundleBytes ?? null;
+    const card: GameCard = {
+      id: entry.id,
+      title: entry.title,
+      description: entry.description,
+      genre: entry.genre,
+      style: entry.style,
+      setting: null,
+      multiplayer: entry.multiplayer,
+      maxPlayers: entry.maxPlayers,
+      ...(entry.orientation ? { orientation: entry.orientation } : {}),
+      ...(entry.playableAd ? { playableAd: true } : {}),
+      status: 'published',
+      cover: entry.cover,
+      playUrl: artifact ? this.buildPrismPlayUrl(entry.id, artifact.sha256) : null,
+      ...(artifact === null
+        ? { bundleUrl: null, bundleSha256: null, bundleBytes: null }
+        : knownSha
+          ? {
+            bundleUrl: this.buildPrismBundleUrl(entry.id, knownSha),
+            bundleSha256: knownSha,
+            bundleBytes: knownBytes,
+          }
+          : {}),
+      topEarning: entry.topEarning,
+      plays: entry.plays,
+      likes: entry.likes,
+      dislikes: entry.dislikes,
+      reaction: 0,
+      favorite: false,
+      source: 'template',
+      external: null,
+      remixOf: null,
+      controls: entry.controls,
+      ...(entry.i18n ? { i18n: entry.i18n } : {}),
+      ...(entry.tags && entry.tags.length > 0 ? { tags: entry.tags } : {}),
+      ...(entry.genreId ? { genreId: entry.genreId } : {}),
+      ...(entry.tagIds && entry.tagIds.length > 0 ? { tagIds: entry.tagIds } : {}),
+      createdAt: entry.createdAt,
+      updatedAt: entry.updatedAt,
+    };
+    return { card, coverFile: null, hasInRepoIndex: false };
+  }
+
+  private async enrichPrismBundleCards(
+    cards: GameCard[],
+    snapshot: LoadedCatalogSnapshot,
+    limits: BundleEnrichLimits = {
+      maxItems: MAX_LIST_BUNDLE_ENRICH_COUNT,
+      concurrency: MAX_LIST_BUNDLE_ENRICH_CONCURRENCY,
+      timeoutMs: LIST_BUNDLE_ENRICH_BUDGET_MS,
+    },
+  ): Promise<GameCard[]> {
+    if (!this.prismCatalog) return cards;
+    const pending = cards.filter((card) => Boolean(card.playUrl) && card.bundleUrl !== null && !card.bundleSha256);
+    if (pending.length === 0) return cards;
+
+    const resolvedById = new Map<string, { bundleUrl: string; bundleSha256: string; bundleBytes: number }>();
+    const toFetch = pending.slice(0, Math.max(0, limits.maxItems));
+    const deadline = Date.now() + Math.max(100, limits.timeoutMs);
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < toFetch.length) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) break;
+        const card = toFetch[cursor++];
+        if (!card) break;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const meta = await Promise.race([
+            this.prismCatalog!.resolveBundleMeta(card.id),
+            new Promise<null>((resolve) => {
+              timer = setTimeout(() => resolve(null), remainingMs);
+            }),
+          ]);
+          if (!meta) continue;
+          const bundleUrl = this.buildPrismBundleUrl(card.id, meta.bundleSha256);
+          resolvedById.set(card.id, {
+            bundleUrl,
+            bundleSha256: meta.bundleSha256,
+            bundleBytes: meta.bundleBytes,
+          });
+          const cachedRecord = snapshot.byId.get(card.id);
+          if (cachedRecord) {
+            cachedRecord.card = {
+              ...cachedRecord.card,
+              bundleUrl,
+              bundleSha256: meta.bundleSha256,
+              bundleBytes: meta.bundleBytes,
+            };
+          }
+        } catch {
+          // Leave bundleUrl/bundleSha256 null when upstream artifact fetch fails.
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+    };
+
+    const workerCount = Math.min(Math.max(1, limits.concurrency), toFetch.length);
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+    if (resolvedById.size === 0) return cards;
+    return cards.map((card) => {
+      const patch = resolvedById.get(card.id);
+      return patch ? { ...card, ...patch } : card;
+    });
+  }
+
+  private loadKits(): Promise<{ kits: GameKitDetail[]; kitsById: Map<GameKitId, GameKitDetail> }> {
+    if (!this.kitsPromise) {
+      this.kitsPromise = this.buildKits().catch((err) => {
+        this.kitsPromise = null;
+        throw err;
+      });
+    }
+    return this.kitsPromise;
+  }
+
+  private async buildKits(): Promise<{ kits: GameKitDetail[]; kitsById: Map<GameKitId, GameKitDetail> }> {
+    const kits: GameKitDetail[] = [];
+    const kitsById = new Map<GameKitId, GameKitDetail>();
+    for (const kitId of GAME_KIT_IDS) {
+      const kitDir = path.join(this.kitsRoot, kitId);
+      const files = await listDirectoryFiles(kitDir);
+      const meta = KIT_METADATA[kitId];
+      const basePath = `/api/games/kits/${encodeURIComponent(kitId)}`;
+      const baseUrl = this.publicOrigin ? `${this.publicOrigin}${basePath}` : basePath;
+      const kitDetail: GameKitDetail = {
+        id: kitId,
+        title: meta.title,
+        description: meta.description,
+        license: meta.license,
+        files: files.map((file) => file.path),
+        baseUrl,
+        fileEntries: files.map((file) => {
+          const ext = path.extname(file.path).toLowerCase();
+          const encodedPath = file.path.split('/').map(encodeURIComponent).join('/');
+          return {
+            path: file.path,
+            bytes: file.bytes,
+            mimeType: ASSET_MIME_TYPES[ext] ?? 'application/octet-stream',
+            url: `${baseUrl}/${encodedPath}`,
+          };
+        }),
+      };
+      kits.push(kitDetail);
+      kitsById.set(kitId, kitDetail);
+    }
+    return { kits, kitsById };
+  }
+
+  private async loadSnapshot(): Promise<LoadedCatalogSnapshot> {
+    if (this.prismCatalog) {
+      const [prism, kitBundle] = await Promise.all([
+        this.prismCatalog.getSnapshot({ requirePublication: true }),
+        this.loadKits(),
+      ]);
+      if (this.prismSnapshotCache?.publicationId === prism.publicationId) {
+        return this.prismSnapshotCache.snapshot;
+      }
+      const records: GameTemplateRecord[] = [];
+      const byId = new Map<string, GameTemplateRecord>();
+      for (const entry of prism.entries) {
+        const record = this.mapPrismEntryToRecord(entry);
+        records.push(record);
+        byId.set(entry.id, record);
+      }
+      const snapshot: LoadedCatalogSnapshot = {
+        records,
+        byId,
+        topEarningCount: prism.topEarningCount,
+        publicationId: prism.publicationId,
+        kits: kitBundle.kits,
+        kitsById: kitBundle.kitsById,
+      };
+      this.prismSnapshotCache = { publicationId: prism.publicationId, snapshot };
+      return snapshot;
+    }
     if (!this.snapshotPromise) {
       this.snapshotPromise = this.buildSnapshot().catch((err) => {
         this.snapshotPromise = null;
@@ -332,12 +577,14 @@ export class GameCatalogService {
 
       const rawCover = typeof raw.cover === 'string' && isSafeRelativeAssetPath(raw.cover) ? raw.cover : null;
       const resolvedCover = rawCover ? await resolveContainedFile(templateDir, rawCover) : null;
+      const hostedCover = isPublicCmsFileUrl(raw.cover) ? raw.cover : null;
       const hasInRepoIndex = Boolean(await resolveContainedFile(templateDir, 'index.html'));
       const downloadEntry = Object.hasOwn(downloads, id) ? downloads[id] : undefined;
       const validBundle =
         downloadEntry &&
         typeof downloadEntry.sha256 === 'string' &&
         SHA256_RE.test(downloadEntry.sha256) &&
+        !(id === 'stickman-race' && downloadEntry.sha256 === BROKEN_STICKMAN_BUNDLE) &&
         typeof downloadEntry.bytes === 'number' &&
         Number.isSafeInteger(downloadEntry.bytes) &&
         downloadEntry.bytes > 0
@@ -347,6 +594,12 @@ export class GameCatalogService {
       const tags = Array.isArray(raw.tags)
         ? raw.tags.filter((tag): tag is string => typeof tag === 'string' && tag.trim().length > 0)
         : undefined;
+      const genreId = typeof raw.genreId === 'string' && catalogGenreIds.has(raw.genreId)
+        ? raw.genreId as GameCatalogGenre
+        : undefined;
+      const tagIds = Array.isArray(raw.tagIds)
+        ? [...new Set(raw.tagIds.filter(id => typeof id === 'string' && id.length <= 64 && GAME_TAG_ID_RE.test(id)))]
+        : [];
       const topEarning = isTopEarningGameTags(tags);
       if (topEarning) topEarningCount += 1;
 
@@ -362,7 +615,7 @@ export class GameCatalogService {
         ...(raw.orientation === 'portrait' || raw.orientation === 'landscape' ? { orientation: raw.orientation } : {}),
         ...(raw.playableAd ? { playableAd: true } : {}),
         status: raw.status ?? 'published',
-        cover: resolvedCover ? `/motion-api/games/${encodeURIComponent(id)}/cover` : null,
+        cover: resolvedCover ? `/motion-api/games/${encodeURIComponent(id)}/cover` : hostedCover,
         playUrl: buildStaticGamePlayUrl(id, this.gamePlayPublicOrigin),
         bundleUrl: validBundle ? buildGameBundleUrl(validBundle.sha256) : null,
         bundleSha256: validBundle ? validBundle.sha256 : null,
@@ -379,6 +632,8 @@ export class GameCatalogService {
         controls: typeof raw.controls === 'string' ? raw.controls : '',
         ...(raw.i18n && typeof raw.i18n === 'object' ? { i18n: raw.i18n } : {}),
         ...(tags && tags.length > 0 ? { tags } : {}),
+        ...(genreId ? { genreId } : {}),
+        ...(tagIds.length > 0 ? { tagIds } : {}),
         createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '2026-11-25T00:00:00.000Z',
         updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '2026-11-25T00:00:00.000Z',
       };
@@ -394,38 +649,37 @@ export class GameCatalogService {
 
     records.sort((a, b) => compareGameCatalogOrder(a.card, b.card));
 
-    // Load the 4 official kits under templates/game-kits/
-    const kits: GameKitDetail[] = [];
-    const kitsById = new Map<GameKitId, GameKitDetail>();
-    for (const kitId of GAME_KIT_IDS) {
-      const kitDir = path.join(this.kitsRoot, kitId);
-      const files = await listDirectoryFiles(kitDir);
-      const meta = KIT_METADATA[kitId];
-      const basePath = `/api/games/kits/${encodeURIComponent(kitId)}`;
-      const baseUrl = this.publicOrigin ? `${this.publicOrigin}${basePath}` : basePath;
-      const kitDetail: GameKitDetail = {
-        id: kitId,
-        title: meta.title,
-        description: meta.description,
-        license: meta.license,
-        files: files.map((file) => file.path),
-        baseUrl,
-        fileEntries: files.map((file) => {
-          const ext = path.extname(file.path).toLowerCase();
-          const encodedPath = file.path.split('/').map(encodeURIComponent).join('/');
-          return {
-            path: file.path,
-            bytes: file.bytes,
-            mimeType: ASSET_MIME_TYPES[ext] ?? 'application/octet-stream',
-            url: `${baseUrl}/${encodedPath}`,
-          };
-        }),
-      };
-      kits.push(kitDetail);
-      kitsById.set(kitId, kitDetail);
-    }
+    const { kits, kitsById } = await this.loadKits();
+    return { records, byId, topEarningCount, publicationId: 'static', kits, kitsById };
+  }
 
-    return { records, byId, topEarningCount, kits, kitsById };
+  async listGalleryPage(options: GameGalleryPageOptions = {}): Promise<GameGalleryPage> {
+    const snapshot = await this.loadSnapshot();
+    const cards = snapshot.records.map((record) => record.card);
+    let page: GameGalleryPage;
+    try {
+      page = gameGalleryPage(cards, options);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw new CloudError('INVALID_ARGUMENT', error.message, { status: 400, applied: false });
+      }
+      throw error;
+    }
+    const enrichedGames = await this.enrichPrismBundleCards(page.games, snapshot);
+    const enrichedFallback = page.fallbackGames
+      ? await this.enrichPrismBundleCards(page.fallbackGames, snapshot)
+      : undefined;
+    return {
+      schemaVersion: 1,
+      playOrigin: this.playOrigin,
+      bundleBaseUrl: this.prismCatalog
+        ? (this.publicOrigin ? `${this.publicOrigin}/motion-api/games` : '/motion-api/games')
+        : GAME_BUNDLE_BASE_URL,
+      publicationId: snapshot.publicationId,
+      ...page,
+      games: enrichedGames,
+      ...(enrichedFallback ? { fallbackGames: enrichedFallback } : {}),
+    };
   }
 
   async listTemplates(options: GameCatalogFilterOptions = {}): Promise<GameCatalogListResponse> {
@@ -436,19 +690,17 @@ export class GameCatalogService {
     const setting = options.setting?.trim().toLowerCase();
     const orientation = options.orientation?.trim().toLowerCase();
     const tagFilter = options.tag?.trim().toLowerCase();
-    const requireTopEarning =
-      options.topEarning === true || tagFilter === TOP_EARNING_GAME_TAG.toLowerCase();
+    const topEarningTag = tagFilter === TOP_EARNING_GAME_TAG.toLowerCase();
+    const requireTopEarning = options.topEarning === true || topEarningTag;
 
     const filtered = snapshot.records.filter(({ card }) => {
-      if (genre && genre !== 'all' && card.genre !== genre) return false;
+      if (genre && genre !== 'all' && gameCatalogGenre(card) !== genre) return false;
       if (style && style !== 'all' && card.style !== style) return false;
       if (setting && setting !== 'all' && card.setting !== setting) return false;
       if (orientation && orientation !== 'all' && card.orientation !== orientation) return false;
       if (requireTopEarning && !card.topEarning) return false;
-      if (tagFilter && !requireTopEarning) {
-        const hasTag = (card.tags ?? []).some((t) => t.trim().toLowerCase() === tagFilter);
-        if (!hasTag) return false;
-      }
+      if (tagFilter && !topEarningTag && !card.tagIds?.includes(tagFilter)
+        && !card.tags?.some(tag => tag.trim().toLowerCase() === tagFilter)) return false;
       if (searchQuery) {
         const zh = card.i18n?.['zh-CN'];
         const haystack = [
@@ -459,6 +711,8 @@ export class GameCatalogService {
           card.style ?? '',
           card.setting ?? '',
           ...(card.tags ?? []),
+          ...(card.tagIds ?? []),
+          card.genreId ?? '',
           zh?.title ?? '',
           zh?.description ?? '',
         ]
@@ -472,15 +726,20 @@ export class GameCatalogService {
     const offset = Math.max(0, Number.isSafeInteger(options.offset) ? Number(options.offset) : 0);
     const limit =
       options.limit !== undefined && Number.isSafeInteger(options.limit)
-        ? Math.min(300, Math.max(1, Number(options.limit)))
+        ? Math.min(1000, Math.max(1, Number(options.limit)))
         : filtered.length || 300;
-    const paged = filtered.slice(offset, offset + limit).map((record) => record.card);
+    const paged = await this.enrichPrismBundleCards(
+      filtered.slice(offset, offset + limit).map((record) => record.card),
+      snapshot,
+    );
     const kitsSummary: GameKitSummary[] = snapshot.kits.map(({ fileEntries: _entries, ...summary }) => summary);
 
     return {
       schemaVersion: 1,
-      playOrigin: this.gamePlayPublicOrigin,
-      bundleBaseUrl: GAME_BUNDLE_BASE_URL,
+      playOrigin: this.playOrigin,
+      bundleBaseUrl: this.prismCatalog
+        ? (this.publicOrigin ? `${this.publicOrigin}/motion-api/games` : '/motion-api/games')
+        : GAME_BUNDLE_BASE_URL,
       total: filtered.length,
       topEarningCount: snapshot.topEarningCount,
       excludedCount: WITHDRAWN_GAME_TEMPLATES.size,
@@ -500,7 +759,16 @@ export class GameCatalogService {
     if (!record) {
       throw new CloudError('NOT_FOUND', `Game template '${id}' not found`, { status: 404, applied: false });
     }
-    return record.card;
+    const [enriched] = await this.enrichPrismBundleCards([record.card], snapshot, {
+      maxItems: 1,
+      concurrency: 1,
+      timeoutMs: 15_000,
+    });
+    const result = enriched ?? record.card;
+    if (this.prismCatalog && result.playUrl && !result.bundleSha256) {
+      return { ...result, bundleUrl: null, bundleSha256: null, bundleBytes: null };
+    }
+    return result;
   }
 
   async readCover(id: string): Promise<ReadGameAssetResult> {
@@ -520,8 +788,8 @@ export class GameCatalogService {
   }
 
   async listKits(): Promise<GameKitDetail[]> {
-    const snapshot = await this.loadSnapshot();
-    return snapshot.kits;
+    const { kits } = await this.loadKits();
+    return kits;
   }
 
   async getKit(kitId: string): Promise<GameKitDetail> {
@@ -531,8 +799,8 @@ export class GameCatalogService {
         applied: false,
       });
     }
-    const snapshot = await this.loadSnapshot();
-    const kit = snapshot.kitsById.get(kitId as GameKitId);
+    const { kitsById } = await this.loadKits();
+    const kit = kitsById.get(kitId as GameKitId);
     if (!kit) {
       throw new CloudError('NOT_FOUND', `Game kit '${kitId}' not found`, { status: 404, applied: false });
     }
@@ -595,5 +863,44 @@ export class GameCatalogService {
       url: entry.url,
       content: file.bytes.toString('utf8'),
     };
+  }
+
+  async readPlayFile(id: string, relativePath: string): Promise<PrismPlayFileResult> {
+    if (this.prismCatalog) {
+      return this.prismCatalog.readPlayFile(id, relativePath);
+    }
+    if (typeof id !== 'string' || !GAME_ID_RE.test(id) || !isListedGameTemplate(id)) {
+      throw new CloudError('NOT_FOUND', `Game template '${id}' not found`, { status: 404, applied: false });
+    }
+    const cleanPath = relativePath.replace(/^\/+/, '').replace(/\/+$/, '') || 'index.html';
+    const resolved = await resolveContainedFile(path.join(this.templatesRoot, id), cleanPath);
+    if (!resolved) {
+      throw new CloudError('NOT_FOUND', `Game play asset '${id}/${cleanPath}' not found`, {
+        status: 404,
+        applied: false,
+      });
+    }
+    const rawBytes = await readFile(resolved);
+    const bytes = cleanPath.toLowerCase() === 'index.html'
+      ? prepareStaticPlayHtml(rawBytes, id).html
+      : rawBytes;
+    const etag = `"sha256:${createHash('sha256').update(bytes).digest('hex')}"`;
+    return {
+      bytes,
+      mimeType: contentTypeForStaticGamePath(cleanPath),
+      etag,
+      sizeBytes: bytes.byteLength,
+      cacheControl: 'public, max-age=0, must-revalidate',
+    };
+  }
+
+  async readBundleZip(id: string, expectedBundleSha?: string): Promise<PrismBundleZipResult> {
+    if (!this.prismCatalog) {
+      throw new CloudError('NOT_FOUND', `Bundle download proxy is not enabled for '${id}'`, {
+        status: 404,
+        applied: false,
+      });
+    }
+    return this.prismCatalog.readBundleZip(id, expectedBundleSha);
   }
 }

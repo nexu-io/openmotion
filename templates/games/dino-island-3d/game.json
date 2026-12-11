@@ -3,6 +3,7 @@
   "title": "Dino Island 3D",
   "description": "Explore a vibrant 3D prehistoric island, hatch adorable dinosaurs, gather resources, unlock new enclosures, and expand your bustling Jurassic park empire.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "fantasy",
   "multiplayer": false,

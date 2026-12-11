@@ -5,16 +5,22 @@ import { isCloudError } from '../contracts/errors.ts';
 import { sanitizeBrowserDeviceId, sanitizeEntryId, sanitizeHookId, type CloudTrackingHandle } from '../cloud-tracking.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { createLogger } from '../infra/logger.ts';
+import {
+  OD_SILENT_SIGNIN_COMPLETE_PATH,
+  OD_SILENT_SIGNIN_COOKIE_MAX_AGE_SEC,
+  OD_SILENT_SIGNIN_RESULT_PARAM,
+} from '../../shared/od-silent-signin.ts';
 import { isUuid } from '../../shared/project-validation.ts';
 import { isAmrOneTapError, type AmrOneTapAttribution, type AmrOneTapError } from './amr-identity.ts';
 import {
   DESKTOP_OIDC_CTX_TTL_SEC,
   DesktopOidcProvenanceStore,
+  desktopHostTokenHash,
   isSafeOpenDesignHandoffUrl,
   mountDesktopHandoffRoutes,
   parseDesktopStartReturnTo,
 } from './desktop-handoff.ts';
-import { createAuthMiddleware, getAuthContext, type AuthEnv, type AuthMiddlewareDeps } from './middleware.ts';
+import { authNoStore, createAuthMiddleware, getAuthContext, type AuthEnv, type AuthMiddlewareDeps } from './middleware.ts';
 import {
   buildAuthorizationServerMetadata,
   buildOAuth21Config,
@@ -31,6 +37,8 @@ import {
   validateAuthorizeRequest,
   type OAuth21Config,
 } from './oauth21.ts';
+import { resolveBrowserAuthHost } from './hosts.ts';
+import { OidcService, oidcConfigFromAppConfig } from './oidc.ts';
 import { createPat, listPats, revokePat } from './pat.ts';
 import {
   DEFAULT_SESSION_TTL_SEC,
@@ -57,7 +65,18 @@ import {
   serializeCookie,
   verifyCsrfOrigin,
 } from './session.ts';
-import { assertSafeReturnTo, randomBase64Url, sha256Hex, timingSafeStringEqual } from './store.ts';
+import { InMemoryAuthCache, assertSafeReturnTo, randomBase64Url, sha256Hex, timingSafeStringEqual } from './store.ts';
+import {
+  ATTRIBUTION_KEYS,
+  OD_ATTRIBUTION_KEYS,
+  extractAttributionFromSearchParams,
+  maxAttributionLength,
+  parseOdAttrCookieValue,
+  resolveEffectiveAttributionSource,
+  sanitizeAttributionValue,
+  sanitizeLandingPath,
+  sanitizeReferringDomain,
+} from '../../tracking/attribution.ts';
 
 const OAUTH_CONSENT_TTL_SEC = 600;
 const ONETAP_CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
@@ -71,16 +90,33 @@ const UPGRADE_ALLOWED_TARGET_PREFIXES = [
 const PUBLIC_PRICING_TARGET_PREFIXES = ['/pricing', '/plans', '/zh/pricing'] as const;
 const UPGRADE_ATTRIBUTION_QUERY_KEYS = [
   'billing',
-  'od_origin',
-  'od_entry_source',
-  'od_entry_id',
-  'od_entry_at',
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'utm_content',
-  'utm_term',
+  ...OD_ATTRIBUTION_KEYS,
+  ...ATTRIBUTION_KEYS,
 ] as const;
+
+const ONETAP_ATTR_FIELD_MAP: ReadonlyArray<readonly [keyof AmrOneTapAttribution, string]> = [
+  ['utmSource', 'utm_source'],
+  ['utmMedium', 'utm_medium'],
+  ['utmCampaign', 'utm_campaign'],
+  ['utmContent', 'utm_content'],
+  ['utmTerm', 'utm_term'],
+  ['utmId', 'utm_id'],
+  ['gclid', 'gclid'],
+  ['gbraid', 'gbraid'],
+  ['wbraid', 'wbraid'],
+  ['dclid', 'dclid'],
+  ['gadSource', 'gad_source'],
+  ['gadCampaignid', 'gad_campaignid'],
+  ['gadsAdgroupId', 'gads_adgroup_id'],
+  ['gadsCreativeId', 'gads_creative_id'],
+  ['gadsKeyword', 'gads_keyword'],
+  ['msclkid', 'msclkid'],
+  ['fbclid', 'fbclid'],
+  ['ttclid', 'ttclid'],
+  ['twclid', 'twclid'],
+  ['liFatId', 'li_fat_id'],
+  ['_gl', '_gl'],
+];
 
 function sanitizeOptionalShortString(raw: unknown, maxLength = 256): string | undefined {
   if (typeof raw !== 'string') return undefined;
@@ -100,10 +136,14 @@ function sanitizeOneTapAttribution(raw: unknown): AmrOneTapAttribution | undefin
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const obj = raw as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const key of ['utmSource', 'utmMedium', 'utmCampaign', 'utmContent', 'utmTerm', 'landingPath'] as const) {
-    const val = sanitizeOptionalShortString(obj[key], 256);
-    if (val) out[key] = val;
+  for (const [camelKey, snakeKey] of ONETAP_ATTR_FIELD_MAP) {
+    const val = sanitizeAttributionValue(snakeKey, obj[camelKey] ?? obj[snakeKey]);
+    if (val) out[camelKey] = val;
   }
+  const landingPath = sanitizeLandingPath(obj.landingPath ?? obj.landing_path);
+  if (landingPath) out.landingPath = landingPath;
+  const referringDomain = sanitizeReferringDomain(obj.referringDomain ?? obj.referring_domain);
+  if (referringDomain) out.referringDomain = referringDomain;
   if (obj.odEntry && typeof obj.odEntry === 'object' && !Array.isArray(obj.odEntry)) {
     const rawEntry = obj.odEntry as Record<string, unknown>;
     const sanitizedEntry: Record<string, string> = {};
@@ -158,18 +198,70 @@ function resolveGuestPricingRedirectUrl(targetPath: string, config: AppConfig): 
   }
 }
 
-function extractUpgradeAttributionParams(reqUrl: string): URLSearchParams {
+function extractUpgradeAttributionParams(reqUrl: string, cookieHeader?: string | null): URLSearchParams {
   const params = new URLSearchParams();
+  let ownHost: string | undefined;
   try {
     const parsed = new URL(reqUrl);
+    ownHost = parsed.hostname;
     for (const key of UPGRADE_ATTRIBUTION_QUERY_KEYS) {
-      const value = sanitizeOptionalShortString(parsed.searchParams.get(key), 256);
+      const limit = key === 'billing' ? 64 : maxAttributionLength(key);
+      const value = sanitizeOptionalShortString(parsed.searchParams.get(key), limit);
       if (value) params.set(key, value);
     }
   } catch {
     // Ignore unparseable request URL.
   }
+  if (cookieHeader) {
+    const cookies = parseCookies(cookieHeader);
+    const cookieAttr = parseOdAttrCookieValue(cookies.od_attr, ownHost);
+    for (const key of ATTRIBUTION_KEYS) {
+      const val = cookieAttr[key];
+      if (val && !params.has(key)) params.set(key, val);
+    }
+  }
   return params;
+}
+
+function extractLoginAttributionForOidc(
+  reqUrl: string,
+  cookieHeader: string | undefined,
+  options: { silent: boolean },
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  let ownHost: string | undefined;
+  try {
+    const parsed = new URL(reqUrl);
+    ownHost = parsed.hostname;
+    const urlAttr = extractAttributionFromSearchParams(parsed.searchParams);
+    for (const [k, v] of Object.entries(urlAttr)) {
+      if (v) out[k] = v;
+    }
+    for (const key of OD_ATTRIBUTION_KEYS) {
+      const val = sanitizeAttributionValue(key, parsed.searchParams.get(key));
+      if (val) out[key] = val;
+    }
+  } catch {
+    // Ignore unparseable request URL.
+  }
+  const cookies = parseCookies(cookieHeader);
+  const cookieAttr = parseOdAttrCookieValue(cookies.od_attr, ownHost);
+  for (const key of ATTRIBUTION_KEYS) {
+    const val = cookieAttr[key];
+    if (val && !out[key]) out[key] = val;
+  }
+  if (!options.silent && !out.utm_source) {
+    const resolved = resolveEffectiveAttributionSource(
+      { ...cookieAttr, ...out },
+      'openmotion_web',
+    );
+    if (resolved.utmSource) out.utm_source = resolved.utmSource;
+    if (resolved.utmMedium && !out.utm_medium) out.utm_medium = resolved.utmMedium;
+    else if (!out.utm_medium && resolved.utmSource === 'openmotion_web') {
+      out.utm_medium = 'satellite';
+    }
+  }
+  return out;
 }
 
 function resolveSafeUpgradeTargetPath(
@@ -195,9 +287,10 @@ function resolveSafeUpgradeTargetPath(
       if (allowed) {
         pathname = parsed.pathname;
         for (const [key, value] of parsed.searchParams.entries()) {
+          const limit = key === 'billing' ? 64 : maxAttributionLength(key);
           if (
             (UPGRADE_ATTRIBUTION_QUERY_KEYS as readonly string[]).includes(key) &&
-            sanitizeOptionalShortString(value, 256)
+            sanitizeOptionalShortString(value, limit)
           ) {
             merged.set(key, value.trim());
           }
@@ -351,11 +444,6 @@ const AUTH_ATTR_COOKIE_NAME = 'om_auth_attr';
  */
 const SILENT_SIGNIN_STATE_PREFIX = 's.';
 const SILENT_SIGNIN_COOKIE_PREFIX = 'om_oidc_silent_';
-const SILENT_SIGNIN_COOKIE_MAX_AGE_SEC = 120;
-/** Lightweight same-origin landing page for Studio's hidden sync frame. */
-const SILENT_SIGNIN_COMPLETE_PATH = '/auth/silent-complete';
-/** Query flag Studio reads after a silent sign-in found no usable OpenDesign session. */
-export const SILENT_SIGNIN_MISS_QUERY_PARAM = 'od_sso';
 
 function isSilentSignInState(state: string): boolean {
   return state.startsWith(SILENT_SIGNIN_STATE_PREFIX);
@@ -373,23 +461,23 @@ interface SilentSignInAttempt {
 
 function readSilentSignInAttempt(cookies: Record<string, string>, state: string): SilentSignInAttempt {
   const raw = cookies[silentSignInCookieName(state)];
-  const fallback: SilentSignInAttempt = { txCookieValue: null, returnTo: SILENT_SIGNIN_COMPLETE_PATH, attribution: {} };
+  const fallback: SilentSignInAttempt = { txCookieValue: null, returnTo: OD_SILENT_SIGNIN_COMPLETE_PATH, attribution: { hookId: 'silent_sync' } };
   if (!raw) return fallback;
   try {
     const parsed = JSON.parse(decodeURIComponent(raw)) as { tx?: unknown; returnTo?: unknown };
     return {
       txCookieValue: typeof parsed.tx === 'string' && parsed.tx ? parsed.tx : null,
       returnTo: assertSafeReturnTo(typeof parsed.returnTo === 'string' ? parsed.returnTo : null),
-      attribution: parseAuthAttributionCookie(raw),
+      attribution: { ...parseAuthAttributionCookie(raw), hookId: 'silent_sync' },
     };
   } catch {
     return fallback;
   }
 }
 
-function silentSignInMissLocation(returnTo: string): string {
+function silentSignInErrorLocation(returnTo: string, result: 'login_required' | 'miss'): string {
   const target = new URL(assertSafeReturnTo(returnTo), 'http://local.invalid');
-  target.searchParams.set(SILENT_SIGNIN_MISS_QUERY_PARAM, 'miss');
+  target.searchParams.set(OD_SILENT_SIGNIN_RESULT_PARAM, result);
   return `${target.pathname}${target.search}${target.hash}`;
 }
 
@@ -439,7 +527,25 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
   const oauthLog = createLogger({ bindings: { component: 'oauth' } });
-  const secureCookie = isHttpsOrigin(deps.config.APP_PUBLIC_ORIGIN);
+  const oidcCache = deps.cache ?? new InMemoryAuthCache();
+  const additionalOidc = new Map(
+    (deps.config.OIDC_TRUSTED_HOSTS ?? []).map(host => [
+      host.origin, new OidcService(oidcConfigFromAppConfig(deps.config, host), oidcCache),
+    ]),
+  );
+  app.use('/auth/*', authNoStore);
+  app.use('/auth/*', async (c, next) => {
+    const host = resolveBrowserAuthHost(deps.config, c.req.raw);
+    if (!host) return c.json({ code: 'FORBIDDEN', error: 'Untrusted browser host' }, 403);
+    c.set('browserAuthHost', host);
+    await next();
+  });
+  // OAuth resource and issuer metadata remain canonical; alternate hosts are for browser sign-in.
+  app.use('/oauth/authorize', async (c, next) => {
+    const host = resolveBrowserAuthHost(deps.config, c.req.raw);
+    if (!host || host.additional) return c.json({ error: 'access_denied', error_description: 'Use the canonical OAuth origin' }, 403);
+    await next();
+  });
   const authMiddleware = createAuthMiddleware({ ...deps, oauth21: oauthCfg });
   const desktopOidcProvenanceStore = new DesktopOidcProvenanceStore(deps.cache);
   const trackingAttestationSecret = resolveTrackingAttestationSecret(deps.config);
@@ -585,13 +691,17 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   // -------------------------------------------------------------------------
 
   app.get('/auth/login', async (c) => {
+    const host = c.get('browserAuthHost');
+    const secureCookie = isHttpsOrigin(host.origin);
+    const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
     const returnTo = assertSafeReturnTo(c.req.query('returnTo'));
-    const hookId = sanitizeHookId(c.req.query('hook_id'));
     const entryId = sanitizeEntryId(c.req.query('entry_id'));
     const deviceId = sanitizeBrowserDeviceId(c.req.query('device_id'));
     const switchAccount = c.req.query('switch') === '1';
     const prompt = c.req.query('prompt') ?? (switchAccount ? 'login' : null);
     const silent = prompt === 'none' && !switchAccount;
+    const requestedHookId = sanitizeHookId(c.req.query('hook_id'));
+    const hookId = silent ? 'silent_sync' : requestedHookId === 'silent_sync' ? undefined : requestedHookId;
 
     if (switchAccount) {
       const cookies = parseCookies(c.req.header('cookie'));
@@ -605,12 +715,16 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (deps.config.AUTH_MODE === 'dev') {
       return c.redirect(returnTo, 302);
     }
-    if (!deps.oidc) {
+    if (!oidc) {
       return c.json({ code: 'SERVICE_UNAVAILABLE', error: 'OIDC service is not configured' }, 503);
     }
-    const { authorizationUrl, txCookieValue, state } = await deps.oidc.startLogin(returnTo, {
+    const oidcAttribution = extractLoginAttributionForOidc(c.req.url, c.req.header('cookie'), {
+      silent,
+    });
+    const { authorizationUrl, txCookieValue, state } = await oidc.startLogin(returnTo, {
       prompt: switchAccount ? 'login' : prompt,
       ...(silent ? { statePrefix: SILENT_SIGNIN_STATE_PREFIX } : {}),
+      ...(Object.keys(oidcAttribution).length > 0 ? { attribution: oidcAttribution } : {}),
     }).catch(error => {
       deps.cloudTracking?.trackWebSignInResult({
         outcome: 'failure', failedStage: 'authorization_start', hookId, entryId, deviceId,
@@ -630,7 +744,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             secure: secureCookie,
             sameSite: 'Lax',
             path: '/auth',
-            maxAgeSec: SILENT_SIGNIN_COOKIE_MAX_AGE_SEC,
+            maxAgeSec: OD_SILENT_SIGNIN_COOKIE_MAX_AGE_SEC,
           },
         ),
       );
@@ -673,8 +787,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   });
 
   // Landing page for Studio's hidden-frame OpenDesign session sync. The callback has already set (or not set)
-  // the session cookie; Studio only waits for this frame to load and then reads the account again.
-  app.get(SILENT_SIGNIN_COMPLETE_PATH, () => new Response('<!doctype html><meta charset="utf-8"><title></title>', {
+  // the session cookie; Studio reads the final frame URL and then checks the account again.
+  app.get(OD_SILENT_SIGNIN_COMPLETE_PATH, () => new Response('<!doctype html><meta charset="utf-8"><title></title>', {
     status: 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
@@ -686,10 +800,13 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   }));
 
   app.get('/auth/callback', async (c) => {
+    const host = c.get('browserAuthHost');
+    const secureCookie = isHttpsOrigin(host.origin);
+    const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
     if (deps.config.AUTH_MODE === 'dev') {
       return c.redirect('/', 302);
     }
-    if (!deps.oidc) {
+    if (!oidc) {
       return c.json({ code: 'SERVICE_UNAVAILABLE', error: 'OIDC service is not configured' }, 503);
     }
     const code = c.req.query('code') ?? '';
@@ -715,7 +832,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     let failedStage: WebLoginStage | undefined;
     try {
       if (oauthError) {
-        const { returnTo, verified } = await deps.oidc.resolveCancelledCallback({
+        const { returnTo, verified } = await oidc.resolveCancelledCallback({
           state,
           txCookieValue,
           iss,
@@ -727,6 +844,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           if (verified) {
             deps.cloudTracking?.trackWebSignInResult({
               outcome: 'cancelled',
+              cancelSource: 'silent_sync',
               hookId: authAttribution.hookId,
               entryId: authAttribution.entryId,
               deviceId: authAttribution.deviceId,
@@ -735,12 +853,14 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           }
           const headers = new Headers();
           clearAttemptCookies(headers);
-          headers.set('Location', silentSignInMissLocation(verified ? returnTo : silentSignIn.returnTo));
+          const result = verified && oauthError === 'login_required' ? 'login_required' : 'miss';
+          headers.set('Location', silentSignInErrorLocation(verified ? returnTo : silentSignIn.returnTo, result));
           return new Response(null, { status: 302, headers });
         }
         if (verified) {
           deps.cloudTracking?.trackWebSignInResult({
             outcome: 'cancelled',
+            cancelSource: 'browser',
             hookId: authAttribution.hookId,
             entryId: authAttribution.entryId,
             deviceId: authAttribution.deviceId,
@@ -759,7 +879,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         return new Response(null, { status: 302, headers });
       }
 
-      const { membership, isNewUser, returnTo, oneTapVerified, idToken, motionSessionProof } = await deps.oidc.completeCallback(deps.store, {
+      const { membership, isNewUser, returnTo, oneTapVerified, idToken, motionSessionProof } = await oidc.completeCallback(deps.store, {
         code,
         state,
         txCookieValue,
@@ -806,7 +926,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const desktopTarget = parseDesktopStartReturnTo(returnTo);
       if (desktopTarget) {
         const oidcCtxToken = randomBase64Url(24);
-        await desktopOidcProvenanceStore.save(sha256Hex(oidcCtxToken), {
+        await desktopOidcProvenanceStore.save(desktopHostTokenHash(host, oidcCtxToken), {
           userId: membership.user.id,
           codeChallenge: desktopTarget.codeChallenge,
           redirectUri: desktopTarget.redirectUri,
@@ -838,7 +958,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         // A silent attempt must never strand the user on an error page; interactive sign-in still reports errors.
         const headers = new Headers();
         clearAttemptCookies(headers);
-        headers.set('Location', silentSignInMissLocation(silentSignIn.returnTo));
+        headers.set('Location', silentSignInErrorLocation(silentSignIn.returnTo, 'miss'));
         return new Response(null, { status: 302, headers });
       }
       if (isCloudError(error)) {
@@ -851,6 +971,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   });
 
   app.post('/auth/logout', async (c) => {
+    const host = c.get('browserAuthHost');
+    const secureCookie = isHttpsOrigin(host.origin);
+    const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
     const cookies = parseCookies(c.req.header('cookie'));
     const rawSession = cookies[SESSION_COOKIE_NAME];
     const oneTapCookieEntries = Object.entries(cookies).filter(
@@ -859,7 +982,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     );
 
     if (rawSession || oneTapCookieEntries.length > 0) {
-      if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
+      if (!verifyCsrfOrigin(c.req.raw, host.origin)) {
         return c.json({ code: 'FORBIDDEN', error: 'CSRF Origin check failed on logout' }, 403);
       }
     }
@@ -900,8 +1023,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       }
     }
 
-    if (cachedIdToken && deps.config.AUTH_MODE === 'oidc' && deps.oidc) {
-      await deps.oidc.endSession(cachedIdToken);
+    if (cachedIdToken && deps.config.AUTH_MODE === 'oidc' && oidc) {
+      await oidc.endSession(cachedIdToken);
     }
     return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
   });
@@ -932,13 +1055,34 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
   if (deps.config.AUTH_MODE === 'oidc' && deps.amrIdentity?.isOneTapConfigured()) {
     const amrIdentity = deps.amrIdentity;
-    const expectedOrigin = new URL(deps.config.APP_PUBLIC_ORIGIN).origin;
+
+    const oneTapLog = createLogger({ bindings: { component: 'auth-one-tap' } });
+    for (const [path, stage] of [
+      ['/auth/one-tap/challenge', 'challenge'],
+      ['/auth/one-tap', 'exchange'],
+    ] as const) {
+      app.use(path, async (c, next) => {
+        if (c.req.method !== 'POST') return next();
+        const startedAt = performance.now();
+        try {
+          await next();
+        } finally {
+          oneTapLog.info('Motion One Tap request result', {
+            stage,
+            httpStatus: c.res.status,
+            durationMs: Math.max(0, Math.round(performance.now() - startedAt)),
+          });
+        }
+      });
+    }
 
     app.post('/auth/one-tap/challenge', async (c) => {
+      const expectedOrigin = c.get('browserAuthHost').origin;
+      const secureCookie = isHttpsOrigin(expectedOrigin);
       c.header('Cache-Control', 'no-store');
       c.header('Pragma', 'no-cache');
 
-      if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
+      if (!verifyCsrfOrigin(c.req.raw, expectedOrigin)) {
         return c.json(
           {
             code: 'ORIGIN_NOT_ALLOWED',
@@ -1005,6 +1149,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
           'content-type': 'application/json; charset=utf-8',
           'cache-control': 'no-store',
           pragma: 'no-cache',
+          date: new Date().toUTCString(),
         });
         headers.append(
           'Set-Cookie',
@@ -1027,7 +1172,11 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         );
       } catch (error) {
         if (isAmrOneTapError(error)) {
-          return c.json(error.toJSON(), error.status);
+          return c.json({
+            ...error.toJSON(),
+            ...(error.reason ? { reason: error.reason } : {}),
+            ...(error.upstreamStatus !== undefined ? { upstreamStatus: error.upstreamStatus } : {}),
+          }, error.status);
         }
         if (isCloudError(error)) {
           return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 409 | 500 | 503);
@@ -1037,10 +1186,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     });
 
     app.post('/auth/one-tap', async (c) => {
+      const expectedOrigin = c.get('browserAuthHost').origin;
+      const secureCookie = isHttpsOrigin(expectedOrigin);
       c.header('Cache-Control', 'no-store');
       c.header('Pragma', 'no-cache');
 
-      if (!verifyCsrfOrigin(c.req.raw, deps.config.APP_PUBLIC_ORIGIN)) {
+      if (!verifyCsrfOrigin(c.req.raw, expectedOrigin)) {
         return c.json(
           {
             code: 'ORIGIN_NOT_ALLOWED',
@@ -1250,7 +1401,11 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         );
       } catch (error) {
         if (isAmrOneTapError(error)) {
-          return c.json(error.toJSON(), error.status);
+          return c.json({
+            ...error.toJSON(),
+            ...(error.reason ? { reason: error.reason } : {}),
+            ...(error.upstreamStatus !== undefined ? { upstreamStatus: error.upstreamStatus } : {}),
+          }, error.status);
         }
         if (isCloudError(error)) {
           return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 409 | 500 | 503);
@@ -1260,6 +1415,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     });
 
     app.get('/auth/upgrade-handoff', async (c) => {
+      const host = c.get('browserAuthHost');
+      const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
       c.header('Cache-Control', 'no-store');
       c.header('Pragma', 'no-cache');
 
@@ -1276,7 +1433,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
       const acceptHeader = (c.req.header('accept') ?? '').toLowerCase();
       const prefersHtml = acceptHeader.includes('text/html') && !acceptHeader.includes('application/json');
-      const attributionParams = extractUpgradeAttributionParams(c.req.url);
+      const attributionParams = extractUpgradeAttributionParams(c.req.url, c.req.header('cookie'));
       const targetPath = resolveSafeUpgradeTargetPath(c.req.query('targetPath'), attributionParams);
       const parsedReqUrl = new URL(c.req.url);
       const expectedAppUserIdParam = c.req.query('expectedAppUserId')?.trim() || null;
@@ -1289,7 +1446,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const cookies = parseCookies(c.req.header('cookie'));
       const rawSession = cookies[SESSION_COOKIE_NAME];
       const isUnavailableView = c.req.query('unavailable') === '1';
-      const isReauthReturn = c.req.query('reauth') === '1';
+      const hasAttemptedSignIn = c.req.query('reauth') === '1' || c.req.query('auth_cancelled') === '1';
       const signUpgradeSessionBinding = (sessionToken: string): string =>
         createHmac('sha256', trackingAttestationSecret)
           .update(`upgrade-retry:${sha256Hex(sessionToken)}`)
@@ -1317,27 +1474,26 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         }
         return `${retryUrl.pathname}${retryUrl.search}`;
       };
-      const buildReauthReturnToPath = (options?: { markReauth?: boolean }): string => {
+      const buildReauthReturnToPath = (): string => {
         const reauthUrl = new URL(parsedReqUrl.toString());
         reauthUrl.searchParams.set('requireAuth', '1');
         reauthUrl.searchParams.delete('expectedSession');
         reauthUrl.searchParams.delete('expectedAppUserId');
         reauthUrl.searchParams.delete('unavailable');
-        if (options?.markReauth) {
-          reauthUrl.searchParams.set('reauth', '1');
-        } else {
-          reauthUrl.searchParams.delete('reauth');
-        }
+        // Bound automatic sign-in to one attempt, regardless of which auth check
+        // fails on return. This marker controls navigation only, never authorization.
+        reauthUrl.searchParams.set('reauth', '1');
+        reauthUrl.searchParams.delete('auth_cancelled');
         return `${reauthUrl.pathname}${reauthUrl.search}`;
       };
-      const buildLoginHref = (options?: { promptLogin?: boolean; switchAccount?: boolean; markReauth?: boolean }): string => {
+      const buildLoginHref = (options?: { promptLogin?: boolean; switchAccount?: boolean }): string => {
         const params = new URLSearchParams();
         if (options?.switchAccount) {
           params.set('switch', '1');
         } else if (options?.promptLogin) {
           params.set('prompt', 'login');
         }
-        params.set('returnTo', buildReauthReturnToPath({ markReauth: options?.markReauth }));
+        params.set('returnTo', buildReauthReturnToPath());
         return `/auth/login?${params.toString()}`;
       };
       const htmlNoticeResponse = (status: 401 | 403 | 409 | 503, html: string) =>
@@ -1351,13 +1507,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             'x-content-type-options': 'nosniff',
           },
         });
-      const authRequiredResponse = (code: 'UNAUTHORIZED' | 'REAUTH_REQUIRED', errorMessage: string, options?: { promptLogin?: boolean; markReauth?: boolean }) => {
+      const authRequiredResponse = (code: 'UNAUTHORIZED' | 'REAUTH_REQUIRED', errorMessage: string, options?: { promptLogin?: boolean }) => {
         const loginHref = buildLoginHref({
           promptLogin: options?.promptLogin,
-          markReauth: options?.markReauth,
         });
         if (prefersHtml) {
-          if (deps.oidc && !(options?.markReauth && isReauthReturn)) {
+          if (oidc && !hasAttemptedSignIn) {
             return c.redirect(loginHref, 302);
           }
           return htmlNoticeResponse(
@@ -1510,7 +1665,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         return authRequiredResponse(
           'REAUTH_REQUIRED',
           'Your current session needs a fresh sign-in before opening billing so we can verify your OpenDesign account.',
-          { promptLogin: true, markReauth: true },
+          { promptLogin: true },
         );
       }
 
@@ -1527,7 +1682,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         return authRequiredResponse(
           'REAUTH_REQUIRED',
           'Your current session needs a fresh sign-in before opening billing so we can verify your OpenDesign account.',
-          { promptLogin: true, markReauth: true },
+          { promptLogin: true },
         );
       }
 
@@ -1549,7 +1704,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             return authRequiredResponse(
               'REAUTH_REQUIRED',
               'Your OpenDesign sign-in verification has expired. Please sign in again before opening billing.',
-              { promptLogin: true, markReauth: true },
+              { promptLogin: true },
             );
           }
           if (error.code === 'ACCOUNT_BANNED' || error.code === 'ACCOUNT_FROZEN') {
@@ -1579,7 +1734,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         );
       }
 
-      const attributionParams = extractUpgradeAttributionParams(c.req.url);
+      const attributionParams = extractUpgradeAttributionParams(c.req.url, c.req.header('cookie'));
       const targetPath = resolveSafeUpgradeTargetPath(c.req.query('targetPath'), attributionParams);
       const fallbackUrl = resolveFallbackUpgradeRedirectUrl(targetPath, deps.config);
       if (fallbackUrl) {

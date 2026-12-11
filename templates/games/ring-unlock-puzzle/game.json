@@ -3,6 +3,7 @@
   "title": "Ring Unlock Puzzle",
   "description": "Rotate interlocking slotted C-rings to line up gaps and slide every metal hoop cleanly free—a tactile mechanical puzzle straight off Douyin feeds.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

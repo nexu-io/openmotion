@@ -3,6 +3,7 @@
   "title": "Thumb Pinball Pop",
   "description": "Play effortless one-thumb arcade pinball—ricochet balls off bouncy geometric shapes, snag extra-ball rings, and climb endless combo stages.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

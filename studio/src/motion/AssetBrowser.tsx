@@ -16,7 +16,7 @@ import { AssetHoverVideo } from './AssetHoverVideo';
 import { SettingsDialog } from './settingsPrimitives';
 import { assetRequest } from './assetClient';
 import { buildLoginUrl } from './AccountSettings';
-import { readSwrCache, writeSwrCache } from './swrCache';
+import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation, readSwrCache, writeSwrCache } from './swrCache';
 import { isDesktopApp, startDesktopBrowserLogin } from '../utils/platformHost';
 export const assetKinds = [{ id: 'all', label: 'All assets', icon: 'folder-open-line' }, { id: 'image', label: 'Images', icon: 'image-line' }, { id: 'video', label: 'Videos', icon: 'movie-line' }, { id: 'audio', label: 'Audio', icon: 'music-2-line' }] as const;
 export type AssetKind = typeof assetKinds[number]['id'] | 'trash';
@@ -118,16 +118,21 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
   hasVisibleResultRef.current = Boolean(data);
   useEffect(() => {
     const onAccountChanged = () => {
+      setResult(undefined);
+      setPage(0);
       setAuthRequired(false);
       setError(false);
       setRetry(v => v + 1);
     };
+    const unsubscribe = subscribePrivateCacheInvalidation(onAccountChanged);
     window.addEventListener('motion:account-changed', onAccountChanged);
-    return () => window.removeEventListener('motion:account-changed', onAccountChanged);
+    return () => { unsubscribe(); window.removeEventListener('motion:account-changed', onAccountChanged); };
   }, []);
   useEffect(() => {
     if (!active) return;
     let cancelled = false;
+    const epoch = getPrivateCacheEpoch();
+    const current = () => !cancelled && epoch === getPrivateCacheEpoch();
     const cached = cacheable
       ? readSwrCache<{ assets: LibraryAsset[]; total: number; nextOffset: number | null }>('private', cacheKey)
       : null;
@@ -154,13 +159,13 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
         limit: 40,
       })
         .then(next => {
-          if (cancelled) return;
+          if (!current()) return;
           setAuthRequired(false);
           if (cacheable) writeSwrCache('private', cacheKey, next);
           setResult({ ...next, key: requestKey });
         })
         .catch((err: unknown) => {
-          if (cancelled) return;
+          if (!current()) return;
           const status = (err as { status?: number } | null)?.status;
           if (status === 401) {
             setResult(undefined);
@@ -170,7 +175,7 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
           }
           if (!cached) setError(true);
         })
-        .finally(() => { if (!cancelled) setLoading(false); });
+        .finally(() => { if (current()) setLoading(false); });
     }, query ? 180 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
   }, [active, kind, effectiveAudioKind, query, source, sort, page, revision, retry, requestKey, cacheable, cacheKey]);

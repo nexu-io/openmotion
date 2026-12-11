@@ -3,6 +3,7 @@
   "title": "Monkey Mart Idle",
   "description": "Run a lively cartoon supermarket staffed by energetic monkeys—harvest bananas, fill stalls, ring up shoppers, and unlock bustling new aisles.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

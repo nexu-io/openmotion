@@ -3,6 +3,7 @@
   "title": "Vice Beach: Coastal Nine Golf",
   "description": "Tee off along nine sunlit Miami-bay links holes! Hold Space to nail the gold sweet spot, curve drives over tidal inlets, and outplay three rivals under palm-fringed sunset skies.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "ascii",
   "setting": "retro",
   "orientation": "landscape",

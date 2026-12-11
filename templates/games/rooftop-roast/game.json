@@ -3,6 +3,7 @@
   "title": "Rooftop Roast",
   "description": "Fly a tiny drone over a city block, collect five coffee beans and land on the café roof to win a free coffee. A promo game any local business can rebrand by editing one SHOP object.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

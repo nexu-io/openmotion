@@ -3,6 +3,7 @@
   "title": "Mermaid Pin Rescue",
   "description": "Solve 20 handcrafted undersea pin-pulling puzzles—divert sharks and lava while guiding sparkling ocean water safely to reunite the little mermaid.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

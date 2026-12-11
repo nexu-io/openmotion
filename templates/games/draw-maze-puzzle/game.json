@@ -3,6 +3,7 @@
   "title": "Draw Maze Puzzle",
   "description": "Trace non-crossing paths connecting every character to their matching goal without collisions—a snappy spatial rush-to-goal brain-teaser.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

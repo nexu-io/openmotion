@@ -3,6 +3,7 @@
   "title": "3D Billiards Pro",
   "description": "Step up to a crisp 3D emerald felt pool table with realistic ball physics, dotted bank-shot guidelines, smooth power-cue control, and classic 8-ball table runs.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

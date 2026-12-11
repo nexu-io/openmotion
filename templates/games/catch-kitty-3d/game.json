@@ -3,6 +3,7 @@
   "title": "Catch Kitty 3D",
   "description": "Dive into a lively tumbling basket of cute kitties, toys, and treats—pluck matching trios into your tray before it fills up.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

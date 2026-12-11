@@ -3,10 +3,10 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { I18nProvider, type Locale } from '../i18n/I18n';
-import { AccountSettings, buildLoginUrl, type CloudAccountSummary, type PersonalAccessTokenRecord } from './AccountSettings';
+import { AccountSettings, buildLoginUrl, refreshAccountSummary, resetAccountSummaryCacheForTest, type CloudAccountSummary, type PersonalAccessTokenRecord } from './AccountSettings';
 import { BLACK_FRIDAY_ENDS_AT, BLACK_FRIDAY_STARTS_AT } from './campaignAttribution';
 import { getBrowserTrackingDeviceId, resetBrowserTrackingDeviceIdForTests } from './trackingDeviceId';
-import { getPrivateSwrIdentity } from './swrCache';
+import { clearPrivateSwrCache, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 import { notifyProvidersChanged } from './useProviderDirectory';
 
 const hooks = vi.hoisted(() => ({
@@ -361,30 +361,25 @@ it.each(['account', 'subscription'] as const)('shows the evergreen sign-in benef
   expect(page.querySelector('[data-guide="upgrade"]')).toBeNull();
 });
 
-it.each(['account', 'subscription'] as const)('shows the Black Friday sign-in and upgrade conversion cards during the campaign window on the %s page', async section => {
+it.each(['account', 'subscription'] as const)('keeps the standard sign-in and upgrade cards without Black Friday conversion offers on the %s page', async section => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(BLACK_FRIDAY_STARTS_AT + 60_000);
   const signedOutPage = await open({ state: 'signed-out' }, 'zh-CN', section);
-  const signInCard = signedOutPage.querySelector('[data-generation-offer="sign_in"][data-guide="sign-in"]');
+  expect(signedOutPage.querySelector('[data-generation-offer]')).toBeNull();
+  const signInCard = signedOutPage.querySelector('[data-guide="sign-in"]');
   expect(signInCard).not.toBeNull();
-  expect(signInCard?.textContent).toContain('7天无限用');
-  expect(signInCard?.textContent).toContain('年度 Pro / Max 专享');
-  expect(signInCard?.textContent).toContain('GPT Image 2.0');
-  expect(signInCard?.textContent).toContain('Seedream 5.5');
-  expect(signInCard?.textContent).toContain('立即登录');
+  expect(signInCard?.textContent).not.toContain('7天无限用');
+  expect(signInCard?.textContent).toContain('使用 OpenDesign 登录');
 
   act(() => root!.unmount());
   document.body.innerHTML = '';
 
   const freePage = await open({ state: 'signed-in', user: { email: 'ada@example.test' }, plan: 'free', balance: '0.20' }, 'zh-CN', section);
-  const upgradeCard = freePage.querySelector('[data-generation-offer="upgrade"][data-guide="upgrade"]');
+  expect(freePage.querySelector('[data-generation-offer]')).toBeNull();
+  const upgradeCard = freePage.querySelector('[data-guide="upgrade"]');
   expect(upgradeCard).not.toBeNull();
-  expect(upgradeCard?.textContent).toContain('7天无限用');
-  expect(upgradeCard?.textContent).toContain('年度 Pro / Max 专享');
-  expect(upgradeCard?.textContent).toContain('$100/月');
-  expect(upgradeCard?.textContent).toContain('8 折');
-  const upgradeLink = upgradeCard?.querySelector<HTMLAnchorElement>('a')!;
-  expect(upgradeLink.textContent).toContain('立即升级');
+  expect(upgradeCard?.textContent).not.toContain('7天无限用');
+  const upgradeLink = upgradeCard?.querySelector<HTMLAnchorElement>('a[data-primary]')!;
   expect(new URL(upgradeLink.href).searchParams.get('od_entry_source')).toBe('openmotion_manage_subscription');
 
   const usageCard = freePage.querySelector('.om-plan-usage');
@@ -563,6 +558,9 @@ it('routes upgrade links through /auth/upgrade-handoff with attribution in OIDC 
     expect(upgradeUrl.pathname).toBe('/auth/upgrade-handoff');
     expect(upgradeUrl.searchParams.get('targetPath')).toBe('/dashboard');
     expect(upgradeUrl.searchParams.get('billing')).toBe('plan');
+    expect(upgradeUrl.searchParams.get('requireAuth')).toBe('1');
+    expect(upgradeUrl.searchParams.get('expectedAppUserId')).toBe('usr_app_1');
+    expect(upgradeUrl.searchParams.has('reauth')).toBe(false);
     expect(upgradeUrl.searchParams.get('od_origin')).toBe('openmotion');
     expect(upgradeUrl.searchParams.get('od_entry_source')).toBe('openmotion_manage_subscription');
     expect(upgradeUrl.searchParams.get('od_entry_id')).toBeTruthy();
@@ -732,4 +730,27 @@ it('does not show the Upgrade to Plus guide when the active workspace already ha
   expect(page.textContent).not.toContain('当前暂无可用媒体模型');
   expect(page.textContent).toContain('Plus');
   expect(page.textContent).toContain('$223.41');
+});
+
+
+it('does not publish a pending account summary after a remote identity transition', async () => {
+  act(() => {
+    resetAccountSummaryCacheForTest();
+    setPrivateSwrIdentity({ userId: 'fixture-a', workspaceId: 'workspace' });
+  });
+  const summary = Promise.withResolvers<unknown>();
+  hooks.request.mockReset().mockResolvedValue({ authenticated: true, user: { id: 'fixture-b' }, activeWorkspace: { id: 'workspace' } }).mockReturnValueOnce(summary.promise);
+  const pending = refreshAccountSummary(false);
+  try {
+    localStorage.setItem('om:swr:v1:private-scope', 'fixture-b:workspace');
+    localStorage.setItem('om:account-change', JSON.stringify({ revision: 'fixture-remote-change', scope: 'fixture-b:workspace', signedOut: false }));
+    await act(async () => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'om:account-change', storageArea: localStorage }));
+      summary.resolve({ authenticated: true, user: { id: 'fixture-a' }, activeWorkspace: { id: 'workspace' } });
+    });
+    expect(await pending).toBeUndefined();
+    expect(getPrivateSwrIdentity()).toBe('fixture-b:workspace');
+  } finally {
+    act(() => { clearPrivateSwrCache(); resetAccountSummaryCacheForTest(); });
+  }
 });

@@ -17,7 +17,7 @@ import {
   saveAuthPendingDraft,
   type AuthRecoveryDetail,
 } from './authRecoveryStore';
-import { clearPrivateSwrCache, readSwrCache, writeSwrCache } from './swrCache';
+import { clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, subscribePrivateCacheInvalidation, writeSwrCache } from './swrCache';
 
 const WORKSPACE_CATALOG_CACHE_KEY = 'workspace-catalog';
 
@@ -33,6 +33,7 @@ export type MotionApiRequestInit = RequestInit & {
 };
 
 export async function motionApi<T>(path: string, init?: MotionApiRequestInit, projectId?: string): Promise<T> {
+  const epoch = getPrivateCacheEpoch();
   const { suppressAuthRecovery, ...fetchInit } = init ?? {};
   const response = await diagnosticFetch('/motion-api' + path
     + (projectId ? (path.includes('?') ? '&' : '?') + 'projectId=' + encodeURIComponent(projectId) : ''), fetchInit);
@@ -43,7 +44,7 @@ export async function motionApi<T>(path: string, init?: MotionApiRequestInit, pr
     // Non-JSON error body.
   }
   if (!response.ok) {
-    if (response.status === 401) clearPrivateSwrCache();
+    if (response.status === 401 && epoch === getPrivateCacheEpoch() && getPrivateSwrIdentity()) clearPrivateSwrCache('unauthorized');
     const message = typeof data.error === 'string' ? data.error : 'Workspace connection failed';
     const error = new Error(message) as Error & {
       status?: number;
@@ -210,10 +211,12 @@ export function useWorkspace(
     const controller = new AbortController();
     const openedAt = Date.now();
     const refreshCatalog = watchWorkspaceRead(controller.signal, async () => {
+      const epoch = getPrivateCacheEpoch();
       let catalog: ProjectCatalog;
       try {
         catalog = await motionApi<ProjectCatalog>('/projects', { signal: controller.signal, priority: editingProject ? 'low' : 'auto' });
       } catch (err) {
+        if (epoch !== getPrivateCacheEpoch()) return 0;
         const status = (err as { status?: number } | null)?.status;
         if (status === 401) {
           if (!controller.signal.aborted) {
@@ -226,6 +229,7 @@ export function useWorkspace(
         throw err;
       }
       if (controller.signal.aborted) return Infinity;
+      if (epoch !== getPrivateCacheEpoch()) return 0;
       setAuthRequired(false);
       setCatalogLoaded(true);
       updateCatalog(catalog);
@@ -256,10 +260,12 @@ export function useWorkspace(
   useEffect(() => {
     const controller = new AbortController();
     const refreshStatus = watchWorkspaceRead(controller.signal, async () => {
+      const epoch = getPrivateCacheEpoch();
       let data: WorkspaceStatus;
       try {
         data = await request<WorkspaceStatus>(workspaceStatusPath, { signal: controller.signal });
       } catch (err) {
+        if (epoch !== getPrivateCacheEpoch()) return 0;
         const statusCode = (err as { status?: number } | null)?.status;
         if (statusCode === 401) {
           if (!controller.signal.aborted) {
@@ -284,6 +290,7 @@ export function useWorkspace(
         throw err;
       }
       if (controller.signal.aborted) return Infinity;
+      if (epoch !== getPrivateCacheEpoch()) return 0;
       if (effectiveProjectId && data.projectId !== effectiveProjectId && !acting.current && !allowUnscopedStatusFallbackRef.current) {
         throw new Error('项目状态与当前页面不匹配，请重新打开对应项目。');
       }
@@ -312,6 +319,8 @@ export function useWorkspace(
       } else if (event === 'render-updated') refreshStatus(activeWorkspaceInterval);
     });
     const handleAccountChanged = () => {
+      knownCatalog.current = null;
+      setStatus(null);
       setProjects([]);
       setActiveProjectId(null);
       setSessions([]);
@@ -320,11 +329,13 @@ export function useWorkspace(
       refreshStatus(0);
       refreshWorkspaceCatalog.current?.(0);
     };
+    const unsubscribeInvalidation = subscribePrivateCacheInvalidation(handleAccountChanged);
     window.addEventListener('motion:account-changed', handleAccountChanged);
     return () => {
       controller.abort();
       unsubscribeSaves();
       unsubscribeActivity();
+      unsubscribeInvalidation();
       window.removeEventListener('motion:account-changed', handleAccountChanged);
     };
   }, [effectiveProjectId, request, connectionCheck, sessionWithoutProject]);
@@ -451,10 +462,13 @@ export function useWorkspace(
   const renameItem = useCallback(async (id: string, title: string, kind: 'projects' | 'sessions') => {
     if (acting.current) return false;
     acting.current = true; setBusy(true); setError('');
+    const epoch = getPrivateCacheEpoch();
     try {
-      updateCatalog(await motionApi<ProjectCatalog>(`/${kind}/${encodeURIComponent(id)}`, { method: 'PATCH', ...jsonBody({ title }) }));
+      const catalog = await motionApi<ProjectCatalog>(`/${kind}/${encodeURIComponent(id)}`, { method: 'PATCH', ...jsonBody({ title }) });
+      if (epoch !== getPrivateCacheEpoch()) return false;
+      updateCatalog(catalog);
       return true;
-    } catch (err) { setError((err as Error).message); return false; }
+    } catch (err) { if (epoch === getPrivateCacheEpoch()) setError((err as Error).message); return false; }
     finally { acting.current = false; setBusy(false); }
   }, [updateCatalog]);
   const rename = useCallback((id: string, title: string) => renameItem(id, title, 'projects'), [renameItem]);

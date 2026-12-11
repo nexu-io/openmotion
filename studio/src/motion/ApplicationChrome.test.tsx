@@ -20,6 +20,7 @@ const accountHook = vi.hoisted(() => ({
 vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({ openHome: vi.fn(), openLibrary: vi.fn(), switchingDisabled: false, navigationCollapsed: false }) }));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: accountHook.account, refresh: accountHook.refresh, setAccount: accountHook.setAccount }), AccountSettings: () => null, buildLoginUrl: () => '/auth/login' }));
 vi.mock('./tracertClient', () => ({
+  detectClientType: () => 'web',
   captureTracertEvent: vi.fn(),
   configureTracert: vi.fn(),
   flushTracert: vi.fn(async () => {}),

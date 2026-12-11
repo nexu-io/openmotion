@@ -3,6 +3,7 @@
   "title": "Fruit Link Match",
   "description": "Connect juicy pairs of strawberries, lemons, and kiwis using paths with at most two turns—race the clock to clear bright orchard boards.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

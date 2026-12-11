@@ -3,6 +3,7 @@
   "title": "Roll Ball Home",
   "description": "Tilt, steer, and time ramps to guide a lively rolling sphere across clever 3D puzzle tracks all the way safely into the glowing home goal.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

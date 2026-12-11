@@ -1,3 +1,4 @@
+import { motionHttpPaths as httpPaths } from '../../openapi/paths.ts';
 import { createHash } from 'node:crypto';
 import { decodeAuthoredAttribute, scanHtmlOpeningTags } from '@hyperframes/parsers';
 import { decodedUrlPath } from '@hyperframes/parsers/asset-paths';
@@ -282,7 +283,7 @@ export function createStudioProjectsRoutes(deps: DisklessStudioDeps): Hono<{ Var
   });
 
   // GET /api/projects/:id — Full Studio project payload (virtual files, compositions, fonts, assetNames, info).
-  app.get('/api/projects/:id', async (c) => {
+  app.get(httpPaths.studioProject, async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
     const projectId = c.req.param('id');
     const detail = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });

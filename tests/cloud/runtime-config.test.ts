@@ -1,3 +1,6 @@
+import { assertContractResponse } from './openapi-assertions.ts';
+import { documentedRoutes, serializeMotionOpenApi } from '../../src/openapi/document.ts';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +52,7 @@ describe('Studio runtime descriptor', () => {
         for (const query of ['', '?projectId=11111111-1111-4111-8111-111111111111']) {
           const response = await app.request(route + query);
           assert.equal(response.status, 200, route);
+          await assertContractResponse('GET', route, response);
           assert.match(response.headers.get('content-type') ?? '', /^application\/json/, route);
           const text = await response.text();
           const body = JSON.parse(text) as { diskless?: unknown; mode?: unknown; previewOrigin?: unknown };
@@ -67,4 +71,18 @@ describe('Studio runtime descriptor', () => {
   it('serves the descriptor under the Motion API path', () => {
     assert.match(MOTION_RUNTIME_CONFIG_ROUTE, /^\/api\/motion\/[^/]+$/);
   });
+});
+
+it('keeps the versioned HTTP contract deterministic and tied to actual Hono registrations', () => {
+  const snapshot = readFileSync(new URL('../../openapi/motion.openapi.json', import.meta.url), 'utf8');
+  assert.equal(snapshot, serializeMotionOpenApi());
+  assert.equal(snapshot, serializeMotionOpenApi());
+  assert.equal(documentedRoutes.length, 20);
+  const registered = createApp().routes;
+  for (const { method, honoPath, operation } of documentedRoutes) {
+    // Hono dispatches implicit HEAD through GET; real response semantics are verified separately.
+    const routeMethod = method === 'head' ? 'GET' : method.toUpperCase();
+    assert.ok(registered.some(route => route.method === routeMethod && route.path === honoPath),
+      operation.operationId + ' is not mounted at ' + honoPath);
+  }
 });

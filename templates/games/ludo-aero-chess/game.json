@@ -3,6 +3,7 @@
   "title": "Aeroplane Chess Ludo",
   "description": "Roll the dice, launch your colorful fleet out of the hangar, ride shortcut flight lanes, bump rivals back to base, and race all four planes home.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

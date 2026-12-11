@@ -3,6 +3,7 @@
   "title": "Chinese Chess Solo",
   "description": "Match wits against a built-in offline Xiangqi AI across classic wooden boards—command chariots, cannons, and knights to outflank the rival general and deliver checkmate.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "minimal",
   "setting": "medieval",
   "multiplayer": false,

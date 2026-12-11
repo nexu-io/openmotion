@@ -3,6 +3,7 @@
   "title": "Whack-a-Mole Arcade",
   "description": "Grab your cartoon mallet and bop cheeky helmeted moles popping out of meadow burrows—chain fever combos while sparing innocent critters and bombs.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

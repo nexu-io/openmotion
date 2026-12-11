@@ -3,6 +3,7 @@
   "title": "Sheep Farm Tycoon",
   "description": "Raise fluffy sheep across sunlit green pastures—shear wool, craft cozy textiles, expand barns, and build a thriving countryside ranch.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

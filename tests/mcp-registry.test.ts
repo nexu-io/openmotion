@@ -140,6 +140,9 @@ test('one registry governs discovery and rejects hidden calls before domain hand
   assert.match(getProjectTool.description, /legacy local stdio OpenMotion MCP server or local plugin/i);
   assert.match(getProjectTool.description, new RegExp(`${config.APP_PUBLIC_ORIGIN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/install\\.md`));
 
+  assert.match(getProjectTool.description, /verifying a restorable backup/);
+  assert.match(getProjectTool.description, /explicit user consent/);
+  assert.match(initialized.json.result.instructions, /explicit user consent/);
   const listVersionsTool = list.json.result.tools.find((tool: any) => tool.name === 'openmotion_list_versions');
   assert.doesNotMatch(listVersionsTool.description, /legacy local stdio OpenMotion MCP/i);
 });

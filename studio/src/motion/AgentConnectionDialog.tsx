@@ -91,6 +91,9 @@ export function AgentConnectionDialog({ onClose, returnFocus }: { onClose: () =>
             </div>
           ) : !info ? <SettingsLoading /> : (
             <>
+              {isHttp && host !== 'chatgpt' && (
+                <p className="om-muted" data-mcp-manual-migration-note>{t('You can keep using local OpenMotion. Check for existing MCP entries before applying this setup. Back up existing settings and replace a same-name conflict only with your explicit consent. Keep plugins installed; use a separate profile if tools conflict.')}</p>
+              )}
               <pre className="om-code-block">{manual}</pre>
               <div className="om-settings-actions">
                 <Button variant="ghost" className="om-button h-auto" onClick={() => void copy(manual)}>{t('Copy configuration')}</Button>

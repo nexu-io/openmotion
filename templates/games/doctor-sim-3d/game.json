@@ -3,6 +3,7 @@
   "title": "Doctor Sim 3D",
   "description": "Step into the ER as a hands-on clinic doctor—diagnose quirky symptoms, apply bandages and treatments with satisfying 3D tools, and send every patient home smiling.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

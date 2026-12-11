@@ -3,6 +3,7 @@
   "title": "Stick Soccer Duel",
   "description": "Dash across a lively pitch in snappy arcade soccer clashes—dribble past defenders, hammer curving power shots, and bury goals top-corner.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

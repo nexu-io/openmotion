@@ -3,6 +3,7 @@
   "title": "Ball Laser Bounce",
   "description": "Line up dazzling ricochet angles to launch plasma balls and slicing laser beams across geometric blocks in explosive neon chain reactions.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "cyberpunk",
   "multiplayer": false,

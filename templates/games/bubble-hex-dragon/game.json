@@ -3,6 +3,7 @@
   "title": "Hex Bubble Dragon",
   "description": "Aim, bounce bank shots off the walls, and pop dazzling hexagonal clusters of crystal bubbles with your trusty little dragon launcher.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

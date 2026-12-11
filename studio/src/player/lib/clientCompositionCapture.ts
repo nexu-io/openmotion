@@ -1,3 +1,4 @@
+import { getPrivateCacheSignal, subscribePrivateCacheInvalidation } from "../../motion/swrCache";
 import { usePlayerStore } from "../store/playerStore";
 import {
   clearRemoteCompositionFilmstripStateForTest,
@@ -200,6 +201,15 @@ function resetCaptureIframe(iframe: HTMLIFrameElement): void {
     // ignore reset errors
   }
 }
+
+// Retire warm isolated documents (and the lease retained alongside them),
+// including idle pool slots that outlive their original React consumer.
+subscribePrivateCacheInvalidation(() => {
+  for (const slot of captureIframePool) {
+    slot.loaded = null;
+    resetCaptureIframe(slot.iframe);
+  }
+});
 
 function evictStaleCapturePoolSlots(projectId: string): void {
   for (const slot of captureIframePool) {
@@ -1086,6 +1096,7 @@ async function captureIsolatedOrigin(
     if (canReuseWarm) {
       duration = slot.loaded!.duration;
     } else {
+      if (signal.aborted) throw abortError();
       duration = await new Promise<number>((resolve, reject) => {
         const timeout = setTimeout(() => {
           cleanup();
@@ -1125,6 +1136,7 @@ async function captureIsolatedOrigin(
         signal.addEventListener("abort", onAbort, { once: true });
         iframe.src = isolatedUrl.href;
       });
+      if (signal.aborted) throw abortError();
       slot.loaded = {
         docKey,
         projectId: input.projectId,
@@ -1145,6 +1157,7 @@ async function captureIsolatedOrigin(
     const streamedBlobs: Array<Blob | undefined> = new Array(times.length);
     let streamedCount = 0;
 
+    if (signal.aborted) throw abortError();
     const payload = await new Promise<{
       frames?: ArrayBuffer[];
       streamed?: boolean;
@@ -1456,6 +1469,7 @@ if (import.meta.hot) {
 
 /** Build a scheduler-managed request that captures real composition frames in the browser. */
 export function createClientCompositionCaptureRequest(input: ClientCaptureInput): ThumbnailRequest {
+  const privateSignal = getPrivateCacheSignal();
   const { rev: compRev, hasFileVersion } = resolveCompositionRevision(input.projectId, input.previewUrl);
   return {
     key: createThumbnailKey({
@@ -1478,7 +1492,10 @@ export function createClientCompositionCaptureRequest(input: ClientCaptureInput)
     compositionPath: normalizeCompositionPathForGate(input.previewUrl),
     contentRevision: hasFileVersion ? 0 : input.contentRevision,
     compositionRevision: compRev,
-    load: (signal, finishInBackground) =>
-      runClientCompositionCapture(input, signal, compRev ? finishInBackground : undefined),
+    load: (signal, finishInBackground) => {
+      const combined = AbortSignal.any([signal, privateSignal]);
+      if (combined.aborted) return Promise.reject(abortError());
+      return runClientCompositionCapture(input, combined, compRev ? finishInBackground : undefined);
+    },
   };
 }

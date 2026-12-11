@@ -20,7 +20,6 @@ export const featuredSceneIds: readonly StudioScene['id'][] = ['text-to-video', 
 /** Spotlight scenes open with their Studio's scene tabs. */
 const spotlightScenes = [mediaEditorDestination('text-to-image')];
 const slideDuration = 6000;
-const blackFridayPoster = motionSkills.find(skill => skill.id === 'openmotion-sale-carousel')?.cover?.poster ?? '';
 interface FeaturedSlide {
   id: string; title: string; subtitle: string; hint: string; icon: string; poster: string; clip?: string; credit?: string;
   scene?: { target: StudioDestination; prompt: string };
@@ -33,10 +32,6 @@ const slides: FeaturedSlide[] = [{
   id: motionStudio.id, title: motionStudio.title, subtitle: 'Motion design', icon: motionStudio.icon,
   hint: 'Animate type and shapes, then edit their timing on the timeline.', poster: motionStudioCover?.poster ?? '', clip: motionStudioCover?.video,
   scenario: 'motion-full-chain',
-}, {
-  id: 'black-friday', title: 'Black Friday collection', subtitle: 'Template library', icon: 'film-line',
-  hint: 'Browse Black Friday video references and Skills for your sale.', poster: blackFridayPoster,
-  scenario: 'black-friday',
 }, {
   id: 'hub-' + geminiHub.id, title: geminiHub.latestModel, subtitle: geminiHub.eyebrow, icon: 'sparkling-line', poster: geminiHub.poster, hub: geminiHub.id,
   hint: geminiHub.summary, scenario: 'gemini-4-neon',

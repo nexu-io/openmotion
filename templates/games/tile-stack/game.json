@@ -3,6 +3,7 @@
   "title": "Tile Stack: Can You Beat Lv.2?",
   "description": "Easy to learn on Stage 1, devilishly layered from Stage 2 onward — clear the strawberry hamster's stacked farm tiles using Undo, Pop-out and Shuffle.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

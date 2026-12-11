@@ -1,3 +1,4 @@
+import { cloudMcpConflictPolicy } from './cloud-mcp-connection-policy.ts';
 import { projectEditExample } from './clip-move-guide.ts';
 import { preparedTextEditsSchema } from './prepared-text-edits-schema.ts';
 import { editRequestSchema, editSchemaDefinitions } from '../packages/edit-core/schema.ts';
@@ -10,12 +11,13 @@ import { cloudProjectArchiveTool, projectArchiveTool } from './project-archive.t
 import { projectManagementTool } from './project-management.ts';
 import { assetLibraryTool, workspaceAssetUseTool } from './asset-tools.ts';
 import { designTools } from './design-tools.ts';
-import { gameGenres, gameSettings, gameStyles } from './game-contract.ts';
+import { gameCatalogGenres, gameSettings, gameStyles } from './game-contract.ts';
 import { FREE_GAME_ASSET_ALL_PROVIDERS, GAME_ASSET_SEARCH_CURSOR_MAX_LENGTH, GAME_ASSET_SEARCH_MAX_QUERY_LENGTH } from './model-catalog.ts';
 import { providerSetupEntries } from './workspace-url.ts';
 import { canvasPresets } from './composition-canvas.ts';
 import { CLOUD_RESUME_LIMITATION } from './gateway.ts';
-import { MAX_ASSET_BYTES } from './asset-limits.ts';
+import { MAX_ASSET_BYTES, MAX_FONT_LICENSE_BYTES } from './asset-limits.ts';
+export { MAX_FONT_LICENSE_BYTES } from './asset-limits.ts';
 
 // ---------------------------------------------------------------------------
 // Cloud 3-Way `openmotion_import_assets` Contract Types
@@ -91,8 +93,6 @@ export interface ImportAssetsCloudInput {
   items: CloudImportAssetItem[];
 }
 
-export const MAX_FONT_LICENSE_BYTES = 131_072;
-
 // ---------------------------------------------------------------------------
 // Phase-1 Tool Schema Definitions (22 Registered `openmotion_*` Domain Tools)
 // ---------------------------------------------------------------------------
@@ -155,18 +155,18 @@ const gameCatalogIdPattern = '^[a-zA-Z0-9][a-zA-Z0-9_/-]{0,100}$';
 export const opendesignCatalogTool = {
   name: 'opendesign_catalog',
   title: 'OpenDesign · Catalog',
-  description: 'Read-only OpenDesign catalog for the game studio (studio="game", the default in Cloud). kind=templates: 274 official playable HTML5/3D game templates (excluding 3 withdrawn templates) with curated TOP赚钱 filter, genre/style/setting/orientation/keyword search, static playable URLs and direct R2 ZIP bundle URLs with SHA-256 verification; action=list or search to browse, action=get with id for one template. kind=kits: the 4 official game kits (arcade-2d, coop-3d, characters, vendor); action=get with id and optional referencePath reads one kit file. kind=models_3d or models_2d: stateless paginated search across 10 open/free asset libraries (3D: polyhaven, polyfork, threedassets, grab3d, blenderkit, gazebofuel, wikimediacommons, opengameart; 2D: opengameart, kenney, itchio) with optional category (model, sprite, ui) and provider; every sourceUrl, thumbnailUrl and downloadUrl is verified against a per-provider HTTPS allowlist with license and author metadata, and Cloud never proxies binary downloads, so local Agents download directly from the verified publisher URL. kind=workflows: game workflow guides (opendesign://workflow/game/*) for hosts without resources/read; action=get with id such as "game/start".',
+  description: 'Read-only OpenDesign catalog for the game studio (studio="game", the default in Cloud). kind=templates: 375 official playable HTML5/3D game templates (excluding 3 withdrawn templates) with curated TOP赚钱 filter, genre/style/setting/orientation/keyword search, static playable URLs and direct R2 ZIP bundle URLs with SHA-256 verification; action=list or search to browse, action=get with id for one template. kind=kits: the 4 official game kits (arcade-2d, coop-3d, characters, vendor); action=get with id and optional referencePath reads one kit file. kind=models_3d or models_2d: stateless paginated search across 10 open/free asset libraries (3D: polyhaven, polyfork, threedassets, grab3d, blenderkit, gazebofuel, wikimediacommons, opengameart; 2D: opengameart, kenney, itchio) with optional category (model, sprite, ui) and provider; every sourceUrl, thumbnailUrl and downloadUrl is verified against a per-provider HTTPS allowlist with license and author metadata, and Cloud never proxies binary downloads, so local Agents download directly from the verified publisher URL. kind=workflows: game workflow guides (opendesign://workflow/game/*) for hosts without resources/read; action=get with id such as "game/start".',
   inputSchema: object({
     kind: { enum: ['templates', 'kits', 'models_2d', 'models_3d', 'workflows'], description: 'Catalog kind.' },
     action: { enum: ['list', 'search', 'get'], description: 'list and search browse with optional filters; get reads one entry by id.' },
     studio: { enum: ['game', 'design', 'motion'], description: 'Studio scope. Cloud P1 serves game; omit or pass "game".' },
     id: { type: 'string', pattern: gameCatalogIdPattern, description: 'Template ID (kind=templates), kit ID (kind=kits) or workflow section such as "game/start" (kind=workflows) for action=get.' },
     query: { type: 'string', maxLength: 200, description: 'Search keywords across id, title, description, tags and zh-CN translations (templates), or asset keywords such as tree, knight, dungeon tileset (models).' },
-    genre: { enum: [...gameGenres] },
+    genre: { enum: [...gameCatalogGenres] },
     style: { enum: [...gameStyles] },
     setting: { enum: [...gameSettings] },
     orientation: { enum: ['landscape', 'portrait'] },
-    tag: { type: 'string', maxLength: 64, description: 'Optional template tag filter (e.g. TOP赚钱).' },
+    tag: { type: 'string', maxLength: 64, description: 'Optional template tag or tag ID (e.g. TOP赚钱, platform-wechat).' },
     topEarning: { type: 'boolean', description: 'When true, filter templates strictly to curated TOP赚钱 entries.' },
     category: { enum: ['model', 'sprite', 'ui'], description: 'Optional asset category for kind=models_3d (model) or models_2d (sprite, ui).' },
     provider: { enum: [...FREE_GAME_ASSET_ALL_PROVIDERS], description: 'Optional single asset provider filter for kind=models_2d or models_3d.' },
@@ -181,7 +181,7 @@ export const opendesignCatalogTool = {
 /** Hidden compatibility aliases: dispatchable for existing prompts and Skills, never listed in tools/list. */
 export const legacyGameCatalogTools = [
   { name: 'openmotion_game_catalog', title: 'OpenGame · Official Templates & Kits Catalog',
-    description: 'Read-only OpenGame catalog of 274 official playable HTML5/3D game templates (excluding 3 withdrawn templates, supporting curated TOP赚钱 filter, genre/style/setting/orientation/keyword search, static playable URLs, and direct R2 ZIP bundle URLs with SHA-256 verification) plus the 4 official game kits (arcade-2d, coop-3d, characters, vendor) with direct HTTPS file URLs. Use action=list_templates (or list) to browse templates, action=get_template (or get) with id for one template, action=list_kits for the 4 official kits, or action=get_kit with kitId (and optional path) to inspect/read kit files.',
+    description: 'Read-only OpenGame catalog of 375 official playable HTML5/3D game templates (excluding 3 withdrawn templates, supporting curated TOP赚钱 filter, genre/style/setting/orientation/keyword search, static playable URLs, and direct R2 ZIP bundle URLs with SHA-256 verification) plus the 4 official game kits (arcade-2d, coop-3d, characters, vendor) with direct HTTPS file URLs. Use action=list_templates (or list) to browse templates, action=get_template (or get) with id for one template, action=list_kits for the 4 official kits, or action=get_kit with kitId (and optional path) to inspect/read kit files.',
     inputSchema: object({
       action: { enum: ['list_templates', 'get_template', 'list_kits', 'get_kit', 'list', 'get'], description: 'Defaults to get_template when id is set, get_kit when kitId is set, otherwise list_templates.' },
       id: { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$', description: 'Official game template ID for action=get_template (or get).' },
@@ -189,11 +189,11 @@ export const legacyGameCatalogTools = [
       path: { type: 'string', minLength: 1, maxLength: 240, description: 'Optional kit-relative file path when action=get_kit.' },
       q: { type: 'string', maxLength: 200, description: 'Optional search keyword across id, title, description, tags, and zh-CN translations.' },
       query: { type: 'string', maxLength: 200, description: 'Alias of q.' },
-      genre: { enum: [...gameGenres] },
+      genre: { enum: [...gameCatalogGenres] },
       style: { enum: [...gameStyles] },
       setting: { enum: [...gameSettings] },
       orientation: { enum: ['landscape', 'portrait'] },
-      tag: { type: 'string', maxLength: 64, description: 'Optional tag filter (e.g. TOP赚钱).' },
+      tag: { type: 'string', maxLength: 64, description: 'Optional tag or tag ID filter (e.g. TOP赚钱, platform-wechat).' },
       topEarning: { type: 'boolean', description: 'When true, filter strictly to curated TOP赚钱 templates.' },
       offset: { type: 'integer', minimum: 0, maximum: 1000 },
       limit: { type: 'integer', minimum: 1, maximum: 300 },
@@ -304,7 +304,7 @@ export function cloudPhase1Tools(publicOrigin?: string) {
   const origin = publicOrigin?.trim().replace(/\/+$/, '') ?? '';
   const mcpEndpoint = origin ? `${origin}/mcp` : '/mcp';
   const installGuide = origin ? `${origin}/install.md` : '/install.md';
-  const cloudGetProjectNote = ` Cloud Streamable HTTP workspace tool (${mcpEndpoint}). If a legacy local stdio OpenMotion MCP server or local plugin is also configured and conflicts with this cloud server, do not route cloud tasks to the local stdio server—advise removing the legacy local MCP/plugin registration (keeping local project files intact) per ${installGuide}.`;
+  const cloudGetProjectNote = ` Cloud Streamable HTTP workspace tool (${mcpEndpoint}). If a legacy local stdio OpenMotion MCP server or local plugin is also configured and conflicts with this cloud server, do not route cloud tasks to the local stdio server—follow ${installGuide}. ${cloudMcpConflictPolicy}`;
   return phase1Tools.map((tool) => {
     if (tool.name === projectArchiveTool.name) return cloudProjectArchiveTool(origin);
     if (tool.name === 'openmotion_get_project') {

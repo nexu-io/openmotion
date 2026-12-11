@@ -30,7 +30,7 @@ import {
   validateFreeAssetListingLinks,
 } from '../../src/services/game-asset-search-service.ts';
 import { GameCatalogService } from '../../src/services/game-catalog-service.ts';
-import { WITHDRAWN_GAME_TEMPLATES } from '../../shared/game-contract.ts';
+import { gameCatalogGenre, WITHDRAWN_GAME_TEMPLATES, type GameCard } from '../../shared/game-contract.ts';
 import {
   FREE_GAME_ASSET_ALL_PROVIDERS,
   GAME_ASSET_SEARCH_CURSOR_MAX_LENGTH,
@@ -255,13 +255,75 @@ function createMockAssetFetcher(calls: string[]): typeof fetch {
   }) as typeof fetch;
 }
 
-describe('OpenGame Stage 1 — 274 Official Templates, 4 Kits, Blacklist & Public Guest HTTP API', () => {
-  it('syncs 274 official templates (243 TOP赚钱), excludes 3 withdrawn templates, and serves 4 official kits to unauthenticated guests', async () => {
+describe('OpenGame Stage 1 — Official Templates, 4 Kits, Blacklist & Public Guest HTTP API', () => {
+  it('exposes and filters imported genre and tag IDs while preserving the legacy genre', async () => {
+    const { app } = await createMockApiFixture();
+
+    const detail = await app.request('/motion-api/games/stickman-race');
+    assert.equal(detail.status, 200);
+    const { game } = await detail.json();
+    assert.equal(game.genre, 'casual');
+    assert.equal(game.genreId, 'arcade');
+    assert.ok(game.tagIds.includes('platform-wechat'));
+
+    const list = async (query: string) => {
+      const res = await app.request(`/motion-api/games?${query}`);
+      assert.equal(res.status, 200);
+      return res.json();
+    };
+    const wechat = await list('tag=platform-wechat');
+    assert.equal(wechat.total, 101);
+    assert.ok(wechat.games.every((card: { tagIds?: string[] }) => card.tagIds?.includes('platform-wechat')));
+    assert.equal((await list('tag=FORMAT-PORTRAIT')).total, 61);
+    assert.equal((await list('q=platform-wechat')).total, 101);
+    const arcade = await list('genre=arcade&tag=platform-wechat');
+    assert.equal(arcade.total, 4);
+    assert.ok(arcade.games.some((card: { id: string }) => card.id === 'stickman-race'));
+    assert.equal((await list('genre=casual&q=stickman-race')).total, 0);
+    assert.equal((await list('topEarning=true&tag=platform-wechat')).total, 0);
+  });
+
+  it('matches the published OpenGame genre taxonomy for the official catalog', async () => {
+    const { app } = await createMockApiFixture();
+    const response = await app.request('/motion-api/games');
+    assert.equal(response.status, 200);
+    const { games, total } = await response.json() as { games: GameCard[]; total: number };
+    const counts: Record<string, number> = {};
+    for (const game of games) {
+      const genre = gameCatalogGenre(game);
+      counts[genre] = (counts[genre] ?? 0) + 1;
+    }
+    assert.equal(games.length, total);
+    assert.deepEqual(counts, {
+      shooter: 38, platformer: 26, story: 10, casual: 105, racing: 17, horror: 2,
+      strategy: 20, puzzle: 99, simulation: 25, arcade: 30, rpg: 1, roguelike: 2,
+    });
+
+    for (const [genre, count, exampleId] of [
+      ['puzzle', 99, '3d-mahjong'],
+      ['rpg', 1, 'idle-big-boss'],
+      ['roguelike', 2, 'backpack-hero'],
+    ] as const) {
+      const filtered = await app.request(`/motion-api/games?genre=${genre}`);
+      assert.equal(filtered.status, 200);
+      const result = await filtered.json() as { games: GameCard[]; total: number };
+      assert.equal(result.total, count);
+      assert.ok(result.games.some(game => game.id === exampleId && game.genreId === genre));
+    }
+  });
+
+  it('serves 375 official templates, preserves TOP赚钱, and excludes the three withdrawn templates', async () => {
     const { app } = await createMockApiFixture({
       authMode: 'oidc',
       appPublicOrigin: 'https://apps.open-design.ai',
       gamePlayPublicOrigin: 'https://play.opengame.example',
     });
+
+    const isolatedAuth = await app.request('https://play.opengame.example/auth/me', {
+      headers: { Host: 'play.opengame.example' },
+    });
+    assert.equal(isolatedAuth.status, 403);
+    assert.equal(isolatedAuth.headers.get('cache-control'), 'no-store');
 
     // Unauthenticated guest GET /motion-api/games returns 200 (zero 401/500)
     const listRes = await app.request('/motion-api/games');
@@ -281,14 +343,15 @@ describe('OpenGame Stage 1 — 274 Official Templates, 4 Kits, Blacklist & Publi
         bundleUrl?: string | null;
         bundleSha256?: string | null;
         bundleBytes?: number | null;
+        i18n?: Record<string, { title?: string; controls?: string }>;
       }>;
       kits: Array<{ id: string; files: string[]; baseUrl: string }>;
     };
 
     assert.equal(catalog.schemaVersion, 1);
     assert.equal(catalog.playOrigin, 'https://play.opengame.example');
-    assert.equal(catalog.total, 274);
-    assert.equal(catalog.games.length, 274);
+    assert.equal(catalog.total, 375);
+    assert.equal(catalog.games.length, 375);
     assert.equal(catalog.topEarningCount, 243);
     assert.equal(catalog.excludedCount, 3);
     assert.equal(catalog.kits.length, 4);
@@ -317,6 +380,22 @@ describe('OpenGame Stage 1 — 274 Official Templates, 4 Kits, Blacklist & Publi
     // New in-repo templates fruit-gym & slacking-evo must be present
     assert.ok(returnedIds.has('fruit-gym'));
     assert.ok(returnedIds.has('slacking-evo'));
+
+    const hosted = catalog.games.find((game) => game.id === 'car-circle');
+    assert.ok(hosted);
+    assert.match(hosted.cover ?? '', /^https:\/\/r\.open-design\.ai\/files\/[a-f0-9]{64}$/);
+    assert.equal(hosted.playUrl, 'https://play.opengame.example/games/car-circle/index.html');
+    assert.match(hosted.bundleUrl ?? '', /\/open-game\/games\/objects\/[a-f0-9]{64}\.zip$/);
+    assert.ok(hosted.i18n?.['pt-BR']?.title);
+    assert.ok(hosted.i18n?.['pt-BR']?.controls);
+    assert.equal(hosted.i18n?.['pt-br'], undefined);
+
+    const stickman = catalog.games.find((game) => game.id === 'stickman-race');
+    assert.ok(stickman);
+    assert.equal(stickman.playUrl, 'https://play.opengame.example/games/stickman-race/index.html');
+    assert.equal(stickman.bundleUrl, null);
+    assert.equal(stickman.bundleSha256, null);
+    assert.equal(stickman.bundleBytes, null);
 
     // Guest filter by topEarning=1 returns exact 243
     const topRes = await app.request('/api/games?topEarning=1');
@@ -365,7 +444,7 @@ describe('OpenGame Stage 1 — Catalog without a static play origin', () => {
     assert.equal(listRes.status, 200);
     const catalog = (await listRes.json()) as { playOrigin: string | null; games: Array<{ id: string; playUrl: string | null }> };
     assert.equal(catalog.playOrigin, null);
-    assert.equal(catalog.games.length, 274);
+    assert.equal(catalog.games.length, 375);
     assert.deepEqual(catalog.games.filter((game) => game.playUrl !== null).map((game) => game.id), []);
 
     const detailRes = await app.request('/motion-api/games/catch-goose-3d');
@@ -456,6 +535,24 @@ describe('OpenGame Stage 1 — Cloud MCP Tools (opendesign_catalog + hidden open
     assert.notEqual(catListBody.result.isError, true);
     assert.equal(catListBody.result.structuredContent.total, 243);
     assert.equal(catListBody.result.structuredContent.templates.length, 10);
+
+    const importedRes = await mcpPost(
+      {
+        jsonrpc: '2.0',
+        id: 20,
+        method: 'tools/call',
+        params: { name: 'opendesign_catalog', arguments: { kind: 'templates', action: 'list', genre: 'arcade', tag: 'platform-wechat' } },
+      },
+      fullPat.token,
+      sid,
+    );
+    assert.equal(importedRes.status, 200);
+    const { result: imported } = await importedRes.json();
+    assert.notEqual(imported.isError, true);
+    assert.equal(imported.structuredContent.total, 4);
+    assert.ok(imported.structuredContent.templates.every(
+      (card: { genreId: string; tagIds: string[] }) => card.genreId === 'arcade' && card.tagIds.includes('platform-wechat'),
+    ));
 
     // 3. Call openmotion_game_catalog: get_template rejects withdrawn template
     const withdrawnRes = await mcpPost(
@@ -843,6 +940,20 @@ describe('OpenGame Stage 1 — OAuth Consent De-Biasing, WorkBuddy OAuth, Redire
     assert.equal(hostRedirect.status, 301);
     assert.equal(hostRedirect.headers.get('location'), 'https://apps.open-design.ai/studios/game?topEarning=1');
 
+    assert.equal(hostRedirect.headers.get('cache-control'), 'public, max-age=300');
+    for (const [method, path, status] of [
+      ['GET', '/auth/callback', 301],
+      ['GET', '//auth/callback', 301],
+      ['POST', '/auth/logout', 308],
+    ] as const) {
+      const redirect = await app.request(`https://app.open-design.ai${path}`, {
+        method,
+        headers: { Host: 'app.open-design.ai' },
+      });
+      assert.equal(redirect.status, status);
+      assert.equal(redirect.headers.get('cache-control'), 'no-store');
+    }
+
     // A network-path reference in the request path must never replace the configured destination origin
     for (const hostilePath of ['//attacker.example/path?x=1', '///attacker.example/path?x=1', '/%2F/attacker.example/path?x=1']) {
       const hostile = await app.request(`https://app.open-design.ai${hostilePath}`, {
@@ -949,10 +1060,10 @@ describe('OpenGame Stage 1 — OAuth Consent De-Biasing, WorkBuddy OAuth, Redire
     assert.doesNotMatch(dockerignore, /^templates\/games$/m);
     assert.doesNotMatch(dockerignore, /^templates\/game-kits$/m);
 
-    // Sanity check: GameCatalogService loads directly from REPO_ROOT with 274 listed templates
+    // Sanity check: GameCatalogService loads directly from REPO_ROOT with 375 listed templates
     const svc = new GameCatalogService({ runtimeRoot: REPO_ROOT });
     const list = await svc.listTemplates();
-    assert.equal(list.total, 274);
+    assert.equal(list.total, 375);
     assert.equal(list.topEarningCount, 243);
     assert.equal(list.kits.length, 4);
   });

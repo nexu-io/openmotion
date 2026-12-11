@@ -3,6 +3,7 @@
   "title": "Kitty Snack Shop",
   "description": "Manage a cozy street-side snack shop staffed by adorable cat chefs—cook tasty treats, serve impatient kitten guests, upgrade stalls, and unlock fresh recipes.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

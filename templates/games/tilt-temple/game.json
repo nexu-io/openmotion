@@ -3,6 +3,7 @@
   "title": "Tilt Temple",
   "description": "Tilt a floating labyrinth, collect the key and guide a rolling orb to the portal across three timed stages.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "fantasy",
   "multiplayer": false,

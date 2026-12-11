@@ -1,3 +1,4 @@
+import { getPrivateCacheSignal } from "../motion/swrCache";
 import type { CanvasResolution } from "@hyperframes/parsers";
 import { applyPreviewVariablesToUrl } from "../hooks/previewVariablesStore";
 import { createPreviewAdapter } from "../player/lib/previewAdapter";
@@ -180,9 +181,10 @@ export async function runIsolatedBrowserExport(
     htmlCaptureMode,
     snapdomEngine,
     stallTimeoutMs,
-    signal,
+    signal: callerSignal,
     onProgress,
   } = options;
+  const signal = AbortSignal.any(callerSignal ? [callerSignal, getPrivateCacheSignal()] : [getPrivateCacheSignal()]);
 
   if (typeof document === "undefined" || !document.body) {
     throw new Error("DOM document is unavailable for isolated browser export.");

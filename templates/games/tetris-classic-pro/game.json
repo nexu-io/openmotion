@@ -3,6 +3,7 @@
   "title": "Classic Tetris Pro",
   "description": "Rotate and drop crisp falling tetrominoes to clear four-line Tetrises in silky-smooth arcade physics—pure timeless block-stacking mastery.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

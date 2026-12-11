@@ -3,6 +3,7 @@
   "title": "Planet Knife Battle",
   "description": "Hurl razor knives into spinning cosmic planets without nicking embedded blades—crack each rotating core open to collect rare galactic daggers.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "space",
   "multiplayer": false,

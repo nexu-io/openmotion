@@ -3,6 +3,7 @@
   "title": "Xiangqi Endgame Puzzles",
   "description": "Solve legendary Chinese Chess endgame masterpieces—calculate sharp chariot sacrifices, double-cannon checkmates, and clever knight forks.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "minimal",
   "setting": "medieval",
   "multiplayer": false,

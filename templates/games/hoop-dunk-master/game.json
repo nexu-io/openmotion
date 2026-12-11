@@ -3,6 +3,7 @@
   "title": "Hoop Dunk Master",
   "description": "Step onto the hardwood, charge your power gauge with perfect timing, and sink swish after swish for blazing arcade basketball streaks.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

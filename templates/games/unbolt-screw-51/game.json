@@ -3,6 +3,7 @@
   "title": "Screw Unbolt 51",
   "description": "Tackle 51 escalating mechanical unbolting puzzles—relocate bolts smartly without jamming holes so every interlocked plate drops clear.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

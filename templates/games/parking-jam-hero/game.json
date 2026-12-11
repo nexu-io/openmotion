@@ -3,6 +3,7 @@
   "title": "Parking Jam Hero",
   "description": "Unclog chaotic city parking lots by choosing the right exit order for gridlocked cars without scraping bumpers.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

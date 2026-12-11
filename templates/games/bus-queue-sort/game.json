@@ -3,6 +3,7 @@
   "title": "Bus Queue Sort",
   "description": "Clear gridlocked parking lanes and dispatch color-coded buses to pick up matching waiting passengers before every boarding bay fills up.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

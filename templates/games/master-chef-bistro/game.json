@@ -3,6 +3,7 @@
   "title": "Master Chef Bistro",
   "description": "Step behind the counter of a bustling neighborhood eatery—prep fresh dishes, keep every customer smiling, and grow into a Michelin-level chef.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

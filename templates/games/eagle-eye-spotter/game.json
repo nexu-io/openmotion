@@ -3,6 +3,7 @@
   "title": "Eagle Eye Spotter",
   "description": "Zoom your detective eyes across busy comic scenes to catch sneaky time-travel bloopers, hidden Easter eggs, and absurd details before time runs out.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

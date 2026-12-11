@@ -6,7 +6,7 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { useCardImpressions } from '../useTemplateImpressions';
 import { isExternalEmbedRemixBlocked, warmExternalGameOrigins } from './externalPlayableGames';
-import { coverUrl, formatPlays, genreCovers, genreLabels, settingCovers } from './gameCatalog';
+import { canRemixGame, coverUrl, formatPlays, genreCovers, genreLabels, settingCovers } from './gameCatalog';
 import {
   buildGameLeaderboards,
   buildOpportunityBoard,
@@ -199,7 +199,8 @@ export function GameLeaderboards({
             ? (board as OpportunityLeaderboard).entries.slice(0, 3).map(e => e.mechanicId)
             : (board as GameLeaderboard).entries
                 .slice(0, 3)
-                .filter(e => isExternalEmbedRemixBlocked(e.game.id) || (Boolean(onRemix) && !e.game.multiplayer))
+                .filter(({ game }) => isExternalEmbedRemixBlocked(game.id) ||
+                  (Boolean(onRemix) && !game.multiplayer && canRemixGame(game)))
                 .map(e => e.game.id);
           return { boardId: board.id, topKeys };
         })
@@ -505,7 +506,7 @@ function LeaderboardRow({
         </Button>
         {guided && <PointingHandCue />}
       </span>
-    ) : onRemix && !entry.game.multiplayer && (
+    ) : onRemix && !entry.game.multiplayer && canRemixGame(entry.game) && (
       <span className="om-game-board-action-wrap">
         <Button
           variant="plain"

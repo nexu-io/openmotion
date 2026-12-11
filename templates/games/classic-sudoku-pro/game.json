@@ -3,6 +3,7 @@
   "title": "Classic Sudoku Pro",
   "description": "Sharpen your logic across crisp 9x9 Sudoku grids with clean pencil notes, instant conflict checks, and multiple difficulty tiers from breezy to expert.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

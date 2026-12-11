@@ -3,6 +3,7 @@
   "title": "Cloud 2048 Match",
   "description": "Drop fluffy sky-blue number tiles onto dreamy cloud columns—chain cascading 2048 merges in a soothing, ultra-smooth arcade puzzler.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "fantasy",
   "multiplayer": false,

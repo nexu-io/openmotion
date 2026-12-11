@@ -12,6 +12,8 @@ import {
   type InlineProjectPreview,
   type OnboardingLanguage,
 } from '../../shared/inline-onboarding-renderer.ts';
+import { programUserAgent } from '../../shared/program-user-agent.ts';
+import { VERSION } from '../../shared/version.ts';
 import { CloudError } from '../contracts/errors.ts';
 
 export const CLOUD_ORIGIN_PLACEHOLDER = '{{ORIGIN}}';
@@ -354,7 +356,8 @@ export async function renderCloudInstallGuide(options: {
       applied: false,
     });
   }
-  return raw.replaceAll(CLOUD_ORIGIN_PLACEHOLDER, origin);
+  return raw.replaceAll(CLOUD_ORIGIN_PLACEHOLDER, origin)
+    .replaceAll('{{SKILL_USER_AGENT}}', programUserAgent('Skill', VERSION));
 }
 
 export async function resolveOnboardingTemplateSelection(rawTemplates?: string | null): Promise<{

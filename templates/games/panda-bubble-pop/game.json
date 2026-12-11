@@ -3,6 +3,7 @@
   "title": "Panda Bubble Pop",
   "description": "Aim with an adorable kung-fu panda to bank colorful bubbles off bamboo walls, pop clusters of three or more, and free trapped baby cubs.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

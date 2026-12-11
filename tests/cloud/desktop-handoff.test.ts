@@ -210,6 +210,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
       for (const tc of invalidCases) {
         const res = await app.request(buildStartUrl(tc.params));
         assert.equal(res.status, 400, `Expected 400 for case: ${tc.label}`);
+        assert.equal(res.headers.get('cache-control'), 'no-store', tc.label);
         const body = (await res.json()) as { code: string; error: string };
         assert.equal(body.code, 'INVALID_REQUEST', `Expected INVALID_REQUEST for case: ${tc.label}`);
       }
@@ -380,11 +381,13 @@ describe('Desktop System-Browser Session Handoff API', () => {
         headers: { Cookie: `${SESSION_COOKIE_NAME}=${browserSession.token}` },
       });
       assert.equal(browserMe.status, 401);
+      assert.equal(browserMe.headers.get('cache-control'), 'no-store');
 
       const desktopMe = await app.request('/auth/me', {
         headers: { Cookie: `${SESSION_COOKIE_NAME}=${desktopToken}` },
       });
       assert.equal(desktopMe.status, 200);
+      assert.equal(desktopMe.headers.get('cache-control'), 'no-store');
       const meBody = (await desktopMe.json()) as {
         user: { id: string; email: string };
         activeWorkspaceId: string;
@@ -506,6 +509,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code: code1, codeVerifier, redirectUri }),
       });
       assert.equal(secondExchange.status, 401);
+      assert.equal(secondExchange.headers.get('cache-control'), 'no-store');
       assert.equal(((await secondExchange.json()) as { code: string }).code, 'UNAUTHORIZED');
 
       // Concurrent replay race: strictly one succeeds and one fails
@@ -573,6 +577,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code: fallbackCode, codeVerifier, redirectUri }),
       });
       assert.equal(expiredFallback.status, 401);
+      assert.equal(expiredFallback.headers.get('cache-control'), 'no-store');
       assert.equal(((await expiredFallback.json()) as { code: string }).code, 'UNAUTHORIZED');
 
       // Case B: Cache-backed (simulating cache that still holds value past expiresAt)
@@ -602,6 +607,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code: cachedCode, codeVerifier, redirectUri }),
       });
       assert.equal(expiredCached.status, 401);
+      assert.equal(expiredCached.headers.get('cache-control'), 'no-store');
       assert.equal(((await expiredCached.json()) as { code: string }).code, 'UNAUTHORIZED');
     });
 
@@ -639,6 +645,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code, codeVerifier: wrongPair.codeVerifier, redirectUri }),
       });
       assert.equal(wrongRes.status, 401);
+      assert.equal(wrongRes.headers.get('cache-control'), 'no-store');
       assert.equal(((await wrongRes.json()) as { code: string }).code, 'UNAUTHORIZED');
 
       // Code was already consumed, so retrying with the real verifier must also fail
@@ -648,6 +655,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code, codeVerifier, redirectUri }),
       });
       assert.equal(retryRes.status, 401);
+      assert.equal(retryRes.headers.get('cache-control'), 'no-store');
     });
 
     it('rejects mismatched redirectUri and invalid exchange payloads', async () => {
@@ -673,6 +681,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: '{bad json',
       });
       assert.equal(badJson.status, 400);
+      assert.equal(badJson.headers.get('cache-control'), 'no-store');
       assert.equal(((await badJson.json()) as { code: string }).code, 'INVALID_REQUEST');
 
       // Missing fields
@@ -682,6 +691,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code: 'abc', redirectUri }),
       });
       assert.equal(missingField.status, 400);
+      assert.equal(missingField.headers.get('cache-control'), 'no-store');
       assert.equal(((await missingField.json()) as { code: string }).code, 'INVALID_REQUEST');
 
       // Non-loopback redirectUri in exchange body
@@ -695,6 +705,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         }),
       });
       assert.equal(nonLoopback.status, 400);
+      assert.equal(nonLoopback.headers.get('cache-control'), 'no-store');
       assert.equal(((await nonLoopback.json()) as { code: string }).code, 'INVALID_REQUEST');
 
       // Mismatched loopback redirectUri
@@ -719,6 +730,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         }),
       });
       assert.equal(mismatchRes.status, 400);
+      assert.equal(mismatchRes.headers.get('cache-control'), 'no-store');
       assert.equal(((await mismatchRes.json()) as { code: string }).code, 'INVALID_REQUEST');
 
       // Code was burned by the mismatched attempt
@@ -728,6 +740,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code, codeVerifier, redirectUri }),
       });
       assert.equal(retryRes.status, 401);
+      assert.equal(retryRes.headers.get('cache-control'), 'no-store');
     });
 
     it('rejects cross-site Origin / Sec-Fetch-Site headers on exchange while permitting native Electron calls without Origin', async () => {
@@ -769,6 +782,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code, codeVerifier, redirectUri }),
       });
       assert.equal(crossOriginRes.status, 403);
+      assert.equal(crossOriginRes.headers.get('cache-control'), 'no-store');
       assert.equal(((await crossOriginRes.json()) as { code: string }).code, 'CSRF_FORBIDDEN');
 
       const crossSiteRes = await app.request(DESKTOP_HANDOFF_EXCHANGE_PATH, {
@@ -780,6 +794,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code, codeVerifier, redirectUri }),
       });
       assert.equal(crossSiteRes.status, 403);
+      assert.equal(crossSiteRes.headers.get('cache-control'), 'no-store');
 
       // Legitimate Electron native exchange without Origin still succeeds because CSRF checks ran before consume.
       const nativeRes = await app.request(DESKTOP_HANDOFF_EXCHANGE_PATH, {
@@ -788,6 +803,7 @@ describe('Desktop System-Browser Session Handoff API', () => {
         body: JSON.stringify({ code, codeVerifier, redirectUri }),
       });
       assert.equal(nativeRes.status, 200);
+      assert.equal(nativeRes.headers.get('cache-control'), 'no-store');
     });
 
     it('consumes handoff codes atomically across two API instances sharing a cache', async () => {

@@ -7,7 +7,6 @@ import { motionStudioCover } from './skillCatalog';
 import { destinationTarget, reportCreativeClick } from './exploreTracking';
 import seedanceHeroPoster from './model-hubs/seedance-2-5/hero.webp?no-inline';
 import gptImageHeroPoster from './model-hubs/gpt-image-2-6/hero.webp?no-inline';
-import blackFridayHeroPoster from './scene-art/black-friday-spotlight.webp?no-inline';
 
 const track = (element: Parameters<typeof reportCreativeClick>[2], target: Parameters<typeof reportCreativeClick>[3]) => reportCreativeClick('explore', 'explore_spotlight', element, target);
 
@@ -38,10 +37,7 @@ const GPT_IMAGE_HUB_ID = 'gpt-image-2-6';
 const slides: FeaturedSlide[] = [{
   id: GPT_IMAGE_HUB_ID,
   title: 'GPT Image 2.0',
-  badge: '7 Days Unlimited',
-
-  badgeTone: 'promo',
-  tagline: 'Annual Pro & Max · Includes Seedream 5.5 / 5.0 & Nano Banana 2',
+  tagline: 'Flagship image generation · 35 curated recipes',
 
   icon: 'image-line',
   poster: gptImageHeroPoster,
@@ -49,21 +45,11 @@ const slides: FeaturedSlide[] = [{
 }, {
   id: SEEDANCE_HUB_ID,
   title: 'Seedance 2.5',
-  badge: '50% Off Annual',
-
-  badgeTone: 'top',
-  tagline: 'Cinema multi-shot video with Plus+ · 70 1-click templates',
+  tagline: 'Cinema multi-shot video · 70 1-click templates',
 
   icon: 'film-line',
   poster: seedanceHeroPoster,
   hub: SEEDANCE_HUB_ID,
-}, {
-  id: 'black-friday',
-  title: 'Black Friday collection',
-  tagline: 'Black Friday promo templates · Ready to use',
-
-  icon: 'sparkling-line',
-  poster: blackFridayHeroPoster,
 }, {
   id: 'hub-' + geminiHub.id,
   title: geminiHub.latestModel,

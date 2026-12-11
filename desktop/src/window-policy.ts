@@ -68,6 +68,14 @@ export type WindowPolicyConfig = {
   billingPathPrefixes?: readonly string[];
 };
 
+/** Retain popup preferences, but do not inherit a different Studio's origin grants. */
+export function restrictOdShellWindowPolicy(
+  policy: SignedConfigPayload['windowPolicy'],
+): SignedConfigPayload['windowPolicy'] {
+  if (!policy) return undefined;
+  return { ...policy, allowedPopupOrigins: [], allowedAuthOrigins: [] };
+}
+
 export type NavigationPolicyReason =
   | 'same-origin-studio'
   | 'allowed-origin'

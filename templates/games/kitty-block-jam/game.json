@@ -3,6 +3,7 @@
   "title": "Kitty Block Jam",
   "description": "Slide plump cat-shaped polyomino blocks across cozy puzzle boards to clear pathways and match every kitty with its exit.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

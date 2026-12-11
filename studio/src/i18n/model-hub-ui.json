@@ -394,7 +394,10 @@
     "Fable 5.2 Game Showcase": "Fable 5.2 游戏专题",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "一句话生成可玩的 3D 与网页游戏，点开即玩或一键做同款。",
     "Try game": "试玩",
-    "Try game: {title}": "试玩：{title}"
+    "Try game: {title}": "试玩：{title}",
+    "Cinema video": "电影级视频",
+    "Flagship image": "旗舰生图",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "旗舰级图像生成与编辑 · 35 套精选配方一键复刻。"
   },
   "ja": {
     "New model": "新モデル",
@@ -791,7 +794,10 @@
     "Fable 5.2 Game Showcase": "Fable 5.2 ゲーム特集",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "ひとことから遊べる3D・Webゲームを生成。そのまま試遊もワンクリックリミックスも可能です。",
     "Try game": "試しに遊ぶ",
-    "Try game: {title}": "試しに遊ぶ: {title}"
+    "Try game: {title}": "試しに遊ぶ: {title}",
+    "Cinema video": "シネマ動画",
+    "Flagship image": "主力画像モデル",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "主力画像生成・編集モデル · 35種の厳選レシピをワンクリックで再現。"
   },
   "ko": {
     "New model": "새 모델",
@@ -1188,7 +1194,10 @@
     "Fable 5.2 Game Showcase": "Fable 5.2 게임 특집",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "한 줄 프롬프트로 3D·웹 게임을 완성하세요. 바로 플레이하거나 원클릭으로 리믹스할 수 있습니다.",
     "Try game": "체험 플레이",
-    "Try game: {title}": "체험 플레이: {title}"
+    "Try game: {title}": "체험 플레이: {title}",
+    "Cinema video": "시네마 영상",
+    "Flagship image": "플래그십 이미지",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "플래그십 이미지 생성 및 편집 · 35종 엄선 레시피 바로 리믹스."
   },
   "de": {
     "New model": "Neues Modell",
@@ -1585,7 +1594,10 @@
     "Fable 5.2 Game Showcase": "Fable 5.2 Spiele-Special",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Aus einem Prompt wird ein spielbares 3D- oder Web-Game — direkt spielen oder mit einem Klick remixen.",
     "Try game": "Spiel ausprobieren",
-    "Try game: {title}": "Spiel ausprobieren: {title}"
+    "Try game: {title}": "Spiel ausprobieren: {title}",
+    "Cinema video": "Kino-Video",
+    "Flagship image": "Flaggschiff-Bild",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Flaggschiff-Bildgenerierung und -bearbeitung · 35 kuratierte Vorlagen zum Remixen."
   },
   "fr": {
     "New model": "Nouveau modèle",
@@ -1982,7 +1994,10 @@
     "Fable 5.2 Game Showcase": "Spécial Jeux Fable 5.2",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Un seul prompt pour un jeu 3D ou web jouable — jouez en direct ou remixez en un clic.",
     "Try game": "Essayer le jeu",
-    "Try game: {title}": "Essayer le jeu : {title}"
+    "Try game: {title}": "Essayer le jeu : {title}",
+    "Cinema video": "Vidéo cinéma",
+    "Flagship image": "Image phare",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Génération et retouche d’images phares · 35 recettes prêtes à remixer."
   },
   "ru": {
     "New model": "Новая модель",
@@ -2379,7 +2394,10 @@
     "Fable 5.2 Game Showcase": "Игровая подборка Fable 5.2",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Один промпт — и готовая 3D- или веб-игра: запускайте сразу или делайте ремикс в один клик.",
     "Try game": "Попробовать игру",
-    "Try game: {title}": "Попробовать игру: {title}"
+    "Try game: {title}": "Попробовать игру: {title}",
+    "Cinema video": "Кино-видео",
+    "Flagship image": "Флагманские изображения",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Флагманская генерация и редактирование изображений · 35 рецептов для ремикса."
   },
   "es": {
     "New model": "Nuevo modelo",
@@ -2776,7 +2794,10 @@
     "Fable 5.2 Game Showcase": "Especial Juegos Fable 5.2",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Convierte un solo prompt en un juego 3D o web jugable: juega al instante o remixa en un clic.",
     "Try game": "Probar el juego",
-    "Try game: {title}": "Probar el juego: {title}"
+    "Try game: {title}": "Probar el juego: {title}",
+    "Cinema video": "Video cinematográfico",
+    "Flagship image": "Imagen insignia",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Generación y edición de imágenes insignia · 35 recetas listas para remezclar."
   },
   "pt-BR": {
     "New model": "Novo modelo",
@@ -3173,7 +3194,10 @@
     "Fable 5.2 Game Showcase": "Especial Jogos Fable 5.2",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Transforme um único prompt em um jogo 3D ou web jogável — jogue agora ou remixe em um clique.",
     "Try game": "Experimentar o jogo",
-    "Try game: {title}": "Experimentar o jogo: {title}"
+    "Try game: {title}": "Experimentar o jogo: {title}",
+    "Cinema video": "Vídeo cinematográfico",
+    "Flagship image": "Imagem de ponta",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Geração e edição de imagens de ponta · 35 receitas prontas para remixar."
   },
   "it": {
     "New model": "Nuovo modello",
@@ -3570,7 +3594,10 @@
     "Fable 5.2 Game Showcase": "Speciale Giochi Fable 5.2",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Trasforma un solo prompt in un gioco 3D o web giocabile: gioca subito o remixa con un clic.",
     "Try game": "Prova il gioco",
-    "Try game: {title}": "Prova il gioco: {title}"
+    "Try game: {title}": "Prova il gioco: {title}",
+    "Cinema video": "Video cinema",
+    "Flagship image": "Immagini di punta",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Generazione e modifica di immagini di punta · 35 ricette pronte per il remix."
   },
   "tr": {
     "New model": "Yeni model",
@@ -3967,6 +3994,9 @@
     "Fable 5.2 Game Showcase": "Fable 5.2 Oyun Vitrini",
     "Turn one prompt into a playable 3D or web game — play live or remix in one click.": "Tek bir istemle oynanabilir 3D veya web oyunu oluşturun — anında oynayın ya da tek tıkla remiksleyin.",
     "Try game": "Oyunu dene",
-    "Try game: {title}": "Oyunu dene: {title}"
+    "Try game: {title}": "Oyunu dene: {title}",
+    "Cinema video": "Sinematik video",
+    "Flagship image": "Amiral gemisi görsel",
+    "Flagship image generation and editing · 35 curated recipes ready to remix.": "Amiral gemisi görsel üretimi ve düzenleme · Yeniden düzenlemeye hazır 35 tarif."
   }
 }

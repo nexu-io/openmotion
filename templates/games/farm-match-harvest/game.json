@@ -3,6 +3,7 @@
   "title": "Farm Match Harvest",
   "description": "Swap ripe carrots, pumpkins, and sunny apples across idyllic countryside grids—unleash harvest boosters to complete every cozy farm goal.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

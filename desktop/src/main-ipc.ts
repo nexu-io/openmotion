@@ -156,7 +156,8 @@ export function registerDesktopIpc(deps: RegisterDesktopIpcDeps): void {
     }
     const auth = authorizeSplashOrMain(event, 'resetEnvironment');
     if (!auth.ok) return auth;
-    await deps.envController.switchEnvironment(null);
+    const result = await deps.envController.switchEnvironment(null);
+    if (!result.ok) return hostErr(result.canceled ? 'USER_DENIED' : 'INVALID_PARAMS', result.reason);
     return hostOk({ ok: true });
   });
 
@@ -193,7 +194,7 @@ export function registerDesktopIpc(deps: RegisterDesktopIpcDeps): void {
         : '';
     const result = await deps.envController.switchEnvironment(rawUrl);
     if (!result.ok) {
-      return hostErr('INVALID_PARAMS', result.reason);
+      return hostErr(result.canceled ? 'USER_DENIED' : 'INVALID_PARAMS', result.reason);
     }
     deps.envController.closeSwitcherWindow();
     return hostOk({ ok: true, url: deps.resolveStudioUrl() });
@@ -206,7 +207,8 @@ export function registerDesktopIpc(deps: RegisterDesktopIpcDeps): void {
       allowedFilePaths: allowedEnvSwitcherFiles,
     });
     if (!auth.ok) return auth;
-    await deps.envController.switchEnvironment(null);
+    const result = await deps.envController.switchEnvironment(null);
+    if (!result.ok) return hostErr(result.canceled ? 'USER_DENIED' : 'INVALID_PARAMS', result.reason);
     deps.envController.closeSwitcherWindow();
     return hostOk({ ok: true, url: deps.resolveStudioUrl() });
   });

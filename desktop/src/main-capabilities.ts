@@ -9,6 +9,7 @@ import {
   hostOk,
   type DesktopPreferencesSnapshot,
   type HostRuntimeInfo,
+  type HostInvokeResult,
 } from '../../shared/desktop-contract.ts';
 import { validateHostMethodParams } from '../../shared/desktop-schemas.ts';
 import type { DesktopTelemetryRecordInput } from '../../shared/desktop-telemetry.ts';
@@ -28,6 +29,7 @@ import {
 } from './capability-registry.ts';
 import type { DesktopPreferencesStore } from './prefs.ts';
 import type { DesktopSentryReporter } from './sentry.ts';
+import type { DesktopAnalyticsOutbox } from './analytics-outbox.ts';
 import type { DesktopTelemetryCollector } from './telemetry.ts';
 import type { DesktopUpdaterController } from './updater.ts';
 import {
@@ -42,6 +44,8 @@ export type RegisterDesktopCapabilitiesDeps = {
   authHandoff: DesktopAuthHandoffManager;
   signedConfig: SignedConfigManager;
   telemetry: DesktopTelemetryCollector;
+  analytics: DesktopAnalyticsOutbox;
+  getStudioOrigin: () => string;
   desktopSentry: DesktopSentryReporter;
   desktopPrefs: DesktopPreferencesStore;
   atomsRuntime: LocalAtomsRuntime;
@@ -70,6 +74,7 @@ export type RegisterDesktopCapabilitiesDeps = {
     returnPath?: string;
     switchAccount?: boolean;
   }) => Promise<Record<string, unknown>>;
+  cancelDesktopSignIn: () => Record<string, unknown>;
   openInWindowLoginFlow: (params?: {
     returnPath?: string;
     switchAccount?: boolean;
@@ -82,7 +87,7 @@ export type RegisterDesktopCapabilitiesDeps = {
   clearStartupUpdateCheckTimer: () => void;
   getOpenAtLoginSupport: () => { supported: boolean; reason?: string };
   isZhAppLocale: () => boolean;
-  markQuitConfirmed: () => void;
+  relaunchDesktop: () => Promise<HostInvokeResult<{ relaunching: boolean }>>;
 };
 
 /**
@@ -212,7 +217,7 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
   registry.register(
     createAccountCapabilityModule({
       startSignIn: async params => deps.startDesktopSignIn(params),
-      cancelSignIn: () => deps.authHandoff.cancelLogin() as unknown as Record<string, unknown>,
+      cancelSignIn: () => deps.cancelDesktopSignIn(),
       refreshAccount: () => deps.authHandoff.getState() as unknown as Record<string, unknown>,
       getLoginState: () => deps.authHandoff.getState() as unknown as Record<string, unknown>,
       openBillingPortal: async ({ url }) => deps.openExternalSafe(url),
@@ -281,6 +286,21 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
           return hostOk(deps.telemetry.getSummary());
         },
       },
+      getAnalytics: {
+        handler: async (params, ctx) => {
+          const checked = validateHostMethodParams(HOST_CAPABILITIES.TELEMETRY, 'getAnalytics', params);
+          if (!checked.ok) return checked;
+          return hostOk(ctx.origin === deps.getStudioOrigin() ? deps.analytics.pending(ctx.origin) : []);
+        },
+      },
+      acknowledgeAnalytics: {
+        handler: async (params, ctx) => {
+          const checked = validateHostMethodParams<{ eventIds: string[] }>(HOST_CAPABILITIES.TELEMETRY, 'acknowledgeAnalytics', params);
+          if (!checked.ok) return checked;
+          if (ctx.origin === deps.getStudioOrigin()) deps.analytics.acknowledge(ctx.origin, checked.data.eventIds);
+          return hostOk({});
+        },
+      },
       recordEvent: {
         handler: async params => {
           const checked = validateHostMethodParams<DesktopTelemetryRecordInput>(
@@ -301,15 +321,22 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
             params,
           );
           if (!checked.ok) return checked;
-          deps.desktopSentry.setEnabled(checked.data.enabled);
-          return hostOk(deps.telemetry.setEnabled(checked.data.enabled));
+          const wasEnabled = deps.telemetry.isEnabled();
+          const summary = deps.telemetry.setEnabled(checked.data.enabled);
+          deps.desktopSentry.setEnabled(summary.enabled);
+          if (!summary.enabled) deps.analytics.clear();
+          else if (!wasEnabled) deps.analytics.begin(deps.getStudioOrigin());
+          return hostOk(summary);
         },
       },
       reset: {
         handler: async params => {
           const checked = validateHostMethodParams(HOST_CAPABILITIES.TELEMETRY, 'reset', params);
           if (!checked.ok) return checked;
-          return hostOk(deps.telemetry.reset());
+          deps.analytics.clear();
+          const summary = deps.telemetry.reset();
+          if (summary.enabled) deps.analytics.begin(deps.getStudioOrigin());
+          return hostOk(summary);
         },
       },
     },
@@ -469,14 +496,7 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
           snapshot,
         });
       },
-      relaunch: async () => {
-        deps.markQuitConfirmed();
-        app.relaunch();
-        setImmediate(() => {
-          app.quit();
-        });
-        return hostOk({ relaunching: true });
-      },
+      relaunch: () => deps.relaunchDesktop(),
     }),
   );
 

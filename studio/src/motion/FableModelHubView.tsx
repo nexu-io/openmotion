@@ -457,25 +457,6 @@ export function FableModelHubView({
     if (spotlightCount < 2) return;
     setSpotlightIndex(prev => (prev + delta + spotlightCount) % spotlightCount);
   };
-  const pricingHref = campaignPricingUrl(locale, 'openmotion_bf_hub', activeBfEntryId);
-
-  const claimBfOffer = (event: ReactMouseEvent<HTMLAnchorElement>) => {
-    const clickedId = activeBfEntryId;
-    markExternalCheckoutPending('bf_hub', clickedId);
-    trackHub('hub_header', 'claim_offer', {
-      hookId: 'bf_hub',
-      entryId: clickedId,
-      campaignId: BLACK_FRIDAY_CAMPAIGN,
-      interactionMethod: event.detail === 0 ? 'keyboard' : 'pointer',
-    });
-    const targetUrl = campaignPricingUrl(locale, 'openmotion_bf_hub', clickedId);
-    event.currentTarget.href = targetUrl;
-    window.setTimeout(rotateBfEntryId, 0);
-    if (isDesktopApp() && (event.button === 0 || event.button === 1)) {
-      event.preventDefault();
-      void openBillingAndRefreshOnFocus(targetUrl);
-    }
-  };
 
   return (
     <main
@@ -547,17 +528,6 @@ export function FableModelHubView({
                 <RemixIcon name="sparkling-line" size={14} />
                 <span>{eyebrowText} · {hub.vendor}</span>
               </span>
-              {bfActive && (
-                <a
-                  className="om-hub-promo-pill"
-                  href={pricingHref}
-                  {...pricingLinkTargetProps()}
-                  onAuxClick={event => { if (event.button === 1) claimBfOffer(event); }}
-                  onClick={claimBfOffer}
-                >
-                  {t('Black Friday 50% Off')}
-                </a>
-              )}
             </div>
 
             <h1>{hub.latestModel}</h1>

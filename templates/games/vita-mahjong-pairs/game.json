@@ -3,6 +3,7 @@
   "title": "Vita Mahjong Pairs",
   "description": "Relax with crisp oversized Mahjong tiles inspired by the global Vita Mahjong phenomenon—pair matching free tiles cleanly across layered boards to clear every handcrafted layout.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Dino Merge Evolution",
   "description": "Fuse matching dinosaurs on your tactical battlefield to evolve fierce T-Rexes and armored beasts, then unleash your prehistoric squad in explosive auto-battles.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "3d",
   "setting": "fantasy",
   "multiplayer": false,

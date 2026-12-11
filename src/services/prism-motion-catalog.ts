@@ -3,7 +3,7 @@ import { CloudError } from '../contracts/errors.ts';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { isSha256Hex, isUuid, projectPath } from '../../shared/project-validation.ts';
-import { boundedMediaBody, cmsUrl } from '../../shared/repository-media.ts';
+import { boundedMediaBody, cmsUrl, publicCmsOrigin } from '../../shared/repository-media.ts';
 import { maxLfsAssetBytes } from '../../shared/repository-template-catalog.ts';
 import { BUILTIN_TEMPLATES, mimeTypeForPath, validateTemplateId } from './catalog-service.ts';
 import type { PreparedCatalogFile, PreparedCatalogTemplate } from './catalog-template-source.ts';
@@ -69,7 +69,7 @@ function projectFiles(template: z.infer<typeof entry>): PreparedCatalogFile[] {
   const files = template.files.map(file => {
     assert(!paths.has(file.path), `Duplicate project path in ${template.templateId}: ${file.path}`);
     paths.add(file.path);
-    assert.equal(file.url, 'https://r.open-design.ai/files/' + file.sha256, 'Project file URL must match SHA-256');
+    assert.equal(file.url, publicCmsOrigin + '/files/' + file.sha256, 'Project file URL must match SHA-256');
     return {
       path: file.path, sha256: file.sha256, sizeBytes: file.bytes, mimeType: mimeTypeForPath(file.path),
       metadata: null, isProjectFile: true, isAvailable: false, remoteUrl: file.url, bytes: null,
@@ -208,7 +208,7 @@ export class PrismMotionCatalog {
 
   constructor(environment: PrismEnvironment, options: PrismMotionCatalogOptions = {}) {
     assert(environment === 'dev' || environment === 'prod', 'Unknown Prism environment');
-    const configuredOrigin = options.publicOrigin ?? (environment === 'prod' ? 'https://r.open-design.ai' : undefined);
+    const configuredOrigin = options.publicOrigin ?? (environment === 'prod' ? publicCmsOrigin : undefined);
     assert(configuredOrigin, 'Set PRISM_PUBLIC_ORIGIN for the dev catalog');
     const url = new URL(configuredOrigin);
     assert(url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash,

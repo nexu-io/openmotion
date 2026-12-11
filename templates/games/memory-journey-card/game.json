@@ -3,6 +3,7 @@
   "title": "Memory Journey Match",
   "description": "Flip scenic illustrated postcards to pair matching travel memories across charming global destinations—train your recall in relaxing stages.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

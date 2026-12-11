@@ -3,6 +3,7 @@
   "title": "Pixel Fish Ocean",
   "description": "Swim through charming pixel reefs as a plucky little fish—dodge hungry predators, gobble plankton gems, and evolve larger fins.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "pixel",
   "setting": "retro",
   "multiplayer": false,

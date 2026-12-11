@@ -3,6 +3,7 @@
   "title": "Block Blast: Board Sweeper",
   "description": "\"Just one more piece\" — snap wild polyominoes into an 8x8 grid and detonate multi-line combos that scratch every perfectionist itch.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

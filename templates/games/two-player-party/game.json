@@ -3,6 +3,7 @@
   "title": "2-Player Party Arcade",
   "description": "Challenge a friend on the same screen or battle smart bots across brisk head-to-head mini-games packed with instant laughs and reflex duels.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

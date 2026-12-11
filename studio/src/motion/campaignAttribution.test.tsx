@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { studioEvents } from '../../../tracking/events.ts';
 import { validProperties } from '../../../tracking/core.ts';
-import { BlackFridayTopBanner, readBlackFridayCountdown, resetBlackFridayImpression } from './BlackFridayTopBanner';
+import { BlackFridayTopBanner, HAPPYWAN_BANNER_STARTS_AT, readBlackFridayCountdown, resetBlackFridayImpression } from './BlackFridayTopBanner';
 import { ExploreBlackFridayHero, resetBlackFridayHeroImpression } from './ExploreBlackFridayHero';
 import { consumeExternalCheckoutPending } from './entitlementModalBus';
 import campaignUi from '../i18n/campaign-ui.json';
@@ -201,22 +201,24 @@ it('keeps a dismissed banner hidden for the rest of the local day only', () => {
   expect(bannerDismissedToday(new Date(2026, 10, 26, 0, 1))).toBe(false);
 });
 
-it('localizes the banner and the Pricing label in every supported language', () => {
+it('localizes the Year-End banner and keeps neutral Pricing label in every supported language', () => {
   for (const locale of ['zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr'] as const) {
     const messages = campaignUi[locale];
     act(() => root.render(<I18nProvider key={locale} initialLocale={locale}><BlackFridayTopBanner trackingPage="explore" onClose={() => {}} /><PricingEntry trackingPage="studio" /></I18nProvider>));
-    expect(container.textContent).toContain(messages['Claim offer']);
-    expect(container.textContent).toContain(messages['Unlimited Magi-2, Seedream 5.5, DeepSeek v4.1 Flash & more']);
-    expect(container.querySelector('aside')!.getAttribute('aria-label')).toBe(messages['Black Friday campaign banner']);
-    expect(container.querySelector('a[aria-label^="Pricing"]')!.getAttribute('aria-label')).toBe(messages['Pricing · Black Friday up to 50% off']);
+    expect(container.textContent).toContain(messages['Claim now']);
+    expect(container.textContent).toContain(messages['Year-End Sale up to 60% off! ']);
+    expect(container.textContent).toContain(messages['10 flagships incl. Nano3, Magi-2 & HappyWan — up to 365d unlimited']);
+    expect(container.textContent).not.toContain('50% OFF');
+    expect(container.querySelector('aside')!.getAttribute('aria-label')).toBe(messages['Year-End campaign banner']);
+    expect(container.querySelector('a[aria-label="Pricing"]')!.getAttribute('aria-label')).toBe('Pricing');
   }
 });
 
-it('drops the Pricing badge and campaign fields when the campaign ends while the page stays open', async () => {
+it('drops campaign fields on Pricing clicks when the campaign ends while the page stays open', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
   vi.setSystemTime(BLACK_FRIDAY_ENDS_AT - 30_000);
   render(<PricingEntry trackingPage="studio" />);
-  expect(container.textContent).toContain('50% OFF');
+  expect(container.textContent).not.toContain('50% OFF');
   await act(async () => { vi.advanceTimersByTime(60_000); });
   expect(container.textContent).not.toContain('50% OFF');
   const link = container.querySelector<HTMLAnchorElement>('a')!;
@@ -248,7 +250,7 @@ it('keeps the Pricing entry with localized Free credits badge before the campaig
   }
 });
 
-it('repeats a 12-hour countdown anchored at 2026-11-21 18:00 +08:00 and expires after 2026-12-11 23:59:59 +08:00', async () => {
+it('repeats a 12-hour countdown anchored at 2026-11-21 18:00 +08:00 and expires after 2027-01-01 23:59:59 +08:00', async () => {
   expect(readBlackFridayCountdown(Date.parse('2026-11-21T18:00:00+08:00'))).toEqual({
     hours: '11', minutes: '59', seconds: '59', datetime: 'PT11H59M59S',
   });
@@ -264,15 +266,15 @@ it('repeats a 12-hour countdown anchored at 2026-11-21 18:00 +08:00 and expires 
   expect(readBlackFridayCountdown(Date.parse('2026-11-22T18:00:00+08:00'))).toEqual({
     hours: '11', minutes: '59', seconds: '59', datetime: 'PT11H59M59S',
   });
-  expect(readBlackFridayCountdown(Date.parse('2026-12-11T18:00:00+08:00'))).toEqual({
+  expect(readBlackFridayCountdown(Date.parse('2027-01-01T18:00:00+08:00'))).toEqual({
     hours: '05', minutes: '59', seconds: '59', datetime: 'PT05H59M59S',
   });
-  expect(readBlackFridayCountdown(Date.parse('2026-12-11T23:59:59+08:00'))).toEqual({
+  expect(readBlackFridayCountdown(Date.parse('2027-01-01T23:59:59+08:00'))).toEqual({
     hours: '00', minutes: '00', seconds: '00', datetime: 'PT00H00M00S',
   });
 
   vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-  vi.setSystemTime(Date.parse('2026-12-11T23:59:58+08:00'));
+  vi.setSystemTime(Date.parse('2027-01-01T23:59:58+08:00'));
   const onExpire = vi.fn();
   render(<BlackFridayTopBanner trackingPage="explore" onClose={() => {}} onExpire={onExpire} />);
   const timeEl = container.querySelector('time')!;
@@ -287,30 +289,13 @@ it('repeats a 12-hour countdown anchored at 2026-11-21 18:00 +08:00 and expires 
   expect(onExpire).toHaveBeenCalledOnce();
 });
 
-it('activates the Explore Black Friday hero from 2026-11-25 20:00 +08:00 until 2026-12-11 23:59:59 +08:00 with a 12h rolling countdown', async () => {
+it('retires the Explore Black Friday hero takeover permanently', () => {
   expect(BLACK_FRIDAY_HERO_STARTS_AT).toBe(Date.parse('2026-11-25T20:00:00+08:00'));
-  expect(BLACK_FRIDAY_HERO_ENDS_AT).toBe(Date.parse('2026-12-12T00:00:00+08:00'));
+  expect(BLACK_FRIDAY_HERO_ENDS_AT).toBe(Date.parse('2026-12-09T00:00:00+08:00'));
   expect(blackFridayHeroActive(BLACK_FRIDAY_HERO_STARTS_AT - 1)).toBe(false);
-  expect(blackFridayHeroActive(BLACK_FRIDAY_HERO_STARTS_AT)).toBe(true);
-  expect(blackFridayHeroActive(Date.parse('2026-12-11T23:59:59+08:00'))).toBe(true);
-  expect(blackFridayHeroActive(BLACK_FRIDAY_HERO_ENDS_AT)).toBe(false);
-
-  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-  vi.setSystemTime(Date.parse('2026-12-11T23:59:58+08:00'));
-  const onExpire = vi.fn();
-  render(<ExploreBlackFridayHero onExpire={onExpire} />);
-  const cta = container.querySelector<HTMLAnchorElement>('a[href*="pricing"]')!;
-  expect(cta.getAttribute('target')).toBeNull();
-  expect(cta.getAttribute('rel')).toBeNull();
-  const timeEl = container.querySelector('time')!;
-  expect(timeEl.getAttribute('datetime')).toBe('PT00H00M01S');
-
-  await act(async () => { vi.advanceTimersByTime(1000); });
-  expect(timeEl.getAttribute('datetime')).toBe('PT00H00M00S');
-  expect(onExpire).not.toHaveBeenCalled();
-
-  await act(async () => { vi.advanceTimersByTime(1000); });
-  expect(onExpire).toHaveBeenCalledOnce();
+  expect(blackFridayHeroActive(BLACK_FRIDAY_HERO_STARTS_AT)).toBe(false);
+  expect(blackFridayHeroActive(Date.parse('2026-12-10T12:00:00+08:00'))).toBe(false);
+  expect(blackFridayHeroActive(BLACK_FRIDAY_ENDS_AT - 1)).toBe(false);
 });
 
 it('localizes the Explore Black Friday hero across all 10 non-English locales with script-aware layout hooks', () => {
@@ -408,4 +393,23 @@ it('uses direct public Pricing URL when server reports upgradeHandoffEnabled=fal
   const url = new URL(link.href);
   expect(url.origin).toBe('https://open-design.ai');
   expect(url.pathname).toBe('/zh/pricing/');
+});
+
+it('shows the Year-End purple top banner copy and hides the banner for signed-in Ultra accounts', () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(HAPPYWAN_BANNER_STARTS_AT);
+    render(<BlackFridayTopBanner trackingPage="explore" onClose={() => {}} />);
+    expect(container.querySelector('[data-bf-top-banner="true"]')).not.toBeNull();
+    expect(container.textContent).toContain('年终狂欢低至 4 折！');
+    expect(container.textContent).toContain('10 款旗舰最高 365 天无限用（Nano3、Magi-2、HappyWan 等）');
+    expect(container.textContent).toContain('立即领取');
+    expect(container.textContent).not.toContain('黑五');
+
+    accountSummaryHook.account = { state: 'signed-in', plan: 'ultra_annual', billingUnavailable: false };
+    render(<BlackFridayTopBanner trackingPage="explore" onClose={() => {}} />);
+    expect(container.querySelector('[data-bf-top-banner="true"]')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

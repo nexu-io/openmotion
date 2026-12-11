@@ -3,6 +3,7 @@
   "title": "Chroma Pour Lab",
   "description": "Pour luminous colored liquids smoothly between glass test tubes until every vial holds a single pure hue.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

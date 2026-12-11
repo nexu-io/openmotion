@@ -36,9 +36,9 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
       ? { requireAuth: true, expectedAppUserId: account.appUserId ?? null }
       : undefined;
   const href = resolvePricingHref(locale, entryId, useUpgradeHandoff, signedInBinding);
-  // Outside the campaign window the entry stays as plain Pricing: no badge, campaign label or campaign fields.
+  // Attribution still tags Pricing clicks during the active campaign window; the retired Black Friday 50% OFF badge is removed.
   const campaign = useBlackFridayActive();
-  const aria = campaign ? t('Pricing · Black Friday up to 50% off') : 'Pricing';
+  const aria = 'Pricing';
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     markExternalCheckoutPending('header_pricing', entryId);
@@ -78,15 +78,9 @@ export function PricingEntry({ trackingPage }: { trackingPage: CreativePage }) {
         />
       </svg>
       <span className={styles.label}>Pricing</span>
-      {campaign ? (
-        <span className={styles.badge} aria-hidden="true">
-          <span className={styles.badgeText}>50% OFF</span>
-        </span>
-      ) : (
-        <span className={styles.cornerBadge} aria-hidden="true">
-          <span className={styles.cornerBadgeText}>{t('Free credits')}</span>
-        </span>
-      )}
+      <span className={styles.cornerBadge} aria-hidden="true">
+        <span className={styles.cornerBadgeText}>{t('Free credits')}</span>
+      </span>
     </a>
   );
 }

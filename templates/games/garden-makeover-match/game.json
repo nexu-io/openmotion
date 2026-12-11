@@ -3,6 +3,7 @@
   "title": "Garden Makeover Match",
   "description": "Clear layered garden tile stacks in classic triple-match style to earn renovation stars and turn an overgrown estate into a blooming paradise.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

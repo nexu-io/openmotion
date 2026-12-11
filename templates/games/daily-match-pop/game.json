@@ -3,6 +3,7 @@
   "title": "Daily Match Pop",
   "description": "Pop glossy candies and colorful blocks in snappy match-3 rounds—unleash rainbow cascades and rack up huge combo multipliers across relaxing stages.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

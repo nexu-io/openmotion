@@ -3,6 +3,7 @@
   "title": "Cargo Train Puzzle",
   "description": "Switch railway junctions, lay smooth curved tracks, and guide cheerful steam locomotives safely to their matching station platforms.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

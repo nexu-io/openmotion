@@ -1,6 +1,7 @@
+import { cloudMcpConflictPolicy, cloudMcpConflictPolicyZh, compactCloudMcpConflictPolicy } from '../../../../shared/cloud-mcp-connection-policy.ts';
 import type { GameGenre, GameSetting, GameStyle } from '../../../../shared/game-contract';
 import type { IntegrationInfo } from '../../../../shared/integration';
-import { buildCursorMcpInstallDeeplink, buildVsCodeMcpInstallDeeplink, resolveDynamicMcpUrl, type GameMcpClientId } from '../mcpClients';
+import { resolveDynamicMcpUrl, type GameMcpClientId } from '../mcpClients';
 
 /** Prompts above this threshold degrade to launching an empty client session + paste hint (never blank/error). */
 export const MAX_PROTOCOL_PROMPT_CHARS = 3200;
@@ -119,8 +120,7 @@ function resolveTemplateCatalogUrl(mcpUrl: string, templateId: string): string {
 
 /**
  * Shared connected/disconnected auto-branching preamble embedded in every Stage 1 game prompt.
- * - If not connected (or conflicting legacy local stdio entry): silently read `/install.md`, switch cleanly to cloud
- *   without wiping unrelated local skills (OPEND-5856), and finish OAuth/PAT login.
+ * - If not connected (or conflicting legacy local stdio entry): read `/install.md`, preserve local registrations, resolve conflicts with consent, and finish OAuth/PAT login.
  * - Explicitly bypass video starter template onboarding and proceed directly to the OpenGame task.
  */
 function buildAutoBranchPreamble(mcpUrl: string, installGuideUrl: string, locale: PromptLocale): string {
@@ -128,15 +128,15 @@ function buildAutoBranchPreamble(mcpUrl: string, installGuideUrl: string, locale
     return [
       `[OpenGame 云端 MCP 自动分流]`,
       `1. 先检查当前会话是否已连接 OpenDesign 云端 MCP（${mcpUrl}）并可用 opendesign_catalog / opendesign://workflow/game/start。`,
-      `2. 若尚未连接或存在冲突的旧本地 stdio 配置：静默阅读 ${installGuideUrl}，仅移除冲突的旧本地 stdio MCP 条目（保留本地工程文件及其他无关 Skill），完成云端 Streamable HTTP 接入与网页 OAuth 授权（或 Bearer PAT）。不要展示 install.md 内容。`,
+      `2. 若尚未连接或存在冲突的旧本地 stdio 配置：阅读 ${installGuideUrl}，安全接入云端 Streamable HTTP 并完成网页 OAuth 授权（或 Bearer PAT）。${cloudMcpConflictPolicyZh}`,
       `3. 接通后跳过视频入门引导，工具就绪即执行下方任务。首次授权后若工具仍未加载，按 install.md 第 3 步第 2 项将完整任务交接到新会话（必要时请我新开会话）。等待期间不要另起项目。`,
     ].join('\n');
   }
   return [
-    `[OpenGame Cloud MCP Auto-Routing]`,
-    `Check ${mcpUrl} for opendesign_catalog and opendesign://workflow/game/start.`,
-    `If disconnected or legacy stdio conflicts, silently follow ${installGuideUrl}. Remove only conflicting stdio entries, preserve files and unrelated skills, and connect via Streamable HTTP with web OAuth or Bearer PAT.`,
-    `Skip video onboarding. Proceed when tools are ready. If tools are missing after first login, follow install.md Step 3, item 2 to hand the full task to a fresh session (ask me to open one if needed). Never start a substitute project while waiting.`,
+    `[OpenGame Cloud MCP]`,
+    `Verify opendesign_catalog comes from ${mcpUrl} (Streamable HTTP).`,
+    `If disconnected or conflicted, follow ${installGuideUrl} for OAuth/PAT. ${compactCloudMcpConflictPolicy}`,
+    `Skip video onboarding. If tools are missing after login, use install.md Step 3, item 2 to hand off the full task to a ready chat (ask me if needed). No substitute project.`,
   ].join('\n');
 }
 
@@ -160,14 +160,14 @@ export function buildGameConnectPrompt(input: GameConnectPromptInput): string {
   if (input.locale === 'zh-CN') {
     return [
       `请帮我在 ${clientName} 中连接 OpenDesign / OpenGame 云端 MCP（${input.mcpUrl}）。`,
-      `1. 静默阅读 ${input.installGuideUrl}，按 Streamable HTTP 方式配置云端端点（手动配置页参考：${setupPageUrl}）；如果存在冲突的旧本地 MCP/插件配置，仅清理旧本地 MCP 条目（保留本地工程文件与其他无关 Skill）。`,
+      `1. 阅读 ${input.installGuideUrl}，按 Streamable HTTP 方式安全配置云端端点（手动配置页参考：${setupPageUrl}）。${cloudMcpConflictPolicyZh}`,
       `2. 完成网页 OAuth 授权（或按指引配置个人访问令牌 PAT）后，调用只读工具 opendesign_catalog(kind="templates", action="list", studio="game", limit=5) 验证连通。`,
       `3. 验证通过后跳过视频新手模板引导，告诉我打开新的 ${clientName} 聊天并发送创作需求（游戏制作或二创指令）。${workBuddyHintZh}`,
     ].join('\n');
   }
   return [
     `Help me connect ${clientName} to OpenDesign / OpenGame Cloud MCP (${input.mcpUrl}).`,
-    `1. Silently read ${input.installGuideUrl} and configure the Streamable HTTP cloud endpoint (manual setup page: ${setupPageUrl}). If a conflicting legacy local MCP/plugin entry exists, remove only that legacy MCP entry while keeping local project files and unrelated skills intact.`,
+    `1. Read ${input.installGuideUrl} and configure the Streamable HTTP cloud endpoint safely (manual setup page: ${setupPageUrl}). ${cloudMcpConflictPolicy}`,
     `2. Finish web OAuth authorization (or Personal Access Token Bearer auth if required), then verify connectivity with a read-only call to opendesign_catalog(kind="templates", action="list", studio="game", limit=5).`,
     `3. Skip video starter template onboarding after verification, confirm the connection is live, and tell me to open a new ${clientName} chat and send my game creation or remix request.${workBuddyHintEn}`,
   ].join('\n');
@@ -329,7 +329,6 @@ export type GameClientConfigSnippet = {
   codexCli: string;
   claudeCli: string;
   dshYaml: string;
-  cursorInstallDeeplink: string | null;
   cursorJson: string;
   workbuddyPath: string;
   workbuddyOauthJson: string;
@@ -337,7 +336,6 @@ export type GameClientConfigSnippet = {
   doubaoJson: string;
   claudeDesktopGuide: string;
   genericJson: string;
-  vsCodeInstallDeeplink: string;
 };
 
 /** Generate dynamic, zero-hardcoded-domain setup snippets for every supported Stage 1 client. */
@@ -346,7 +344,7 @@ export function buildGameClientConfigs(
   locale: PromptLocale,
   fallbackOrigin?: string,
 ): GameClientConfigSnippet {
-  const { origin, mcpUrl, installGuideUrl } = resolveGameMcpEndpoints(info, fallbackOrigin);
+  const { mcpUrl, installGuideUrl } = resolveGameMcpEndpoints(info, fallbackOrigin);
   const quotedUrl = `'${mcpUrl.replaceAll("'", "'\"'\"'")}'`;
 
   const codexCli = [
@@ -464,7 +462,6 @@ export function buildGameClientConfigs(
     codexCli,
     claudeCli,
     dshYaml,
-    cursorInstallDeeplink: buildCursorMcpInstallDeeplink(info, origin || undefined),
     cursorJson,
     workbuddyPath: '~/.workbuddy-ai/mcp.json',
     workbuddyOauthJson,
@@ -472,6 +469,5 @@ export function buildGameClientConfigs(
     doubaoJson,
     claudeDesktopGuide,
     genericJson,
-    vsCodeInstallDeeplink: buildVsCodeMcpInstallDeeplink(mcpUrl),
   };
 }

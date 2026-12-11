@@ -3,6 +3,7 @@
   "title": "Catch Piggy: Toy Pile Match",
   "description": "A physics heap of plump pink piggies, teddy bears and colorful toys tumbles across the screen — snatch matching triples before the clock runs dry.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

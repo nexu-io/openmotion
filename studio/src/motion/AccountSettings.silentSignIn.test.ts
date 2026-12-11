@@ -30,7 +30,11 @@ afterEach(() => {
 it('adopts an OpenDesign session in the background and publishes the signed-in account', async () => {
   hooks.request.mockRejectedValueOnce(unauthorized()).mockResolvedValueOnce(signedInSummary);
   let pendingDuringSync = false;
-  odSilentSignInFrame.run = vi.fn(async () => { await Promise.resolve(); pendingDuringSync = isOdSilentSignInPending(); });
+  odSilentSignInFrame.run = vi.fn(async () => {
+    await Promise.resolve();
+    pendingDuringSync = isOdSilentSignInPending();
+    return 'complete' as const;
+  });
 
   const account = await refreshAccountSummary(false);
   expect(pendingDuringSync).toBe(true);
@@ -41,7 +45,7 @@ it('adopts an OpenDesign session in the background and publishes the signed-in a
 
 it('publishes signed-out after the sync when there is no OpenDesign session', async () => {
   hooks.request.mockRejectedValue(unauthorized());
-  odSilentSignInFrame.run = vi.fn(async () => {});
+  odSilentSignInFrame.run = vi.fn(async () => 'login_required' as const);
 
   const account = await refreshAccountSummary(false);
   expect(account?.state).toBe('signed-out');
@@ -53,7 +57,7 @@ it('publishes signed-out after the sync when there is no OpenDesign session', as
 
 it('does not sync after a manual sign-out', async () => {
   hooks.request.mockRejectedValue(unauthorized());
-  odSilentSignInFrame.run = vi.fn(async () => {});
+  odSilentSignInFrame.run = vi.fn(async () => 'complete' as const);
   optOutOfOdSilentSignIn();
 
   expect((await refreshAccountSummary(false))?.state).toBe('signed-out');

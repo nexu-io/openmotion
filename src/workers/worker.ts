@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { KubernetesRenderExecutionAdapter } from '../render-execution/adapter.ts';
+import { FIXTURE_RENDER_QUEUE, isApprovedRenderFixture, parseRenderFixtures } from '../render-execution/fixtures.ts';
 import os from 'node:os';
 import { DelayedError, Worker, type Job } from 'bullmq';
 import { VERSION } from '../../shared/version.ts';
@@ -277,7 +279,7 @@ export interface RenderWorkerDeps {
   readonly db: Database;
   readonly storage: StoragePort;
   readonly eventBus: RedisEventBus;
-  readonly queues?: Pick<QueueService, 'renderExport'>;
+  readonly queues?: Pick<QueueService, 'renderExport' | 'renderFixtureExport'>;
   readonly logger: Logger;
   readonly workerId: string;
   readonly cloudTracking?: CloudTrackingHandle;
@@ -331,6 +333,11 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
 }> {
   const { config, db, storage, eventBus, queues, logger, workerId, cloudTracking, shutdown } = deps;
   const concurrency = config.RENDER_CONCURRENCY;
+  const isolated = config.RENDER_EXECUTION_MODE === 'isolated-fixtures';
+  const fixtures = parseRenderFixtures(config.RENDER_FIXTURE_INPUTS);
+  const executionAdapter = isolated ? new KubernetesRenderExecutionAdapter() : undefined;
+  const queueName = isolated ? FIXTURE_RENDER_QUEUE : QUEUE_NAMES.renderExport;
+  if (isolated && !fixtures.length) throw new Error('Isolated render worker requires approved fixtures');
 
   const swept = await sweepStaleRenderTempDirs(os.tmpdir(), logger);
   if (swept > 0) {
@@ -342,31 +349,45 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
     logger,
     workerId,
     concurrency,
+    executionAdapter,
   });
 
   const renderConn = createRedisClient(config.REDIS_URL, 'bullmq');
   const bakeStateConn = createRedisClient(config.REDIS_URL, 'command');
   const bakeState = new RedisCatalogFilmstripBakeState(bakeStateConn);
-  const shouldYieldCatalogBake = queues
-    ? () => hasWaitingUserRenderWork(queues.renderExport)
-    : undefined;
+  const renderQueue = isolated ? queues?.renderFixtureExport : queues?.renderExport;
+  const shouldYieldCatalogBake = renderQueue ? () => hasWaitingUserRenderWork(renderQueue) : undefined;
   let activeJobs = 0;
 
   const renderWorker = new Worker(
-    QUEUE_NAMES.renderExport,
+    queueName,
     async (job: Job, token?: string) => {
       const name = job.name as RenderExportJobName;
       const validated = validateRenderExportPayload(name, job.data);
+      if (isolated && !isApprovedRenderFixture(fixtures, name, validated)) {
+        throw new Error('Render input is not an approved Test fixture');
+      }
+      const controller = new AbortController();
+      const assertLease = isolated ? async () => {
+        if (!token || await job.extendLock(token, 120_000) !== 1) throw new Error('RENDER_LEASE_LOST');
+      } : undefined;
+      const leaseTimer = isolated ? setInterval(() => {
+        void assertLease?.().catch(() => controller.abort(new Error('RENDER_LEASE_LOST')));
+      }, 5000) : undefined;
+      leaseTimer?.unref();
       activeJobs += 1;
       heartbeat.setActiveJobs(activeJobs);
       void heartbeat.pulse().catch(() => {});
       try {
         const result = await processRenderExportQueueJob(
           {
+            executionAdapter,
+            assertLease,
+            executionSignal: isolated ? controller.signal : undefined,
             db,
             storage,
             eventBus,
-            logger: logger.child({ queue: QUEUE_NAMES.renderExport, bullJobId: job.id, jobName: name }),
+            logger: logger.child({ queue: queueName, bullJobId: job.id, jobName: name }),
             workerId,
             cloudTracking,
             concurrency,
@@ -383,6 +404,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
         }
         return result;
       } finally {
+        if (leaseTimer) clearInterval(leaseTimer);
         activeJobs = Math.max(0, activeJobs - 1);
         heartbeat.setActiveJobs(activeJobs);
         void heartbeat.pulse().catch(() => {});
@@ -399,14 +421,14 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
 
   renderWorker.on('failed', (job, error) => {
     logger.error('Render worker job failed', {
-      queue: QUEUE_NAMES.renderExport,
+      queue: queueName,
       bullJobId: job?.id,
       jobName: job?.name,
       error,
     });
   });
   renderWorker.on('error', (error) => {
-    logger.error('Render worker runtime error', { queue: QUEUE_NAMES.renderExport, error });
+    logger.error('Render worker runtime error', { queue: queueName, error });
   });
 
   registerRenderWorkerShutdownHooks({
@@ -422,7 +444,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
     workerId,
     concurrency,
     captureWorkers: config.RENDER_CAPTURE_WORKERS,
-    queue: QUEUE_NAMES.renderExport,
+    queue: queueName,
   });
 
   return { workers: [renderWorker], heartbeat };
@@ -481,7 +503,7 @@ export async function startWorkerRuntime(options: StartWorkerRuntimeOptions): Pr
     publicOrigin: config.APP_PUBLIC_ORIGIN,
   });
   const eventBus = new RedisEventBus(config.REDIS_URL);
-  const queues = new QueueService(config.REDIS_URL);
+  const queues = new QueueService(config.REDIS_URL, parseRenderFixtures(config.RENDER_FIXTURE_INPUTS));
   const effectiveTrackingEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ...(config.OPENMOTION_TRACERT_SPM_A ? { OPENMOTION_TRACERT_SPM_A: config.OPENMOTION_TRACERT_SPM_A } : {}),

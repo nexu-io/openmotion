@@ -197,7 +197,7 @@ export function ApplicationAccountMenu({ settings, openSettings, trackingPage }:
       // Publish the signed-out account before clearing private data so every surface switches in one render
       // instead of briefly showing emptied signed-in pages (the sign-out flash).
       setAccount({ state: 'signed-out', consoleUrl: account?.consoleUrl || resolveDefaultConsoleUrl(), authMode: account?.authMode ?? 'oidc' });
-      clearPrivateSwrCache();
+      clearPrivateSwrCache('logout');
       resetMotionTrackingIdentity();
       window.dispatchEvent(new Event('motion:account-changed'));
     } catch {

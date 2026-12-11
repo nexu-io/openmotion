@@ -3,6 +3,7 @@
   "title": "Supermarket Tycoon",
   "description": "Build and expand a bustling mini-supermarket empire—stock fresh shelves, ring up eager customers, hire helpers, and watch profits pile sky-high.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

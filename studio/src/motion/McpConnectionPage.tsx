@@ -27,7 +27,7 @@ import { McpSiteFooter } from './McpSiteFooter';
 import { McpTemplateShowcase } from './McpTemplateShowcase';
 import { McpTiltCard } from './McpTiltCard';
 import { filterMcpFaqEntries, mcpBenefits, mcpCapabilities, mcpScenarios, platformExportExample, searchRecoveryExample } from './mcpCapabilities';
-import { buildCursorMcpInstallDeeplink, gameMcpClients, mcpClients as clients, supportsConnection, supportsLocalConnection, type GameMcpClientId, type McpClient } from './mcpClients';
+import { buildLocalCursorMcpInstallDeeplink, gameMcpClients, mcpClients as clients, supportsConnection, supportsLocalConnection, type GameMcpClientId, type McpClient } from './mcpClients';
 import { buildGameClientConfigs, buildGameConnectPrompt, resolveGameMcpEndpoints } from './game/gameClientPrompts';
 import { reportOpenGameMcpConnectCopy, reportOpenGameMcpGuideClick } from './game/gameTracking';
 import { readMcpGalleryPosition } from './mcpGallery';
@@ -228,7 +228,7 @@ export function McpConnectionPage({
           ? claudeDesktopManualConnection(info, language)
           : manualConnection(info, client.host, language)
     : '';
-  const cursorDeeplink = client.id === 'cursor' ? buildCursorMcpInstallDeeplink(info) : null;
+  const cursorDeeplink = client.id === 'cursor' ? buildLocalCursorMcpInstallDeeplink(info) : null;
   const cloudConfig = info && httpTransport && supported && !desktop ? integrationConfig(info, client.host) : null;
   const downloadConfig = cloudConfig
     ? { href: `data:${cloudConfig.contentType},${encodeURIComponent(cloudConfig.text)}`, filename: cloudConfig.filename }
@@ -528,7 +528,7 @@ export function McpConnectionPage({
                     onClick={openGameStudio}
                   >
                     <RemixIcon name="gamepad-line" size={15} aria-hidden="true" />
-                    <span>{t('Explore 274+ OpenGame templates')}</span>
+                    <span>{t('Explore 375+ OpenGame templates')}</span>
                     <RemixIcon name="arrow-right-s-line" size={14} aria-hidden="true" />
                   </Button>
                 </div>
@@ -554,10 +554,10 @@ export function McpConnectionPage({
                   </p>
                 )}
 
-                {httpTransport && client.host !== 'chatgpt' && !desktop && !isWorkbuddy && !isDoubao && (
+                {httpTransport && client.host !== 'chatgpt' && !desktop && (
                   <p className="om-mcp-hero-note" data-mcp-local-migration-hint>
                     <RemixIcon name="information-line" size={14} aria-hidden="true" />
-                    <span>{t('Upgrading from local OpenMotion? Paste the instruction above—your Agent removes only the conflicting legacy local MCP/plugin entry (local project files and unrelated skills stay intact) and skips video onboarding for game tasks.')}</span>
+                    <span>{t('You can keep using local OpenMotion. Check for existing MCP entries before applying this setup. Back up existing settings and replace a same-name conflict only with your explicit consent. Keep plugins installed; use a separate profile if tools conflict.')}</span>
                   </p>
                 )}
 
@@ -577,6 +577,12 @@ export function McpConnectionPage({
                 <Collapsible.Root open={manualOpen}>
                   <Collapsible.Panel id={manualPanelId} className="om-mcp-manual-reveal" inert={!manualOpen}>
                     <div className="om-mcp-manual-pop">
+                      {httpTransport && client.host !== 'chatgpt' && (
+                        <div className="om-mcp-manual-note" data-mcp-manual-migration-note>
+                          <span>{t('You can keep using local OpenMotion. Check for existing MCP entries before applying this setup. Back up existing settings and replace a same-name conflict only with your explicit consent. Keep plugins installed; use a separate profile if tools conflict.')}</span>
+                        </div>
+                      )}
+
                       {failed ? (
                         <SettingsError retry={retry} />
                       ) : !info ? (
@@ -623,12 +629,6 @@ export function McpConnectionPage({
                             </Button>
                           )}
                         </McpManualConfiguration>
-                      )}
-
-                      {httpTransport && client.host !== 'chatgpt' && (
-                        <div className="om-mcp-manual-note" data-mcp-manual-migration-note>
-                          <span>{t('Switching from local OpenMotion? Remove any legacy local stdio MCP entry or local Codex plugin first (for example, codex mcp remove openmotion) before applying the setup above. Local project files stay intact.')}</span>
-                        </div>
                       )}
 
                       {!httpTransport && client.host === 'deepseek' && (

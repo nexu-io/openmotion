@@ -3,6 +3,7 @@
   "title": "Pin Rescue",
   "description": "Pull pins to mix water and lava, then deliver gold across five puzzles.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "fantasy",
   "multiplayer": false,

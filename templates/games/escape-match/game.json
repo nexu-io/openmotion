@@ -3,6 +3,7 @@
   "title": "Royal Chamber Escape",
   "description": "Match glowing gems and blast obstacles to rescue the stranded young king from dungeon spike traps across escalating puzzle chambers.",
   "genre": "casual",
+  "genreId": "roguelike",
   "style": "3d",
   "setting": "medieval",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Soccer Blitz 2D",
   "description": "Jump into fast-paced 2D arcade soccer duels—sprint, leap for power kicks, outmaneuver your rival on a lively stadium pitch, and smash goals before the buzzer.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Car Klotski 3D",
   "description": "Slide parked sedans, trucks, and buses along a cramped lot to carve out a clear exit lane for your red hero car in the fewest moves possible.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

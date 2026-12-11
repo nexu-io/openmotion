@@ -3,6 +3,7 @@
   "title": "King Brick Breaker",
   "description": "Master precision bank shots across hundreds of geometric brick fortresses—chain 50+ bouncing balls behind the top wall for pure visual bliss.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

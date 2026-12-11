@@ -3,6 +3,7 @@
   "title": "Save the Pup",
   "description": "Sketch one continuous physics shield in mid-air to shelter an adorable pup from relentless angry honeybees for ten tense seconds.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

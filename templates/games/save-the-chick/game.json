@@ -3,6 +3,7 @@
   "title": "Save the Chick",
   "description": "Outsmart sneaky foxes and tricky traps to rescue adorable baby chicks—solve clever physics puzzles and guide every fluffy chick safely back to the coop.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

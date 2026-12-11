@@ -3,6 +3,7 @@
   "title": "Knit Yarn Unravel",
   "description": "Unravel chunky woven yarn models strand by strand—match spool colors cleanly to untangle every vibrant thread in ultra-satisfying puzzle levels.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

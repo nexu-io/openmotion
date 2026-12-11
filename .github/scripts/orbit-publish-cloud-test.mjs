@@ -67,6 +67,36 @@ export const COMPONENT_TARGETS = [
 		imageName: "openmotion-worker-render",
 	},
 	{
+		target: "render-broker",
+		helmKey: "renderBroker",
+		imageName: "openmotion-render-broker",
+		fixtureOnly: true,
+	},
+	{
+		target: "render-scheduler",
+		helmKey: "renderScheduler",
+		imageName: "openmotion-render-scheduler",
+		fixtureOnly: true,
+	},
+	{
+		target: "render-runner",
+		helmKey: "renderRunner",
+		imageName: "openmotion-render-runner",
+		fixtureOnly: true,
+	},
+	{
+		target: "render-expectation",
+		helmKey: "renderExpectation",
+		imageName: "openmotion-render-expectation",
+		fixtureOnly: true,
+	},
+	{
+		target: "render-verifier",
+		helmKey: "renderVerifier",
+		imageName: "openmotion-render-verifier",
+		fixtureOnly: true,
+	},
+	{
 		target: "catalog-sync",
 		helmKey: "catalogSync",
 		imageName: "openmotion-catalog-sync",
@@ -247,10 +277,15 @@ export function isSupersededByRemoteHead({
 	);
 }
 
-export async function readComponentArtifacts(digestsDir, registryOwner) {
+export async function readComponentArtifacts(
+	digestsDir,
+	registryOwner,
+	includeFixtures = false,
+) {
 	const images = {};
 	const valuesImages = {};
-	for (const { target, helmKey, imageName } of COMPONENT_TARGETS) {
+	for (const { target, helmKey, imageName, fixtureOnly } of COMPONENT_TARGETS) {
+		if (fixtureOnly && !includeFixtures) continue;
 		const digest = (
 			await readFile(join(digestsDir, target), "utf8")
 		).trim();
@@ -315,7 +350,17 @@ export async function buildOpenMotionOrbitPayload(env, digestsDir) {
 		throw new Error("Missing numeric GitHub Actions run identity");
 	}
 
-	const { images } = await readComponentArtifacts(digestsDir, owner);
+	// The fixed Test target normally registers four image repositories. Only
+	// publish the additional five after the operator expands its mapping.
+	const fixtureMode = env.ORBIT_OPENMOTION_RENDER_FIXTURES?.trim() || "false";
+	if (fixtureMode !== "false" && fixtureMode !== "true") {
+		throw new Error("ORBIT_OPENMOTION_RENDER_FIXTURES must be true or false");
+	}
+	const { images } = await readComponentArtifacts(
+		digestsDir,
+		owner,
+		fixtureMode === "true",
+	);
 
 	return {
 		orbitApiUrl,

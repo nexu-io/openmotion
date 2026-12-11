@@ -3,6 +3,7 @@
   "title": "Poetry Flower Chain",
   "description": "Celebrate classic Tang and Song poetry in an ink-wash puzzle arena—piece together famous verses around seasonal keywords like flower, moon, and spring.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "medieval",
   "multiplayer": false,

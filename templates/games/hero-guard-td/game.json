@@ -3,6 +3,7 @@
   "title": "Hero Guard Defense",
   "description": "Command heroic castle defenders and stack roguelike skill cards to crush waves of raiding monsters storming your fortress gate.",
   "genre": "strategy",
+  "genreId": "shooter",
   "style": "3d",
   "setting": "medieval",
   "multiplayer": false,

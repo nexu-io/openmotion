@@ -22,12 +22,15 @@ import {
   resolveGameBundleOriginFromEnv,
   resolveStaticPlayOriginFromEnv,
   sha256Hex,
+  serializeStaticGameDeployManifest,
   isTopEarningGameTags,
   WITHDRAWN_GAME_TEMPLATE_IDS,
   type GameBundleLock,
   type StaticGameDeployManifest,
   type StaticGameManifestEntry,
 } from '../shared/game-static-play.ts';
+import { prepareGooseStaticPlay } from './prepare-goose-static-play.ts';
+import { mergeTargetedStaticPlayManifest, readLiveStaticPlayManifest, type TargetedManifestSummary } from './static-play-manifest.ts';
 import { readProjectZip } from '../shared/project-zip.ts';
 import { boundedMediaBody } from '../shared/repository-media.ts';
 import { collectInRepoTemplateFiles, readGameDownloadsManifest } from './package-in-repo-game-templates.ts';
@@ -73,6 +76,8 @@ type StaticUploadParams = {
   filePath: string;
   contentType: string;
   cacheControl: string;
+  /** Match the published root manifest snapshot when replacing it. */
+  ifMatch?: string;
   endpoint: string;
   bucket: string;
 };
@@ -91,6 +96,7 @@ export type DeployStaticGamePlayResult = {
   skippedUnchangedFiles: number;
   playOrigin: string | null;
   manifest: StaticGameDeployManifest | null;
+  manifestMerge: TargetedManifestSummary | null;
   plan: PlannedStaticTemplate[];
 };
 
@@ -147,6 +153,8 @@ export async function withUploadRetries<T>(label: string, run: () => Promise<T>,
     try {
       return await run();
     } catch (error) {
+      // A conditional root write with a stale ETag is not a transient error.
+      if ((error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode === 412) throw error;
       lastError = error;
       if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, baseDelayMs * 2 ** (attempt - 1)));
     }
@@ -154,14 +162,18 @@ export async function withUploadRetries<T>(label: string, run: () => Promise<T>,
   throw new Error(`${label} failed after ${attempts} attempts`, { cause: lastError });
 }
 
-async function defaultUploadStaticFile(params: StaticUploadParams): Promise<void> {
+export async function uploadStaticFile(
+  params: StaticUploadParams,
+  client = staticS3ClientFor(params.endpoint),
+): Promise<void> {
   const body = await readFile(params.filePath);
-  await withUploadRetries(`Upload ${params.key}`, () => staticS3ClientFor(params.endpoint).send(new PutObjectCommand({
+  await withUploadRetries(`Upload ${params.key}`, () => client.send(new PutObjectCommand({
     Bucket: params.bucket,
     Key: params.key,
     Body: body,
     ContentType: params.contentType,
     CacheControl: params.cacheControl,
+    IfMatch: params.ifMatch,
   })));
 }
 
@@ -296,7 +308,7 @@ async function fetchOrCacheBundleZip(
       }
     }
   }
-  // A 274-bundle run should not abort on one stalled CDN response; integrity is still checked below.
+  // A full-catalog run should not abort on one stalled CDN response; integrity is still checked below.
   let archive: Buffer | undefined;
   let lastError: unknown;
   for (let attempt = 1; attempt <= 3 && !archive; attempt += 1) {
@@ -388,9 +400,17 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
       skippedUnchangedFiles: 0,
       playOrigin,
       manifest: null,
+      manifestMerge: null,
       plan,
     };
   }
+
+  // A filtered deploy must preserve the live catalog even for local staging.
+  // Fetch it before any staging or uploads; an unavailable baseline is not a
+  // reason to initialize a new, partial root manifest.
+  const targeted = Boolean(options.ids?.length || options.topOnly);
+  if (targeted) assert(playOrigin, 'GAME_PLAY_PUBLIC_ORIGIN (or --play-origin) is required for targeted staging');
+  const live = targeted ? await readLiveStaticPlayManifest(playOrigin!, fetcher) : null;
 
   const gamesRoot = path.join(options.outputDir, pathPrefix);
   await mkdir(gamesRoot, { recursive: true });
@@ -426,9 +446,10 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
       bundleBytes = item.lock.bytes;
     }
 
+    prepareGooseStaticPlay(item.id, bundleSha256, fileMap);
     const rawIndex = fileMap.get('index.html');
     assert(rawIndex, `Template ${item.id} is missing index.html`);
-    const prepared = prepareStaticPlayHtml(rawIndex);
+    const prepared = prepareStaticPlayHtml(rawIndex, item.id);
     fileMap.set('index.html', prepared.html);
 
     const audit = auditStaticGameFiles(item.id, fileMap, { checkCover: true, requireViewport: true });
@@ -485,7 +506,7 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
   });
 
   const sortedEntries = [...entriesById.values()].sort((a, b) => a.id.localeCompare(b.id));
-  const manifest: StaticGameDeployManifest = {
+  const selectedManifest: StaticGameDeployManifest = {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     playOrigin,
@@ -499,14 +520,16 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
     games: sortedEntries,
   };
 
+  const merged = live ? mergeTargetedStaticPlayManifest(live.manifest, selectedManifest) : null;
+  const manifest = merged?.manifest ?? selectedManifest;
   const manifestPath = path.join(options.outputDir, 'manifest.json');
-  await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+  await writeFile(manifestPath, serializeStaticGameDeployManifest(manifest));
   await writeFile(path.join(options.outputDir, '_headers'), buildStaticPlayHeadersFile(), 'utf8');
 
   let uploadedFiles = 0;
   let skippedUnchangedFiles = 0;
   if (upload && r2Config) {
-    const uploadFile = options.uploadFile ?? defaultUploadStaticFile;
+    const uploadFile = options.uploadFile ?? uploadStaticFile;
     // Injected uploaders (tests, custom sinks) start from an empty remote unless a lister is also injected.
     const listRemoteEtags = options.listRemoteEtags
       ?? (options.uploadFile ? async () => new Map<string, string>() : defaultListRemoteEtags);
@@ -545,7 +568,7 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
 
     // Write assets before entry pages and the manifest so a live page never points at files that are not there yet.
     const isEntry = (key: string) => key.endsWith('/index.html');
-    const put = async (task: (typeof uploadQueue)[number]) => {
+    const put = async (task: (typeof uploadQueue)[number] & { ifMatch?: string }) => {
       await uploadFile({ ...task, endpoint: r2Config!.endpoint, bucket: r2Config!.bucket });
       uploadedFiles += 1;
     };
@@ -556,6 +579,7 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
       filePath: manifestPath,
       contentType: 'application/json; charset=utf-8',
       cacheControl: cacheControlForStaticGamePath('manifest.json'),
+      ...(live ? { ifMatch: live.etag } : {}),
     });
   }
 
@@ -573,6 +597,7 @@ export async function deployStaticGamePlay(options: DeployStaticGamePlayOptions)
     skippedUnchangedFiles,
     playOrigin,
     manifest,
+    manifestMerge: merged?.summary ?? null,
     plan,
   };
 }
@@ -654,6 +679,13 @@ if (isMain(import.meta.url)) {
     }
     if (cli.outputDir) {
       console.log(`Staged ${result.stagedTemplates} template(s), skipped ${result.skippedUnchangedTemplates} unchanged in ${cli.outputDir}`);
+    }
+    if (result.manifestMerge) {
+      const { previousTotal, nextTotal, preservedCount, changedIds } = result.manifestMerge;
+      console.log(
+        `Targeted manifest: ${previousTotal} -> ${nextTotal} entries; ` +
+        `preserved ${preservedCount} unselected entries (SHA-256 verified); changed: ${changedIds.join(', ') || 'none'}`,
+      );
     }
     if (!result.dryRun) {
       console.log(

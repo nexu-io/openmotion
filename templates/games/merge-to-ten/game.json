@@ -3,6 +3,7 @@
   "title": "Merge to Ten",
   "description": "Tap connected groups of identical digits to fuse them into the next number up—keep your grid open and race to craft the elusive 10 tile!",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

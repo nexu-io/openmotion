@@ -32,6 +32,7 @@ export type DesktopEnvironmentControllerDeps = {
   wakeLockManager: WakeLockManager;
   progressCoordinator: TaskProgressCoordinator;
   getMainWindow: () => BrowserWindow | null;
+  runAfterOdWindowClose: <T>(action: (windowReplaced: () => void) => Promise<T>, canceled: T) => Promise<T>;
   createMainWindow: () => BrowserWindow;
   getCurrentTheme: () => 'light' | 'dark';
   getEffectiveAppLocale: () => string;
@@ -59,6 +60,10 @@ export type DesktopEnvironmentControllerDeps = {
   }) => unknown;
 };
 
+export type EnvironmentSwitchResult =
+  | { ok: true }
+  | { ok: false; reason: string; canceled?: true };
+
 export type DesktopEnvironmentController = {
   getSwitcherWindow: () => BrowserWindow | null;
   resolveMainWindowTitle: () => string;
@@ -75,7 +80,7 @@ export type DesktopEnvironmentController = {
   switchEnvironment: (
     nextUrl: string | null,
     targetPath?: string,
-  ) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  ) => Promise<EnvironmentSwitchResult>;
   clearCurrentDataAndReload: () => Promise<void>;
   copyDiagnostics: () => void;
   handleDeepLinkOpen: (params: Readonly<Record<string, string>>) => Promise<void>;
@@ -272,12 +277,13 @@ export function createDesktopEnvironmentController(
   async function switchEnvironment(
     nextUrl: string | null,
     targetPath?: string,
-  ): Promise<{ ok: true } | { ok: false; reason: string }> {
+  ): Promise<EnvironmentSwitchResult> {
     if (!deps.envSwitcherEnabled || !deps.envStore) {
       return { ok: false, reason: 'Environment switching is disabled in stable releases.' };
     }
     const baseDefaultUrl = deps.resolveBaseDefaultStudioUrl();
     const baseDefaultOrigin = new URL(baseDefaultUrl).origin;
+    const envStore = deps.envStore;
     let effectiveOverride: string | null = nextUrl;
     if (effectiveOverride !== null) {
       const checked = validateTestEnvironmentUrl(effectiveOverride, deps.envValidationOptions);
@@ -287,62 +293,74 @@ export function createDesktopEnvironmentController(
       effectiveOverride = checked.origin === baseDefaultOrigin ? null : checked.normalizedUrl;
     }
 
-    deps.clearCliStudioUrlOverride();
-    const saved = deps.envStore.setOverride(effectiveOverride);
-    if (!saved.ok) {
-      return saved;
-    }
-
-    deps.authHandoff.cancelLogin();
-    deps.setInWindowAuthFallbackActive(false);
-    deps.clearStartupLoadWatchdog();
-    deps.clearUnresponsiveTimer();
-    deps.wakeLockManager.releasePrefix('task:');
-    deps.progressCoordinator.clearTasks();
-
-    const nextPartition = deps.resolveCurrentSessionPartition();
-    deps.logger.info('main', 'Switched desktop test environment', {
-      url: deps.resolveStudioUrl(),
-      partition: nextPartition ?? 'default',
-    });
-
-    const mainWindow = deps.getMainWindow();
-    if (mainWindow && !mainWindow.isDestroyed() && nextPartition !== deps.getActiveWindowPartition()) {
-      deps.flushMainWindowState();
-      const oldWin = mainWindow;
-      deps.setSwitchingMainWindow(true);
-      try {
-        const nextWin = deps.createMainWindow();
-        if (!oldWin.isDestroyed()) {
-          oldWin.destroy();
-        }
-        if (!nextWin.isDestroyed()) {
-          nextWin.focus();
-        }
-      } finally {
-        deps.setSwitchingMainWindow(false);
+    return deps.runAfterOdWindowClose<EnvironmentSwitchResult>(async windowReplaced => {
+      const saved = envStore.setOverride(effectiveOverride);
+      if (!saved.ok) {
+        return saved;
       }
-    } else if (!mainWindow || mainWindow.isDestroyed()) {
-      deps.createMainWindow();
-    }
+      deps.clearCliStudioUrlOverride();
 
-    deps.refreshDesktopMenus(true);
-    await deps.loadStudioIntoMainWindow(targetPath);
-    return { ok: true };
+      deps.authHandoff.cancelLogin();
+      deps.setInWindowAuthFallbackActive(false);
+      deps.clearStartupLoadWatchdog();
+      deps.clearUnresponsiveTimer();
+      deps.wakeLockManager.releasePrefix('task:');
+      deps.progressCoordinator.clearTasks();
+
+      const nextPartition = deps.resolveCurrentSessionPartition();
+      deps.logger.info('main', 'Switched desktop test environment', {
+        url: deps.resolveStudioUrl(),
+        partition: nextPartition ?? 'default',
+      });
+
+      const mainWindow = deps.getMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed() && nextPartition !== deps.getActiveWindowPartition()) {
+        deps.flushMainWindowState();
+        const oldWin = mainWindow;
+        deps.setSwitchingMainWindow(true);
+        try {
+          const nextWin = deps.createMainWindow();
+          if (!oldWin.isDestroyed()) {
+            oldWin.destroy();
+          }
+          if (!nextWin.isDestroyed()) {
+            nextWin.focus();
+          }
+        } finally {
+          deps.setSwitchingMainWindow(false);
+        }
+      } else if (!mainWindow || mainWindow.isDestroyed()) {
+        deps.createMainWindow();
+      }
+
+      windowReplaced();
+      deps.refreshDesktopMenus(true);
+      await deps.loadStudioIntoMainWindow(targetPath);
+      return { ok: true } as const;
+    }, { ok: false, reason: 'Environment switch canceled.', canceled: true });
   }
 
   async function clearCurrentDataAndReload(): Promise<void> {
     const win = deps.getMainWindow();
     if (!win || win.isDestroyed()) return;
-    try {
-      await win.webContents.session.clearStorageData();
-      await win.webContents.session.clearCache();
-    } catch (error) {
-      deps.logger.warn('main', 'Failed to clear environment storage/cache', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-    await deps.loadStudioIntoMainWindow();
+    const activeSession = win.webContents.session;
+    await deps.runAfterOdWindowClose(async windowReplaced => {
+      if (!deps.getMainWindow()) {
+        deps.authHandoff.cancelLogin();
+        deps.setInWindowAuthFallbackActive(false);
+      }
+      try {
+        await activeSession.clearStorageData();
+        await activeSession.clearCache();
+      } catch (error) {
+        deps.logger.warn('main', 'Failed to clear environment storage/cache', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      if (!deps.getMainWindow()) deps.createMainWindow();
+      windowReplaced();
+      await deps.loadStudioIntoMainWindow();
+    }, undefined);
   }
 
   function copyDiagnostics(): void {

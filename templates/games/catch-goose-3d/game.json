@@ -3,6 +3,7 @@
   "title": "Catch the Goose 3D",
   "description": "Rummage through a bustling 3D pile of everyday props and farm items, match three identical objects in your tray, and clear the entire mountain to catch the elusive big goose.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

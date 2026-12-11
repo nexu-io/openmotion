@@ -5,9 +5,9 @@ import {
   scoreSearchDocument,
   type SearchDocumentInput,
 } from '../../../../shared/fuzzy-search';
-import { compareGameCatalogOrder, type GameCard } from '../../../../shared/game-contract';
+import { compareGameCatalogOrder, gameCatalogGenre, type GameCard } from '../../../../shared/game-contract';
 import type { Translate } from '../../i18n/messages';
-import { genreLabels, isTopEarningGame, TOP_EARNING_TAG } from './gameCatalog';
+import { catalogGenreLabels, catalogTagLabel, isTopEarningGame, TOP_EARNING_TAG } from './gameCatalog';
 
 export type GameSearchFallbackKind = 'none' | 'cross-category' | 'similar' | 'popular';
 
@@ -34,17 +34,19 @@ export function popularGameSearchTopics(t: Translate): readonly string[] {
 }
 
 export function buildGameSearchDoc(game: GameCard, locale: string, t: Translate): SearchDocumentInput {
+  const genre = gameCatalogGenre(game);
   return {
     id: game.id,
     title: game.i18n?.[locale]?.title ?? game.title,
-    subtitle: t(genreLabels[game.genre] ?? game.genre),
+    subtitle: t(catalogGenreLabels[genre]),
     description: game.i18n?.[locale]?.description ?? game.description,
     tags: [
       game.genre,
-      genreLabels[game.genre] ?? game.genre,
+      catalogGenreLabels[genre],
       ...(game.style ? [game.style] : []),
       ...(game.setting ? [game.setting] : []),
       ...(game.tags ?? []),
+      ...(game.tagIds ?? []).flatMap(id => [id, t(catalogTagLabel(id))]),
       ...(isTopEarningGame(game) ? [TOP_EARNING_TAG] : []),
     ],
     aliases: [

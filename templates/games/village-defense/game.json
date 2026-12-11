@@ -3,6 +3,7 @@
   "title": "Village Defense",
   "description": "Collect gear chests, deploy hero skills, and upgrade tower defenses to protect your peaceful meadow village from relentless monster waves.",
   "genre": "strategy",
+  "genreId": "shooter",
   "style": "anime",
   "setting": "medieval",
   "multiplayer": false,

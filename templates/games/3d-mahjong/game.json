@@ -3,6 +3,7 @@
   "title": "3D Physics Mahjong",
   "description": "Pick matching 3D mahjong tiles from a tumbling physics pile into your tray, using flip, shuffle, clear, and undo tools to empty the table.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "retro",
   "multiplayer": false,

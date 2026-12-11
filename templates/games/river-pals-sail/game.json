@@ -3,6 +3,7 @@
   "title": "River Pals Sail",
   "description": "Send color-coded animal boats out of a crowded harbor pier so waiting passengers can board their matching vessel and set sail.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

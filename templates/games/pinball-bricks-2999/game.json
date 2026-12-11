@@ -3,6 +3,7 @@
   "title": "Pinball Bricks 2999",
   "description": "Aim a growing stream of bouncing pinballs across 2,999 numbered brick stages—nail banked top-wall angles to shred hundreds of blocks in one volley.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

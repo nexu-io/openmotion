@@ -3,6 +3,7 @@
   "title": "Goofy Crazy TD",
   "description": "Place wacky cartoon turrets along winding lanes and unleash absurdly powerful combos to send waves of goofy invaders flying.",
   "genre": "strategy",
+  "genreId": "shooter",
   "style": "anime",
   "setting": "fantasy",
   "multiplayer": false,

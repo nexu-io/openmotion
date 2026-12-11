@@ -3,6 +3,7 @@
   "title": "Power-Up Ludo",
   "description": "Supercharge classic Aeroplane Chess with explosive power-up cards, turbo boosts, and shield skills for wildly unpredictable tabletop comebacks.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

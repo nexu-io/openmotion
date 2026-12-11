@@ -686,7 +686,32 @@ describe("composition card thumbnails", () => {
       { frameCount: 8, cols: 8, rows: 1, width: 160, height: 90, aspect: 16 / 9 },
     );
 
-    const acquireSpy = vi.spyOn(thumbnailScheduler, "acquire");
+    // happy-dom disables iframe page loading in this suite; keep client-comp-capture
+    // loads pending until aborted so the test verifies 4-frame interaction scheduling
+    // and retained-cover behavior without racing a real @zumer/snapdom dynamic import.
+    const realAcquire = thumbnailScheduler.acquire.bind(thumbnailScheduler);
+    const acquireSpy = vi.spyOn(thumbnailScheduler, "acquire").mockImplementation((req, listener) =>
+      realAcquire(
+        req.key.includes("kind=client-comp-capture")
+          ? {
+              ...req,
+              load: (signal) =>
+                new Promise((_resolve, reject) => {
+                  if (signal.aborted) {
+                    reject(new DOMException("Aborted", "AbortError"));
+                    return;
+                  }
+                  signal.addEventListener(
+                    "abort",
+                    () => reject(new DOMException("Aborted", "AbortError")),
+                    { once: true },
+                  );
+                }),
+            }
+          : req,
+        listener,
+      ),
+    );
     // Answer remote filmstrip probe immediately with 204 miss so post-edit SnapDOM capture schedules.
     globalThis.fetch = vi.fn(async () => new Response(null, { status: 204 })) as typeof fetch;
 

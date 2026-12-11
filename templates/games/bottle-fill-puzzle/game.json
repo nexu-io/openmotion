@@ -3,6 +3,7 @@
   "title": "Bottle Fill Puzzle",
   "description": "Drop bouncy fruits and clever physics shapes into quirky glass jars—pack every piece cleanly below the rim line without a single overflow.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

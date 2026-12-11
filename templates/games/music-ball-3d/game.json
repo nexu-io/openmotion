@@ -3,6 +3,7 @@
   "title": "3D Music Ball Hop",
   "description": "Bounce a glowing rhythm orb across floating neon tiles to the beat—glide smoothly left and right to nail every center landing and keep the melody soaring.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "3d",
   "setting": "modern",
   "multiplayer": false,

@@ -27,11 +27,9 @@ import {
   subscribeLocalConnectBridge,
 } from './localConnectBridge';
 
-declare global {
-  interface Window {
-    __OPENMOTION_HOST__?: UniversalHostBridge;
-  }
-}
+import { getDesktopHostBridge, hasDesktopHostBridge } from './desktopHostBridge';
+
+export { getDesktopHostBridge };
 
 export type HostAtomCapability =
   | typeof HOST_CAPABILITIES.ATOM_DETECT
@@ -120,17 +118,6 @@ export function isShellVersionSupported(
   return compareSemver(currentVersion, minVersion) >= 0;
 }
 
-function isUniversalHostBridge(value: unknown): value is UniversalHostBridge {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.info === 'function' &&
-    typeof candidate.capabilities === 'function' &&
-    typeof candidate.invoke === 'function' &&
-    typeof candidate.subscribe === 'function'
-  );
-}
-
 function isChromeInsets(value: unknown): value is DesktopChromeInsets {
   if (typeof value !== 'object' || value === null) return false;
   const record = value as Record<string, unknown>;
@@ -148,12 +135,6 @@ function isUpdateState(value: unknown): value is DesktopUpdateState {
   return typeof record.status === 'string' && typeof record.currentVersion === 'string';
 }
 
-export function getDesktopHostBridge(): UniversalHostBridge | undefined {
-  if (typeof window === 'undefined') return undefined;
-  const candidate = window.__OPENMOTION_HOST__;
-  return isUniversalHostBridge(candidate) ? candidate : undefined;
-}
-
 /**
  * Returns the Electron desktop universal bridge when present, otherwise falls back
  * to an active in-memory Web Connect Script bridge when connected.
@@ -163,7 +144,7 @@ export function getActiveHostBridge(): UniversalHostBridge | undefined {
 }
 
 export function isDesktopApp(): boolean {
-  return Boolean(getDesktopHostBridge());
+  return hasDesktopHostBridge();
 }
 
 type BridgeCacheEntry = {
@@ -476,17 +457,6 @@ export function syncDesktopLocale(locale: string | null): void {
     .then(supported => {
       if (!supported) return;
       return bridge.invoke(HOST_CAPABILITIES.PREFERENCES, 'set', { key: 'locale', value: locale });
-    })
-    .catch(() => {});
-}
-
-export function syncDesktopTelemetryEnabled(enabled: boolean): void {
-  const bridge = getDesktopHostBridge();
-  if (!bridge) return;
-  void hasHostCapability(HOST_CAPABILITIES.TELEMETRY, '1.0.0', bridge)
-    .then(supported => {
-      if (!supported) return;
-      return bridge.invoke(HOST_CAPABILITIES.TELEMETRY, 'setEnabled', { enabled });
     })
     .catch(() => {});
 }

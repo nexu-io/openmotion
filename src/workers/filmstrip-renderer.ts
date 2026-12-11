@@ -371,6 +371,7 @@ export interface FilmstripBrowserSession {
 }
 
 export interface LaunchFilmstripBrowserOptions {
+  readonly secureBrowser?: boolean;
   readonly executablePath?: string;
   readonly sourceEnv?: NodeJS.ProcessEnv;
   readonly tmpBaseDir?: string;
@@ -427,8 +428,7 @@ export async function launchFilmstripBrowser(
       env: renderEnv,
       userDataDir: ephemeralProfileDir,
       args: [
-        '--no-sandbox',
-        '--disable-setuid-sandbox',
+        ...(options?.secureBrowser ? ['--site-per-process'] : ['--no-sandbox', '--disable-setuid-sandbox']),
         '--disable-dev-shm-usage',
         '--use-gl=angle',
         '--use-angle=swiftshader',
@@ -462,6 +462,7 @@ export async function bakeVirtualCompositionsWithChromium(input: {
   readonly server: VirtualPreviewServerInput;
   readonly targetCompositions: readonly string[];
   readonly executablePath?: string;
+  readonly secureBrowser?: boolean;
   readonly sourceEnv?: NodeJS.ProcessEnv;
   readonly tmpBaseDir?: string;
   readonly launchFn?: typeof puppeteer.launch;
@@ -498,6 +499,7 @@ export async function bakeVirtualCompositionsWithChromium(input: {
   try {
     browserSession = await launchFilmstripBrowser({
       executablePath: input.executablePath,
+      secureBrowser: input.secureBrowser,
       sourceEnv: input.sourceEnv,
       tmpBaseDir: input.tmpBaseDir,
       launchFn: input.launchFn,

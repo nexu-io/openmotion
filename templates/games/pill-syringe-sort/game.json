@@ -3,6 +3,7 @@
   "title": "Pill & Syringe Sort",
   "description": "Sort vibrant medicine capsules into color-matched syringes with crisp liquid-sort logic—quirky medical visuals meet ultra-clean puzzle satisfaction.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

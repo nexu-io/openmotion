@@ -23,18 +23,20 @@ export function mediaKey(sha256: string, name: string): string {
   return mediaPrefix + sha256 + '.' + extension;
 }
 
+export const publicCmsOrigin = 'https://r.open-design.ai';
+
+export function isPublicCmsFileUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const url = URL.parse(value);
+  return Boolean(url &&
+    url.origin === publicCmsOrigin &&
+    /^\/files\/[a-f0-9]{64}$/.test(url.pathname) &&
+    !url.username && !url.password && !url.search && !url.hash);
+}
+
 export function cmsUrl(value: unknown): string {
   assert(typeof value === 'string', 'Missing CMS URL');
-  const url = new URL(value);
-  assert(
-    url.origin === 'https://r.open-design.ai' &&
-      /^\/files\/[a-f0-9]{64}$/.test(url.pathname) &&
-      !url.username &&
-      !url.password &&
-      !url.search &&
-      !url.hash,
-    'Require a public, content-addressed CMS file URL',
-  );
+  assert(isPublicCmsFileUrl(value), 'Require a public, content-addressed CMS file URL');
   return value;
 }
 export function validateMediaLock(file: MediaLock): void {

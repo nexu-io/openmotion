@@ -3,6 +3,7 @@
   "title": "Can't Catch Me!",
   "description": "Zigzag through frantic cartoon arenas dodging hungry chasers—lure pursuers into bumping each other and snag power-ups to survive as long as possible.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

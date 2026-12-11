@@ -3,6 +3,7 @@
   "title": "Stickman Three Kingdoms",
   "description": "Clash across lively stickman battlefields starring iconic Three Kingdoms warriors—unleash sweeping spear combos and rally legions to conquer China.",
   "genre": "casual",
+  "genreId": "strategy",
   "style": "minimal",
   "setting": "medieval",
   "multiplayer": false,

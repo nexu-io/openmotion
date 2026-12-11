@@ -3,6 +3,7 @@
   "title": "Find the Cow",
   "description": "Solve clever color-region logic grid puzzles inspired by viral Queens brain teasers—place exactly one cheeky creature in every row, column, and colored zone with no two touching.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

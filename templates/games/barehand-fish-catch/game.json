@@ -3,6 +3,7 @@
   "title": "Barehand Fish Catch",
   "description": "Time your lightning-fast grab in crystal-clear river streams to catch darting trout, crabs, and golden koi barehanded for massive combo hauls.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

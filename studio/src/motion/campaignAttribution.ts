@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isDesktopApp } from '../utils/platformHost';
 import { deriveOpenDesignPricingOrigin } from '../../../shared/opendesign-urls';
 import { resolveDefaultPricingOrigin } from './accountOffer';
+import { appendWebAttributionParams, getWebAttribution } from './webAttribution';
 import type { ExploreFilters } from './workspacePageRouting';
 
 /**
@@ -15,23 +16,22 @@ import type { ExploreFilters } from './workspacePageRouting';
 export const BLACK_FRIDAY_CAMPAIGN = 'black_friday_2026';
 
 /**
- * When the campaign shows: the banner, the Pricing badge and the campaign fields on links and events. It runs from
- * 2026-11-21 18:00 to 2026-12-12 00:00 Beijing time, extended from 2026-12-05; the end is also the countdown's end.
+ * When the Year-End top banner campaign shows and campaign fields are attached on links and events.
+ * Runs through 2027-01-01 23:59:59 Beijing time (2027-01-02 00:00:00+08:00); the end is also the countdown's end.
  */
 export const BLACK_FRIDAY_STARTS_AT = Date.parse('2026-11-21T18:00:00+08:00');
-export const BLACK_FRIDAY_ENDS_AT = Date.parse('2026-12-12T00:00:00+08:00');
+export const BLACK_FRIDAY_ENDS_AT = Date.parse('2027-01-02T00:00:00+08:00');
 export function blackFridayActive(now = Date.now()) {
   return now >= BLACK_FRIDAY_STARTS_AT && now < BLACK_FRIDAY_ENDS_AT;
 }
 
 /**
- * Explore Black Friday hero takeover window: launches 2026-11-25 20:00 Beijing time and ends right after
- * 2026-12-11 23:59:59 Beijing time (2026-12-12 00:00:00+08:00), restoring the previous Explore layout afterwards.
+ * Legacy Explore Black Friday hero takeover is retired: Explore always opens straight into the spotlight cards below.
  */
 export const BLACK_FRIDAY_HERO_STARTS_AT = Date.parse('2026-11-25T20:00:00+08:00');
-export const BLACK_FRIDAY_HERO_ENDS_AT = BLACK_FRIDAY_ENDS_AT;
-export function blackFridayHeroActive(now = Date.now()) {
-  return now >= BLACK_FRIDAY_HERO_STARTS_AT && now < BLACK_FRIDAY_HERO_ENDS_AT;
+export const BLACK_FRIDAY_HERO_ENDS_AT = Date.parse('2026-12-09T00:00:00+08:00');
+export function blackFridayHeroActive(_now = Date.now()) {
+  return false;
 }
 
 export const COUNTDOWN_CYCLE_SECONDS = 12 * 60 * 60; // 12h rolling cycle anchored at 2026-11-21 18:00 +08:00
@@ -66,7 +66,7 @@ export function readBlackFridayCountdown(now = Date.now()) {
 }
 
 // A dismissed banner stays hidden for the rest of that local calendar day and returns the next day.
-const DISMISSED_ON_KEY = 'openmotion.black-friday-banner.dismissed-on';
+const DISMISSED_ON_KEY = 'openmotion.yearend-banner.dismissed-on';
 function localDay(now: Date) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 }
@@ -99,11 +99,9 @@ export function useMinuteCondition(read: () => boolean) {
 }
 const readBlackFridayActive = () => blackFridayActive();
 export const useBlackFridayActive = () => useMinuteCondition(readBlackFridayActive)[0];
-const readBlackFridayHeroActive = () => blackFridayHeroActive();
-export function useExploreCampaign(filters: ExploreFilters) {
-  const [active, setActive] = useMinuteCondition(readBlackFridayHeroActive);
-  const expire = useCallback(() => setActive(false), [setActive]);
-  return { showHero: active && !filters.community && !filters.medium, expire };
+export function useExploreCampaign(_filters: ExploreFilters) {
+  const expire = useCallback(() => {}, []);
+  return { showHero: false, expire };
 }
 export type ExploreCampaign = ReturnType<typeof useExploreCampaign>;
 export const shouldShowBlackFridayBanner = () => blackFridayActive() && !bannerDismissedToday();
@@ -176,6 +174,10 @@ export function campaignPricingHref(
   }
   for (const [key, value] of parsedDirect.searchParams.entries()) {
     params.set(key, value);
+  }
+  const webAttr = getWebAttribution();
+  if (webAttr) {
+    appendWebAttributionParams(params, { attribution: webAttr });
   }
   const relative = `/auth/upgrade-handoff?${params.toString()}`;
   const baseOrigin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';

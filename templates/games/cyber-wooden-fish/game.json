@@ -3,6 +3,7 @@
   "title": "Cyber Wooden Fish",
   "description": "Tap the resonant digital wooden fish for instant zen merit +1 pops, switch soothing mallet tones and skins, or enable auto-chanting mode to unwind.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "minimal",
   "setting": "retro",
   "multiplayer": false,

@@ -3,6 +3,7 @@
   "title": "Knife Throw Frenzy",
   "description": "Sink gleaming throwing knives into spinning wooden targets and boss wheels—thread tight gaps, slice bonus apples, and never hit another blade.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

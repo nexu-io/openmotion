@@ -3,6 +3,7 @@
   "title": "Livestream Tycoon",
   "description": "Launch your own viral streaming studio—upgrade mics and lighting, recruit charismatic hosts, ride trending topics, and watch viewer gifts rocket into the millions.",
   "genre": "casual",
+  "genreId": "simulation",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

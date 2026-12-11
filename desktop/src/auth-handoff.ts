@@ -142,6 +142,49 @@ export function sanitizeAuthReturnPath(rawPath: string | null | undefined): stri
   return trimmed;
 }
 
+/**
+ * Coalesce the initial support probe and browser launch per OD window.
+ * A canceled probe must not start a browser after its owner changes.
+ */
+export function createOdLoginStartGate<T>() {
+  let pending: { owner: object | null; promise: Promise<T> } | undefined;
+  return {
+    start(owner: object | null, begin: (isCurrent: () => boolean) => Promise<T>): Promise<T> {
+      if (pending?.owner === owner) return pending.promise;
+      const ticket: { owner: object | null; promise: Promise<T> } = {
+        owner,
+        promise: Promise.resolve().then(() => begin(() => pending === ticket)),
+      };
+      pending = ticket;
+      void ticket.promise.finally(() => {
+        if (pending === ticket) pending = undefined;
+      }).catch(() => {});
+      return ticket.promise;
+    },
+    cancel(): boolean {
+      const wasPending = pending !== undefined;
+      pending = undefined;
+      return wasPending;
+    },
+  };
+}
+
+/** Keep the mounted OD shell (and its pending intent) alive on a same-page login return. */
+export function shouldRetainOdDocumentAfterLogin(
+  currentUrl: string,
+  studioOrigin: string,
+  returnPath?: string,
+): boolean {
+  try {
+    const current = new URL(currentUrl);
+    if (current.origin !== studioOrigin || !sanitizeAuthReturnPath(current.pathname)) return false;
+    return returnPath === undefined ||
+      (sanitizeAuthReturnPath(returnPath) !== undefined && new URL(returnPath, studioOrigin).href === current.href);
+  } catch {
+    return false;
+  }
+}
+
 export function parseStudioAuthNavigationUrl(
   rawUrl: string,
   studioOrigin: string,
@@ -952,9 +995,11 @@ export class DesktopAuthHandoffManager {
   /**
    * Cancels an active pending or exchanging login attempt and closes the loopback server.
    */
-  cancelLogin(): DesktopAuthHandoffState {
+  cancelLogin(pendingStart = false): DesktopAuthHandoffState {
     const attempt = this.activeAttempt;
     if (!attempt || attempt.settled) {
+      // The OD support probe may be canceled before a loopback attempt exists.
+      if (pendingStart) this.emitState({ status: 'canceled', completedAt: new Date().toISOString() });
       return this.getState();
     }
     attempt.canceled = true;

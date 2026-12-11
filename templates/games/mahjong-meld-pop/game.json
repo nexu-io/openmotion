@@ -3,6 +3,7 @@
   "title": "Mahjong Meld Pop",
   "description": "Pick glossy 3D mahjong tiles from stacked boards and snap matching triplets together in fast-paced chain combos before your tray fills up.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "3d",
   "setting": "retro",
   "multiplayer": false,

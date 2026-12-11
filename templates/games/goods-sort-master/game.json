@@ -3,6 +3,7 @@
   "title": "Shelf Match Master",
   "description": "Organize bustling boutique supermarket shelves by dragging snacks, drinks, and plushies into neat matching trios before the clock winds down.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "modern",
   "multiplayer": false,

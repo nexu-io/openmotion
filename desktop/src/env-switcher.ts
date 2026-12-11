@@ -10,6 +10,18 @@ import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
 export const MAX_RECENT_ENVIRONMENTS = 6;
 export const DEFAULT_LOCAL_DEV_STUDIO_URL = DEFAULT_STUDIO_URLS.dev;
 
+/** Select a locally configured HTTPS platform origin without changing channel defaults. */
+export function resolveOdShellPrototypeUrl(
+  argv: readonly string[],
+  options: TestEnvironmentValidationOptions & { isPackaged: boolean },
+): string | undefined {
+  if (options.isPackaged || !isEnvironmentSwitcherEnabled(options.channel)) return undefined;
+  const flag = argv.find(arg => arg.startsWith('--od-shell='));
+  if (!flag) return undefined;
+  const checked = validateTestEnvironmentUrl(flag.slice('--od-shell='.length), options);
+  return checked.ok && !checked.isLoopback ? checked.origin : undefined;
+}
+
 export type DesktopEnvironmentRecord = {
   url: string;
   lastUsedAt: string;
@@ -179,19 +191,21 @@ export function validateTestEnvironmentUrl(
  * - Any custom override / Orbit lane / local dev origin -> isolated persistent
  *   partition keyed by SHA-256 of the origin so cookies, LocalStorage, and
  *   ServiceWorkers never bleed across environments.
+ * - OD shell prototype -> a separate origin-keyed partition, even when using the same origin.
  */
 export function resolveEnvironmentSessionPartition(
   activeUrl: string,
   defaultUrl: string,
+  mode: 'studio' | 'od-shell' = 'studio',
 ): string | undefined {
   try {
     const activeOrigin = new URL(activeUrl).origin;
     const defaultOrigin = new URL(defaultUrl).origin;
-    if (activeOrigin === defaultOrigin) {
+    if (mode === 'studio' && activeOrigin === defaultOrigin) {
       return undefined;
     }
     const digest = createHash('sha256').update(activeOrigin).digest('hex').slice(0, 12);
-    return `persist:om-env-${digest}`;
+    return mode === 'od-shell' ? `persist:om-od-shell-${digest}` : `persist:om-env-${digest}`;
   } catch {
     return undefined;
   }

@@ -3,6 +3,7 @@
   "title": "Idiom Hero 202",
   "description": "Master 202 handcrafted Chinese idiom crosswords with a breezy martial-arts theme—fill every intersecting phrase to level up your Jianghu title.",
   "genre": "casual",
+  "genreId": "puzzle",
   "style": "anime",
   "setting": "medieval",
   "multiplayer": false,

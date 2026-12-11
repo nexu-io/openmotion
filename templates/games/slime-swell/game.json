@@ -3,6 +3,7 @@
   "title": "Slime Swell",
   "description": "Eat smaller city objects and outrank three rival slimes in sixty seconds.",
   "genre": "casual",
+  "genreId": "arcade",
   "style": "minimal",
   "setting": "modern",
   "multiplayer": false,

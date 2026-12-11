@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isIP } from 'node:net';
 import { and, asc, desc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { brandWebsite, publicBrandAddress } from '../../gateway/brand-network.ts';
-import { MAX_ASSET_BYTES } from '../../shared/asset-limits.ts';
+import { MAX_ASSET_BYTES, MAX_FONT_LICENSE_BYTES } from '../../shared/asset-limits.ts';
 import type { AssetListInput, AssetReference, AssetVersion, LibraryAsset } from '../../shared/asset-library.ts';
 import { classifyAudioKind, isAudioKind } from '../../shared/audio-kind.ts';
 import {
@@ -50,7 +50,7 @@ import {
   resolveProjectHistoryActor,
 } from './project-snapshot.ts';
 
-export const MAX_FONT_LICENSE_BYTES = 131_072; // 128 KiB per Spike 2 §3.2.5
+export { MAX_FONT_LICENSE_BYTES } from '../../shared/asset-limits.ts';
 export const DEFAULT_UPLOAD_TICKET_TTL_SEC = 900;
 export const DEFAULT_PRESIGN_GET_TTL_SEC = 300;
 export const MULTIPART_MIN_PART_BYTES = 5 * 1024 * 1024; // 5 MiB S3 protocol minimum
