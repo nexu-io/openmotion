@@ -333,6 +333,8 @@ export interface AuthStore {
   }): Promise<OAuthTokenRecord>;
   findActiveOAuthTokenByAccessHash(accessTokenHash: string): Promise<OAuthTokenRecord | null>;
   findActiveOAuthTokenByRefreshHash(refreshTokenHash: string): Promise<OAuthTokenRecord | null>;
+  /** Any row (including revoked/expired) for access-token ownership checks. */
+  findOAuthTokenByAccessHash(accessTokenHash: string): Promise<OAuthTokenRecord | null>;
   /** Any row (including revoked/expired) for refresh-token reuse detection. */
   findOAuthTokenByRefreshHash(refreshTokenHash: string): Promise<OAuthTokenRecord | null>;
   touchOAuthToken(tokenId: string): Promise<void>;
@@ -871,6 +873,13 @@ export class InMemoryAuthStore implements AuthStore {
   async findOAuthTokenByRefreshHash(refreshTokenHash: string): Promise<OAuthTokenRecord | null> {
     for (const t of this.oauthTokens.values()) {
       if (t.refreshTokenHash === refreshTokenHash) return t;
+    }
+    return null;
+  }
+
+  async findOAuthTokenByAccessHash(accessTokenHash: string): Promise<OAuthTokenRecord | null> {
+    for (const t of this.oauthTokens.values()) {
+      if (t.accessTokenHash === accessTokenHash) return t;
     }
     return null;
   }
@@ -1658,6 +1667,15 @@ export function createPgAuthStore(db: Database): AuthStore {
         .select()
         .from(oauthTokens)
         .where(eq(oauthTokens.refreshTokenHash, refreshTokenHash))
+        .limit(1);
+      return row ?? null;
+    },
+
+    async findOAuthTokenByAccessHash(accessTokenHash) {
+      const [row] = await db
+        .select()
+        .from(oauthTokens)
+        .where(eq(oauthTokens.accessTokenHash, accessTokenHash))
         .limit(1);
       return row ?? null;
     },

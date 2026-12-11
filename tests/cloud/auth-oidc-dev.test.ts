@@ -885,7 +885,7 @@ describe('OAuth 2.1 Proxy & Delegated Modes (RFC 9728, RFC 8414, DCR, PKCE S256,
     const revokeRes = await app.request('/oauth/revoke', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token: rotated.access_token }).toString(),
+      body: new URLSearchParams({ token: rotated.access_token, client_id: client.client_id }).toString(),
     });
     assert.equal(revokeRes.status, 200);
 
