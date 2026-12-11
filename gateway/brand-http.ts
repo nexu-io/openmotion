@@ -10,6 +10,41 @@ import { brandCoversFor } from './brand-cover.ts';
 import { brandCatalogArtworkUrl } from '../shared/brand-catalog.ts';
 import { brandKitWebsite } from '../shared/brand-kit.ts';
 
+// Static messages the Brand Kit layer throws on purpose. They contain no paths or
+// hosts, so they are safe to show in Studio toasts; anything else is redacted.
+const SAFE_BRAND_KIT_MESSAGES = new Set([
+  'BRAND_KIT_CHANGED: Read the current Brand Kit before retrying.',
+  'REQUEST_ID_CONFLICT: This requestId belongs to another Brand Kit website.',
+  'INVALID_ARGUMENT: Supply a valid Brand Kit requestId.',
+  'Enter a public HTTPS website',
+  'Five Brand Kits are already queued. Wait for one to finish.',
+  'Five Brand Kits are already queued',
+  'This Brand Kit is still processing',
+  'Enter a brand name of 1–100 characters',
+  'Invalid Brand Kit ID',
+  'Use up to 40 brand rules, each under 2,000 characters',
+  'Invalid brand file name',
+  'Unsupported brand file type',
+  'Brand files must be under 8 MB',
+  'A Brand Kit supports 32 files and 32 MB of context',
+  'Unknown brand context file',
+  'Wait for this Brand Kit to stop before deleting',
+  'Brand Kit file is not ready',
+  'Brand Kit file is unavailable',
+]);
+
+export function brandKitHttpError(error: unknown): { status: number; error: string } {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  if (code === 'ENOENT') return { status: 404, error: 'Brand Kit resource not found' };
+  const message = error instanceof Error ? error.message : '';
+  if (message.startsWith('BRAND_KIT_CHANGED'))
+    return { status: 409, error: 'BRAND_KIT_CHANGED: Read the current Brand Kit before retrying.' };
+  if (message.startsWith('REQUEST_ID_CONFLICT'))
+    return { status: 409, error: 'REQUEST_ID_CONFLICT: This requestId belongs to another Brand Kit website.' };
+  if (SAFE_BRAND_KIT_MESSAGES.has(message)) return { status: 400, error: message };
+  return { status: 400, error: 'Brand Kit request could not be completed' };
+}
+
 export async function brandKitHttp(
   req: IncomingMessage,
   res: ServerResponse,
@@ -180,9 +215,8 @@ export async function brandKitHttp(
     }
     return json(405, { error: "Unsupported Brand Kit operation" });
   } catch (error) {
-    return json(
-      (error as NodeJS.ErrnoException).code === "ENOENT" ? 404 : /^(?:BRAND_KIT_CHANGED|REQUEST_ID_CONFLICT):/.test((error as Error).message) ? 409 : 400,
-      { error: (error as Error).message },
-    );
+    // Never echo the raw error: it can carry absolute paths or fetched host names.
+    const { status, error: message } = brandKitHttpError(error);
+    return json(status, { error: message });
   }
 }
