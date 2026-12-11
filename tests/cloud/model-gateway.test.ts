@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
 import sharp from 'sharp';
-import { mediaType } from '../../gateway/network.ts';
+import { isPublicAddress, mediaType, providerOrigin, readCappedText } from '../../gateway/network.ts';
 import {
   InMemoryAuthStore,
   SESSION_COOKIE_NAME,
@@ -1323,5 +1323,117 @@ describe('Hono Routes: /motion-api/models/* & /motion-api/account/*', () => {
     assert.equal(isModelRunnableOnProvider(liveMagi, statusBody.providers), true);
     assert.equal(isModelRunnableOnProvider(previewSeedance, statusBody.providers), false);
     assert.equal(isModelRunnableOnProvider(previewImage, statusBody.providers), false);
+  });
+});
+
+describe('gateway public-address and provider-origin policy', () => {
+  it('refuses private, loopback, link-local, CGNAT and reserved IPv4 answers', () => {
+    const refused = [
+      '0.0.0.0',
+      '10.0.0.1',
+      '10.255.255.255',
+      '127.0.0.1',
+      '127.1.2.3',
+      '169.254.169.254',
+      '172.16.0.1',
+      '172.31.255.255',
+      '192.0.0.1',
+      '192.0.2.5',
+      '192.168.1.10',
+      '100.64.0.1',
+      '100.127.255.255',
+      '198.18.0.1',
+      '198.19.255.255',
+      '224.0.0.1',
+      '239.255.255.250',
+      '255.255.255.255',
+    ];
+
+    for (const address of refused) {
+      assert.equal(isPublicAddress(address), false, `expected ${address} to be refused`);
+    }
+  });
+
+  it('accepts public IPv4 answers, including routable parts of 172/8 and 192.0/16', () => {
+    for (const address of [
+      '8.8.8.8',
+      '1.1.1.1',
+      '93.184.216.34',
+      '192.0.1.1',
+      '172.15.255.255',
+      '172.32.0.1',
+      '100.63.255.255',
+      '100.128.0.1',
+      '198.20.0.1',
+    ]) {
+      assert.equal(isPublicAddress(address), true, `expected ${address} to be accepted`);
+    }
+  });
+
+  it('refuses non-global IPv6 answers and accepts global unicast', () => {
+    for (const address of ['::1', '::', 'fe80::1', 'fc00::1', 'fd12:3456::1', '2001:db8::1', '2001::1', '2002::1', 'ff02::1']) {
+      assert.equal(isPublicAddress(address), false, `expected ${address} to be refused`);
+    }
+
+    for (const address of ['2606:4700:4700::1111', '2001:4860:4860::8888']) {
+      assert.equal(isPublicAddress(address), true, `expected ${address} to be accepted`);
+    }
+  });
+
+  it('accepts only a clean public HTTPS provider origin', () => {
+    assert.equal(providerOrigin('https://amr-api.open-design.ai'), 'https://amr-api.open-design.ai');
+    assert.equal(providerOrigin('https://amr-api.open-design.ai/v1/'), 'https://amr-api.open-design.ai');
+
+    const refused = [
+      'http://amr-api.open-design.ai',
+      'https://user:pass@amr-api.open-design.ai',
+      'https://amr-api.open-design.ai/path',
+      'https://amr-api.open-design.ai/?q=1',
+      'https://amr-api.open-design.ai/#frag',
+      'https://amr-api.open-design.ai:8443',
+      'https://localhost',
+      'https://api.localhost',
+      'https://127.0.0.1',
+      'https://10.1.2.3',
+      'https://[::1]',
+      'https://[2001:db8::1]',
+    ];
+
+    for (const raw of refused) {
+      assert.throws(() => providerOrigin(raw), /public HTTPS/i, `expected refusal for ${raw}`);
+    }
+  });
+
+  it('stops reading a provider body as soon as it exceeds the cap', async () => {
+    // Observable source: a buffering implementation would drain every chunk and never cancel.
+    let pulled = 0;
+    let cancelled = false;
+    const oversized = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 3) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(new Uint8Array(64).fill(0x78));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+
+    await assert.rejects(() => readCappedText(new Response(oversized), 100), /exceeds/i);
+
+    assert.equal(cancelled, true, 'the reader must cancel the provider body once the cap is exceeded');
+    assert.ok(pulled < 4, `expected the reader to stop before draining the stream, pulled ${pulled} chunks`);
+    assert.equal(await readCappedText(new Response('{"ok":true}'), 1024), '{"ok":true}');
+  });
+
+  it('refuses provider bytes that do not match the requested modality', () => {
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(32)]);
+
+    assert.equal(mediaType(png, 'image').mimeType, 'image/png');
+    assert.throws(() => mediaType(png, 'video'), /valid video media/);
+    assert.throws(() => mediaType(Buffer.from('89504e470d0a1a0a', 'hex'), 'image'), /valid image media/);
   });
 });
