@@ -10,7 +10,7 @@ function fixture() {
     skills: { registerProvider: (provider: unknown) => { providers.push(provider); return () => {}; } },
     actionCards: { register: (kind: unknown) => { registered.push(kind); return () => {}; }, record: (_agent: unknown, decision: unknown) => decisions.push(decision) },
   };
-  registerOpenMotionTemplateCards(ctx);
+  registerOpenMotionTemplateCards(ctx, (message: any) => message);
   const agent = { followup: (message: unknown) => follows.push(message) };
   return { ctx, kind: registered[0], provider: providers[0](), decisions, follows, agent };
 }

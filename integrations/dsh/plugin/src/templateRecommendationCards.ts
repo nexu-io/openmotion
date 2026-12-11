@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createUserMessage } from "@deepseek-ai/dsh-llm";
+type CreateUserMessage = typeof import("@deepseek-ai/dsh-llm").createUserMessage;
 import { languages } from "../../../../mcp-ui/template-recommendations/i18n.ts";
 import { OPENMOTION_TEMPLATE_ACTION } from "./templateRecommendationAction.ts";
 
@@ -39,7 +39,7 @@ const skill = {
   invocation: { modelInvocable: true, userInvocable: false },
 };
 
-export function registerOpenMotionTemplateCards(ctx: any): void {
+export function registerOpenMotionTemplateCards(ctx: any, createUserMessage: CreateUserMessage): void {
   const skills = ctx.skills;
   if (skills?.registerProvider) {
     ctx.effect(() => skills.registerProvider(() => ({

@@ -1,13 +1,19 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { readFile, writeFile, rename, rm, mkdir, realpath, stat } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, promisify } from "node:util";
+import { profileManifestWithBundle, workspacePatch } from "./profile.ts";
+
+export { profileManifestWithBundle, workspacePatch };
 
 const execute = promisify(execFile);
-const checkout = fileURLToPath(new URL("../../", import.meta.url));
+// Resolved on demand so importing this module (for its helpers) never needs a
+// file: module URL, which test runners and other loaders may not provide.
+const checkout = () => fileURLToPath(new URL("../../", import.meta.url));
 type Options = { profile: string; dataDirectory: string; dshHome?: string; language?: string; url?: string; resume?: string };
 
 export function installationPaths(options: Options, env = process.env) {
@@ -16,57 +22,27 @@ export function installationPaths(options: Options, env = process.env) {
   const dshHome = options.dshHome || env.DSH_HOME || path.join(os.homedir(), ".dsh");
   assert(path.isAbsolute(dshHome), "DSH_HOME must be absolute");
   const profileDirectory = path.join(dshHome, "profiles", options.profile);
-  return { dshHome, profileDirectory, patch: path.join(profileDirectory, "cordis.patch.yml") };
-}
-
-export async function workspacePatch(text: string, root: string, data: string, node: string, inheritedModules: string[] = []) {
-  const { parseDocument, isSeq, isMap } = await import("yaml");
-  const doc = parseDocument(text);
-  assert.equal(doc.errors.length, 0, "Invalid existing DSH profile YAML; preserve it for manual repair");
-  assert(isSeq(doc.contents), "Expected a DSH patch list");
-  const value = (row: unknown, key: string): unknown => (row as { get: (key: string) => unknown }).get(key);
-  const modules = new Set(inheritedModules);
-  let entry: any;
-  for (const row of doc.contents.items) {
-    if (!isMap(row)) continue;
-    if (value(row, "id") === "mcp-openmotion" && value(row, "disabled") !== true)
-      throw new Error("Disable the existing mcp-openmotion adapter before enabling the workspace plugin");
-    const inserted = row.get("insert");
-    for (const candidate of [row, ...(isSeq(inserted) ? inserted.items : [])]) {
-      if (!isMap(candidate)) continue;
-      if (typeof value(candidate, "name") === "string") modules.add(value(candidate, "name") as string);
-      if (value(candidate, "id") === "mcp-openmotion" && value(candidate, "disabled") !== true)
-        throw new Error("Disable the existing mcp-openmotion adapter before enabling the workspace plugin");
-      if (value(candidate, "id") !== "openmotion-workspace") continue;
-      assert(!entry, "Multiple OpenMotion workspace entries; select one before installation");
-      entry = candidate;
-    }
-  }
-  if (entry) {
-    for (const [key, wanted] of [["root", root], ["dataDirectory", data]]) {
-      const existing = entry.getIn(["config", key]);
-      assert(typeof existing === "string" && path.resolve(existing) === wanted,
-        "The profile uses another OpenMotion installation/workspace; keep it or choose a different profile");
-    }
-    entry.set("name", path.join(root, "integrations/dsh/dist/plugin/lib/index.js"));
-    entry.setIn(["config", "node"], node);
-    entry.delete("disabled");
-  } else {
-    doc.add({ insert: [{ id: "openmotion-workspace", name: path.join(root, "integrations/dsh/dist/plugin/lib/index.js"),
-      config: { root, dataDirectory: data, node } }] });
-  }
-  const cards = [
-    { id: "action-cards", name: "@deepseek-ai/dsh-action-cards" },
-    { id: "client-ui-action-cards", name: "@deepseek-ai/dsh-client-ui-action-cards" },
-  ].filter(entry => !modules.has(entry.name));
-  if (cards.length) doc.add({ insert: cards });
-  return doc.toString();
+  return { dshHome, profileDirectory, patch: path.join(profileDirectory, "cordis.patch.yml"), manifest: path.join(profileDirectory, "package.json") };
 }
 
 // Bind checks to the requested workspace, never another healthy DSH instance.
 export function installationActive(status: any, root: string, data: string): boolean {
   return status?.applicationRoot === root && status?.dataDirectory === data && Array.isArray(status.tools)
     && ["openmotion_get_project", "openmotion_list_templates"].every(name => status.tools.includes("mcp__openmotion__" + name));
+}
+
+/**
+ * A recorded `openmotion-dsh` dependency points at this installation only when
+ * its `file:`/`link:` spec resolves to the directory built below. A profile set
+ * up from a published tarball records that tarball instead, so its stored code
+ * would keep running while the override names this checkout.
+ */
+export function bundleDependencyPointsAt(spec: unknown, plugin: string, profileDirectory: string): boolean {
+  const relative = typeof spec === "string" ? /^(?:link|file):(.+)$/.exec(spec)?.[1] : undefined;
+  if (!relative) return false;
+  const recorded = path.resolve(profileDirectory, relative);
+  try { return realpathSync(recorded) === realpathSync(plugin); }
+  catch { return recorded === path.resolve(plugin); }
 }
 
 export async function profileModules(text: string): Promise<string[]> {
@@ -89,7 +65,7 @@ export async function profileModules(text: string): Promise<string[]> {
 export async function installDsh(options: Options) {
   assert(Number(process.versions.node.split(".")[0]) >= 24, "Use Node.js 26.11.1 for source installation (24+ required)");
   const paths = installationPaths(options);
-  const root = await realpath(checkout);
+  const root = await realpath(checkout());
   await mkdir(options.dataDirectory, { recursive: true });
   const data = await realpath(options.dataDirectory);
   assert((await stat(path.join(paths.profileDirectory, "package.json"))).isFile(), "Use an existing DSH profile");
@@ -115,8 +91,8 @@ export async function installDsh(options: Options) {
     await dependencies(root);
     await dependencies(path.join(root, "integrations/dsh"));
   });
-  const dump = await run(process.execPath, [path.join(root, "integrations/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"),
-    "--profile", options.profile, "--dump-config"]);
+  const dsh = path.join(root, "integrations/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js");
+  const dump = await run(process.execPath, [dsh, "--profile", options.profile, "--dump-config"]);
   const patch = await workspacePatch(original, root, data, process.execPath, await profileModules(dump.stdout));
   await stage("Studio (reuse matching build)", async () => {
     if (!await state.sourceBuildCurrent(root)) {
@@ -124,10 +100,21 @@ export async function installDsh(options: Options) {
       await state.recordSourceBuild(root);
     }
   });
-  // A local source plugin needs no tarball, profile package installation or new host.
+  // Install the built package as a profile bundle: the loader and DSH's Plugins
+  // page then manage it through the profile's dependency and bundle list, while
+  // this checkout keeps building into the same linked directory.
   await stage("workspace plugin", async () => {
     const { buildPlugin } = await import("./build.ts");
-    await buildPlugin(path.join(root, "integrations/dsh/dist/plugin"));
+    const plugin = path.join(root, "integrations/dsh/dist/plugin");
+    await buildPlugin(plugin);
+    const manifest = JSON.parse(await readFile(paths.manifest, "utf8"));
+    // Install the built directory unless the profile already depends on it; a
+    // dependency recorded from a tarball resolves elsewhere and must be replaced.
+    if (!bundleDependencyPointsAt(manifest.dependencies?.["openmotion-dsh"], plugin, paths.profileDirectory))
+      await run(process.execPath, [dsh, "plugin", "--profile", options.profile, "add", plugin]);
+    const current = await readFile(paths.manifest, "utf8");
+    const selected = profileManifestWithBundle(current);
+    if (selected !== current) await writeFile(paths.manifest, selected, { mode: 0o600 });
   });
   const temporary = paths.patch + ".openmotion-" + process.pid;
   try {

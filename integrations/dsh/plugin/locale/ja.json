@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "OpenMotion",
+    "description": "エージェントの横でプロジェクトやテンプレート、素材を閲覧し、Studio で編集します。",
+    "detail": "docs/DETAIL.md"
+  }
+}

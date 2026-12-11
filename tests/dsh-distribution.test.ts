@@ -130,7 +130,7 @@ test('installation routing and workflow keep plugin distribution separate from n
   assert(workflow.includes('npm run test --prefix integrations/dsh'));
 });
 
-test('installable plugin carries the licenses for its bundled icon artwork', async t => {
+test('installable plugin carries its licenses and the bundle files the Plugins page loads', async t => {
   const output = await mkdtemp(path.join(tmpdir(), 'dsh-license-package-'));
   t.after(() => rm(output, { recursive: true, force: true }));
   await buildPlugin(output);
@@ -141,6 +141,14 @@ test('installable plugin carries the licenses for its bundled icon artwork', asy
     assert.deepEqual(await readFile(path.join(output, filename)), await readFile(new URL('../packages/design-system/' + filename, import.meta.url)));
     assert((await readFile(path.join(output, 'README.md'), 'utf8')).includes(filename));
   }
+  assert(files.has('cordis.patch.yml'), 'Missing the bundle patch the profile loads');
+  for (const locale of ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh']) {
+    const filename = 'locale/' + locale + '.json';
+    assert(files.has(filename), 'Missing packaged locale: ' + filename);
+    const { meta } = JSON.parse(await readFile(path.join(output, filename), 'utf8'));
+    assert(typeof meta?.detail === 'string' && files.has(meta.detail), filename + ' points at an unpackaged detail page');
+  }
+  for (const doc of ['docs/DETAIL.md', 'docs/DETAIL.zh.md']) assert(files.has(doc), 'Missing packaged detail page: ' + doc);
 });
 
 test('candidate preparation packs the real plugin at the application version without editing source manifests', async t => {

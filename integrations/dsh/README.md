@@ -7,7 +7,7 @@ This source-checkout integration targets DSH **0.2.2-rc.1**. It is separate from
 ## Prerequisites
 
 - Node 26 (the OpenMotion CI runtime), npm and a working OpenMotion source checkout with this integration.
-- Run `npm ci` and `npm run build:studio` at the OpenMotion repository root.
+- Run `npm ci`, `npm ci --prefix integrations/dsh` and `npm run build:studio` at the OpenMotion repository root. The plugin loads DSH's adapter from `integrations/dsh`, so that install must exist even when the tarball is the only plugin source.
 - A model configured in DSH. The plugin neither supplies model access nor copies credentials from another Agent. Media generation additionally needs an OpenMotion media provider.
 
 ## Install into the current DSH session
@@ -18,7 +18,7 @@ From the intended source checkout, run one command with the actual existing prof
 node integrations/dsh/install.ts --profile PROFILE --data-dir /absolute/workspace/data --language en
 ```
 
-The installer checks the environment once, reuses matching locked dependencies and Studio fingerprints, builds the plugin directly, and enables its workspace plus the two native action-card components when absent. Existing inherited card components are reused without enabling unrelated recommendation features. Set `DSH_HOME` or pass `--dsh-home` for a custom profile home. `--url` takes the current local `DSH_WEB_URL`. It also attempts the official main Skill installation with `--agent universal`, scoped to this profile, and returns a compact presentation handoff. Existing onboarding selections are reused; `--resume` can preserve a receipt created by earlier installation commands.
+The installer checks the environment once, reuses matching locked dependencies and Studio fingerprints, builds the plugin, installs it as this profile's `openmotion-dsh` bundle so DSH's **Plugins** page lists and switches it, and enables the two native action-card components when absent. Because a published bundle cannot carry machine-specific paths, the checkout and workspace are written as an id-targeted override of the `openmotion-workspace` row rather than as a hand-edited plugin entry. Existing inherited card components are reused without enabling unrelated recommendation features. Set `DSH_HOME` or pass `--dsh-home` for a custom profile home. `--url` takes the current local `DSH_WEB_URL`. It also attempts the official main Skill installation with `--agent universal`, scoped to this profile, and returns a compact presentation handoff. Existing onboarding selections are reused; `--resume` can preserve a receipt created by earlier installation commands.
 
 The profile can activate while DSH remains running. **Do not kill or restart the host from its own conversation.** If the old browser has not loaded the new frontend, refresh that page once; server/MCP readiness does not imply that the client UI loaded. Then load `cardPresentation.skill` and call `propose_action` with the returned `cardPresentation.arguments`. The native card opens the template library to the right of Agent chat, with the shared welcome and exactly three recommendations on the left. It does not open or create a sample project. A file, status endpoint or tool list alone is not visible onboarding. Keep a missing refresh/card display pending, or use the shared text fallback with the same IDs when native display is unavailable.
 
@@ -88,13 +88,22 @@ This produces `integrations/dsh/dist/openmotion-dsh-0.1.0.tgz`. It can also be c
 
 ### Install and enable in DSH
 
-With DSH installed, install the downloaded or locally built tarball in the desired profile:
+With DSH installed, install the downloaded or locally built tarball in the desired profile. The package declares a DSH bundle, so DSH selects it on install and lists it in **Plugins**, where it can be switched off and on:
 
 ```sh
 dsh plugin --profile web add /absolute/path/to/the-downloaded-plugin.tgz
 ```
 
-Add this entry to that profile's `cordis.patch.yml`, preserving existing entries:
+The bundle cannot carry machine-specific paths, so set the checkout and workspace as an id-targeted override of the row it declares in that profile's `cordis.patch.yml`:
+
+```yaml
+- id: openmotion-workspace
+  config:
+    root: /absolute/path/to/openmotion
+    dataDirectory: /absolute/path/to/your/openmotion-data
+```
+
+The source installer writes the same override. If the profile does not already inherit the two native action-card components, add them once:
 
 ```yaml
 - insert:
@@ -102,16 +111,11 @@ Add this entry to that profile's `cordis.patch.yml`, preserving existing entries
       name: '@deepseek-ai/dsh-action-cards'
     - id: client-ui-action-cards
       name: '@deepseek-ai/dsh-client-ui-action-cards'
-    - id: openmotion-workspace
-      name: openmotion-dsh
-      config:
-        root: /absolute/path/to/openmotion
-        dataDirectory: /absolute/path/to/your/openmotion-data
 ```
 
 If the profile already inherits either native action-card component, omit that component from the insert list rather than registering another provider. Replace both paths with your local locations. `root` must be a built source checkout containing this integration; the plugin does not download OpenMotion. `dataDirectory` chooses the shared project/asset store. Optional `node` selects the Node executable for OpenMotion; by default it uses DSH's Node. Optional `templateSource` selects `repository` or `hosted`.
 
-Allow the watched profile to activate, then refresh the browser once if its OpenMotion frontend is missing. Enabling this one plugin mounts its workspace UI, starts/reuses OpenMotion, and connects the MCP tools. Remove an existing `mcp-openmotion` entry before enabling it: two adapters cannot reserve the same `openmotion` tool namespace. Model configuration remains in DSH's normal settings/profile. Do not commit generated patches, model credentials, authenticated URLs or user data.
+Allow the watched profile to activate, then refresh the browser once if its OpenMotion frontend is missing. Enabling this one bundle mounts its workspace UI, starts/reuses OpenMotion, and connects the MCP tools. Remove an existing `mcp-openmotion` entry before enabling it: two adapters cannot reserve the same `openmotion` tool namespace. Model configuration remains in DSH's normal settings/profile. Do not commit generated patches, model credentials, authenticated URLs or user data.
 
 ### Distribution maintenance
 

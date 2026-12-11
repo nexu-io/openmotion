@@ -3,11 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "The OpenMotion workspace, templates and Studio beside the DeepSeek Harness agent.",
   "exports": {
     ".": "./lib/index.js",
-    "./client": "./lib/client.js"
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
   },
   "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "inject": [
@@ -20,6 +27,9 @@
   },
   "files": [
     "lib",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "docs/*.md",
     "LICENSE",
     "remix-icon-LICENSE.txt",
     "remix-icon-NOTICE.txt",
@@ -28,7 +38,7 @@
   "engines": {
     "node": ">=24"
   },
-  "dependencies": {
+  "devDependencies": {
     "@deepseek-ai/dsh-mcp-client": "0.2.2-rc.1",
     "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
     "@deepseek-ai/dsh-action-cards": "0.2.2-rc.1",

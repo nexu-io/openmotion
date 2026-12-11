@@ -6,7 +6,7 @@ export default defineConfig({
   esbuild: { jsx: "automatic" },
   server: { fs: { allow: [fileURLToPath(new URL("../../", import.meta.url))] } },
   test: {
-    include: ["plugin/tests/**/*.test.tsx"],
+    include: ["plugin/tests/**/*.test.{ts,tsx}"],
     environment: "happy-dom",
     execArgv: ["--no-experimental-webstorage"],
   },
