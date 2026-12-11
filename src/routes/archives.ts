@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readJsonObject } from './json-body.ts';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
@@ -50,7 +51,7 @@ export function createArchivesRouter(deps: ArchivesRouterDeps): Hono<{ Variables
   // POST /motion-api/project-archives/export — Export workspace projects to S3 ZIP archive.
   app.post('/motion-api/project-archives/export', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       requestId?: string;
       projectIds?: string[];
       all?: boolean;

@@ -5249,3 +5249,36 @@ describe('Cloud API Entrypoint — OpenDesign Console URL', () => {
     assert.ok(afterRedoListing.files.includes(expectedPath));
   });
 });
+describe('Cloud API Entrypoint — Strict JSON request bodies', () => {
+  it('rejects malformed JSON on product routes with 400 instead of defaulting to an empty object', async () => {
+    const { app, config } = createApiFixture({ config: { AUTH_MODE: 'dev' } });
+    const response = await app.request('/motion-api/project-archives/export', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${config.DEV_PAT}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{not json',
+    });
+    assert.equal(response.status, 400);
+    const body = await response.json() as { code?: string };
+    assert.equal(body.code, 'INVALID_ARGUMENT');
+  });
+});describe('Cloud API Entrypoint — Strict JSON request object shape', () => {
+  it('rejects a non-object JSON body on product routes with 400', async () => {
+    const { app, config } = createApiFixture({ config: { AUTH_MODE: 'dev' } });
+    for (const payload of ['[]', 'null', '"text"', '42']) {
+      const response = await app.request('/motion-api/project-archives/export', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${config.DEV_PAT}`,
+          'Content-Type': 'application/json',
+        },
+        body: payload,
+      });
+      assert.equal(response.status, 400, `${payload} should be rejected`);
+      const body = await response.json() as { code?: string };
+      assert.equal(body.code, 'INVALID_ARGUMENT');
+    }
+  });
+});

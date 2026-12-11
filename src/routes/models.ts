@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { readJsonObject } from './json-body.ts';
 import { Hono } from 'hono';
 import { hasMinRole, hasScope, type AuthContext } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
@@ -290,7 +291,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
           status: 503,
         });
       }
-      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      const body = (await readJsonObject(c)) as Record<string, unknown>;
       const result = await deps.mediaJobs.submitGeneration(auth, body);
       return c.json(result, 202);
     } catch (error) {
@@ -357,7 +358,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
           status: 503,
         });
       }
-      const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+      const body = (await readJsonObject(c)) as Record<string, unknown>;
       const requestId = typeof body.requestId === 'string' ? body.requestId : '';
       if (!requestId) {
         throw new CloudError('INVALID_ARGUMENT', 'requestId is required to resume a media job', {
