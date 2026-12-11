@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { readFile, writeFile, rename, rm, mkdir, realpath, stat } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -10,7 +11,9 @@ import { profileManifestWithBundle, workspacePatch } from "./profile.ts";
 export { profileManifestWithBundle, workspacePatch };
 
 const execute = promisify(execFile);
-const checkout = fileURLToPath(new URL("../../", import.meta.url));
+// Resolved on demand so importing this module (for its helpers) never needs a
+// file: module URL, which test runners and other loaders may not provide.
+const checkout = () => fileURLToPath(new URL("../../", import.meta.url));
 type Options = { profile: string; dataDirectory: string; dshHome?: string; language?: string; url?: string; resume?: string };
 
 export function installationPaths(options: Options, env = process.env) {
@@ -26,6 +29,20 @@ export function installationPaths(options: Options, env = process.env) {
 export function installationActive(status: any, root: string, data: string): boolean {
   return status?.applicationRoot === root && status?.dataDirectory === data && Array.isArray(status.tools)
     && ["openmotion_get_project", "openmotion_list_templates"].every(name => status.tools.includes("mcp__openmotion__" + name));
+}
+
+/**
+ * A recorded `openmotion-dsh` dependency points at this installation only when
+ * its `file:`/`link:` spec resolves to the directory built below. A profile set
+ * up from a published tarball records that tarball instead, so its stored code
+ * would keep running while the override names this checkout.
+ */
+export function bundleDependencyPointsAt(spec: unknown, plugin: string, profileDirectory: string): boolean {
+  const relative = typeof spec === "string" ? /^(?:link|file):(.+)$/.exec(spec)?.[1] : undefined;
+  if (!relative) return false;
+  const recorded = path.resolve(profileDirectory, relative);
+  try { return realpathSync(recorded) === realpathSync(plugin); }
+  catch { return recorded === path.resolve(plugin); }
 }
 
 export async function profileModules(text: string): Promise<string[]> {
@@ -48,7 +65,7 @@ export async function profileModules(text: string): Promise<string[]> {
 export async function installDsh(options: Options) {
   assert(Number(process.versions.node.split(".")[0]) >= 24, "Use Node.js 26.11.1 for source installation (24+ required)");
   const paths = installationPaths(options);
-  const root = await realpath(checkout);
+  const root = await realpath(checkout());
   await mkdir(options.dataDirectory, { recursive: true });
   const data = await realpath(options.dataDirectory);
   assert((await stat(path.join(paths.profileDirectory, "package.json"))).isFile(), "Use an existing DSH profile");
@@ -91,7 +108,9 @@ export async function installDsh(options: Options) {
     const plugin = path.join(root, "integrations/dsh/dist/plugin");
     await buildPlugin(plugin);
     const manifest = JSON.parse(await readFile(paths.manifest, "utf8"));
-    if (manifest.dependencies?.["openmotion-dsh"] === undefined)
+    // Install the built directory unless the profile already depends on it; a
+    // dependency recorded from a tarball resolves elsewhere and must be replaced.
+    if (!bundleDependencyPointsAt(manifest.dependencies?.["openmotion-dsh"], plugin, paths.profileDirectory))
       await run(process.execPath, [dsh, "plugin", "--profile", options.profile, "add", plugin]);
     const current = await readFile(paths.manifest, "utf8");
     const selected = profileManifestWithBundle(current);

@@ -1,5 +1,9 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "vitest";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { parse } from "yaml";
+import { bundleDependencyPointsAt } from "../../install.ts";
 import { profileManifestWithBundle, workspacePatch } from "../../profile.ts";
 
 const root = "/srv/openmotion";
@@ -61,6 +65,40 @@ describe("DSH profile patch", () => {
     ]);
     expect(inherited).not.toContain("@deepseek-ai/dsh-action-cards");
     expect(await workspacePatch("[]", root, data, node)).toContain("@deepseek-ai/dsh-action-cards");
+  });
+});
+
+describe("profile bundle dependency", () => {
+  let directory: string | undefined;
+  afterEach(async () => {
+    if (directory) await rm(directory, { recursive: true, force: true });
+    directory = undefined;
+  });
+
+  async function layout() {
+    directory = await mkdtemp(path.join(tmpdir(), "openmotion-dsh-installer-"));
+    const plugin = path.join(directory, "checkout/integrations/dsh/dist/plugin");
+    const profile = path.join(directory, "profiles/web");
+    await mkdir(plugin, { recursive: true });
+    await mkdir(profile, { recursive: true });
+    return { plugin, profile };
+  }
+
+  test("accepts the recorded link to the build this installer produced", async () => {
+    const { plugin, profile } = await layout();
+    for (const scheme of ["link", "file"])
+      expect(bundleDependencyPointsAt(scheme + ":" + path.relative(profile, plugin), plugin, profile)).toBe(true);
+  });
+
+  test("reinstalls when the dependency names a published tarball or another package", async () => {
+    const { plugin, profile } = await layout();
+    const specs = [
+      undefined,
+      "^0.1.0",
+      "file:" + path.join(directory!, "openmotion-dsh-0.1.0.tgz"),
+      "link:../elsewhere",
+    ];
+    for (const spec of specs) expect(bundleDependencyPointsAt(spec, plugin, profile), String(spec)).toBe(false);
   });
 });
 
