@@ -67,6 +67,22 @@ it('rolls back a rejected optimistic caption and accepts a fresh SRT import on t
   expect(await readStudioCaptionTracks(projectId, path)).toHaveLength(1);
 });
 
+it('imports WebVTT cues separated by carriage returns', async () => {
+  const { projectId, shell } = openProject();
+  const server = orderedEditFixture(projectId, { [path]: html });
+  const subtitles = [
+    'WEBVTT', '',
+    '00:00:01.000 --> 00:00:02.000', 'First caption', '',
+    '00:00:03.000 --> 00:00:05.000', 'Second caption',
+  ].join('\r');
+
+  await editStudioCaptions(shell, { command: 'caption_add', subtitles });
+
+  expect(server.files[path]).toContain('First caption');
+  expect(server.files[path]).toContain('Second caption');
+  expect(await readStudioCaptionTracks(projectId, path)).toMatchObject([{ cueCount: 2 }]);
+});
+
 it('writes through the conditional file writer and keeps undo on the standalone file server', async () => {
   const { projectId, shell, record } = openProject();
   setCachedCloudDisklessMode(false);
