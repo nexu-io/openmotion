@@ -4,7 +4,7 @@ import { sha256Hex } from '../../src/studio/etag.ts';
 import { buildProjectZip } from '../../src/services/project-archive-service.ts';
 import { MAX_TEXT_FILE_BYTES } from '../../src/services/project-files-service.ts';
 import {
-  MIGRATION_DEMO_MAX_TEXT_BYTES, preflightMigrationArchive,
+  MIGRATION_DEMO_MAX_TEXT_BYTES, preflightMigrationArchive, cssWithoutComments,
   type MigrationPreflightReason,
 } from '../../src/services/migration-demo-preflight.ts';
 
@@ -34,15 +34,27 @@ test('frozen digest, UTF-8, metadata and text bounds fail closed', async () => {
   assert.deepEqual(await check(valid, 'motion', { title: 'x'.repeat(101) }), { outcome: 'stay_on_old', reason: 'INVALID_TITLE' });
   await rejected(zip({ 'index.html': Buffer.from(html(), 'utf16le') }), 'INVALID_UTF8');
   await rejected(zip({ 'index.html': html(), 'project.json': '{bad' }), 'INVALID_METADATA');
+  await rejected(zip({ 'index.html': html(), 'Project.json': '{"name":"Synthetic"}' }), 'INVALID_METADATA');
   await rejected(zip({ 'index.html': html(), 'hyperframes.json': '{"entry":"index.html","width":"large"}' }), 'INVALID_METADATA');
   assert.equal(MIGRATION_DEMO_MAX_TEXT_BYTES, MAX_TEXT_FILE_BYTES);
   await rejected(zip({ 'index.html': html(), 'notes.txt': Buffer.alloc(MAX_TEXT_FILE_BYTES + 1, 65) }), 'TEXT_SIZE');
+});
+
+test('CSS comment lexing preserves quoted delimiters and ordinary declarations', () => {
+  const source = '.before{content:"/*"} .caption{color:red} .after{content:"*/"}';
+  assert.equal(cssWithoutComments(source), source);
+  assert.equal(cssWithoutComments('/* actual author note */' + source), ' ' + source);
 });
 
 test('resource references and unverified runtime dependencies stay on old', async () => {
   await rejected(zip({ 'index.html': html('<img src="missing.png" data-start="0" data-duration="3">') }), 'MISSING_REFERENCE');
   await rejected(zip({ 'index.html': html(undefined, '<link rel="stylesheet" href="style.css">') }), 'MISSING_REFERENCE');
   await rejected(zip({ 'index.html': html(undefined, '<style>body{background:url(no.png)}</style>') }), 'MISSING_REFERENCE');
+  // Preserve normal quoted text containing comment delimiters. Actual
+  // comments are skipped, but the adjacent declarations still get checked.
+  const css = '/* author note */ .caption:before{content:"/* example */"} .caption{background:url(no.png)}';
+  await rejected(zip({ 'index.html': html(undefined, '<style>' + css + '</style>') }), 'MISSING_REFERENCE');
+  assert.deepEqual(await check(zip({ 'index.html': html(undefined, '<style>.caption:before{content:"/* example */"}</style>') })), { outcome: 'eligible', version: 1 });
   await rejected(zip({ 'index.html': html(undefined, '<link rel="stylesheet" href="notes.txt">'), 'notes.txt': 'not CSS' }), 'UNSUPPORTED_CONTENT');
   await rejected(zip({ 'index.html': html(), 'deck.html': '<html><body>Deck</body></html>' }), 'UNSUPPORTED_CONTENT');
   await rejected(zip({ 'index.html': html('<img src="https://example.invalid/p.png" data-start="0" data-duration="3">') }), 'OFFLINE_POLICY');
@@ -55,6 +67,8 @@ test('invalid media is never accepted, and a missing decoder fails closed', {
 }, async () => {
   const archive = zip({ 'index.html': html('<img src="bad.png" data-start="0" data-duration="3">'), 'bad.png': Buffer.from('not a PNG') });
   await rejected(archive, 'INVALID_MEDIA');
+  assert.deepEqual(await preflightMigrationArchive({ title: 'Synthetic', bytes: archive.length,
+    archiveSha256: sha256Hex(archive), archive }, 'ffmpeg'), { outcome: 'stay_on_old', reason: 'PREFLIGHT_UNAVAILABLE' });
   assert.deepEqual(await preflightMigrationArchive({ title: 'Synthetic', bytes: archive.length,
     archiveSha256: sha256Hex(archive), archive }, '/nonexistent-demo-decoder'), { outcome: 'stay_on_old', reason: 'PREFLIGHT_UNAVAILABLE' });
 });

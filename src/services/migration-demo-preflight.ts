@@ -179,9 +179,33 @@ function reference(files: ReadonlyMap<string, Buffer>, owner: string, raw: strin
   if (!resolved || !files.has(resolved)) hold('MISSING_REFERENCE');
   return resolved;
 }
+/** Internal CSS lexical step for the conservative demo dependency scan. */
+export function cssWithoutComments(css: string): string {
+  // A comment marker inside a CSS quoted value is text, not a comment.
+  // Keep the original string tokens and reject unknown escape syntax.
+  let text = '', quote: string | undefined;
+  for (let i = 0; i < css.length; i++) {
+    const char = css[i]!;
+    if (char === '\\') hold('OFFLINE_POLICY');
+    if (quote) {
+      text += char;
+      if (char === quote) quote = undefined;
+    } else if (char === '"' || char === "'") {
+      quote = char;
+      text += char;
+    } else if (char === '/' && css[i + 1] === '*') {
+      const end = css.indexOf('*/', i + 2);
+      if (end < 0) hold('RENDER_LINT');
+      text += ' ';
+      i = end + 1;
+    } else text += char;
+  }
+  if (quote) hold('RENDER_LINT');
+  return text;
+}
 function checkCss(files: ReadonlyMap<string, Buffer>, owner: string, css: string) {
   // Unsupported CSS escapes or indirection are held rather than guessed.
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const text = cssWithoutComments(css);
   if (text.includes('\\') || /@import\s+(?!url\s*\()/i.test(text) || /(?:image-set|image|src)\s*\(/i.test(text) || /(?:https?|file|blob|data):|\/\//i.test(text)) hold('OFFLINE_POLICY');
   const urls = [...text.matchAll(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^()"'\s]+))\s*\)/gi)];
   if (urls.length !== [...text.matchAll(/url\s*\(/gi)].length) hold('OFFLINE_POLICY');
@@ -289,7 +313,11 @@ function stringList(value: unknown): value is string[] { return Array.isArray(va
 function checkMetadata(files: ReadonlyMap<string, Buffer>, name: string, source: string) {
   let data: unknown;
   try { data = JSON.parse(source.trim()); } catch { hold('INVALID_METADATA'); }
-  if (!['project.json', 'meta.json', 'hyperframes.json', 'motion-project.json', 'motion-assets.json', 'DESIGN-MANIFEST.json'].includes(name)) return;
+  const markers = ['project.json', 'meta.json', 'hyperframes.json', 'motion-project.json', 'motion-assets.json', 'DESIGN-MANIFEST.json'];
+  if (!markers.includes(name)) {
+    if (markers.some(marker => marker.toLowerCase() === name.toLowerCase())) hold('INVALID_METADATA');
+    return;
+  }
   if (!object(data)) hold('INVALID_METADATA');
   for (const key of ['name', 'title', 'namingLanguage']) if (key in data && (typeof data[key] !== 'string' || !(data[key] as string).trim())) hold('INVALID_METADATA');
   if ('kind' in data && typeof data.kind !== 'string') hold('INVALID_METADATA');
@@ -327,7 +355,7 @@ function checkMetadata(files: ReadonlyMap<string, Buffer>, name: string, source:
   if ('schemaVersion' in data && data.schemaVersion !== 1 || 'version' in data && data.version !== 1) hold('INVALID_METADATA');
 }
 
-export async function preflightMigrationArchive(input: PreflightInput, ffmpeg = process.env.MOTION_MIGRATION_DEMO_FFMPEG ?? 'ffmpeg'): Promise<MigrationPreflightResult> {
+export async function preflightMigrationArchive(input: PreflightInput, ffmpeg = process.env.MOTION_MIGRATION_DEMO_FFMPEG): Promise<MigrationPreflightResult> {
   try {
     if (input.title.length > 100) hold('INVALID_TITLE');
     try { validateProjectTitle(input.title); } catch { hold('INVALID_TITLE'); }
@@ -387,8 +415,11 @@ export async function preflightMigrationArchive(input: PreflightInput, ffmpeg = 
       revision: input.archiveSha256, files: records, textContents: texts });
     const lint = await lintProjectInMemory(virtual);
     if (lint.totalErrors || lint.blocksRender) hold('RENDER_LINT');
+    // In this isolated demo, media checks require the operator's explicit
+    // local decoder. Never select an arbitrary executable from PATH.
+    if (media.size && (!ffmpeg || !path.isAbsolute(ffmpeg))) hold('PREFLIGHT_UNAVAILABLE');
     const deadline = Date.now() + 60_000;
-    for (const { data, format } of media.values()) await decodeMedia(data, format, ffmpeg, deadline - Date.now());
+    for (const { data, format } of media.values()) await decodeMedia(data, format, ffmpeg!, deadline - Date.now());
     return { outcome: 'eligible', version: MIGRATION_PREFLIGHT_VERSION };
   } catch (error) {
     return { outcome: 'stay_on_old', reason: error instanceof StayOnOld ? error.reason : 'PREFLIGHT_UNAVAILABLE' };
