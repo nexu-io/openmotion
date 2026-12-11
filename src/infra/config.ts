@@ -105,6 +105,53 @@ function validateOidcTrustedHosts(config: AppConfig): void {
   }
 }
 
+// OpenDesign upstream URLs are called server-to-server with the `x-internal-token` header, so
+// plaintext HTTP is acceptable only on loopback, and for the dedicated One Tap S2S variable also
+// on an in-cluster DNS name. Anything else would put the token on the wire in clear text.
+const LOOPBACK_CONFIG_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+
+function isLoopbackConfigHost(hostname: string): boolean {
+  return LOOPBACK_CONFIG_HOSTS.has(hostname.trim().toLowerCase());
+}
+
+function isClusterInternalConfigHost(hostname: string): boolean {
+  // A trailing dot is the fully-qualified spelling of the same name.
+  const host = hostname.trim().toLowerCase().replace(/\.$/, '');
+  if (isLoopbackConfigHost(host)) return true;
+  // Only cluster service names qualify. A bare label or a `.local` name resolves through the host's
+  // DNS search domains or multicast DNS, so either can reach a LAN or corporate host instead of a pod.
+  return host.endsWith('.svc') || host.endsWith('.svc.cluster.local');
+}
+
+function assertHttpsOrInternalUpstream(
+  name: string,
+  value: string | undefined,
+  options: { allowClusterInternal?: boolean } = {},
+): void {
+  if (!value) return;
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`INVALID_CONFIG (${name}): must be an absolute URL`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(
+      `INVALID_CONFIG (${name}): must not embed credentials; the internal token is sent as a header`,
+    );
+  }
+  if (parsed.protocol === 'https:') return;
+  const internal = options.allowClusterInternal
+    ? isClusterInternalConfigHost(parsed.hostname)
+    : isLoopbackConfigHost(parsed.hostname);
+  if (parsed.protocol === 'http:' && internal) return;
+  throw new Error(
+    `INVALID_CONFIG (${name}): must use https (plaintext http is allowed only on loopback${
+      options.allowClusterInternal ? ' or an in-cluster service name' : ''
+    }): ${value}`,
+  );
+}
+
 const rawConfigSchema = z.object({
   // Core service
   APP_PUBLIC_ORIGIN: z.string().url().default('http://127.0.0.1:4173'),
@@ -263,6 +310,16 @@ export function parseConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
 
   validateOidcTrustedHosts(config);
+
+  // Keep the internal service token on TLS unless the upstream is loopback or in-cluster.
+  assertHttpsOrInternalUpstream('OPENDESIGN_API_URL', config.OPENDESIGN_API_URL);
+  assertHttpsOrInternalUpstream('OPENDESIGN_LINK_URL', config.OPENDESIGN_LINK_URL);
+  assertHttpsOrInternalUpstream('OPENDESIGN_ASR_URL', config.OPENDESIGN_ASR_URL);
+  assertHttpsOrInternalUpstream(
+    'OPENDESIGN_ONE_TAP_INTERNAL_URL',
+    config.OPENDESIGN_ONE_TAP_INTERNAL_URL,
+    { allowClusterInternal: true },
+  );
 
   // OpenDesign internal token requirement when live gateway mode is active on api or media worker.
   if (

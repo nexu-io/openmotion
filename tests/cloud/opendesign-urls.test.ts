@@ -71,6 +71,64 @@ test('deriveOpenDesignConsoleUrlFromOrigin and deriveOpenDesignPricingOrigin hon
   );
 });
 
+test('parseConfig keeps the OpenDesign internal token on TLS outside loopback and in-cluster hosts', () => {
+  // Plaintext loopback stays valid for local development.
+  assert.equal(
+    parseConfig(baseDevEnv({ OPENDESIGN_API_URL: 'http://127.0.0.1:8080' })).OPENDESIGN_API_URL,
+    'http://127.0.0.1:8080',
+  );
+
+  // A public plaintext upstream would carry `x-internal-token` in clear text to a remote host.
+  assert.throws(
+    () => parseConfig(baseDevEnv({ OPENDESIGN_API_URL: 'http://amr-api.example.com' })),
+    /INVALID_CONFIG \(OPENDESIGN_API_URL\)/,
+  );
+  assert.throws(
+    () => parseConfig(baseDevEnv({ OPENDESIGN_LINK_URL: 'http://amr-link.example.com' })),
+    /INVALID_CONFIG \(OPENDESIGN_LINK_URL\)/,
+  );
+  assert.throws(
+    () => parseConfig(baseDevEnv({ OPENDESIGN_ASR_URL: 'http://asr.example.com' })),
+    /INVALID_CONFIG \(OPENDESIGN_ASR_URL\)/,
+  );
+
+  // The dedicated One Tap S2S URL keeps its documented in-cluster plaintext form, including the
+  // fully-qualified spelling with a trailing dot ...
+  assert.equal(
+    parseConfig(
+      baseDevEnv({ OPENDESIGN_ONE_TAP_INTERNAL_URL: 'http://amr-api.nexu.svc.cluster.local:18080' }),
+    ).OPENDESIGN_ONE_TAP_INTERNAL_URL,
+    'http://amr-api.nexu.svc.cluster.local:18080',
+  );
+  assert.equal(
+    parseConfig(
+      baseDevEnv({ OPENDESIGN_ONE_TAP_INTERNAL_URL: 'http://amr-api.nexu.svc.cluster.local.:18080' }),
+    ).OPENDESIGN_ONE_TAP_INTERNAL_URL,
+    'http://amr-api.nexu.svc.cluster.local.:18080',
+  );
+
+  // ... but plaintext is never accepted for a public host, a bare service label, or an mDNS name:
+  // those resolve through the host's search domains or multicast DNS and can land on a LAN host.
+  for (const refused of [
+    'http://amr-api.open-design.ai',
+    'http://amr-api',
+    'http://amr-api.local',
+    'http://amr-api.internal:18080',
+  ]) {
+    assert.throws(
+      () => parseConfig(baseDevEnv({ OPENDESIGN_ONE_TAP_INTERNAL_URL: refused })),
+      /INVALID_CONFIG \(OPENDESIGN_ONE_TAP_INTERNAL_URL\)/,
+      `expected refusal for ${refused}`,
+    );
+  }
+
+  // Credentials inside the URL are refused: the token travels in a header, not userinfo.
+  assert.throws(
+    () => parseConfig(baseDevEnv({ OPENDESIGN_API_URL: 'https://user:pass@amr-api.example.com' })),
+    /INVALID_CONFIG \(OPENDESIGN_API_URL\)/,
+  );
+});
+
 test('parseConfig derives OPENDESIGN_CONSOLE_URL from APP_PUBLIC_ORIGIN unless explicitly overridden', () => {
   // Default localhost -> prod console
   assert.equal(parseConfig(baseDevEnv()).OPENDESIGN_CONSOLE_URL, 'https://open-design.ai/cloud');
