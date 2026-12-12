@@ -30,6 +30,7 @@ for (const { ffmpeg, ffprobe, expected } of [
     }
     const args = ["--noprofile", "--norc", "-eo", "pipefail", "-c", command];
     const result = spawnSync("/bin/bash", args, {
+      cwd: new URL("../../", import.meta.url),
       encoding: "utf8",
       env: {
         PATH: dir,

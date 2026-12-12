@@ -18,8 +18,9 @@ if (unavailable.length) {
   console.error(
     `Cloud tests require working media tools. Missing or unusable: ${unavailable.join(", ")}.\n` +
       "Install FFmpeg (macOS: brew install ffmpeg, Ubuntu: sudo apt-get install ffmpeg) " +
-      "or set HYPERFRAMES_FFMPEG_PATH and HYPERFRAMES_FFPROBE_PATH to the executables. " +
-      "Check that ffmpeg -version and ffprobe -version work.",
+      "or set HYPERFRAMES_FFMPEG_PATH and HYPERFRAMES_FFPROBE_PATH to the executables.\n" +
+      "If already installed, check for FFMPEG_PATH, FFPROBE_PATH or .tools/ffmpeg overrides " +
+      "and run each selected executable with -version.",
   );
   process.exitCode = 1;
 }
