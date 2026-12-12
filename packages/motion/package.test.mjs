@@ -222,7 +222,7 @@ test("the Explore startup graph describes only emitted static dependencies", () 
   assert.ok(
     [...route.scripts].every(
       (file) =>
-        !/^(?:MotionStudioHost|McpConnectionPage|registrar|webmcp-tools|deferredGlyphs)-/.test(
+        !/^(?:MotionStudioHost|McpConnectionPage|registrar|webmcp-tools|deferredGlyphs|CrashFeedbackPrompt|StudioFeedbackCard|thumbnailScheduler|templateHandoff)-/.test(
           file,
         ),
     ),

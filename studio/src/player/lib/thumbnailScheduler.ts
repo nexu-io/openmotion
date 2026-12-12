@@ -1,3 +1,4 @@
+import { subscribePreviewActivity } from "../previewReloading";
 import { TIMELINE_VIEWPORT_BUDGETS, type TimelineViewportBudgets } from "./timelineViewportBudgets";
 
 export type ThumbnailPriority = "overscan" | "visible" | "interaction";
@@ -735,3 +736,4 @@ export class ThumbnailScheduler {
 }
 
 export const thumbnailScheduler = new ThumbnailScheduler();
+subscribePreviewActivity((changing) => thumbnailScheduler.setPreviewReloading(changing));

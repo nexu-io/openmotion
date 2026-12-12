@@ -2,8 +2,6 @@ import { createElement, useCallback, useState, type ComponentType } from "react"
 import { newCampaignEntryId } from "../campaignAttribution";
 import type { ExploreFilters } from "./campaign.shellBridge";
 import { BlackFridayTopBanner as TopBanner } from "./BlackFridayTopBanner";
-import { ExploreBlackFridayHero as ExploreHero } from "./ExploreBlackFridayHero";
-import { ExploreBlackFridaySpotlight as ExploreSpotlight } from "./ExploreBlackFridaySpotlight";
 import { Magi2LaunchModal as LaunchModal } from "./Magi2LaunchModal";
 import { ModelHubCampaignLink as HubLink } from "./ModelHubCampaignLink";
 import { campaignPlacement, useHostedCampaign } from "./hostedCampaign";
@@ -104,12 +102,5 @@ function campaignComponent<Props extends object>(
 }
 
 export const BlackFridayTopBanner = campaignComponent(TopBanner, campaignPlacement.banner);
-export const ExploreBlackFridayHero = campaignComponent<
-  NonNullable<Parameters<typeof ExploreHero>[0]>
->(ExploreHero, campaignPlacement.hero);
-export const ExploreBlackFridaySpotlight = campaignComponent(
-  ExploreSpotlight,
-  campaignPlacement.hero,
-);
 export const Magi2LaunchModal = campaignComponent(LaunchModal, campaignPlacement.modal);
 export const ModelHubCampaignLink = campaignComponent(HubLink, campaignPlacement.hub);

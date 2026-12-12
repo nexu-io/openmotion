@@ -1,10 +1,9 @@
-import { thumbnailScheduler } from "./lib/thumbnailScheduler";
-
 let reloading = false;
 let reloadRequested = false;
 let scriptWrites = { pending: 0 };
 let mountedRoot: HTMLElement | null | undefined;
 const scriptWriteListeners = new Set<() => void>();
+const previewActivityListeners = new Set<(changing: boolean) => void>();
 
 export function bindMountedPreviewRoot(root: HTMLElement): () => void {
   mountedRoot = root;
@@ -24,12 +23,17 @@ export function subscribePreviewScriptWrites(listener: () => void) {
 let givenUp = false;
 
 const changing = () => reloading || reloadRequested || scriptWrites.pending > 0;
+export function subscribePreviewActivity(listener: (changing: boolean) => void) {
+  previewActivityListeners.add(listener);
+  listener(changing());
+  return () => { previewActivityListeners.delete(listener); };
+}
 const previewRoot = () => mountedRoot === undefined ? globalThis.document?.documentElement ?? null : mountedRoot;
 const noteIdle = (root = previewRoot()) => {
   if (!changing()) givenUp = false;
   // Scene swaps and pending saves use the same server as composition thumbnails.
   // Reserve it for the preview from the request through the final painted frame.
-  thumbnailScheduler.setPreviewReloading(changing());
+  for (const listener of previewActivityListeners) listener(changing());
   if (root?.isConnected && root === previewRoot()) {
     root.toggleAttribute("data-preview-changing", isPreviewChanging());
   }

@@ -3,6 +3,8 @@ import { getCachedCloudDisklessMode } from "./runtime/cloudRuntime";
 import { motionApi, type ProjectCatalog, type WorkspaceStatus } from "./useWorkspace";
 import { isEditableTemplate, type GalleryTemplate } from "../../../shared/catalog";
 import { formatLocalizedTemplateHandoff } from "../../../shared/template-prompts";
+import { TemplatePreparationBlockedError } from "./templatePreparation";
+export { TemplatePreparationBlockedError } from "./templatePreparation";
 
 const enabledKey = "motion.template-handoff.preview";
 const resultKey = "motion.template-handoff.results";
@@ -29,8 +31,6 @@ type TemplateProjectRequest = Pick<
   PreparedTemplateProject,
   "templateId" | "originalProjectId" | "requestId"
 >;
-/** The edit guard or template catalog confirmed that no independent project was created. */
-export class TemplatePreparationBlockedError extends Error {}
 export function pendingTemplateProjects(): TemplateProjectRequest[] {
   try {
     const value: unknown = JSON.parse(motionSessionStorage.getItem(pendingKey) || "[]");

@@ -47,18 +47,20 @@ afterEach(() => {
   consoleError.mockRestore();
 });
 
-const renderCrashed = () =>
-  act(() => {
+const renderCrashed = async () => {
+  await act(async () => {
     root.render(
       <StudioErrorBoundary>
         <Boom />
       </StudioErrorBoundary>,
     );
   });
+  await act(async () => { await vi.dynamicImportSettled(); });
+};
 
 describe("StudioErrorBoundary", () => {
-  it("shows the crash screen with the error message and both recovery paths", () => {
-    renderCrashed();
+  it("shows the crash screen with the error message and both recovery paths", async () => {
+    await renderCrashed();
     expect(container.textContent).toContain("Something went wrong");
     expect(container.textContent).not.toContain("timeline exploded");
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="Error details"]')!.click());
@@ -67,15 +69,15 @@ describe("StudioErrorBoundary", () => {
     expect(container.textContent).toContain("Refresh this page in your browser.");
   });
 
-  it("asks what the user was doing, since the stack trace cannot say", () => {
-    renderCrashed();
+  it("asks what the user was doing, since the stack trace cannot say", async () => {
+    await renderCrashed();
     const card = container.querySelector('[aria-label="Send feedback to the HyperFrames team"]');
     expect(card).not.toBeNull();
     expect(card?.textContent).toContain("Studio crashed. What were you doing?");
   });
 
-  it("offers one-tap answers instead of a 0-10 score", () => {
-    renderCrashed();
+  it("offers one-tap answers instead of a 0-10 score", async () => {
+    await renderCrashed();
     const card = container.querySelector('[aria-label="Send feedback to the HyperFrames team"]');
     const chips = [...(card?.querySelectorAll("button") ?? [])]
       .map((b) => b.textContent?.trim())
@@ -86,8 +88,8 @@ describe("StudioErrorBoundary", () => {
     expect(card?.querySelector('input[name="hf-studio-feedback-rating"]')).toBeNull();
   });
 
-  it("reports the crash prompt to telemetry so the funnel is visible", () => {
-    renderCrashed();
+  it("reports the crash prompt to telemetry so the funnel is visible", async () => {
+    await renderCrashed();
     expect(trackStudioFeedbackShown).toHaveBeenCalledWith(
       expect.objectContaining({ reason: "crash" }),
     );
@@ -98,9 +100,9 @@ describe("StudioErrorBoundary", () => {
     );
   });
 
-  it("stays quiet when the user already gave feedback recently", () => {
+  it("stays quiet when the user already gave feedback recently", async () => {
     localStorage.setItem("hyperframes-studio:feedbackAnsweredAt", String(Date.now()));
-    renderCrashed();
+    await renderCrashed();
     // The crash screen itself still works; only the ask is suppressed.
     expect(container.textContent).toContain("Something went wrong");
     expect(
@@ -123,8 +125,9 @@ it("localizes crash recovery inside the product host and respects its feedback s
   expect(container.querySelector('[aria-label="Send feedback to the HyperFrames team"]')).toBeNull();
 });
 
-it("localizes Chinese crash prompts, chips and hints without changing answer IDs", () => {
-  act(() => root.render(<I18nProvider initialLocale="zh-CN"><StudioErrorBoundary><Boom /></StudioErrorBoundary></I18nProvider>));
+it("localizes Chinese crash prompts, chips and hints without changing answer IDs", async () => {
+  await act(async () => root.render(<I18nProvider initialLocale="zh-CN"><StudioErrorBoundary><Boom /></StudioErrorBoundary></I18nProvider>));
+  await act(async () => { await vi.dynamicImportSettled(); });
   expect(container.textContent).toContain('编辑器崩溃了。你刚才在做什么？');
   expect(container.textContent).toContain('选择一项，或填写其他情况。');
   expect(container.querySelector('input')?.placeholder).toBe(translate('zh-CN', 'The last thing you touched'));

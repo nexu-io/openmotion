@@ -9,6 +9,7 @@ import {
   previewReloadBegun,
   requestPreviewReload,
   setPreviewReloading,
+  subscribePreviewActivity,
   whileScriptWrites,
 } from "./previewReloading";
 
@@ -18,6 +19,18 @@ afterEach(() => {
 });
 
 describe("the preview is changing", () => {
+  it("reports the current hold to a listener loaded during a preview change", () => {
+    requestPreviewReload();
+    const listener = vi.fn();
+    const stop = subscribePreviewActivity(listener);
+    expect(listener).toHaveBeenLastCalledWith(true);
+    giveUpOnPreviewChange();
+    expect(listener).toHaveBeenLastCalledWith(true);
+    previewReloadBegun();
+    expect(listener).toHaveBeenLastCalledWith(false);
+    stop();
+  });
+
   function queueComposition() {
     const load = vi.fn<ThumbnailRequest["load"]>(async () => ({
       value: { kind: "image", url: "poster", aspect: 1 }, weight: 1,
