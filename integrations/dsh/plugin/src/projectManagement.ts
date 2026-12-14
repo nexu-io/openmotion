@@ -14,8 +14,16 @@ export type ProjectManagementCommand = {
   expectedTitle?: string;
 };
 
+export type ProjectCreationCommand = {
+  expectedRevision: string;
+  expectedProjectId: string;
+  title: string;
+  instruction?: string;
+};
+
 const PROJECT_ID = /^(project|[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
 const REQUEST_ID = /^[\w-]{1,100}$/;
+const REVISION = /^[a-f0-9]{64}$/;
 const ACTIONS = new Set<ProjectManagementAction>([
   "info",
   "rename",
@@ -53,4 +61,20 @@ export function projectManagementArguments(
     return { action, projectId: args.projectId, requestId: args.requestId, title: args.title };
   }
   return { action, projectId: args.projectId, requestId: args.requestId };
+}
+
+/** New blank fallback for the last active project. All fields are local and bounded. */
+export function projectCreationArguments(input: unknown): ProjectCreationCommand | null {
+  const body = record(input);
+  if (!body) return null;
+  if (typeof body.expectedRevision !== "string" || !REVISION.test(body.expectedRevision)) return null;
+  if (typeof body.expectedProjectId !== "string" || !PROJECT_ID.test(body.expectedProjectId)) return null;
+  if (typeof body.title !== "string" || !body.title.length || body.title.length > 100) return null;
+  if (body.instruction !== undefined && (typeof body.instruction !== "string" || body.instruction.length > 8000)) return null;
+  return {
+    expectedRevision: body.expectedRevision,
+    expectedProjectId: body.expectedProjectId,
+    title: body.title,
+    ...(body.instruction === undefined ? {} : { instruction: body.instruction }),
+  };
 }

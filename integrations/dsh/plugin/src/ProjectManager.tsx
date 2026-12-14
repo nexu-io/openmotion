@@ -49,6 +49,36 @@ async function manageProject(input: Record<string, unknown>): Promise<Record<str
   return payload ?? {};
 }
 
+async function createReplacementProject(expectedProjectId: string): Promise<void> {
+  const statusResponse = await fetch("/openmotion-dsh/data/motion-api/project/status", { cache: "no-store" });
+  let status: Record<string, unknown> | null = null;
+  try {
+    const value: unknown = await statusResponse.json();
+    if (value && typeof value === "object") status = value as Record<string, unknown>;
+  } catch {}
+  if (!statusResponse.ok) {
+    throw new Error(typeof status?.error === "string" ? status.error : "Project action failed");
+  }
+  if (typeof status?.revision !== "string") throw new Error("Could not read the current project state");
+  const response = await fetch("/openmotion-dsh/data/motion-api/projects", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      expectedRevision: status.revision,
+      expectedProjectId,
+      title: "New project",
+    }),
+  });
+  let payload: Record<string, unknown> | null = null;
+  try {
+    const value: unknown = await response.json();
+    if (value && typeof value === "object") payload = value as Record<string, unknown>;
+  } catch {}
+  if (!response.ok) {
+    throw new Error(typeof payload?.error === "string" ? payload.error : "Could not create a replacement project");
+  }
+}
+
 export function ProjectManager({ projects, loading, currentProjectId, onClose, onOpen, reload }: ManagerProps) {
   const [tab, setTab] = useState<"projects" | "trash">("projects");
   const [query, setQuery] = useState("");
@@ -59,6 +89,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   const [renaming, setRenaming] = useState<{ project: ProjectSummary; title: string; expectedTitle: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProjectSummary[] | null>(null);
   const [keepOne, setKeepOne] = useState<KeepOneDialog | null>(null);
+  const [trashLast, setTrashLast] = useState<ProjectSummary[] | null>(null);
   const selectAll = useRef<HTMLInputElement>(null);
   const active = projects.filter((project) => !project.trashedAt);
   const trashed = projects.filter((project) => project.trashedAt);
@@ -90,14 +121,15 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   useEffect(() => {
     const closeTop = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || busy) return;
-      if (keepOne) setKeepOne(null);
+      if (trashLast) setTrashLast(null);
+      else if (keepOne) setKeepOne(null);
       else if (confirmDelete) setConfirmDelete(null);
       else if (renaming) setRenaming(null);
       else onClose();
     };
     window.addEventListener("keydown", closeTop);
     return () => window.removeEventListener("keydown", closeTop);
-  }, [busy, confirmDelete, keepOne, renaming, onClose]);
+  }, [busy, confirmDelete, keepOne, renaming, trashLast, onClose]);
 
   function chooseTab(next: "projects" | "trash") {
     if (busy || next === tab) return;
@@ -184,13 +216,35 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
         setKeepOne({ targets, keepId });
         return;
       }
-      setNotice({
-        kind: "error",
-        text: "This is the only active project. Create another project or restore one before moving it to Trash.",
-      });
+      setNotice(null);
+      setTrashLast(targets);
       return;
     }
     await performLifecycle(action, targets);
+  }
+
+  async function trashLastActive() {
+    if (!trashLast || busy) return;
+    const targets = trashLast;
+    setTrashLast(null);
+    setBusy(true);
+    setNotice(null);
+    try {
+      setBusyText("Creating a blank replacement project…");
+      await createReplacementProject(targets[0].id);
+      setBusyText("Moving the last active project to Trash…");
+      await manageProject({ action: "trash", projectId: targets[0].id, requestId: newRequestId("trash") });
+      setSelected(new Set());
+      setBusyText("Refreshing project list…");
+      await reload();
+      setNotice({ kind: "status", text: "Project moved to Trash. A new blank project is ready." });
+    } catch (error) {
+      await reload();
+      setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
+    } finally {
+      setBusy(false);
+      setBusyText("");
+    }
   }
 
   async function performLifecycle(action: LifecycleAction, targets: ProjectSummary[]) {
@@ -320,6 +374,19 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
               <button type="submit" className="ui-button ui-button--primary ui-button--sm" disabled={busy || !renaming.title.trim()}>{busy ? "Saving…" : "Save"}</button>
             </div>
           </form>
+        </div>
+      )}
+      {trashLast && (
+        <div className="omd-manager-subdialog-backdrop">
+          <section className="omd-manager-subdialog" role="dialog" aria-modal="true" aria-labelledby="omd-trash-last-title">
+            <h3 id="omd-trash-last-title">Move the last active project to Trash?</h3>
+            <p>OpenMotion needs at least one active project. It will create a new blank project first, then move “{trashLast[0].title}” to Trash.</p>
+            <p className="omd-manager-hint">You can permanently delete the old project from Trash afterward.</p>
+            <div className="omd-manager-subdialog-actions">
+              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setTrashLast(null)}>Cancel</button>
+              <button type="button" className="ui-button ui-button--primary ui-button--sm" disabled={busy} onClick={() => void trashLastActive()}>Create blank project and move to Trash</button>
+            </div>
+          </section>
         </div>
       )}
       {keepOne && (

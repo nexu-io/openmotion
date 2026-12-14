@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { studioOrigin } from "../../config.ts";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { registerOpenMotionTemplateCards } from "./templateRecommendationCards.ts";
-import { projectManagementArguments } from "./projectManagement.ts";
+import { projectCreationArguments, projectManagementArguments } from "./projectManagement.ts";
 import style from "./style.css";
 
 export type Config = {
@@ -182,11 +182,44 @@ export async function apply(ctx: HostContext, config: Config) {
         };
         const listing =
           req.method === "GET" &&
-          ["/motion-api/projects", "/api/template-catalog"].includes(endpoint);
+          ["/motion-api/projects", "/api/template-catalog", "/motion-api/project/status"].includes(endpoint);
         if (listing) {
           try {
             const response = await fetch(origin + endpoint + url.search, {
               signal: AbortSignal.timeout(20_000),
+              redirect: "error",
+            });
+            const body = await response.text();
+            res.writeHead(response.status, {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+            });
+            res.end(body);
+          } catch { unavailable(); }
+          return;
+        }
+        if (endpoint === "/motion-api/projects" && req.method === "POST") {
+          let args = null;
+          try {
+            args = projectCreationArguments(JSON.parse(await requestText(req)));
+          } catch { args = null; }
+          if (!args) {
+            res.writeHead(400, {
+              "Content-Type": "application/json",
+              "Cache-Control": "no-store",
+            });
+            res.end(JSON.stringify({ error: "Unsupported project creation request." }));
+            return;
+          }
+          try {
+            const response = await fetch(origin + endpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Origin: new URL(origin).origin,
+              },
+              body: JSON.stringify(args),
+              signal: AbortSignal.timeout(120_000),
               redirect: "error",
             });
             const body = await response.text();

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { projectManagementArguments } from "../src/projectManagement";
+import { projectCreationArguments, projectManagementArguments } from "../src/projectManagement";
 
 const id = "11111111-1111-4111-8111-111111111111";
 const call = (action: string, extra: Record<string, unknown> = {}) => ({
@@ -29,4 +29,16 @@ it("rejects management calls outside the DSH manager bridge", () => {
   expect(projectManagementArguments(call("rename", { title: "New name" }))).toBeNull();
   expect(projectManagementArguments(call("rename", { title: "x".repeat(101), expectedTitle: "Old" }))).toBeNull();
   expect(projectManagementArguments(call("duplicate", { title: "" }))).toBeNull();
+});
+
+it("accepts only the bounded blank-project creation request", () => {
+  const valid = { expectedRevision: "a".repeat(64), expectedProjectId: id, title: "New project", ignored: "drop" };
+  expect(projectCreationArguments(valid)).toEqual({ expectedRevision: "a".repeat(64), expectedProjectId: id, title: "New project" });
+  expect(projectCreationArguments({ ...valid, instruction: "Make a short intro" })).toMatchObject({ instruction: "Make a short intro" });
+  expect(projectCreationArguments({ ...valid, expectedRevision: "short" })).toBeNull();
+  expect(projectCreationArguments({ ...valid, expectedProjectId: "/tmp/outside" })).toBeNull();
+  expect(projectCreationArguments({ ...valid, title: "" })).toBeNull();
+  expect(projectCreationArguments({ ...valid, title: "x".repeat(101) })).toBeNull();
+  expect(projectCreationArguments({ ...valid, instruction: 3 })).toBeNull();
+  expect(projectCreationArguments(null)).toBeNull();
 });

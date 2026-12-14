@@ -27,9 +27,17 @@ type TestProject = { id: string; title: string; trashedAt?: number };
 function managerBackend(initial: TestProject[], beforeAction?: (args: Record<string, any>) => Promise<void> | void) {
   let projects = initial.map(project => ({ ...project }));
   const posts: { name: string; arguments: Record<string, unknown> }[] = [];
+  const creates: Record<string, any>[] = [];
   let copies = 0;
+  let created = 0;
   const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.includes("template-catalog")) return Response.json({ items: [] });
+    if (url.includes("/motion-api/project/status")) return Response.json({ revision: "a".repeat(64), projectId: projects.find(project => !project.trashedAt)?.id || "" });
+    if (url.includes("/motion-api/projects") && init?.method === "POST") {
+      const body = JSON.parse(String(init.body || "{}")); creates.push(body); created += 1;
+      projects.push({ id: "new-" + created, title: body.title || "New project" });
+      return Response.json({ projectId: "new-" + created }, { status: 201 });
+    }
     if (url.includes("/phase1/call")) {
       const payload = JSON.parse(String(init?.body || "{}")) as { name: string; arguments: Record<string, any> };
       posts.push(payload);
@@ -56,7 +64,7 @@ function managerBackend(initial: TestProject[], beforeAction?: (args: Record<str
     return Response.json({});
   });
   vi.stubGlobal("fetch", fetcher);
-  return { fetcher, posts };
+  return { fetcher, posts, creates };
 }
 
 function buttonByText(text: string) {
@@ -244,7 +252,7 @@ it("renames with the expected title and duplicates a project", async () => {
   expect(document.querySelector('input[aria-label="Select Alpha Renamed (copy)"]')).not.toBeNull();
 });
 
-it("filters manager rows and refuses to move the last active project to Trash", async () => {
+it("filters rows and creates a blank replacement when the last active project is moved to Trash", async () => {
   const backend = managerBackend([{ id: "alpha", title: "Alpha" }, { id: "beta", title: "Beta" }]);
   await act(async () => mount());
   await flush();
@@ -261,9 +269,22 @@ it("filters manager rows and refuses to move the last active project to Trash", 
   await act(async () => { setInputValue(search, ""); });
   await act(async () => { checkboxByLabel("Select visible projects").click(); });
   await act(async () => { buttonByLabel("Move selected projects to Trash").click(); });
-  await flush();
+  const lastDialog = document.querySelector("[role=dialog][aria-labelledby=omd-trash-last-title]") as HTMLElement | null;
+  expect(lastDialog).not.toBeNull();
+  expect(lastDialog!.textContent).toContain("Move the last active project to Trash?");
+  expect(lastDialog!.textContent).toContain("new blank project");
   expect(backend.posts).toHaveLength(1);
-  expect(document.body.textContent).toContain("This is the only active project. Create another project or restore one before moving it to Trash.");
+  await act(async () => {
+    [...lastDialog!.querySelectorAll("button")].find(button => button.textContent?.includes("Create blank project and move to Trash"))!.click();
+  });
+  await flush();
+  await flush();
+  await flush();
+  expect(backend.creates).toHaveLength(1);
+  expect(backend.creates[0]).toMatchObject({ expectedRevision: "a".repeat(64), expectedProjectId: "alpha", title: "New project" });
+  expect(backend.posts[1].arguments).toMatchObject({ action: "trash", projectId: "alpha" });
+  expect(document.querySelector('input[aria-label="Select New project"]')).not.toBeNull();
+  expect(document.body.textContent).toContain("Project moved to Trash. A new blank project is ready.");
 });
 
 it("offers a keep-one chooser instead of a dead-end error when selecting all active projects", async () => {
