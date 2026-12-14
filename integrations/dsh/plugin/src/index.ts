@@ -36,12 +36,15 @@ type HostContext = Parameters<McpClient["apply"]>[0] & {
  * its own install, which keeps older layouts working.
  */
 export async function loadCheckoutModule<T>(root: string, specifier: string): Promise<T> {
-  const bases = [path.join(root, "integrations/dsh/package.json")];
+  const bases: string[] = [];
   try {
+    // Prefer the DSH packages installed beside this built plugin, which is the
+    // matching copy when a source checkout links the plugin into a profile.
     bases.push(fileURLToPath(new URL("../package.json", import.meta.url)));
   } catch {
     // A test runner or other non-file loader has no package directory to add.
   }
+  bases.push(path.join(root, "integrations/dsh/package.json"));
   for (const base of bases) {
     try {
       return await import(pathToFileURL(createRequire(base).resolve(specifier)).href) as T;
