@@ -5,6 +5,7 @@ OpenMotion 把本地视频工作区搬进 DSH：在 Agent 对话旁边浏览项�
 ## 它提供什么
 
 - 一个工作区面板，查看 OpenMotion 的项目、模板和素材。
+- **管理项目**：搜索、多选、移入回收站、恢复、永久删除、重命名和复制本地项目。
 - 右侧的 Studio，与 Agent 对话并排显示。
 - 以 `mcp__openmotion__*` 形式提供给 Agent 的 OpenMotion 工具。
 - 宿主支持 action cards 时，提供模板推荐卡片。

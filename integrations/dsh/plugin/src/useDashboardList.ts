@@ -10,7 +10,7 @@ export function useDashboardList<T>(url: string, field: string, failure: string)
     const request = ++generation.current;
     setLoading(true);
     setError("");
-    void fetch(url)
+    return fetch(url)
       .then(async response => {
         if (!response.ok) throw new Error(failure);
         return response.json();
@@ -26,7 +26,7 @@ export function useDashboardList<T>(url: string, field: string, failure: string)
       });
   }, [url, field, failure]);
   useEffect(() => {
-    reload();
+    void reload();
     return () => { generation.current += 1; };
   }, [reload]);
   return { items, loading, error, reload };

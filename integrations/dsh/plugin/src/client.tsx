@@ -6,6 +6,7 @@ import { studio, configureStudio, studioAssetUrl } from "./studio";
 import { useDashboardList } from "./useDashboardList";
 import { OPENMOTION_TEMPLATE_ACTION } from "./templateRecommendationAction";
 import { TemplateRecommendationCard } from "./TemplateRecommendationCard";
+import { ProjectManager, type ProjectSummary } from "./ProjectManager";
 const selectedKey = "openmotion-dsh-project";
 type Page = "home" | "templates" | "brands" | "assets";
 const pageNames: Record<Page, string> = {
@@ -27,7 +28,7 @@ function libraryUrl(page: Page, templateId: string | null): string {
     (page === "brands" ? "brand-kit" : "assets")
   );
 }
-type Project = { id: string; title: string; trashedAt?: number };
+type Project = ProjectSummary;
 type Template = {
   id: string;
   title: string;
@@ -122,6 +123,7 @@ export function Dashboard({
       localStorage.getItem(selectedKey) || "project",
     );
   const [prompt, setPrompt] = useState("");
+  const [managerOpen, setManagerOpen] = useState(false);
   const { items: projects, loading: projectsLoading, error: projectsError, reload: loadProjects } = useDashboardList<Project>(
     "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects",
   );
@@ -133,7 +135,15 @@ export function Dashboard({
     setProject(id);
     openProject(id);
   };
-  const current = projects.find((p) => p.id === project);
+  const current = projects.find((p) => p.id === project && !p.trashedAt);
+  useEffect(() => {
+    if (projectsLoading) return;
+    const active = projects.filter((p) => !p.trashedAt);
+    if (!active.length || active.some((p) => p.id === project)) return;
+    const fallback = active[0].id;
+    setProject(fallback);
+    localStorage.setItem(selectedKey, fallback);
+  }, [projects, projectsLoading, project]);
   const start = (text = prompt) =>
     begin(
       `${text || "Help me create a short product video. Ask me about the product, audience and style first."}\n\nOpenMotion project: ${current?.title || project} (${project}). Use OpenMotion tools to read the latest project before editing. Confirm the brief with me before creating a new project.`,
@@ -258,13 +268,22 @@ export function Dashboard({
           <section className="omd-section" aria-label="Projects" aria-busy={projectsLoading}>
             <div className="omd-section-head">
               <h2>Pick up where you left off</h2>
-              <button
-                className="ui-button ui-button--ghost ui-button--sm"
-                onClick={loadProjects}
-                disabled={projectsLoading}
-              >
-                {projectsLoading ? "Loading…" : "Refresh"}
-              </button>
+              <div className="omd-list-actions">
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  aria-haspopup="dialog"
+                  onClick={() => setManagerOpen(true)}
+                >
+                  Manage projects
+                </button>
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  onClick={loadProjects}
+                  disabled={projectsLoading}
+                >
+                  {projectsLoading ? "Loading…" : "Refresh"}
+                </button>
+              </div>
             </div>
             {projectsError && (
               <div className="omd-error" role="alert">
@@ -384,6 +403,15 @@ export function Dashboard({
             <span>Projects are stored locally</span>
           </footer>
         </main>
+      )}
+      {managerOpen && (
+        <ProjectManager
+          projects={projects}
+          loading={projectsLoading}
+          onClose={() => setManagerOpen(false)}
+          onOpen={choose}
+          reload={loadProjects}
+        />
       )}
     </section>
   );

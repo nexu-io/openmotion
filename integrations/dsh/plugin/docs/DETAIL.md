@@ -5,6 +5,7 @@ OpenMotion adds a local video workspace to DSH: browse projects, templates, Bran
 ## What it adds
 
 - A workspace panel with your OpenMotion projects, templates and assets.
+- **Manage projects** to search, multi-select, move to Trash, restore, permanently delete, rename and duplicate local projects.
 - Studio in the right pane, with the agent conversation kept beside it.
 - OpenMotion's tools, exposed to the agent as `mcp__openmotion__*`.
 - Template recommendation cards when the host provides action cards.

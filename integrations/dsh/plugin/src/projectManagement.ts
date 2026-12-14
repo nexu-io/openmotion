@@ -1,0 +1,56 @@
+export type ProjectManagementAction =
+  | "info"
+  | "rename"
+  | "duplicate"
+  | "trash"
+  | "restore"
+  | "delete";
+
+export type ProjectManagementCommand = {
+  action: ProjectManagementAction;
+  projectId: string;
+  requestId?: string;
+  title?: string;
+  expectedTitle?: string;
+};
+
+const PROJECT_ID = /^(project|[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
+const REQUEST_ID = /^[\w-]{1,100}$/;
+const ACTIONS = new Set<ProjectManagementAction>([
+  "info",
+  "rename",
+  "duplicate",
+  "trash",
+  "restore",
+  "delete",
+]);
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+/** Keep the browser bridge limited to local project administration. */
+export function projectManagementArguments(
+  input: unknown,
+): ProjectManagementCommand | null {
+  const request = record(input);
+  const args = record(request?.arguments);
+  if (request?.name !== "openmotion_manage_project" || !args) return null;
+  const action = args.action as ProjectManagementAction;
+  if (typeof args.action !== "string" || !ACTIONS.has(action)) return null;
+  if (typeof args.projectId !== "string" || !PROJECT_ID.test(args.projectId)) return null;
+  if (action === "info") return { action, projectId: args.projectId };
+  if (typeof args.requestId !== "string" || !REQUEST_ID.test(args.requestId)) return null;
+  if (action === "rename") {
+    if (typeof args.title !== "string" || typeof args.expectedTitle !== "string") return null;
+    if (!args.title.length || args.title.length > 100 || !args.expectedTitle.length || args.expectedTitle.length > 100) return null;
+    return { action, projectId: args.projectId, requestId: args.requestId, title: args.title, expectedTitle: args.expectedTitle };
+  }
+  if (action === "duplicate") {
+    if (typeof args.title !== "string" || !args.title.length || args.title.length > 100) return null;
+    return { action, projectId: args.projectId, requestId: args.requestId, title: args.title };
+  }
+  return { action, projectId: args.projectId, requestId: args.requestId };
+}

@@ -538,3 +538,260 @@
 .omd-video-preview header button { flex-shrink: 0; }
 .omd-video-preview header { display: flex; align-items: center; justify-content: space-between; gap: var(--motion-space-12); margin-bottom: var(--motion-space-12); }
 .omd-video-preview video { display: block; width: 100%; max-height: calc(100dvh - 140px); object-fit: contain; background: var(--motion-inset); }
+
+/* Project manager: official Studio capabilities inside the DSH workspace. */
+.omd-manager-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--motion-overlay);
+  backdrop-filter: blur(12px);
+}
+.omd-manager {
+  width: min(840px, 100%);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  box-shadow: var(--motion-shadow-lg);
+}
+.omd-manager-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 26px 16px;
+  border-bottom: 1px solid var(--motion-border-subtle);
+}
+.omd-manager-kicker {
+  margin: 0 0 8px;
+  color: var(--motion-dim);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.omd-manager-head h2 {
+  margin: 0 0 8px;
+  color: var(--motion-strong);
+  font-size: var(--motion-text-section);
+  line-height: var(--motion-leading-tight);
+  letter-spacing: -0.02em;
+}
+.omd-manager-hint {
+  margin: 0;
+  color: var(--motion-dim);
+  font-size: var(--motion-text-sm);
+}
+.omd-manager-tabs {
+  display: flex;
+  gap: 22px;
+  padding: 0 26px;
+  border-bottom: 1px solid var(--motion-border-subtle);
+}
+.omd-manager-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 2px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--motion-dim);
+  font: inherit;
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  cursor: pointer;
+}
+.omd-manager-tab span {
+  padding: 1px 6px;
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-inset);
+  color: var(--motion-dim);
+  font-size: var(--motion-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.omd-manager-tab.is-active {
+  border-bottom-color: var(--motion-strong);
+  color: var(--motion-strong);
+}
+.omd-manager-search {
+  display: flex;
+  align-items: center;
+  margin: 16px 26px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-bg);
+}
+.omd-manager-search:focus-within { border-color: var(--motion-border-strong); }
+.omd-manager-search input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--motion-strong);
+  font: inherit;
+  font-size: var(--motion-text-sm);
+}
+.omd-manager-search input::placeholder { color: var(--motion-placeholder); }
+.omd-manager-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 26px;
+}
+.omd-manager-selectall {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+}
+.omd-manager input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--motion-strong);
+  cursor: pointer;
+}
+.omd-manager-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+.omd-manager-notice {
+  margin: 0 26px 12px;
+  padding: 10px 12px;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-inset);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+}
+.omd-manager-notice.is-error {
+  background: var(--motion-danger-soft);
+  color: var(--motion-danger);
+}
+.omd-manager-list {
+  flex: 1;
+  min-height: 120px;
+  max-height: 430px;
+  margin: 0 14px;
+  overflow-y: auto;
+  border: 1px solid var(--motion-border-subtle);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-inset);
+}
+.omd-manager-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--motion-border-subtle);
+}
+.omd-manager-row:last-child { border-bottom: 0; }
+.omd-manager-row:hover { background: var(--motion-hover); }
+.omd-manager-name {
+  min-width: 0;
+  padding: 4px 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  color: var(--motion-strong);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: inherit;
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-medium);
+  cursor: pointer;
+}
+button.omd-manager-name:hover:not(:disabled) { text-decoration: underline; }
+.omd-manager-name.is-static { color: var(--motion-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.omd-manager-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+.omd-manager-empty {
+  margin: 0;
+  padding: 34px 16px;
+  color: var(--motion-dim);
+  font-size: var(--motion-text-sm);
+  text-align: center;
+}
+.omd-manager-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 26px 18px;
+  border-top: 1px solid var(--motion-border-subtle);
+  color: var(--motion-dim);
+  font-size: var(--motion-text-xs);
+}
+.omd-manager-subdialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1010;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--motion-overlay);
+  backdrop-filter: blur(4px);
+}
+.omd-manager-subdialog {
+  display: grid;
+  gap: 16px;
+  width: min(430px, 100%);
+  padding: 22px;
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+  box-shadow: var(--motion-shadow-lg);
+}
+.omd-manager-subdialog h3 {
+  margin: 0;
+  color: var(--motion-strong);
+  font-size: var(--motion-text-heading);
+}
+.omd-manager-subdialog p { margin: 0; font-size: var(--motion-text-sm); }
+.omd-manager-subdialog label {
+  display: grid;
+  gap: 8px;
+  color: var(--motion-muted);
+  font-size: var(--motion-text-sm);
+}
+.omd-manager-subdialog input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md);
+  outline: 0;
+  background: var(--motion-bg);
+  color: var(--motion-strong);
+  font: inherit;
+}
+.omd-manager-subdialog input:not([type="checkbox"]):focus { border-color: var(--motion-border-strong); }
+.omd-manager-subdialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 700px) {
+  .omd-manager { max-height: calc(100dvh - 24px); }
+  .omd-manager-backdrop { padding: 12px; }
+  .omd-manager-row { grid-template-columns: auto minmax(0, 1fr); }
+  .omd-manager-row-actions { grid-column: 2; justify-content: flex-start; }
+  .omd-manager-head, .omd-manager-tabs, .omd-manager-toolbar, .omd-manager-foot { padding-left: 16px; padding-right: 16px; }
+  .omd-manager-search, .omd-manager-notice { margin-left: 16px; margin-right: 16px; }
+}
