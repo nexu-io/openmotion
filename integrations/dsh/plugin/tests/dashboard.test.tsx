@@ -24,7 +24,7 @@ function mount(openProject = vi.fn()) {
 
 type TestProject = { id: string; title: string; trashedAt?: number };
 
-function managerBackend(initial: TestProject[], beforeAction?: (args: Record<string, any>) => Promise<void> | void) {
+function managerBackend(initial: TestProject[], beforeAction?: (args: Record<string, any>) => Promise<void> | void, splitCatalog = false) {
   let projects = initial.map(project => ({ ...project }));
   const posts: { name: string; arguments: Record<string, unknown> }[] = [];
   const creates: Record<string, any>[] = [];
@@ -60,7 +60,16 @@ function managerBackend(initial: TestProject[], beforeAction?: (args: Record<str
       if (args.action === "duplicate") { copies += 1; projects.push({ id: "copy-" + copies, title: args.title }); return Response.json({ projectId: "copy-" + copies }); }
       return Response.json({ error: "Unsupported project action" }, { status: 400 });
     }
-    if (url.includes("/motion-api/projects")) return Response.json({ projects: projects.map(project => ({ ...project })) });
+    if (url.includes("/motion-api/projects")) {
+      const snapshot = projects.map(project => ({ ...project }));
+      if (!splitCatalog) return Response.json({ projects: snapshot });
+      return Response.json({
+        activeId: snapshot.find(project => !project.trashedAt)?.id || "",
+        projects: snapshot.filter(project => !project.trashedAt),
+        trashedProjects: snapshot.filter(project => project.trashedAt),
+        sessions: [],
+      });
+    }
     return Response.json({});
   });
   vi.stubGlobal("fetch", fetcher);
@@ -282,6 +291,7 @@ it("filters rows and creates a blank replacement when the last active project is
   await flush();
   expect(backend.creates).toHaveLength(1);
   expect(backend.creates[0]).toMatchObject({ expectedRevision: "a".repeat(64), expectedProjectId: "alpha", title: "New project" });
+  expect(backend.creates[0].requestId).toMatch(/^dsh-new-project-/);
   expect(backend.posts[1].arguments).toMatchObject({ action: "trash", projectId: "alpha" });
   expect(document.querySelector('input[aria-label="Select New project"]')).not.toBeNull();
   expect(document.body.textContent).toContain("Project moved to Trash. A new blank project is ready.");
@@ -347,4 +357,42 @@ it("shows named progress while a bulk trash action is in flight", async () => {
   expect(backend.posts).toHaveLength(1);
   expect(document.querySelector(".omd-manager-progress")).toBeNull();
   expect(document.body.textContent).toContain("Project moved to Trash");
+});
+
+it("lists the separate trashedProjects array returned by the current catalog API", async () => {
+  const backend = managerBackend([
+    { id: "alpha", title: "Alpha" },
+    { id: "old", title: "Old project", trashedAt: 1 },
+  ], undefined, true);
+  await act(async () => mount());
+  await flush();
+  await act(async () => { buttonByText("Manage projects").click(); });
+  expect(document.querySelector("#omd-trash-tab")?.textContent).toContain("Trash 1");
+  await act(async () => { (document.querySelector("#omd-trash-tab") as HTMLButtonElement).click(); });
+  await flush();
+  expect(document.body.textContent).toContain("Old project");
+  await act(async () => { buttonByLabel("Restore Old project").click(); });
+  await flush();
+  await flush();
+  expect(backend.posts[0].arguments).toMatchObject({ action: "restore", projectId: "old" });
+});
+
+it("only moves the visible selected rows when a search hides another selection", async () => {
+  const backend = managerBackend([{ id: "alpha", title: "Alpha" }, { id: "beta", title: "Beta" }]);
+  await act(async () => mount());
+  await flush();
+  await act(async () => { buttonByText("Manage projects").click(); });
+  await act(async () => { checkboxByLabel("Select Alpha").click(); });
+  const search = document.querySelector('input[type="search"]') as HTMLInputElement;
+  await act(async () => { setInputValue(search, "Beta"); });
+  expect(document.querySelector('input[aria-label="Select Alpha"]')).toBeNull();
+  await act(async () => { checkboxByLabel("Select visible projects").click(); });
+  expect(document.querySelector(".omd-manager-toolbar")?.textContent).toContain("1 selected");
+  await act(async () => { buttonByLabel("Move selected projects to Trash").click(); });
+  await flush();
+  await flush();
+  expect(backend.posts).toHaveLength(1);
+  expect(backend.posts[0].arguments).toMatchObject({ action: "trash", projectId: "beta" });
+  await act(async () => { setInputValue(search, ""); });
+  expect(document.querySelector('input[aria-label="Select Alpha"]')).not.toBeNull();
 });

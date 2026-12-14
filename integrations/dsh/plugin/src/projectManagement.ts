@@ -19,6 +19,7 @@ export type ProjectCreationCommand = {
   expectedProjectId: string;
   title: string;
   instruction?: string;
+  requestId?: string;
 };
 
 const PROJECT_ID = /^(project|[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
@@ -71,10 +72,12 @@ export function projectCreationArguments(input: unknown): ProjectCreationCommand
   if (typeof body.expectedProjectId !== "string" || !PROJECT_ID.test(body.expectedProjectId)) return null;
   if (typeof body.title !== "string" || !body.title.length || body.title.length > 100) return null;
   if (body.instruction !== undefined && (typeof body.instruction !== "string" || body.instruction.length > 8000)) return null;
+  if (body.requestId !== undefined && (typeof body.requestId !== "string" || !REQUEST_ID.test(body.requestId))) return null;
   return {
     expectedRevision: body.expectedRevision,
     expectedProjectId: body.expectedProjectId,
     title: body.title,
     ...(body.instruction === undefined ? {} : { instruction: body.instruction }),
+    ...(body.requestId === undefined ? {} : { requestId: body.requestId }),
   };
 }

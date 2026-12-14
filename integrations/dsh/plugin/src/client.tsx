@@ -125,7 +125,7 @@ export function Dashboard({
   const [prompt, setPrompt] = useState("");
   const [managerOpen, setManagerOpen] = useState(false);
   const { items: projects, loading: projectsLoading, error: projectsError, reload: loadProjects } = useDashboardList<Project>(
-    "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects",
+    "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects", "trashedProjects",
   );
   const { items: templates, loading: templatesLoading, error: templatesError, reload: loadTemplates } = useDashboardList<Template>(
     "/openmotion-dsh/data/api/template-catalog?limit=6&locale=en&covered=true", "items", "Could not load templates",

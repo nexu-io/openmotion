@@ -60,6 +60,7 @@ async function createReplacementProject(expectedProjectId: string): Promise<void
     throw new Error(typeof status?.error === "string" ? status.error : "Project action failed");
   }
   if (typeof status?.revision !== "string") throw new Error("Could not read the current project state");
+  if (status.projectId !== expectedProjectId) throw new Error("The active project changed. Refresh and try again.");
   const response = await fetch("/openmotion-dsh/data/motion-api/projects", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -67,6 +68,7 @@ async function createReplacementProject(expectedProjectId: string): Promise<void
       expectedRevision: status.revision,
       expectedProjectId,
       title: "New project",
+      requestId: newRequestId("new-project"),
     }),
   });
   let payload: Record<string, unknown> | null = null;
@@ -101,7 +103,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   const selectedVisible = visible.filter((project) => selected.has(project.id));
   const selectedCount = selectedVisible.length;
   const allVisibleSelected = visible.length > 0 && selectedCount === visible.length;
-  const selectedProjects = catalog.filter((project) => selected.has(project.id));
+  const selectedProjects = selectedVisible;
 
   useEffect(() => {
     setSelected((previous) => {

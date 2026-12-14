@@ -40,5 +40,7 @@ it("accepts only the bounded blank-project creation request", () => {
   expect(projectCreationArguments({ ...valid, title: "" })).toBeNull();
   expect(projectCreationArguments({ ...valid, title: "x".repeat(101) })).toBeNull();
   expect(projectCreationArguments({ ...valid, instruction: 3 })).toBeNull();
+  expect(projectCreationArguments({ ...valid, requestId: "dsh-new-project-one" })).toMatchObject({ requestId: "dsh-new-project-one" });
+  expect(projectCreationArguments({ ...valid, requestId: "contains a space" })).toBeNull();
   expect(projectCreationArguments(null)).toBeNull();
 });
