@@ -388,6 +388,27 @@ export function Dashboard({
     </section>
   );
 }
+async function loadStylesheet(href: string, seen = new Set<string>()): Promise<string> {
+  const url = new URL(href, window.location.href);
+  if (seen.has(url.href)) return "";
+  seen.add(url.href);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("OpenMotion stylesheet unavailable: " + href);
+  const text = await response.text();
+  const imports = /@import\s+(?:url\(\s*)?(['"])([^'"]+)\1\s*\)?\s*;/g;
+  const references = [...text.matchAll(imports)].map((match) => match[2]);
+  let prefix = "";
+  for (const reference of references) prefix += await loadStylesheet(new URL(reference, url).href, seen);
+  const body = text.replace(imports, "").replace(
+    /url\(\s*(['"]?)([^'")]+)\1\s*\)/g,
+    (all, _quote, reference) => {
+      if (/^(?:data:|blob:|https?:|\/|#)/.test(reference)) return all;
+      const resolved = new URL(reference, url);
+      return `url("${resolved.pathname}${resolved.search}")`;
+    },
+  );
+  return prefix + body;
+}
 export const inject = [
   "slots",
   "layout",
@@ -405,18 +426,22 @@ export async function apply(ctx: any) {
     );
   configureStudio((await response.json()).studioUrl);
   registerTemplateRecommendationBody(ctx);
-  const links = [
+  // DSH's Web shell restricts style-src, so install CSS as inline style
+  // elements instead of external stylesheet links; @import and relative
+  // font URLs are resolved through the same-origin plugin routes first.
+  const styles = await Promise.all([
     "/openmotion-dsh/design-system/ui.css",
     "/openmotion-dsh/design-system/studio/feedback.css",
     "/openmotion-dsh/style.css",
-  ].map((href) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    document.head.append(link);
-    return link;
+  ].map((href) => loadStylesheet(href)));
+  const nodes = styles.map((css) => {
+    const style = document.createElement("style");
+    style.dataset.openmotion = "";
+    style.textContent = css;
+    document.head.append(style);
+    return style;
   });
-  ctx.effect(() => () => links.forEach((l) => l.remove()));
+  ctx.effect(() => () => nodes.forEach((node) => node.remove()));
   const begin = (prompt: string) =>
     ctx.uiWorkspace.startSession(undefined, {
       prompt,

@@ -46,6 +46,7 @@ export async function buildPlugin(output: string): Promise<void> {
     format: "esm",
     platform: "node",
     bundle: true,
+    loader: { ".css": "text" },
   });
   // The browser receives React from DSH; bundling another copy breaks its hooks.
   await build({

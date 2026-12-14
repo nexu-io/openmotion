@@ -4,9 +4,9 @@ import { promisify } from "node:util";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { studioOrigin } from "../../config.ts";
-import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { registerOpenMotionTemplateCards } from "./templateRecommendationCards.ts";
+import style from "./style.css";
 
 export type Config = {
   root: string;
@@ -148,9 +148,7 @@ export async function apply(ctx: HostContext, config: Config) {
       auth: "anonymous",
       handler: async (_req, res) => {
         res.writeHead(200, { "Content-Type": "text/css" });
-        res.end(
-          await readFile(new URL("./style.css", import.meta.url), "utf8"),
-        );
+        res.end(style);
       },
     }),
   );
