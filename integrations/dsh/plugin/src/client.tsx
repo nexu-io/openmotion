@@ -91,8 +91,8 @@ export function registerTemplateRecommendationBody(ctx: any): void {
         window.addEventListener("openmotion:library-ready", ready);
         // Open the library in the current conversation's native right-hand pane.
         // This is browsing, so do not select or create a project.
-        const callId = props.proposal.callId;
-        const key = callId ? "omd-onboarding:" + callId : undefined;
+        const cardId = props.proposal.cardId;
+        const key = cardId ? "omd-onboarding:" + cardId : undefined;
         if (!key || localStorage.getItem(key) !== "requested") {
           ctx.sidebarRight.openTab("openmotion-studio", { params: { page: "templates" } });
           const sessionId = ctx.sidebarRight.mounted?.getSnapshot();
@@ -100,7 +100,7 @@ export function registerTemplateRecommendationBody(ctx: any): void {
           if (key) localStorage.setItem(key, "requested");
         }
         return () => window.removeEventListener("openmotion:library-ready", ready);
-      }, [props.proposal.callId, props.proposal.details.onboarding]);
+      }, [props.proposal.cardId, props.proposal.details.onboarding]);
       return <TemplateRecommendationCard {...props} proposal={{ ...props.proposal,
         details: { ...props.proposal.details, libraryOpened } }} />;
     },

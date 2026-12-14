@@ -36,13 +36,14 @@
     "README.md"
   ],
   "engines": {
-    "node": ">=24"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "^0.3.0-rc.2"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-mcp-client": "0.2.2-rc.1",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
-    "@deepseek-ai/dsh-action-cards": "0.2.2-rc.1",
-    "@deepseek-ai/dsh-client-ui-action-cards": "0.2.2-rc.1"
+    "@deepseek-ai/dsh-mcp-client": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-action-cards": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-action-cards": "0.3.0-rc.2"
   },
   "license": "Apache-2.0"
 }

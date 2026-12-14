@@ -41,29 +41,28 @@ const skill = {
 
 export function registerOpenMotionTemplateCards(ctx: any, createUserMessage: CreateUserMessage): void {
   const skills = ctx.skills;
+  const actionCards = ctx.actionCards;
+  const loadSkill = (candidate: { name: string }) => candidate.name !== skill.name ? Promise.resolve(undefined) : Promise.resolve({
+    ...skill,
+    content: [
+      "For OpenMotion installation onboarding and template recommendations, load this skill first. Follow the shared docs/install.md onboarding contract. During installation use exactly the three prepared IDs/order from scripts/install-onboarding.mjs --host deepseek; do not resample. Use the latest user-request language.",
+      "Use openmotion_list_templates and openmotion_get_template to inspect candidate templates.",
+      `To offer a card, end your final answer with one fenced block whose language is action-card and whose content is one JSON object: action is "${OPENMOTION_TEMPLATE_ACTION}", with a concise title, a one-sentence brief, and details.templates containing one to six candidates. Include each candidate's exact id, title, description, posterUrl, previewUrl, duration and whether it is editable when available. Do not call a propose_action tool; DSH reads the card from this block. Put the invitation sentence before the block: invite the user to preview a card or choose a template, and do not say that a project has already been created.`,
+      "For installation use the prepared cardPresentation.arguments (source checkout installer) or dshCardPresentation.arguments (cloud onboarding) as the block's JSON: details.onboarding=true and details.language set to the request language. The native card opens the template library beside the current chat and confirms its loading; do not open a sample project or invent a libraryOpened claim. Show the shared welcome above exactly three cards, without repeating it in prose. Do not call openmotion_show_template_recommendations unless that separate MCP App tool is actually available. Do not call openmotion_create_project for a recommendation alone.",
+      "After the user chooses a card, continue with the selected template ID and ask for confirmation before creating an editable project.",
+    ].join("\n\n"),
+  });
   if (skills?.registerProvider) {
-    ctx.effect(() => skills.registerProvider(() => ({
-      name: skill.provider,
-      list: () => Promise.resolve([skill]),
-      get: (candidate: { name: string }) => candidate.name !== skill.name ? Promise.resolve(undefined) : Promise.resolve({
-        ...skill,
-        content: [
-          "For OpenMotion installation onboarding and template recommendations, load this skill first. Follow the shared docs/install.md onboarding contract. During installation use exactly the three prepared IDs/order from scripts/install-onboarding.mjs --host deepseek; do not resample. Use the latest user-request language.",
-          "Use openmotion_list_templates and openmotion_get_template to inspect candidate templates.",
-          `Then call propose_action with action=${OPENMOTION_TEMPLATE_ACTION}, a concise title and brief, and details.templates containing one to six candidates. Include each candidate's exact id, title, description, posterUrl, previewUrl, duration and whether it is editable when available. For installation use cardPresentation.arguments from the installer: details.onboarding=true and details.language set to the request language. The native card opens the template library beside the current chat and confirms its loading; do not open a sample project or invent a libraryOpened claim. Show the shared welcome above exactly three cards, without repeating it in prose. Do not call openmotion_show_template_recommendations unless that separate MCP App tool is actually available. Do not call openmotion_create_project for a recommendation alone.`,
-          "After the user chooses a card, continue with the selected template ID and ask for confirmation before creating an editable project.",
-        ].join("\n\n"),
-      }),
-    })), "openmotion-dsh: template recommendation skill");
+    const provider = typeof actionCards?.skillProvider === "function"
+      ? actionCards.skillProvider(skill, loadSkill)
+      : () => ({ name: skill.provider, list: () => Promise.resolve([skill]), get: loadSkill });
+    ctx.effect(() => skills.registerProvider(provider), "openmotion-dsh: template recommendation skill");
   }
 
-  const actionCards = ctx.actionCards;
   if (!actionCards?.register) return;
   ctx.effect(() => actionCards.register({
     action: OPENMOTION_TEMPLATE_ACTION,
-    skill: skill.name,
     details: detailsSchema,
-    invitation: "Invite the user to preview a card or choose a template. Do not say that a project has already been created.",
     verbs: { preview: {}, use: {} },
     openPhases: ["failed", "unconfirmed", "preview-requested", "selected"],
     statusGuidance: "An OpenMotion template card is a recommendation only. Preview opens the selected template; use records the user's selection so the next turn can ask for confirmation. Neither action creates or overwrites a project.",
@@ -79,7 +78,7 @@ export function registerOpenMotionTemplateCards(ctx: any, createUserMessage: Cre
         source: { kind: "user" },
       }));
       const decision = {
-        callId: proposal.callId,
+        cardId: proposal.cardId,
         action: OPENMOTION_TEMPLATE_ACTION,
         phase: verb === "preview" ? "preview-requested" : "selected",
         data: { templateId: template.id },

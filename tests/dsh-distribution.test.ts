@@ -15,7 +15,7 @@ import { publishPlugin } from '../integrations/dsh/publish.ts';
 const commit = 'a'.repeat(40);
 const archive = Buffer.from('a test plugin archive');
 const sha256 = createHash('sha256').update(archive).digest('hex');
-const manifest = { schemaVersion: 1 as const, name: 'openmotion-dsh' as const, version: '0.1.0', dshVersion: '0.2.2-rc.1', sourceCommit: commit, bytes: archive.length, sha256, tarballUrl: `${downloadOrigin}/${downloadPrefix}/snapshots/${commit}/${sha256}/openmotion-dsh.tgz` };
+const manifest = { schemaVersion: 1 as const, name: 'openmotion-dsh' as const, version: '0.1.0', dshVersion: '0.3.0-rc.2', sourceCommit: commit, bytes: archive.length, sha256, tarballUrl: `${downloadOrigin}/${downloadPrefix}/snapshots/${commit}/${sha256}/openmotion-dsh.tgz` };
 
 test('public plugin downloads bind an immutable URL to a source commit and digest', () => {
   assert.equal(validateDownload(manifest), manifest);

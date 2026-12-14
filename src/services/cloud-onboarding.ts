@@ -122,7 +122,7 @@ export interface CloudOnboardingPreparePayload {
     };
   };
   readonly dshCardPresentation: {
-    readonly tool: 'propose_action';
+    readonly fence: 'action-card';
     readonly skill: 'openmotion-template-recommendations';
     readonly arguments: {
       readonly action: 'openmotion_template_recommendation';
@@ -552,7 +552,7 @@ export function buildDshCardPresentation(
     duration: item.durationSeconds,
   }));
   return {
-    tool: 'propose_action',
+    fence: 'action-card',
     skill: 'openmotion-template-recommendations',
     arguments: {
       action: 'openmotion_template_recommendation',

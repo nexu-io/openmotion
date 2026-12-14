@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parse } from "yaml";
-import { bundleDependencyPointsAt } from "../../install.ts";
+import { bundleDependencyPointsAt, supportedNodeVersion } from "../../install.ts";
 import { profileManifestWithBundle, workspacePatch } from "../../profile.ts";
 
 const root = "/srv/openmotion";
@@ -11,6 +11,13 @@ const data = "/srv/openmotion-data";
 const node = "/usr/local/bin/node";
 
 const row = (output: string, id: string) => (parse(output) as any[]).filter((entry) => entry.id === id);
+
+describe("DSH runtime", () => {
+  test("accepts the Node.js lines DSH 0.3 supports", () => {
+    for (const version of ["24.22.3", "24.23.0", "26.13.1", "27.0.0"]) expect(supportedNodeVersion(version), version).toBe(true);
+    for (const version of ["24.22.2", "25.9.0", "26.13.0", "26.7.0"]) expect(supportedNodeVersion(version), version).toBe(false);
+  });
+});
 
 describe("DSH profile patch", () => {
   test("migrates a legacy absolute-path insert to a bundle override", async () => {

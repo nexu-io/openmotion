@@ -11,6 +11,14 @@ import { profileManifestWithBundle, workspacePatch } from "./profile.ts";
 export { profileManifestWithBundle, workspacePatch };
 
 const execute = promisify(execFile);
+
+/** DSH 0.3 requires Node.js 24.22.3+ on the 24.x line, or 26.13.1+ on 26 and later. */
+export function supportedNodeVersion(version = process.versions.node): boolean {
+  const [major, minor = 0, patch = 0] = version.split(".").map(Number);
+  if (major === 24) return minor > 22 || (minor === 22 && patch >= 3);
+  if (major === 26) return minor > 13 || (minor === 13 && patch >= 1);
+  return major > 26;
+}
 // Resolved on demand so importing this module (for its helpers) never needs a
 // file: module URL, which test runners and other loaders may not provide.
 const checkout = () => fileURLToPath(new URL("../../", import.meta.url));
@@ -63,7 +71,7 @@ export async function profileModules(text: string): Promise<string[]> {
 }
 
 export async function installDsh(options: Options) {
-  assert(Number(process.versions.node.split(".")[0]) >= 24, "Use Node.js 26.11.1 for source installation (24+ required)");
+  assert(supportedNodeVersion(process.versions.node), "Use Node.js 24.22.3 or newer on the 24.x line, or 26.13.1 or newer, for DSH");
   const paths = installationPaths(options);
   const root = await realpath(checkout());
   await mkdir(options.dataDirectory, { recursive: true });
@@ -142,7 +150,7 @@ export async function installDsh(options: Options) {
     assert(onboarding.applicationRoot === root && onboarding.dataDirectory === data && onboarding.host === "deepseek",
       "Resume the original installation/workspace");
     // Upgrade only the host handoff; retain the receipt's frozen selections and language.
-    if (onboarding.cardPresentation.tool !== "propose_action") {
+    if (onboarding.cardPresentation?.fence !== "action-card") {
       const prepared = await flow.prepareInstallationOnboarding({ appRoot: root, dataDirectory: data, host: "deepseek",
         language: onboarding.inlinePresentation.language, templateIds: onboarding.inlinePresentation.templateIds });
       onboarding.cardPresentation = prepared.cardPresentation;
@@ -178,7 +186,7 @@ export async function installDsh(options: Options) {
     cardPresentation: onboarding.cardPresentation, preview: { previewUrl: onboarding.preview?.previewUrl },
     nextActions: [active ? "Refresh the current DSH browser page once if OpenMotion is missing; keep this chat and do not restart DSH."
       : "Check activation in this DSH profile. Do not kill the current host or claim MCP is connected yet.",
-    "Load cardPresentation.skill, then call cardPresentation.tool with cardPresentation.arguments in this same turn. The native card opens the template library beside this chat.",
+    "Load cardPresentation.skill, then end the final answer with one fenced action-card block whose JSON is cardPresentation.arguments in this same turn. The native card opens the template library beside this chat.",
     "A prepared receipt, tools or healthy Studio do not complete onboarding. Show the shared welcome and three recommendations; report any display blocker instead of declaring completion."] };
 }
 

@@ -18,13 +18,14 @@ const execute = promisify(execFile);
 type Route = {
   kind: "exact" | "prefix";
   path: string;
+  auth?: "anonymous" | "required" | "deny";
   handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 };
 type McpClient = typeof import("@deepseek-ai/dsh-mcp-client");
 type Llm = typeof import("@deepseek-ai/dsh-llm");
 type HostContext = Parameters<McpClient["apply"]>[0] & {
   webServer: { register: (route: Route) => () => void };
-  tools: { definitions: () => { name: string }[] };
+  tools: { getAll: () => readonly { name: string }[] };
 };
 
 /**
@@ -92,12 +93,16 @@ export async function apply(ctx: HostContext, config: Config) {
     },
     failOnStartupError: true,
     toolCallTimeoutMs: 180_000,
+    closeTimeoutMs: 5_000,
+    expandTemplates: false,
+    toolLoading: "eager",
+    catalogDescriptionMaxLength: 160,
   });
   // Register when optional services become available, including after this plugin starts.
   ctx.inject(["skills", "actionCards"], (inner) => registerOpenMotionTemplateCards(inner, createUserMessage));
   ctx.effect(() =>
     ctx.webServer.register({
-      kind: "prefix", path: "/openmotion-dsh/design-system",
+      kind: "prefix", path: "/openmotion-dsh/design-system", auth: "anonymous",
       handler: async (req, res) => {
         const pathname = new URL(req.url || "/", "http://localhost").pathname.slice("/openmotion-dsh".length);
         if (req.method !== "GET" || !resolveDesignSystemFile(pathname)) { res.writeHead(404); res.end(); return; }
@@ -113,6 +118,7 @@ export async function apply(ctx: HostContext, config: Config) {
     ctx.webServer.register({
       kind: "exact",
       path: "/openmotion-dsh/status",
+      auth: "anonymous",
       handler: async (req, res) => {
         if (req.method !== "GET") {
           res.writeHead(405);
@@ -120,7 +126,7 @@ export async function apply(ctx: HostContext, config: Config) {
           return;
         }
         const tools = ctx.tools
-          .definitions()
+          .getAll()
           .map((tool) => tool.name)
           .filter((name) => name.startsWith("mcp__openmotion__"));
         res.writeHead(200, {
@@ -136,6 +142,7 @@ export async function apply(ctx: HostContext, config: Config) {
     ctx.webServer.register({
       kind: "exact",
       path: "/openmotion-dsh/style.css",
+      auth: "anonymous",
       handler: async (_req, res) => {
         res.writeHead(200, { "Content-Type": "text/css" });
         res.end(
@@ -149,6 +156,7 @@ export async function apply(ctx: HostContext, config: Config) {
     ctx.webServer.register({
       kind: "prefix",
       path: "/openmotion-dsh/data",
+      auth: "anonymous",
       handler: async (req, res) => {
         const url = new URL(req.url || "/", "http://127.0.0.1");
         const endpoint = url.pathname.slice("/openmotion-dsh/data".length);
