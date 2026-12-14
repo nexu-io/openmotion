@@ -11,10 +11,12 @@ export type ProjectSummary = {
 type ManagerProps = {
   projects: ProjectSummary[];
   loading: boolean;
+  currentProjectId?: string;
   onClose: () => void;
   onOpen: (id: string) => void;
   reload: () => Promise<void>;
 };
+type KeepOneDialog = { targets: ProjectSummary[]; keepId: string };
 type LifecycleAction = "trash" | "restore" | "delete";
 type Notice = { kind: "error" | "status"; text: string };
 
@@ -47,14 +49,16 @@ async function manageProject(input: Record<string, unknown>): Promise<Record<str
   return payload ?? {};
 }
 
-export function ProjectManager({ projects, loading, onClose, onOpen, reload }: ManagerProps) {
+export function ProjectManager({ projects, loading, currentProjectId, onClose, onOpen, reload }: ManagerProps) {
   const [tab, setTab] = useState<"projects" | "trash">("projects");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
+  const [busyText, setBusyText] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [renaming, setRenaming] = useState<{ project: ProjectSummary; title: string; expectedTitle: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProjectSummary[] | null>(null);
+  const [keepOne, setKeepOne] = useState<KeepOneDialog | null>(null);
   const selectAll = useRef<HTMLInputElement>(null);
   const active = projects.filter((project) => !project.trashedAt);
   const trashed = projects.filter((project) => project.trashedAt);
@@ -86,13 +90,14 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
   useEffect(() => {
     const closeTop = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || busy) return;
-      if (confirmDelete) setConfirmDelete(null);
+      if (keepOne) setKeepOne(null);
+      else if (confirmDelete) setConfirmDelete(null);
       else if (renaming) setRenaming(null);
       else onClose();
     };
     window.addEventListener("keydown", closeTop);
     return () => window.removeEventListener("keydown", closeTop);
-  }, [busy, confirmDelete, renaming, onClose]);
+  }, [busy, confirmDelete, keepOne, renaming, onClose]);
 
   function chooseTab(next: "projects" | "trash") {
     if (busy || next === tab) return;
@@ -113,6 +118,7 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
   async function beginRename(project: ProjectSummary) {
     if (busy) return;
     setBusy(true);
+    setBusyText("Loading project title…");
     setNotice(null);
     try {
       const info = await manageProject({ action: "info", projectId: project.id });
@@ -120,7 +126,7 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
       setRenaming({ project, title, expectedTitle: title });
     } catch (error) {
       setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setBusyText(""); }
   }
 
   async function submitRename(event: React.FormEvent<HTMLFormElement>) {
@@ -132,6 +138,7 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
       return;
     }
     setBusy(true);
+    setBusyText("Renaming project…");
     setNotice(null);
     try {
       await manageProject({
@@ -146,12 +153,13 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
       setNotice({ kind: "status", text: "Project renamed" });
     } catch (error) {
       setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setBusyText(""); }
   }
 
   async function duplicate(project: ProjectSummary) {
     if (busy) return;
     setBusy(true);
+    setBusyText("Duplicating project…");
     setNotice(null);
     try {
       await manageProject({
@@ -164,46 +172,67 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
       setNotice({ kind: "status", text: "Project duplicated" });
     } catch (error) {
       setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setBusyText(""); }
   }
 
   async function runLifecycle(action: LifecycleAction, targets: ProjectSummary[]) {
     if (busy || !targets.length) return;
     if (action === "trash" && targets.length === active.length) {
-      setNotice({ kind: "error", text: "Keep at least one project outside Trash." });
+      if (active.length > 1) {
+        const keepId = active.find((project) => project.id === currentProjectId)?.id ?? active[0].id;
+        setNotice(null);
+        setKeepOne({ targets, keepId });
+        return;
+      }
+      setNotice({
+        kind: "error",
+        text: "This is the only active project. Create another project or restore one before moving it to Trash.",
+      });
       return;
     }
+    await performLifecycle(action, targets);
+  }
+
+  async function performLifecycle(action: LifecycleAction, targets: ProjectSummary[]) {
     setBusy(true);
+    setBusyText(`${action === "trash" ? "Moving" : action === "restore" ? "Restoring" : "Deleting"} 1 of ${targets.length}…`);
     setNotice(null);
     const completed = new Set<string>();
     const failed = new Set<string>();
     let failure = "";
-    for (const target of targets) {
-      try {
-        await manageProject({ action, projectId: target.id, requestId: newRequestId(action) });
-        completed.add(target.id);
-      } catch (error) {
-        failed.add(target.id);
-        if (!failure) failure = errorMessage(error);
+    try {
+      for (let index = 0; index < targets.length; index++) {
+        setBusyText(`${action === "trash" ? "Moving" : action === "restore" ? "Restoring" : "Deleting"} ${index + 1} of ${targets.length}…`);
+        const target = targets[index];
+        try {
+          await manageProject({ action, projectId: target.id, requestId: newRequestId(action) });
+          completed.add(target.id);
+        } catch (error) {
+          failed.add(target.id);
+          if (!failure) failure = errorMessage(error);
+        }
       }
+      if (completed.size) {
+        setSelected(new Set(failed));
+        setBusyText("Refreshing project list…");
+        await reload();
+      }
+      if (failed.size) {
+        setNotice({ kind: "error", text: completed.size
+          ? `Updated ${completed.size}; ${failed.size} failed: ${failure}`
+          : `Project action failed: ${failure}` });
+      } else {
+        const message = action === "trash"
+          ? (completed.size > 1 ? `Projects moved to Trash: ${completed.size}` : "Project moved to Trash")
+          : action === "restore"
+            ? (completed.size > 1 ? `Projects restored: ${completed.size}` : "Project restored")
+            : (completed.size > 1 ? `Projects permanently deleted: ${completed.size}` : "Project permanently deleted");
+        setNotice({ kind: "status", text: message });
+      }
+    } finally {
+      setBusy(false);
+      setBusyText("");
     }
-    if (completed.size) {
-      setSelected(new Set(failed));
-      await reload();
-    }
-    if (failed.size) {
-      setNotice({ kind: "error", text: completed.size
-        ? `Updated ${completed.size}; ${failed.size} failed: ${failure}`
-        : `Project action failed: ${failure}` });
-    } else {
-      const message = action === "trash"
-        ? (completed.size > 1 ? `Projects moved to Trash: ${completed.size}` : "Project moved to Trash")
-        : action === "restore"
-          ? (completed.size > 1 ? `Projects restored: ${completed.size}` : "Project restored")
-          : (completed.size > 1 ? `Projects permanently deleted: ${completed.size}` : "Project permanently deleted");
-      setNotice({ kind: "status", text: message });
-    }
-    setBusy(false);
   }
 
   return (
@@ -231,18 +260,19 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
               <input ref={selectAll} type="checkbox" aria-label="Select visible projects" checked={allVisibleSelected} disabled={busy || !visible.length} onChange={(event) => toggle(visible.map((project) => project.id), event.target.checked)} />
               <span>{selectedCount ? `${selectedCount} selected` : "Select all"}</span>
             </label>
-            {selected.size > 0 && <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setSelected(new Set())}>Clear project selection</button>}
+            {selected.size > 0 && <button type="button" className="ui-button ui-button--accent ui-button--sm omd-manager-clear" disabled={busy} onClick={() => setSelected(new Set())}>Clear project selection</button>}
             <div className="omd-manager-actions">
               {tab === "projects" ? (
-                <button type="button" className="ui-button ui-button--ghost ui-button--sm" aria-label="Move selected projects to Trash" disabled={busy || !selectedCount} onClick={() => void runLifecycle("trash", selectedProjects)}>Move to trash</button>
+                <button type="button" className="ui-button ui-button--danger ui-button--sm omd-manager-bulk" aria-label="Move selected projects to Trash" disabled={busy || !selectedCount} onClick={() => void runLifecycle("trash", selectedProjects)}>{selectedCount > 1 ? `Move ${selectedCount} to trash` : "Move to trash"}</button>
               ) : (
                 <>
-                  <button type="button" className="ui-button ui-button--ghost ui-button--sm" aria-label="Restore selected projects" disabled={busy || !selectedCount} onClick={() => void runLifecycle("restore", selectedProjects)}>Restore</button>
+                  <button type="button" className="ui-button ui-button--sm omd-manager-bulk" aria-label="Restore selected projects" disabled={busy || !selectedCount} onClick={() => void runLifecycle("restore", selectedProjects)}>{selectedCount > 1 ? `Restore ${selectedCount}` : "Restore"}</button>
                   <button type="button" className="ui-button ui-button--danger ui-button--sm" aria-label="Delete selected projects permanently" disabled={busy || !selectedCount} onClick={() => setConfirmDelete(selectedProjects)}>Delete permanently</button>
                 </>
               )}
             </div>
           </div>
+          {busyText && <div className="omd-manager-progress" role="status" aria-live="polite"><span className="omd-manager-spinner" aria-hidden="true" /><span>{busyText}</span></div>}
           {notice && <div className={"omd-manager-notice " + (notice.kind === "error" ? "is-error" : "is-status")} role={notice.kind === "error" ? "alert" : "status"}>{notice.text}</div>}
           <div className="omd-manager-list" aria-label={tab === "trash" ? "Trash" : "Project list"} aria-busy={loading || busy}>
             {visible.length === 0 ? (
@@ -290,6 +320,28 @@ export function ProjectManager({ projects, loading, onClose, onOpen, reload }: M
               <button type="submit" className="ui-button ui-button--primary ui-button--sm" disabled={busy || !renaming.title.trim()}>{busy ? "Saving…" : "Save"}</button>
             </div>
           </form>
+        </div>
+      )}
+      {keepOne && (
+        <div className="omd-manager-subdialog-backdrop">
+          <section className="omd-manager-subdialog" role="dialog" aria-modal="true" aria-labelledby="omd-keep-one-title">
+            <h3 id="omd-keep-one-title">Leave one project active</h3>
+            <p>OpenMotion needs at least one project outside Trash. Choose the project to keep:</p>
+            <label>Project to keep
+              <select value={keepOne.keepId} disabled={busy} onChange={(event) => setKeepOne({ ...keepOne, keepId: event.target.value })}>
+                {active.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
+              </select>
+            </label>
+            <p className="omd-manager-hint">The other selected {keepOne.targets.length - 1 === 1 ? "project" : "projects"} will move to Trash.</p>
+            <div className="omd-manager-subdialog-actions">
+              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setKeepOne(null)}>Cancel</button>
+              <button type="button" className="ui-button ui-button--primary ui-button--sm" disabled={busy} onClick={() => {
+                const targets = keepOne.targets.filter((project) => project.id !== keepOne.keepId);
+                setKeepOne(null);
+                void runLifecycle("trash", targets);
+              }}>{`Move ${keepOne.targets.length - 1} ${keepOne.targets.length - 1 === 1 ? "project" : "projects"} to Trash`}</button>
+            </div>
+          </section>
         </div>
       )}
       {confirmDelete && (

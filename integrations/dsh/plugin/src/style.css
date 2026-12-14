@@ -682,6 +682,29 @@
   background: var(--motion-danger-soft);
   color: var(--motion-danger);
 }
+.omd-manager-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 26px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-brand-soft);
+  color: var(--motion-strong);
+  font-size: var(--motion-text-sm);
+}
+.omd-manager-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: omd-manager-spin 0.8s linear infinite;
+}
+@keyframes omd-manager-spin { to { transform: rotate(360deg); } }
+.omd-manager-clear { border-color: var(--motion-accent); }
 .omd-manager-list {
   flex: 1;
   min-height: 120px;
@@ -775,7 +798,8 @@ button.omd-manager-name:hover:not(:disabled) { text-decoration: underline; }
   color: var(--motion-muted);
   font-size: var(--motion-text-sm);
 }
-.omd-manager-subdialog input:not([type="checkbox"]) {
+.omd-manager-subdialog input:not([type="checkbox"]),
+.omd-manager-subdialog select {
   width: 100%;
   padding: 9px 10px;
   border: 1px solid var(--motion-border);
@@ -785,7 +809,8 @@ button.omd-manager-name:hover:not(:disabled) { text-decoration: underline; }
   color: var(--motion-strong);
   font: inherit;
 }
-.omd-manager-subdialog input:not([type="checkbox"]):focus { border-color: var(--motion-border-strong); }
+.omd-manager-subdialog input:not([type="checkbox"]):focus,
+.omd-manager-subdialog select:focus { border-color: var(--motion-border-strong); }
 .omd-manager-subdialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 700px) {
   .omd-manager { max-height: calc(100dvh - 24px); }

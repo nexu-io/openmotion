@@ -24,7 +24,7 @@ function mount(openProject = vi.fn()) {
 
 type TestProject = { id: string; title: string; trashedAt?: number };
 
-function managerBackend(initial: TestProject[]) {
+function managerBackend(initial: TestProject[], beforeAction?: (args: Record<string, any>) => Promise<void> | void) {
   let projects = initial.map(project => ({ ...project }));
   const posts: { name: string; arguments: Record<string, unknown> }[] = [];
   let copies = 0;
@@ -34,6 +34,7 @@ function managerBackend(initial: TestProject[]) {
       const payload = JSON.parse(String(init?.body || "{}")) as { name: string; arguments: Record<string, any> };
       posts.push(payload);
       const args = payload.arguments;
+      await beforeAction?.(args);
       const target = projects.find(project => project.id === args.projectId);
       if (args.action === "info") return Response.json({ title: target?.title || "", path: "/tmp/" + args.projectId });
       if (args.action === "trash") {
@@ -148,6 +149,8 @@ it("opens a project manager and moves a selected project to Trash", async () => 
   expect(document.querySelector("#omd-trash-tab")?.textContent?.replace(/\s+/g, " ")).toContain("Trash 1");
   await act(async () => { checkboxByLabel("Select Beta").click(); });
   expect(document.body.textContent).toContain("1 selected");
+  expect(buttonByText("Clear project selection").className).toContain("ui-button--accent");
+  expect(buttonByLabel("Move selected projects to Trash").className).toContain("ui-button--danger");
   await act(async () => { buttonByLabel("Move selected projects to Trash").click(); });
   await flush();
   await flush();
@@ -260,5 +263,67 @@ it("filters manager rows and refuses to move the last active project to Trash", 
   await act(async () => { buttonByLabel("Move selected projects to Trash").click(); });
   await flush();
   expect(backend.posts).toHaveLength(1);
-  expect(document.body.textContent).toContain("Keep at least one project outside Trash.");
+  expect(document.body.textContent).toContain("This is the only active project. Create another project or restore one before moving it to Trash.");
+});
+
+it("offers a keep-one chooser instead of a dead-end error when selecting all active projects", async () => {
+  localStorage.setItem("openmotion-dsh-project", "beta");
+  const backend = managerBackend([
+    { id: "alpha", title: "Alpha" },
+    { id: "beta", title: "Beta" },
+    { id: "gamma", title: "Gamma" },
+  ]);
+  await act(async () => mount());
+  await flush();
+  await act(async () => { buttonByText("Manage projects").click(); });
+  await act(async () => { checkboxByLabel("Select visible projects").click(); });
+  expect(document.querySelector("#omd-projects-tab")?.textContent?.replace(/\s+/g, " ")).toContain("Projects 3");
+  expect(document.querySelector(".omd-manager-toolbar")?.textContent).toContain("3 selected");
+  await act(async () => { buttonByLabel("Move selected projects to Trash").click(); });
+  const chooser = document.querySelector("[role=dialog][aria-labelledby=omd-keep-one-title]") as HTMLElement | null;
+  expect(chooser).not.toBeNull();
+  expect(chooser?.textContent).toContain("Leave one project active");
+  const keeper = chooser!.querySelector("select") as HTMLSelectElement;
+  expect(keeper.value).toBe("beta");
+  expect([...keeper.options].map(option => option.value)).toEqual(["alpha", "beta", "gamma"]);
+  expect(chooser!.textContent).toContain("Move 2 projects to Trash");
+  expect(backend.posts).toHaveLength(0);
+  await act(async () => {
+    keeper.value = "gamma";
+    keeper.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => {
+    [...chooser!.querySelectorAll("button")].find(button => button.textContent?.includes("to Trash"))!.click();
+  });
+  await flush();
+  await flush();
+  expect(backend.posts.map(post => post.arguments.projectId)).toEqual(["alpha", "beta"]);
+  expect(backend.posts.map(post => post.arguments.action)).toEqual(["trash", "trash"]);
+  expect(document.querySelector('input[aria-label="Select Gamma"]')).not.toBeNull();
+  expect(document.querySelector('input[aria-label="Select Alpha"]')).toBeNull();
+  expect(document.body.textContent).toContain("Projects moved to Trash: 2");
+});
+
+it("shows named progress while a bulk trash action is in flight", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const backend = managerBackend([
+    { id: "alpha", title: "Alpha" },
+    { id: "beta", title: "Beta" },
+  ], async (args) => { if (args.action === "trash") await gate; });
+  await act(async () => mount());
+  await flush();
+  await act(async () => { buttonByText("Manage projects").click(); });
+  await act(async () => { checkboxByLabel("Select Alpha").click(); });
+  await act(async () => { buttonByLabel("Move selected projects to Trash").click(); });
+  await flush();
+  expect(document.querySelector(".omd-manager-progress")?.textContent).toContain("Moving 1 of 1…");
+  expect(document.querySelector(".omd-manager-progress")?.getAttribute("role")).toBe("status");
+  expect(buttonByLabel("Move selected projects to Trash").disabled).toBe(true);
+  await act(async () => { release(); });
+  await flush();
+  await flush();
+  expect(backend.posts).toHaveLength(1);
+  expect(document.querySelector(".omd-manager-progress")).toBeNull();
+  expect(document.body.textContent).toContain("Project moved to Trash");
 });

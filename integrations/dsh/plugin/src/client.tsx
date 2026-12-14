@@ -408,6 +408,7 @@ export function Dashboard({
         <ProjectManager
           projects={projects}
           loading={projectsLoading}
+          currentProjectId={project}
           onClose={() => setManagerOpen(false)}
           onOpen={choose}
           reload={loadProjects}
