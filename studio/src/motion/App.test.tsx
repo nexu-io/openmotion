@@ -31,9 +31,9 @@ import { notifyAuthRecovery } from "./runtime/authRecoveryStore";
 import { openEntitlementModal } from "./runtime/entitlementModalBus";
 import { campaignsEnabled, setCampaignsEnabled } from "./campaign";
 import { useMagi2ModalSignal as useModal } from "./campaign/magi2LaunchModalConfig";
-import { motionLocalStorage, usesShellStorage } from "./storage";
+import { motionLocalStorage, prehydrateMotionRoute, usesShellStorage } from "./storage";
 import { readSwrCache, setSwrCacheEnabledForTests, writeSwrCache } from "./swrCache";
-import { HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
+import { GAME_SIDEBAR_KEY, HOME_DRAFT_STORAGE_KEY } from "./storageKeys";
 import { motionApi } from "./useWorkspace";
 import { finishExplorePosterPaint, traverse } from "./workspacePageTestHelpers";
 
@@ -85,6 +85,63 @@ it.each([false, true])("waits for host storage before rendering (unmounted: %s)"
     expect(container.childElementCount).toBe(stop ? 0 : 1);
   } finally {
     pending.resolve(hostOk({ value: null }));
+    await act(async () => handle.unmount());
+    container.remove();
+  }
+});
+
+it("renders Explore independently of Game and editor storage, then waits only for the entered route", async () => {
+  history.replaceState(null, "", "/motion/explore");
+  const container = document.body.appendChild(document.createElement("div"));
+  const game = Promise.withResolvers<ReturnType<typeof hostOk<{ value: string | null }>>>();
+  const editor = Promise.withResolvers<ReturnType<typeof hostOk<{ value: string | null }>>>();
+  const host = createFakeHost({
+    product: "motion",
+    handlers: {
+      "storage@1": {
+        get: ({ key }) =>
+          key === GAME_SIDEBAR_KEY
+            ? game.promise
+            : key === "hf-studio-render-settings"
+              ? editor.promise
+              : hostOk({ value: null }),
+      },
+    },
+  });
+  const handle = mount(container, host.context());
+  try {
+    await act(async () => {});
+    expect(container.querySelector(".om-feature-camera img")).not.toBeNull();
+    let editorReady = false;
+    const prehydration = prehydrateMotionRoute("project").then(() => {
+      editorReady = true;
+    });
+    await act(async () => {
+      await navigateWorkspaceHistory("/motion/studios/game");
+    });
+    expect(container.querySelector('[aria-label="Game market"]')).toBeNull();
+    await act(async () => {
+      game.resolve(hostOk({ value: "collapsed" }));
+    });
+    await vi.waitFor(() =>
+      expect(container.querySelector('[aria-label="Game market"]')).not.toBeNull(),
+    );
+    expect(motionLocalStorage.getItem(GAME_SIDEBAR_KEY)).toBe("collapsed");
+    expect(editorReady).toBe(false);
+    await act(async () => {
+      editor.resolve(hostOk({ value: "{}" }));
+      await prehydration;
+    });
+    expect(editorReady).toBe(true);
+    await act(async () => {
+      await navigateWorkspaceHistory("/motion/explore");
+    });
+    expect(
+      container.querySelector(".om-explore:not([hidden]) .om-feature-camera img"),
+    ).not.toBeNull();
+  } finally {
+    game.resolve(hostOk({ value: null }));
+    editor.resolve(hostOk({ value: null }));
     await act(async () => handle.unmount());
     container.remove();
   }

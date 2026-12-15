@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { createHash } from "node:crypto";
+import { hostOk } from "@opendesignai/contracts";
+import { createFakeHost } from "@opendesignai/contracts/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { multipartStorageKey, uploadCloudProjectFile } from "../hooks/cloudProjectUpload";
 import { guideDraftKey } from "../template-guide/actions";
@@ -14,15 +16,18 @@ import {
 import { readStudioUiPreferences, writeStudioUiPreferences } from "../utils/studioUiPreferences";
 import {
   motionLocalStorage,
+  motionRouteStorageReady,
   motionSessionStorage,
   mountMotionStorage,
   prehydrateMotionRoute,
+  startMotionStorage,
   unmountMotionStorage,
 } from "./storage";
 import {
   artifactBrowserKey,
   conversationDraftKey,
   editDraftKey,
+  GAME_SIDEBAR_KEY,
   hiddenRendersKey,
   HOME_DRAFT_STORAGE_KEY,
   MOTION_STORAGE_MIGRATION_KEYS,
@@ -103,6 +108,36 @@ describe("Motion migration keys", () => {
 });
 
 describe("Motion storage snapshot", () => {
+  it("does not publish delayed route storage into a replacement mount", async () => {
+    const previous = Promise.withResolvers<ReturnType<typeof hostOk<{ value: string | null }>>>();
+    const first = createFakeHost({
+      product: "motion",
+      handlers: {
+        "storage@1": {
+          get: ({ key }) => (key === GAME_SIDEBAR_KEY ? previous.promise : hostOk({ value: null })),
+        },
+      },
+    });
+    const second = createFakeHost({
+      product: "motion",
+      handlers: {
+        "storage@1": {
+          get: ({ key }) => hostOk({ value: key === GAME_SIDEBAR_KEY ? "open" : null }),
+        },
+      },
+    });
+    const mounting = startMotionStorage(first.context().bridge, undefined, true);
+    await mounting.ready;
+    const oldGame = motionRouteStorageReady("game");
+    expect(oldGame).toBeDefined();
+    await mounting.unmount();
+    await startMotionStorage(second.context().bridge, undefined, true).ready;
+    await motionRouteStorageReady("game");
+    previous.resolve(hostOk({ value: "collapsed" }));
+    await oldGame;
+    expect(motionLocalStorage.getItem(GAME_SIDEBAR_KEY)).toBe("open");
+  });
+
   it("restores drafts and pane width after remounting", async () => {
     browserLocal.setItem(paneKey, "320");
     await mountMotionStorage();

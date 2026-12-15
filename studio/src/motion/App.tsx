@@ -74,7 +74,7 @@ export function mount(
 ): MountHandle & { ready: Promise<void> } {
   let rendered: MountHandle | undefined;
   let unmounting: Promise<void> | undefined;
-  const storage = startMotionStorage(ctx.bridge, standalone?.watchStorage);
+  const storage = startMotionStorage(ctx.bridge, standalone?.watchStorage, !standalone);
   const disconnectSwrCache = connectSwrCache(Boolean(standalone));
   const disconnectRuntime = connectHostRuntime(ctx.env, !standalone, ctx.basePath);
   const session = connectMotionSession(

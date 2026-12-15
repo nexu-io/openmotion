@@ -5,6 +5,8 @@ import {
   artifactBrowserKey,
   conversationDraftKey,
   hiddenRendersKey,
+  GAME_INSTRUCTIONS_KEY,
+  GAME_SIDEBAR_KEY,
   MOTION_STORAGE_MIGRATION_KEYS,
   MVP_DOCK_PREFERENCES_KEY,
   projectPreferencesKey,
@@ -152,9 +154,26 @@ type StorageAccess = Pick<
 export const motionLocalStorage: StorageAccess = local;
 export const motionSessionStorage: StorageAccess = session;
 
+const routeStorageKeys = {
+  editor: [
+    "hf-studio-browser-export",
+    "hf-studio-render-settings",
+    "hf-thumbnails-index",
+    MVP_DOCK_PREFERENCES_KEY,
+    "openmotion.export-upsell.dismissed",
+  ],
+  game: [GAME_SIDEBAR_KEY, GAME_INSTRUCTIONS_KEY],
+} as const satisfies Record<
+  string,
+  readonly (typeof MOTION_STORAGE_MIGRATION_KEYS.local.static)[number][]
+>;
+type StorageRoute = keyof typeof routeStorageKeys;
+const routeKeys = new Set<string>(Object.values(routeStorageKeys).flat());
+
 type MountingStorage = {
   bridge: UniversalHostBridge | undefined;
   ready: Promise<void>;
+  routeReady?: Record<StorageRoute, Promise<void>>;
   isCurrent: () => boolean;
   unmount: () => Promise<void>;
   stopWatching?: () => void;
@@ -187,7 +206,11 @@ export function mountMotionStorage(
   return startMotionStorage(bridge, watch).ready;
 }
 
-export function startMotionStorage(bridge?: UniversalHostBridge, watch?: WatchStorage) {
+export function startMotionStorage(
+  bridge?: UniversalHostBridge,
+  watch?: WatchStorage,
+  deferRouteStorage = false,
+) {
   void mounted?.unmount();
   let unmounting: Promise<void> | undefined;
   const current: MountingStorage = {
@@ -225,10 +248,23 @@ export function startMotionStorage(bridge?: UniversalHostBridge, watch?: WatchSt
       window.addEventListener("storage", syncStorage);
       current.stopWatching = () => window.removeEventListener("storage", syncStorage);
     }
-    await Promise.all([
-      ...MOTION_STORAGE_MIGRATION_KEYS.local.static.map(local.load),
+    const primary = Promise.all([
+      ...MOTION_STORAGE_MIGRATION_KEYS.local.static
+        .filter((key) => !deferRouteStorage || !routeKeys.has(key))
+        .map(local.load),
       ...MOTION_STORAGE_MIGRATION_KEYS.session.static.map(session.load),
     ]);
+    if (deferRouteStorage) {
+      const loadRouteStorage = async (route: StorageRoute) => {
+        await Promise.all(routeStorageKeys[route].map((key) => local.load(key)));
+      };
+      const editor = loadRouteStorage("editor");
+      const game = loadRouteStorage("game");
+      current.routeReady = { editor, game };
+      // fail-open: Each rejection is retained on the route promise for its own error handling.
+      void Promise.all([editor, game]).catch(() => {});
+    }
+    await primary;
     if (current.isCurrent() && bridge) {
       for (const listener of hydrationListeners) listener();
     }
@@ -238,6 +274,10 @@ export function startMotionStorage(bridge?: UniversalHostBridge, watch?: WatchSt
 export function unmountMotionStorage(bridge?: UniversalHostBridge): Promise<void> {
   if (mounted && (!bridge || mounted.bridge === bridge)) return mounted.unmount();
   return draining ?? Promise.resolve();
+}
+
+export function motionRouteStorageReady(route: StorageRoute) {
+  return mounted?.routeReady?.[route];
 }
 
 export async function prehydrateMotionRoute(projectId?: string | null, sessionId?: string | null) {
@@ -256,5 +296,8 @@ export async function prehydrateMotionRoute(projectId?: string | null, sessionId
       session.load(sessionErrorKey(sessionId)),
     );
   }
-  await Promise.all(reads);
+  await Promise.all([
+    ...reads,
+    projectId || sessionId ? motionRouteStorageReady("editor") : undefined,
+  ]);
 }

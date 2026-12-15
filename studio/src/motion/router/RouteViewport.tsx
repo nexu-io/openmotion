@@ -2,6 +2,7 @@ import { useShellChrome } from "../shell/chromeActions";
 import type { ExploreCampaign } from "../campaign";
 import {
   Suspense,
+  use,
   useCallback,
   useContext,
   useEffect,
@@ -60,6 +61,7 @@ import { KeepAliveSlot, useKeepAliveVisited } from "./KeepAliveOutlet";
 import { resolveActiveWorkspaceRoute } from "./routeRegistry";
 import { FABLE_5_2_HUB_ID } from "../modelHubMeta";
 import { useCloudFeatureEnabled } from "../runtime/cloudFeatures";
+import { motionRouteStorageReady } from "../storage";
 
 function RouteLoadingFallback() {
   return (
@@ -75,6 +77,12 @@ function RouteLoadingFallback() {
       </div>
     </div>
   );
+}
+
+function GameStorageGate({ children }: { children: ReactNode }) {
+  const ready = motionRouteStorageReady("game");
+  if (ready) use(ready);
+  return children;
 }
 
 function RouteSurface({ children }: { children: ReactNode }) {
@@ -629,14 +637,16 @@ export function RouteViewport({
         !templatesPage && (
           <div className="om-skills-host">
             <RouteSurface>
-              <LazyGameStudio
-                requestedGameId={requestedGameId}
-                onConsumeRequestedGame={consumeRequestedGame}
-                onExplore={returnToExplore}
-                onOpenAccountTokens={openGameAccountTokens}
-                onOpenSuperAgent={() => navigatePage({ superAgent: true, templates: false })}
-                onOpenModelHub={openModelHub}
-              />
+              <GameStorageGate>
+                <LazyGameStudio
+                  requestedGameId={requestedGameId}
+                  onConsumeRequestedGame={consumeRequestedGame}
+                  onExplore={returnToExplore}
+                  onOpenAccountTokens={openGameAccountTokens}
+                  onOpenSuperAgent={() => navigatePage({ superAgent: true, templates: false })}
+                  onOpenModelHub={openModelHub}
+                />
+              </GameStorageGate>
             </RouteSurface>
           </div>
         )}
