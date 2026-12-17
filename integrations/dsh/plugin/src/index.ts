@@ -40,7 +40,8 @@ export async function apply(ctx: HostContext, config: Config) {
   if (missing.length)
     throw new Error(
       `The OpenMotion root ${root} has no ${missing.join(" or ")}. ` +
-        "Point the plugin at an OpenMotion release checkout that provides these entry points.",
+        "Use an OpenMotion v0.2.1 checkout; current main no longer ships the local runtime " +
+        "(see integrations/dsh/README.md, \"Supported OpenMotion layout\").",
     );
   const executable = config.node || process.execPath;
   const env = {

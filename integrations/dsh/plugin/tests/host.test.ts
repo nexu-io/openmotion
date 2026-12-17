@@ -108,6 +108,6 @@ describe("host plugin", () => {
     expect(await missingEntrypoints(root)).toEqual(["preview.ts", "mcp.ts"]);
     const { apply } = await import("../src/index");
     const { ctx } = hostContext({ getAll: () => [] });
-    await expect(apply(ctx as any, { root, dataDirectory: path.join(root, "data") })).rejects.toThrow(/has no preview\.ts or mcp\.ts/);
+    await expect(apply(ctx as any, { root, dataDirectory: path.join(root, "data") })).rejects.toThrow(/has no preview\.ts or mcp\.ts\. Use an OpenMotion v0\.2\.1 checkout/);
   });
 });
