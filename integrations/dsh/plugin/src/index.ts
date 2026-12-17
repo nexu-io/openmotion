@@ -7,6 +7,7 @@ import { studioOrigin } from "../../config.ts";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { registerOpenMotionTemplateCards } from "./templateRecommendationCards.ts";
+import { missingEntrypoints, openMotionToolNames, READ_ONLY_ROUTE_AUTH, type ToolCatalog } from "./host.ts";
 
 export type Config = {
   root: string;
@@ -19,10 +20,12 @@ type Route = {
   kind: "exact" | "prefix";
   path: string;
   handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
+  /** DSH 0.3 route admission; omitted means "required". Ignored by DSH 0.2. */
+  auth?: "anonymous" | "required" | "deny";
 };
 type HostContext = Parameters<typeof mcpClient.apply>[0] & {
   webServer: { register: (route: Route) => () => void };
-  tools: { definitions: () => { name: string }[] };
+  tools: ToolCatalog;
 };
 
 export const inject = ["webServer", "tools"];
@@ -33,6 +36,12 @@ export async function apply(ctx: HostContext, config: Config) {
     );
   const root = path.resolve(config.root),
     data = path.resolve(config.dataDirectory);
+  const missing = await missingEntrypoints(root);
+  if (missing.length)
+    throw new Error(
+      `The OpenMotion root ${root} has no ${missing.join(" or ")}. ` +
+        "Point the plugin at an OpenMotion release checkout that provides these entry points.",
+    );
   const executable = config.node || process.execPath;
   const env = {
     ...process.env,
@@ -68,7 +77,7 @@ export async function apply(ctx: HostContext, config: Config) {
   ctx.inject(["skills", "actionCards"], (inner) => registerOpenMotionTemplateCards(inner));
   ctx.effect(() =>
     ctx.webServer.register({
-      kind: "prefix", path: "/openmotion-dsh/design-system",
+      kind: "prefix", path: "/openmotion-dsh/design-system", auth: READ_ONLY_ROUTE_AUTH,
       handler: async (req, res) => {
         const pathname = new URL(req.url || "/", "http://localhost").pathname.slice("/openmotion-dsh".length);
         if (req.method !== "GET" || !resolveDesignSystemFile(pathname)) { res.writeHead(404); res.end(); return; }
@@ -84,16 +93,15 @@ export async function apply(ctx: HostContext, config: Config) {
     ctx.webServer.register({
       kind: "exact",
       path: "/openmotion-dsh/status",
+      auth: READ_ONLY_ROUTE_AUTH,
       handler: async (req, res) => {
         if (req.method !== "GET") {
           res.writeHead(405);
           res.end();
           return;
         }
-        const tools = ctx.tools
-          .definitions()
-          .map((tool) => tool.name)
-          .filter((name) => name.startsWith("mcp__openmotion__"));
+        // Diagnostic only: an unavailable tool registry must not break the client handshake.
+        const tools = openMotionToolNames(ctx.tools);
         res.writeHead(200, {
           "Content-Type": "application/json",
           "Cache-Control": "no-store",
@@ -107,6 +115,7 @@ export async function apply(ctx: HostContext, config: Config) {
     ctx.webServer.register({
       kind: "exact",
       path: "/openmotion-dsh/style.css",
+      auth: READ_ONLY_ROUTE_AUTH,
       handler: async (_req, res) => {
         res.writeHead(200, { "Content-Type": "text/css" });
         res.end(
@@ -120,6 +129,7 @@ export async function apply(ctx: HostContext, config: Config) {
     ctx.webServer.register({
       kind: "prefix",
       path: "/openmotion-dsh/data",
+      auth: READ_ONLY_ROUTE_AUTH,
       handler: async (req, res) => {
         const url = new URL(req.url || "/", "http://127.0.0.1");
         const endpoint = url.pathname.slice("/openmotion-dsh/data".length);

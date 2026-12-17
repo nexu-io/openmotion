@@ -2,7 +2,9 @@
 
 An optional local plugin that brings the OpenMotion workspace into DeepSeek Harness (DSH). Browse projects, templates, Brand Kits and Assets, then edit in Studio alongside the native Agent conversation. DSH keeps its native sidebar, composer, resizable right-hand pane and open/close/fullscreen controls; the plugin only contributes its workspace, cards and embedded pages.
 
-This source-checkout integration targets DSH **0.2.2-rc.1**. It is separate from the OpenMotion npm application and Agent-plugin ZIPs. Building a tarball does not publish it to npm.
+This source-checkout integration targets DSH **0.2.2-rc.1**. The host plugin also runs on DSH **0.3**: its status route reads the tool registry through `getAll()` (falling back to the 0.2 `definitions()`), and its four local read-only browser routes (`/openmotion-dsh/status`, `/style.css`, `/design-system`, `/data`) declare anonymous admission, which still passes DSH's Host/Origin source checks. It is separate from the OpenMotion npm application and Agent-plugin ZIPs. Building a tarball does not publish it to npm.
+
+The configured OpenMotion root must provide the `preview.ts` and `mcp.ts` entry points the host plugin launches. If either is missing, the plugin stops with an error that names the missing files instead of failing inside the launcher.
 
 ## Prerequisites
 
