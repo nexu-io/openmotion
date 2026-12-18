@@ -310,6 +310,31 @@ it('shows plan, quota ring, and available balance in the account popover without
   expect(accountHook.refresh).toHaveBeenCalledWith(true);
 });
 
+it('labels an OpenRouter deployment key plan without the "{plan} plan" suffix in the account popover', async () => {
+  accountHook.account = {
+    state: 'signed-in',
+    userId: 'u-3',
+    authMode: 'oidc',
+    plan: 'Deployment OpenRouter key',
+    billingUnavailable: false,
+    mediaEntitlement: 'included',
+    modelGateway: { provider: 'opendesign', mode: 'openrouter' },
+    user: { name: 'Robin', email: 'robin@example.test' },
+  };
+  mountHost(
+    <I18nProvider initialLocale="zh-CN">
+      <ApplicationAccountMenu settings={null} openSettings={() => {}} />
+    </I18nProvider>,
+  );
+  await click(document.querySelector('[aria-label="账户菜单"]'));
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  expect(items[0]?.textContent).toContain('Robin');
+  expect(items[0]?.textContent).toContain('部署 OpenRouter 密钥');
+  expect(items[0]?.textContent).not.toContain('套餐');
+  expect(items[0]?.textContent).not.toContain('Deployment OpenRouter key');
+  expect(items.some(item => item.textContent?.includes('可用余额'))).toBe(false);
+});
+
 it('shows wallet balance alone in the account popover when quota is absent', async () => {
   accountHook.account = {
     state: 'signed-in',

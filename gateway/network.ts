@@ -127,8 +127,9 @@ export async function streamMedia(raw: string, init: RequestInit, redirects = 0)
         else done(null, addresses[0].address, addresses[0].family);
       } }, res => {
       const status = res.statusCode ?? 502;
-      if (status >= 300 && status < 400 && res.headers.location) {
+      if (status >= 300 && status < 400 && res.headers.location && init.redirect !== 'manual') {
         res.resume();
+        if (init.redirect === 'error') { reject(new Error('Unexpected media redirect')); return; }
         if (redirects >= 3) { reject(new Error('Too many media redirects')); return; }
         streamMedia(new URL(res.headers.location, url).href, init, redirects + 1).then(resolve, reject); return;
       }

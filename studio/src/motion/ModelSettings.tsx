@@ -48,6 +48,7 @@ export function ModelSettings({
   const provider = data?.providers.find(item => item.id === 'opendesign') ?? data?.providers[0];
   const models = data?.models ?? [];
   const isMockGateway = data?.gatewayMode === 'mock';
+  const isOpenRouterGateway = data?.gatewayMode === 'openrouter';
 
   async function syncCatalog() {
     setBusy(true);
@@ -95,8 +96,10 @@ export function ModelSettings({
             <div className="om-provider-heading">
               <ProviderAvatar name={provider.label} provider={provider} />
               <div>
-                <h1 className="om-title">{t('OpenDesign Model Gateway')}</h1>
-                <span className="om-muted">{t('Unified platform media generation · No BYOK API keys required')}</span>
+                <h1 className="om-title">{t(isOpenRouterGateway ? 'OpenRouter Model Gateway' : 'OpenDesign Model Gateway')}</h1>
+                <span className="om-muted">{t(isOpenRouterGateway
+                  ? 'Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY'
+                  : 'Unified platform media generation · No BYOK API keys required')}</span>
               </div>
             </div>
             <div className="om-settings-actions">
@@ -124,7 +127,7 @@ export function ModelSettings({
             </section>
           )}
 
-          <GatewayStatusCard provider={provider} data={data} openAccount={models.length > 0 ? openAccount : undefined} />
+          <GatewayStatusCard provider={provider} data={data} openAccount={models.length > 0 && !isOpenRouterGateway ? openAccount : undefined} />
 
           <section className="om-model-section" aria-label={t('Models')}>
             <div className="om-settings-row">
@@ -144,6 +147,13 @@ export function ModelSettings({
                   />
                 )}
               />
+            ) : isOpenRouterGateway ? (
+              <section className="om-card om-plan-guide" data-empty-models="true">
+                <h3 className="om-title">{t('No media models available yet')}</h3>
+                <p className="om-muted">
+                  {t('No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.')}
+                </p>
+              </section>
             ) : (
               <EmptyModelCatalogCard consoleUrl={data.consoleUrl} openAccount={openSubscription ?? openAccount} />
             )}

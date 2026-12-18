@@ -768,6 +768,8 @@ it.each(['en', 'zh-CN'] as const)('shows local-to-cloud migration guidance on /m
       locale === 'en' ? 'switch from local OpenMotion to Cloud' : '本地版 OpenMotion',
     ));
   expect(faqItem).toBeDefined();
+  // Self-hosted HTTP deployments also surface the OpenRouter gateway FAQ in the main handbook list.
+  expect([...document.querySelectorAll('#mcp-faq .om-mcp-faq-acc summary')].some(item => item.textContent?.includes('MODEL_GATEWAY_MODE=openrouter'))).toBe(true);
 
   // Claude Desktop omits the "paste instruction" hero hint (its primary button opens manual setup) but keeps the manual migration note.
   await act(async () => tab('Claude Desktop').click());

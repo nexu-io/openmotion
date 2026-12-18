@@ -606,7 +606,13 @@ function createCloudMediaJobsPort(deps: {
   // OpenDesign settles a failed audio task once. Rows saved before audio failures recorded remoteTerminal still
   // carry the old message asking the user to check the original task.
   const settledAudioFailure = (row: typeof jobs.$inferSelect) => row.errorCode === 'audio_outcome_unknown';
+  // An OpenRouter pre-submit marker is not a remote task: the submission may have run and cannot be checked.
+  const unconfirmedOpenRouterSubmit = (row: typeof jobs.$inferSelect) =>
+    row.state === 'failed' && Boolean(row.remoteId?.startsWith('openrouter-unconfirmed:'));
+  const isRemoteTerminal = (row: typeof jobs.$inferSelect) =>
+    row.remoteTerminal || settledAudioFailure(row) || unconfirmedOpenRouterSubmit(row);
   const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unknown> => {
+    const remoteTerminal = isRemoteTerminal(row);
     const input = (row.inputPayload ?? {}) as Record<string, unknown>;
     const result = (row.resultJson ?? {}) as Record<string, unknown>;
     const modality =
@@ -672,8 +678,8 @@ function createCloudMediaJobsPort(deps: {
       assets: [],
       libraryAssets,
       remoteId: row.remoteId ?? null,
-      remoteTerminal: Boolean(row.remoteTerminal) || settledAudioFailure(row),
-      savePending: row.savePending,
+      remoteTerminal,
+      savePending: row.savePending && !remoteTerminal,
       ...(row.failureStage ? { failureStage: row.failureStage } : {}),
       requestId: row.requestId ?? null,
       ...(row.resultJson ? { result } : {}),
@@ -1131,17 +1137,17 @@ function createCloudMediaJobsPort(deps: {
         { status: 409, applied: false },
       );
     }
+    if (isRemoteTerminal(existing)) {
+      throw new CloudError(
+        'INVALID_ARGUMENT',
+        'This task can no longer be checked. Generate again to create a new request.',
+        { status: 409, applied: false },
+      );
+    }
     if (existing.savePending) {
       throw new CloudError(
         'INVALID_ARGUMENT',
         'This task already finished and is waiting to be saved. Use retry_save to retry saving the existing result.',
-        { status: 409, applied: false },
-      );
-    }
-    if (existing.remoteTerminal || settledAudioFailure(existing)) {
-      throw new CloudError(
-        'INVALID_ARGUMENT',
-        'This task can no longer be checked. Generate again to create a new request.',
         { status: 409, applied: false },
       );
     }
@@ -1212,6 +1218,12 @@ function createCloudMediaJobsPort(deps: {
     if (existing.projectId && auth.authMethod === 'oauth_bearer') {
       await loadProjectOrThrow(deps.db, auth.workspaceId, existing.projectId, { allowTrashed: true, auth });
     }
+    if (isRemoteTerminal(existing)) {
+      throw new CloudError('INVALID_ARGUMENT', 'Media job does not have a pending save to retry.', {
+        status: 409,
+        applied: false,
+      });
+    }
     const readRetrySaveRequestId = (row: typeof jobs.$inferSelect): string | null => {
       const result = row.resultJson;
       if (result && typeof result === 'object' && !Array.isArray(result)) {
@@ -1267,6 +1279,7 @@ function createCloudMediaJobsPort(deps: {
           eq(jobs.id, jobId),
           eq(jobs.kind, 'media_generate'),
           eq(jobs.state, 'failed'),
+          eq(jobs.remoteTerminal, false),
           eq(jobs.savePending, true),
           isNotNull(jobs.remoteId),
         ),
@@ -1280,6 +1293,7 @@ function createCloudMediaJobsPort(deps: {
         .limit(1);
       if (
         current &&
+        !isRemoteTerminal(current) &&
         current.state === 'queued' &&
         current.stage === 'saving' &&
         current.savePending &&

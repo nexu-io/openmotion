@@ -46,7 +46,8 @@ import {
 } from './soundTabs';
 import { ComingSoonGuide } from './ComingSoonGuide';
 import { dayKey } from './generationLabels';
-import { formatGenerationJobError, jobBillingAction } from './jobErrors';
+import { formatJobFailure, isOpenRouterCreditFailure, jobBillingAction } from './jobErrors';
+import { useDeploymentGatewayMode } from './deploymentGatewayMode';
 import { useWorkspaceChrome } from './WorkspaceFrame';
 import { GeneratingWaveform, InteractiveWaveform } from './SoundWaveforms';
 import { useAudioWaveforms } from './useAudioWaveforms';
@@ -226,13 +227,15 @@ function SoundFailedRow({
   const { t } = useI18n();
   const { openSubscriptionSettings, openAccountSettings, openModelSettings } = useWorkspaceChrome();
   const openBilling = openSubscriptionSettings ?? openAccountSettings ?? openModelSettings;
-  const billingAction = jobBillingAction(job);
+  const gatewayMode = useDeploymentGatewayMode();
+  const billingAction = jobBillingAction(job, gatewayMode);
+  const openRouterCredit = isOpenRouterCreditFailure(job, gatewayMode);
   const [retrying, setRetrying] = useState(false);
   const [showError, setShowError] = useState(false);
   const resumable = resumableJob(job);
   const cancelled = job.state === 'cancelled' && !job.savePending;
 
-  const diagnostic = formatGenerationJobError(job.error, t);
+  const diagnostic = formatJobFailure(job, t, gatewayMode);
 
   const retrySave = async () => {
     if (!onRetrySave || retrying) return;
@@ -301,7 +304,7 @@ function SoundFailedRow({
             <strong className="om-sound-row-title">
               {cancelled
                 ? t('Generation cancelled')
-                : billingAction && diagnostic
+                : (billingAction || openRouterCredit) && diagnostic
                   ? diagnostic
                   : t('Try again, or adjust your prompt and settings.')}
             </strong>

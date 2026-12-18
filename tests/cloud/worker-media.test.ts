@@ -59,6 +59,8 @@ import {
   type ImportAssetsStore,
   type UploadTicketRecord,
 } from '../../src/mcp/import-assets.ts';
+import { OpenRouterModelGateway } from '../../src/services/openrouter-adapter.ts';
+import { resumableJob, type GenerationJob } from '../../shared/gateway.ts';
 import {
   runBlobGcSweep,
   sweepExpiredUploads,
@@ -227,7 +229,7 @@ class InMemoryStorage implements StoragePort {
 
 function createFakeDb(options: {
   selectQueue?: unknown[][];
-  onUpdate?: (table: unknown, values: unknown) => unknown[];
+  onUpdate?: (table: unknown, values: unknown) => unknown[] | Promise<unknown[]>;
   onInsert?: (table: unknown, values: unknown) => unknown[];
   trace?: string[];
 }) {
@@ -1003,6 +1005,687 @@ describe('worker-media: media-generate (remote_id persisted BEFORE polling + res
         { jobId: JID_B, workspaceId: WID_A, remoteId: 'remote_task_42' },
       );
       assert.equal(submitCount, 1, 'resume_generation must NEVER re-submit paid upstream task');
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('reuses the same paid OpenRouter result after CAS and transaction failures until a confirmed save', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-retry-'));
+    try {
+      const storage = new InMemoryStorage();
+      const paidBytes = Buffer.from('fixture speech bytes');
+      let postCount = 0;
+      const gateway = new OpenRouterModelGateway({
+        apiUrl: 'https://openrouter.ai/api/v1',
+        apiKey: 'sk-or-fixture',
+        fetcher: async (url, init) => {
+          assert.equal(String(url), 'https://openrouter.ai/api/v1/audio/speech');
+          assert.equal(init?.method, 'POST');
+          postCount += 1;
+          return new Response(Uint8Array.from(paidBytes), { headers: { 'content-type': 'audio/mpeg' } });
+        },
+      });
+      const ctx = { workspaceId: WID_A };
+      const task = { modality: 'audio', remoteTaskId: `or-tts-${JID_A}` } as const;
+      const putBlob = storage.putBlobIfAbsent.bind(storage);
+      let uploadAttempts = 0;
+      storage.putBlobIfAbsent = async (key, bytes, mimeType) => {
+        assert.deepEqual(bytes, paidBytes);
+        uploadAttempts += 1;
+        if (uploadAttempts === 1) throw new Error('fixture CAS outage');
+        return putBlob(key, bytes, mimeType);
+      };
+      let remoteId: string | null = null;
+      let savePending = false;
+      let claimToken = '';
+      let failTransaction = true;
+      const db = createFakeDb({
+        selectQueue: Array.from({ length: 2 }, () => [{ state: 'running', get claimToken() { return claimToken; } }]),
+        onUpdate(table, values) {
+          const v = values as Record<string, unknown>;
+          if (table !== jobs) return [{ id: JID_A }];
+          if (typeof v.claimToken === 'string') {
+            claimToken = v.claimToken;
+            return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId, savePending, inputPayload: {
+              modality: 'audio', mode: 'text-to-speech', modelId: 'hexgrad/kokoro-82m', prompt: 'hello',
+              parameters: { voice: 'af_heart' },
+            } }];
+          }
+          if (typeof v.remoteId === 'string') remoteId = v.remoteId;
+          if (typeof v.savePending === 'boolean') savePending = v.savePending;
+          return [{ id: JID_A }];
+        },
+      });
+      const deps = {
+        db, storage, gateway,
+        eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        logger: SILENT_LOGGER,
+        workerId: 'media-gen-1',
+        tmpBaseDir: tmpRoot,
+        probeMedia: async () => ({
+          modality: 'audio' as const, mimeType: 'audio/mpeg', extension: 'mp3', sizeBytes: paidBytes.length,
+        }),
+        generateThumbnailBuffer: async () => null,
+        applyBlobDeltas: async () => {
+          assert.deepEqual((await gateway.pollTask(ctx, task)).outputs?.[0]?.inlineBytes, paidBytes);
+          if (failTransaction) throw new Error('fixture transaction rollback');
+        },
+      };
+      const job = { jobId: JID_A, workspaceId: WID_A };
+      await assert.rejects(processMediaGenerateJob(deps, 'generate_media', job), /fixture CAS outage/);
+      assert.equal(remoteId, task.remoteTaskId);
+      assert.equal(savePending, true);
+      await assert.rejects(processMediaGenerateJob(deps, 'retry_save_generation', job), /fixture transaction rollback/);
+      assert.equal(savePending, true);
+      failTransaction = false;
+      const result = await processMediaGenerateJob(deps, 'retry_save_generation', job);
+      assert.equal(result.state, 'completed');
+      assert.equal(savePending, false);
+      assert.equal(uploadAttempts, 3);
+      assert.equal(postCount, 1);
+      assert.equal((await gateway.pollTask(ctx, task)).error?.code, 'request_state_unknown');
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('pins a paid synchronous result while persisting its remote ID is stalled', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-submit-pin-'));
+    const realNow = Date.now;
+    let now = realNow();
+    Date.now = () => now;
+    let releasePersist!: () => void;
+    const persistGate = new Promise<void>((resolve) => { releasePersist = resolve; });
+    try {
+      const bytes = Buffer.from('paid result while DB is stalled');
+      let posts = 0;
+      const gateway = new OpenRouterModelGateway({
+        apiUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk-or-fixture',
+        fetcher: async () => {
+          posts += 1;
+          return new Response(Uint8Array.from(bytes), { headers: { 'content-type': 'audio/mpeg' } });
+        },
+      });
+      const remoteTaskId = `or-tts-${JID_A}`;
+      let claimToken = '';
+      let markPersisting!: () => void;
+      const persisting = new Promise<void>((resolve) => { markPersisting = resolve; });
+      const db = createFakeDb({
+        selectQueue: [[{ state: 'running', get claimToken() { return claimToken; } }]],
+        onUpdate(table, values) {
+          const v = values as Record<string, unknown>;
+          if (table === jobs && typeof v.claimToken === 'string') {
+            claimToken = v.claimToken;
+            return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId: null, inputPayload: {
+              modality: 'audio', mode: 'text-to-speech', modelId: 'test/speech', prompt: 'hello',
+              parameters: { voice: 'test' },
+            } }];
+          }
+          if (v.remoteId === remoteTaskId) {
+            markPersisting();
+            return persistGate.then(() => [{ id: JID_A }]);
+          }
+          return [{ id: JID_A }];
+        },
+      });
+      const worker = processMediaGenerateJob({
+        db, gateway, storage: new InMemoryStorage(), logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+        eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        probeMedia: async () => ({ modality: 'audio', mimeType: 'audio/mpeg', extension: 'mp3', sizeBytes: bytes.length }),
+        generateThumbnailBuffer: async () => null,
+        applyBlobDeltas: async () => {},
+      }, 'generate_media', { jobId: JID_A, workspaceId: WID_A });
+      await persisting;
+      now += 11 * 60_000;
+      const task = { modality: 'audio', remoteTaskId } as const;
+      const duringPersist = await gateway.pollTask({ workspaceId: WID_A }, task);
+      assert.deepEqual(duringPersist.outputs?.[0]?.inlineBytes, bytes);
+      releasePersist();
+      assert.equal((await worker).state, 'completed');
+      assert.equal(posts, 1);
+      assert.equal((await gateway.pollTask({ workspaceId: WID_A }, task)).error?.code, 'request_state_unknown');
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      releasePersist();
+      Date.now = realNow;
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps a result when a cancelled claim overlaps a stale save that fails, then retries it without resubmitting', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-overlap-'));
+    try {
+      const storage = new InMemoryStorage();
+      const paidBytes = Buffer.from('fixture paid speech');
+      let postCount = 0;
+      const gateway = new OpenRouterModelGateway({
+        apiUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk-or-fixture',
+        fetcher: async () => {
+          postCount += 1;
+          return new Response(Uint8Array.from(paidBytes), { headers: { 'content-type': 'audio/mpeg' } });
+        },
+      });
+      const submitted = await gateway.submitTask({ workspaceId: WID_A }, {
+        jobId: JID_A, modality: 'audio', mode: 'text-to-speech', modelId: 'test/speech',
+        prompt: 'hello', parameters: { voice: 'test' }, inputs: [],
+      });
+      const makeDb = (transactionState: 'running' | 'cancelling') => {
+        let token = '';
+        const updates: Array<Record<string, unknown>> = [];
+        const db = createFakeDb({
+          selectQueue: [[{ state: transactionState, get claimToken() { return token; } }]],
+          onUpdate(table, values) {
+            const v = values as Record<string, unknown>;
+            if (table === jobs && typeof v.claimToken === 'string') {
+              token = v.claimToken;
+              return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId: submitted.remoteTaskId,
+                inputPayload: { modality: 'audio', mode: 'text-to-speech', modelId: 'test/speech',
+                  prompt: 'hello', parameters: { voice: 'test' } } }];
+            }
+            updates.push(v);
+            return [{ id: JID_A }];
+          },
+        });
+        return { db, updates };
+      };
+      let startA!: () => void;
+      let startB!: () => void;
+      const reachedA = new Promise<void>((resolve) => { startA = resolve; });
+      const reachedB = new Promise<void>((resolve) => { startB = resolve; });
+      let continueA!: () => void;
+      let continueB!: () => void;
+      const gateA = new Promise<void>((resolve) => { continueA = resolve; });
+      const gateB = new Promise<void>((resolve) => { continueB = resolve; });
+      const putBlob = storage.putBlobIfAbsent.bind(storage);
+      let uploads = 0;
+      storage.putBlobIfAbsent = async (key, bytes, mimeType) => {
+        assert.deepEqual(bytes, paidBytes);
+        uploads += 1;
+        if (uploads === 1) { startA(); await gateA; }
+        else if (uploads === 2) { startB(); await gateB; throw new Error('stale claim CAS outage'); }
+        return putBlob(key, bytes, mimeType);
+      };
+      const cancelled = makeDb('cancelling');
+      const stale = makeDb('running');
+      const retry = makeDb('running');
+      const common = {
+        storage, gateway, eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+        probeMedia: async () => ({ modality: 'audio' as const, mimeType: 'audio/mpeg', extension: 'mp3', sizeBytes: paidBytes.length }),
+        generateThumbnailBuffer: async () => null,
+        applyBlobDeltas: async () => {},
+      };
+      const job = { jobId: JID_A, workspaceId: WID_A };
+      const claimA = processMediaGenerateJob({ ...common, db: cancelled.db }, 'resume_generation', {
+        ...job, remoteId: submitted.remoteTaskId,
+      });
+      await reachedA;
+      const claimB = processMediaGenerateJob({ ...common, db: stale.db }, 'retry_save_generation', job);
+      await reachedB;
+      continueA();
+      assert.equal((await claimA).state, 'cancelled');
+      continueB();
+      await assert.rejects(claimB, /stale claim CAS outage/);
+      assert.ok(stale.updates.some((update) => update.state === 'failed' && update.savePending === true));
+      const final = await processMediaGenerateJob({ ...common, db: retry.db }, 'retry_save_generation', job);
+      assert.equal(final.state, 'completed');
+      assert.equal(postCount, 1, 'retry_save must not make another paid request');
+      assert.equal(uploads, 3);
+      const afterSave = await gateway.pollTask({ workspaceId: WID_A }, { modality: 'audio', remoteTaskId: submitted.remoteTaskId });
+      assert.equal(afterSave.error?.code, 'request_state_unknown', 'successful save releases the retained result');
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('retains a paid result when claim B claims DB before its first poll while claim A commits cancellation', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-prepoll-'));
+    try {
+      const storage = new InMemoryStorage();
+      const paidBytes = Buffer.from('fixture pre-poll protected speech');
+      let postCount = 0;
+      const gateway = new OpenRouterModelGateway({
+        apiUrl: 'https://openrouter.ai/api/v1',
+        apiKey: 'sk-or-fixture',
+        fetcher: async () => {
+          postCount += 1;
+          return new Response(Uint8Array.from(paidBytes), { headers: { 'content-type': 'audio/mpeg' } });
+        },
+      });
+      const submitted = await gateway.submitTask(
+        { workspaceId: WID_A },
+        {
+          jobId: JID_A,
+          modality: 'audio',
+          mode: 'text-to-speech',
+          modelId: 'test/speech',
+          prompt: 'hello',
+          parameters: { voice: 'test' },
+          inputs: [],
+        },
+      );
+      const makeDb = (transactionState: 'running' | 'cancelling') => {
+        let token = '';
+        const updates: Array<Record<string, unknown>> = [];
+        const db = createFakeDb({
+          selectQueue: [[{ state: transactionState, get claimToken() { return token; } }]],
+          onUpdate(table, values) {
+            const v = values as Record<string, unknown>;
+            if (table === jobs && typeof v.claimToken === 'string') {
+              token = v.claimToken;
+              return [{
+                id: JID_A,
+                workspaceId: WID_A,
+                projectId: null,
+                remoteId: submitted.remoteTaskId,
+                inputPayload: {
+                  modality: 'audio',
+                  mode: 'text-to-speech',
+                  modelId: 'test/speech',
+                  prompt: 'hello',
+                  parameters: { voice: 'test' },
+                },
+              }];
+            }
+            updates.push(v);
+            return [{ id: JID_A }];
+          },
+        });
+        return { db, updates };
+      };
+
+      let markAReady!: () => void;
+      const aReady = new Promise<void>((resolve) => { markAReady = resolve; });
+      let releaseA!: () => void;
+      const gateA = new Promise<void>((resolve) => { releaseA = resolve; });
+      let markBClaimedBeforePoll!: () => void;
+      const bClaimedBeforePoll = new Promise<void>((resolve) => { markBClaimedBeforePoll = resolve; });
+      let releaseBToPoll!: () => void;
+      const gateBBeforePoll = new Promise<void>((resolve) => { releaseBToPoll = resolve; });
+
+      const putBlob = storage.putBlobIfAbsent.bind(storage);
+      let uploads = 0;
+      storage.putBlobIfAbsent = async (key, bytes, mimeType) => {
+        assert.deepEqual(bytes, paidBytes);
+        uploads += 1;
+        if (uploads === 1) {
+          markAReady();
+          await gateA;
+        } else if (uploads === 2) {
+          throw new Error('claim B CAS failure after A cancelled');
+        }
+        return putBlob(key, bytes, mimeType);
+      };
+
+      const cancelled = makeDb('cancelling');
+      const claimedB = makeDb('running');
+      const retry = makeDb('running');
+      const common = {
+        storage,
+        gateway,
+        logger: SILENT_LOGGER,
+        workerId: 'worker',
+        tmpBaseDir: tmpRoot,
+        probeMedia: async () => ({
+          modality: 'audio' as const,
+          mimeType: 'audio/mpeg',
+          extension: 'mp3',
+          sizeBytes: paidBytes.length,
+        }),
+        generateThumbnailBuffer: async () => null,
+        applyBlobDeltas: async () => {},
+      };
+      const job = { jobId: JID_A, workspaceId: WID_A };
+
+      const claimA = processMediaGenerateJob(
+        {
+          ...common,
+          db: cancelled.db,
+          eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        },
+        'resume_generation',
+        { ...job, remoteId: submitted.remoteTaskId },
+      );
+      await aReady;
+
+      // Claim B claims the DB row and pauses BEFORE its first pollTask.
+      const claimB = processMediaGenerateJob(
+        {
+          ...common,
+          db: claimedB.db,
+          eventBus: {
+            publish: async () => 1,
+            subscribe: async () => {
+              markBClaimedBeforePoll();
+              await gateBBeforePoll;
+              return async () => {};
+            },
+          },
+        },
+        'retry_save_generation',
+        job,
+      );
+      await bClaimedBeforePoll;
+
+      // Claim A finishes cancellation and calls releaseTaskResult BEFORE Claim B polls.
+      releaseA();
+      assert.equal((await claimA).state, 'cancelled');
+
+      // Claim B now proceeds to pollTask, sees the paid output, and fails CAS.
+      releaseBToPoll();
+      await assert.rejects(claimB, /claim B CAS failure after A cancelled/);
+      assert.ok(claimedB.updates.some((u) => u.state === 'failed' && u.savePending === true));
+
+      const final = await processMediaGenerateJob(
+        {
+          ...common,
+          db: retry.db,
+          eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        },
+        'retry_save_generation',
+        job,
+      );
+      assert.equal(final.state, 'completed');
+      assert.equal(postCount, 1);
+      assert.equal(uploads, 3);
+      const afterSave = await gateway.pollTask(
+        { workspaceId: WID_A },
+        { modality: 'audio', remoteTaskId: submitted.remoteTaskId },
+      );
+      assert.equal(afterSave.error?.code, 'request_state_unknown');
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('releases pre-claim pins on skipped and failed claims so retained results expire', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-claim-cleanup-'));
+    const realNow = Date.now;
+    let now = realNow();
+    Date.now = () => now;
+    try {
+      for (const jobName of ['retry_save_generation', 'resume_generation'] as const) {
+        for (const failure of ['skipped', 'claim-error', 'invalid-spec'] as const) {
+          let posts = 0;
+          const gateway = new OpenRouterModelGateway({
+            apiUrl: 'https://openrouter.ai/api/v1',
+            apiKey: 'sk-or-fixture',
+            fetcher: async () => {
+              posts += 1;
+              return Response.json({ data: [{ b64_json: Buffer.from('paid-result').toString('base64') }] });
+            },
+          });
+          const submitted = await gateway.submitTask({ workspaceId: WID_A }, {
+            jobId: JID_A, modality: 'image', mode: 'text-to-image', modelId: 'test/model',
+            prompt: 'hello', parameters: {}, inputs: [],
+          });
+          const pinResult = gateway.pinTaskResult.bind(gateway);
+          let pinned: string | undefined;
+          gateway.pinTaskResult = (context, target) => {
+            pinned = pinResult(context, target);
+            return pinned;
+          };
+          const db = createFakeDb({
+            onUpdate(table, values) {
+              const v = values as Record<string, unknown>;
+              if (table === jobs && typeof v.claimToken === 'string') {
+                if (failure === 'claim-error') throw new Error('fixture DB claim failure');
+                if (failure === 'skipped') return [];
+                return [{ id: JID_A, workspaceId: WID_A, remoteId: submitted.remoteTaskId, inputPayload: {} }];
+              }
+              return [{ id: JID_A }];
+            },
+          });
+          const deps = {
+            db, gateway, storage: new InMemoryStorage(), logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+            eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+          };
+          const payload = { jobId: JID_A, workspaceId: WID_A };
+          const run = () => jobName === 'retry_save_generation'
+            ? processMediaGenerateJob(deps, 'retry_save_generation', payload)
+            : processMediaGenerateJob(deps, 'resume_generation', { ...payload, remoteId: submitted.remoteTaskId });
+          if (failure === 'skipped') {
+            assert.equal((await run()).skipped, true);
+          } else {
+            await assert.rejects(run(), failure === 'claim-error' ? /fixture DB claim failure/ : /Invalid generation modality/);
+          }
+          assert.equal(pinned, submitted.remoteTaskId, `${jobName}/${failure} should pin before attempting the claim`);
+          const poll = { modality: 'image', remoteTaskId: submitted.remoteTaskId } as const;
+          now += 9 * 60_000;
+          assert.equal((await gateway.pollTask({ workspaceId: WID_A }, poll)).outputs?.[0]?.inlineBytes?.toString(), 'paid-result');
+          now += 2 * 60_000;
+          assert.equal((await gateway.pollTask({ workspaceId: WID_A }, poll)).error?.code, 'request_state_unknown');
+          assert.equal(posts, 1);
+        }
+      }
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      Date.now = realNow;
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('clears the pre-submit marker only when submission was definitively rejected', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-marker-'));
+    try {
+      const scenarios = [
+        // Local validation before the POST: nothing could have run.
+        { name: 'validation', modality: 'audio', mode: 'text-to-speech', status: 0, clears: true },
+        // A definitive HTTP 4xx answer from OpenRouter: the task was not accepted.
+        { name: 'http-4xx', modality: 'video', mode: 'text-to-video', status: 400, clears: true },
+        // An ambiguous 5xx may have run, so the marker must stay and resume must not resubmit.
+        { name: 'http-5xx', modality: 'video', mode: 'text-to-video', status: 503, clears: false },
+      ] as const;
+      for (const scenario of scenarios) {
+        let posts = 0;
+        const gateway = new OpenRouterModelGateway({
+          apiUrl: 'https://openrouter.ai/api/v1',
+          apiKey: 'sk-or-fixture',
+          fetcher: async (url) => {
+            if (String(url).endsWith('/models')) return Response.json({ data: [] });
+            posts += 1;
+            return new Response(JSON.stringify({ error: { message: 'fixture rejection' } }), { status: scenario.status });
+          },
+        });
+        const updates: Array<Record<string, unknown>> = [];
+        const db = createFakeDb({
+          onUpdate(table, values) {
+            const v = values as Record<string, unknown>;
+            if (table === jobs && typeof v.claimToken === 'string') {
+              return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId: null, inputPayload: {
+                modality: scenario.modality, mode: scenario.mode, modelId: 'test/model', prompt: 'hello',
+                parameters: {}, references: [],
+              } }];
+            }
+            updates.push(v);
+            return [{ id: JID_A }];
+          },
+        });
+        await assert.rejects(processMediaGenerateJob({
+          db, storage: new InMemoryStorage(), gateway, logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+          eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        }, 'generate_media', { jobId: JID_A, workspaceId: WID_A }));
+        assert.equal(posts, scenario.name === 'validation' ? 0 : 1, scenario.name);
+        assert.ok(updates.some((u) => u.remoteId === `openrouter-unconfirmed:${JID_A}`), `${scenario.name}: marker written before submit`);
+        const failed = updates.find((u) => u.state === 'failed');
+        assert.ok(failed, `${scenario.name}: job finalized as failed`);
+        if (scenario.clears) {
+          assert.equal(failed.remoteId, null, `${scenario.name}: marker cleared`);
+          assert.equal(Object.hasOwn(failed, 'remoteTerminal'), false, `${scenario.name}: a rejected submission stays plain failed`);
+        } else {
+          assert.equal(Object.hasOwn(failed, 'remoteId'), false, `${scenario.name}: marker kept`);
+          assert.equal(failed.errorCode, 'request_state_unknown');
+          // The marker is not a remote task: persist the failure as terminal so resume is refused, never resubmitted.
+          assert.equal(failed.remoteTerminal, true, `${scenario.name}: ambiguous submission settled`);
+        }
+      }
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('settles a resumed OpenRouter pre-submit marker as terminal without resubmitting', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-marker-resume-'));
+    try {
+      let posts = 0;
+      const gateway = new OpenRouterModelGateway({
+        apiUrl: 'https://openrouter.ai/api/v1',
+        apiKey: 'sk-or-fixture',
+        fetcher: async (url) => {
+          if (String(url).endsWith('/models')) return Response.json({ data: [] });
+          posts += 1;
+          return Response.json({ id: 'should-not-run' });
+        },
+      });
+      const marker = `openrouter-unconfirmed:${JID_A}`;
+      const updates: Array<Record<string, unknown>> = [];
+      const events: Array<Record<string, unknown>> = [];
+      const db = createFakeDb({
+        onUpdate(table, values) {
+          const v = values as Record<string, unknown>;
+          if (table === jobs && typeof v.claimToken === 'string') {
+            return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId: marker, inputPayload: {
+              modality: 'video', mode: 'text-to-video', modelId: 'test/model', prompt: 'hello', parameters: {}, references: [],
+            } }];
+          }
+          updates.push(v);
+          return [{ id: JID_A }];
+        },
+      });
+      await assert.rejects(processMediaGenerateJob({
+        db, storage: new InMemoryStorage(), gateway, logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+        eventBus: { publish: async (_channel: string, event: Record<string, unknown>) => { events.push(event); return 1; }, subscribe: async () => async () => {} },
+      }, 'resume_generation', { jobId: JID_A, workspaceId: WID_A, remoteId: marker }), /Generate again to create a new request/);
+      assert.equal(posts, 0, 'an ambiguous paid submission is never resubmitted');
+      const failed = updates.find((u) => u.state === 'failed');
+      assert.equal(failed?.errorCode, 'request_state_unknown');
+      assert.equal(failed?.remoteTerminal, true);
+      assert.ok(events.some((e) => JSON.stringify(e).includes('"remoteTerminal":true')), 'failure event reports the settled state');
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('persists failed synchronous OpenRouter image results as terminal so they are not offered for resume', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-sync-terminal-'));
+    try {
+      const scenarios = [
+        // The image POST failed in flight: the recorded failure is request_state_unknown and its slot is released.
+        { name: 'recorded-failure', job: 'generate_media', remoteId: null },
+        // A later worker (or an expired slot) has no record of the synchronous result at all.
+        { name: 'missing-slot', job: 'resume_generation', remoteId: `or-img-${JID_A}` },
+      ] as const;
+      for (const scenario of scenarios) {
+        const gateway = new OpenRouterModelGateway({
+          apiUrl: 'https://openrouter.ai/api/v1',
+          apiKey: 'sk-or-fixture',
+          fetcher: async (url) => {
+            if (String(url).endsWith('/models')) return Response.json({ data: [] });
+            throw new TypeError('fetch failed');
+          },
+        });
+        const updates: Array<Record<string, unknown>> = [];
+        const db = createFakeDb({
+          onUpdate(table, values) {
+            const v = values as Record<string, unknown>;
+            if (table === jobs && typeof v.claimToken === 'string') {
+              return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId: scenario.remoteId, inputPayload: {
+                modality: 'image', mode: 'text-to-image', modelId: 'test/image', prompt: 'hello', parameters: {}, references: [],
+              } }];
+            }
+            updates.push(v);
+            return [{ id: JID_A }];
+          },
+        });
+        const deps = {
+          db, storage: new InMemoryStorage(), gateway, logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+          eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+        };
+        await assert.rejects(scenario.job === 'generate_media'
+          ? processMediaGenerateJob(deps, 'generate_media', { jobId: JID_A, workspaceId: WID_A })
+          : processMediaGenerateJob(deps, 'resume_generation', { jobId: JID_A, workspaceId: WID_A, remoteId: `or-img-${JID_A}` }));
+        const failed = updates.find((u) => u.state === 'failed');
+        assert.equal(failed?.errorCode, 'request_state_unknown', scenario.name);
+        assert.equal(failed?.remoteTerminal, true, `${scenario.name}: settled, not resumable`);
+        const job = {
+          id: JID_A, state: 'failed', phase: 'failed', modality: 'image', prompt: 'hello', parameters: {}, requestHash: '',
+          createdAt: 1, updatedAt: 1, assets: [], remoteId: `or-img-${JID_A}`, remoteTerminal: failed?.remoteTerminal === true,
+          model: { id: 'opendesign:test/image', provider: 'opendesign', modelId: 'test/image', label: 'Image', modality: 'image', source: 'live', mode: 'text-to-image' },
+          ...(failed?.resultJson ? { result: failed.resultJson } : {}),
+        } as GenerationJob;
+        assert.equal(resumableJob(job), false, `${scenario.name}: Studio offers no Resume`);
+      }
+      assert.deepEqual(await readdir(tmpRoot), []);
+    } finally {
+      await rm(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('releases partial OpenRouter reference staging on capacity failure and cancellation without a paid POST', async () => {
+    const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-gen-partial-'));
+    try {
+      for (const scenario of ['capacity', 'cancel'] as const) {
+        const storage = new InMemoryStorage();
+        const hashes = ['a'.repeat(64), 'b'.repeat(64)];
+        for (const sha of hashes) await storage.putObject(workspaceBlobKey(WID_A, sha), Buffer.from(sha), 'image/png');
+        let postCount = 0;
+        const gateway = new OpenRouterModelGateway({
+          apiUrl: 'https://openrouter.ai/api/v1', apiKey: 'sk-or-fixture',
+          fetcher: async () => { postCount += 1; throw new Error('unexpected paid POST'); },
+        });
+        const foreign = { workspaceId: WID_A, retentionToken: 'foreign-claim' };
+        const upload = (index: number) => gateway.uploadReference(foreign, {
+          bytes: Buffer.from(`foreign-${index}`), mimeType: 'image/png', idempotencyKey: `foreign-${index}`,
+        });
+        if (scenario === 'capacity') {
+          for (let i = 0; i < 79; i += 1) await upload(i);
+        }
+        let cancel: (() => void) | undefined;
+        let reads = 0;
+        const getObject = storage.getObjectBuffer.bind(storage);
+        storage.getObjectBuffer = async (key) => {
+          reads += 1;
+          if (scenario === 'cancel' && reads === 2) cancel?.();
+          return getObject(key);
+        };
+        const updates: Array<Record<string, unknown>> = [];
+        const db = createFakeDb({
+          onUpdate(table, values) {
+            const v = values as Record<string, unknown>;
+            if (table === jobs && typeof v.claimToken === 'string') {
+              return [{ id: JID_A, workspaceId: WID_A, projectId: null, remoteId: null, inputPayload: {
+                modality: 'image', mode: 'text-to-image', modelId: 'test/model', prompt: 'hello', parameters: {},
+                references: hashes.map((sha256, index) => ({
+                  assetId: `asset-${index}`, versionId: `version-${index}`, sha256, mimeType: 'image/png',
+                })),
+              } }];
+            }
+            updates.push(v);
+            return [{ id: JID_A }];
+          },
+        });
+        await assert.rejects(processMediaGenerateJob({
+          db, storage, gateway, logger: SILENT_LOGGER, workerId: 'worker', tmpBaseDir: tmpRoot,
+          eventBus: {
+            publish: async () => 1,
+            subscribe: async (_channel, listener) => { cancel = () => listener({}, _channel); return async () => {}; },
+          },
+        }, 'generate_media', { jobId: JID_A, workspaceId: WID_A }), scenario === 'capacity' ? /capacity is full/ : /COMMAND_CANCELLED/);
+        assert.equal(postCount, 0);
+        assert.equal(reads, 2);
+        assert.ok(updates.some((update) => update.state === (scenario === 'capacity' ? 'failed' : 'cancelled')));
+        // Previously staged worker-owned references no longer consume slots; foreign ones remain intact.
+        const freeSlots = scenario === 'capacity' ? 1 : 80;
+        for (let i = 0; i < freeSlots; i += 1) await upload(100 + i);
+        await assert.rejects(upload(999), { code: 'openrouter_capacity' });
+      }
+      assert.deepEqual(await readdir(tmpRoot), []);
     } finally {
       await rm(tmpRoot, { recursive: true, force: true });
     }

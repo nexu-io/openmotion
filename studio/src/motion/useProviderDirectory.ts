@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DirectoryModel, ModelKind, ProviderConnection, ProviderDirectory } from '../../../shared/provider-directory';
 import type { GatewayStatus, Model } from '../../../shared/gateway';
-import { gatewayRequest, type CloudApiError } from './gatewayClient';
+import { gatewayRequest, type CloudApiError, type GatewayMode } from './gatewayClient';
 import { resolveDefaultConsoleUrl } from './accountOffer';
 
 export type CloudProviderDirectory = ProviderDirectory & {
-  gatewayMode?: 'opendesign' | 'mock';
+  gatewayMode?: GatewayMode;
   consoleUrl?: string;
   billing?: {
     plan?: string;
@@ -16,7 +16,7 @@ export type CloudProviderDirectory = ProviderDirectory & {
 
 interface CloudCatalogResponse {
   provider?: string;
-  mode?: 'opendesign' | 'mock';
+  mode?: GatewayMode;
   defaults?: Partial<Record<ModelKind, string>>;
   models?: Model[];
   // Legacy ProviderDirectory fields (for mocked tests)
@@ -57,7 +57,7 @@ function normalizeDirectory(
   const gatewayProvider = status?.providers?.find(item => item.id === 'opendesign') ?? status?.providers?.[0];
   const provider: ProviderConnection = {
     id: 'opendesign',
-    label: gatewayProvider?.label ?? 'OpenDesign',
+    label: gatewayProvider?.label ?? (catalog.mode === 'openrouter' ? 'OpenRouter (Gateway)' : 'OpenDesign'),
     protocol: 'media',
     baseUrl: '',
     kinds: ['image', 'video', 'audio'],
@@ -70,9 +70,13 @@ function normalizeDirectory(
     credentialSource: 'environment',
     reason: gatewayProvider?.reason ?? (catalog.mode === 'mock'
       ? 'Local mock model gateway (deterministic fixtures)'
-      : models.length > 0
-        ? 'Unified OpenDesign platform gateway'
-        : 'No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.'),
+      : catalog.mode === 'openrouter'
+        ? (models.length > 0
+          ? 'Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)'
+          : 'No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.')
+        : models.length > 0
+          ? 'Unified OpenDesign platform gateway'
+          : 'No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.'),
   };
   return {
     providers: [provider],

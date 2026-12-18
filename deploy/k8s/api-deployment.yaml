@@ -355,6 +355,30 @@ spec:
                 configMapKeyRef:
                   name: openmotion-config
                   key: ALLOW_DOH_FAKEIP_FALLBACK
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: openmotion-secrets
+                  key: OPENROUTER_API_KEY
+                  optional: true
+            - name: OPENROUTER_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENROUTER_API_URL
+                  optional: true
+            - name: OPENROUTER_HTTP_REFERER
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENROUTER_HTTP_REFERER
+                  optional: true
+            - name: OPENROUTER_APP_TITLE
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: OPENROUTER_APP_TITLE
+                  optional: true
             - name: HISTORY_COALESCE_WINDOW_MS
               valueFrom:
                 configMapKeyRef:
