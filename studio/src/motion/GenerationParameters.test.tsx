@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { GenerationParameters, durationTicks, emptyParameters, parameterInputImageRatio, requestParameters, shotParameters } from './GenerationParameters';
-import { generationOptions, resolveSpeechVoice, sanitizeSpeechVoiceParameters } from '../../../shared/generation-options';
+import { generationOptions, resolveGenerationParameters, resolveSpeechVoice, sanitizeSpeechVoiceParameters, usesInputImageRatio } from '../../../shared/generation-options';
 import type { Model } from '../../../shared/gateway';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -31,6 +31,19 @@ it('keeps first-frame guidance visible for provider-native inputs and while edit
   expect(parameterInputImageRatio(firstFrameModel, { advanced: '{"images":[{"role":"first_frame","url":"https://example.test/a.png"}]}', values: {} }, false)).toBe(true);
   expect(parameterInputImageRatio(firstFrameModel, { advanced: '{', values: {} }, true)).toBe(true);
   expect(parameterInputImageRatio(firstFrameModel, { advanced: '{}', values: {} }, false)).toBe(false);
+});
+it('normalizes first-frame and last-frame geometry for Seedance 2.6 and Kling 4.5 Preview', () => {
+  const seedance26: Model = { id: 'opendesign:doubao-seedance-2-6-261215', provider: 'opendesign', modelId: 'doubao-seedance-2-6-261215', label: 'Seedance 2.6', modality: 'video', mode: 'text-to-video', source: 'builtin' };
+  const kling: Model = { ...seedance26, id: 'opendesign:kling-4.5-preview', modelId: 'kling-4.5-preview', label: 'Kling 4.5 Preview' };
+  for (const model of [seedance26, kling]) {
+    expect(usesInputImageRatio(model, false)).toBe(false);
+    expect(usesInputImageRatio(model, true)).toBe(true);
+    expect(usesInputImageRatio(model, false, { images: [{ role: 'last_frame', asset_id: 'asset' }] })).toBe(true);
+    expect(resolveGenerationParameters(model, {}, true)).toEqual({});
+    expect(resolveGenerationParameters(model, { ratio: 'adaptive' }, true)).toEqual({ ratio: 'adaptive' });
+    expect(resolveGenerationParameters(model, { images: [{ role: 'last_frame', asset_id: 'asset' }] }, false)).toEqual({ images: [{ role: 'last_frame', asset_id: 'asset' }] });
+    expect(() => resolveGenerationParameters(model, { ratio: '16:9' }, true)).toThrow('First-frame video follows the input image ratio.');
+  }
 });
 it('keeps the first-frame conflict actionable through Toast sanitization and localization', () => {
   const message = 'First-frame video follows the input image ratio. Remove parameters.ratio or set it to "adaptive".';
@@ -189,6 +202,8 @@ it('centralizes speech voice fallback and parameter sanitization across models a
   expect(resolveSpeechVoice(eleven, 'custom_speaker_42', false)).toBe('21m00Tcm4TlvDq8ikWAM');
   expect(resolveSpeechVoice(elevenCustomDefault, undefined, false)).toBe('21m00Tcm4TlvDq8ikWAM');
   expect(resolveSpeechVoice(eleven, 'JBFqnCBsd6RMkjVDRZzb', false)).toBe('JBFqnCBsd6RMkjVDRZzb');
+  expect(resolveSpeechVoice(eleven, 'ErXwobaYiN019PkySvjV', false)).toBe('ErXwobaYiN019PkySvjV');
+  expect(eleven.generationOptions?.fields.find(field => field.key === 'voice')?.choices?.map(choice => choice.value)).toHaveLength(7);
   expect(sanitizeSpeechVoiceParameters(eleven, { voice: 'custom_speaker_42', speed: 1.1 }, false)).toEqual({ speed: 1.1 });
   expect(sanitizeSpeechVoiceParameters(eleven, { voice: 'JBFqnCBsd6RMkjVDRZzb', speed: 1.1 }, false)).toEqual({ voice: 'JBFqnCBsd6RMkjVDRZzb', speed: 1.1 });
 
