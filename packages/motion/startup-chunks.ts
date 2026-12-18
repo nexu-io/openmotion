@@ -91,7 +91,7 @@ export function exploreStartupGraph(bundle: OutputBundle) {
     const chunk = bundle[file];
     if (chunk?.type !== "chunk") throw new Error(`Missing startup chunk: ${file}`);
     const forbidden = chunk.moduleIds.find((id) =>
-      /(?:studio[/]src[/]App\.tsx|MotionStudioHost\.tsx|deferredGlyphs\.ts|McpConnectionPage\.tsx|OpenMotionAgentTools\.tsx|webmcp[/]registrar\.|shared[/]webmcp-tools\.|node_modules[/](?:@mcp-b|@modelcontextprotocol)[/])/.test(
+      /(?:studio[/]src[/]App\.tsx|MotionStudioHost\.tsx|thumbnailScheduler\.ts|CrashFeedbackPrompt\.tsx|StudioFeedbackCard\.tsx|templateHandoff\.ts|deferredGlyphs\.ts|McpConnectionPage\.tsx|OpenMotionAgentTools\.tsx|webmcp[/]registrar\.|shared[/]webmcp-tools\.|node_modules[/](?:@mcp-b|@modelcontextprotocol)[/])/.test(
         id,
       ),
     );

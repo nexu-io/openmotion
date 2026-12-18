@@ -1,12 +1,17 @@
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '@/shell/i18n';
 import { useStudioHost } from '../motion/StudioHost';
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from "react";
 import { trackStudioEvent } from "../utils/studioTelemetry";
-import { CrashFeedbackPrompt } from "./feedback/CrashFeedbackPrompt";
 import { RecoveryScreen } from './RecoveryScreen';
 import { captureReactBoundaryError } from '@openmotion/observability/browser';
 import { recordBrowserDiagnostic } from '../motion/runtime/diagnostics';
+
+const CrashFeedbackPrompt = lazy<() => ReactNode>(() =>
+  import("./feedback/CrashFeedbackPrompt")
+    .then((module) => ({ default: module.CrashFeedbackPrompt }))
+    .catch(() => ({ default: () => null })),
+);
 
 interface Props {
   children: ReactNode;
@@ -47,7 +52,7 @@ function CrashScreen({ error, retry }: { error: Error; retry: () => void }) {
   const host = useStudioHost();
   return (
       <RecoveryScreen fullscreen title={t('Something went wrong')} message={error.message}
-        feedback={host?.feedback !== false ? <CrashFeedbackPrompt /> : undefined}>
+        feedback={host?.feedback !== false ? <Suspense fallback={null}><CrashFeedbackPrompt /></Suspense> : undefined}>
         <Button variant="ghost" className="om-button h-auto" data-primary onClick={retry}>{t('Try again')}</Button>
         <p>{t('Refresh this page in your browser.')}</p>
       </RecoveryScreen>

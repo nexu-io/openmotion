@@ -61,6 +61,8 @@ import { ClaudeStories, ExploreHighlights, ModelCollection } from "./ExploreStor
 import { gptImageStory, seedanceStory } from "./exploreModelStories";
 import { ExploreSpotlight, featuredSceneIds } from "./ExploreSpotlight";
 import * as campaign from "./campaign";
+import { ExploreBlackFridayHero } from "./campaign/ExploreBlackFridayHero";
+import { ExploreBlackFridaySpotlight } from "./campaign/ExploreBlackFridaySpotlight";
 import { SkillMedia } from "./SkillMedia";
 import { ExploreShelf } from "./ExploreShelf";
 import { TemplateGalleryCard, TopBrandsLabel } from "./TemplateGalleryCard";
@@ -1077,7 +1079,7 @@ function ExploreCollection({
           onChooseStudio={onChooseStudio}
         />
       ) : blackFridayHero ? (
-        <campaign.ExploreBlackFridaySpotlight
+        <ExploreBlackFridaySpotlight
           active={active}
           motionCover={motionStudioCover}
           onOpenBlackFriday={props.onOpenBlackFriday}
@@ -1423,9 +1425,7 @@ export function ExploreStudios(props: ExploreProps) {
       hidden={!props.active}
       role={props.active ? undefined : "none"}
     >
-      {showBlackFridayHero && (
-        <campaign.ExploreBlackFridayHero active={props.active} onExpire={expire} />
-      )}
+      {showBlackFridayHero && <ExploreBlackFridayHero active={props.active} onExpire={expire} />}
       <div className="om-discovery-page">
         <header
           className={

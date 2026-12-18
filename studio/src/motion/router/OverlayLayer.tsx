@@ -2,7 +2,7 @@ import { Suspense, type RefObject } from "react";
 import type { GalleryTemplate } from "../../../../shared/catalog";
 import { useI18n } from "../shell/i18n";
 import { SettingsSurfaceBoundary } from "../navigation/SettingsSurfaceBoundary";
-import { prepareTemplateProject, TemplatePreparationBlockedError } from "../templateHandoff";
+import { prepareTemplateAfterSaves } from "../templatePreparation";
 import { currentWorkspacePageHref, type WorkspacePage } from "../navigation/workspacePageRouting";
 import { useWorkspaceHistory } from "../runtime/workspaceHistory";
 import { LazyConnectionDialog, LazySkillsPage } from "./lazyPages";
@@ -145,16 +145,9 @@ export function OverlayLayer({
                       ? returnToExplore()
                       : navigatePage({ templates: false })
             }
-            onPrepareTemplate={async (template, requestId) => {
-              try {
-                await flushEdits();
-              } catch (error) {
-                throw new TemplatePreparationBlockedError(
-                  error instanceof Error ? error.message : t("Working…"),
-                );
-              }
-              return prepareTemplateProject(template, projectId, requestId);
-            }}
+            onPrepareTemplate={(template, requestId) =>
+              prepareTemplateAfterSaves(template, projectId, requestId, flushEdits, t("Working…"))
+            }
             onOpenProject={(id) => openProject(id)}
             onOpen={openTemplate}
           />
