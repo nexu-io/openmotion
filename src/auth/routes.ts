@@ -7,7 +7,6 @@ import {
   silentSignInErrorLocation,
   parseAuthAttributionCookie,
 } from "./login-context.ts";
-import { motionMountPath } from "../infra/public-base.ts";
 import {
   sanitizeOneTapAttribution,
   resolveGuestPricingRedirectUrl,
@@ -64,9 +63,7 @@ import {
   validateAuthorizeRequest,
   type OAuth21Config,
 } from "./oauth21.ts";
-import { signInAttempts } from "./sign-in-attempts.ts";
-import { resolveBrowserAuthHost } from "./hosts.ts";
-import { OidcService, oidcConfigFromAppConfig } from "./oidc.ts";
+import { createBrowserFlows, mountBrowserHostGuards } from "./browser-flows.ts";
 import { createPat, listPats, revokePat } from "./pat.ts";
 import {
   authCookies,
@@ -88,13 +85,7 @@ import {
   revokeBrowserSession,
   verifyCsrfOrigin,
 } from "./session.ts";
-import {
-  InMemoryAuthCache,
-  assertSafeReturnTo,
-  randomBase64Url,
-  sha256Hex,
-  timingSafeStringEqual,
-} from "./store.ts";
+import { assertSafeReturnTo, randomBase64Url, sha256Hex, timingSafeStringEqual } from "./store.ts";
 const OAUTH_CONSENT_TTL_SEC = 600;
 
 /**
@@ -176,14 +167,9 @@ function describeRedirectHosts(value: unknown): string[] {
 export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
   const base = deps.config.MOTION_PUBLIC_BASE_PATH;
-  const mount = motionMountPath(base);
-  const home = mount || "/";
-  const silentComplete = base + OD_SILENT_SIGNIN_COMPLETE_PATH;
   const {
     DESKTOP_OIDC_CTX_COOKIE_NAME,
     SESSION_COOKIE_NAME,
-    clearCookie,
-    serializeCookie,
     ONETAP_CTX_COOKIE_NAME,
     ONETAP_CTX_COOKIE_PREFIX,
     OIDC_TX_COOKIE_NAME,
@@ -193,31 +179,10 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   } = authCookies(deps.config);
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
   const oauthLog = createLogger({ bindings: { component: "oauth" } });
-  const oidcCache = deps.cache ?? new InMemoryAuthCache();
-  const attempts = base ? signInAttempts(deps.config, oidcCache) : null;
-  const additionalOidc = new Map(
-    (deps.config.OIDC_TRUSTED_HOSTS ?? []).map((host) => [
-      host.origin,
-      new OidcService(oidcConfigFromAppConfig(deps.config, host), oidcCache),
-    ]),
-  );
+  const { studio, flow } = createBrowserFlows(deps);
+
   app.use("/auth/*", authNoStore);
-  app.use("/auth/*", async (c, next) => {
-    const host = resolveBrowserAuthHost(deps.config, c.req.raw);
-    if (!host) return c.json({ code: "FORBIDDEN", error: "Untrusted browser host" }, 403);
-    c.set("browserAuthHost", host);
-    await next();
-  });
-  // OAuth resource and issuer metadata remain canonical; alternate hosts are for browser sign-in.
-  app.use("/oauth/authorize", async (c, next) => {
-    const host = resolveBrowserAuthHost(deps.config, c.req.raw);
-    if (!host || host.additional)
-      return c.json(
-        { error: "access_denied", error_description: "Use the canonical OAuth origin" },
-        403,
-      );
-    await next();
-  });
+  mountBrowserHostGuards(app, deps.config, studio);
   const authMiddleware = createAuthMiddleware({ ...deps, oauth21: oauthCfg });
   const desktopOidcProvenanceStore = new DesktopOidcProvenanceStore(deps.cache);
   const trackingAttestationSecret = resolveTrackingAttestationSecret(deps.config);
@@ -345,7 +310,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   app.get("/auth/login", async (c) => {
     const host = c.get("browserAuthHost");
     const secureCookie = isHttpsOrigin(host.origin);
-    const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
+    const { base, home, silentComplete, attempts, oidc, serializeCookie, clearCookie, config } =
+      flow(host);
     const entryId = sanitizeEntryId(c.req.query("entry_id"));
     const deviceId = sanitizeBrowserDeviceId(c.req.query("device_id"));
     const switchAccount = c.req.query("switch") === "1";
@@ -356,7 +322,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         ? silentComplete
         : base && (c.req.queries("returnTo")?.length ?? 0) > 1
           ? home
-          : assertSafeReturnTo(c.req.query("returnTo"), base);
+          : assertSafeReturnTo(c.req.query("returnTo"), base, host.merged);
     const requestedHookId = sanitizeHookId(c.req.query("hook_id"));
     const hookId = silent
       ? "silent_sync"
@@ -369,7 +335,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       return c.redirect(silentSignInErrorLocation(silentComplete, "miss", base), 302);
     }
     if (switchAccount) {
-      const rawSession = readBrowserSession(deps.config, cookies);
+      const rawSession = readBrowserSession(config, cookies);
       if (rawSession) {
         await revokeBrowserSession(deps.store, { rawToken: rawSession }, deps.cache);
         await deps.cache?.del(oidcIdTokenCacheKey(rawSession)).catch(() => {});
@@ -494,7 +460,8 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   app.get("/auth/callback", async (c) => {
     const host = c.get("browserAuthHost");
     const secureCookie = isHttpsOrigin(host.origin);
-    const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
+    const { base, home, silentComplete, attempts, oidc, serializeCookie, clearCookie, config } =
+      flow(host);
     if (deps.config.AUTH_MODE === "dev") {
       return c.redirect(home, 302);
     }
@@ -544,7 +511,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         return staleCallback();
       if (attempts && silentSignIn) {
         if (cookies[OIDC_TX_COOKIE_NAME]) return staleCallback();
-        const active = readBrowserSession(deps.config, cookies);
+        const active = readBrowserSession(config, cookies);
         if (
           active &&
           (await resolveBrowserSession(deps.store, active, {
@@ -599,7 +566,10 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
             durationMs: authAttribution.startedAt ? Date.now() - authAttribution.startedAt : 0,
           });
         }
-        const redirectTarget = new URL(assertSafeReturnTo(returnTo, base), "http://local.invalid");
+        const redirectTarget = new URL(
+          assertSafeReturnTo(returnTo, base, host.merged),
+          "http://local.invalid",
+        );
         redirectTarget.searchParams.set("auth_cancelled", "1");
         const location = `${redirectTarget.pathname}${redirectTarget.search}${redirectTarget.hash}`;
         const headers = new Headers();
@@ -701,7 +671,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       }
       headers.set(
         "Location",
-        silentSignIn && base ? silentComplete : assertSafeReturnTo(returnTo, base),
+        silentSignIn && base ? silentComplete : assertSafeReturnTo(returnTo, base, host.merged),
       );
       return new Response(null, { status: 302, headers });
     } catch (error) {
@@ -738,9 +708,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   app.post("/auth/logout", async (c) => {
     const host = c.get("browserAuthHost");
     const secureCookie = isHttpsOrigin(host.origin);
-    const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
+    const { base, attempts, oidc, clearCookie, config } = flow(host);
     const cookies = parseCookies(c.req.header("cookie"));
-    const rawSession = readBrowserSession(deps.config, cookies);
+    const rawSession = readBrowserSession(config, cookies);
     const oneTapCookieEntries = Object.entries(cookies).filter(
       ([name, value]) =>
         Boolean(value) &&
@@ -748,7 +718,10 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     );
 
     if (base || rawSession || oneTapCookieEntries.length > 0) {
-      if (!verifyCsrfOrigin(c.req.raw, host.origin, Boolean(base))) {
+      if (
+        !verifyCsrfOrigin(c.req.raw, host.origin, Boolean(base)) ||
+        (host.merged && c.req.header("sec-fetch-site") !== "same-origin")
+      ) {
         return c.json({ code: "FORBIDDEN", error: "CSRF Origin check failed on logout" }, 403);
       }
     }
@@ -792,7 +765,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }
 
     headers.append("Set-Cookie", clearCookie(SESSION_COOKIE_NAME, secureCookie, "/"));
-    if (!deps.config.AUTH_COOKIE_PATH) {
+    if (!config.AUTH_COOKIE_PATH) {
       headers.append(
         "Set-Cookie",
         clearCookie(ONETAP_CTX_COOKIE_NAME, secureCookie, "/auth/one-tap"),
@@ -860,7 +833,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }
 
     app.post("/auth/one-tap/challenge", async (c) => {
-      const expectedOrigin = c.get("browserAuthHost").origin;
+      const host = c.get("browserAuthHost");
+      const { base, serializeCookie } = flow(host);
+      const expectedOrigin = host.origin;
       const secureCookie = isHttpsOrigin(expectedOrigin);
       c.header("Cache-Control", "no-store");
       c.header("Pragma", "no-cache");
@@ -963,7 +938,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     });
 
     app.post("/auth/one-tap", async (c) => {
-      const expectedOrigin = c.get("browserAuthHost").origin;
+      const host = c.get("browserAuthHost");
+      const { base, serializeCookie, clearCookie, attempts } = flow(host);
+      const expectedOrigin = host.origin;
       const secureCookie = isHttpsOrigin(expectedOrigin);
       c.header("Cache-Control", "no-store");
       c.header("Pragma", "no-cache");
@@ -1194,7 +1171,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
     app.get("/auth/upgrade-handoff", async (c) => {
       const host = c.get("browserAuthHost");
-      const oidc = host.additional ? additionalOidc.get(host.origin) : deps.oidc;
+      const { base, home, oidc, config } = flow(host);
       c.header("Cache-Control", "no-store");
       c.header("Pragma", "no-cache");
 
@@ -1224,7 +1201,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         Boolean(expectedSessionParam);
 
       const cookies = parseCookies(c.req.header("cookie"));
-      const rawSession = readBrowserSession(deps.config, cookies);
+      const rawSession = readBrowserSession(config, cookies);
       const isUnavailableView = c.req.query("unavailable") === "1";
       const hasAttemptedSignIn =
         c.req.query("reauth") === "1" || c.req.query("auth_cancelled") === "1";
