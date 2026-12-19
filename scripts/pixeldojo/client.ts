@@ -33,7 +33,7 @@ export class PixelDojo {
       return request();
     });
     const data = await response.json() as ApiResult;
-    if (!response.ok || data.status === 'failed') {
+    if (!response.ok || ['failed', 'cancelled', 'canceled', 'expired'].includes(data.status ?? '')) {
       const detail = typeof data.error === 'string' ? data.error : data.error?.message;
       throw new Error(detail || 'PixelDojo job or request failed (HTTP ' + response.status + ')');
     }
@@ -48,29 +48,22 @@ export class PixelDojo {
     return url;
   }
 
-  async run(model: string, params: Record<string, unknown>, options: {
-    existing?: string;
-    register?: (id: string) => Promise<void>;
-    token?: string;
-    checkCancelled?: () => void;
-  } = {}): Promise<string> {
-    let id = options.existing;
-    if (!id) {
-      options.checkCancelled?.();
-      const job = await this.api('models/' + encodeURIComponent(model) + '/run',
-        JSON.stringify(params), options.token ?? crypto.randomUUID());
-      if (!job.jobId) throw new Error('Missing PixelDojo job ID');
-      id = job.jobId;
-      await options.register?.(id);
-    }
+  async submit(model: string, params: Record<string, unknown>) {
+    const job = await this.api('models/' + encodeURIComponent(model) + '/run',
+      JSON.stringify(params), crypto.randomUUID());
+    if (!job.jobId || !/^job_[a-zA-Z0-9_-]+$/.test(job.jobId)) throw new Error('Missing PixelDojo job ID');
+    return job.jobId;
+  }
+
+  async wait(id: string) {
     const deadline = Date.now() + 5400000;
     while (Date.now() < deadline) {
-      options.checkCancelled?.();
       const job = await this.api('jobs/' + encodeURIComponent(id));
+      if (job.jobId !== id) throw new Error('Unexpected PixelDojo job ID');
       if (job.status === 'completed') {
         const url = job.output?.video ?? job.output?.images?.[0];
-        if (!url?.startsWith('https://')) throw new Error('Missing PixelDojo output URL');
-        return url;
+        if (!url?.startsWith('https://') || url.length > 2048) throw new Error('Invalid PixelDojo output URL');
+        return { url, video: Boolean(job.output?.video) };
       }
       await new Promise(resolve => setTimeout(resolve, 3000));
     }
