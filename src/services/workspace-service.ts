@@ -1297,8 +1297,7 @@ export class WorkspaceService {
     }
     // Best-effort idempotent cleanup of project-scoped composition thumbnails and filmstrips in S3.
     // Run on replays as well so a transient S3 error after DB commit is cleaned up on retry.
-    await this.storage
-      .deletePrefix(projectCompThumbsPrefix(ctx.workspaceId, result.projectId))
+      .deletePrefix(ctx.workspaceId, projectCompThumbsPrefix(ctx.workspaceId, result.projectId))
       .catch((err) => {
         console.warn('[workspace-service] Failed to clean project composition filmstrips in S3', {
           workspaceId: ctx.workspaceId,
