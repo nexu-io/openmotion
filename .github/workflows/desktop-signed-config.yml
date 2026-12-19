@@ -46,10 +46,14 @@ jobs:
       - name: Enforce branch and channel guard
         id: guard
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_SEQUENCE: ${{ inputs.sequence }}
         run: |
           set -euo pipefail
-          EVENT_NAME="${{ github.event_name }}"
-          REF="${{ github.ref }}"
 
           if [ "${EVENT_NAME}" = "push" ]; then
             if [ "${REF}" != "refs/heads/desktop-test" ]; then
@@ -60,9 +64,9 @@ jobs:
             PUBLISH="true"
             SEQUENCE_OVERRIDE=""
           else
-            CHANNEL="${{ inputs.channel }}"
-            PUBLISH="${{ inputs.publish }}"
-            SEQUENCE_OVERRIDE="${{ inputs.sequence }}"
+            CHANNEL="${INPUT_CHANNEL}"
+            PUBLISH="${INPUT_PUBLISH}"
+            SEQUENCE_OVERRIDE="${INPUT_SEQUENCE}"
             if [ "${CHANNEL}" = "stable" ] && [ "${REF}" != "refs/heads/main" ]; then
               echo "::error::Stable signed config publish is restricted to refs/heads/main (got ${REF})."
               exit 1
@@ -71,6 +75,14 @@ jobs:
               echo "::error::Test signed config publish is restricted to refs/heads/main or refs/heads/desktop-test (got ${REF})."
               exit 1
             fi
+          fi
+
+          # `sequence` is a free-form dispatch string, so it reaches this script as an environment
+          # value instead of script text. Validate it before it is appended to $GITHUB_OUTPUT,
+          # which is line-oriented: an unchecked value could inject further step outputs.
+          if [ -n "${SEQUENCE_OVERRIDE}" ] && ! [[ "${SEQUENCE_OVERRIDE}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::sequence must be a positive integer without leading zeros (got '${SEQUENCE_OVERRIDE}')."
+            exit 1
           fi
 
           {
