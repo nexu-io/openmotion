@@ -45,6 +45,26 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const STRIPPED_PNG_COLOR_CHUNKS = new Set(['cICP', 'iCCP', 'gAMA', 'cHRM', 'sRGB']);
 
 /**
+ * Request limit for the raw project file write routes. The accepted text size is
+ * `MAX_TEXT_FILE_BYTES` (16 MiB) and is checked on the decoded buffer, so this limit only has to
+ * leave room for JSON escaping overhead; it exists so an oversized body is rejected before the
+ * request is buffered into a string instead of after.
+ */
+export const PROJECT_FILE_WRITE_BODY_LIMIT = 32 * 1024 * 1024;
+
+const projectFileWriteBodyLimit = bodyLimit({
+  maxSize: PROJECT_FILE_WRITE_BODY_LIMIT,
+  onError: (c) =>
+    c.json(
+      {
+        error: `File write exceeds ${PROJECT_FILE_WRITE_BODY_LIMIT} bytes`,
+        maxBytes: PROJECT_FILE_WRITE_BODY_LIMIT,
+      },
+      413,
+    ),
+});
+
+/**
  * Pure in-memory PNG SDR color-tag stripper (removes non-essential color-profile chunks that cause
  * macOS/Chrome gamma mismatches on uploaded PNG assets without invoking native image binaries).
  */
@@ -193,7 +213,7 @@ export function createStudioFilesRoutes(deps: DisklessStudioDeps): Hono<{ Variab
   });
 
   // PUT /api/projects/:id/files/* — Optimistic-concurrency text write with If-Match / If-None-Match: *.
-  app.put('/api/projects/:id/files/*', async (c) => {
+  app.put('/api/projects/:id/files/*', projectFileWriteBodyLimit, async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:write', minRole: 'editor' });
     const projectId = c.req.param('id');
     const rawPath = extractWildcardPath(c.req.url, '/files/');
@@ -333,7 +353,7 @@ export function createStudioFilesRoutes(deps: DisklessStudioDeps): Hono<{ Variab
     normalizeSafeProjectPath(extractWildcardPath(c.req.url, '/edits/'), true)));
 
   // POST /api/projects/:id/files/* — Create a new text file (409 if already exists).
-  app.post('/api/projects/:id/files/*', async (c) => {
+  app.post('/api/projects/:id/files/*', projectFileWriteBodyLimit, async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:write', minRole: 'editor' });
     const projectId = c.req.param('id');
     const rawPath = extractWildcardPath(c.req.url, '/files/');
@@ -379,7 +399,7 @@ export function createStudioFilesRoutes(deps: DisklessStudioDeps): Hono<{ Variab
   });
 
   // PATCH /api/projects/:id/files/* — Rename file or folder prefix and rewrite relative references in memory.
-  app.patch('/api/projects/:id/files/*', async (c) => {
+  app.patch('/api/projects/:id/files/*', projectFileWriteBodyLimit, async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:write', minRole: 'editor' });
     const projectId = c.req.param('id');
     const rawOldPath = extractWildcardPath(c.req.url, '/files/');
