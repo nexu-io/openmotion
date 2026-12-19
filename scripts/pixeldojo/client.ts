@@ -3,6 +3,7 @@ type ApiResult = {
   jobId?: string;
   status?: string;
   error?: string | {message?: string};
+  message?: string;
   url?: string;
   output?: {video?: string; images?: string[]};
 };
@@ -32,10 +33,21 @@ export class PixelDojo {
       await new Promise(resolve => setTimeout(resolve, 500));
       return request();
     });
-    const data = await response.json() as ApiResult;
-    if (!response.ok || ['failed', 'cancelled', 'canceled', 'expired'].includes(data.status ?? '')) {
-      const detail = typeof data.error === 'string' ? data.error : data.error?.message;
-      throw new Error(detail || 'PixelDojo job or request failed (HTTP ' + response.status + ')');
+    const text = await response.text();
+    let data: ApiResult | undefined;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) data = parsed;
+    } catch {
+      // Proxies can return HTML or an empty body instead of the API error envelope.
+    }
+    const status = data?.status ?? '';
+    if (!response.ok || !data || ['failed', 'cancelled', 'canceled', 'expired'].includes(status)) {
+      const detail = typeof data?.error === 'string' ? data.error : data?.error?.message;
+      const reason = detail || data?.message || (data ? status : text);
+      const excerpt = String(reason).replaceAll(this.key, '[redacted]')
+        .replace(/https?:\/\/\S+/gi, '[URL]').replace(/[\x00-\x1f\x7f]+/g, ' ').trim().slice(0, 240);
+      throw new Error('PixelDojo HTTP ' + response.status + ': ' + (excerpt || 'Empty or invalid response'));
     }
     return data;
   }

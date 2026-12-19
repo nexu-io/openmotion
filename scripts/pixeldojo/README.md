@@ -18,7 +18,7 @@ From the repository root, choose one command. Replace `$PROJECT_ID` with
 the existing project's UUID or export it first.
 
 ```sh
-node scripts/pixeldojo/import.ts "$PROJECT_ID" image "Blue teapot by a sunny window"
+node scripts/pixeldojo/import.ts "$PROJECT_ID" image "Blue teapot by a sunny window" --name "Kitchen still"
 node scripts/pixeldojo/import.ts "$PROJECT_ID" image "Turn the teapot orange" ./teapot.jpg
 node scripts/pixeldojo/import.ts "$PROJECT_ID" video "Steam rises from a green teapot"
 node scripts/pixeldojo/import.ts "$PROJECT_ID" video "Slow camera push in" ./teapot.jpg
@@ -27,6 +27,11 @@ node scripts/pixeldojo/import.ts "$PROJECT_ID" video "Slow camera push in" ./tea
 Images use P-Image or P-Image Edit. Video uses P-Video for five seconds
 at 720p. Both request 16:9 and accept one optional local JPEG, PNG or WebP
 reference up to 50 MB. For video the image supplies the starting frame.
+
+Append `--name "Kitchen still"` after any reference file to set the asset
+title. Use up to 196 characters without a path or file extension. The helper
+adds the extension and defaults to `PixelDojo image` or `PixelDojo video`
+when no title is provided.
 
 ## Import and recover
 
@@ -40,8 +45,15 @@ reference up to 50 MB. For video the image supplies the starting frame.
    the payload without generating again while the job remains available.
 
 ```sh
-node scripts/pixeldojo/import.ts "$PROJECT_ID" --resume "$JOB_ID"
+node scripts/pixeldojo/import.ts "$PROJECT_ID" --resume "$JOB_ID" --name "Kitchen still"
 ```
 
-If the connection dropped before an ID appeared, check PixelDojo activity
+Repeat the original `--name` value on resume, or omit it if you used the
+default. Changing the name on a retry changes the import payload. You can
+resume the same job into another project by changing the project UUID.
+Each project and job pair has its own stable request ID.
+
+For imports started with the earlier job-only request ID, replay the original
+JSON to avoid importing a duplicate. Errors go to stderr. If the connection
+dropped before an ID appeared, check PixelDojo activity
 before submitting another paid job.

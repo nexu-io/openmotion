@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import type { ImportAssetsCloudInput } from '../../shared/phase1-tools.ts';
 import { PixelDojo } from './client.ts';
@@ -19,11 +20,15 @@ async function readReference(path: string) {
 }
 
 export async function prepareImport(projectId: string, kind: string, prompt: string, reference?: string,
-  onSubmitted?: (id: string) => void) {
+  onSubmitted?: (id: string) => void, name?: string) {
   const resume = kind === '--resume';
   if (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(projectId)
     || !prompt?.trim() || (resume ? !/^job_[a-zA-Z0-9_-]+$/.test(prompt) || reference : !['image', 'video'].includes(kind))) {
     throw new Error('Expected a project UUID and either a generation request or --resume JOB_ID');
+  }
+  const label = name?.trim();
+  if (name !== undefined && (!label || label.length > 196 || /[\x00-\x1f\x7f/\\]/u.test(label))) {
+    throw new Error('Use --name with a short asset title (1–196 characters, no paths)');
   }
   const api = new PixelDojo(process.env.PIXELDOJO_API_KEY ?? '');
   const video = kind === 'video';
@@ -38,21 +43,31 @@ export async function prepareImport(projectId: string, kind: string, prompt: str
   const jobId = resume ? prompt : await api.submit(model, params);
   if (!resume) onSubmitted?.(jobId);
   const result = await api.wait(jobId);
+  // Import receipts are workspace-wide but their payloads are project-specific.
+  const requestId = 'pixeldojo-' + createHash('sha256').update(projectId + ':' + jobId).digest('hex');
+  const title = label ?? (result.video ? 'PixelDojo video' : 'PixelDojo image');
   const args: ImportAssetsCloudInput = {
-    action: 'import', projectId, requestId: jobId,
-    items: [{ itemId: jobId, name: jobId + (result.video ? '.mp4' : '.jpg'), source: { kind: 'url', url: result.url } }],
+    action: 'import', projectId, requestId,
+    items: [{ itemId: jobId, name: title + (result.video ? '.mp4' : '.jpg'), source: { kind: 'url', url: result.url } }],
   };
   return { name: 'openmotion_import_assets', arguments: args };
 }
 
 if (import.meta.main) {
-  const [, , project, kind, prompt, reference, ...extra] = process.argv;
   try {
-    if (extra.length) throw new Error('Unexpected arguments');
-    const payload = await prepareImport(project, kind, prompt, reference,
-      (id) => console.error('Submitted ' + id + '. To resume use --resume ' + id));
+    const [project, kind, prompt, ...rest] = process.argv.slice(2);
+    const reference = rest[0] === '--name' ? undefined : rest.shift();
+    if (rest.length && (rest.length !== 2 || rest[0] !== '--name')) {
+      throw new Error('Expected an optional reference followed by --name "Asset title"');
+    }
+    const name = rest[1];
+    const payload = await prepareImport(project, kind, prompt, reference, (id) => {
+      const suffix = name ? ' with the same --name value' : '';
+      console.error('Submitted ' + id + '. To resume use --resume ' + id + suffix);
+    }, name);
     console.log(JSON.stringify(payload));
-  } catch {
+  } catch (error) {
+    if (error instanceof Error) console.error(error.message);
     console.error('Check arguments, reference, key and PixelDojo activity before retrying. See scripts/pixeldojo/README.md.');
     process.exitCode = 1;
   }

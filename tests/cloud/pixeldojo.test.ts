@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { PixelDojo } from '../../scripts/pixeldojo/client.ts';
 import { prepareImport } from '../../scripts/pixeldojo/import.ts';
 import { phase1Tools, validateInput } from '../../shared/phase1-tools.ts';
 
@@ -51,21 +53,31 @@ test('PixelDojo generation and import', async (t) => {
     await assert.rejects(prepareImport(project, 'video', 'Boat', file));
     await assert.rejects(prepareImport(project, '--resume', 'bad'));
     await assert.rejects(prepareImport(project, 'image', ' '));
+    for (const name of ['', ' ', 'a/b', 'x'.repeat(197)]) {
+      await assert.rejects(prepareImport(project, 'image', 'Boat', undefined, undefined, name), /--name/);
+    }
     assert.equal(send.mock.callCount(), 0);
   });
   await writeFile(file, Buffer.from('89504e470d0a1a0a', 'hex'));
   for (const ref of [undefined, file]) {
     for (const kind of ['image', 'video']) {
       await t.test(kind + (ref ? ' with reference' : ' from text'), async () => {
-        const result = await prepareImport(project, kind, 'Boat', ref);
+        const name = ref ? 'Boat at dusk' : undefined;
+        const result = await prepareImport(project, kind, 'Boat', ref, undefined, name);
         const tool = phase1Tools.find(entry => entry.name === 'openmotion_import_assets');
         assert.ok(tool);
         assert.equal(result.name, tool.name);
         validateInput(tool.inputSchema, result.arguments);
-        assert.equal(result.arguments.requestId, 'job_123');
+        assert.equal(result.arguments.items[0]?.itemId, 'job_123');
+        const title = name ?? 'PixelDojo ' + kind;
+        assert.equal(result.arguments.items[0]?.name, title + (kind === 'video' ? '.mp4' : '.jpg'));
         assert.equal(result.arguments.items[0]?.source.kind, 'url');
         assert.ok(!JSON.stringify(result).includes('fixture-key'));
-        const replay = await prepareImport(project, '--resume', 'job_123');
+        const replay = await prepareImport(project, '--resume', 'job_123', undefined, undefined, name);
+        const other = await prepareImport('33333333-3333-4333-8333-333333333333', '--resume', 'job_123', undefined, undefined, name);
+        validateInput(tool.inputSchema, other.arguments);
+        assert.notEqual(other.arguments.requestId, result.arguments.requestId);
+        assert.deepEqual(other.arguments.items, result.arguments.items);
         assert.deepEqual(replay, result);
       });
     }
@@ -76,4 +88,32 @@ test('PixelDojo generation and import', async (t) => {
     await assert.rejects(prepareImport(project, 'image', 'Boat'), /Connection lost/);
     assert.equal(calls.length, 5);
   });
+});
+
+test('CLI explains failures on stderr and keeps stdout empty', () => {
+  const result = spawnSync(process.execPath, ['scripts/pixeldojo/import.ts', project, 'image', 'Boat'], {
+    encoding: 'utf8', env: { ...process.env, PIXELDOJO_API_KEY: '' },
+  });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Set PIXELDOJO_API_KEY/);
+  assert.match(result.stderr, /before retrying/);
+});
+
+test('API failures retain HTTP status and bounded, redacted context', async () => {
+  for (const [body, status, expected] of [
+    ['<html>Bad gateway</html> fixture-key https://example.org/private ' + 'a'.repeat(500), 502, /502: .*Bad gateway/],
+    ['', 503, /503: Empty/],
+    ['not JSON', 200, /200: not JSON/],
+    [JSON.stringify({ error: { message: 'Insufficient credits' } }), 402, /402: Insufficient credits/],
+    [JSON.stringify({ status: 'failed', error: 'Render failed' }), 200, /200: Render failed/],
+  ] as const) {
+    const api = new PixelDojo('fixture-key', async () => new Response(body, { status }));
+    await assert.rejects(api.wait('job_123'), (error: Error) => {
+      assert.match(error.message, expected);
+      assert.doesNotMatch(error.message, /fixture-key|private/);
+      assert.ok(error.message.length < 270);
+      return true;
+    });
+  }
 });
