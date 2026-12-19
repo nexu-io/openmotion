@@ -9,6 +9,7 @@ import { DEFAULT_SESSION_TITLE, type WorkspaceService } from '../services/worksp
 import { assertAuthAccess } from '../studio/context.ts';
 import { artifactViewers, creationModes } from '../../shared/session.ts';
 import type { ProductRouteVariables, WorkspaceExportJobSummary } from './projects.ts';
+import { jsonBodyLimit } from './body-limits.ts';
 
 export interface SessionsRouterDeps {
   readonly workspace: WorkspaceService;
@@ -56,6 +57,9 @@ async function requireAuth(
 
 export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables: ProductRouteVariables }> {
   const app = new Hono<{ Variables: ProductRouteVariables }>();
+
+  // Root-mounted router: scope the limit to the session prefix instead of a global wildcard.
+  app.use('/motion-api/sessions/*', jsonBodyLimit());
 
   app.onError((err, c) => {
     if (isCloudError(err)) {
