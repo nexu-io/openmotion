@@ -6,6 +6,7 @@ import { stampHfIdsInPlace } from '@hyperframes/parsers/hf-ids';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { CloudError, isCloudError } from '../../contracts/errors.ts';
+import { semanticEditBodyLimit } from './semantic-edit-body-limit.ts';
 import { asInsert, asUpdate } from '../../db/helpers.ts';
 import { jobs } from '../../db/schema/jobs.ts';
 import { normalizeSafeProjectPath, type ProjectFileOp } from '../../services/project-files-service.ts';
@@ -57,6 +58,9 @@ export function createStudioFileMutationsRoutes(
   deps: DisklessStudioDeps,
 ): Hono<{ Variables: StudioVariables }> {
   const app = new Hono<{ Variables: StudioVariables }>();
+
+  // Every route below reads `c.req.json()` before validating a field; cap the body first.
+  app.use('/api/projects/:id/file-mutations/*', semanticEditBodyLimit);
 
   // POST /api/projects/:id/file-mutations/patch-element/* — Patch a single DOM element in HTML.
   app.post('/api/projects/:id/file-mutations/patch-element/*', async (c) => {

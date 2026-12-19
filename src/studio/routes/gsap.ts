@@ -15,6 +15,7 @@ import {
   type GsapMutationBody,
 } from '../engine/gsap-mutations.ts';
 import { createWriteToken, formatFileVersion, formatVersionFromSha256, sha256Hex } from '../etag.ts';
+import { semanticEditBodyLimit } from './semantic-edit-body-limit.ts';
 
 function resolveGsapFilePath(url: string, markers: readonly string[]): string {
   for (const marker of markers) {
@@ -26,6 +27,9 @@ function resolveGsapFilePath(url: string, markers: readonly string[]): string {
 
 export function createStudioGsapRoutes(deps: DisklessStudioDeps): Hono<{ Variables: StudioVariables }> {
   const app = new Hono<{ Variables: StudioVariables }>();
+
+  // The mutation and rollback handlers all read `c.req.json()`; cap the body before they run.
+  app.use('/api/projects/:id/gsap-*', semanticEditBodyLimit);
 
   // GET /api/projects/:id/gsap-mutation-capabilities — Advertise atomic ownership pair support.
   app.get('/api/projects/:id/gsap-mutation-capabilities', async (c) => {
