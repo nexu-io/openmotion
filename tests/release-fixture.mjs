@@ -41,7 +41,7 @@ export async function candidateFixture(t, branch = 'main', options = {}) {
     const filename = path.join(build, `openmotion-dsh-${version}.tgz`);
     await runFile('tar', ['-czf', filename, '-C', path.dirname(plugin), 'package']);
     const digest = await sha256(filename);
-    await writeJSON(path.join(build, 'dsh-plugin.json'), { schemaVersion: 1, name: 'openmotion-dsh', version, dshVersion: '0.2.2-rc.1', sourceCommit: commit,
+    await writeJSON(path.join(build, 'dsh-plugin.json'), { schemaVersion: 1, name: 'openmotion-dsh', version, dshVersion: '0.3.0-rc.2', sourceCommit: commit,
       sha256: digest, bytes: (await readFile(filename)).length, tarballUrl: `${downloadOrigin}/${downloadPrefix}/snapshots/${commit}/${digest}/openmotion-dsh.tgz` });
     await writeJSON(path.join(build, 'dsh-package-scan.json'), { status: 'passed', version, tgzSHA256: digest });
   }

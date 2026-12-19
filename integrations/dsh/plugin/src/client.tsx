@@ -6,6 +6,7 @@ import { studio, configureStudio, studioAssetUrl } from "./studio";
 import { useDashboardList } from "./useDashboardList";
 import { OPENMOTION_TEMPLATE_ACTION } from "./templateRecommendationAction";
 import { TemplateRecommendationCard } from "./TemplateRecommendationCard";
+import { ProjectManager, type ProjectSummary } from "./ProjectManager";
 const selectedKey = "openmotion-dsh-project";
 type Page = "home" | "templates" | "brands" | "assets";
 const pageNames: Record<Page, string> = {
@@ -27,7 +28,7 @@ function libraryUrl(page: Page, templateId: string | null): string {
     (page === "brands" ? "brand-kit" : "assets")
   );
 }
-type Project = { id: string; title: string; trashedAt?: number };
+type Project = ProjectSummary;
 type Template = {
   id: string;
   title: string;
@@ -91,8 +92,8 @@ export function registerTemplateRecommendationBody(ctx: any): void {
         window.addEventListener("openmotion:library-ready", ready);
         // Open the library in the current conversation's native right-hand pane.
         // This is browsing, so do not select or create a project.
-        const callId = props.proposal.callId;
-        const key = callId ? "omd-onboarding:" + callId : undefined;
+        const cardId = props.proposal.cardId;
+        const key = cardId ? "omd-onboarding:" + cardId : undefined;
         if (!key || localStorage.getItem(key) !== "requested") {
           ctx.sidebarRight.openTab("openmotion-studio", { params: { page: "templates" } });
           const sessionId = ctx.sidebarRight.mounted?.getSnapshot();
@@ -100,7 +101,7 @@ export function registerTemplateRecommendationBody(ctx: any): void {
           if (key) localStorage.setItem(key, "requested");
         }
         return () => window.removeEventListener("openmotion:library-ready", ready);
-      }, [props.proposal.callId, props.proposal.details.onboarding]);
+      }, [props.proposal.cardId, props.proposal.details.onboarding]);
       return <TemplateRecommendationCard {...props} proposal={{ ...props.proposal,
         details: { ...props.proposal.details, libraryOpened } }} />;
     },
@@ -122,8 +123,9 @@ export function Dashboard({
       localStorage.getItem(selectedKey) || "project",
     );
   const [prompt, setPrompt] = useState("");
+  const [managerOpen, setManagerOpen] = useState(false);
   const { items: projects, loading: projectsLoading, error: projectsError, reload: loadProjects } = useDashboardList<Project>(
-    "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects",
+    "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects", "trashedProjects",
   );
   const { items: templates, loading: templatesLoading, error: templatesError, reload: loadTemplates } = useDashboardList<Template>(
     "/openmotion-dsh/data/api/template-catalog?limit=6&locale=en&covered=true", "items", "Could not load templates",
@@ -133,7 +135,15 @@ export function Dashboard({
     setProject(id);
     openProject(id);
   };
-  const current = projects.find((p) => p.id === project);
+  const current = projects.find((p) => p.id === project && !p.trashedAt);
+  useEffect(() => {
+    if (projectsLoading) return;
+    const active = projects.filter((p) => !p.trashedAt);
+    if (!active.length || active.some((p) => p.id === project)) return;
+    const fallback = active[0].id;
+    setProject(fallback);
+    localStorage.setItem(selectedKey, fallback);
+  }, [projects, projectsLoading, project]);
   const start = (text = prompt) =>
     begin(
       `${text || "Help me create a short product video. Ask me about the product, audience and style first."}\n\nOpenMotion project: ${current?.title || project} (${project}). Use OpenMotion tools to read the latest project before editing. Confirm the brief with me before creating a new project.`,
@@ -258,13 +268,22 @@ export function Dashboard({
           <section className="omd-section" aria-label="Projects" aria-busy={projectsLoading}>
             <div className="omd-section-head">
               <h2>Pick up where you left off</h2>
-              <button
-                className="ui-button ui-button--ghost ui-button--sm"
-                onClick={loadProjects}
-                disabled={projectsLoading}
-              >
-                {projectsLoading ? "Loading…" : "Refresh"}
-              </button>
+              <div className="omd-list-actions">
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  aria-haspopup="dialog"
+                  onClick={() => setManagerOpen(true)}
+                >
+                  Manage projects
+                </button>
+                <button
+                  className="ui-button ui-button--ghost ui-button--sm"
+                  onClick={loadProjects}
+                  disabled={projectsLoading}
+                >
+                  {projectsLoading ? "Loading…" : "Refresh"}
+                </button>
+              </div>
             </div>
             {projectsError && (
               <div className="omd-error" role="alert">
@@ -385,8 +404,39 @@ export function Dashboard({
           </footer>
         </main>
       )}
+      {managerOpen && (
+        <ProjectManager
+          projects={projects}
+          loading={projectsLoading}
+          currentProjectId={project}
+          onClose={() => setManagerOpen(false)}
+          onOpen={choose}
+          reload={loadProjects}
+        />
+      )}
     </section>
   );
+}
+async function loadStylesheet(href: string, seen = new Set<string>()): Promise<string> {
+  const url = new URL(href, window.location.href);
+  if (seen.has(url.href)) return "";
+  seen.add(url.href);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("OpenMotion stylesheet unavailable: " + href);
+  const text = await response.text();
+  const imports = /@import\s+(?:url\(\s*)?(['"])([^'"]+)\1\s*\)?\s*;/g;
+  const references = [...text.matchAll(imports)].map((match) => match[2]);
+  let prefix = "";
+  for (const reference of references) prefix += await loadStylesheet(new URL(reference, url).href, seen);
+  const body = text.replace(imports, "").replace(
+    /url\(\s*(['"]?)([^'")]+)\1\s*\)/g,
+    (all, _quote, reference) => {
+      if (/^(?:data:|blob:|https?:|\/|#)/.test(reference)) return all;
+      const resolved = new URL(reference, url);
+      return `url("${resolved.pathname}${resolved.search}")`;
+    },
+  );
+  return prefix + body;
 }
 export const inject = [
   "slots",
@@ -405,18 +455,22 @@ export async function apply(ctx: any) {
     );
   configureStudio((await response.json()).studioUrl);
   registerTemplateRecommendationBody(ctx);
-  const links = [
+  // DSH's Web shell restricts style-src, so install CSS as inline style
+  // elements instead of external stylesheet links; @import and relative
+  // font URLs are resolved through the same-origin plugin routes first.
+  const styles = await Promise.all([
     "/openmotion-dsh/design-system/ui.css",
     "/openmotion-dsh/design-system/studio/feedback.css",
     "/openmotion-dsh/style.css",
-  ].map((href) => {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = href;
-    document.head.append(link);
-    return link;
+  ].map((href) => loadStylesheet(href)));
+  const nodes = styles.map((css) => {
+    const style = document.createElement("style");
+    style.dataset.openmotion = "";
+    style.textContent = css;
+    document.head.append(style);
+    return style;
   });
-  ctx.effect(() => () => links.forEach((l) => l.remove()));
+  ctx.effect(() => () => nodes.forEach((node) => node.remove()));
   const begin = (prompt: string) =>
     ctx.uiWorkspace.startSession(undefined, {
       prompt,

@@ -2,12 +2,12 @@
 
 An optional local plugin that brings the OpenMotion workspace into DeepSeek Harness (DSH). Browse projects, templates, Brand Kits and Assets, then edit in Studio alongside the native Agent conversation. DSH keeps its native sidebar, composer, resizable right-hand pane and open/close/fullscreen controls; the plugin only contributes its workspace, cards and embedded pages.
 
-This source-checkout integration targets DSH **0.2.2-rc.1**. It is separate from the OpenMotion npm application and Agent-plugin ZIPs. Building a tarball does not publish it to npm.
+This source-checkout integration targets DSH **0.3.0-rc.2**. It is separate from the OpenMotion npm application and Agent-plugin ZIPs. Building a tarball does not publish it to npm.
 
 ## Prerequisites
 
-- Node 26 (the OpenMotion CI runtime), npm and a working OpenMotion source checkout with this integration.
-- Run `npm ci` and `npm run build:studio` at the OpenMotion repository root.
+- Node.js 24.22.3 or newer on the 24.x line, or 26.13.1 or newer, npm and a working OpenMotion source checkout with this integration.
+- Run `npm ci`, `npm ci --prefix integrations/dsh` and `npm run build:studio` at the OpenMotion repository root. The plugin loads DSH's adapter from `integrations/dsh`, so that install must exist even when the tarball is the only plugin source.
 - A model configured in DSH. The plugin neither supplies model access nor copies credentials from another Agent. Media generation additionally needs an OpenMotion media provider.
 
 ## Install into the current DSH session
@@ -18,9 +18,9 @@ From the intended source checkout, run one command with the actual existing prof
 node integrations/dsh/install.ts --profile PROFILE --data-dir /absolute/workspace/data --language en
 ```
 
-The installer checks the environment once, reuses matching locked dependencies and Studio fingerprints, builds the plugin directly, and enables its workspace plus the two native action-card components when absent. Existing inherited card components are reused without enabling unrelated recommendation features. Set `DSH_HOME` or pass `--dsh-home` for a custom profile home. `--url` takes the current local `DSH_WEB_URL`. It also attempts the official main Skill installation with `--agent universal`, scoped to this profile, and returns a compact presentation handoff. Existing onboarding selections are reused; `--resume` can preserve a receipt created by earlier installation commands.
+The installer checks the environment once, reuses matching locked dependencies and Studio fingerprints, builds the plugin, installs it as this profile's `openmotion-dsh` bundle so DSH's **Plugins** page lists and switches it, and enables the two native action-card components when absent. Because a published bundle cannot carry machine-specific paths, the checkout and workspace are written as an id-targeted override of the `openmotion-workspace` row rather than as a hand-edited plugin entry. Existing inherited card components are reused without enabling unrelated recommendation features. Set `DSH_HOME` or pass `--dsh-home` for a custom profile home. `--url` takes the current local `DSH_WEB_URL`. It also attempts the official main Skill installation with `--agent universal`, scoped to this profile, and returns a compact presentation handoff. Existing onboarding selections are reused; `--resume` can preserve a receipt created by earlier installation commands.
 
-The profile can activate while DSH remains running. **Do not kill or restart the host from its own conversation.** If the old browser has not loaded the new frontend, refresh that page once; server/MCP readiness does not imply that the client UI loaded. Then load `cardPresentation.skill` and call `propose_action` with the returned `cardPresentation.arguments`. The native card opens the template library to the right of Agent chat, with the shared welcome and exactly three recommendations on the left. It does not open or create a sample project. A file, status endpoint or tool list alone is not visible onboarding. Keep a missing refresh/card display pending, or use the shared text fallback with the same IDs when native display is unavailable.
+The profile can activate while DSH remains running. **Do not kill or restart the host from its own conversation.** If the old browser has not loaded the new frontend, refresh that page once; server/MCP readiness does not imply that the client UI loaded. Then load `cardPresentation.skill` and end the final answer with one fenced `action-card` block whose JSON is the returned `cardPresentation.arguments`. The native card opens the template library to the right of Agent chat, with the shared welcome and exactly three recommendations on the left. It does not open or create a sample project. A file, status endpoint or tool list alone is not visible onboarding. Keep a missing refresh/card display pending, or use the shared text fallback with the same IDs when native display is unavailable.
 
 The downloaded tarball route below remains useful for a pinned published release. Do not mix that route into an existing source installation or search multiple channels to finish a local build.
 
@@ -88,13 +88,22 @@ This produces `integrations/dsh/dist/openmotion-dsh-0.1.0.tgz`. It can also be c
 
 ### Install and enable in DSH
 
-With DSH installed, install the downloaded or locally built tarball in the desired profile:
+With DSH installed, install the downloaded or locally built tarball in the desired profile. The package declares a DSH bundle, so DSH selects it on install and lists it in **Plugins**, where it can be switched off and on:
 
 ```sh
 dsh plugin --profile web add /absolute/path/to/the-downloaded-plugin.tgz
 ```
 
-Add this entry to that profile's `cordis.patch.yml`, preserving existing entries:
+The bundle cannot carry machine-specific paths, so set the checkout and workspace as an id-targeted override of the row it declares in that profile's `cordis.patch.yml`:
+
+```yaml
+- id: openmotion-workspace
+  config:
+    root: /absolute/path/to/openmotion
+    dataDirectory: /absolute/path/to/your/openmotion-data
+```
+
+The source installer writes the same override. If the profile does not already inherit the two native action-card components, add them once:
 
 ```yaml
 - insert:
@@ -102,16 +111,11 @@ Add this entry to that profile's `cordis.patch.yml`, preserving existing entries
       name: '@deepseek-ai/dsh-action-cards'
     - id: client-ui-action-cards
       name: '@deepseek-ai/dsh-client-ui-action-cards'
-    - id: openmotion-workspace
-      name: openmotion-dsh
-      config:
-        root: /absolute/path/to/openmotion
-        dataDirectory: /absolute/path/to/your/openmotion-data
 ```
 
 If the profile already inherits either native action-card component, omit that component from the insert list rather than registering another provider. Replace both paths with your local locations. `root` must be a built source checkout containing this integration; the plugin does not download OpenMotion. `dataDirectory` chooses the shared project/asset store. Optional `node` selects the Node executable for OpenMotion; by default it uses DSH's Node. Optional `templateSource` selects `repository` or `hosted`.
 
-Allow the watched profile to activate, then refresh the browser once if its OpenMotion frontend is missing. Enabling this one plugin mounts its workspace UI, starts/reuses OpenMotion, and connects the MCP tools. Remove an existing `mcp-openmotion` entry before enabling it: two adapters cannot reserve the same `openmotion` tool namespace. Model configuration remains in DSH's normal settings/profile. Do not commit generated patches, model credentials, authenticated URLs or user data.
+Allow the watched profile to activate, then refresh the browser once if its OpenMotion frontend is missing. Enabling this one bundle mounts its workspace UI, starts/reuses OpenMotion, and connects the MCP tools. Remove an existing `mcp-openmotion` entry before enabling it: two adapters cannot reserve the same `openmotion` tool namespace. Model configuration remains in DSH's normal settings/profile. Do not commit generated patches, model credentials, authenticated URLs or user data.
 
 ### Distribution maintenance
 
@@ -129,11 +133,11 @@ npm run test --prefix integrations/dsh
 node --experimental-strip-types --test tests/dsh-integration.test.ts
 ```
 
-In DSH, confirm the OpenMotion sidebar entry, project/template browsing, Studio + Agent layout, focus toggle and narrow-window switching. Read-only host diagnostics are available at `/openmotion-dsh/status`; confirm the discovered names include `mcp__openmotion__openmotion_get_project` and `mcp__openmotion__openmotion_list_templates`.
+In DSH, confirm the OpenMotion sidebar entry, project/template browsing, **Manage projects** (search, select all, bulk Move to trash/Restore, confirmed permanent delete, rename and duplicate), Studio + Agent layout, focus toggle and narrow-window switching. Read-only host diagnostics are available at `/openmotion-dsh/status`; confirm the discovered names include `mcp__openmotion__openmotion_get_project` and `mcp__openmotion__openmotion_list_templates`.
 
 After configuring a model, ask: “Read my current OpenMotion project and list three templates. Do not modify, create or export anything.” Actual tool calls confirm a model connection; they do not establish video creation or export acceptance.
 
-If activation fails, inspect DSH's log for the failing source path, Node executable or MCP startup. Each dashboard list loads independently, reserves placeholder cards while loading and offers its own **Retry** on failure. A failed template request does not hide projects, and a failed project request does not hide templates. Cards omit unknown duration badges. The host only proxies the two read-only listing APIs; editing remains in Studio and existing MCP tools. Standalone Studio retains its navigation. The integration uses DSH's native extension slots and tab controls; retest before upgrading DSH. Desktop DSH and other DSH versions have not been validated.
+If activation fails, inspect DSH's log for the failing source path, Node executable or MCP startup. Each dashboard list loads independently, reserves placeholder cards while loading and offers its own **Retry** on failure. A failed template request does not hide projects, and a failed project request does not hide templates. Cards omit unknown duration badges. The host proxies the listing APIs plus a narrowly validated browser bridge for `openmotion_manage_project` actions (info, rename, duplicate, trash, restore, delete); editing remains in Studio and existing MCP tools. The project manager mirrors Studio's Projects/Trash workflow with search, bulk selection, confirmed permanent deletion and focus-safe Escape close. Standalone Studio retains its navigation. The integration uses DSH's native extension slots and tab controls; retest before upgrading DSH. This revision is validated against DSH 0.3.0-rc.2; other DSH versions have not been validated.
 
 ## Acknowledgements
 
