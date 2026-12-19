@@ -34,6 +34,7 @@ import {
   type UploadTicketRecord,
 } from '../../src/mcp/index.ts';
 import { MockModelGateway } from '../../src/services/mock-model-adapter.ts';
+import { MAX_JSON_RPC_BATCH, MCP_RATE_LIMIT_MAX } from '../../src/mcp/http-transport.ts';
 
 // ---------------------------------------------------------------------------
 // Test Doubles for Storage, Queue, EventBus & ImportAssetsStore
@@ -303,6 +304,41 @@ describe('Streamable HTTP /mcp Multi-Replica Sessions, 22 Tools, Security & 10 M
     assert.equal(dispatch.mock.callCount(), 3);
     assert.equal((await handler.handle(new Request(url), auth)).status, 429);
     assert.deepEqual(costs, [2, 2, 1, 1]);
+  });
+
+  it('keeps the batch cap strictly below the rate-limit window quota', () => {
+    // A cap at or above the quota would let a single batch of exactly `limit` messages pass the
+    // rejection check and still drain the workspace window, which is what the bound exists to stop.
+    assert.ok(MAX_JSON_RPC_BATCH < MCP_RATE_LIMIT_MAX,
+      `MAX_JSON_RPC_BATCH (${MAX_JSON_RPC_BATCH}) must stay below MCP_RATE_LIMIT_MAX (${MCP_RATE_LIMIT_MAX})`);
+  });
+
+  it('rejects a JSON-RPC batch above the message bound before charging the rate limiter', async (t) => {
+    const config = makeMcpConfig();
+    const auth: AuthContext = { userId: randomUUID(), workspaceId: randomUUID(), role: 'owner',
+      scopes: ['workspace:admin'], authMode: 'oidc', authMethod: 'pat' };
+    const dispatcher = new McpToolDispatcher(config, { gateway: new MockModelGateway() });
+    const dispatch = t.mock.method(dispatcher, 'dispatch', async () => ({ content: [] }));
+    const costs: number[] = [];
+    const handler = new McpStreamableHttpHandler({ config, dispatcher, sessionStore: new InMemoryMcpSessionStore(),
+      rateLimiter: { async consume(_key, _limit, _window, cost = 1) {
+        costs.push(cost);
+        return { allowed: true, remaining: 120, limit: 120, resetAtMs: 0, retryAfterSec: 0 };
+      } } });
+    const url = 'https://motion.example.test/mcp';
+    const oversized = Array.from({ length: MAX_JSON_RPC_BATCH + 1 }, (_value, index) => ({ jsonrpc: '2.0', id: index + 1, method: 'tools/list' }));
+    const rejected = await handler.handle(new Request(url, { method: 'POST',
+      headers: { 'content-type': 'application/json' }, body: JSON.stringify(oversized) }), auth);
+
+    assert.equal(rejected.status, 400);
+    const payload = await rejected.json() as { error?: { code?: number } };
+    assert.equal(payload.error?.code, -32600);
+    assert.equal(dispatch.mock.callCount(), 0);
+    assert.deepEqual(costs, [], 'an oversized batch must not spend the workspace rate budget');
+    assert.equal((await handler.handle(new Request(url, { method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify([{ jsonrpc: '2.0', id: 1, method: 'tools/list' }]) }), auth)).status, 200);
+    assert.deepEqual(costs, [1]);
   });
 
   it('reserves a weighted allowance atomically across Redis clients', { skip: !process.env.OPENMOTION_TEST_REDIS_URL }, async () => {
