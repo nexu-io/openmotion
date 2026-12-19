@@ -506,7 +506,8 @@ jobs:
             echo "::notice::Skipping Sentry sourcemap upload (set SENTRY_AUTH_TOKEN secret plus SENTRY_ORG and SENTRY_DESKTOP_PROJECT vars to enable)."
             exit 0
           fi
-          npx --yes @sentry/cli@^2 sourcemaps upload \
+          # Same exact pin as the container sourcemap upload: this step holds SENTRY_AUTH_TOKEN.
+          npx --yes @sentry/cli@2.58.6 sourcemaps upload \
             --org "${SENTRY_ORG}" \
             --project "${SENTRY_DESKTOP_PROJECT}" \
             --release "openmotion-desktop@${RELEASE_VERSION}" \
