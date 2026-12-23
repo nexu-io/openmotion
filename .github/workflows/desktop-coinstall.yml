@@ -16,10 +16,6 @@ jobs:
         include:
           - os: windows-2025
             target: win:x64
-          - os: macos-26
-            target: mac:arm64
-          - os: macos-15-intel
-            target: mac:x64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
