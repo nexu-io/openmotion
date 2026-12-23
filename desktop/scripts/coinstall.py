@@ -68,10 +68,20 @@ def install(name, installer):
 
 
 def pids(name):
+    # The legacy app also runs Node sidecars using its Electron executable.
+    # Count independent process trees, excluding descendants of the same app.
     if windows:
-        return ps("Get-CimInstance Win32_Process -Filter \"Name='" + name + ".exe'\" | Where-Object { $_.ExecutablePath -eq '" + str(binary(name)) + "' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object ProcessId").splitlines()
-    return [line.split()[0] for line in run('ps', '-axo', 'pid=,command=').splitlines()
-            if line.strip().split(maxsplit=1)[-1].startswith(str(binary(name))) and '--type=' not in line]
+        output = ps(f"""
+          $all = @(Get-CimInstance Win32_Process -Filter "Name='{name}.exe'" |
+            Where-Object {{ $_.ExecutablePath -eq '{binary(name)}' }})
+          $all | Where-Object {{ $_.ParentProcessId -notin $all.ProcessId -and $_.CommandLine -notmatch '--type=' }} |
+            ForEach-Object ProcessId
+        """)
+        return output.splitlines()
+    rows = [line.split(maxsplit=2) for line in run('ps', '-axo', 'pid=,ppid=,command=').splitlines()]
+    processes = {pid: parent for pid, parent, command in rows
+                 if command.startswith(str(binary(name))) and '--type=' not in command}
+    return [pid for pid, parent in processes.items() if parent not in processes]
 
 
 def stop(name):
@@ -107,9 +117,14 @@ def launch(name, protocol=False):
     if windows:
         os.startfile(uri if protocol else str(binary(name)))
     else:
-        run('open', uri if protocol else bundle(name))
+        if protocol:
+            run('open', uri)
+        else:
+            run('open', '-n', bundle(name))
     time.sleep(5 if before else 12)
     after = pids(name)
+    if len(after) != 1 or (before and before != after):
+        capture('launch-failure')
     assert len(after) == 1 and (not before or before == after), (name, before, after)
     record('launch ' + (uri if protocol else name))
 
@@ -128,6 +143,15 @@ def check_version(expected):
     actual = (ps("(Get-Item -LiteralPath '" + str(binary(new)) + "').VersionInfo.ProductVersion")
               if windows else run('plutil', '-extract', 'CFBundleShortVersionString', 'raw', bundle(new) / 'Contents/Info.plist'))
     assert actual.split('+')[0] == expected, (actual, expected)
+    if windows:
+        for client, key in [(old, 'Open Design-release-stable-win'), (new, '4b7b26da-c89d-5897-9447-17d03df10979')]:
+            uninstall = ps(rf"(Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{key}').UninstallString")
+            assert str(bundle(client)).lower() in uninstall.lower(), client
+    else:
+        for client, identity in [(old, 'io.open-design.desktop'), (new, 'io.nexu.openmotion.desktop')]:
+            assert run('plutil', '-extract', 'CFBundleIdentifier', 'raw', bundle(client) / 'Contents/Info.plist') == identity
+            assert platform.machine() in run('lipo', '-archs', binary(client)).split()
+            run('codesign', '--verify', '--deep', '--strict', bundle(client))
     record('installed ' + actual)
 
 
@@ -140,6 +164,7 @@ install(old, legacy)
 project.parent.mkdir(parents=True, exist_ok=True)
 project.write_text('<!doctype html><title>Legacy project</title><h1>Preserve this file</h1>')
 baseline = hashlib.sha256(project.read_bytes()).hexdigest()
+record('legacy installer verified ' + digest)
 launch(old)
 capture('before')
 if windows:

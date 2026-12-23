@@ -73,6 +73,13 @@ jobs:
             desktop/candidate/*.dmg
             desktop/candidate/*.zip
             desktop/candidate/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7.0.2
+        if: runner.os == 'Windows'
+        with:
+          name: unsigned-upgrade-windows
+          retention-days: 3
+          if-no-files-found: error
+          path: desktop/upgrade/*Setup*.exe
       - name: Exercise side-by-side installation
         run: python desktop/scripts/coinstall.py "${{ matrix.target }}"
       - uses: actions/upload-artifact@v7.0.2
