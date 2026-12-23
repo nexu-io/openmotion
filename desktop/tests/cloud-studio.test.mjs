@@ -1,8 +1,9 @@
+import { shellGate } from '../src/shell-gate.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SPA_ROUTE_PREFIXES } from '../../shared/spa-routes.ts';
 import {
-  CLOUD_ORIGIN, CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument, isCloudLogout,
+  allowCloudPermission, CLOUD_ORIGIN, CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument, isCloudLogout,
 } from '../src/cloud-studio.ts';
 import { authorizePrivilegedIpcSender } from '../src/ipc-guard.ts';
 import { evaluateNavigationPolicy, evaluateWindowOpenPolicy } from '../src/window-policy.ts';
@@ -33,13 +34,20 @@ function authorized(url, trustedDocument = true) {
 }
 
 test('only Studio documents survive preload, IPC, navigation, popup and history checks', () => {
-  for (const path of SPA_ROUTE_PREFIXES) {
+  // The merged site is served by OpenGame, whose SPA roots differ from this checkout.
+  const mounted = SPA_ROUTE_PREFIXES.filter(path => path !== '/super-agent');
+  for (const path of [...mounted, '/plugins', '/plugins/demo', '/short-drama', '/open?type=motion&slug=test-1',
+    '/open/?type=game&slug=A_b', '/zh-CN/models/nano-banana-3', '/studios/game/editor/demo']) {
     const url = CLOUD_ORIGIN + '/studio' + path;
     assert.ok(isCloudDocument(url), url);
     assert.ok(authorized(url), url);
     assert.equal(evaluateNavigationPolicy(url, config).action, 'allow');
   }
   for (const url of [
+    ...['super-agent', 'open', 'open?type=unknown&slug=a', 'open?type=game&slug=../x',
+      'open/x?type=game&slug=ok', 'open?type=motion&slug=' + 'a'.repeat(129),
+      'game/preview', 'studios/game/share/id', 'templates/unknown', 'en/models/unknown',
+    ].map(path => CLOUD_STUDIO + path),
     CLOUD_ORIGIN, legacy, legacy + '/studio/agent', 'https://other.example/studio/',
     'https://open-design.ai:444/studio/', 'http://open-design.ai/studio/',
     'https://name@open-design.ai/studio/', 'https://open-design.ai.evil.example/studio/',
@@ -56,7 +64,7 @@ test('only Studio documents survive preload, IPC, navigation, popup and history 
   }
 });
 
-test('history cannot elevate a marketing document or recover a revoked document', () => {
+test('only a document loaded in Studio can restore IPC after returning to an approved path', () => {
   const trust = new CloudDocumentTrust();
   trust.commit(CLOUD_ORIGIN);
   trust.commit(CLOUD_STUDIO, true);
@@ -65,6 +73,10 @@ test('history cannot elevate a marketing document or recover a revoked document'
   trust.commit(CLOUD_STUDIO + 'agent', true);
   assert.ok(trust.active);
   trust.commit(CLOUD_ORIGIN + '/pricing', true);
+  assert.equal(trust.active, false);
+  trust.commit(CLOUD_STUDIO, true);
+  assert.ok(trust.active);
+  trust.commit(CLOUD_ORIGIN + '/pricing');
   trust.commit(CLOUD_STUDIO, true);
   assert.equal(trust.active, false);
 });
@@ -185,4 +197,46 @@ test('desktop keeps the loopback listener open through the ten-minute web login 
   t.mock.timers.tick(11 * 60_000);
   assert.equal(manager.getState().errorCode, 'TIMEOUT');
   assert.equal((await expired.completion).status, 'error');
+});
+
+test('encoded provider and model identifiers stay within one literal model parameter', () => {
+  for (const id of ['fal%3Afal-ai%2Fsuno%2Fv4', 'fal-ai%2Fwan%2Fv2.2', 'fal:wan.v2']) {
+    const url = CLOUD_STUDIO + 'models/' + id;
+    assert.ok(authorized(url));
+    assert.equal(cloudTarget('/models/' + id), url);
+    assert.equal(evaluateNavigationPolicy(url, config).action, 'allow');
+  }
+  for (const path of ['%6dodels/test', 'models/%2fabc', 'models/x%2F..%2Fy', 'models/a%252Fb',
+    'models/x%5cy', 'models/a%00b', 'models/%2e%2e/agent', 'models/a%2f', 'models/a%2Fb/c']) {
+    assert.equal(isCloudDocument(CLOUD_STUDIO + path), false, path);
+  }
+});
+
+test('only trusted Studio main documents can copy text and enter fullscreen', () => {
+  const details = { isMainFrame: true, requestingUrl: CLOUD_STUDIO };
+  for (const permission of ['clipboard-sanitized-write', 'fullscreen']) {
+    assert.ok(allowCloudPermission(permission, details, CLOUD_STUDIO + 'plugins'));
+    assert.ok(!allowCloudPermission(permission, { ...details, isMainFrame: false }, CLOUD_STUDIO));
+    assert.ok(!allowCloudPermission(permission, { ...details, requestingUrl: CLOUD_ORIGIN }, CLOUD_STUDIO));
+    assert.ok(!allowCloudPermission(permission, details, CLOUD_ORIGIN));
+  }
+  for (const permission of ['clipboard-read', 'notifications', 'media', 'geolocation', 'usb']) {
+    assert.ok(!allowCloudPermission(permission, details, CLOUD_STUDIO));
+  }
+});
+
+test('mandatory shell UI supersedes pending login and keeps recovery available', () => {
+  const state = { mandatory: true, currentVersion: '0.2.2', minRequiredVersion: '0.2.3', downloadUrl: CLOUD_ORIGIN };
+  for (const status of ['idle', 'error', 'up-to-date', 'downloaded']) {
+    const gate = shellGate({ ...state, status, availableVersion: '0.2.2' }, true, false);
+    assert.deepEqual(Object.keys(gate.buttons), ['retry', 'download', 'quit']);
+  }
+  for (const status of ['checking', 'available', 'downloading', 'unsupported']) {
+    assert.deepEqual(Object.keys(shellGate({ ...state, status }, false, true).buttons), ['download', 'quit']);
+  }
+  const ready = { ...state, status: 'downloaded', availableVersion: '0.2.3' };
+  assert.deepEqual(Object.keys(shellGate(ready, false, false).buttons), ['install', 'download', 'quit']);
+  assert.match(shellGate(ready, false, false, true).detail, /failed/);
+  assert.deepEqual(Object.keys(shellGate({ mandatory: false }, true, false).buttons), ['cancel']);
+  assert.equal(shellGate({ mandatory: false }, false, false), null);
 });

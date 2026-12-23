@@ -466,6 +466,7 @@ test('.github/workflows/desktop-release.yml enforces main-only per-arch builds w
   const builderYml = readFileSync(path.join(desktopRoot, 'electron-builder.yml'), 'utf8');
   assert.match(builderYml, /"!dist\/\*\*\/\*\.map"/);
   assert.match(workflowYml, /'packages\/design-system\/brand\/\*\*'/);
+  for (const css of ["tokens.css", "base.css", "controls.css"]) assert.ok(workflowYml.includes("'packages/design-system/" + css + "'"));
   assert.match(workflowYml, /'\.github\/workflows\/desktop-release\.yml'/);
   assert.match(workflowYml, /workflow_dispatch:/);
   assert.ok(workflowYml.includes("'tracking/desktop-events.ts'"));
@@ -1233,6 +1234,11 @@ test('DesktopUpdaterController propagates releaseNotes and enforces minimum vers
   assert.equal(controller.getState().releaseNotes, undefined);
   assert.equal(controller.getState().mandatory, true);
   assert.equal(controller.getState().minRequiredVersion, '0.3.0');
+  assert.equal(fake.updater.autoInstallOnAppQuit, false);
+  controller.setMinimumVersionPolicy(null);
+  assert.equal(fake.updater.autoInstallOnAppQuit, true);
+  controller.setMinimumVersionPolicy({ minRequiredVersion: '0.4.0' });
+  assert.equal(fake.updater.autoInstallOnAppQuit, false);
   assert.ok(observed.length > 0);
 });
 

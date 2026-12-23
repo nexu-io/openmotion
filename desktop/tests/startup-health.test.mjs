@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  startupAttempt,
   classifyLoadFailure,
   createIncidentId,
   isElectronNavigationAbort,
@@ -164,4 +165,17 @@ test('only a refused connection to the currently selected local test/dev Studio 
   assert.equal(studioLoadReportLevel('offline'), 'warning');
   assert.equal(studioLoadReportLevel('studio_unreachable'), 'error');
   assert.equal(studioLoadReportLevel('not_checked'), 'error');
+});
+
+test('cold start retries once, preserves live documents and allows a manual restart', () => {
+  const initial = startupAttempt(true, false);
+  const second = startupAttempt(true, true);
+  assert.equal(initial.timeoutMs, 18_000);
+  assert.equal(second.timeoutMs, 45_000);
+  for (const url of ['', 'about:blank', 'file:///app/retry.html?code=NET_TIMEOUT']) {
+    assert.ok(initial.shouldRetry(url));
+    assert.ok(!second.shouldRetry(url));
+    assert.ok(!startupAttempt(false, false).shouldRetry(url));
+  }
+  assert.ok(!initial.shouldRetry('https://open-design.ai/studio/agent'));
 });

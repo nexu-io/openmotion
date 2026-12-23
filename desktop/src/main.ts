@@ -1,4 +1,6 @@
-import { CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument, isCloudLogout } from './cloud-studio.ts';
+import { attachShellGate } from './main-shell-gate.ts';
+import { canInstallRequiredUpdate } from './shell-gate.ts';
+import { allowCloudPermission, CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument, isCloudLogout } from './cloud-studio.ts';
 import { app, BrowserWindow, clipboard, crashReporter, dialog, Menu, nativeTheme, net, Notification, powerSaveBlocker, safeStorage, screen, session, shell } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -49,7 +51,7 @@ import {
 } from './auth-handoff.ts';
 import { createElectronSafeSecretStore } from './safe-secret-store.ts';
 import { createDesktopSentryReporter, resolveDesktopSentryDsn } from './sentry.ts';
-import { classifyLoadFailure, createIncidentId, createStudioLoadGeneration, isElectronNavigationAbort, isLocalStudioRefusal, isRetainedDocumentLoadAbort, probeConnectivity, studioLoadReportLevel } from './startup-health.ts';
+import { startupAttempt, classifyLoadFailure, createIncidentId, createStudioLoadGeneration, isElectronNavigationAbort, isLocalStudioRefusal, isRetainedDocumentLoadAbort, probeConnectivity, studioLoadReportLevel } from './startup-health.ts';
 import { createSessionTracker, hasCrashDumpSince } from './session-health.ts';
 import { DesktopAnalyticsOutbox } from './analytics-outbox.ts';
 import { DesktopTelemetryCollector } from './telemetry.ts';
@@ -463,7 +465,6 @@ let shouldRestoreMaximized = false;
 let activeWindowPartition: string | undefined;
 let switchingMainWindow = false;
 
-const STARTUP_LOAD_TIMEOUT_MS = 18_000;
 const UNRESPONSIVE_PROMPT_DELAY_MS = 8_000;
 
 const protocolRouter = new DesktopProtocolRouter({
@@ -932,6 +933,12 @@ function focusOrRestoreMainWindow(): void {
 }
 
 function buildRuntimeInfo(): HostRuntimeInfo {
+  if (cloudShell) {
+    return {
+      hostKind: 'desktop', shellVersion: app.getVersion(), contractVersion: HOST_CONTRACT_VERSION,
+      platform, arch: process.arch, releaseChannel, isPackaged: app.isPackaged,
+    };
+  }
   const envDesc = resolveCurrentEnvironmentDescription();
   return {
     hostKind: 'desktop',
@@ -965,7 +972,7 @@ function getPrivilegedGuardOptions(): PrivilegedIpcGuardOptions {
     allowLocalDevLoopback,
     explicitTestStudioOrigin: resolveExplicitTestStudioOrigin(),
     inWindowAuthFallbackActive,
-    trustedDocument: !cloudShell || documentTrust.active,
+    trustedDocument: !cloudShell || (documentTrust.active && !updater.getState().mandatory),
   };
 }
 
@@ -1223,6 +1230,10 @@ async function installDownloadedUpdate(): Promise<{ ok: boolean; error?: string 
 
 async function performUpdateInstall(): Promise<{ ok: boolean; error?: string }> {
   const startedAt = Date.now();
+  const state = updater.getState();
+  if (cloudShell && state.mandatory && !canInstallRequiredUpdate(state)) {
+    return { ok: false, error: 'Required version is not ready.' };
+  }
   const result = await updater.installUpdateNow(async () => {
     quitConfirmed = true;
     shuttingDown = true;
@@ -1233,6 +1244,10 @@ async function performUpdateInstall(): Promise<{ ok: boolean; error?: string }> 
     sessionTracker.end();
     analytics.end();
   });
+  if (!result.ok) {
+    quitConfirmed = false;
+    shuttingDown = false;
+  }
   const endedAt = Date.now();
   telemetry.record({
     category: 'updater.install',
@@ -1643,7 +1658,8 @@ async function showRetryPage(info: {
   finishRetry();
 }
 
-async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
+async function loadStudioIntoMainWindow(targetPath?: string, retry = false): Promise<void> {
+  const attempt = startupAttempt(cloudShell, retry);
   const win = mainWindow;
   if (!win || win.isDestroyed()) return;
   const isCurrentGeneration = studioLoadGeneration.begin();
@@ -1698,7 +1714,12 @@ async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
       if (loadedUrl && !loadedUrl.startsWith('file://') && !mainWindow.webContents.isLoadingMainFrame()) {
         return;
       }
-      logger.warn('main', 'Cloud Studio load timed out', { url: targetUrl, timeoutMs: STARTUP_LOAD_TIMEOUT_MS });
+      // Retry an uncommitted cold navigation once. Never replace a live Studio document.
+      if (attempt.shouldRetry(loadedUrl)) {
+        void loadStudioIntoMainWindow(targetPath, true);
+        return;
+      }
+      logger.warn('main', 'Cloud Studio load timed out', { url: targetUrl, timeoutMs: attempt.timeoutMs });
       const zh = isZhAppLocale();
       void showRetryPage({
         badge: zh ? '连接超时' : 'Connection timed out',
@@ -1707,10 +1728,10 @@ async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
         message: zh
           ? '暂时未能连上 OpenDesign Cloud，请检查网络或代理设置后重试。'
           : 'OpenDesign Cloud did not respond in time. Check your network or proxy settings and retry.',
-        detail: `${targetUrl} (${Math.round(STARTUP_LOAD_TIMEOUT_MS / 1000)}s)`,
+        detail: `${targetUrl} (${Math.round(attempt.timeoutMs / 1000)}s)`,
         force: true,
       });
-    }, STARTUP_LOAD_TIMEOUT_MS);
+    }, attempt.timeoutMs);
   };
   armWatchdog();
 
@@ -1922,6 +1943,10 @@ function registerIpc(): void {
 async function maybePresentManualUpdateFeedback(
   state: ReturnType<DesktopUpdaterController["getState"]>,
 ): Promise<void> {
+  if (cloudShell && state.mandatory) {
+    manualUpdateCheckPending = false;
+    return;
+  }
   await manualUpdateFeedback.maybePresent(state);
 }
 
@@ -1935,8 +1960,13 @@ function attachSessionPolicies(win: BrowserWindow): void {
       authHandoff.resetAfterLogout();
       if (!win.isDestroyed()) void win.webContents.session.cookies.flushStore().catch(() => {});
     });
-    win.webContents.session.setPermissionCheckHandler(() => false);
-    win.webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+    const allowed = (contents: Electron.WebContents | null, permission: string, details: { isMainFrame: boolean; requestingUrl?: string }) =>
+      !win.isDestroyed() && contents === win.webContents && documentTrust.active && !updater.getState().mandatory &&
+      allowCloudPermission(permission, details, contents.getURL());
+    win.webContents.session.setPermissionCheckHandler((contents, permission, _origin, details) =>
+      allowed(contents, permission, details));
+    win.webContents.session.setPermissionRequestHandler((contents, permission, respond, details) =>
+      respond(allowed(contents, permission, details)));
   }
   sessionDownloads.attach(win);
 }
@@ -2069,7 +2099,8 @@ function createMainWindow(): BrowserWindow {
       win.webContents.on(event as 'will-navigate', listener as (event: Electron.Event, url: string) => void);
     },
     setWindowOpenHandler: handler => {
-      win.webContents.setWindowOpenHandler(handler);
+      win.webContents.setWindowOpenHandler(details =>
+        cloudShell && updater.getState().mandatory ? { action: 'deny' } : handler(details));
     },
   };
 
@@ -2206,6 +2237,22 @@ function createMainWindow(): BrowserWindow {
   }, 180);
 
   attachBootOverlay(win, revealOnceReady);
+  if (cloudShell) {
+    attachShellGate(win, {
+      file: path.join(distDir, 'shell-gate.html'),
+      zh: isZhAppLocale(),
+      theme: currentTheme,
+      updater,
+      auth: authHandoff,
+      cancel: cancelDesktopSignIn,
+      install: installDownloadedUpdate,
+      download: openExternalSafe,
+      quit: () => {
+        quitConfirmed = true;
+        app.quit();
+      },
+    });
+  }
 
   win.once('ready-to-show', () => {
     revealOnceReady();

@@ -218,7 +218,11 @@ export async function buildDesktop(options = {}) {
   injectBundleDebugId(mainOutfile);
   injectBundleDebugId(preloadOutfile);
 
-  for (const htmlFile of ['splash.html', 'retry.html', 'env-switcher.html']) {
+  for (const css of ['tokens.css', 'base.css', 'controls.css']) {
+    copyFileSync(path.join(repoRoot, 'packages', 'design-system', css), path.join(distDir, css));
+  }
+
+  for (const htmlFile of ['shell-gate.html', 'splash.html', 'retry.html', 'env-switcher.html']) {
     const src = path.join(desktopDir, 'src', htmlFile);
     if (existsSync(src)) {
       copyFileSync(src, path.join(distDir, htmlFile));
