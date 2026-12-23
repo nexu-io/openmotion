@@ -13,7 +13,7 @@
     unsafeSelection:
       StrCpy $2 "Setup cannot verify this folder. Go back and choose an accessible empty folder."
       StrCmp $0 42 0 +2
-        StrCpy $2 "This folder overlaps Open Design. Go back and choose a separate folder outside that installation and its parents."
+        StrCpy $2 "This folder overlaps an installation. Go back and choose a separate folder or the exact existing OpenDesign folder for an upgrade."
       StrCmp $0 44 0 +2
         StrCpy $2 "This folder contains other files. Go back and choose an empty folder or your existing OpenDesign installation."
       nsDialogs::Create 1018
