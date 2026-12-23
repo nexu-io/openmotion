@@ -59,4 +59,5 @@ try {
   await check(next, false);
 } finally {
   server.close();
+  server.closeAllConnections();
 }
