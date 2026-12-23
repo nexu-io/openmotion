@@ -31,7 +31,7 @@ import {
   type DesktopHandoffPlanTier,
 } from '../../shared/desktop-auth-handoff.ts';
 
-export const DEFAULT_DESKTOP_HANDOFF_TIMEOUT_MS = 5 * 60 * 1000;
+export const DEFAULT_DESKTOP_HANDOFF_TIMEOUT_MS = 11 * 60 * 1000;
 export const DEFAULT_DESKTOP_EXCHANGE_TIMEOUT_MS = 15 * 1000;
 export const DEFAULT_DESKTOP_CALLBACK_PATH = '/callback' as const;
 export const DEFAULT_DESKTOP_PRICING_URL_PROD = 'https://open-design.ai/pricing' as const;
@@ -329,7 +329,7 @@ export type DesktopAuthHandoffManagerOptions = {
    * so `Set-Cookie: om_session=...` writes directly to the main window session.
    */
   exchangeFetch: DesktopAuthExchangeFetch;
-  /** Maximum time to wait for loopback callback (default: 5 minutes). */
+  /** Maximum time to wait for loopback callback (default: 11 minutes). */
   timeoutMs?: number;
   /** Maximum time to wait for POST `/auth/desktop/exchange` (default: 15 seconds). */
   exchangeTimeoutMs?: number;
