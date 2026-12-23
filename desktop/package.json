@@ -21,7 +21,7 @@
     "pack:mac:arm64": "npm run build && electron-builder --mac --arm64 --publish never",
     "pack:mac:x64": "npm run build && electron-builder --mac --x64 --publish never",
     "pack:mac:local": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --arm64 --publish never",
-    "pack:win:x64": "npm run build && electron-builder --win --x64 --publish never"
+    "pack:win:x64": "npm run build && node scripts/pack-windows.cjs --win --x64 --publish never"
   },
   "dependencies": {
     "electron-updater": "6.6.2"
