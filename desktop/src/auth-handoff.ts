@@ -1,4 +1,3 @@
-import { CLOUD_ORIGIN, CLOUD_STUDIO, cloudTarget } from './cloud-studio.ts';
 /**
  * K3 — Desktop System-Browser Session Handoff Manager (PKCE S256 + Loopback).
  *
@@ -18,6 +17,7 @@ import { CLOUD_ORIGIN, CLOUD_STUDIO, cloudTarget } from './cloud-studio.ts';
  *    in-window fallback URL generation (`${studioOrigin}/auth/login`).
  */
 
+import { CLOUD_ORIGIN, CLOUD_STUDIO, cloudTarget } from './cloud-studio.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import http, { type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -218,7 +218,7 @@ export interface ElectronSessionDeliveryTarget {
       };
       fetch(
         url: string,
-        init: { method: 'GET'; credentials: 'include' },
+        init: { method: 'GET'; credentials: 'include'; redirect?: 'error' },
       ): Promise<{ ok: boolean; json: () => Promise<unknown> }>;
     };
   };
@@ -253,6 +253,7 @@ export async function verifyElectronSessionDelivered(
   const meUrl = authUrl('/auth/me', context.studioOrigin).toString();
   const meRes = await win.webContents.session.fetch(meUrl, {
     method: 'GET',
+    redirect: 'error',
     credentials: 'include',
   });
   if (win.isDestroyed() || !meRes.ok) {
@@ -1022,6 +1023,11 @@ export class DesktopAuthHandoffManager {
       completedAt: new Date().toISOString(),
     });
     return this.getState();
+  }
+
+  resetAfterLogout(): void {
+    this.cancelLogin();
+    this.emitState({ status: 'idle' });
   }
 
   dispose(): void {

@@ -1,4 +1,4 @@
-import { CLOUD_ORIGIN, isCloudDocument, isCloudLoginPage } from './cloud-studio.ts';
+import { isCloudDocument, isCloudLoginPage } from './cloud-studio.ts';
 /**
  * K2 — Thin Shell Window, Navigation & Popup Security Policy.
  *
@@ -407,15 +407,16 @@ export function evaluateNavigationPolicy(
     };
   }
 
-  if (channel === 'stable' && config.studioOrigin === CLOUD_ORIGIN) {
+  if (channel === 'stable') {
     if (config.inWindowAuthFallbackActive && isCloudLoginPage(parsed)) {
       return { action: 'allow', reason: 'auth-fallback-origin', openExternal: false, isBillingOrAccountPortal: false };
     }
-    if (!isCloudDocument(rawUrl)) {
-      const external = !parsed.pathname.startsWith('/studio/auth/');
-      return { action: 'deny', reason: 'external-url', openExternal: external,
-        externalUrl: external ? parsed.href : undefined, isBillingOrAccountPortal: false };
+    if (isCloudDocument(rawUrl)) {
+      return { action: 'allow', reason: 'same-origin-studio', openExternal: false, isBillingOrAccountPortal: false };
     }
+    const external = !parsed.pathname.startsWith('/studio/auth/');
+    return { action: 'deny', reason: 'external-url', openExternal: external,
+      externalUrl: external ? parsed.href : undefined, isBillingOrAccountPortal: false };
   }
 
   // While in-window auth fallback is active, allow allowlisted auth origins (including
@@ -585,7 +586,7 @@ export function evaluateWindowOpenPolicy(
       ? normalizeOrigin(config.explicitTestStudioOrigin)
       : null;
 
-  if (channel === 'stable' && config.studioOrigin === CLOUD_ORIGIN && !isCloudDocument(rawUrl)) {
+  if (channel === 'stable' && !isCloudDocument(rawUrl)) {
     return { action: 'deny', reason: 'external-popup', openExternal: true,
       externalUrl: parsed.href, isBillingOrAccountPortal: false };
   }

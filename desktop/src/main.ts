@@ -1,4 +1,4 @@
-import { CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument } from './cloud-studio.ts';
+import { CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument, isCloudLogout } from './cloud-studio.ts';
 import { app, BrowserWindow, clipboard, crashReporter, dialog, Menu, nativeTheme, net, Notification, powerSaveBlocker, safeStorage, screen, session, shell } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -187,6 +187,8 @@ function resolveReleaseChannel(): HostReleaseChannel {
 
 const releaseChannel = resolveReleaseChannel();
 const cloudShell = releaseChannel === 'stable';
+// A build-time choice only. No renderer, remote policy or environment override.
+const enableLocalIntegrations = !cloudShell;
 const documentTrust = new CloudDocumentTrust();
 function resolveAuthBase(): string {
   return cloudShell ? CLOUD_STUDIO : resolveStudioOrigin();
@@ -765,31 +767,34 @@ async function confirmFeatureWithDialog(request: HostConfirmationRequest): Promi
   return response === 1;
 }
 
-const desktopSecretStore = createElectronSafeSecretStore({
-  dataDir,
-  safeStorage,
-  fallbackStore:
-    platform === 'darwin'
-      ? createMacOsKeychainSecretStore()
-      : createEncryptedFileSecretStore(path.join(dataDir, 'credentials.enc')),
-});
+function createDesktopAtoms() {
+  const desktopSecretStore = createElectronSafeSecretStore({
+    dataDir,
+    safeStorage,
+    fallbackStore:
+      platform === 'darwin'
+        ? createMacOsKeychainSecretStore()
+        : createEncryptedFileSecretStore(path.join(dataDir, 'credentials.enc')),
+  });
 
-const atomsRuntime = createLocalAtomsRuntime({
-  dataDir,
-  platform,
-  arch: process.arch,
-  channel: releaseChannel,
-  allowLocalDevLoopback,
-  appBundlePath: app.isPackaged ? process.resourcesPath : undefined,
-  getExpectedMcpUrl: () => `${resolveStudioOrigin()}/mcp`,
-  shellVersion: app.getVersion(),
-  getSignedConfig: () => signedConfig.getActiveConfig(),
-  confirmCallback: confirmFeatureWithDialog,
-  secretStore: desktopSecretStore,
-});
+  return createLocalAtomsRuntime({
+    dataDir,
+    platform,
+    arch: process.arch,
+    channel: releaseChannel,
+    allowLocalDevLoopback,
+    appBundlePath: app.isPackaged ? process.resourcesPath : undefined,
+    getExpectedMcpUrl: () => `${resolveStudioOrigin()}/mcp`,
+    shellVersion: app.getVersion(),
+    getSignedConfig: () => signedConfig.getActiveConfig(),
+    confirmCallback: confirmFeatureWithDialog,
+    secretStore: desktopSecretStore,
+  });
+}
+const atomsRuntime = enableLocalIntegrations ? createDesktopAtoms() : undefined;
 
 const registry = new CapabilityRegistry({
-  cloudOnly: cloudShell,
+  cloudOnly: !enableLocalIntegrations,
   sinks: [
     createWebContentsEventSink(() => {
       const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
@@ -959,7 +964,8 @@ function getPrivilegedGuardOptions(): PrivilegedIpcGuardOptions {
     allowedOrigins: resolveAdditionalStudioOrigins(),
     allowLocalDevLoopback,
     explicitTestStudioOrigin: resolveExplicitTestStudioOrigin(),
-    inWindowAuthFallbackActive: inWindowAuthFallbackActive || (cloudShell && !documentTrust.active),
+    inWindowAuthFallbackActive,
+    trustedDocument: !cloudShell || documentTrust.active,
   };
 }
 
@@ -1919,10 +1925,16 @@ async function maybePresentManualUpdateFeedback(
   await manualUpdateFeedback.maybePresent(state);
 }
 
-function attachSessionDownloadHandler(win: BrowserWindow): void {
+function attachSessionPolicies(win: BrowserWindow): void {
   if (cloudShell) {
     // Uploads use the browser file chooser. Downloads use the native save dialog.
     // Neither requires granting a site persistent device or filesystem access.
+    win.webContents.session.webRequest.onCompleted({ urls: [CLOUD_STUDIO + 'auth/logout*'] }, details => {
+      if (!isCloudLogout(details)) return;
+      pendingLoginReturnPath = undefined;
+      authHandoff.resetAfterLogout();
+      if (!win.isDestroyed()) void win.webContents.session.cookies.flushStore().catch(() => {});
+    });
     win.webContents.session.setPermissionCheckHandler(() => false);
     win.webContents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   }
@@ -2050,7 +2062,7 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
-  attachSessionDownloadHandler(win);
+  attachSessionPolicies(win);
 
   const policyWebContents: PolicyWebContentsLike = {
     on: (event, listener) => {

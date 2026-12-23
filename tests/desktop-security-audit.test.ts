@@ -786,8 +786,9 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
   });
 
   it('denies privileged IPC from subframes, about:blank popups, preview windows, external IdP pages, and file:// pages', () => {
+    const desktopOrigin = 'https://open-design.ai';
     const mainFrame: IpcSenderFrameLike = {
-      url: `${STUDIO_ORIGIN}/projects/123`,
+      url: `${desktopOrigin}/studio/editor/123`,
       parent: null,
     };
     mainFrame.top = mainFrame;
@@ -804,8 +805,8 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     const guardOptions = {
       mainWindow,
       channel: 'stable' as const,
-      studioUrl: STUDIO_ORIGIN,
-      allowedOrigins: [STUDIO_ORIGIN],
+      studioUrl: desktopOrigin,
+      allowedOrigins: [desktopOrigin],
     };
 
     // Baseline: legitimate top-level Studio mainWindow passes
@@ -818,7 +819,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // 1. Subframe / iframe inside mainWindow (even on same Studio origin)
     const subframe: IpcSenderFrameLike = {
-      url: `${STUDIO_ORIGIN}/embed/preview`,
+      url: `${desktopOrigin}/embed/preview`,
       parent: mainFrame,
       top: mainFrame,
     };
@@ -858,7 +859,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
     assert.equal(blankMainErr.code, 'ORIGIN_DENIED');
 
     // 3. Project preview secondary window (same Studio origin, different webContents id)
-    const previewFrame: IpcSenderFrameLike = { url: `${STUDIO_ORIGIN}/render-preview`, parent: null };
+    const previewFrame: IpcSenderFrameLike = { url: `${desktopOrigin}/render-preview`, parent: null };
     previewFrame.top = previewFrame;
     const previewErr = expectAuthDenied(
       authorizePrivilegedIpcSender(
@@ -936,8 +937,9 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
   });
 
   it('strips preload and enforces sandbox/contextIsolation/nodeIntegration=false on every allowed popup', () => {
+    const desktopOrigin = 'https://open-design.ai';
     const policyConfig: WindowPolicyConfig = {
-      studioOrigin: STUDIO_ORIGIN,
+      studioOrigin: desktopOrigin,
       channel: 'stable',
       windowPolicy: {
         allowBlankPopups: true,
@@ -947,8 +949,7 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     const allowedPopupCases = [
       { url: 'about:blank', expectedReason: 'blank-popup' as const },
-      { url: `${STUDIO_ORIGIN}/presenter/session-1`, expectedReason: 'same-origin-popup' as const },
-      { url: 'https://preview.open-design.ai/render/job-1', expectedReason: 'allowed-popup-origin' as const },
+      { url: `${desktopOrigin}/studio/editor/session-1`, expectedReason: 'same-origin-popup' as const },
     ];
 
     for (const testCase of allowedPopupCases) {
@@ -978,6 +979,8 @@ describe('Scenario 1: Compromised Renderer / Injected Script (XSS)', () => {
 
     // Out-of-scope popup origin (even if smuggled in windowPolicy) and dangerous schemes MUST be denied
     const deniedPopups = [
+      'https://preview.open-design.ai/render/job-1',
+      'https://open-design.ai/',
       'https://evil.example.com/phish',
       'https://open-design.ai.evil.com/popup',
       'javascript:alert(1)',

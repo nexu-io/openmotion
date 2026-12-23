@@ -4,7 +4,7 @@ export const CLOUD_ORIGIN = new URL(CLOUD_STUDIO).origin;
 const mount = '/studio';
 
 // Explicit document roots. A new backend or user-content path must never inherit IPC.
-export const CLOUD_PAGES = new Set([
+const CLOUD_PAGES = new Set([
   'explore', 'create', 'motion', 'cinema', 'design', 'sound', 'audio', 'studios',
   'scenarios', 'game', 'agent', 'super-agent', 'skills', 'models', 'model-hub',
   'assets', 'brand-kit', 'settings', 'mcp-setup', 'templates', 'editor', '404',
@@ -34,6 +34,12 @@ export function cloudTarget(path?: string): string {
 export function isCloudLoginPage(url: URL): boolean {
   return (url.origin === CLOUD_ORIGIN && /^\/studio\/auth\/(login|callback)$/.test(url.pathname)) ||
     (url.origin === 'https://amr-api.open-design.ai' && url.pathname === '/api/auth/oauth2/authorize');
+}
+
+export function isCloudLogout(request: { method: string; statusCode: number; url: string }): boolean {
+  if (request.method !== 'POST' || request.statusCode !== 200) return false;
+  const url = new URL(request.url);
+  return url.origin === CLOUD_ORIGIN && url.pathname === '/studio/auth/logout';
 }
 
 export class CloudDocumentTrust {
