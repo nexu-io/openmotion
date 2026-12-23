@@ -757,6 +757,8 @@ test('DesktopUpdaterController enables allowPrerelease on test channel and disab
   });
   await stableController.checkForUpdates();
   assert.equal(stableFake.updater.allowPrerelease, false);
+  assert.equal(stableFake.updater.allowDowngrade, false);
+  assert.equal(testFake.updater.allowDowngrade, false);
   assert.equal(stableFake.updater.channel, 'stable');
 });
 

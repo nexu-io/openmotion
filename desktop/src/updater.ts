@@ -18,6 +18,7 @@ export type AutoUpdaterLike = {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
   allowPrerelease?: boolean;
+  allowDowngrade?: boolean;
   channel?: string | null;
   setFeedURL: (options: GenericUpdateFeedOptions) => void;
   on: (event: string, listener: (...args: any[]) => void) => unknown;
@@ -415,6 +416,8 @@ export class DesktopUpdaterController {
       updater.autoInstallOnAppQuit = this.isPackaged ? this.autoInstallOnAppQuit : false;
       updater.allowPrerelease = this.feedConfig.channel === 'test';
       updater.channel = this.feedConfig.channel;
+      // electron-updater enables downgrades in its channel setter.
+      updater.allowDowngrade = false;
       updater.setFeedURL({
         provider: 'generic',
         url: this.feedConfig.url,
