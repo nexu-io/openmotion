@@ -104,3 +104,15 @@ test('operator commands require explicit apply and confine deletions to the pilo
   assert.equal(calls.length, 19);
   for (const line of calls) assert.match(line, /s3 rm s3:\/\/fixture\/open-motion\/desktop\/pilot-[a-f0-9]{32}\/[\w.-]+$/);
 });
+
+test('Windows packaging applies the bounded known-folder lookup to a private template copy', async () => {
+  const { prepareTemplate } = await import('../scripts/pack-windows.cjs');
+  const path = join(desktop, 'node_modules/app-builder-lib/templates/nsis/multiUser.nsh');
+  const original = readFileSync(path, 'utf8');
+  const result = prepareTemplate(original);
+  assert.match(result, /lstrcpynW/);
+  assert.doesNotMatch(result, /\*\$2\(&w/);
+  assert.match(result, /CoTaskMemFree/);
+  assert.throws(() => prepareTemplate(result));
+  assert.equal(readFileSync(path, 'utf8'), original);
+});
