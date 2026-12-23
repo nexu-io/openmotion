@@ -55,7 +55,9 @@ jobs:
           done
           cd desktop/candidate
           for file in *.dmg *.exe *.zip; do
-            if [[ -f "$file" ]]; then shasum -a 256 "$file"; fi
+            if [[ -f "$file" ]]; then
+              python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest(), " ", sys.argv[1], sep="")' "$file"
+            fi
           done | tee SHA256SUMS.txt
           echo 'Unsigned verification builds only. No Developer ID, notarization or Authenticode.' >> "$GITHUB_STEP_SUMMARY"
           cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"

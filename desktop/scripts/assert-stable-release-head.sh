@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ "${CHANNEL:?}" != stable ]]; then
+if [[ "${CHANNEL:?}" != stable && "$CHANNEL" != pilot ]]; then
   exit 0
 fi
 main_sha=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)

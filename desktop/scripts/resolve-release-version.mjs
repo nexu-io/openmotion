@@ -26,8 +26,8 @@ export function resolveDesktopReleaseVersion({
   runNumber,
   runAttempt = 1,
 }) {
-  if (channel !== 'test' && channel !== 'stable') {
-    throw new Error(`Invalid desktop release channel "${channel}" (expected "test" or "stable")`);
+  if (!['test', 'stable', 'pilot'].includes(channel)) {
+    throw new Error(`Invalid desktop release channel "${channel}" (expected "test", "pilot" or "stable")`);
   }
 
   const normalizedBase = String(baseVersion ?? '').trim();
@@ -59,7 +59,7 @@ export function resolveDesktopReleaseVersion({
   const minor = Number.parseInt(baseMatch[2], 10);
   const patch = Number.parseInt(baseMatch[3], 10);
 
-  if (channel === 'stable') {
+  if (channel !== 'test') {
     return {
       channel,
       baseVersion: normalizedBase,

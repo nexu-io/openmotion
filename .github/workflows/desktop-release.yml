@@ -23,14 +23,20 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: Desktop release channel (test or stable; stable requires main branch)
+        description: Release channel (pilot and stable require main, coinstall is verification only)
         required: true
         type: choice
         default: test
         options:
           - test
           - stable
+          - pilot
           - coinstall
+      windows_signing:
+        description: Windows Authenticode provider (auto uses a configured certificate or warns)
+        type: choice
+        default: auto
+        options: [auto, unsigned, pfx, azure, sslcom]
       publish:
         description: Upload packaged installers directly to releases.open-design.ai object storage
         required: false
@@ -62,7 +68,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-release-${{ github.event_name == 'push' && 'test-publish' || format('{0}-{1}', inputs.channel, inputs.publish && 'publish' || 'dry-run') }}
+  group: desktop-release-${{ inputs.channel == 'coinstall' && github.run_id || github.event_name == 'push' && 'test-publish' || format('{0}-{1}', inputs.channel, inputs.publish && 'publish' || 'dry-run') }}
   cancel-in-progress: false
 
 jobs:
@@ -106,24 +112,25 @@ jobs:
             INCLUDE_MAC_X64="false"
           else
             CHANNEL="${{ inputs.channel }}"
+            case "$CHANNEL" in test|stable|pilot) ;; *) exit 1 ;; esac
             PUBLISH="${{ inputs.publish }}"
             SIGN="${{ inputs.sign }}"
             NOTARIZE="${{ inputs.notarize }}"
             INCLUDE_MAC_X64="${{ inputs.include_mac_x64 }}"
-            if [ "${CHANNEL}" = "stable" ] && [ "${REF}" != "refs/heads/main" ]; then
-              echo "::error::Desktop stable releases are restricted to refs/heads/main (got ${REF})."
+            if [ "${CHANNEL}" != "test" ] && [ "${REF}" != "refs/heads/main" ]; then
+              echo "::error::Desktop stable and pilot releases are restricted to refs/heads/main (got ${REF})."
               exit 1
             fi
             if [ "${CHANNEL}" = "test" ] && [ "${REF}" != "refs/heads/main" ] && [ "${REF}" != "refs/heads/desktop-test" ]; then
               echo "::error::Desktop test releases are restricted to refs/heads/main or refs/heads/desktop-test (got ${REF})."
               exit 1
             fi
-            if [ "${CHANNEL}" = "stable" ]; then
+            if [ "${CHANNEL}" != "test" ]; then
               INCLUDE_MAC_X64="true"
             fi
             if [ "${PUBLISH}" = "true" ]; then
               SIGN="true"
-              if [ "${CHANNEL}" = "stable" ]; then
+              if [ "${CHANNEL}" != "test" ]; then
                 NOTARIZE="true"
               fi
             fi
@@ -256,8 +263,8 @@ jobs:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: |
           set -euo pipefail
-          if [ "${CHANNEL}" = "stable" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "::error::Desktop stable builds are restricted to refs/heads/main (got ${{ github.ref }})."
+          if [ "${CHANNEL}" != "test" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Desktop stable and pilot builds are restricted to refs/heads/main (got ${{ github.ref }})."
             exit 1
           fi
           if [ "${{ github.ref }}" != "refs/heads/main" ] && [ "${{ github.ref }}" != "refs/heads/desktop-test" ]; then
@@ -335,7 +342,7 @@ jobs:
           SHOULD_NOTARIZE="${RELEASE_NOTARIZE}"
           if [ "${RELEASE_PUBLISH}" = "true" ]; then
             SHOULD_SIGN="true"
-            if [ "${OPENMOTION_RELEASE_CHANNEL}" = "stable" ]; then
+            if [ "${OPENMOTION_RELEASE_CHANNEL}" != "test" ]; then
               SHOULD_NOTARIZE="true"
             fi
           fi
@@ -435,7 +442,7 @@ jobs:
           xcodebuild -version || true
           npm --prefix desktop run "${{ matrix.pack_script }}" -- \
             -c.extraMetadata.version="${RELEASE_VERSION}" \
-            -c.extraMetadata.openmotionChannel="${OPENMOTION_RELEASE_CHANNEL}" \
+            -c.extraMetadata.openmotionChannel="${OPENMOTION_RELEASE_CHANNEL/pilot/stable}" \
             -c.buildNumber="${RELEASE_BUILD_NUMBER}" \
             -c.buildVersion="${RELEASE_BUILD_VERSION}" \
             -c.publish.provider=generic \
@@ -455,9 +462,21 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Package Windows installer (${{ matrix.arch }})
+        id: windows
         if: matrix.platform == 'win32'
         shell: bash
         env:
+          WINDOWS_SIGNING: ${{ inputs.windows_signing || 'auto' }}
+          AZURE_TENANT_ID: ${{ inputs.windows_signing == 'azure' && secrets.AZURE_TENANT_ID || '' }}
+          AZURE_CLIENT_ID: ${{ inputs.windows_signing == 'azure' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ inputs.windows_signing == 'azure' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_SIGN_ENDPOINT: ${{ inputs.windows_signing == 'azure' && vars.AZURE_SIGN_ENDPOINT || '' }}
+          AZURE_SIGN_ACCOUNT: ${{ inputs.windows_signing == 'azure' && vars.AZURE_SIGN_ACCOUNT || '' }}
+          AZURE_SIGN_PROFILE: ${{ inputs.windows_signing == 'azure' && vars.AZURE_SIGN_PROFILE || '' }}
+          ESIGNER_STOREPASS: ${{ inputs.windows_signing == 'sslcom' && secrets.ESIGNER_STOREPASS || '' }}
+          ESIGNER_TOTP: ${{ inputs.windows_signing == 'sslcom' && secrets.ESIGNER_TOTP || '' }}
+          ESIGNER_CREDENTIAL_ID: ${{ inputs.windows_signing == 'sslcom' && secrets.ESIGNER_CREDENTIAL_ID || '' }}
+          WIN_PUBLISHER_NAME: ${{ vars.WIN_PUBLISHER_NAME }}
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
           OPENMOTION_DESKTOP_ROOT_PUBLIC_KEY_SPKI: ${{ vars.OPENMOTION_DESKTOP_ROOT_PUBLIC_KEY_SPKI || secrets.OPENMOTION_DESKTOP_ROOT_PUBLIC_KEY_SPKI }}
@@ -473,9 +492,7 @@ jobs:
         run: |
           set -euo pipefail
           EXTRA_WIN_ARGS=()
-          if [ -z "${WIN_CSC_LINK:-}" ]; then
-            export CSC_IDENTITY_AUTO_DISCOVERY=false
-          fi
+          source desktop/scripts/windows-signing.sh
           # On test channel, build NSIS installer only (auto-updater compatible) and skip portable to halve LZMA compression time.
           if [ "${OPENMOTION_RELEASE_CHANNEL}" = "test" ]; then
             EXTRA_WIN_ARGS+=(-c.win.target=nsis)
@@ -484,7 +501,7 @@ jobs:
           FEED_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${OPENMOTION_RELEASE_CHANNEL}"
           npm --prefix desktop run "${{ matrix.pack_script }}" -- \
             -c.extraMetadata.version="${RELEASE_VERSION}" \
-            -c.extraMetadata.openmotionChannel="${OPENMOTION_RELEASE_CHANNEL}" \
+            -c.extraMetadata.openmotionChannel="${OPENMOTION_RELEASE_CHANNEL/pilot/stable}" \
             -c.buildNumber="${RELEASE_BUILD_NUMBER}" \
             -c.buildVersion="${RELEASE_BUILD_VERSION}" \
             -c.publish.provider=generic \
@@ -497,8 +514,24 @@ jobs:
             ls -lh desktop/release/*.exe 2>/dev/null || true
           } >> "${GITHUB_STEP_SUMMARY}"
 
+      - name: Verify each Windows binary before upload
+        if: matrix.platform == 'win32'
+        shell: pwsh
+        env:
+          MODE: ${{ steps.windows.outputs.mode }}
+        run: |
+          $files = @(Get-ChildItem desktop/release/*.exe) + @(Get-Item desktop/release/win-unpacked/OpenDesign.exe)
+          if ($files.Count -lt 2) { throw 'No installer found' }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+            "$($file.Name) — $env:MODE — $($signature.Status)" >> $env:GITHUB_STEP_SUMMARY
+            if ($env:MODE -eq 'unsigned') {
+              if ($signature.Status -ne 'NotSigned') { throw 'Unexpected signature' }
+            } elseif ($signature.Status -ne 'Valid') { throw 'Missing or invalid Authenticode signature' }
+          }
+
       - name: Upload desktop sourcemaps to Sentry
-        if: needs.prepare.outputs.publish == 'true' && matrix.platform == 'darwin' && matrix.arch == 'arm64'
+        if: needs.prepare.outputs.channel != 'pilot' && needs.prepare.outputs.publish == 'true' && matrix.platform == 'darwin' && matrix.arch == 'arm64'
         shell: bash
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -555,13 +588,15 @@ jobs:
 
           bash desktop/scripts/assert-stable-release-head.sh
           shopt -s nullglob
+          BINARY_CACHE="public, max-age=31536000, immutable"
+          if [[ "$CHANNEL" == pilot ]]; then BINARY_CACHE="no-store"; fi
           upload_pids=()
           published_links=()
           for file in desktop/release/*.dmg desktop/release/*.zip desktop/release/*.exe desktop/release/*.blockmap; do
             name="$(basename "$file")"
             echo "Uploading ${name} -> ${DEST_PREFIX}/${name}"
             aws "${AWS_ARGS[@]}" s3 cp "$file" "${DEST_PREFIX}/${name}" \
-              --cache-control "public, max-age=31536000, immutable" \
+              --cache-control "${BINARY_CACHE}" \
               --only-show-errors &
             upload_pids+=($!)
             case "$name" in
@@ -771,6 +806,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Resolve release changelog context
+        if: needs.prepare.outputs.channel != 'pilot'
         shell: bash
         env:
           RELEASE_BUCKET: ${{ vars.CLOUDFLARE_R2_RELEASES_BUCKET || secrets.RELEASE_S3_BUCKET }}
@@ -884,6 +920,7 @@ jobs:
           node desktop/scripts/publish-github-release.mjs
 
       - name: Generate structured changelog and optionally notify Feishu group
+        if: needs.prepare.outputs.channel != 'pilot'
         continue-on-error: true
         shell: bash
         env:
