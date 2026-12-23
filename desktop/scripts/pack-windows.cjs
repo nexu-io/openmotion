@@ -37,6 +37,13 @@ if (require.main === module) {
   fs.cpSync(nsis.nsisTemplatesDir, dir, { recursive: true });
   const template = path.join(dir, 'multiUser.nsh');
   fs.writeFileSync(template, prepareTemplate(fs.readFileSync(template, 'utf8')));
+  // The upstream initializer creates /D before preInit can reject it.
+  // installSection.nsh selects the approved directory before extraction.
+  const installer = path.join(dir, 'installer.nsi');
+  const source = fs.readFileSync(installer, 'utf8');
+  const patched = source.replace('  SetOutPath $INSTDIR', '  SetOutPath $TEMP');
+  if (source === patched) throw new Error('Recheck NSIS output directory initialization');
+  fs.writeFileSync(installer, patched);
   nsis.nsisTemplatesDir = dir;
   require('electron-builder/cli.js');
 }

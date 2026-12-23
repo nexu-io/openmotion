@@ -1,7 +1,7 @@
 # Sourced by the Git Bash packaging step to preserve argument boundaries.
 mode="${WINDOWS_SIGNING:-auto}"
 if [[ "$mode" == auto ]]; then
-  if [[ -n "${WIN_CSC_LINK:-}" ]]; then mode=pfx; else mode=unsigned; fi
+  mode=pfx
 fi
 if [[ "$mode" != pfx ]]; then
   unset WIN_CSC_LINK WIN_CSC_KEY_PASSWORD

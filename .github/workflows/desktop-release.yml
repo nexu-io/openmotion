@@ -33,7 +33,7 @@ on:
           - pilot
           - coinstall
       windows_signing:
-        description: Windows Authenticode provider (auto uses a configured certificate or warns)
+        description: Windows Authenticode provider (auto requires a configured certificate)
         type: choice
         default: auto
         options: [auto, unsigned, pfx, azure, sslcom]
@@ -77,7 +77,7 @@ jobs:
     uses: ./.github/workflows/desktop-coinstall.yml
 
   prepare:
-    if: inputs.channel != 'coinstall'
+    if: inputs.channel != 'coinstall' || inputs.publish
     name: Resolve Release Context & Matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -112,6 +112,10 @@ jobs:
             INCLUDE_MAC_X64="false"
           else
             CHANNEL="${{ inputs.channel }}"
+            if [[ "$CHANNEL" == coinstall ]]; then
+              echo "::error::Coexistence verification requires publish=false."
+              exit 1
+            fi
             case "$CHANNEL" in test|stable|pilot) ;; *) exit 1 ;; esac
             PUBLISH="${{ inputs.publish }}"
             SIGN="${{ inputs.sign }}"
@@ -124,6 +128,13 @@ jobs:
             if [ "${CHANNEL}" = "test" ] && [ "${REF}" != "refs/heads/main" ] && [ "${REF}" != "refs/heads/desktop-test" ]; then
               echo "::error::Desktop test releases are restricted to refs/heads/main or refs/heads/desktop-test (got ${REF})."
               exit 1
+            fi
+            if [[ "$SIGN" == true && "$PUBLISH" == false ]]; then
+              if [[ "${{ inputs.windows_signing }}" == unsigned || "$NOTARIZE" != true ]]; then
+                echo "::error::Signed rehearsal requires Windows signing and Apple notarization."
+                exit 1
+              fi
+              INCLUDE_MAC_X64="true"
             fi
             if [ "${CHANNEL}" != "test" ]; then
               INCLUDE_MAC_X64="true"
@@ -246,9 +257,28 @@ jobs:
             tests/connect-script-e2e.test.ts \
             tests/desktop-showcase-e2e.test.ts
 
+      - name: Reserve a fresh pilot version after verification
+        if: needs.prepare.outputs.channel == 'pilot' && needs.prepare.outputs.publish == 'true'
+        env:
+          RELEASE_BUCKET: ${{ vars.CLOUDFLARE_R2_RELEASES_BUCKET || secrets.RELEASE_S3_BUCKET }}
+          RELEASE_S3_ENDPOINT: ${{ vars.CLOUDFLARE_R2_RELEASES_URL || secrets.RELEASE_S3_ENDPOINT }}
+          RELEASE_PUBLIC_ORIGIN: ${{ vars.CLOUDFLARE_R2_RELEASES_PUBLIC_ORIGIN || 'https://releases.open-design.ai' }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.CLOUDFLARE_R2_RELEASES_AK || secrets.RELEASE_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.CLOUDFLARE_R2_RELEASES_SK || secrets.RELEASE_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_EC2_METADATA_DISABLED: 'true'
+          AWS_PAGER: ''
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          CHANNEL: pilot
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          bash desktop/scripts/assert-stable-release-head.sh
+          node desktop/scripts/pilot-control.mjs reserve "$VERSION" --apply
+
   build-desktop:
     name: Build Desktop (${{ matrix.label }})
-    needs: prepare
+    needs: [prepare, verify-desktop]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -352,15 +382,9 @@ jobs:
             unset CSC_LINK CSC_KEY_PASSWORD OM_APPLE_ID OM_APPLE_APP_SPECIFIC_PASSWORD OM_APPLE_TEAM_ID OM_APPLE_API_KEY OM_APPLE_API_KEY_ID OM_APPLE_API_ISSUER
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             export OM_SKIP_NOTARIZE=1
-          elif [ -z "${CSC_LINK:-}" ]; then
-            if [ "${RELEASE_PUBLISH}" = "true" ]; then
-              echo "::error::APPLE_SIGNING_CERTIFICATE_BASE64 (or APPLE_CSC_LINK) secret is required when publish=true on macOS."
-              exit 1
-            fi
-            echo "Apple signing certificate secret not set; building unsigned verification package."
-            unset OM_APPLE_ID OM_APPLE_APP_SPECIFIC_PASSWORD OM_APPLE_TEAM_ID OM_APPLE_API_KEY OM_APPLE_API_KEY_ID OM_APPLE_API_ISSUER
-            export CSC_IDENTITY_AUTO_DISCOVERY=false
-            export OM_SKIP_NOTARIZE=1
+          elif [[ -z "${CSC_LINK:-}" || -z "${CSC_KEY_PASSWORD:-}" ]]; then
+            echo "::error::Requested Apple signing requires a certificate and password."
+            exit 1
           elif [ "${SHOULD_NOTARIZE}" != "true" ]; then
             echo "Signing macOS app without notarization (notarize=false fast lane)."
             export OM_SKIP_NOTARIZE=1
@@ -374,12 +398,8 @@ jobs:
               HAS_API_KEY_NOTARIZE="true"
             fi
             if [ "${HAS_APPLE_ID_NOTARIZE}" != "true" ] && [ "${HAS_API_KEY_NOTARIZE}" != "true" ]; then
-              if [ "${RELEASE_PUBLISH}" = "true" ]; then
-                echo "::error::Apple notarization credentials (APPLE_ID + APPLE_APP_SPECIFIC_PASSWORD + APPLE_TEAM_ID, or APPLE_API_KEY*) are required when publish=true and notarize=true on macOS."
-                exit 1
-              fi
-              echo "Apple notarization credentials not set; signing without notarization."
-              export OM_SKIP_NOTARIZE=1
+              echo "::error::Missing required Apple notarization credentials."
+              exit 1
             else
               EXTRA_BUILDER_ARGS+=(-c.afterSign=scripts/notarize.cjs)
             fi
@@ -457,6 +477,13 @@ jobs:
             exit 1
           fi
           ls -lh desktop/build/Assets.car
+          if [[ "$SHOULD_SIGN" == true ]]; then
+            app=$(find desktop/release -maxdepth 2 -name OpenDesign.app -print -quit)
+            test -n "$app"
+            codesign --verify --deep --strict "$app"
+            codesign -dv --verbose=4 "$app" 2>&1 | grep '^Authority=Developer ID Application:'
+            if [[ "$SHOULD_NOTARIZE" == true ]]; then xcrun stapler validate "$app"; fi
+          fi
 
           {
             echo "### ${{ matrix.label }} · ${RELEASE_VERSION} (${OPENMOTION_RELEASE_CHANNEL})"
@@ -495,8 +522,7 @@ jobs:
           set -euo pipefail
           EXTRA_WIN_ARGS=()
           source desktop/scripts/windows-signing.sh
-          # On test channel, build NSIS installer only (auto-updater compatible) and skip portable to halve LZMA compression time.
-          if [ "${OPENMOTION_RELEASE_CHANNEL}" = "test" ]; then
+          if [ "${OPENMOTION_RELEASE_CHANNEL}" != "stable" ]; then
             EXTRA_WIN_ARGS+=(-c.win.target=nsis)
           fi
           PUBLIC_ORIGIN="${RELEASE_PUBLIC_ORIGIN%/}"
@@ -533,6 +559,30 @@ jobs:
               if ($signature.Status -ne 'NotSigned') { throw 'Unexpected signature' }
             } elseif ($signature.Status -ne 'Valid') { throw 'Missing or invalid Authenticode signature' }
           }
+
+      - name: Collect signed rehearsal files
+        if: needs.prepare.outputs.sign == 'true' && needs.prepare.outputs.publish == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir rehearsal
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            cp desktop/release/*.dmg desktop/release/*.zip rehearsal/
+          else
+            cp desktop/release/*Setup*.exe rehearsal/
+          fi
+          cd rehearsal
+          node -e 'const fs=require("node:fs"); for(const name of fs.readdirSync(".").sort()) console.log(require("node:crypto").createHash("sha256").update(fs.readFileSync(name)).digest("hex")+"  "+name)' > ../SHA256SUMS.txt
+          cp ../SHA256SUMS.txt .
+          cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7.0.2
+        if: needs.prepare.outputs.sign == 'true' && needs.prepare.outputs.publish == 'false'
+        with:
+          name: signed-${{ matrix.platform }}-${{ matrix.arch }}-${{ github.sha }}
+          path: rehearsal/
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Upload desktop sourcemaps to Sentry
         if: needs.prepare.outputs.channel != 'pilot' && needs.prepare.outputs.publish == 'true' && matrix.platform == 'darwin' && matrix.arch == 'arm64'
@@ -604,9 +654,10 @@ jobs:
           for file in desktop/release/*.dmg desktop/release/*.zip desktop/release/*.exe desktop/release/*.blockmap; do
             name="$(basename "$file")"
             echo "Uploading ${name} -> ${DEST_PREFIX}/${name}"
-            aws "${AWS_ARGS[@]}" s3 cp "$file" "${DEST_PREFIX}/${name}" \
-              --cache-control "${BINARY_CACHE}" \
-              --only-show-errors &
+            if [[ "$CHANNEL" == pilot && "$name" == *.exe* && "$name" != OpenDesign-Setup-* ]]; then exit 1; fi
+            aws "${AWS_ARGS[@]}" s3api put-object --bucket "$RELEASE_BUCKET" \
+              --key "open-motion/desktop/$FEED_DIR/$name" --body "$file" \
+              --if-none-match '*' --cache-control "$BINARY_CACHE" &
             upload_pids+=($!)
             case "$name" in
               *.dmg|*.zip|*.exe)

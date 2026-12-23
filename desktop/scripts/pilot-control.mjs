@@ -2,11 +2,11 @@
 // Use a separately approved, prefix-scoped role and a clean temporary directory.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createReadStream, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { load } from 'js-yaml';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dump, load } from 'js-yaml';
 
 const feeds = ['.yml', '-mac.yml'];
 const prefix = 'open-motion/desktop/';
@@ -36,37 +36,114 @@ export function validateFeed(text, suffix, version) {
   return manifest.files;
 }
 
-async function main([operation, version, confirmation]) {
-  if (confirmation !== '--apply' || !['pause', 'withdraw', 'promote'].includes(operation)) {
-    throw new Error('Usage: pilot-control.mjs pause|withdraw|promote VERSION --apply');
+// Stable can advertise another Windows distribution. Keep the pilot
+// installer as the sole download and align the legacy top-level fields.
+function setupOnly(text, version) {
+  const feed = load(text);
+  const setup = payloads(version).find(name => name.endsWith('.exe'));
+  const secondary = 'OpenDesign-Portable-' + version + '-win-x64.exe';
+  const files = feed.files.filter(file => file.url !== secondary);
+  if (files.length !== 1 || files[0].url !== setup || ![setup, secondary].includes(feed.path)) {
+    throw new Error('Unexpected Windows stable feed');
   }
-  const names = payloads(version);
+  return dump({ ...feed, files, path: setup, sha512: files[0].sha512 });
+}
+
+function newer(a, b) {
+  payloads(a);
+  payloads(b);
+  const parts = b.split('.');
+  for (const [index, part] of a.split('.').entries()) {
+    const diff = BigInt(part) - BigInt(parts[index]);
+    if (diff) return diff > 0n;
+  }
+  return false;
+}
+
+function storage() {
   const { RELEASE_BUCKET: bucket, RELEASE_S3_ENDPOINT: endpoint } = process.env;
   if (!/^[a-z0-9][a-z0-9.-]+$/.test(bucket ?? '') || !endpoint?.startsWith('https://')) {
     throw new Error('Set RELEASE_BUCKET and RELEASE_S3_ENDPOINT');
   }
-  const root = `s3://${bucket}/${prefix}`;
-  const pilot = root + pilotPath + '/';
-  const aws = (...args) => execFileSync('aws', ['--region', 'auto', '--endpoint-url', endpoint, 's3', ...args], { stdio: 'inherit' });
-  if (operation !== 'promote') {
-    for (const suffix of feeds) aws('rm', pilot + 'pilot' + suffix);
-    if (operation === 'withdraw') {
-      names.push(`OpenDesign-Portable-${version}-win-x64.exe`);
-      for (const name of names) {
-        aws('rm', pilot + name);
-        aws('rm', pilot + name + '.blockmap');
-      }
-      for (const arch of ['win-x64', 'mac-arm64', 'mac-x64']) aws('rm', pilot + 'pilot-' + arch + '.yml');
+  const base = prefix + pilotPath + '/';
+  const root = 's3://' + bucket + '/';
+  const aws = (...args) => execFileSync('aws', ['--region', 'auto', '--endpoint-url', endpoint, ...args], { encoding: 'utf8' });
+  const keys = JSON.parse(aws('s3api', 'list-objects-v2', '--bucket', bucket, '--prefix', base, '--output', 'json'))
+    .Contents?.map(item => item.Key.slice(base.length)) ?? [];
+  const history = keys.filter(key => key.startsWith('versions/')).map(key => key.slice('versions/'.length));
+  for (const version of history) payloads(version);
+  return {
+    keys, history,
+    read: name => aws('s3', 'cp', root + base + name, '-'),
+    remove: name => aws('s3', 'rm', root + base + name),
+    download: (name, path) => aws('s3', 'cp', root + prefix + 'stable/' + name, path),
+    upload: (name, path) => aws('s3', 'cp', path, root + base + name, '--cache-control', 'no-cache, max-age=0', '--content-type', 'text/yaml'),
+    create: (name, path) => aws('s3api', 'put-object', '--bucket', bucket, '--key', base + name,
+      '--body', path, '--if-none-match', '*', '--cache-control', 'no-store'),
+  };
+}
+
+function reserve(store, version) {
+  const names = payloads(version);
+  if (store.history.some(previous => !newer(version, previous)) || names.some(name => store.keys.includes(name))) {
+    throw new Error('Use a higher unused pilot version');
+  }
+  // Retain this marker even if a later upload fails or the version is withdrawn.
+  store.create('versions/' + version, fileURLToPath(new URL('../pilot-path.txt', import.meta.url)));
+}
+
+function snapshot(store, expected) {
+  const paused = expected.startsWith('paused:');
+  const current = expected.replace(/^paused:/, '');
+  payloads(current);
+  const manifests = new Map();
+  for (const suffix of feeds) {
+    const name = 'pilot' + suffix;
+    if (store.keys.includes(name) === paused) throw new Error('Unexpected pilot feed state');
+    const text = store.read((paused ? 'paused/' + current + '/' : '') + name);
+    validateFeed(text, suffix, current);
+    manifests.set(name, text);
+  }
+  const dir = mkdtempSync(join(process.cwd(), 'pilot-snapshot-' + current + '-'));
+  for (const [name, text] of manifests) writeFileSync(join(dir, name), text, { mode: 0o600 });
+  console.log('Saved manifests to', dir);
+  return { paused, current, dir, manifests };
+}
+
+async function main(args) {
+  const [operation, expected, target] = args;
+  if (args.at(-1) !== '--apply' || !['pause', 'withdraw', 'promote', 'reserve'].includes(operation)
+      || args.length !== (['pause', 'reserve'].includes(operation) ? 3 : 4)) {
+    throw new Error('Usage: pause CURRENT | withdraw CURRENT OLD | promote CURRENT NEW | reserve NEW, followed by --apply');
+  }
+  const store = storage();
+  if (operation === 'reserve') return reserve(store, expected);
+  const { paused, current, dir: snapshotDir, manifests } = snapshot(store, expected);
+  if (operation === 'pause') {
+    if (paused) throw new Error('Already paused');
+    for (const name of manifests.keys()) store.create('paused/' + current + '/' + name, join(snapshotDir, name));
+    for (const name of manifests.keys()) store.remove(name);
+    return;
+  }
+  const names = payloads(target);
+  if (operation === 'withdraw') {
+    if (!(paused && current === target) && !newer(current, target)) throw new Error('Pause before withdrawing the active version');
+    for (const name of names) {
+      store.remove(name);
+      store.remove(name + '.blockmap');
     }
     return;
   }
+  if (!newer(target, current)) throw new Error('Promotion must advance the pilot version');
   const dir = mkdtempSync(join(tmpdir(), 'desktop-promote-'));
   try {
-    const download = (name) => aws('cp', root + 'stable/' + name, join(dir, name));
+    const download = name => store.download(name, join(dir, name));
     for (const suffix of feeds) {
       const feed = 'stable' + suffix;
       download(feed);
-      for (const file of validateFeed(readFileSync(join(dir, feed), 'utf8'), suffix, version)) {
+      const path = join(dir, feed);
+      if (suffix === '.yml') writeFileSync(path, setupOnly(readFileSync(path, 'utf8'), target));
+      for (const file of validateFeed(readFileSync(path, 'utf8'), suffix, target)) {
         download(file.url);
         const hash = createHash('sha512');
         let size = 0;
@@ -77,10 +154,9 @@ async function main([operation, version, confirmation]) {
         if (size !== file.size || hash.digest('base64') !== file.sha512) throw new Error('Invalid stable payload');
       }
     }
-    for (const name of names) aws('cp', join(dir, name), pilot + name, '--cache-control', 'no-store');
-    for (const suffix of feeds) {
-      aws('cp', join(dir, 'stable' + suffix), pilot + 'pilot' + suffix, '--cache-control', 'no-cache, max-age=0', '--content-type', 'text/yaml');
-    }
+    reserve(store, target);
+    for (const name of names) store.create(name, join(dir, name));
+    for (const suffix of feeds) store.upload('pilot' + suffix, join(dir, 'stable' + suffix));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { load } from 'js-yaml';
 import { createHash } from 'node:crypto';
 import { payloads, validateFeed } from '../scripts/pilot-control.mjs';
 import { resolveDesktopReleaseVersion } from '../scripts/resolve-release-version.mjs';
@@ -36,7 +37,8 @@ test('coexistence builds never inherit credentials or enter the publishing jobs'
   const workflow = name => readFileSync(join(desktop, '../.github/workflows/desktop-' + name + '.yml'), 'utf8');
   assert.doesNotMatch(workflow('coinstall'), /secrets\.|aws s3|gh release|contents: write/);
   assert.match(workflow('release'), /inputs.channel == 'coinstall' && !inputs.publish/);
-  assert.match(workflow('release'), /prepare:\s+if: inputs.channel != 'coinstall'/);
+  assert.match(workflow('release'), /prepare:\s+if: inputs.channel != 'coinstall' \|\| inputs.publish/);
+  assert.match(workflow('release'), /Coexistence verification requires publish=false[.]"\s+exit 1/);
   assert.match(workflow('release'), /Generate structured changelog[^\n]+\n +if: needs.prepare.outputs.channel != 'pilot'/);
 });
 
@@ -51,7 +53,7 @@ test('promotion requires both Mac architectures and rejects unexpected paths and
   assert.throws(() => payloads('../stable'));
 });
 
-test('explicit Windows signing fails closed without credentials and auto labels unsigned', { skip: process.platform === 'win32' }, t => {
+test('explicit Windows signing fails closed without credentials including auto', { skip: process.platform === 'win32' }, t => {
   const dir = mkdtempSync(join(tmpdir(), 'signing-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const mode of ['unsigned', 'auto', 'pfx', 'azure', 'sslcom']) {
@@ -59,7 +61,7 @@ test('explicit Windows signing fails closed without credentials and auto labels 
       cwd: desktop, encoding: 'utf8', env: { PATH: process.env.PATH, WINDOWS_SIGNING: mode,
         GITHUB_STEP_SUMMARY: join(dir, 'summary'), GITHUB_OUTPUT: join(dir, 'output') },
     });
-    assert.equal(result.status, ['unsigned', 'auto'].includes(mode) ? 0 : 1);
+    assert.equal(result.status, mode === 'unsigned' ? 0 : 1);
     assert.match(result.stdout, /UNSIGNED/);
   }
 });
@@ -88,24 +90,92 @@ test('loopback updater selects N+1, rejects downgrades and detects payload corru
   assert.match(invalid.stderr, /AssertionError/);
 });
 
-test('operator commands require explicit apply and confine deletions to the pilot prefix', { skip: process.platform === 'win32' }, t => {
+test('pilot lifecycle checks both feeds and history before writes, preserving snapshots', { skip: process.platform === 'win32' }, t => {
   const dir = mkdtempSync(join(tmpdir(), 'pilot-control-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, 'aws'), '#!/bin/sh\necho "$@" >> "$LOG"\n', { mode: 0o755 });
-  const log = join(dir, 'calls');
+  const prefix = 'open-motion/desktop/' + readFileSync(join(desktop, 'pilot-path.txt'), 'utf8').trim() + '/';
+  const log = join(dir, 'writes');
+  writeFileSync(log, '');
+  writeFileSync(join(dir, 'aws'), '#!' + process.execPath + '\n' + String.raw`
+    const fs = require('node:fs');
+    const args = process.argv.slice(6);
+    const [service, op, from, to] = args;
+    const local = key => key.replace('s3://fixture/', '').replace(process.env.PREFIX, '').replaceAll('/', '_');
+    if (op === 'list-objects-v2') {
+      const keys = fs.readdirSync('.').filter(n => /^(pilot.*yml|versions_.*)$/.test(n));
+      console.log(JSON.stringify({Contents:keys.map(n => ({Key:process.env.PREFIX + n.replaceAll('_','/')}))}));
+    } else if (op === 'cp' && from.startsWith('s3://')) {
+      if (to === '-') process.stdout.write(fs.readFileSync(local(from)));
+      else fs.copyFileSync(local(from), to);
+    } else {
+      fs.appendFileSync('writes', args.join(' ') + '\n');
+      if (op === 'rm') fs.rmSync(local(from), {force:true});
+      else if (op === 'put-object') {
+        if (!args.includes('--if-none-match')) process.exit(2);
+        fs.copyFileSync(args[args.indexOf('--body')+1], local(args[args.indexOf('--key')+1]), fs.constants.COPYFILE_EXCL);
+      } else if (op === 'cp') fs.copyFileSync(from, local(to));
+      else process.exit(2);
+    }`, { mode: 0o755 });
   const run = (...args) => spawnSync(process.execPath, [join(desktop, 'scripts/pilot-control.mjs'), ...args], {
-    cwd: dir, encoding: 'utf8', env: {
-      PATH: dir, LOG: log, RELEASE_BUCKET: 'fixture', RELEASE_S3_ENDPOINT: 'https://example.invalid',
-    },
+    cwd: dir, encoding: 'utf8', env: { PATH: dir, PREFIX: prefix, RELEASE_BUCKET: 'fixture', RELEASE_S3_ENDPOINT: 'https://example.invalid' },
   });
-  assert.notEqual(run('withdraw', version).status, 0);
-  assert.notEqual(run('withdraw', '../stable', '--apply').status, 0);
-  assert.equal(run('pause', version, '--apply').status, 0);
-  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 2);
-  assert.equal(run('withdraw', version, '--apply').status, 0);
-  const calls = readFileSync(log, 'utf8').trim().split('\n');
-  assert.equal(calls.length, 19);
-  for (const line of calls) assert.match(line, /s3 rm s3:\/\/fixture\/open-motion\/desktop\/pilot-[a-f0-9]{32}\/[\w.-]+$/);
+  const ok = (...args) => {
+    const result = run(...args, '--apply');
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim().replace('Saved manifests to ', '');
+  };
+  const fail = (...args) => {
+    const before = readFileSync(log, 'utf8');
+    assert.notEqual(run(...args).status, 0);
+    assert.equal(readFileSync(log, 'utf8'), before);
+  };
+  const stable = 'open-motion_desktop_stable_';
+  const seed = (base, release, suffix) => {
+    const files = payloads(release).filter(name => name.endsWith('.exe') === (suffix === '.yml')).map(url => {
+      if (base === stable) writeFileSync(join(dir, base + url), 'bytes');
+      return { url, size: 5, sha512: createHash('sha512').update('bytes').digest('base64') };
+    });
+    if (base === stable && suffix === '.yml') {
+      files.unshift({ url: 'OpenDesign-Portable-' + release + '-win-x64.exe', size: 2, sha512: 'other' });
+    }
+    writeFileSync(join(dir, base + (base ? 'stable' : 'pilot') + suffix), JSON.stringify({ version: release, path: files[0].url, files }));
+  };
+  ok('reserve', version);
+  fail('reserve', version, '--apply');
+  fail('reserve', '0.2.1', '--apply');
+  seed('', version, '.yml');
+  seed('', '0.2.1', '-mac.yml');
+  fail('pause', version, '--apply');
+  seed('', version, '-mac.yml');
+  fail('pause', version);
+  fail('pause', '0.2.1', '--apply');
+  fail('withdraw', '0.2.1', '0.2.0', '--apply');
+  fail('withdraw', version, version, '--apply');
+  fail('promote', version, version, '--apply');
+  fail('promote', version, '0.2.1', '--apply');
+  ok('withdraw', version, '0.2.1');
+  const removes = readFileSync(log, 'utf8').trim().split('\n').filter(line => line.startsWith('s3 rm'));
+  assert.equal(removes.length, 10);
+  for (const line of removes) assert.ok(line.startsWith('s3 rm s3://fixture/' + prefix) && line.includes('0.2.1'));
+  const snapshot = ok('pause', version);
+  for (const suffix of ['.yml', '-mac.yml']) {
+    assert.equal(JSON.parse(readFileSync(join(snapshot, 'pilot' + suffix))).version, version);
+    seed(stable, '0.2.3', suffix);
+  }
+  fail('withdraw', version, version, '--apply');
+  ok('withdraw', 'paused:' + version, version);
+  const file = join(dir, stable + payloads('0.2.3')[0]);
+  writeFileSync(file, 'wrong');
+  fail('promote', 'paused:' + version, '0.2.3', '--apply');
+  writeFileSync(file, 'bytes');
+  ok('promote', 'paused:' + version, '0.2.3');
+  const bridge = load(readFileSync(join(dir, 'pilot.yml'), 'utf8'));
+  assert.equal(bridge.version, '0.2.3');
+  assert.equal(bridge.path, 'OpenDesign-Setup-0.2.3-win-x64.exe');
+  assert.equal(bridge.files.length, 1);
+  assert.equal(bridge.sha512, bridge.files[0].sha512);
+  assert.doesNotMatch(readFileSync(log, 'utf8'), /Portable/);
+  fail('withdraw', 'paused:' + version, version, '--apply');
 });
 
 test('Windows packaging applies the bounded known-folder lookup to a private template copy', async () => {

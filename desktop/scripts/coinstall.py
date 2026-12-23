@@ -147,8 +147,15 @@ def uninstall(name):
         # before the child exits. Let it resolve its own install directory.
         subprocess.run([exe, '/currentuser', '/S'], timeout=180, check=True)
         deadline = time.monotonic() + 120
-        while binary(name).exists() and time.monotonic() < deadline:
+        remaining = bundle(name) if name == new else binary(name)
+        while remaining.exists() and time.monotonic() < deadline:
             time.sleep(1)
+        if name == new:
+            assert not remaining.exists(), remaining
+            cache = Path(os.environ['LOCALAPPDATA']) / '@openmotiondesktop-updater'
+            assert not cache.exists(), list(cache.iterdir())
+            assert ps(r"Test-Path 'HKCU:\Software\Classes\openmotion'") == 'False'
+            record('removed own protocol, cache and install directory')
     else:
         shutil.rmtree(bundle(name))
     assert not binary(name).exists(), binary(name)
@@ -192,10 +199,17 @@ capture('before')
 if windows:
     link = Path(os.environ['RUNNER_TEMP']) / 'alias'
     run('cmd', '/c', 'mklink', '/J', link, bundle(old))
-    for path in [bundle(old), apps, bundle(old) / 'nested', link, link / 'child']:
+    unrelated = link.parent / 'other-files'
+    unrelated.mkdir()
+    sentinel = unrelated / 'keep.txt'
+    sentinel.write_text('preserve')
+    for path in [bundle(old), apps, bundle(old) / 'nested', link, link / 'child', unrelated]:
+        existed = path.exists()
         # NSIS requires /D last, with no surrounding quotes even for spaces.
         result = subprocess.run(f'"{candidate}" /S /currentuser /D={path}', timeout=90)
-        if result.returncode != 42:
+        assert path.exists() == existed, path
+        assert sentinel.read_text() == 'preserve'
+        if result.returncode != (44 if path == unrelated else 42):
             print('Unexpected installer exit', result.returncode, path,
                   'default installed', binary(new).exists(), 'overlap', (path / 'OpenDesign.exe').exists(), flush=True)
             print(ps("Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000} -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { $_.Properties[0].Value; $_.Properties[3].Value; $_.Properties[6].Value }"))
@@ -203,6 +217,9 @@ if windows:
         record('blocked ' + path.name)
 install(new, candidate)
 check_version(version)
+if windows:
+    assert ps(r"Test-Path 'HKCU:\Software\Classes\openmotion'") == 'False'
+    record('no protocol before first launch')
 launch(new)
 capture('after')
 for name in (old, new):
