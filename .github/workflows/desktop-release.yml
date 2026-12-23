@@ -621,6 +621,7 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           CHANNEL: ${{ needs.prepare.outputs.channel }}
+          EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
           TARGET_PLATFORM: ${{ matrix.platform }}
           TARGET_ARCH: ${{ matrix.arch }}
         run: |
@@ -680,6 +681,9 @@ jobs:
             exit 1
           fi
 
+          if [[ "$CHANNEL" == pilot ]]; then
+            node desktop/scripts/pilot-control.mjs check "$EXPECTED_VERSION"
+          fi
           if [ "${TARGET_PLATFORM}" = "darwin" ]; then
             mac_manifest="desktop/release/${CHANNEL}-mac.yml"
             if [ ! -f "$mac_manifest" ]; then
@@ -731,10 +735,18 @@ jobs:
             desktop/scripts/assert-stable-release-head.sh
             desktop/pilot-path.txt
             desktop/scripts/publish-github-release.mjs
+            desktop/scripts/pilot-control.mjs
+            desktop/scripts/upload-immutable.mjs
+            desktop/package.json
+            desktop/package-lock.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Atomically publish verified macOS and Windows manifests
+      - name: Install locked manifest parser for pilot verification
+        if: needs.prepare.outputs.channel == 'pilot'
+        run: npm --prefix desktop ci --ignore-scripts --no-audit --no-fund
+
+      - name: Publish verified macOS and Windows manifests
         shell: bash
         env:
           RELEASE_BUCKET: ${{ vars.CLOUDFLARE_R2_RELEASES_BUCKET || secrets.RELEASE_S3_BUCKET }}
@@ -843,20 +855,24 @@ jobs:
           '
 
           bash desktop/scripts/assert-stable-release-head.sh
-          pub_pids=()
-          aws "${AWS_ARGS[@]}" s3 cp /tmp/mac-final.yml "${DEST_PREFIX}/${CHANNEL}-mac.yml" \
-            --cache-control "no-cache, max-age=0" \
-            --content-type "text/yaml" \
-            --only-show-errors &
-          pub_pids+=($!)
-          aws "${AWS_ARGS[@]}" s3 cp /tmp/win-x64.yml "${DEST_PREFIX}/${CHANNEL}.yml" \
-            --cache-control "no-cache, max-age=0" \
-            --content-type "text/yaml" \
-            --only-show-errors &
-          pub_pids+=($!)
-          for pid in "${pub_pids[@]}"; do
-            wait "$pid"
-          done
+          if [[ "$CHANNEL" == pilot ]]; then
+            node desktop/scripts/pilot-control.mjs activate "$EXPECTED_VERSION" /tmp/win-x64.yml /tmp/mac-final.yml --apply
+          else
+            pub_pids=()
+            aws "${AWS_ARGS[@]}" s3 cp /tmp/mac-final.yml "${DEST_PREFIX}/${CHANNEL}-mac.yml" \
+              --cache-control "no-cache, max-age=0" \
+              --content-type "text/yaml" \
+              --only-show-errors &
+            pub_pids+=($!)
+            aws "${AWS_ARGS[@]}" s3 cp /tmp/win-x64.yml "${DEST_PREFIX}/${CHANNEL}.yml" \
+              --cache-control "no-cache, max-age=0" \
+              --content-type "text/yaml" \
+              --only-show-errors &
+            pub_pids+=($!)
+            for pid in "${pub_pids[@]}"; do
+              wait "$pid"
+            done
+          fi
 
           MAC_MANIFEST_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}/${CHANNEL}-mac.yml"
           WIN_MANIFEST_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}/${CHANNEL}.yml"

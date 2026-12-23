@@ -12,18 +12,41 @@ async function sha256(file) {
   return hash.digest('hex');
 }
 
-export async function uploadImmutable(key, file, cache = 'no-store') {
+function objectClient(key) {
   const { RELEASE_BUCKET: bucket, RELEASE_S3_ENDPOINT: endpoint } = process.env;
-  if (!bucket || !key?.startsWith('open-motion/desktop/') || !file) throw new Error('Missing release destination or file');
+  if (!bucket || !key?.startsWith('open-motion/desktop/')) throw new Error('Missing release destination or file');
   const options = ['--region', 'auto'];
   if (endpoint) options.push('--endpoint-url', endpoint);
-  const aws = (op, ...args) => execFileSync('aws', [
+  return (op, ...args) => execFileSync('aws', [
     ...options, 's3api', op, '--bucket', bucket, '--key', key, ...args,
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
+}
+
+function exists(key) {
   try {
-    aws('head-object');
+    objectClient(key)('head-object');
+    return true;
   } catch (error) {
-    if (!/\((404|NoSuchKey|NotFound)\)/.test(String(error.stderr))) throw error;
+    // Never treat permissions, throttling or transport errors as absence.
+    if (/\((404|NoSuchKey|NotFound)\)/.test(String(error.stderr))) return false;
+    throw error;
+  }
+}
+
+export function rejectWithdrawn(base, version) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected a pilot release version');
+  if (exists(base + 'withdrawn/' + version)) throw new Error('Withdrawn pilot version ' + version);
+}
+
+export async function uploadImmutable(key, file, cache = 'no-store') {
+  if (!file) throw new Error('Missing release file');
+  const aws = objectClient(key);
+  const pilot = key.match(/^(open-motion\/desktop\/pilot-[a-f0-9]{32}\/)(.*)$/);
+  if (pilot && !/^(withdrawn|paused)\//.test(pilot[2])) {
+    const version = pilot[2].match(/^(?:versions\/|OpenDesign-(?:Setup-)?)(\d+\.\d+\.\d+)(?:-|$)/)?.[1];
+    rejectWithdrawn(pilot[1], version);
+  }
+  if (!exists(key)) {
     // If another writer wins the race, fail safely and recheck on retry.
     aws('put-object', '--body', file, '--if-none-match', '*', '--cache-control', cache);
     return;
