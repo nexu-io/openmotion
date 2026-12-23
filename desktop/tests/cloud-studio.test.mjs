@@ -33,13 +33,20 @@ function authorized(url, trustedDocument = true) {
 }
 
 test('only Studio documents survive preload, IPC, navigation, popup and history checks', () => {
-  for (const path of SPA_ROUTE_PREFIXES) {
+  // The merged site is served by OpenGame, whose SPA roots differ from this checkout.
+  const mounted = SPA_ROUTE_PREFIXES.filter(path => path !== '/super-agent');
+  for (const path of [...mounted, '/plugins', '/plugins/demo', '/short-drama', '/open?type=motion&slug=test-1',
+    '/open/?type=game&slug=A_b', '/zh-CN/models/nano-banana-3', '/studios/game/editor/demo']) {
     const url = CLOUD_ORIGIN + '/studio' + path;
     assert.ok(isCloudDocument(url), url);
     assert.ok(authorized(url), url);
     assert.equal(evaluateNavigationPolicy(url, config).action, 'allow');
   }
   for (const url of [
+    ...['super-agent', 'open', 'open?type=unknown&slug=a', 'open?type=game&slug=../x',
+      'open/x?type=game&slug=ok', 'open?type=motion&slug=' + 'a'.repeat(129),
+      'game/preview', 'studios/game/share/id', 'templates/unknown', 'en/models/unknown',
+    ].map(path => CLOUD_STUDIO + path),
     CLOUD_ORIGIN, legacy, legacy + '/studio/agent', 'https://other.example/studio/',
     'https://open-design.ai:444/studio/', 'http://open-design.ai/studio/',
     'https://name@open-design.ai/studio/', 'https://open-design.ai.evil.example/studio/',
@@ -56,7 +63,7 @@ test('only Studio documents survive preload, IPC, navigation, popup and history 
   }
 });
 
-test('history cannot elevate a marketing document or recover a revoked document', () => {
+test('only a document loaded in Studio can restore IPC after returning to an approved path', () => {
   const trust = new CloudDocumentTrust();
   trust.commit(CLOUD_ORIGIN);
   trust.commit(CLOUD_STUDIO, true);
@@ -65,6 +72,10 @@ test('history cannot elevate a marketing document or recover a revoked document'
   trust.commit(CLOUD_STUDIO + 'agent', true);
   assert.ok(trust.active);
   trust.commit(CLOUD_ORIGIN + '/pricing', true);
+  assert.equal(trust.active, false);
+  trust.commit(CLOUD_STUDIO, true);
+  assert.ok(trust.active);
+  trust.commit(CLOUD_ORIGIN + '/pricing');
   trust.commit(CLOUD_STUDIO, true);
   assert.equal(trust.active, false);
 });

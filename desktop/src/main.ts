@@ -932,6 +932,12 @@ function focusOrRestoreMainWindow(): void {
 }
 
 function buildRuntimeInfo(): HostRuntimeInfo {
+  if (cloudShell) {
+    return {
+      hostKind: 'desktop', shellVersion: app.getVersion(), contractVersion: HOST_CONTRACT_VERSION,
+      platform, arch: process.arch, releaseChannel, isPackaged: app.isPackaged,
+    };
+  }
   const envDesc = resolveCurrentEnvironmentDescription();
   return {
     hostKind: 'desktop',
