@@ -56,7 +56,10 @@ def install(name, installer):
         subprocess.run([installer, '/currentuser', '/S'], check=True, timeout=240)
     elif installer.suffix == '.zip':
         run('ditto', '-x', '-k', installer, 'expanded')
-        run('ditto', 'expanded/OpenDesign.app', bundle(name))
+        assert Path('expanded/OpenDesign.app/Contents/MacOS/OpenDesign').is_file()
+        run('codesign', '--verify', '--deep', '--strict', 'expanded/OpenDesign.app')
+        shutil.rmtree(bundle(name))
+        shutil.move('expanded/OpenDesign.app', bundle(name))
     else:
         mount = Path(os.environ['RUNNER_TEMP']) / 'image'
         run('hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', mount, installer)
@@ -91,6 +94,13 @@ def stop(name):
         else:
             run('kill', '-TERM', pid, check=False)
     time.sleep(3)
+    # A visible Mac window can ask for confirmation on SIGTERM. The runner
+    # has no interactive operator. Record a forced stop as a crash restart.
+    if not windows:
+        for pid in pids(name):
+            record('forced restart after quit prompt ' + name)
+            run('kill', '-KILL', pid, check=False)
+        time.sleep(2)
     assert not pids(name), name
 
 
@@ -104,7 +114,8 @@ def record(step):
 def capture(step):
     try:
         if windows:
-            ps("Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $r=[Windows.Forms.Screen]::PrimaryScreen.Bounds; $b=New-Object Drawing.Bitmap($r.Width,$r.Height); [Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$r.Size); $b.Save((Join-Path $PWD 'evidence/" + step + ".png'),[Drawing.Imaging.ImageFormat]::Png)")
+            run('powershell.exe', '-NoProfile', '-NonInteractive', '-File', 'scripts/capture-window.ps1',
+                old if step == 'before' else new, (evidence / (step + '.png')).resolve())
         else:
             run('screencapture', '-x', evidence / (step + '.png'))
     except subprocess.SubprocessError:
