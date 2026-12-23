@@ -39,6 +39,8 @@ test('coexistence builds never inherit credentials or enter the publishing jobs'
   assert.match(workflow('release'), /inputs.channel == 'coinstall' && !inputs.publish/);
   assert.match(workflow('release'), /prepare:\s+if: inputs.channel != 'coinstall' \|\| inputs.publish/);
   assert.match(workflow('release'), /Coexistence verification requires publish=false[.]"\s+exit 1/);
+  assert.match(workflow('release'), /pilot-control\.mjs check "\$EXPECTED_VERSION"/);
+  assert.match(workflow('release'), /pilot-control\.mjs activate "\$EXPECTED_VERSION" \/tmp\/win-x64\.yml \/tmp\/mac-final\.yml --apply/);
   assert.match(workflow('release'), /Generate structured changelog[^\n]+\n +if: needs.prepare.outputs.channel != 'pilot'/);
 });
 
@@ -101,13 +103,23 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
     const args = process.argv.slice(6);
     const [service, op, from, to] = args;
     const local = key => key.replace('s3://fixture/', '').replace(process.env.PREFIX, '').replaceAll('/', '_');
-    if (op === 'list-objects-v2') {
-      const keys = fs.readdirSync('.').filter(n => /^(pilot.*yml|versions_.*)$/.test(n));
+    const object = local(args[args.indexOf('--key') + 1]);
+    if (op === 'head-object') {
+      if (object.startsWith('withdrawn_') && fs.existsSync('read-error')) {
+        console.error(fs.readFileSync('read-error', 'utf8')); process.exit(1);
+      }
+      if (!fs.existsSync(object)) { console.error('(404)'); process.exit(1); }
+    } else if (op === 'get-object') {
+      fs.copyFileSync(object, args.at(-1));
+    } else if (op === 'list-objects-v2') {
+      const keys = fs.readdirSync('.').filter(n => /^(pilot.*yml|versions_.*|paused_.*)$/.test(n));
       console.log(JSON.stringify({Contents:keys.map(n => ({Key:process.env.PREFIX + n.replaceAll('_','/')}))}));
     } else if (op === 'cp' && from.startsWith('s3://')) {
       if (to === '-') process.stdout.write(fs.readFileSync(local(from)));
       else fs.copyFileSync(local(from), to);
     } else {
+      if (op === 'rm' && fs.existsSync('interrupt') && local(from).endsWith('.blockmap')) process.exit(3);
+      if (op === 'put-object' && object.startsWith('withdrawn_') && fs.existsSync('write-error')) process.exit(4);
       fs.appendFileSync('writes', args.join(' ') + '\n');
       if (op === 'rm') fs.rmSync(local(from), {force:true});
       else if (op === 'put-object') {
@@ -140,8 +152,29 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
     }
     writeFileSync(join(dir, base + (base ? 'stable' : 'pilot') + suffix), JSON.stringify({ version: release, path: files[0].url, files }));
   };
+  const upload = name => spawnSync(process.execPath, [
+    join(desktop, 'scripts/upload-immutable.mjs'), prefix + name, 'source',
+  ], { cwd: dir, encoding: 'utf8', env: {
+    PATH: dir, PREFIX: prefix, RELEASE_BUCKET: 'fixture', RELEASE_S3_ENDPOINT: 'https://example.invalid',
+  } });
+  writeFileSync(join(dir, 'source'), 'bytes');
+  ok('reserve', '0.2.0');
+  const first = ok('withdraw', 'none', '0.2.0');
+  assert.deepEqual(JSON.parse(readFileSync(join(first, 'absent.json'))).active, []);
+  fail('reserve', '0.2.0', '--apply');
+  assert.match(upload(payloads('0.2.0')[0]).stderr, /Withdrawn pilot version/);
+  for (const error of ['(403)', 'network timeout']) {
+    writeFileSync(join(dir, 'read-error'), error);
+    fail('reserve', version, '--apply');
+    assert.notEqual(upload(payloads(version)[0]).status, 0);
+    rmSync(join(dir, 'read-error'));
+  }
   ok('reserve', version);
-  fail('reserve', version, '--apply');
+  const priorWrites = readFileSync(log, 'utf8');
+  ok('reserve', version);
+  assert.equal(readFileSync(log, 'utf8'), priorWrites);
+  fail('withdraw', 'none', '0.2.3', '--apply');
+  writeFileSync(log, '');
   fail('reserve', '0.2.1', '--apply');
   seed('', version, '.yml');
   seed('', '0.2.1', '-mac.yml');
@@ -157,25 +190,81 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
   const removes = readFileSync(log, 'utf8').trim().split('\n').filter(line => line.startsWith('s3 rm'));
   assert.equal(removes.length, 10);
   for (const line of removes) assert.ok(line.startsWith('s3 rm s3://fixture/' + prefix) && line.includes('0.2.1'));
+  fail('withdraw', 'none', version, '--apply');
+  ok('reserve', '0.2.3');
+  const [name] = payloads('0.2.3');
+  const partial = join(dir, name);
+  const active = readFileSync(join(dir, 'pilot.yml'), 'utf8');
+  assert.equal(upload(name).status, 0);
+  assert.equal(upload(name).status, 0);
+  writeFileSync(partial + '.blockmap', 'blockmap');
+  writeFileSync(join(dir, 'write-error'), '');
+  fail('withdraw', version, '0.2.3', '--apply');
+  assert.equal(readFileSync(partial, 'utf8'), 'bytes');
+  rmSync(join(dir, 'write-error'));
+  writeFileSync(join(dir, 'interrupt'), '');
+  assert.notEqual(run('withdraw', version, '0.2.3', '--apply').status, 0);
+  assert.equal(readFileSync(join(dir, 'withdrawn_0.2.3'), 'utf8'), readFileSync(join(dir, 'versions_0.2.3'), 'utf8'));
+  assert.throws(() => readFileSync(partial), { code: 'ENOENT' });
+  assert.equal(readFileSync(partial + '.blockmap', 'utf8'), 'blockmap');
+  rmSync(join(dir, 'interrupt'));
+  ok('withdraw', version, '0.2.3');
+  assert.throws(() => readFileSync(partial + '.blockmap'), { code: 'ENOENT' });
+  assert.equal(readFileSync(join(dir, 'pilot.yml'), 'utf8'), active);
+
+  const stage = release => {
+    for (const suffix of ['.yml', '-mac.yml']) seed('stage-', release, suffix);
+    return ['activate', release, 'stage-stable.yml', 'stage-stable-mac.yml'];
+  };
+  // Restore matching remote bytes to prove that the revocation alone blocks activation.
+  for (const file of payloads('0.2.3')) writeFileSync(join(dir, file), 'bytes');
+  for (const suffix of ['.yml', '-mac.yml']) seed(stable, '0.2.3', suffix);
+  fail('reserve', '0.2.3', '--apply');
+  assert.match(upload(name).stderr, /Withdrawn pilot version/);
+  assert.match(upload(name + '.blockmap').stderr, /Withdrawn pilot version/);
+  fail('check', '0.2.3');
+  fail('promote', version, '0.2.3', '--apply');
+  fail(...stage('0.2.3'), '--apply');
+
   const snapshot = ok('pause', version);
   for (const suffix of ['.yml', '-mac.yml']) {
     assert.equal(JSON.parse(readFileSync(join(snapshot, 'pilot' + suffix))).version, version);
-    seed(stable, '0.2.3', suffix);
+    seed(stable, '0.2.4', suffix);
   }
   fail('withdraw', version, version, '--apply');
   ok('withdraw', 'paused:' + version, version);
-  const file = join(dir, stable + payloads('0.2.3')[0]);
-  writeFileSync(file, 'wrong');
+  ok('withdraw', 'paused:' + version, '0.2.3');
   fail('promote', 'paused:' + version, '0.2.3', '--apply');
+  const file = join(dir, stable + payloads('0.2.4')[0]);
+  writeFileSync(file, 'wrong');
+  fail('promote', 'paused:' + version, '0.2.4', '--apply');
   writeFileSync(file, 'bytes');
-  ok('promote', 'paused:' + version, '0.2.3');
+  ok('promote', 'paused:' + version, '0.2.4');
   const bridge = load(readFileSync(join(dir, 'pilot.yml'), 'utf8'));
-  assert.equal(bridge.version, '0.2.3');
-  assert.equal(bridge.path, 'OpenDesign-Setup-0.2.3-win-x64.exe');
+  assert.equal(bridge.version, '0.2.4');
+  assert.equal(bridge.path, 'OpenDesign-Setup-0.2.4-win-x64.exe');
   assert.equal(bridge.files.length, 1);
   assert.equal(bridge.sha512, bridge.files[0].sha512);
   assert.doesNotMatch(readFileSync(log, 'utf8'), /Portable/);
   fail('withdraw', 'paused:' + version, version, '--apply');
+
+  ok('reserve', '0.2.5');
+  const activation = stage('0.2.5');
+  const missing = payloads('0.2.5')[3];
+  for (const file of payloads('0.2.5')) {
+    if (file !== missing) writeFileSync(join(dir, file), 'bytes');
+  }
+  fail(...activation, '--apply');
+  writeFileSync(join(dir, missing), 'wrong');
+  fail(...activation, '--apply');
+  writeFileSync(join(dir, missing), 'bytes');
+  writeFileSync(join(dir, 'read-error'), '(403)');
+  fail(...activation, '--apply');
+  rmSync(join(dir, 'read-error'));
+  ok(...activation);
+  for (const suffix of ['.yml', '-mac.yml']) {
+    assert.equal(load(readFileSync(join(dir, 'pilot' + suffix), 'utf8')).version, '0.2.5');
+  }
 });
 
 test('Windows packaging applies the bounded known-folder lookup to a private template copy', async () => {
@@ -188,4 +277,36 @@ test('Windows packaging applies the bounded known-folder lookup to a private tem
   assert.match(result, /CoTaskMemFree/);
   assert.throws(() => prepareTemplate(result));
   assert.equal(readFileSync(path, 'utf8'), original);
+});
+
+test('pilot and stable retries reuse identical objects and never overwrite mismatches', { skip: process.platform === 'win32' }, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'immutable-upload-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'aws'), '#!' + process.execPath + '\n' + String.raw`
+    const fs = require('node:fs');
+    const args = process.argv.slice(6);
+    const key = args[args.indexOf('--key') + 1].replaceAll('/', '_');
+    if (args[1] === 'head-object') {
+      if (!fs.existsSync(key)) { console.error(process.env.DENY ? '(403)' : '(404)'); process.exit(1); }
+    } else if (args[1] === 'get-object') fs.copyFileSync(key, args.at(-1));
+    else if (args[1] === 'put-object' && args[args.indexOf('--if-none-match') + 1] === '*') {
+      fs.appendFileSync('puts', key + '\n');
+      fs.copyFileSync(args[args.indexOf('--body') + 1], key, fs.constants.COPYFILE_EXCL);
+    } else process.exit(2);
+  `, { mode: 0o755 });
+  for (const channel of ['stable', 'pilot-' + 'a'.repeat(32)]) {
+    const run = (name, deny = '') => spawnSync(process.execPath, [
+      join(desktop, 'scripts/upload-immutable.mjs'), 'open-motion/desktop/' + channel + '/' + name, name,
+    ], { cwd: dir, env: { PATH: dir, RELEASE_BUCKET: 'fixture', RELEASE_S3_ENDPOINT: 'https://example.invalid', DENY: deny } });
+    writeFileSync(join(dir, 'puts'), '');
+    writeFileSync(join(dir, 'OpenDesign-0.2.2-mac-arm64.dmg'), 'first');
+    assert.notEqual(run('OpenDesign-0.2.2-mac-arm64.dmg', '1').status, 0);
+    assert.equal(run('OpenDesign-0.2.2-mac-arm64.dmg').status, 0);
+    assert.equal(run('OpenDesign-0.2.2-mac-arm64.dmg').status, 0);
+    writeFileSync(join(dir, 'OpenDesign-0.2.2-mac-arm64.dmg'), 'other');
+    assert.notEqual(run('OpenDesign-0.2.2-mac-arm64.dmg').status, 0);
+    writeFileSync(join(dir, 'OpenDesign-0.2.2-mac-arm64.zip'), 'second');
+    assert.equal(run('OpenDesign-0.2.2-mac-arm64.zip').status, 0);
+    assert.equal(readFileSync(join(dir, 'puts'), 'utf8').trim().split('\n').length, 2);
+  }
 });

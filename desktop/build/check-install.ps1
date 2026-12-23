@@ -67,6 +67,15 @@ foreach ($location in $locations | Select-Object -Unique) {
     }
 }
 
+# Never nest a new installation inside the registered one, even when the
+# selected destination is empty or does not yet exist. Paths end in a slash.
+$reinstall = $false
+foreach ($location in $owned | Select-Object -Unique) {
+    $installed = Resolve-InstallDirectory $location
+    if ($target -eq $installed) { $reinstall = $true }
+    elseif ($target.StartsWith($installed, 'OrdinalIgnoreCase')) { exit 42 }
+}
+
 # Include hidden entries. Only a matching product registration and installed
 # application can authorize reusing a nonempty destination.
 try {
@@ -75,9 +84,7 @@ try {
     exit 0
 }
 if (!$entries.Length) { exit 0 }
-foreach ($location in $owned) {
-    if ((Resolve-InstallDirectory $location) -eq $target -and
-        [IO.File]::Exists((Join-Path $candidate 'OpenDesign.exe')) -and
-        [IO.File]::Exists((Join-Path $candidate 'resources\app.asar'))) { exit 0 }
-}
+if ($reinstall -and
+    [IO.File]::Exists((Join-Path $candidate 'OpenDesign.exe')) -and
+    [IO.File]::Exists((Join-Path $candidate 'resources\app.asar'))) { exit 0 }
 exit 44

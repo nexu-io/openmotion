@@ -220,6 +220,14 @@ check_version(version)
 if windows:
     assert ps(r"Test-Path 'HKCU:\Software\Classes\openmotion'") == 'False'
     record('no protocol before first launch')
+    empty = bundle(new) / 'empty'
+    empty.mkdir()
+    for path in (empty, bundle(new) / 'missing'):
+        result = subprocess.run(f'"{candidate}" /S /currentuser /D={path}', timeout=90)
+        assert result.returncode == 42, (result.returncode, path)
+        assert path.exists() == (path == empty)
+        record('blocked registered child ' + path.name)
+    empty.rmdir()
 launch(new)
 capture('after')
 for name in (old, new):
