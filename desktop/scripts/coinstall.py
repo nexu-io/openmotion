@@ -153,7 +153,13 @@ def uninstall(name):
 def check_version(expected):
     actual = (ps("(Get-Item -LiteralPath '" + str(binary(new)) + "').VersionInfo.ProductVersion")
               if windows else run('plutil', '-extract', 'CFBundleShortVersionString', 'raw', bundle(new) / 'Contents/Info.plist'))
-    assert actual.split('+')[0] == expected, (actual, expected)
+    product = actual.split('+')[0]
+    if windows:
+        # Windows PE product versions have a fourth numeric build component.
+        pieces = product.split('.')
+        if len(pieces) == 4 and pieces[-1].isdigit():
+            product = '.'.join(pieces[:3])
+    assert product == expected, (actual, expected)
     if windows:
         for client, key in [(old, 'Open Design-release-stable-win'), (new, '4b7b26da-c89d-5897-9447-17d03df10979')]:
             uninstall = ps(rf"(Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{key}').UninstallString")
