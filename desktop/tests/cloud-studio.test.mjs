@@ -153,3 +153,36 @@ test('cloud registry denies local calls and events even when modules are registe
   assert.deepEqual(registry.listCapabilities().map(c => c.name), ['window', 'account']);
   assert.deepEqual(messages.map(m => m.capability), ['window', 'account']);
 });
+
+test('desktop keeps the loopback listener open through the ten-minute web login window', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const manager = new DesktopAuthHandoffManager({
+    studioOrigin: CLOUD_STUDIO,
+    openExternal: () => {},
+    exchangeFetch: async () => ({
+      ok: true, status: 200,
+      json: async () => ({ ok: true, user: { id: 'fixture' }, workspaceId: 'ws' }),
+    }),
+  });
+  t.after(() => manager.dispose());
+
+  const attempt = await manager.startLogin();
+  // Reserve a little time for browser redirects after the web flow finishes.
+  t.mock.timers.tick(10 * 60_000 + 5_000);
+  assert.equal(manager.getState().status, 'pending');
+  const callback = new URL(attempt.redirectUri);
+  callback.searchParams.set('state', attempt.state);
+  callback.searchParams.set('code', 'fixture');
+  assert.equal((await fetch(callback)).status, 200);
+  assert.equal((await attempt.completion).status, 'authenticated');
+
+  const canceled = await manager.startLogin();
+  t.mock.timers.tick(6 * 60_000);
+  manager.cancelLogin();
+  assert.equal((await canceled.completion).status, 'canceled');
+
+  const expired = await manager.startLogin();
+  t.mock.timers.tick(11 * 60_000);
+  assert.equal(manager.getState().errorCode, 'TIMEOUT');
+  assert.equal((await expired.completion).status, 'error');
+});
