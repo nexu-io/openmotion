@@ -46,8 +46,10 @@ jobs:
           set -euo pipefail
           version=$(node -p 'require("./desktop/package.json").version')
           next=$(node -p 'require("./desktop/package.json").version.replace(/[0-9]+$/, n => Number(n)+1)')
+          extra=()
+          if [[ "$TARGET" == mac:* ]]; then extra+=(-c.mac.sign=scripts/sign-verification.cjs); fi
           for dir in candidate upgrade; do
-            npm --prefix desktop run "pack:$TARGET" -- \
+            npm --prefix desktop run "pack:$TARGET" -- "${extra[@]}" \
               -c.extraMetadata.version="$version" -c.extraMetadata.openmotionChannel=stable \
               -c.directories.output="$dir" -c.publish.provider=generic -c.publish.channel=pilot \
               -c.publish.url=https://releases.open-design.ai/open-motion/desktop/pilot
@@ -59,7 +61,7 @@ jobs:
               python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest(), " ", sys.argv[1], sep="")' "$file"
             fi
           done | tee SHA256SUMS.txt
-          echo 'Unsigned verification builds only. No Developer ID, notarization or Authenticode.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Verification only. macOS ad hoc, Windows unsigned. No Developer ID, notarization or Authenticode.' >> "$GITHUB_STEP_SUMMARY"
           cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7.0.2
         with:
