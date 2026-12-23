@@ -522,7 +522,7 @@ test('.github/workflows/desktop-release.yml enforces main-only per-arch builds w
   assert.match(buildJob, /needs: \[prepare, verify-desktop\]/);
   assert.match(buildJob, /upload-artifact@[^\n]+\n +if: needs.prepare.outputs.sign == 'true' && needs.prepare.outputs.publish == 'false'/);
   assert.match(buildJob, /retention-days: 3/);
-  assert.match(buildJob, /--if-none-match '\*'/);
+  assert.match(buildJob, /node desktop\/scripts\/upload-immutable\.mjs/);
   assert.match(workflowYml, /^permissions:\s*\n\s+contents:\s*read\b/m);
   assert.match(workflowYml, /publish-manifests:[\s\S]*?permissions:\s*\n\s+contents:\s*write\b/);
   assert.match(

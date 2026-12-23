@@ -48,7 +48,7 @@ on:
         type: boolean
         default: true
       notarize:
-        description: Notarize signed macOS installers via Apple notarytool (always enabled on stable publish; disable on test for ~60s signed-only fast lane)
+        description: Notarize signed macOS apps (required on signed rehearsals and stable or pilot publication)
         required: false
         type: boolean
         default: true
@@ -655,9 +655,7 @@ jobs:
             name="$(basename "$file")"
             echo "Uploading ${name} -> ${DEST_PREFIX}/${name}"
             if [[ "$CHANNEL" == pilot && "$name" == *.exe* && "$name" != OpenDesign-Setup-* ]]; then exit 1; fi
-            aws "${AWS_ARGS[@]}" s3api put-object --bucket "$RELEASE_BUCKET" \
-              --key "open-motion/desktop/$FEED_DIR/$name" --body "$file" \
-              --if-none-match '*' --cache-control "$BINARY_CACHE" &
+            node desktop/scripts/upload-immutable.mjs "open-motion/desktop/$FEED_DIR/$name" "$file" "$BINARY_CACHE" &
             upload_pids+=($!)
             case "$name" in
               *.dmg|*.zip|*.exe)
@@ -668,6 +666,17 @@ jobs:
 
           if [ "${#upload_pids[@]}" -eq 0 ]; then
             echo "::error::No desktop installer binaries found in desktop/release/"
+            exit 1
+          fi
+
+          failed=0
+          for pid in "${upload_pids[@]}"; do
+            if ! wait "$pid"; then
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::One or more R2 uploads failed."
             exit 1
           fi
 
@@ -682,8 +691,7 @@ jobs:
             aws "${AWS_ARGS[@]}" s3 cp "$mac_manifest" "${DEST_PREFIX}/${arch_manifest}" \
               --cache-control "no-cache, max-age=0" \
               --content-type "text/yaml" \
-              --only-show-errors &
-            upload_pids+=($!)
+              --only-show-errors
           else
             win_manifest="desktop/release/${CHANNEL}.yml"
             if [ ! -f "$win_manifest" ]; then
@@ -695,19 +703,7 @@ jobs:
             aws "${AWS_ARGS[@]}" s3 cp "$win_manifest" "${DEST_PREFIX}/${arch_manifest}" \
               --cache-control "no-cache, max-age=0" \
               --content-type "text/yaml" \
-              --only-show-errors &
-            upload_pids+=($!)
-          fi
-
-          failed=0
-          for pid in "${upload_pids[@]}"; do
-            if ! wait "$pid"; then
-              failed=1
-            fi
-          done
-          if [ "$failed" -ne 0 ]; then
-            echo "::error::One or more R2 uploads failed."
-            exit 1
+              --only-show-errors
           fi
 
           {

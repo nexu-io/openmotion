@@ -6,6 +6,7 @@ import { createReadStream, mkdtempSync, readFileSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { uploadImmutable } from './upload-immutable.mjs';
 import { dump, load } from 'js-yaml';
 
 const feeds = ['.yml', '-mac.yml'];
@@ -78,21 +79,29 @@ function storage() {
     remove: name => aws('s3', 'rm', root + base + name),
     download: (name, path) => aws('s3', 'cp', root + prefix + 'stable/' + name, path),
     upload: (name, path) => aws('s3', 'cp', path, root + base + name, '--cache-control', 'no-cache, max-age=0', '--content-type', 'text/yaml'),
-    create: (name, path) => aws('s3api', 'put-object', '--bucket', bucket, '--key', base + name,
-      '--body', path, '--if-none-match', '*', '--cache-control', 'no-store'),
+    create: (name, path) => uploadImmutable(base + name, path),
   };
 }
 
 function reserve(store, version) {
-  const names = payloads(version);
-  if (store.history.some(previous => !newer(version, previous)) || names.some(name => store.keys.includes(name))) {
+  payloads(version);
+  if (store.history.some(previous => newer(previous, version)) || store.keys.some(key => key.startsWith('paused/' + version + '/'))) {
     throw new Error('Use a higher unused pilot version');
   }
   // Retain this marker even if a later upload fails or the version is withdrawn.
-  store.create('versions/' + version, fileURLToPath(new URL('../pilot-path.txt', import.meta.url)));
+  return store.create('versions/' + version, fileURLToPath(new URL('../pilot-path.txt', import.meta.url)));
 }
 
 function snapshot(store, expected) {
+  if (expected === 'none') {
+    if (feeds.some(suffix => store.keys.includes('pilot' + suffix)) || store.keys.some(key => key.startsWith('paused/'))) {
+      throw new Error('Expected a first upload with no active or archived feed');
+    }
+    const dir = mkdtempSync(join(process.cwd(), 'pilot-snapshot-none-'));
+    writeFileSync(join(dir, 'absent.json'), JSON.stringify({ active: [], history: store.history }), { mode: 0o600 });
+    console.log('Saved manifests to', dir);
+    return { paused: true, current: null, dir, manifests: new Map() };
+  }
   const paused = expected.startsWith('paused:');
   const current = expected.replace(/^paused:/, '');
   payloads(current);
@@ -114,20 +123,23 @@ async function main(args) {
   const [operation, expected, target] = args;
   if (args.at(-1) !== '--apply' || !['pause', 'withdraw', 'promote', 'reserve'].includes(operation)
       || args.length !== (['pause', 'reserve'].includes(operation) ? 3 : 4)) {
-    throw new Error('Usage: pause CURRENT | withdraw CURRENT OLD | promote CURRENT NEW | reserve NEW, followed by --apply');
+    throw new Error('Usage: pause CURRENT | withdraw CURRENT TARGET | promote CURRENT NEW | reserve NEW, followed by --apply');
   }
   const store = storage();
   if (operation === 'reserve') return reserve(store, expected);
+  if (expected === 'none' && (operation !== 'withdraw' || !store.history.includes(target))) {
+    throw new Error('Only a reserved failed first upload may be withdrawn without feeds');
+  }
   const { paused, current, dir: snapshotDir, manifests } = snapshot(store, expected);
   if (operation === 'pause') {
     if (paused) throw new Error('Already paused');
-    for (const name of manifests.keys()) store.create('paused/' + current + '/' + name, join(snapshotDir, name));
+    for (const name of manifests.keys()) await store.create('paused/' + current + '/' + name, join(snapshotDir, name));
     for (const name of manifests.keys()) store.remove(name);
     return;
   }
   const names = payloads(target);
   if (operation === 'withdraw') {
-    if (!(paused && current === target) && !newer(current, target)) throw new Error('Pause before withdrawing the active version');
+    if (!paused && current === target) throw new Error('Pause before withdrawing the active version');
     for (const name of names) {
       store.remove(name);
       store.remove(name + '.blockmap');
@@ -154,8 +166,8 @@ async function main(args) {
         if (size !== file.size || hash.digest('base64') !== file.sha512) throw new Error('Invalid stable payload');
       }
     }
-    reserve(store, target);
-    for (const name of names) store.create(name, join(dir, name));
+    await reserve(store, target);
+    for (const name of names) await store.create(name, join(dir, name));
     for (const suffix of feeds) store.upload('pilot' + suffix, join(dir, 'stable' + suffix));
   } finally {
     rmSync(dir, { recursive: true, force: true });

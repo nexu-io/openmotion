@@ -101,8 +101,13 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
     const args = process.argv.slice(6);
     const [service, op, from, to] = args;
     const local = key => key.replace('s3://fixture/', '').replace(process.env.PREFIX, '').replaceAll('/', '_');
-    if (op === 'list-objects-v2') {
-      const keys = fs.readdirSync('.').filter(n => /^(pilot.*yml|versions_.*)$/.test(n));
+    const object = local(args[args.indexOf('--key') + 1]);
+    if (op === 'head-object') {
+      if (!fs.existsSync(object)) { console.error('(404)'); process.exit(1); }
+    } else if (op === 'get-object') {
+      fs.copyFileSync(object, args.at(-1));
+    } else if (op === 'list-objects-v2') {
+      const keys = fs.readdirSync('.').filter(n => /^(pilot.*yml|versions_.*|paused_.*)$/.test(n));
       console.log(JSON.stringify({Contents:keys.map(n => ({Key:process.env.PREFIX + n.replaceAll('_','/')}))}));
     } else if (op === 'cp' && from.startsWith('s3://')) {
       if (to === '-') process.stdout.write(fs.readFileSync(local(from)));
@@ -141,7 +146,13 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
     writeFileSync(join(dir, base + (base ? 'stable' : 'pilot') + suffix), JSON.stringify({ version: release, path: files[0].url, files }));
   };
   ok('reserve', version);
-  fail('reserve', version, '--apply');
+  const priorWrites = readFileSync(log, 'utf8');
+  ok('reserve', version);
+  assert.equal(readFileSync(log, 'utf8'), priorWrites);
+  fail('withdraw', 'none', '0.2.3', '--apply');
+  const first = ok('withdraw', 'none', version);
+  assert.deepEqual(JSON.parse(readFileSync(join(first, 'absent.json'))).active, []);
+  writeFileSync(log, '');
   fail('reserve', '0.2.1', '--apply');
   seed('', version, '.yml');
   seed('', '0.2.1', '-mac.yml');
@@ -157,6 +168,14 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
   const removes = readFileSync(log, 'utf8').trim().split('\n').filter(line => line.startsWith('s3 rm'));
   assert.equal(removes.length, 10);
   for (const line of removes) assert.ok(line.startsWith('s3 rm s3://fixture/' + prefix) && line.includes('0.2.1'));
+  fail('withdraw', 'none', version, '--apply');
+  ok('reserve', '0.2.3');
+  const partial = join(dir, payloads('0.2.3')[0]);
+  writeFileSync(partial, 'bytes');
+  const active = readFileSync(join(dir, 'pilot.yml'), 'utf8');
+  ok('withdraw', version, '0.2.3');
+  assert.throws(() => readFileSync(partial), { code: 'ENOENT' });
+  assert.equal(readFileSync(join(dir, 'pilot.yml'), 'utf8'), active);
   const snapshot = ok('pause', version);
   for (const suffix of ['.yml', '-mac.yml']) {
     assert.equal(JSON.parse(readFileSync(join(snapshot, 'pilot' + suffix))).version, version);
@@ -164,10 +183,14 @@ test('pilot lifecycle checks both feeds and history before writes, preserving sn
   }
   fail('withdraw', version, version, '--apply');
   ok('withdraw', 'paused:' + version, version);
+  writeFileSync(partial, 'bytes');
+  ok('withdraw', 'paused:' + version, '0.2.3');
+  assert.throws(() => readFileSync(partial), { code: 'ENOENT' });
   const file = join(dir, stable + payloads('0.2.3')[0]);
   writeFileSync(file, 'wrong');
   fail('promote', 'paused:' + version, '0.2.3', '--apply');
   writeFileSync(file, 'bytes');
+  writeFileSync(partial, 'bytes');
   ok('promote', 'paused:' + version, '0.2.3');
   const bridge = load(readFileSync(join(dir, 'pilot.yml'), 'utf8'));
   assert.equal(bridge.version, '0.2.3');
@@ -188,4 +211,36 @@ test('Windows packaging applies the bounded known-folder lookup to a private tem
   assert.match(result, /CoTaskMemFree/);
   assert.throws(() => prepareTemplate(result));
   assert.equal(readFileSync(path, 'utf8'), original);
+});
+
+test('pilot and stable retries reuse identical objects and never overwrite mismatches', { skip: process.platform === 'win32' }, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'immutable-upload-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'aws'), '#!' + process.execPath + '\n' + String.raw`
+    const fs = require('node:fs');
+    const args = process.argv.slice(6);
+    const key = args[args.indexOf('--key') + 1].replaceAll('/', '_');
+    if (args[1] === 'head-object') {
+      if (!fs.existsSync(key)) { console.error(process.env.DENY ? '(403)' : '(404)'); process.exit(1); }
+    } else if (args[1] === 'get-object') fs.copyFileSync(key, args.at(-1));
+    else if (args[1] === 'put-object' && args[args.indexOf('--if-none-match') + 1] === '*') {
+      fs.appendFileSync('puts', key + '\n');
+      fs.copyFileSync(args[args.indexOf('--body') + 1], key, fs.constants.COPYFILE_EXCL);
+    } else process.exit(2);
+  `, { mode: 0o755 });
+  for (const channel of ['stable', 'pilot-' + 'a'.repeat(32)]) {
+    const run = (name, deny = '') => spawnSync(process.execPath, [
+      join(desktop, 'scripts/upload-immutable.mjs'), 'open-motion/desktop/' + channel + '/' + name, name,
+    ], { cwd: dir, env: { PATH: dir, RELEASE_BUCKET: 'fixture', RELEASE_S3_ENDPOINT: 'https://example.invalid', DENY: deny } });
+    writeFileSync(join(dir, 'puts'), '');
+    writeFileSync(join(dir, 'app.dmg'), 'first');
+    assert.notEqual(run('app.dmg', '1').status, 0);
+    assert.equal(run('app.dmg').status, 0);
+    assert.equal(run('app.dmg').status, 0);
+    writeFileSync(join(dir, 'app.dmg'), 'other');
+    assert.notEqual(run('app.dmg').status, 0);
+    writeFileSync(join(dir, 'app.zip'), 'second');
+    assert.equal(run('app.zip').status, 0);
+    assert.equal(readFileSync(join(dir, 'puts'), 'utf8').trim().split('\n').length, 2);
+  }
 });
