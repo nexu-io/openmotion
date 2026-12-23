@@ -14,7 +14,9 @@ gh run list --repo nexu-io/openmotion -w desktop-release.yml --event workflow_di
 gh run download "$RUN_ID" --repo nexu-io/openmotion -D "$TMPDIR/desktop-$RUN_ID"
 ```
 
-The [hosted exercise](../desktop/scripts/coinstall.py) pins official 0.27.4 assets, writes a synthetic project file, checks process identity and protocol launches, and checks the file hash at each checkpoint. It uses the pinned updater against loopback, verifies the downloaded payload and applies it externally. The unsigned harness cannot prove the native signed replacement path. On clean devices verify real project reopening, account isolation, security prompts, keychain and login items, OS restart, Portable behavior, reverse installation, both uninstall orders and signed in-app upgrade through restart. Check the legacy project after each step. Keep credentials out of recordings.
+The [hosted exercise](../desktop/scripts/coinstall.py) pins official 0.27.4 assets, writes a synthetic project file, checks process identity and protocol launches, and checks the file hash at each checkpoint. It uses the pinned updater against loopback, verifies the downloaded payload and applies it externally. The unsigned harness cannot prove the native signed replacement path. On clean devices verify real project reopening, account isolation, security prompts, keychain and login items, OS restart, reverse installation, both uninstall orders and signed in-app upgrade through restart. Check the legacy project after each step. Keep credentials out of recordings.
+
+On Windows, use an empty destination or the registered installation of this app. Error 42 means an overlap with the old app, 43 means the path could not be verified and 44 means unrelated files. In the wizard use Back to choose another location. Check that rejecting a nested destination leaves no new directories. Silent installation alone does not register openmotion. The shell registers its protocol at first launch. After uninstall, check the installation folder, the updater cache under %LOCALAPPDATA% and the protocol command. A command belonging to another install must survive. Do not remove user projects or profile data.
 
 ## Publication after separate approval
 
@@ -24,42 +26,51 @@ Require an approved current main SHA, reviewed version, unused object names, mat
 | --- | --- |
 | Common | SENTRY_DESKTOP_DSN. Set OPENMOTION_DESKTOP_ROOT_PUBLIC_KEY_SPKI, OPENMOTION_MURMUR_APPLE_TEAM_ID and OPENMOTION_MURMUR_WIN_THUMBPRINTS to the approved build trust anchors when enabled. |
 | Apple | APPLE_SIGNING_CERTIFICATE_BASE64 and APPLE_SIGNING_CERTIFICATE_PASSWORD, plus APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD and APPLE_TEAM_ID or APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER |
-| Windows | Choose unsigned explicitly if approved. Auto uses PFX when available and warns otherwise. PFX requires WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD. Azure Artifact Signing requires AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and variables AZURE_SIGN_ENDPOINT, AZURE_SIGN_ACCOUNT, AZURE_SIGN_PROFILE, WIN_PUBLISHER_NAME. SSL.com eSigner requires ESIGNER_STOREPASS (username and password joined by a vertical bar), ESIGNER_TOTP (base64), ESIGNER_CREDENTIAL_ID and variable WIN_PUBLISHER_NAME. Explicit signing failures block upload. |
+| Windows | Choose unsigned explicitly if approved. Auto requires a configured PFX and fails if it is unavailable. Signed rehearsals require a signing provider. PFX requires WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD. Azure Artifact Signing requires AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET and variables AZURE_SIGN_ENDPOINT, AZURE_SIGN_ACCOUNT, AZURE_SIGN_PROFILE, WIN_PUBLISHER_NAME. SSL.com eSigner requires ESIGNER_STOREPASS (username and password joined by a vertical bar), ESIGNER_TOTP (base64), ESIGNER_CREDENTIAL_ID and variable WIN_PUBLISHER_NAME. Explicit signing failures block upload. |
 | Storage | CLOUDFLARE_R2_RELEASES_BUCKET, CLOUDFLARE_R2_RELEASES_URL, CLOUDFLARE_R2_RELEASES_AK, CLOUDFLARE_R2_RELEASES_SK. Use the default https://releases.open-design.ai origin. |
 | Stable only | Workflow GitHub token with contents write, SENTRY_AUTH_TOKEN for source maps, optional FEISHU_DESKTOP_NOTIFY_WEBHOOK and FEISHU_DESKTOP_NOTIFY_SECRET when notifications are enabled |
 
-Signed rehearsal and pilot publication are separate authorizations. Replace azure with pfx, sslcom or unsigned only according to the approved signing plan.
+Signed rehearsal and pilot publication are separate authorizations. Replace azure with pfx or sslcom according to the approved signing plan. Only an explicitly approved Windows unsigned publication may use windows_signing=unsigned. A signed rehearsal requires Apple signing and notarization plus Windows signing. Missing credentials or invalid signatures stop the build. Download all three public signed-* artifacts within three days and check the commit in each artifact name. Verify the embedded app signatures, Apple ticket and Windows publisher on devices. Publication rebuilds the packages. Record and independently verify the final hashes and signatures again.
 
 ```bash
 gh workflow run desktop-release.yml --repo nexu-io/openmotion --ref main -f channel=pilot -f publish=false -f sign=true -f notarize=true -f include_mac_x64=true -f windows_signing=azure
+gh run download "$RUN_ID" --repo nexu-io/openmotion -p 'signed-*' -D "$TMPDIR/signed-$RUN_ID"
+for dir in "$TMPDIR/signed-$RUN_ID"/signed-*; do (cd "$dir" && shasum -a 256 -c SHA256SUMS.txt) || exit 1; done
+# Only after device acceptance and publication approval
 gh workflow run desktop-release.yml --repo nexu-io/openmotion --ref main -f channel=pilot -f publish=true -f sign=true -f notarize=true -f include_mac_x64=true -f windows_signing=azure
 ```
 
-Pilot writes only under https://releases.open-design.ai/open-motion/desktop/pilot-081186451c11c0312b18e8d4dddd59ee/ including both Mac DMGs and ZIPs, Windows Setup and Portable, blockmaps, three staging manifests and pilot.yml and pilot-mac.yml. It skips GitHub Releases, source map upload and notifications. Verify each public manifest against the reviewed version, sizes, SHA-512 and architecture before sharing links. Check platform signatures and Apple notarization independently. Writes across platforms are not transactional.
+Pilot writes only under https://releases.open-design.ai/open-motion/desktop/pilot-081186451c11c0312b18e8d4dddd59ee/ including both Mac DMGs and ZIPs, Windows Setup, version reservations under versions/, blockmaps, three staging manifests and pilot.yml and pilot-mac.yml. It skips GitHub Releases, source map upload and notifications. Verify each public manifest against the reviewed version, sizes, SHA-512 and architecture before sharing links. Check platform signatures and Apple notarization independently. Writes across platforms are not transactional. The workflow requires a current AWS CLI with conditional PutObject, list access restricted to the pilot prefix and support for If-None-Match on the existing storage endpoint. Desktop verification precedes uploads. Each publication reserves a strictly higher version under versions/ before builds and never overwrites binary keys. A failed run can consume a version. Never delete reservations. If the endpoint or permissions reject the operation, stop and report it.
 
 ## Pause, withdraw and recover
 
-These are production operations. Obtain separate approval, record the live manifests, stop concurrent writers and confirm the affected version first. Use an approved operator shell with AWS CLI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, RELEASE_S3_ENDPOINT and RELEASE_BUCKET already configured. Restrict the operator policy to the exact prefix from desktop/pilot-path.txt, currently open-motion/desktop/pilot-081186451c11c0312b18e8d4dddd59ee/ and allow reads from stable only for promotion. Use the locked desktop dependencies. Cancel only the identified active pilot run. Pause removes both active feeds. Withdrawal also removes the specified version's installers, archives, blockmaps and staging manifests. A missing feed produces an update-check error. Caches and already downloaded copies can survive withdrawal.
+These are production operations. Obtain separate approval, record the live manifests, stop concurrent writers and confirm the affected version first. Use an approved operator shell with AWS CLI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, RELEASE_S3_ENDPOINT and RELEASE_BUCKET already configured. Restrict the operator policy to the exact prefix from desktop/pilot-path.txt, currently open-motion/desktop/pilot-081186451c11c0312b18e8d4dddd59ee/ and allow reads from stable only for promotion. Use the locked desktop dependencies. Cancel only the identified active pilot run. Run the tool from a clean writable operator directory outside the checkout, with REPO set to the reviewed repository root. It reads both feeds and checks their expected version before any remote change. Keep the local pilot-snapshot-* directory until recovery is complete. Pause archives both feeds under paused/VERSION/ and removes only the two active feeds. An absent feed produces an update-check error, while installed apps remain usable. Withdrawal removes only the selected version's binaries and blockmaps. It leaves all feeds, staging files, archived manifests and version reservations intact. Caches and previously downloaded copies may survive. Coordinate a single writer throughout. If a partial write leaves inconsistent feeds, stop for manual reconciliation.
 
 ```bash
+# Cancel an in-flight pilot run only if one is active
 gh run cancel "$RUN_ID" --repo nexu-io/openmotion
-node desktop/scripts/pilot-control.mjs pause 0.2.2 --apply
-node desktop/scripts/pilot-control.mjs withdraw 0.2.2 --apply
+# Example A, remove an older release while 0.2.3 stays active
+node "$REPO/desktop/scripts/pilot-control.mjs" withdraw 0.2.3 0.2.2 --apply
+# Example B, stop an active 0.2.2 feed, then optionally remove its packages
+node "$REPO/desktop/scripts/pilot-control.mjs" pause 0.2.2 --apply
+node "$REPO/desktop/scripts/pilot-control.mjs" withdraw paused:0.2.2 0.2.2 --apply
 ```
 
 Never reissue an existing version or restore an older manifest as a rollback. Put the fix or last known good code in a reviewed higher version such as 0.2.3, update both desktop package files, rerun verification and obtain approval. After merge, verify main resolves to that version before running the following command.
 
 ```bash
+cd "$REPO"
 test "$(node -p 'require("./desktop/package.json").version')" = 0.2.3 &&
 gh workflow run desktop-release.yml --repo nexu-io/openmotion --ref main -f channel=pilot -f publish=true -f sign=true -f notarize=true -f include_mac_x64=true -f windows_signing=azure
 ```
 
 ## Graduate without reinstalling
 
-Publish a strictly higher stable version with the same signing identity under separate stable authorization. This writes the public stable prefix, creates the desktop-vVERSION GitHub Release and tag, and can upload source maps and send configured notifications. Verify the stable release first. The promotion tool checks the exact file set and SHA-512, copies stable binaries to pilot, then exposes the stable manifests under pilot names. Clients install a normal higher version and subsequently poll stable. Keep this bridge available for returning clients. Continue mirroring later approved stable versions for stragglers if needed. Blockmaps are optional for this transition and clients may fetch full packages. The example assumes the highest pilot was 0.2.2.
+Publish a strictly higher stable version with the same signing identity under separate stable authorization. This writes the public stable prefix, creates the desktop-vVERSION GitHub Release and tag, and can upload source maps and send configured notifications. Verify the stable release first. The promotion tool checks the exact file set and SHA-512, copies stable binaries to pilot, then exposes the manifests under pilot names. It rewrites the Windows feed to carry only Setup and its matching top-level path and SHA-512, even when stable offers additional Windows formats. Clients install a normal higher version and subsequently poll stable. Keep this bridge available for returning clients. Continue mirroring later approved stable versions for stragglers if needed. Blockmaps are optional for this transition and clients may fetch full packages. The example assumes the highest pilot was 0.2.2.
 
 ```bash
 gh workflow run desktop-release.yml --repo nexu-io/openmotion --ref main -f channel=stable -f publish=true -f sign=true -f notarize=true -f include_mac_x64=true -f windows_signing=azure
 # After stable verification and separate approval for the pilot bridge
-node desktop/scripts/pilot-control.mjs promote 0.2.3 --apply
+# From the clean operator directory. Use paused:0.2.2 if paused.
+node "$REPO/desktop/scripts/pilot-control.mjs" promote 0.2.2 0.2.3 --apply
 ```

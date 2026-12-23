@@ -48,6 +48,7 @@ jobs:
           next=$(node -p 'require("./desktop/package.json").version.replace(/[0-9]+$/, n => Number(n)+1)')
           extra=()
           if [[ "$TARGET" == mac:* ]]; then extra+=(-c.mac.sign=scripts/sign-verification.cjs); fi
+          if [[ "$TARGET" == win:* ]]; then extra+=(-c.win.target=nsis); fi
           for dir in candidate upgrade; do
             npm --prefix desktop run "pack:$TARGET" -- "${extra[@]}" \
               -c.extraMetadata.version="$version" -c.extraMetadata.openmotionChannel=stable \
@@ -59,7 +60,8 @@ jobs:
           for dir in candidate upgrade; do
             (
               cd "desktop/$dir"
-              for file in *.dmg *.exe *.zip; do
+              if compgen -G "*Portable*" >/dev/null; then exit 1; fi
+              for file in *.dmg *Setup*.exe *.zip; do
                 if [[ -f "$file" ]]; then
                   python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest(), " ", sys.argv[1], sep="")' "$file"
                 fi
@@ -73,7 +75,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
           path: |
-            desktop/candidate/*.exe
+            desktop/candidate/*Setup*.exe
             desktop/candidate/*.dmg
             desktop/candidate/*.zip
             desktop/candidate/SHA256SUMS.txt

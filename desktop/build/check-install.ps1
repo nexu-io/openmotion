@@ -42,10 +42,16 @@ function Resolve-InstallDirectory([string]$Path) {
 
 $candidate = [IO.File]::ReadAllText((Join-Path $PSScriptRoot "candidate.txt"), [Text.Encoding]::Unicode)
 $target = Resolve-InstallDirectory $candidate
+$owned = @()
 $locations = @("$env:LOCALAPPDATA\Programs\Open Design")
 foreach ($view in 'Registry32','Registry64') {
     foreach ($hive in 'CurrentUser','LocalMachine') {
         $root = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+        $registration = $root.OpenSubKey('Software\4b7b26da-c89d-5897-9447-17d03df10979')
+        if ($registration) {
+            $installed = $registration.GetValue('InstallLocation')
+            if ($installed) { $owned += $installed.Trim('"') }
+        }
         $entry = $root.OpenSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\Open Design-release-stable-win')
         if ($entry) {
             $location = $entry.GetValue('InstallLocation')
@@ -60,3 +66,18 @@ foreach ($location in $locations | Select-Object -Unique) {
         exit 42
     }
 }
+
+# Include hidden entries. Only a matching product registration and installed
+# application can authorize reusing a nonempty destination.
+try {
+    $entries = [IO.Directory]::GetFileSystemEntries($candidate)
+} catch [IO.DirectoryNotFoundException] {
+    exit 0
+}
+if (!$entries.Length) { exit 0 }
+foreach ($location in $owned) {
+    if ((Resolve-InstallDirectory $location) -eq $target -and
+        [IO.File]::Exists((Join-Path $candidate 'OpenDesign.exe')) -and
+        [IO.File]::Exists((Join-Path $candidate 'resources\app.asar'))) { exit 0 }
+}
+exit 44
