@@ -182,8 +182,12 @@ if windows:
     link = Path(os.environ['RUNNER_TEMP']) / 'alias'
     run('cmd', '/c', 'mklink', '/J', link, bundle(old))
     for path in [bundle(old), apps, bundle(old) / 'nested', link, link / 'child']:
-        result = subprocess.run([candidate, '/S', '/currentuser', '/D=' + str(path)], timeout=90)
-        assert result.returncode == 42, (path, result.returncode)
+        # NSIS requires /D last, with no surrounding quotes even for spaces.
+        result = subprocess.run(f'"{candidate}" /S /currentuser /D={path}', timeout=90)
+        if result.returncode != 42:
+            print('Unexpected installer exit', result.returncode, flush=True)
+            print(ps("Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000} -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { $_.Properties[0].Value; $_.Properties[3].Value; $_.Properties[6].Value }"))
+            raise RuntimeError('Legacy directory was not cleanly rejected')
         record('blocked ' + path.name)
 install(new, candidate)
 check_version(version)
