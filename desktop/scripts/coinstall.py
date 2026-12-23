@@ -241,7 +241,11 @@ launch(old, True)
 stop(new)
 subprocess.run(['node', 'scripts/local-upgrade.mjs', version, upgrade], check=True)
 payload = Path('download.exe' if windows else 'download.zip').resolve()
-install(new, payload)
+if windows:
+    subprocess.run([payload, '--updated', '/S'], check=True, timeout=240)
+    record('silent updater completed in original directory')
+else:
+    install(new, payload)
 check_version(upgrade)
 launch(new)
 capture('upgraded')
@@ -250,6 +254,29 @@ uninstall(new)
 stop(old)
 launch(old, True)
 stop(old)
+if windows:
+    # Use a disposable profile-shaped path under the runner temp directory.
+    # Never create user accounts or alter the real runner profile.
+    custom = Path(os.environ['RUNNER_TEMP']) / 'Users' / '\u6d4b\u8bd5 User' / 'AppData/Local/Programs/OpenDesign'
+    custom.parent.mkdir(parents=True)
+    assert not custom.exists() and not bundle(new).exists()
+    subprocess.run(f'"{candidate}" /currentuser /S /D={custom}', check=True, timeout=240)
+    for expected in (version, upgrade):
+        if expected == upgrade:
+            subprocess.run([payload, '--updated', '/S'], check=True, timeout=240)
+        assert not bundle(new).exists()
+        executable = custom / 'OpenDesign.exe'
+        assert executable.is_file(), executable
+        actual = ps(f"(Get-Item -LiteralPath '{executable}').VersionInfo.ProductVersion")
+        assert actual.split('.')[:3] == expected.split('.'), (expected, actual)
+        assert ps(rf"(Get-ItemProperty -LiteralPath 'HKCU:\Software\4b7b26da-c89d-5897-9447-17d03df10979').InstallLocation -eq '{custom}'") == 'True'
+        record('Chinese and space path registered ' + expected)
+    subprocess.run([next(custom.glob('*ninstall*.exe')), '/currentuser', '/S'], check=True, timeout=180)
+    deadline = time.monotonic() + 120
+    while custom.exists() and time.monotonic() < deadline:
+        time.sleep(1)
+    assert not custom.exists()
+    record('removed custom installation')
 install(new, candidate)
 launch(new)
 uninstall(old)
