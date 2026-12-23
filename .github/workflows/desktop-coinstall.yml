@@ -52,7 +52,7 @@ jobs:
             npm --prefix desktop run "pack:$TARGET" -- "${extra[@]}" \
               -c.extraMetadata.version="$version" -c.extraMetadata.openmotionChannel=stable \
               -c.directories.output="$dir" -c.publish.provider=generic -c.publish.channel=pilot \
-              -c.publish.url=https://releases.open-design.ai/open-motion/desktop/pilot
+              -c.publish.url="https://releases.open-design.ai/open-motion/desktop/$(cat desktop/pilot-path.txt)"
             version="$next"
           done
           echo 'Verification only. macOS ad hoc, Windows unsigned. No Developer ID, notarization or Authenticode.' >> "$GITHUB_STEP_SUMMARY"

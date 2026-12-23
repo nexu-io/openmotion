@@ -6,7 +6,7 @@ import {
 import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
 import type { DesktopUpdateState } from '../../shared/platform-host.ts';
 
-declare const __OPENMOTION_PILOT__: boolean;
+declare const __OPENMOTION_PILOT__: string;
 export type UpdateFeedChannel = 'stable' | 'test' | 'pilot';
 
 export type GenericUpdateFeedOptions = {
@@ -147,8 +147,9 @@ export function resolveUpdateFeedConfig(options?: {
   allowLocalDevLoopback?: boolean;
 }): GenericUpdateFeedOptions {
   const scopeChannel: HostReleaseChannel = options?.channel ?? 'stable';
-  const feedChannel = scopeChannel === 'stable' && typeof __OPENMOTION_PILOT__ !== 'undefined' && __OPENMOTION_PILOT__
-    ? 'pilot' : normalizeUpdateChannel(scopeChannel);
+  const pilotPath = scopeChannel === 'stable' && typeof __OPENMOTION_PILOT__ !== 'undefined'
+    ? __OPENMOTION_PILOT__ : '';
+  const feedChannel = pilotPath ? 'pilot' : normalizeUpdateChannel(scopeChannel);
   const allowLocalDevLoopback = Boolean(options?.allowLocalDevLoopback);
   const rawOverride = options?.feedUrl?.trim();
 
@@ -168,7 +169,7 @@ export function resolveUpdateFeedConfig(options?: {
     };
   }
 
-  const defaultUrl = `${DEFAULT_UPDATE_BASE_URL.replace(/\/+$/, '')}/${feedChannel}`;
+  const defaultUrl = `${DEFAULT_UPDATE_BASE_URL.replace(/\/+$/, '')}/${pilotPath || feedChannel}`;
   if (!isUrlInAllowedDomainScope(defaultUrl, { channel: scopeChannel, allowLocalDevLoopback })) {
     throw new Error(
       `Default update feed URL is outside allowed domain scope for channel "${scopeChannel}": ${defaultUrl}`,

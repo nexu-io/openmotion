@@ -1,6 +1,6 @@
 # Desktop pilot operations
 
-Pilot is an unlisted, **publicly readable** feed. Only pilot builds poll it. Anyone with a URL can fetch an installer. If the cohort requires an access list, stop before publication and arrange authenticated distribution. GitHub Actions artifacts on this public repository also have repository-wide read visibility. Never include accounts, secrets or real projects in evidence.
+Pilot is an unlisted, **publicly readable** feed. Operations distributes direct links to roughly 100 recipients across Windows x64, Apple Silicon and Intel Mac according to measured platform shares. Keep every platform represented. The random directory is a persistent routing identifier stored in desktop/pilot-path.txt and visible in the repository. Never rotate it for an existing cohort or add a public listing, website entry or directory index. Updates need no login. Only pilot builds poll it. Anyone with a URL can fetch an installer. If the cohort requires an access list, stop before publication and arrange authenticated distribution. GitHub Actions artifacts on this public repository also have repository-wide read visibility. Never include accounts, secrets or real projects in evidence.
 
 Pilot uses the stable shell identity, policies and signed configuration. Only its compiled update path and manifest names differ. Do not install it alongside another version of this shell, including test. Legacy Open Design 0.27.4 is a separate application. Install the legacy client first in its own default directory. Its installer cannot protect the new client if someone later selects an overlapping path. Keep both clients' defaults.
 
@@ -35,7 +35,7 @@ gh workflow run desktop-release.yml --repo nexu-io/openmotion --ref main -f chan
 gh workflow run desktop-release.yml --repo nexu-io/openmotion --ref main -f channel=pilot -f publish=true -f sign=true -f notarize=true -f include_mac_x64=true -f windows_signing=azure
 ```
 
-Pilot writes only under https://releases.open-design.ai/open-motion/desktop/pilot/ including both Mac DMGs and ZIPs, Windows Setup and Portable, blockmaps, three staging manifests and pilot.yml and pilot-mac.yml. It skips GitHub Releases, source map upload and notifications. Verify each public manifest against the reviewed version, sizes, SHA-512 and architecture before sharing links. Check platform signatures and Apple notarization independently. Writes across platforms are not transactional.
+Pilot writes only under https://releases.open-design.ai/open-motion/desktop/pilot-081186451c11c0312b18e8d4dddd59ee/ including both Mac DMGs and ZIPs, Windows Setup and Portable, blockmaps, three staging manifests and pilot.yml and pilot-mac.yml. It skips GitHub Releases, source map upload and notifications. Verify each public manifest against the reviewed version, sizes, SHA-512 and architecture before sharing links. Check platform signatures and Apple notarization independently. Writes across platforms are not transactional.
 
 ## Pause, withdraw and recover
 
