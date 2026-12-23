@@ -143,10 +143,15 @@ def launch(name, protocol=False):
 def uninstall(name):
     if windows:
         exe = next(bundle(name).glob('*ninstall*.exe'))
-        subprocess.run([exe, '/currentuser', '/S', '_?=' + str(bundle(name))], timeout=180, check=True)
+        # NSIS copies the uninstaller to a temporary location and returns
+        # before the child exits. Let it resolve its own install directory.
+        subprocess.run([exe, '/currentuser', '/S'], timeout=180, check=True)
+        deadline = time.monotonic() + 120
+        while binary(name).exists() and time.monotonic() < deadline:
+            time.sleep(1)
     else:
         shutil.rmtree(bundle(name))
-    assert not binary(name).exists()
+    assert not binary(name).exists(), binary(name)
     record('uninstall ' + name)
 
 
