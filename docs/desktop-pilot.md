@@ -39,7 +39,7 @@ Pilot writes only under https://releases.open-design.ai/open-motion/desktop/pilo
 
 ## Pause, withdraw and recover
 
-These are production operations. Obtain separate approval, record the live manifests, stop concurrent writers and confirm the affected version first. Use an approved operator shell with AWS CLI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, RELEASE_S3_ENDPOINT and RELEASE_BUCKET already configured. Restrict writes to open-motion/desktop/pilot/ and allow reads from stable only for promotion. Use the locked desktop dependencies. Cancel only the identified active pilot run. Pause removes both active feeds. Withdrawal also removes the specified version's installers, archives, blockmaps and staging manifests. A missing feed produces an update-check error. Caches and already downloaded copies can survive withdrawal.
+These are production operations. Obtain separate approval, record the live manifests, stop concurrent writers and confirm the affected version first. Use an approved operator shell with AWS CLI, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, RELEASE_S3_ENDPOINT and RELEASE_BUCKET already configured. Restrict the operator policy to the exact prefix from desktop/pilot-path.txt, currently open-motion/desktop/pilot-081186451c11c0312b18e8d4dddd59ee/ and allow reads from stable only for promotion. Use the locked desktop dependencies. Cancel only the identified active pilot run. Pause removes both active feeds. Withdrawal also removes the specified version's installers, archives, blockmaps and staging manifests. A missing feed produces an update-check error. Caches and already downloaded copies can survive withdrawal.
 
 ```bash
 gh run cancel "$RUN_ID" --repo nexu-io/openmotion

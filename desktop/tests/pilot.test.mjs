@@ -17,6 +17,9 @@ test('pilot is isolated from test and stable and retains release version semanti
   assert.equal(resolveDesktopReleaseVersion({ baseVersion: version, channel: 'pilot', runNumber: 7 }).version, version);
   const pilotPath = readFileSync(join(desktop, 'pilot-path.txt'), 'utf8').trim();
   assert.match(pilotPath, /^pilot-[a-f0-9]{32}$/);
+  const guide = readFileSync(join(desktop, '../docs/desktop-pilot.md'), 'utf8');
+  assert.ok(guide.includes('currently open-motion/desktop/' + pilotPath + '/'));
+  assert.ok(!guide.includes('open-motion/desktop/pilot/'));
   globalThis.__OPENMOTION_PILOT__ = pilotPath;
   try {
     assert.deepEqual(resolveUpdateFeedConfig({ channel: 'stable' }), {
