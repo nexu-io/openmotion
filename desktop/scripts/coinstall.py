@@ -254,22 +254,33 @@ uninstall(new)
 stop(old)
 launch(old, True)
 stop(old)
+install(new, candidate)
+launch(new)
+uninstall(old)
+stop(new)
+launch(new, True)
+record('surviving new client')
+
 if windows:
-    # Use a disposable profile-shaped path under the runner temp directory.
-    # Never create user accounts or alter the real runner profile.
+    stop(new)
+    uninstall(new)
+    # Exercise the same Unicode destination a profile under Users would
+    # supply, without changing the hosted account or creating new users.
+    registration = r'HKCU:\Software\4b7b26da-c89d-5897-9447-17d03df10979'
     custom = Path(os.environ['RUNNER_TEMP']) / 'Users' / '\u6d4b\u8bd5 User' / 'AppData/Local/Programs/OpenDesign'
     custom.parent.mkdir(parents=True)
     assert not custom.exists() and not bundle(new).exists()
-    subprocess.run(f'"{candidate}" /currentuser /S /D={custom}', check=True, timeout=240)
-    for expected in (version, upgrade):
-        if expected == upgrade:
-            subprocess.run([payload, '--updated', '/S'], check=True, timeout=240)
+    # A registered destination can contain spaces independently of NSIS
+    # command-line parsing. Exercise the real installer and updater there.
+    ps(rf"New-Item -Path '{registration}' -Force | Out-Null; Set-ItemProperty -LiteralPath '{registration}' -Name InstallLocation -Value '{custom}'")
+    for expected, argv in [(version, [candidate, '/currentuser', '/S']), (upgrade, [payload, '--updated', '/S'])]:
+        subprocess.run(argv, check=True, timeout=240)
         assert not bundle(new).exists()
         executable = custom / 'OpenDesign.exe'
         assert executable.is_file(), executable
         actual = ps(f"(Get-Item -LiteralPath '{executable}').VersionInfo.ProductVersion")
         assert actual.split('.')[:3] == expected.split('.'), (expected, actual)
-        assert ps(rf"(Get-ItemProperty -LiteralPath 'HKCU:\Software\4b7b26da-c89d-5897-9447-17d03df10979').InstallLocation -eq '{custom}'") == 'True'
+        assert ps(rf"(Get-ItemProperty -LiteralPath '{registration}').InstallLocation -eq '{custom}'") == 'True'
         record('Chinese and space path registered ' + expected)
     subprocess.run([next(custom.glob('*ninstall*.exe')), '/currentuser', '/S'], check=True, timeout=180)
     deadline = time.monotonic() + 120
@@ -277,9 +288,16 @@ if windows:
         time.sleep(1)
     assert not custom.exists()
     record('removed custom installation')
-install(new, candidate)
-launch(new)
-uninstall(old)
-stop(new)
-launch(new, True)
-record('surviving new client')
+
+    # Independently record how the pinned builder parses a raw /D with spaces.
+    subprocess.run(f'"{candidate}" /currentuser /S /D={custom}', check=True, timeout=240)
+    actual = ps(rf"[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((Get-ItemProperty -LiteralPath '{registration}').InstallLocation))")
+    import base64
+    location = Path(base64.b64decode(actual).decode('utf8'))
+    print('Raw /D registered', ascii(str(location)), 'requested', ascii(str(custom)), flush=True)
+    assert (location / 'OpenDesign.exe').exists()
+    if location == custom:
+        record('raw /D matched requested path')
+    else:
+        record('WARNING raw /D differed from requested path')
+        raise AssertionError('Raw /D path mismatch')
