@@ -185,7 +185,8 @@ if windows:
         # NSIS requires /D last, with no surrounding quotes even for spaces.
         result = subprocess.run(f'"{candidate}" /S /currentuser /D={path}', timeout=90)
         if result.returncode != 42:
-            print('Unexpected installer exit', result.returncode, flush=True)
+            print('Unexpected installer exit', result.returncode, path,
+                  'default installed', binary(new).exists(), 'overlap', (path / 'OpenDesign.exe').exists(), flush=True)
             print(ps("Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000} -ErrorAction SilentlyContinue | Select-Object -First 3 | ForEach-Object { $_.Properties[0].Value; $_.Properties[3].Value; $_.Properties[6].Value }"))
             raise RuntimeError('Legacy directory was not cleanly rejected')
         record('blocked ' + path.name)
