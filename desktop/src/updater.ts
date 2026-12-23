@@ -6,7 +6,8 @@ import {
 import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
 import type { DesktopUpdateState } from '../../shared/platform-host.ts';
 
-export type UpdateFeedChannel = 'stable' | 'test';
+declare const __OPENMOTION_PILOT__: boolean;
+export type UpdateFeedChannel = 'stable' | 'test' | 'pilot';
 
 export type GenericUpdateFeedOptions = {
   provider: 'generic';
@@ -128,7 +129,7 @@ export function resolvePackagedReleaseChannel(options: {
       options.appUpdateYmlContent,
     );
     if (channelMatch?.[1]) {
-      return channelMatch[1].toLowerCase() as UpdateFeedChannel;
+      return channelMatch[1].toLowerCase() as 'test' | 'stable';
     }
     const urlMatch = /^\s*url\s*:\s*['"]?([^\s'"]+)['"]?\s*$/im.exec(options.appUpdateYmlContent);
     if (urlMatch?.[1]) {
@@ -146,7 +147,8 @@ export function resolveUpdateFeedConfig(options?: {
   allowLocalDevLoopback?: boolean;
 }): GenericUpdateFeedOptions {
   const scopeChannel: HostReleaseChannel = options?.channel ?? 'stable';
-  const feedChannel = normalizeUpdateChannel(scopeChannel);
+  const feedChannel = scopeChannel === 'stable' && typeof __OPENMOTION_PILOT__ !== 'undefined' && __OPENMOTION_PILOT__
+    ? 'pilot' : normalizeUpdateChannel(scopeChannel);
   const allowLocalDevLoopback = Boolean(options?.allowLocalDevLoopback);
   const rawOverride = options?.feedUrl?.trim();
 

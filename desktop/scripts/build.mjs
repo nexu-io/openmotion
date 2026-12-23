@@ -188,7 +188,10 @@ export async function buildDesktop(options = {}) {
       sourcemap: 'external',
       nodePaths: [desktopNodeModules],
       external: ['electron', 'electron-updater'],
-      define: anchors.define,
+      define: {
+        ...anchors.define,
+        __OPENMOTION_PILOT__: JSON.stringify((options.env ?? process.env).OPENMOTION_RELEASE_CHANNEL === "pilot"),
+      },
       banner: {
         js: "import { createRequire as __desktopCreateRequire } from 'node:module'; const require = __desktopCreateRequire(import.meta.url);",
       },

@@ -30,6 +30,7 @@ on:
         options:
           - test
           - stable
+          - coinstall
       publish:
         description: Upload packaged installers directly to releases.open-design.ai object storage
         required: false
@@ -65,7 +66,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  coinstall:
+    if: github.event_name == 'workflow_dispatch' && inputs.channel == 'coinstall' && !inputs.publish
+    uses: ./.github/workflows/desktop-coinstall.yml
+
   prepare:
+    if: inputs.channel != 'coinstall'
     name: Resolve Release Context & Matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 5
