@@ -3,7 +3,13 @@
   Page custom CheckSelection
   Function CheckSelection
     Call CheckLegacyPath
-    StrCmp $0 0 continueSelection
+    StrCmp $0 0 checkFinalSelection unsafeSelection
+    checkFinalSelection:
+      ; Builder normally invokes this from the next page's pre-handler.
+      Call instFilesPre
+      Call CheckLegacyPath
+      StrCmp $0 0 continueSelection
+    unsafeSelection:
     MessageBox MB_ICONSTOP|MB_OK "Choose a folder outside the existing Open Design installation and its parents. Setup could not verify a separate installation."
     SetErrorLevel $0
     Quit
@@ -31,15 +37,15 @@
         StrCpy $0 43
     FunctionEnd
 
-    ; Abort the install thread before uninstallOldVersion. Quit is only
-    ; appropriate on the UI thread and can crash during a silent install.
-    Section "-Protect Open Design"
-      Call CheckLegacyPath
-      StrCmp $0 0 safe
-      MessageBox MB_ICONSTOP|MB_OK "Cannot verify a separate installation folder. Setup will stop." /SD IDOK
-      SetErrorLevel $0
-      Abort
-      safe:
-    SectionEnd
   !endif
+!macroend
+
+; Reject silent overrides on the main thread before the installer starts.
+!macro customInit
+  IfSilent 0 doneCheckingPath
+  Call CheckLegacyPath
+  StrCmp $0 0 doneCheckingPath
+  SetErrorLevel $0
+  Quit
+  doneCheckingPath:
 !macroend
