@@ -49,3 +49,17 @@
   Quit
   doneCheckingPath:
 !macroend
+
+; NSIS consumes a trailing /D= argument before .onInit. Validate that raw
+; destination before initMultiUser selects a registered or default location.
+!macro preInit
+  !ifndef BUILD_UNINSTALLER
+    StrCmp $INSTDIR "" doneCheckingOverride
+    Call CheckLegacyPath
+    StrCmp $0 0 doneCheckingOverride
+    MessageBox MB_ICONSTOP|MB_OK "Cannot verify a separate installation folder. Setup will stop." /SD IDOK
+    SetErrorLevel $0
+    Quit
+    doneCheckingOverride:
+  !endif
+!macroend
