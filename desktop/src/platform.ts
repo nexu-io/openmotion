@@ -46,6 +46,7 @@ export function buildMainWindowOptions(input: {
   theme?: 'light' | 'dark';
   linuxCustomTitleBar?: boolean;
   preloadPath: string;
+  cloudShell?: boolean;
   iconPath?: string;
   bounds?: Partial<WindowBounds>;
   partition?: string;
@@ -84,6 +85,7 @@ export function buildMainWindowOptions(input: {
     ...(input.iconPath ? { icon: input.iconPath } : {}),
     webPreferences: {
       preload: input.preloadPath,
+      additionalArguments: input.cloudShell ? ['--om-cloud-shell'] : [],
       ...(input.partition ? { partition: input.partition } : {}),
       contextIsolation: true,
       nodeIntegration: false,

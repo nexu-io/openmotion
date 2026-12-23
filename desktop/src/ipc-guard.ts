@@ -1,3 +1,4 @@
+import { CLOUD_ORIGIN, isCloudDocument } from './cloud-studio.ts';
 import {
   DEFAULT_STUDIO_URLS,
   isUrlInAllowedDomainScope,
@@ -81,6 +82,7 @@ export type PrivilegedIpcGuardOptions = {
   explicitTestStudioOrigin?: string;
   /** True while an explicit in-window login fallback session is active (denies privileged IPC). */
   inWindowAuthFallbackActive?: boolean;
+  trustedDocument?: boolean;
 };
 
 export type PrivilegedIpcAuthSuccess = {
@@ -179,6 +181,7 @@ export function resolveAllowedStudioOrigins(options: {
   allowLocalDevLoopback?: boolean;
   explicitTestStudioOrigin?: string;
 }): Set<string> {
+  if (options.channel === 'stable') return new Set([CLOUD_ORIGIN]);
   const allowLocalDev = Boolean(options.allowLocalDevLoopback && options.channel === 'dev');
   const explicitOrigin = normalizeExplicitTestStudioOrigin(
     options.explicitTestStudioOrigin,
@@ -284,6 +287,11 @@ export function authorizePrivilegedIpcSender(
     parsed = new URL(rawUrl);
   } catch {
     return hostErr('ORIGIN_DENIED', 'IPC sender frame URL is invalid');
+  }
+
+  if (options.trustedDocument === false ||
+      ((options.channel === 'stable' || parsed.origin === CLOUD_ORIGIN) && !isCloudDocument(rawUrl))) {
+    return hostErr('ORIGIN_DENIED', 'IPC requires a trusted Studio document');
   }
 
   if (parsed.pathname === '/auth' || parsed.pathname.startsWith('/auth/')) {

@@ -1,3 +1,4 @@
+import { CLOUD_ORIGIN, isCloudDocument } from './cloud-studio.ts';
 import { existsSync, statSync } from 'node:fs';
 import type { DesktopUpdateState } from '../../shared/platform-host.ts';
 
@@ -551,6 +552,7 @@ export function isSafeHistoryNavigationTarget(
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     return false;
   }
+  if (parsed.origin === CLOUD_ORIGIN && !isCloudDocument(rawUrl)) return false;
   if (!allowedOrigins.has(parsed.origin)) {
     return false;
   }

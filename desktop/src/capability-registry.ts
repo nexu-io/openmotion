@@ -64,7 +64,13 @@ export type CapabilityEventMessage = {
 
 export type CapabilityEventSink = (message: CapabilityEventMessage) => void;
 
+const CLOUD_METHODS = new Map<string, readonly string[]>([
+  ['window', ['getChromeState', 'setTheme', 'minimize', 'toggleMaximize', 'close', 'openExternal', 'rendererReady']],
+  ['account', ['startBrowserLogin', 'cancelLogin', 'getLoginState', 'openBillingPortal', 'openInWindowLogin', 'refresh']],
+]);
+
 export type CapabilityRegistryOptions = {
+  cloudOnly?: boolean;
   sinks?: readonly CapabilityEventSink[];
   onInternalError?: (info: { capability: string; method: string; error: unknown }) => void;
 };
@@ -109,7 +115,10 @@ export class CapabilityRegistry {
     error: unknown;
   }) => void;
 
+  private readonly cloudOnly: boolean;
+
   constructor(options: CapabilityRegistryOptions = {}) {
+    this.cloudOnly = Boolean(options.cloudOnly);
     this.onInternalError = options.onInternalError;
     for (const sink of options.sinks ?? []) {
       this.sinks.add(sink);
@@ -122,6 +131,12 @@ export class CapabilityRegistry {
     }
     if (typeof module.version !== 'string' || !module.version.trim()) {
       throw new Error(`Capability module "${module.name}" version must be a non-empty string`);
+    }
+    if (this.cloudOnly) {
+      const allowed = CLOUD_METHODS.get(module.name);
+      if (!allowed) return this;
+      const methods = Object.fromEntries(Object.entries(module.methods).filter(([method]) => allowed.includes(method)));
+      module = { ...module, methods };
     }
     this.modules.set(module.name, module);
     return this;
@@ -174,7 +189,7 @@ export class CapabilityRegistry {
   }
 
   emit(capability: string, event: string, payload: unknown): void {
-    if (!capability || !event) return;
+    if (!capability || !event || (this.cloudOnly && !this.modules.has(capability))) return;
     const message: CapabilityEventMessage = { capability, event, payload };
     for (const sink of this.sinks) {
       try {
