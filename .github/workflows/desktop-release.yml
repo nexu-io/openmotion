@@ -386,7 +386,9 @@ jobs:
           fi
 
           PUBLIC_ORIGIN="${RELEASE_PUBLIC_ORIGIN%/}"
-          FEED_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${OPENMOTION_RELEASE_CHANNEL}"
+          FEED_DIR="$OPENMOTION_RELEASE_CHANNEL"
+          if [[ "$FEED_DIR" == pilot ]]; then FEED_DIR="$(cat desktop/pilot-path.txt)"; fi
+          FEED_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}"
 
           SIGNING_KEYCHAIN_PATH=""
           SIGNING_CERT_P12=""
@@ -498,7 +500,9 @@ jobs:
             EXTRA_WIN_ARGS+=(-c.win.target=nsis)
           fi
           PUBLIC_ORIGIN="${RELEASE_PUBLIC_ORIGIN%/}"
-          FEED_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${OPENMOTION_RELEASE_CHANNEL}"
+          FEED_DIR="$OPENMOTION_RELEASE_CHANNEL"
+          if [[ "$FEED_DIR" == pilot ]]; then FEED_DIR="$(cat desktop/pilot-path.txt)"; fi
+          FEED_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}"
           npm --prefix desktop run "${{ matrix.pack_script }}" -- \
             -c.extraMetadata.version="${RELEASE_VERSION}" \
             -c.extraMetadata.openmotionChannel="${OPENMOTION_RELEASE_CHANNEL/pilot/stable}" \
@@ -580,7 +584,12 @@ jobs:
           aws configure set default.s3.multipart_chunksize 16MB
 
           PUBLIC_ORIGIN="${RELEASE_PUBLIC_ORIGIN%/}"
-          DEST_PREFIX="s3://${RELEASE_BUCKET}/open-motion/desktop/${CHANNEL}"
+          FEED_DIR="$CHANNEL"
+          if [[ "$CHANNEL" == pilot ]]; then
+            FEED_DIR="$(cat desktop/pilot-path.txt)"
+            [[ "$FEED_DIR" =~ ^pilot-[a-f0-9]{32}$ ]] || exit 1
+          fi
+          DEST_PREFIX="s3://${RELEASE_BUCKET}/open-motion/desktop/${FEED_DIR}"
           AWS_ARGS=(--region auto)
           if [ -n "${RELEASE_S3_ENDPOINT:-}" ]; then
             AWS_ARGS+=(--endpoint-url "${RELEASE_S3_ENDPOINT}")
@@ -601,7 +610,7 @@ jobs:
             upload_pids+=($!)
             case "$name" in
               *.dmg|*.zip|*.exe)
-                published_links+=("- [${name}](${PUBLIC_ORIGIN}/open-motion/desktop/${CHANNEL}/${name})")
+                published_links+=("- [${name}](${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}/${name})")
                 ;;
             esac
           done
@@ -673,6 +682,7 @@ jobs:
           sparse-checkout: |
             desktop/scripts/notify-feishu-release.mjs
             desktop/scripts/assert-stable-release-head.sh
+            desktop/pilot-path.txt
             desktop/scripts/publish-github-release.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
@@ -702,7 +712,12 @@ jobs:
           fi
 
           PUBLIC_ORIGIN="${RELEASE_PUBLIC_ORIGIN%/}"
-          DEST_PREFIX="s3://${RELEASE_BUCKET}/open-motion/desktop/${CHANNEL}"
+          FEED_DIR="$CHANNEL"
+          if [[ "$CHANNEL" == pilot ]]; then
+            FEED_DIR="$(cat desktop/pilot-path.txt)"
+            [[ "$FEED_DIR" =~ ^pilot-[a-f0-9]{32}$ ]] || exit 1
+          fi
+          DEST_PREFIX="s3://${RELEASE_BUCKET}/open-motion/desktop/${FEED_DIR}"
           AWS_ARGS=(--region auto)
           if [ -n "${RELEASE_S3_ENDPOINT:-}" ]; then
             AWS_ARGS+=(--endpoint-url "${RELEASE_S3_ENDPOINT}")
@@ -796,8 +811,8 @@ jobs:
             wait "$pid"
           done
 
-          MAC_MANIFEST_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${CHANNEL}/${CHANNEL}-mac.yml"
-          WIN_MANIFEST_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${CHANNEL}/${CHANNEL}.yml"
+          MAC_MANIFEST_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}/${CHANNEL}-mac.yml"
+          WIN_MANIFEST_URL="${PUBLIC_ORIGIN}/open-motion/desktop/${FEED_DIR}/${CHANNEL}.yml"
           echo "Published ${MAC_MANIFEST_URL} and ${WIN_MANIFEST_URL}"
           {
             echo "### Published Verified Release · ${EXPECTED_VERSION} (${CHANNEL})"

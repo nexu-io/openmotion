@@ -15,10 +15,12 @@ const version = '0.2.2';
 
 test('pilot is isolated from test and stable and retains release version semantics', () => {
   assert.equal(resolveDesktopReleaseVersion({ baseVersion: version, channel: 'pilot', runNumber: 7 }).version, version);
-  globalThis.__OPENMOTION_PILOT__ = true;
+  const pilotPath = readFileSync(join(desktop, 'pilot-path.txt'), 'utf8').trim();
+  assert.match(pilotPath, /^pilot-[a-f0-9]{32}$/);
+  globalThis.__OPENMOTION_PILOT__ = pilotPath;
   try {
     assert.deepEqual(resolveUpdateFeedConfig({ channel: 'stable' }), {
-      provider: 'generic', channel: 'pilot', url: 'https://releases.open-design.ai/open-motion/desktop/pilot',
+      provider: 'generic', channel: 'pilot', url: 'https://releases.open-design.ai/open-motion/desktop/' + pilotPath,
     });
     assert.equal(resolveUpdateFeedConfig({ channel: 'test' }).channel, 'test');
   } finally {
@@ -100,5 +102,5 @@ test('operator commands require explicit apply and confine deletions to the pilo
   assert.equal(run('withdraw', version, '--apply').status, 0);
   const calls = readFileSync(log, 'utf8').trim().split('\n');
   assert.equal(calls.length, 19);
-  for (const line of calls) assert.match(line, /s3 rm s3:\/\/fixture\/open-motion\/desktop\/pilot\/[\w.-]+$/);
+  for (const line of calls) assert.match(line, /s3 rm s3:\/\/fixture\/open-motion\/desktop\/pilot-[a-f0-9]{32}\/[\w.-]+$/);
 });

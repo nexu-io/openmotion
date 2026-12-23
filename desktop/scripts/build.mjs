@@ -167,7 +167,13 @@ export function injectBundleDebugId(jsPath, mapPath = `${jsPath}.map`) {
 
 export async function buildDesktop(options = {}) {
   const esbuild = await loadEsbuild();
-  const anchors = resolveBuildTrustAnchors(options.env ?? process.env);
+  const env = options.env ?? process.env;
+  const anchors = resolveBuildTrustAnchors(env);
+  const pilotPath = env.OPENMOTION_RELEASE_CHANNEL === 'pilot'
+    ? readFileSync(path.join(desktopDir, 'pilot-path.txt'), 'utf8').trim() : '';
+  if (env.OPENMOTION_RELEASE_CHANNEL === 'pilot' && !/^pilot-[a-f0-9]{32}$/.test(pilotPath)) {
+    throw new Error('Invalid pilot path');
+  }
   const distDir = path.join(desktopDir, 'dist');
   const distBrandDir = path.join(distDir, 'brand');
   const desktopNodeModules = path.join(desktopDir, 'node_modules');
@@ -190,7 +196,7 @@ export async function buildDesktop(options = {}) {
       external: ['electron', 'electron-updater'],
       define: {
         ...anchors.define,
-        __OPENMOTION_PILOT__: JSON.stringify((options.env ?? process.env).OPENMOTION_RELEASE_CHANNEL === "pilot"),
+        __OPENMOTION_PILOT__: JSON.stringify(pilotPath),
       },
       banner: {
         js: "import { createRequire as __desktopCreateRequire } from 'node:module'; const require = __desktopCreateRequire(import.meta.url);",

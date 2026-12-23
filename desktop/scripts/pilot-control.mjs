@@ -10,6 +10,8 @@ import { load } from 'js-yaml';
 
 const feeds = ['.yml', '-mac.yml'];
 const prefix = 'open-motion/desktop/';
+const pilotPath = readFileSync(new URL('../pilot-path.txt', import.meta.url), 'utf8').trim();
+if (!/^pilot-[a-f0-9]{32}$/.test(pilotPath)) throw new Error('Invalid pilot directory');
 const versionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 export function payloads(version) {
@@ -44,7 +46,7 @@ async function main([operation, version, confirmation]) {
     throw new Error('Set RELEASE_BUCKET and RELEASE_S3_ENDPOINT');
   }
   const root = `s3://${bucket}/${prefix}`;
-  const pilot = root + 'pilot/';
+  const pilot = root + pilotPath + '/';
   const aws = (...args) => execFileSync('aws', ['--region', 'auto', '--endpoint-url', endpoint, 's3', ...args], { stdio: 'inherit' });
   if (operation !== 'promote') {
     for (const suffix of feeds) aws('rm', pilot + 'pilot' + suffix);
