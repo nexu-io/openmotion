@@ -1,3 +1,4 @@
+import { CLOUD_ORIGIN, isCloudDocument, isCloudLoginPage } from './cloud-studio.ts';
 /**
  * K2 — Thin Shell Window, Navigation & Popup Security Policy.
  *
@@ -300,7 +301,7 @@ function isExplicitBillingOnlyUrl(
     return true;
   }
 
-  const normalizedPath = parsed.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  const normalizedPath = parsed.pathname.toLowerCase().replace(/^\/studio(?=\/)/, '').replace(/\/+$/, '') || '/';
   const prefixes = options?.extraPathPrefixes
     ? [...DEFAULT_BILLING_PATH_PREFIXES, ...options.extraPathPrefixes]
     : DEFAULT_BILLING_PATH_PREFIXES;
@@ -404,6 +405,17 @@ export function evaluateNavigationPolicy(
       externalUrl: parsed.href,
       isBillingOrAccountPortal: true,
     };
+  }
+
+  if (channel === 'stable' && config.studioOrigin === CLOUD_ORIGIN) {
+    if (config.inWindowAuthFallbackActive && isCloudLoginPage(parsed)) {
+      return { action: 'allow', reason: 'auth-fallback-origin', openExternal: false, isBillingOrAccountPortal: false };
+    }
+    if (!isCloudDocument(rawUrl)) {
+      const external = !parsed.pathname.startsWith('/studio/auth/');
+      return { action: 'deny', reason: 'external-url', openExternal: external,
+        externalUrl: external ? parsed.href : undefined, isBillingOrAccountPortal: false };
+    }
   }
 
   // While in-window auth fallback is active, allow allowlisted auth origins (including
@@ -573,6 +585,10 @@ export function evaluateWindowOpenPolicy(
       ? normalizeOrigin(config.explicitTestStudioOrigin)
       : null;
 
+  if (channel === 'stable' && config.studioOrigin === CLOUD_ORIGIN && !isCloudDocument(rawUrl)) {
+    return { action: 'deny', reason: 'external-popup', openExternal: true,
+      externalUrl: parsed.href, isBillingOrAccountPortal: false };
+  }
   const studioOrigin = normalizeOrigin(config.studioOrigin);
   if (explicitTestOrigin && parsed.origin === explicitTestOrigin) {
     return {

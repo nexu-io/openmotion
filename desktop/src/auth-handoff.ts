@@ -1,3 +1,4 @@
+import { CLOUD_ORIGIN, CLOUD_STUDIO, cloudTarget } from './cloud-studio.ts';
 /**
  * K3 — Desktop System-Browser Session Handoff Manager (PKCE S256 + Loopback).
  *
@@ -115,6 +116,7 @@ export type DesktopAuthHandoffState = {
 
 export type DesktopAuthExchangeInit = {
   method: 'POST';
+  redirect?: 'error';
   headers: Record<string, string>;
   body: string;
   credentials?: 'include' | 'same-origin' | 'omit';
@@ -194,7 +196,7 @@ export function parseStudioAuthNavigationUrl(
     const expectedOrigin = new URL(studioOrigin).origin;
     if (parsed.origin !== expectedOrigin) return null;
     const normalizedPath = parsed.pathname.replace(/\/+$/, '') || '/';
-    if (normalizedPath !== '/auth/login') return null;
+    if (normalizedPath !== authUrl('/auth/login', studioOrigin).pathname || parsed.username || parsed.password) return null;
     const returnPath = sanitizeAuthReturnPath(parsed.searchParams.get('returnTo'));
     const switchAccount = parsed.searchParams.get('switch') === '1';
     return {
@@ -239,14 +241,16 @@ export async function verifyElectronSessionDelivered(
   if (!win || win.isDestroyed()) return false;
   await win.webContents.session.cookies.flushStore().catch(() => {});
   if (win.isDestroyed()) return false;
-  const cookies = await win.webContents.session.cookies.get({
-    url: context.studioOrigin,
-    name: 'om_session',
-  });
-  if (win.isDestroyed() || !cookies.some(cookie => Boolean(cookie.value))) {
-    return false;
+  // Mounted deployments choose their own cookie prefix. Verify the session
+  // through the exact user and workspace returned by the mounted /auth/me.
+  if (context.studioOrigin !== CLOUD_STUDIO) {
+    const cookies = await win.webContents.session.cookies.get({
+      url: context.studioOrigin,
+      name: 'om_session',
+    });
+    if (win.isDestroyed() || !cookies.some(cookie => Boolean(cookie.value))) return false;
   }
-  const meUrl = new URL('/auth/me', context.studioOrigin).toString();
+  const meUrl = authUrl('/auth/me', context.studioOrigin).toString();
   const meRes = await win.webContents.session.fetch(meUrl, {
     method: 'GET',
     credentials: 'include',
@@ -278,7 +282,7 @@ export async function probeDesktopHandoffSupport(
   options?: { timeoutMs?: number },
 ): Promise<boolean> {
   const timeoutMs = options?.timeoutMs ?? 2500;
-  const probeUrl = new URL(DESKTOP_HANDOFF_START_PATH, studioOrigin).toString();
+  const probeUrl = authUrl(DESKTOP_HANDOFF_START_PATH, studioOrigin).toString();
   const abortController = new AbortController();
   const timer = setTimeout(() => abortController.abort(), timeoutMs);
   try {
@@ -543,7 +547,12 @@ export function timingSafeEqualStrings(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
+function authUrl(path: string, base: string): URL {
+  return new URL(base === CLOUD_STUDIO ? '.' + path : path, base);
+}
+
 function normalizeStudioOrigin(rawOrigin: string): string {
+  if (rawOrigin === CLOUD_STUDIO) return CLOUD_STUDIO;
   const parsed = new URL(rawOrigin);
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error(`Unsupported studioOrigin protocol: ${parsed.protocol}`);
@@ -686,13 +695,16 @@ export class DesktopAuthHandoffManager {
    * for environments where system-browser handoff cannot complete.
    */
   openInWindowFallback(options?: { returnPath?: string; switchAccount?: boolean }): string {
-    const url = new URL('/auth/login', this.resolveCurrentStudioOrigin());
+    const base = this.resolveCurrentStudioOrigin();
+    const url = authUrl('/auth/login', base);
     if (options?.switchAccount) {
       url.searchParams.set('switch', '1');
     }
     const safeReturnPath = sanitizeAuthReturnPath(options?.returnPath);
     if (safeReturnPath) {
-      url.searchParams.set('returnTo', safeReturnPath);
+      url.searchParams.set('returnTo', base === CLOUD_STUDIO
+        ? cloudTarget(safeReturnPath).slice(new URL(base).origin.length)
+        : safeReturnPath);
     }
     return url.toString();
   }
@@ -792,7 +804,7 @@ export class DesktopAuthHandoffManager {
     state: string;
     switchAccount?: boolean;
   }): string {
-    const url = new URL(DESKTOP_HANDOFF_START_PATH, input.studioOrigin);
+    const url = authUrl(DESKTOP_HANDOFF_START_PATH, input.studioOrigin);
     url.searchParams.set('code_challenge', input.codeChallenge);
     url.searchParams.set('code_challenge_method', 'S256');
     url.searchParams.set('redirect_uri', input.redirectUri);
@@ -1094,7 +1106,7 @@ export class DesktopAuthHandoffManager {
       redirectUri: attempt.redirectUri,
     });
 
-    const exchangeUrl = new URL(DESKTOP_HANDOFF_EXCHANGE_PATH, attempt.studioOrigin).toString();
+    const exchangeUrl = authUrl(DESKTOP_HANDOFF_EXCHANGE_PATH, attempt.studioOrigin).toString();
     const requestBody: DesktopHandoffExchangeRequest = {
       code,
       codeVerifier: attempt.codeVerifier,
@@ -1112,7 +1124,11 @@ export class DesktopAuthHandoffManager {
         () =>
           this.exchangeFetch(exchangeUrl, {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            redirect: 'error',
+            headers: {
+              'content-type': 'application/json',
+              ...(attempt.studioOrigin === CLOUD_STUDIO ? { origin: CLOUD_ORIGIN } : {}),
+            },
             body: JSON.stringify(requestBody),
             credentials: 'include',
             signal: abortController.signal,

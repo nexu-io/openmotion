@@ -1,3 +1,4 @@
+import { CLOUD_STUDIO, isCloudDocument } from './cloud-studio.ts';
 import {
   DEFAULT_STUDIO_URLS,
   isUrlInAllowedDomainScope,
@@ -284,6 +285,10 @@ export function authorizePrivilegedIpcSender(
     parsed = new URL(rawUrl);
   } catch {
     return hostErr('ORIGIN_DENIED', 'IPC sender frame URL is invalid');
+  }
+
+  if (options.studioUrl === CLOUD_STUDIO && !isCloudDocument(rawUrl)) {
+    return hostErr('ORIGIN_DENIED', 'IPC requires a trusted Studio document');
   }
 
   if (parsed.pathname === '/auth' || parsed.pathname.startsWith('/auth/')) {
