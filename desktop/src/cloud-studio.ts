@@ -11,10 +11,17 @@ const CLOUD_PAGES = new Set([
 ]);
 
 export function isCloudDocument(raw: string): boolean {
-  if (/[\\%\x00-\x20]|(?:^|\/)\.{1,2}(?:\/|$)/.test(raw.split(/[?#]/, 1)[0]!)) return false;
+  if (/%2[eE]|[\\\x00-\x20]|(?:^|\/)\.{1,2}(?:\/|$)/.test(raw.split(/[?#]/, 1)[0]!)) return false;
   try {
     const url = new URL(raw);
     if (url.origin !== CLOUD_ORIGIN || url.username || url.password || url.protocol !== 'https:') return false;
+    // Only the model ID is serialized with encoded provider separators.
+    // Never decode the mount, page name or a general navigation path.
+    if (/^\/studio\/models\/[^/]+\/?$/.test(url.pathname)) {
+      const id = url.pathname.split('/')[3]!;
+      return /^[\w~-](?:[\w.~:-]|%3[aA]|%2[fF](?=[\w~-]))*$/.test(id);
+    }
+    if (url.pathname.includes('%')) return false;
     if (url.pathname === mount || url.pathname === mount + '/') return true;
     if (!url.pathname.startsWith(mount + '/') || url.pathname.includes('//')) return false;
     const path = url.pathname.slice(mount.length + 1);
@@ -67,4 +74,13 @@ export class CloudDocumentTrust {
   get active(): boolean {
     return this.trusted;
   }
+}
+
+export function allowCloudPermission(
+  permission: string,
+  details: { isMainFrame: boolean; requestingUrl?: string },
+  currentUrl: string,
+): boolean {
+  return (permission === 'clipboard-sanitized-write' || permission === 'fullscreen') &&
+    details.isMainFrame && !!details.requestingUrl && isCloudDocument(details.requestingUrl) && isCloudDocument(currentUrl);
 }

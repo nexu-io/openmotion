@@ -39,6 +39,13 @@ export function classifyLoadFailure(code: string | undefined): LoadFailureClass 
   return { outcome: 'error', network: false };
 }
 
+export function startupAttempt(cloud: boolean, retry: boolean) {
+  return {
+    timeoutMs: cloud && retry ? 45_000 : 18_000,
+    shouldRetry: (url: string) => cloud && !retry && (!url || url === 'about:blank' || url.startsWith('file://')),
+  };
+}
+
 /** A newer top-level load supersedes every earlier load's watchdog and error handling. */
 export function createStudioLoadGeneration() {
   let generation = 0;

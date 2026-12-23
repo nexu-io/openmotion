@@ -1,0 +1,17 @@
+<!doctype html>
+<html data-motion-ui>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; base-uri 'none'">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="controls.css">
+<style>
+  body { display: grid; place-items: center; min-height: 100dvh; text-align: center;
+    padding: max(var(--om-desktop-safe-top), var(--om-desktop-titlebar-height))
+      max(var(--om-desktop-inset-right), var(--motion-space-16)) var(--motion-space-16)
+      max(var(--om-desktop-inset-left), var(--motion-space-16)); }
+  h1 { font-size: var(--motion-text-title); }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--motion-space-8); }
+</style>
+<main><h1></h1><p role="status"></p><nav></nav></main>
+</html>
