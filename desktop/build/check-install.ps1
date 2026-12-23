@@ -40,7 +40,8 @@ function Resolve-InstallDirectory([string]$Path) {
     }
 }
 
-$target = Resolve-InstallDirectory $env:OM_INSTALL_DIR
+$candidate = [IO.File]::ReadAllText((Join-Path $PSScriptRoot "candidate.txt"), [Text.Encoding]::Unicode)
+$target = Resolve-InstallDirectory $candidate
 $locations = @("$env:LOCALAPPDATA\Programs\Open Design")
 foreach ($view in 'Registry32','Registry64') {
     foreach ($hive in 'CurrentUser','LocalMachine') {

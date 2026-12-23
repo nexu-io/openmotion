@@ -1,9 +1,14 @@
-; Check the raw directory choice before builder appends the product name.
+; Validate the raw directory choice before builder appends the product name.
 !macro customPageAfterChangeDir
   Page custom CheckSelection
   Function CheckSelection
     Call CheckLegacyPath
-    Abort
+    StrCmp $0 0 continueSelection
+    MessageBox MB_ICONSTOP|MB_OK "Choose a folder outside the existing Open Design installation and its parents. Setup could not verify a separate installation."
+    SetErrorLevel $0
+    Quit
+    continueSelection:
+      Abort
   FunctionEnd
 !macroend
 
@@ -12,21 +17,29 @@
     Function CheckLegacyPath
       InitPluginsDir
       File /oname=$PLUGINSDIR\check-install.ps1 "${BUILD_RESOURCES_DIR}\check-install.ps1"
-      System::Call 'kernel32::SetEnvironmentVariableW(w "OM_INSTALL_DIR", w "$INSTDIR") i.r0'
-      StrCmp $0 0 unsafe
-      nsExec::Exec '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\check-install.ps1"'
-      Pop $0
-      StrCmp $0 0 safe
-      unsafe:
-        MessageBox MB_ICONSTOP|MB_OK "Cannot verify a separate installation folder. Choose a folder outside the existing Open Design installation and its parents." /SD IDOK
-        SetErrorLevel 42
-        Quit
-      safe:
+      ; Pass the untrusted directory as data, never as command text.
+      ClearErrors
+      FileOpen $1 "$PLUGINSDIR\candidate.txt" w
+      IfErrors failed
+      FileWriteUTF16LE $1 "$INSTDIR"
+      FileClose $1
+      IfErrors failed
+      ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -WindowStyle Hidden -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\check-install.ps1"' $0
+      IfErrors failed
+      Return
+      failed:
+        StrCpy $0 43
     FunctionEnd
 
-    ; Always runs before builder's install section, including silent updates.
+    ; Abort the install thread before uninstallOldVersion. Quit is only
+    ; appropriate on the UI thread and can crash during a silent install.
     Section "-Protect Open Design"
       Call CheckLegacyPath
+      StrCmp $0 0 safe
+      MessageBox MB_ICONSTOP|MB_OK "Cannot verify a separate installation folder. Setup will stop." /SD IDOK
+      SetErrorLevel $0
+      Abort
+      safe:
     SectionEnd
   !endif
 !macroend

@@ -55,14 +55,18 @@ jobs:
               -c.publish.url=https://releases.open-design.ai/open-motion/desktop/pilot
             version="$next"
           done
-          cd desktop/candidate
-          for file in *.dmg *.exe *.zip; do
-            if [[ -f "$file" ]]; then
-              python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest(), " ", sys.argv[1], sep="")' "$file"
-            fi
-          done | tee SHA256SUMS.txt
           echo 'Verification only. macOS ad hoc, Windows unsigned. No Developer ID, notarization or Authenticode.' >> "$GITHUB_STEP_SUMMARY"
-          cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+          for dir in candidate upgrade; do
+            (
+              cd "desktop/$dir"
+              for file in *.dmg *.exe *.zip; do
+                if [[ -f "$file" ]]; then
+                  python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest(), " ", sys.argv[1], sep="")' "$file"
+                fi
+              done | tee SHA256SUMS.txt
+              cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+            )
+          done
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: unsigned-${{ matrix.os }}
@@ -74,12 +78,15 @@ jobs:
             desktop/candidate/*.zip
             desktop/candidate/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7.0.2
-        if: runner.os == 'Windows'
         with:
-          name: unsigned-upgrade-windows
+          name: unsigned-upgrade-${{ matrix.os }}
           retention-days: 3
           if-no-files-found: error
-          path: desktop/upgrade/*Setup*.exe
+          path: |
+            desktop/upgrade/*Setup*.exe
+            desktop/upgrade/*.dmg
+            desktop/upgrade/*.zip
+            desktop/upgrade/SHA256SUMS.txt
       - name: Exercise side-by-side installation
         run: python desktop/scripts/coinstall.py "${{ matrix.target }}"
       - uses: actions/upload-artifact@v7.0.2
