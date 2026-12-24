@@ -438,6 +438,15 @@ async function loadStylesheet(href: string, seen = new Set<string>()): Promise<s
   );
   return prefix + body;
 }
+async function loadWorkspaceStylesheet(href: string): Promise<string> {
+  try {
+    return await loadStylesheet(href);
+  } catch {
+    // A stylesheet the host cannot serve must not prevent the workspace from
+    // registering; the dashboard keeps its own loading and recovery states.
+    return "";
+  }
+}
 export const inject = [
   "slots",
   "layout",
@@ -462,7 +471,7 @@ export async function apply(ctx: any) {
     "/openmotion-dsh/design-system/ui.css",
     "/openmotion-dsh/design-system/studio/feedback.css",
     "/openmotion-dsh/style.css",
-  ].map((href) => loadStylesheet(href)));
+  ].map(loadWorkspaceStylesheet));
   const nodes = styles.map((css) => {
     const style = document.createElement("style");
     style.dataset.openmotion = "";
