@@ -156,6 +156,9 @@ jobs:
       - name: Check capture failure classification and bounded recovery
         if: steps.scope.outputs.full == 'true'
         run: node --test tests/capture-retry.test.ts
+      - name: Check project path containment and archive entry validation
+        if: steps.scope.outputs.full == 'true'
+        run: node --test tests/path-containment.test.ts
       - name: Check composition, discovery and install attribution
         if: steps.scope.outputs.full == 'true'
         run: node --test tests/composition-canvas.test.ts tests/short-form-discovery.test.ts tests/install-attribution-worker.test.ts
