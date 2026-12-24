@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { isMain } from '../../shared/entry.ts';
 import { createDb, createDbPool } from './client.ts';
+import { findDatabaseFailure, safeDatabaseError, safeErrorMessage } from '../infra/db-error.ts';
 
 const MIGRATION_LOCK_KEY = 'openmotion:db:migrate';
 const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(new URL('./migrations', import.meta.url));
@@ -48,12 +49,13 @@ if (isMain(import.meta.url)) {
       process.stdout.write(JSON.stringify({ ts: new Date().toISOString(), level: 'info', msg: 'Database migrations applied' }) + '\n');
     })
     .catch((error) => {
+      const databaseFailure = findDatabaseFailure(error);
       process.stderr.write(
         JSON.stringify({
           ts: new Date().toISOString(),
           level: 'error',
           msg: 'Database migration failed',
-          error: error instanceof Error ? error.message : String(error),
+          error: databaseFailure ? safeDatabaseError(databaseFailure) : error instanceof Error ? error.message : String(error),
         }) + '\n',
       );
       process.exitCode = 1;
