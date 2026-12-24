@@ -1,7 +1,17 @@
 import type { GatewayStatus, Model, GenerationJob, GenerateInput } from '../../../shared/gateway';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { classifyAuthHttpError, notifyAuthRecovery } from './authRecoveryStore';
+import { publishDeploymentGatewayMode } from './deploymentGatewayMode';
 export type { GatewayStatus, Model, GenerationJob, GenerateInput, Modality, GeneratedAsset } from '../../../shared/gateway';
+
+/** Server-side media gateway backing this deployment (`MODEL_GATEWAY_MODE`). */
+export type GatewayMode = 'opendesign' | 'mock' | 'openrouter';
+
+function gatewayModeOf(value: unknown): GatewayMode | undefined {
+  return value === 'opendesign' || value === 'mock' || value === 'openrouter' ? value : undefined;
+}
+
+type ModelList = { models: Model[]; mode?: GatewayMode };
 
 export type CloudApiError = Error & {
   status?: number;
@@ -14,9 +24,9 @@ const GATEWAY_CACHE_TTL_MS = 5_000;
 const cacheEnabled = typeof process === 'undefined' || (!process.env?.VITEST && process.env?.NODE_ENV !== 'test');
 
 let cacheGeneration = 0;
-let cachedGateway: { value: { status: GatewayStatus; models: Model[]; mode?: 'opendesign' | 'mock' }; expiresAt: number } | null = null;
-let inflightModels: Promise<Model[]> | null = null;
-let inflightGateway: Promise<{ status: GatewayStatus; models: Model[]; mode?: 'opendesign' | 'mock' }> | null = null;
+let cachedGateway: { value: { status: GatewayStatus; models: Model[]; mode?: GatewayMode }; expiresAt: number } | null = null;
+let inflightModels: Promise<ModelList> | null = null;
+let inflightGateway: Promise<{ status: GatewayStatus; models: Model[]; mode?: GatewayMode }> | null = null;
 let gatewayListenerRegistered = false;
 
 export function invalidateGatewayCache(): void {
@@ -83,21 +93,28 @@ export async function gatewayRequest<T>(
 }
 
 export async function loadModels(options?: { refresh?: boolean }): Promise<Model[]> {
+  return (await loadModelList(options)).models;
+}
+
+/** Pages through `/models`, keeping the deployment gateway mode it reports. */
+function loadModelList(options?: { refresh?: boolean }): Promise<ModelList> {
   ensureGatewayInvalidationListener();
   if (!options?.refresh && inflightModels) return inflightModels;
   const epoch = getPrivateCacheEpoch();
   const run = (async () => {
     const models: Model[] = [];
+    let mode: GatewayMode | undefined;
     let offset: number | null = 0;
     do {
       const query = new URLSearchParams({ offset: String(offset) });
       if (options?.refresh) query.set('refresh', 'true');
-      const page: { models?: Model[]; nextOffset?: number | null } = await gatewayRequest(`models?${query.toString()}`);
+      const page: { models?: Model[]; mode?: unknown; nextOffset?: number | null } = await gatewayRequest(`models?${query.toString()}`);
       if (epoch !== getPrivateCacheEpoch()) throw new DOMException('Aborted', 'AbortError');
       if (Array.isArray(page.models)) models.push(...page.models);
+      mode ??= gatewayModeOf(page.mode);
       offset = typeof page.nextOffset === 'number' ? page.nextOffset : null;
     } while (offset !== null && models.length < 5000);
-    return models;
+    return { models, ...(mode ? { mode } : {}) };
   })();
   if (!options?.refresh) inflightModels = run;
   return run.finally(() => {
@@ -115,7 +132,7 @@ function normalizeStatus(raw: Partial<GatewayStatus> | null | undefined): Gatewa
   };
 }
 
-export async function loadGateway(options?: { refresh?: boolean }): Promise<{ status: GatewayStatus; models: Model[]; mode?: 'opendesign' | 'mock' }> {
+export async function loadGateway(options?: { refresh?: boolean }): Promise<{ status: GatewayStatus; models: Model[]; mode?: GatewayMode }> {
   ensureGatewayInvalidationListener();
   const refresh = Boolean(options?.refresh);
   if (refresh) {
@@ -131,21 +148,27 @@ export async function loadGateway(options?: { refresh?: boolean }): Promise<{ st
   const epoch = getPrivateCacheEpoch();
   const current = () => { if (epoch !== getPrivateCacheEpoch()) throw new DOMException('Aborted', 'AbortError'); };
   const loadCapabilities = () => { current(); return gatewayRequest<Partial<GatewayStatus>>('models/capabilities'); };
-  const loadFallbackModels = () => { current(); return loadModels(refresh ? { refresh: true } : undefined); };
+  const loadFallbackModels = () => { current(); return loadModelList(refresh ? { refresh: true } : undefined); };
   const run = Promise.all([
     gatewayRequest<Partial<GatewayStatus>>(`models/status${suffix}`)
       .then(res => (Array.isArray(res?.providers) ? res : loadCapabilities().catch(() => res)))
       .catch(loadCapabilities),
-    gatewayRequest<{ models?: Model[]; mode?: 'opendesign' | 'mock' }>(`models/catalog${suffix}`)
-      .then(async res => (Array.isArray(res?.models) ? res : { models: await loadFallbackModels(), mode: res?.mode }))
-      .catch(async () => ({ models: await loadFallbackModels(), mode: undefined })),
+    gatewayRequest<{ models?: Model[]; mode?: GatewayMode }>(`models/catalog${suffix}`)
+      .then(async (res): Promise<ModelList> => {
+        if (Array.isArray(res?.models)) return res as ModelList;
+        const fallback = await loadFallbackModels();
+        return { models: fallback.models, mode: gatewayModeOf(res?.mode) ?? fallback.mode };
+      })
+      // A rejected catalog still learns the deployment gateway mode from the `/models` fallback.
+      .catch(loadFallbackModels),
   ]).then(([rawStatus, catalog]) => {
     current();
     const result = {
       status: normalizeStatus(rawStatus),
       models: Array.isArray(catalog.models) ? catalog.models : [],
-      mode: catalog.mode,
+      mode: gatewayModeOf(catalog.mode),
     };
+    if (result.mode) publishDeploymentGatewayMode(result.mode);
     if (cacheEnabled && generation === cacheGeneration) {
       cachedGateway = { value: result, expiresAt: Date.now() + GATEWAY_CACHE_TTL_MS };
     }

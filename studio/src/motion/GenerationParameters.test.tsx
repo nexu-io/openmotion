@@ -221,3 +221,47 @@ it('centralizes speech voice fallback and parameter sanitization across models a
     setCachedCloudDisklessMode(null);
   }
 });
+
+it('renders ratio and resolution controls for an OpenRouter text-to-image model from its discovered schema', async () => {
+  // The shape OpenRouterModelGateway.listMediaModels returns for an image model publishing aspect_ratio × resolution.
+  const base: Model = {
+    id: 'opendesign:google/gemini-3.1-flash-lite-image',
+    provider: 'opendesign',
+    modelId: 'google/gemini-3.1-flash-lite-image',
+    label: 'Gemini Image',
+    modality: 'image',
+    mode: 'text-to-image',
+    source: 'live',
+    nativeOptions: {
+      profiles: {
+        generations: {
+          profiles: ['16:9', '1:1'].flatMap(aspect_ratio => ['1K', '2K'].map(resolution => ({ aspect_ratio, resolution }))),
+          default: { aspect_ratio: '16:9', resolution: '1K' },
+        },
+      },
+    },
+  };
+  const model: Model = { ...base, generationOptions: generationOptions(base) };
+  expect(shotParameters(model, { aspect: '1:1' }).values).toEqual({ aspect_ratio: '1:1' });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<GenerationParameters model={model} draft={emptyParameters} appearance="boxed" onChange={vi.fn()} />));
+    expect(container.querySelector('.om-generation-summary')?.textContent).toBe('16:9 · 1K');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-generation-summary')!.click());
+    const optionsFor = async (fieldLabel: string) => {
+      const trigger = document.querySelector<HTMLButtonElement>(`.om-generation-popover [aria-label="${fieldLabel}"]`)!;
+      expect(trigger, fieldLabel).toBeTruthy();
+      await act(async () => trigger.click());
+      const listbox = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+      return [...listbox.querySelectorAll('[role="option"]')].map(option => option.textContent);
+    };
+    const ratios = document.querySelector('.om-generation-popover [role="group"][aria-label="Aspect ratio"]');
+    expect([...ratios!.querySelectorAll('button')].map(tile => [tile.textContent, tile.getAttribute('aria-pressed')])).toEqual([['16:9', 'true'], ['1:1', 'false']]);
+    expect(await optionsFor('Resolution')).toEqual(['1K', '2K']);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+  }
+});

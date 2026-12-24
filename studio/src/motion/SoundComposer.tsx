@@ -418,6 +418,7 @@ export function SoundComposer({
                   hostedPlanUpgrade ? null : (
                     <CloudEmptyModelsNotice
                       consoleUrl={gateway.status.consoleUrl}
+                      gatewayMode={gateway.mode}
                       mediaIncluded={Boolean(
                         account?.mediaEntitlement === 'included'
                         || gateway.status.providers.some(provider => provider.id === 'opendesign' && provider.mediaEntitlement === 'included'),

@@ -180,8 +180,10 @@ export function ApplicationAccountMenu({ settings, openSettings, trackingPage }:
   const userName = account?.user?.name?.trim() || account?.user?.email?.trim() || t('Account');
   const isDevMode = account?.authMode === 'dev';
   const avatarInitial = avatarSegmenter.segment(userName)[Symbol.iterator]().next().value?.segment;
-  const planText =
-    signedIn && !account?.billingUnavailable && isDisplayablePlan(account?.plan)
+  // OpenRouter deployments report the deployment key as the plan; it is a label, not an "{plan} plan" tier.
+  const planText = signedIn && account?.modelGateway?.mode === 'openrouter'
+    ? t('Deployment OpenRouter key')
+    : signedIn && !account?.billingUnavailable && isDisplayablePlan(account?.plan)
       ? planLabel(account.plan, t)
       : null;
   const balance = signedIn && !account?.billingUnavailable && account?.balance != null ? account.balance : null;

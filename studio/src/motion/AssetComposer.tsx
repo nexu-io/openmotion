@@ -385,6 +385,7 @@ export function AssetComposer({ active, studio, draft, setDraft, promptAppliedTo
             ? (hostedPlanUpgrade ? null : (
               <CloudEmptyModelsNotice
                 consoleUrl={gateway.status.consoleUrl}
+                gatewayMode={gateway.mode}
                 boxed={imageWorkspace}
                 mediaIncluded={Boolean(
                   account?.mediaEntitlement === 'included'

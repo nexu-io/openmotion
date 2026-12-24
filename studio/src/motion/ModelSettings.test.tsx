@@ -148,3 +148,38 @@ it('shows honest unavailable status and subscription upgrade guidance when the w
   await act(async () => click('Check account & plan'));
   expect(openAccount).toHaveBeenCalledTimes(1);
 });
+
+it('labels self-hosted OpenRouter deployments with the deployment key and omits OpenDesign upgrade guidance', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    if (url.includes('models/catalog')) return Response.json({ provider: 'opendesign', mode: 'openrouter', defaults: {}, models: [] });
+    if (url.includes('models/status')) {
+      return Response.json({
+        consoleUrl: 'https://console.example.test',
+        providers: [{
+          id: 'opendesign',
+          label: 'OpenRouter (Gateway)',
+          configured: true,
+          enabled: true,
+          available: false,
+          plan: 'Deployment OpenRouter key',
+          mediaEntitlement: 'included',
+          reason: 'No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.',
+        }],
+        routes: {},
+      });
+    }
+    return Response.json({});
+  }));
+  await mount();
+  const heading = document.querySelector('h1');
+  expect(heading?.textContent).toBe('OpenRouter Model Gateway');
+  expect(document.body.textContent).toContain('Uses the deployment OPENROUTER_API_KEY');
+  expect(document.body.textContent).not.toContain('OpenDesign Model Gateway');
+  const card = document.querySelector('[data-empty-models="true"]');
+  expect(card?.textContent).toContain('Check the deployment OPENROUTER_API_KEY');
+  expect(card?.textContent).not.toContain('OpenDesign');
+  expect(document.body.textContent).not.toContain('Upgrade to Plus');
+  expect(document.body.textContent).not.toContain('Plus and above');
+  expect(document.body.textContent).not.toContain('Check account & plan');
+  expect(document.querySelector('a[href*="console.example.test"]')).toBeNull();
+});
