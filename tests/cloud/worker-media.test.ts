@@ -1275,12 +1275,19 @@ describe('worker-media: Two-Phase CAS blob-gc & Expired Upload Sweeper', () => {
     assert.ok(storage.trace.includes(`deletePrefix:${blobDerivedPrefix(WID_A, shaOk)}`));
   });
 
-  it('sweeps expired upload tickets and deletes both main and companion font license staging keys', async () => {
+  it('sweeps expired upload tickets and deletes both main and companion font license staging keys after atomic DB transition', async () => {
     const storage = new InMemoryStorage();
     const mainKey = uploadStagingKey(WID_A, UID_A);
     const licKey = uploadLicenseStagingKey(WID_A, UID_A);
     await storage.putObject(mainKey, Buffer.from('stale'), 'font/woff2');
     await storage.putObject(licKey, Buffer.from('license'), 'text/plain');
+
+    const events: string[] = [];
+    const origDelete = storage.deleteObject.bind(storage);
+    storage.deleteObject = async (key: string) => {
+      events.push(`delete:${key}`);
+      return origDelete(key);
+    };
 
     let updatedToExpired = false;
     const db = createFakeDb({
@@ -1299,6 +1306,8 @@ describe('worker-media: Two-Phase CAS blob-gc & Expired Upload Sweeper', () => {
       onUpdate(table, values) {
         if (table === uploadTickets && (values as Record<string, unknown>).state === 'expired') {
           updatedToExpired = true;
+          events.push('db:expire');
+          return [{ id: UID_A }];
         }
         return [];
       },
@@ -1310,6 +1319,118 @@ describe('worker-media: Two-Phase CAS blob-gc & Expired Upload Sweeper', () => {
     assert.equal(updatedToExpired, true);
     assert.equal(storage.objects.has(mainKey), false);
     assert.equal(storage.objects.has(licKey), false);
+    assert.deepEqual(events, ['db:expire', `delete:${mainKey}`, `delete:${licKey}`]);
+  });
+
+  it('never sweeps confirmed uploaded tickets and skips S3 deletion when a ticket is concurrently confirmed', async () => {
+    const storage = new InMemoryStorage();
+    const mainKey = uploadStagingKey(WID_A, UID_A);
+    await storage.putObject(mainKey, Buffer.from('confirmed-bytes'), 'video/mp4');
+
+    const dialect = new PgDialect();
+    const capturedSelectWhere: Array<{ sql: string; params: unknown[] }> = [];
+    const capturedUpdateWhere: Array<{ sql: string; params: unknown[] }> = [];
+
+    const db = {
+      select() {
+        const chain: Record<string, unknown> = {
+          from: () => chain,
+          where(condition: SQL) {
+            capturedSelectWhere.push(dialect.sqlToQuery(condition));
+            return chain;
+          },
+          limit: () =>
+            Promise.resolve([
+              {
+                id: UID_A,
+                workspaceId: WID_A,
+                s3StagingKey: mainKey,
+                licenseS3StagingKey: null,
+                state: 'issued',
+                resultPayload: null,
+                expiresAt: new Date(Date.now() - 10_000),
+              },
+            ]),
+        };
+        return chain;
+      },
+      update() {
+        return {
+          set() {
+            return {
+              where(condition: SQL) {
+                capturedUpdateWhere.push(dialect.sqlToQuery(condition));
+                return {
+                  // Empty returning simulates concurrent confirmUploadTicket winning the row lock first.
+                  returning: () => Promise.resolve([]),
+                };
+              },
+            };
+          },
+        };
+      },
+    } as unknown as Database;
+
+    const res = await sweepExpiredUploads({ db, storage, logger: SILENT_LOGGER }, { batchSize: 50 });
+    assert.equal(res.swept, 0);
+    assert.equal(res.failed, 0);
+    // Staged S3 object MUST stay intact when atomic DB claim returns 0 rows.
+    assert.equal(storage.objects.has(mainKey), true);
+    assert.equal(storage.trace.some((entry) => entry.startsWith('deleteObject:')), false);
+
+    // Both SELECT and atomic UPDATE must restrict to unconfirmed `issued` tickets only (never `uploaded`).
+    assert.equal(capturedSelectWhere.length, 1);
+    assert.ok(capturedSelectWhere[0].params.includes('issued'));
+    assert.equal(capturedSelectWhere[0].params.includes('uploaded'), false);
+    assert.equal(capturedUpdateWhere.length, 1);
+    assert.ok(capturedUpdateWhere[0].params.includes('issued'));
+    assert.equal(capturedUpdateWhere[0].params.includes('uploaded'), false);
+  });
+
+  it('aborts incomplete S3 multipart uploads when sweeping expired multipart upload tickets', async () => {
+    const storage = new InMemoryStorage();
+    const mainKey = uploadStagingKey(WID_A, UID_A);
+    const aborted: Array<{ key: string; uploadId: string }> = [];
+    const multipartStorage = {
+      deleteObject: storage.deleteObject.bind(storage),
+      deletePrefix: storage.deletePrefix.bind(storage),
+      async abortMultipartUpload(key: string, uploadId: string) {
+        aborted.push({ key, uploadId });
+      },
+    };
+
+    const db = createFakeDb({
+      selectQueue: [
+        [
+          {
+            id: UID_A,
+            workspaceId: WID_A,
+            s3StagingKey: mainKey,
+            licenseS3StagingKey: null,
+            state: 'issued',
+            resultPayload: {
+              mode: 'multipart',
+              s3UploadId: 'mp-upload-123',
+              partSize: 8 * 1024 * 1024,
+              totalParts: 4,
+            },
+            expiresAt: new Date(Date.now() - 10_000),
+          },
+        ],
+      ],
+      onUpdate(table, values) {
+        if (table === uploadTickets && (values as Record<string, unknown>).state === 'expired') {
+          return [{ id: UID_A }];
+        }
+        return [];
+      },
+    });
+
+    const res = await sweepExpiredUploads({ db, storage: multipartStorage, logger: SILENT_LOGGER }, { batchSize: 100 });
+    assert.equal(res.swept, 1);
+    assert.equal(res.failed, 0);
+    assert.deepEqual(aborted, [{ key: mainKey, uploadId: 'mp-upload-123' }]);
+    assert.ok(storage.trace.includes(`deleteObject:${mainKey}`));
   });
 
   it('heals drifted ref_count=0 live blobs, enforces 7-day grace window, and protects concurrent references on finalize (c3)', async () => {

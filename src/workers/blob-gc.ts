@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, eq, lte, sql } from 'drizzle-orm';
 import {
   DEFAULT_BLOB_GC_GRACE_SECONDS,
   type BlobGcJobName,
@@ -40,7 +40,10 @@ export interface BlobGcCasOps {
 
 export interface BlobGcDeps {
   readonly db: Database;
-  readonly storage: Pick<StoragePort, 'deleteObject' | 'deletePrefix' | 'ensureTextCheckpoint'>;
+  readonly storage: Pick<
+    StoragePort,
+    'deleteObject' | 'deletePrefix' | 'ensureTextCheckpoint' | 'abortMultipartUpload'
+  >;
   readonly logger: Logger;
   readonly casOps?: BlobGcCasOps;
 }
@@ -167,6 +170,11 @@ export const runBlobGcSweep = sweepUnreferencedBlobs;
 
 /**
  * Clean up abandoned upload staging objects whose tickets expired before confirmation.
+ * Only unconfirmed `issued` tickets are eligible; confirmed `uploaded` tickets are already
+ * handed off to `media-ingest` (`upload_commit`), which owns their staging object lifecycle.
+ * Each ticket is atomically transitioned to `expired` in PG before deleting its S3 staging
+ * objects (and aborting any incomplete multipart upload) so a concurrent confirmation can
+ * never lose its staged bytes.
  */
 export async function sweepExpiredUploads(
   deps: BlobGcDeps,
@@ -176,7 +184,7 @@ export async function sweepExpiredUploads(
   const expiredTickets = await deps.db
     .select()
     .from(uploadTickets)
-    .where(and(inArray(uploadTickets.state, ['issued', 'uploaded']), lte(uploadTickets.expiresAt, now)))
+    .where(and(eq(uploadTickets.state, 'issued'), lte(uploadTickets.expiresAt, now)))
     .limit(payload.batchSize);
 
   let swept = 0;
@@ -184,20 +192,36 @@ export async function sweepExpiredUploads(
 
   for (const ticket of expiredTickets) {
     try {
-      await deps.storage.deleteObject(ticket.s3StagingKey).catch(() => {});
-      if (ticket.licenseS3StagingKey) {
-        await deps.storage.deleteObject(ticket.licenseS3StagingKey).catch(() => {});
-      }
-      await deps.db
+      const claimed = await deps.db
         .update(uploadTickets)
         .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
         .where(
           and(
             eq(uploadTickets.id, ticket.id),
             eq(uploadTickets.workspaceId, ticket.workspaceId),
-            inArray(uploadTickets.state, ['issued', 'uploaded']),
+            eq(uploadTickets.state, 'issued'),
+            lte(uploadTickets.expiresAt, now),
           ),
-        );
+        )
+        .returning({ id: uploadTickets.id });
+
+      if (claimed.length === 0) {
+        continue;
+      }
+
+      const mp = ticket.resultPayload as { mode?: unknown; s3UploadId?: unknown } | null | undefined;
+      if (
+        mp?.mode === 'multipart' &&
+        typeof mp.s3UploadId === 'string' &&
+        mp.s3UploadId.length > 0 &&
+        typeof deps.storage.abortMultipartUpload === 'function'
+      ) {
+        await deps.storage.abortMultipartUpload(ticket.s3StagingKey, mp.s3UploadId).catch(() => {});
+      }
+      await deps.storage.deleteObject(ticket.s3StagingKey).catch(() => {});
+      if (ticket.licenseS3StagingKey) {
+        await deps.storage.deleteObject(ticket.licenseS3StagingKey).catch(() => {});
+      }
       swept += 1;
     } catch (error) {
       failed += 1;
