@@ -6,6 +6,7 @@ import { hasMinRole, hasScope, type AuthContext, type PatScope } from '../contra
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { AssetModality, UploadTicketPurpose } from '../db/schema/blobs-assets.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import { parseJsonObjectText } from './json-body.ts';
 
 export interface AssetRoutesDeps {
   readonly assetService: AssetLibraryService;
@@ -38,16 +39,7 @@ function requireParam(c: Context, name: string): string {
 }
 
 async function readJsonBody(c: Context): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      throw new CloudError('INVALID_ARGUMENT', 'Request body must be a JSON object', { status: 400 });
-    }
-    return body as Record<string, unknown>;
-  } catch (error) {
-    if (isCloudError(error)) throw error;
-    throw new CloudError('INVALID_ARGUMENT', 'Invalid JSON request body', { status: 400 });
-  }
+  return parseJsonObjectText(await c.req.text());
 }
 
 export function createAssetRoutes(deps: AssetRoutesDeps): Hono {
