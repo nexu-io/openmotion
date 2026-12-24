@@ -1,3 +1,4 @@
+import { isCloudDocument } from './cloud-studio.ts';
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   HostCapabilityDescriptor,
@@ -24,6 +25,7 @@ function isTopLevelFrame(): boolean {
 
 function isAllowedBridgeLocation(): boolean {
   if (typeof window === 'undefined' || !window.location) return false;
+  if (process.argv.includes('--om-cloud-shell')) return isCloudDocument(window.location.href);
   const pathname = (window.location.pathname || '/').toLowerCase();
   if (pathname === '/auth' || pathname.startsWith('/auth/')) return false;
   const protocol = window.location.protocol;

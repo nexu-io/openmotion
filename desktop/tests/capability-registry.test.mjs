@@ -386,13 +386,13 @@ test('All four shell capability modules (window, updater, diagnostics, account) 
 });
 
 test('authorizePrivilegedIpcSender allows main window + main frame + allowed Studio origin and enforces channel boundaries', () => {
-  const stableWin = makeWindowMock(10, 'https://apps.open-design.ai/projects/abc');
+  const stableWin = makeWindowMock(10, 'https://open-design.ai/studio/editor/abc');
   const stableOk = authorizePrivilegedIpcSender(
     { sender: stableWin.webContents, senderFrame: stableWin.mainFrame },
     { mainWindow: stableWin, channel: 'stable' },
   );
   assert.equal(stableOk.ok, true);
-  assert.equal(stableOk.origin, 'https://apps.open-design.ai');
+  assert.equal(stableOk.origin, 'https://open-design.ai');
   assert.equal(stableOk.webContentsId, 10);
 
   const testWin = makeWindowMock(11, `${DEFAULT_STUDIO_URLS.test}/workspace`);
@@ -411,13 +411,16 @@ test('authorizePrivilegedIpcSender allows main window + main frame + allowed Stu
   assert.equal(devOk.ok, true);
   assert.equal(devOk.origin, 'http://127.0.0.1:4173');
 
-  // Signed config allowedOrigins are intersected with built-in domain scope
+  assert.deepEqual([...resolveAllowedStudioOrigins({
+    channel: 'stable', allowedOrigins: ['https://apps.open-design.ai'],
+  })], ['https://open-design.ai']);
+
+  // Test builds intersect signed config allowedOrigins with built-in domain scope.
   const scoped = resolveAllowedStudioOrigins({
-    channel: 'stable',
+    channel: 'test',
     allowedOrigins: [
       'https://studio.open-design.ai',
       'https://evil.com',
-      DEFAULT_STUDIO_URLS.test,
       'http://127.0.0.1:4173',
     ],
   });
@@ -425,7 +428,7 @@ test('authorizePrivilegedIpcSender allows main window + main frame + allowed Stu
 
   // Explicit list containing only out-of-scope origins fails closed
   const failClosed = resolveAllowedStudioOrigins({
-    channel: 'stable',
+    channel: 'test',
     allowedOrigins: ['https://evil.com'],
   });
   assert.equal(failClosed.size, 0);

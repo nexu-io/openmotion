@@ -1,3 +1,6 @@
+import { attachShellGate } from './main-shell-gate.ts';
+import { canInstallRequiredUpdate } from './shell-gate.ts';
+import { allowCloudPermission, CLOUD_STUDIO, CloudDocumentTrust, cloudTarget, isCloudDocument, isCloudLogout } from './cloud-studio.ts';
 import { app, BrowserWindow, clipboard, crashReporter, dialog, Menu, nativeTheme, net, Notification, powerSaveBlocker, safeStorage, screen, session, shell } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -48,7 +51,7 @@ import {
 } from './auth-handoff.ts';
 import { createElectronSafeSecretStore } from './safe-secret-store.ts';
 import { createDesktopSentryReporter, resolveDesktopSentryDsn } from './sentry.ts';
-import { classifyLoadFailure, createIncidentId, createStudioLoadGeneration, isElectronNavigationAbort, isLocalStudioRefusal, isRetainedDocumentLoadAbort, probeConnectivity, studioLoadReportLevel } from './startup-health.ts';
+import { startupAttempt, classifyLoadFailure, createIncidentId, createStudioLoadGeneration, isElectronNavigationAbort, isLocalStudioRefusal, isRetainedDocumentLoadAbort, probeConnectivity, studioLoadReportLevel } from './startup-health.ts';
 import { createSessionTracker, hasCrashDumpSince } from './session-health.ts';
 import { DesktopAnalyticsOutbox } from './analytics-outbox.ts';
 import { DesktopTelemetryCollector } from './telemetry.ts';
@@ -185,6 +188,13 @@ function resolveReleaseChannel(): HostReleaseChannel {
 }
 
 const releaseChannel = resolveReleaseChannel();
+const cloudShell = releaseChannel === 'stable';
+// A build-time choice only. No renderer, remote policy or environment override.
+const enableLocalIntegrations = !cloudShell;
+const documentTrust = new CloudDocumentTrust();
+function resolveAuthBase(): string {
+  return cloudShell ? CLOUD_STUDIO : resolveStudioOrigin();
+}
 const allowLocalDevLoopback = releaseChannel === 'dev' && !app.isPackaged;
 const userDataRoot = app.getPath('userData');
 const dataLayout = ensureDesktopDataLayout(userDataRoot);
@@ -329,10 +339,11 @@ function isOdShellPrototypeActive(): boolean {
 
 /** The platform document and its products share one trusted top-level origin. */
 function resolveAdditionalStudioOrigins(): readonly string[] | undefined {
-  return isOdShellPrototypeActive() ? [] : signedConfig.getActiveConfig().allowedOrigins;
+  return cloudShell || isOdShellPrototypeActive() ? [] : signedConfig.getActiveConfig().allowedOrigins;
 }
 
 function resolveBaseDefaultStudioUrl(): string {
+  if (cloudShell) return CLOUD_STUDIO;
   const envOverride = !app.isPackaged ? process.env.MOTION_DESKTOP_STUDIO_URL?.trim() : undefined;
   if (
     envOverride &&
@@ -454,7 +465,6 @@ let shouldRestoreMaximized = false;
 let activeWindowPartition: string | undefined;
 let switchingMainWindow = false;
 
-const STARTUP_LOAD_TIMEOUT_MS = 18_000;
 const UNRESPONSIVE_PROMPT_DELAY_MS = 8_000;
 
 const protocolRouter = new DesktopProtocolRouter({
@@ -501,7 +511,7 @@ const handoffSupportCache = new Map<string, { supported: boolean; checkedAt: num
 const HANDOFF_PROBE_CACHE_TTL_MS = 30_000;
 
 const authHandoff = new DesktopAuthHandoffManager({
-  getStudioOrigin: () => resolveStudioOrigin(),
+  getStudioOrigin: () => resolveAuthBase(),
   getPricingUrl: () => (!app.isPackaged ? process.env.OPENDESIGN_PRICING_URL?.trim() || undefined : undefined),
   openExternal: async url => {
     await shell.openExternal(url);
@@ -588,7 +598,7 @@ async function startDesktopSignInAttempt(params?: {
   const studioOrigin = resolveStudioOrigin();
   const odWindow = isOdShellPrototypeActive() ? mainWindow : undefined;
   const returnPath = sanitizeAuthReturnPath(params?.returnPath);
-  const supported = await isDesktopHandoffSupportedForOrigin(studioOrigin);
+  const supported = await isDesktopHandoffSupportedForOrigin(resolveAuthBase());
   if (
     (isCurrent && !isCurrent()) ||
     (odWindow !== undefined && (
@@ -758,30 +768,34 @@ async function confirmFeatureWithDialog(request: HostConfirmationRequest): Promi
   return response === 1;
 }
 
-const desktopSecretStore = createElectronSafeSecretStore({
-  dataDir,
-  safeStorage,
-  fallbackStore:
-    platform === 'darwin'
-      ? createMacOsKeychainSecretStore()
-      : createEncryptedFileSecretStore(path.join(dataDir, 'credentials.enc')),
-});
+function createDesktopAtoms() {
+  const desktopSecretStore = createElectronSafeSecretStore({
+    dataDir,
+    safeStorage,
+    fallbackStore:
+      platform === 'darwin'
+        ? createMacOsKeychainSecretStore()
+        : createEncryptedFileSecretStore(path.join(dataDir, 'credentials.enc')),
+  });
 
-const atomsRuntime = createLocalAtomsRuntime({
-  dataDir,
-  platform,
-  arch: process.arch,
-  channel: releaseChannel,
-  allowLocalDevLoopback,
-  appBundlePath: app.isPackaged ? process.resourcesPath : undefined,
-  getExpectedMcpUrl: () => `${resolveStudioOrigin()}/mcp`,
-  shellVersion: app.getVersion(),
-  getSignedConfig: () => signedConfig.getActiveConfig(),
-  confirmCallback: confirmFeatureWithDialog,
-  secretStore: desktopSecretStore,
-});
+  return createLocalAtomsRuntime({
+    dataDir,
+    platform,
+    arch: process.arch,
+    channel: releaseChannel,
+    allowLocalDevLoopback,
+    appBundlePath: app.isPackaged ? process.resourcesPath : undefined,
+    getExpectedMcpUrl: () => `${resolveStudioOrigin()}/mcp`,
+    shellVersion: app.getVersion(),
+    getSignedConfig: () => signedConfig.getActiveConfig(),
+    confirmCallback: confirmFeatureWithDialog,
+    secretStore: desktopSecretStore,
+  });
+}
+const atomsRuntime = enableLocalIntegrations ? createDesktopAtoms() : undefined;
 
 const registry = new CapabilityRegistry({
+  cloudOnly: !enableLocalIntegrations,
   sinks: [
     createWebContentsEventSink(() => {
       const wc = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
@@ -919,6 +933,12 @@ function focusOrRestoreMainWindow(): void {
 }
 
 function buildRuntimeInfo(): HostRuntimeInfo {
+  if (cloudShell) {
+    return {
+      hostKind: 'desktop', shellVersion: app.getVersion(), contractVersion: HOST_CONTRACT_VERSION,
+      platform, arch: process.arch, releaseChannel, isPackaged: app.isPackaged,
+    };
+  }
   const envDesc = resolveCurrentEnvironmentDescription();
   return {
     hostKind: 'desktop',
@@ -952,6 +972,7 @@ function getPrivilegedGuardOptions(): PrivilegedIpcGuardOptions {
     allowLocalDevLoopback,
     explicitTestStudioOrigin: resolveExplicitTestStudioOrigin(),
     inWindowAuthFallbackActive,
+    trustedDocument: !cloudShell || (documentTrust.active && !updater.getState().mandatory),
   };
 }
 
@@ -1209,16 +1230,21 @@ async function installDownloadedUpdate(): Promise<{ ok: boolean; error?: string 
 
 async function performUpdateInstall(): Promise<{ ok: boolean; error?: string }> {
   const startedAt = Date.now();
+  const state = updater.getState();
+  if (cloudShell && state.mandatory && !canInstallRequiredUpdate(state)) {
+    return { ok: false, error: 'Required version is not ready.' };
+  }
   const result = await updater.installUpdateNow(async () => {
     quitConfirmed = true;
     shuttingDown = true;
     wakeLockManager.releaseAll();
     progressCoordinator.clearAll();
     authHandoff.cancelLogin();
-    logger.markSessionEnded('install-update');
-    sessionTracker.end();
-    analytics.end();
   });
+  if (!result.ok) {
+    quitConfirmed = false;
+    shuttingDown = false;
+  }
   const endedAt = Date.now();
   telemetry.record({
     category: 'updater.install',
@@ -1629,7 +1655,8 @@ async function showRetryPage(info: {
   finishRetry();
 }
 
-async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
+async function loadStudioIntoMainWindow(targetPath?: string, retry = false): Promise<void> {
+  const attempt = startupAttempt(cloudShell, retry);
   const win = mainWindow;
   if (!win || win.isDestroyed()) return;
   const isCurrentGeneration = studioLoadGeneration.begin();
@@ -1646,7 +1673,9 @@ async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
   const baseTargetUrl = resolveStudioUrl();
   analytics.begin(new URL(baseTargetUrl).origin);
   let targetUrl = baseTargetUrl;
-  if (targetPath && targetPath.startsWith('/') && !targetPath.startsWith('//') && !targetPath.includes('\\')) {
+  if (cloudShell) {
+    targetUrl = cloudTarget(targetPath);
+  } else if (targetPath && targetPath.startsWith('/') && !targetPath.startsWith('//') && !targetPath.includes('\\')) {
     try {
       const expectedOrigin = new URL(baseTargetUrl).origin;
       const resolved = new URL(targetPath, baseTargetUrl);
@@ -1682,7 +1711,12 @@ async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
       if (loadedUrl && !loadedUrl.startsWith('file://') && !mainWindow.webContents.isLoadingMainFrame()) {
         return;
       }
-      logger.warn('main', 'Cloud Studio load timed out', { url: targetUrl, timeoutMs: STARTUP_LOAD_TIMEOUT_MS });
+      // Retry an uncommitted cold navigation once. Never replace a live Studio document.
+      if (attempt.shouldRetry(loadedUrl)) {
+        void loadStudioIntoMainWindow(targetPath, true);
+        return;
+      }
+      logger.warn('main', 'Cloud Studio load timed out', { url: targetUrl, timeoutMs: attempt.timeoutMs });
       const zh = isZhAppLocale();
       void showRetryPage({
         badge: zh ? '连接超时' : 'Connection timed out',
@@ -1691,10 +1725,10 @@ async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
         message: zh
           ? '暂时未能连上 OpenDesign Cloud，请检查网络或代理设置后重试。'
           : 'OpenDesign Cloud did not respond in time. Check your network or proxy settings and retry.',
-        detail: `${targetUrl} (${Math.round(STARTUP_LOAD_TIMEOUT_MS / 1000)}s)`,
+        detail: `${targetUrl} (${Math.round(attempt.timeoutMs / 1000)}s)`,
         force: true,
       });
-    }, STARTUP_LOAD_TIMEOUT_MS);
+    }, attempt.timeoutMs);
   };
   armWatchdog();
 
@@ -1906,10 +1940,31 @@ function registerIpc(): void {
 async function maybePresentManualUpdateFeedback(
   state: ReturnType<DesktopUpdaterController["getState"]>,
 ): Promise<void> {
+  if (cloudShell && state.mandatory) {
+    manualUpdateCheckPending = false;
+    return;
+  }
   await manualUpdateFeedback.maybePresent(state);
 }
 
-function attachSessionDownloadHandler(win: BrowserWindow): void {
+function attachSessionPolicies(win: BrowserWindow): void {
+  if (cloudShell) {
+    // Uploads use the browser file chooser. Downloads use the native save dialog.
+    // Neither requires granting a site persistent device or filesystem access.
+    win.webContents.session.webRequest.onCompleted({ urls: [CLOUD_STUDIO + 'auth/logout*'] }, details => {
+      if (!isCloudLogout(details)) return;
+      pendingLoginReturnPath = undefined;
+      authHandoff.resetAfterLogout();
+      if (!win.isDestroyed()) void win.webContents.session.cookies.flushStore().catch(() => {});
+    });
+    const allowed = (contents: Electron.WebContents | null, permission: string, details: { isMainFrame: boolean; requestingUrl?: string }) =>
+      !win.isDestroyed() && contents === win.webContents && documentTrust.active && !updater.getState().mandatory &&
+      allowCloudPermission(permission, details, contents.getURL());
+    win.webContents.session.setPermissionCheckHandler((contents, permission, _origin, details) =>
+      allowed(contents, permission, details));
+    win.webContents.session.setPermissionRequestHandler((contents, permission, respond, details) =>
+      respond(allowed(contents, permission, details)));
+  }
   sessionDownloads.attach(win);
 }
 
@@ -2013,12 +2068,14 @@ function createMainWindow(): BrowserWindow {
       theme: currentTheme,
       linuxCustomTitleBar,
       preloadPath,
+      cloudShell,
       iconPath: resolveIconPath(),
       bounds: restored.bounds,
       partition,
       title: resolveMainWindowTitle(),
     }),
   );
+  documentTrust.commit('');
   mainWindow = win;
   lastNormalWindowBounds = win.getNormalBounds();
 
@@ -2032,14 +2089,15 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
-  attachSessionDownloadHandler(win);
+  attachSessionPolicies(win);
 
   const policyWebContents: PolicyWebContentsLike = {
     on: (event, listener) => {
       win.webContents.on(event as 'will-navigate', listener as (event: Electron.Event, url: string) => void);
     },
     setWindowOpenHandler: handler => {
-      win.webContents.setWindowOpenHandler(handler);
+      win.webContents.setWindowOpenHandler(details =>
+        cloudShell && updater.getState().mandatory ? { action: 'deny' } : handler(details));
     },
   };
 
@@ -2047,7 +2105,7 @@ function createMainWindow(): BrowserWindow {
     if (!inWindowAuthFallbackActive) return;
     try {
       const parsed = new URL(url);
-      if (parsed.origin === resolveStudioOrigin() && parsed.pathname !== '/auth' && !parsed.pathname.startsWith('/auth/')) {
+      if (cloudShell ? isCloudDocument(url) : parsed.origin === resolveStudioOrigin() && parsed.pathname !== '/auth' && !parsed.pathname.startsWith('/auth/')) {
         inWindowAuthFallbackActive = false;
       }
     } catch {
@@ -2065,7 +2123,7 @@ function createMainWindow(): BrowserWindow {
       return;
     }
     if (!inWindowAuthFallbackActive) {
-      const authNav = parseStudioAuthNavigationUrl(url, resolveStudioOrigin());
+      const authNav = parseStudioAuthNavigationUrl(url, resolveAuthBase());
       if (authNav) {
         event.preventDefault();
         void startDesktopSignIn(authNav, 'navigation').catch(error => {
@@ -2084,7 +2142,7 @@ function createMainWindow(): BrowserWindow {
       await openExternalSafe(url);
     },
     onDecision: (kind, url, decision) => {
-      if (inWindowAuthFallbackActive && decision.action === 'allow' && decision.reason === 'same-origin-studio') {
+      if (!cloudShell && inWindowAuthFallbackActive && decision.action === 'allow' && decision.reason === 'same-origin-studio') {
         maybeResetAuthFallback(url);
       }
       if (decision.action === 'deny' && !decision.openExternal) {
@@ -2106,6 +2164,7 @@ function createMainWindow(): BrowserWindow {
     });
   });
   win.webContents.on('did-navigate', (_event, url) => {
+    documentTrust.commit(url);
     injectedChromeCssKey = null;
     clearUnresponsiveTimer();
     wakeLockManager.releasePrefix('task:');
@@ -2152,7 +2211,8 @@ function createMainWindow(): BrowserWindow {
   });
   win.webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
     if (isMainFrame) {
-      maybeResetAuthFallback(url);
+      documentTrust.commit(url, true);
+      if (!cloudShell) maybeResetAuthFallback(url);
       refreshDesktopMenus();
     }
   });
@@ -2174,6 +2234,22 @@ function createMainWindow(): BrowserWindow {
   }, 180);
 
   attachBootOverlay(win, revealOnceReady);
+  if (cloudShell) {
+    attachShellGate(win, {
+      file: path.join(distDir, 'shell-gate.html'),
+      zh: isZhAppLocale(),
+      theme: currentTheme,
+      updater,
+      auth: authHandoff,
+      cancel: cancelDesktopSignIn,
+      install: installDownloadedUpdate,
+      download: openExternalSafe,
+      quit: () => {
+        quitConfirmed = true;
+        app.quit();
+      },
+    });
+  }
 
   win.once('ready-to-show', () => {
     revealOnceReady();
@@ -2673,7 +2749,7 @@ async function promptQuitWithConfirmation(): Promise<void> {
       }
       quitConfirmed = true;
       shuttingDown = true;
-      app.quit();
+      setImmediate(() => app.quit());
     }
   } finally {
     quitPromptOpen = false;

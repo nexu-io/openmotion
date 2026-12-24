@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import {
   DEFAULT_DESKTOP_DOWNLOAD_URL,
   DEFAULT_STUDIO_URLS,
@@ -227,6 +229,40 @@ test('GitHub Releases fallback is completely removed and missing/unreachable gen
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('a failed quitAndInstall keeps the desktop session active for crash reporting', async () => {
+  const main = readFileSync(path.join(desktopRoot, 'src/main.ts'), 'utf8');
+  const install = main.match(/async function performUpdateInstall\(\)[^]*?^}/m);
+  assert.ok(install);
+  const mock = createFakeAutoUpdater({
+    quitAndInstall() { throw new Error('Installer failed'); },
+  });
+  const ended = [];
+  const context = {
+    updater: new DesktopUpdaterController({
+      currentVersion: '0.2.1',
+      isPackaged: true,
+      loadAutoUpdater: async () => mock.updater,
+    }),
+    cloudShell: true,
+    quitConfirmed: false,
+    shuttingDown: false,
+    wakeLockManager: { releaseAll() {} },
+    progressCoordinator: { clearAll() {} },
+    authHandoff: { cancelLogin() {} },
+    logger: { markSessionEnded: () => ended.push('logger') },
+    sessionTracker: { end: () => ended.push('session') },
+    analytics: { end: () => ended.push('analytics') },
+    telemetry: { record() {} },
+    desktopSentry: { addBreadcrumb() {}, captureTransaction() {} },
+  };
+  const result = await runInNewContext(stripTypeScriptTypes(install[0]) + '\nperformUpdateInstall()', context);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, 'Installer failed');
+  assert.equal(context.quitConfirmed, false);
+  assert.equal(context.shuttingDown, false);
+  assert.deepEqual(ended, []);
 });
 
 test('DesktopUpdaterController configures generic feed with silent background auto-download and installUpdateNow', async () => {
@@ -466,6 +502,7 @@ test('.github/workflows/desktop-release.yml enforces main-only per-arch builds w
   const builderYml = readFileSync(path.join(desktopRoot, 'electron-builder.yml'), 'utf8');
   assert.match(builderYml, /"!dist\/\*\*\/\*\.map"/);
   assert.match(workflowYml, /'packages\/design-system\/brand\/\*\*'/);
+  for (const css of ["tokens.css", "base.css", "controls.css"]) assert.ok(workflowYml.includes("'packages/design-system/" + css + "'"));
   assert.match(workflowYml, /'\.github\/workflows\/desktop-release\.yml'/);
   assert.match(workflowYml, /workflow_dispatch:/);
   assert.ok(workflowYml.includes("'tracking/desktop-events.ts'"));
@@ -1229,6 +1266,11 @@ test('DesktopUpdaterController propagates releaseNotes and enforces minimum vers
   assert.equal(controller.getState().releaseNotes, undefined);
   assert.equal(controller.getState().mandatory, true);
   assert.equal(controller.getState().minRequiredVersion, '0.3.0');
+  assert.equal(fake.updater.autoInstallOnAppQuit, false);
+  controller.setMinimumVersionPolicy(null);
+  assert.equal(fake.updater.autoInstallOnAppQuit, true);
+  controller.setMinimumVersionPolicy({ minRequiredVersion: '0.4.0' });
+  assert.equal(fake.updater.autoInstallOnAppQuit, false);
   assert.ok(observed.length > 0);
 });
 

@@ -1,8 +1,39 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { closeGuardedWindow } from '../src/native-unload.ts';
 import { shouldRetainOdDocumentAfterLogin } from '../src/auth-handoff.ts';
+
+test('confirmed quit waits for the next event loop turn after before-quit', () => {
+  const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+  const prompt = main.match(/async function promptQuitWithConfirmation\(\)[^]*?^}/m);
+  assert.ok(prompt);
+  const pending = [];
+  let quits = 0;
+  const context = {
+    quitPromptOpen: false,
+    quitConfirmed: false,
+    shuttingDown: false,
+    closeEnvironmentSwitcherWindow() {},
+    isZhAppLocale: () => false,
+    // A parentless macOS dialog can return its result immediately.
+    dialog: { showMessageBox: () => ({ response: 1, checkboxChecked: false }) },
+    app: { quit: () => { quits++; } },
+    setImmediate: callback => pending.push(callback),
+  };
+  runInNewContext(stripTypeScriptTypes(prompt[0]) + '\npromptQuitWithConfirmation()', context, {
+    microtaskMode: 'afterEvaluate',
+  });
+  assert.equal(context.quitConfirmed, true);
+  assert.equal(context.shuttingDown, true);
+  assert.equal(quits, 0, 'even after draining microtasks, before-quit may still be unwinding');
+  assert.equal(pending.length, 1);
+  pending[0]();
+  assert.equal(quits, 1);
+});
 
 function windowFixture({ veto = false, allow = false } = {}) {
   const win = new EventEmitter();

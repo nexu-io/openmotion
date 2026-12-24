@@ -96,7 +96,7 @@ function writeExecutableScript(filePath: string, content: string): void {
 function evaluateBuiltPreloadBundle(
   preloadBundlePath: string,
   locationHref: string,
-  options?: { isSubframe?: boolean },
+  options?: { isSubframe?: boolean; cloudShell?: boolean },
 ): Record<string, unknown> {
   const exposed: Record<string, unknown> = {};
   const bundleSource = readFileSync(preloadBundlePath, 'utf8');
@@ -130,7 +130,7 @@ function evaluateBuiltPreloadBundle(
     require: (id: string) => (id === 'electron' ? fakeElectron : nodeRequire(id)),
     module: { exports: {} },
     exports: {},
-    process,
+    process: options?.cloudShell ? { argv: ['--om-cloud-shell'] } : process,
     Buffer,
     URL,
     URLSearchParams,
@@ -514,9 +514,9 @@ process.exit(0);
     );
     assert.equal(replayRes.status, 401, 'Replayed PKCE handoff code must be rejected with 401');
 
-    // Verify in-window auth fallback allows accounts.open-design.ai OIDC, forces billing URLs
+    // Verify in-window auth fallback allows the AMR authorization endpoint, forces billing URLs
     // (both /billing path AND ?billing= query param) external, and denies privileged IPC!
-    const navOidc = evaluateNavigationPolicy('https://accounts.open-design.ai/oauth/authorize', {
+    const navOidc = evaluateNavigationPolicy('https://amr-api.open-design.ai/api/auth/oauth2/authorize', {
       studioOrigin: resolveStudioOrigin(),
       channel: 'stable',
       windowPolicy: signedConfig.getActiveConfig().windowPolicy,
@@ -534,25 +534,25 @@ process.exit(0);
     assert.equal(navBillingQuery.openExternal, true);
     assert.equal(navBillingQuery.isBillingOrAccountPortal, true);
 
-    const mainFrameAuth = { url: 'https://studio.open-design.ai/auth/login', parent: null };
+    const mainFrameAuth = { url: 'https://open-design.ai/studio/auth/login', parent: null };
     const mainWinAuth = { webContents: { id: 10, mainFrame: mainFrameAuth } };
     assert.equal(
       authorizePrivilegedIpcSender(
         { sender: mainWinAuth.webContents, senderFrame: mainFrameAuth },
-        { mainWindow: mainWinAuth, studioOrigin: resolveStudioOrigin(), channel: 'stable' },
+        { mainWindow: mainWinAuth, studioUrl: 'https://open-design.ai/studio/', channel: 'stable' },
       ).ok,
       false,
       'Privileged IPC must be denied on /auth/* pages',
     );
 
-    const mainFrameStudio = { url: 'https://studio.open-design.ai/mcp-setup', parent: null };
+    const mainFrameStudio = { url: 'https://open-design.ai/studio/mcp-setup', parent: null };
     const mainWinStudio = { webContents: { id: 11, mainFrame: mainFrameStudio } };
     assert.equal(
       authorizePrivilegedIpcSender(
         { sender: mainWinStudio.webContents, senderFrame: mainFrameStudio },
         {
           mainWindow: mainWinStudio,
-          studioOrigin: resolveStudioOrigin(),
+          studioUrl: 'https://open-design.ai/studio/',
           channel: 'stable',
           inWindowAuthFallbackActive: true,
         },
@@ -580,6 +580,16 @@ process.exit(0);
       const studioExposed = evaluateBuiltPreloadBundle(preloadBundlePath, 'https://studio.open-design.ai/mcp-setup');
       assert.ok(studioExposed.__OPENMOTION_HOST__, 'Studio page must receive __OPENMOTION_HOST__');
       assert.equal(studioExposed.__OPENMOTION_LOCAL_PAGE__, undefined, 'Studio page must NOT receive __OPENMOTION_LOCAL_PAGE__');
+
+      const cloud = { cloudShell: true };
+      assert.ok(evaluateBuiltPreloadBundle(preloadBundlePath, 'https://open-design.ai/studio/agent', cloud).__OPENMOTION_HOST__);
+      for (const page of [
+        'https://open-design.ai/', 'https://open-design.ai/studio-x', 'https://apps.open-design.ai/',
+        'https://open-design.ai/studio/%61gent', 'https://open-design.ai/studio/auth/callback',
+        'https://open-design.ai/studio/api', 'https://amr-api.open-design.ai/api/auth/oauth2/authorize',
+      ]) {
+        assert.equal(evaluateBuiltPreloadBundle(preloadBundlePath, page, cloud).__OPENMOTION_HOST__, undefined, page);
+      }
 
       const retryExposed = evaluateBuiltPreloadBundle(preloadBundlePath, 'file:///app/dist/retry.html');
       assert.ok(retryExposed.__OPENMOTION_LOCAL_PAGE__, 'Local retry page must receive __OPENMOTION_LOCAL_PAGE__');

@@ -101,7 +101,7 @@ function readJsonBody(req) {
 test('K2 navigation policy allows same-origin Studio, gates auth fallback, routes billing/external out, and denies dangerous schemes', () => {
   const baseConfig = {
     studioOrigin: 'https://app.open-design.ai',
-    channel: 'stable',
+    channel: 'test',
     allowedOrigins: ['https://studio.open-design.ai', 'https://evil.example.com'],
     windowPolicy: {
       allowedAuthOrigins: ['https://auth.open-design.ai', 'https://untrusted.example.com'],
@@ -205,7 +205,7 @@ test('K2 navigation policy allows same-origin Studio, gates auth fallback, route
 test('K2 popup policy allows about:blank and same-origin popups WITHOUT preload, routes external to browser, and denies dangerous schemes', () => {
   const config = {
     studioOrigin: 'https://app.open-design.ai',
-    channel: 'stable',
+    channel: 'test',
     windowPolicy: {
       allowedPopupOrigins: ['https://preview.open-design.ai', 'https://attacker.example.com'],
       allowBlankPopups: true,
@@ -289,7 +289,7 @@ test('K2 attachWindowNavigationPolicies hooks will-navigate, will-redirect, and 
   attachWindowNavigationPolicies(fakeWebContents, {
     getConfig: () => ({
       studioOrigin: 'https://app.open-design.ai',
-      channel: 'stable',
+      channel: 'test',
     }),
     openExternal: (url, ctx) => {
       openedExternal.push({ url, ...ctx });
@@ -733,7 +733,7 @@ test('K1/K2 retry.html is self-contained, supports light/dark themes without bac
 test('K2 in-window auth fallback permits allowlisted accounts.open-design.ai OIDC redirects while keeping /billing external', () => {
   const config = {
     studioOrigin: 'https://app.open-design.ai',
-    channel: 'stable',
+    channel: 'test',
     windowPolicy: {
       allowedPopupOrigins: ['https://app.open-design.ai'],
       allowedAuthOrigins: ['https://app.open-design.ai', 'https://accounts.open-design.ai'],
@@ -814,7 +814,7 @@ test('K2 billing query params stay external during auth fallback and privileged 
     false,
   );
 
-  const studioFrame = { url: 'https://apps.open-design.ai/mcp-setup', parent: null };
+  const studioFrame = { url: 'https://open-design.ai/studio/mcp-setup', parent: null };
   const studioWin = { webContents: { id: 43, mainFrame: studioFrame } };
   assert.equal(
     authorizePrivilegedIpcSender(

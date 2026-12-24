@@ -234,6 +234,10 @@ export function registerDesktopIpc(deps: RegisterDesktopIpcDeps): void {
   deps.updater.subscribe(state => {
     deps.registry.emit(HOST_CAPABILITIES.UPDATER, 'state', state);
     deps.refreshDesktopMenus();
+    if (state.mandatory && deps.releaseChannel === 'stable') {
+      deps.setManualUpdateCheckPending(false);
+      return;
+    }
     if (deps.isManualUpdateCheckPending()) {
       void deps.maybePresentManualUpdateFeedback(state);
     } else if (

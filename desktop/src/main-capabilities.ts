@@ -48,7 +48,7 @@ export type RegisterDesktopCapabilitiesDeps = {
   getStudioOrigin: () => string;
   desktopSentry: DesktopSentryReporter;
   desktopPrefs: DesktopPreferencesStore;
-  atomsRuntime: LocalAtomsRuntime;
+  atomsRuntime?: LocalAtomsRuntime;
   progressCoordinator: TaskProgressCoordinator;
   wakeLockManager: WakeLockManager;
   getMainWindow: () => BrowserWindow | null;
@@ -500,6 +500,7 @@ export function registerDesktopCapabilities(deps: RegisterDesktopCapabilitiesDep
     }),
   );
 
+  if (!deps.atomsRuntime) return;
   for (const [capName, atomHandler] of Object.entries(deps.atomsRuntime.capabilities)) {
     const methods: CapabilityModule['methods'] = {};
     for (const methodName of atomHandler.descriptor.methods ?? []) {
