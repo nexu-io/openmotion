@@ -468,6 +468,17 @@ describe('OpenDesignModelGateway Direct S2S HTTP Contract (Zero vela-cli / Zero 
       () => gateway.transcribeAudio(ctx, { audioWav: generateDeterministicWav('asr') }),
       (err: unknown) => isCloudError(err) && err.code === 'FEATURE_DEFERRED_P2' && err.status === 501,
     );
+
+    // 7. A configured ASR reply is read through a size cap instead of buffered whole
+    const asrGateway = new OpenDesignModelGateway({
+      apiUrl: 'https://amr.example.test', linkUrl: 'https://link.example.test',
+      asrUrl: 'https://asr.example.test/transcribe',
+      fetcher: async () => new Response(JSON.stringify({ text: 'x'.repeat(8 * 1024 * 1024) }), { status: 200 }),
+    });
+    await assert.rejects(
+      () => asrGateway.transcribeAudio(ctx, { audioWav: generateDeterministicWav('asr') }),
+      /exceeds/,
+    );
   });
 
   it('keeps custom gateway task submissions on the existing idempotency protocol', async () => {
