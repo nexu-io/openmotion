@@ -5,6 +5,9 @@ on:
     paths:
       - 'integrations/dsh/**'
       - 'tests/dsh-distribution.test.ts'
+      - 'preview.ts'
+      - 'mcp.ts'
+      - 'tests/dsh-entrypoints.test.ts'
       - 'tests/dsh-release.test.ts'
       - 'tests/dsh-template-cards.test.ts'
       - '.github/workflows/dsh-integration.yml'
@@ -13,6 +16,9 @@ on:
     paths:
       - 'integrations/dsh/**'
       - 'tests/dsh-distribution.test.ts'
+      - 'preview.ts'
+      - 'mcp.ts'
+      - 'tests/dsh-entrypoints.test.ts'
       - 'tests/dsh-release.test.ts'
       - 'tests/dsh-template-cards.test.ts'
       - '.github/workflows/dsh-integration.yml'
@@ -50,7 +56,7 @@ jobs:
           npm run typecheck --prefix integrations/dsh
           npm run pack --prefix integrations/dsh
           npm run test --prefix integrations/dsh
-          node --test tests/dsh-distribution.test.ts tests/dsh-release.test.ts tests/dsh-template-cards.test.ts
+          node --test tests/dsh-distribution.test.ts tests/dsh-entrypoints.test.ts tests/dsh-release.test.ts tests/dsh-template-cards.test.ts
       - name: Retain the plugin for PR testing
         uses: actions/upload-artifact@v7.0.2
         with:
