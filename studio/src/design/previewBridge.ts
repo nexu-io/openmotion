@@ -134,6 +134,9 @@ export function buildBridgeSrcDoc(rawHtml: string, baseHref: string, token: stri
   // Fallback deck navigation ONLY when the page itself did not react to od:slide.
   const slides = () => Array.from(document.querySelectorAll('${SLIDE_SELECTORS}'));
   window.addEventListener('message', (e) => {
+    // A sandboxed preview iframe has an opaque origin, so trust the embedding
+    // frame by window identity rather than e.origin; drop every other sender.
+    if (e.source !== window.parent) return;
     const m = e.data;
     if (!m || typeof m !== 'object') return;
     if (m.type === 'om:design-mode' && m.token === TOKEN) {
