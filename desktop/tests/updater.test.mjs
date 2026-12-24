@@ -504,7 +504,7 @@ test('.github/workflows/desktop-release.yml enforces main-only per-arch builds w
   assert.match(workflowYml, /APPLE_API_KEY:/);
   assert.match(workflowYml, /-c\.afterSign=scripts\/notarize\.cjs/);
 
-  // Parallel DAG (prepare -> verify-desktop || build-desktop -> publish-manifests), sparse checkout, and binary caching.
+  // Sequential verification before builds, sparse checkout, and binary caching.
   assert.match(workflowYml, /^  prepare:/m);
   assert.match(workflowYml, /^  verify-desktop:/m);
   assert.match(workflowYml, /^  publish-manifests:/m);
@@ -519,8 +519,10 @@ test('.github/workflows/desktop-release.yml enforces main-only per-arch builds w
   assert.match(workflowYml, /\$\{EXTRA_BUILDER_ARGS\[@\]\+"\$\{EXTRA_BUILDER_ARGS\[@\]\}"\}/);
   assert.match(workflowYml, /max_concurrent_requests/);
 
-  // No GitHub Actions artifact upload; GitHub Releases upload is strictly gated to stable on main inside publish-manifests.
-  assert.equal(workflowYml.includes('upload-artifact'), false);
+  assert.match(buildJob, /needs: \[prepare, verify-desktop\]/);
+  assert.match(buildJob, /upload-artifact@[^\n]+\n +if: needs.prepare.outputs.sign == 'true' && needs.prepare.outputs.publish == 'false'/);
+  assert.match(buildJob, /retention-days: 3/);
+  assert.match(buildJob, /node desktop\/scripts\/upload-immutable\.mjs/);
   assert.match(workflowYml, /^permissions:\s*\n\s+contents:\s*read\b/m);
   assert.match(workflowYml, /publish-manifests:[\s\S]*?permissions:\s*\n\s+contents:\s*write\b/);
   assert.match(
@@ -757,6 +759,8 @@ test('DesktopUpdaterController enables allowPrerelease on test channel and disab
   });
   await stableController.checkForUpdates();
   assert.equal(stableFake.updater.allowPrerelease, false);
+  assert.equal(stableFake.updater.allowDowngrade, false);
+  assert.equal(testFake.updater.allowDowngrade, false);
   assert.equal(stableFake.updater.channel, 'stable');
 });
 

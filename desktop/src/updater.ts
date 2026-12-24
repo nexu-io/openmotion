@@ -6,7 +6,8 @@ import {
 import type { HostReleaseChannel } from '../../shared/desktop-contract.ts';
 import type { DesktopUpdateState } from '../../shared/platform-host.ts';
 
-export type UpdateFeedChannel = 'stable' | 'test';
+declare const __OPENMOTION_PILOT__: string;
+export type UpdateFeedChannel = 'stable' | 'test' | 'pilot';
 
 export type GenericUpdateFeedOptions = {
   provider: 'generic';
@@ -18,6 +19,7 @@ export type AutoUpdaterLike = {
   autoDownload: boolean;
   autoInstallOnAppQuit: boolean;
   allowPrerelease?: boolean;
+  allowDowngrade?: boolean;
   channel?: string | null;
   setFeedURL: (options: GenericUpdateFeedOptions) => void;
   on: (event: string, listener: (...args: any[]) => void) => unknown;
@@ -127,7 +129,7 @@ export function resolvePackagedReleaseChannel(options: {
       options.appUpdateYmlContent,
     );
     if (channelMatch?.[1]) {
-      return channelMatch[1].toLowerCase() as UpdateFeedChannel;
+      return channelMatch[1].toLowerCase() as 'test' | 'stable';
     }
     const urlMatch = /^\s*url\s*:\s*['"]?([^\s'"]+)['"]?\s*$/im.exec(options.appUpdateYmlContent);
     if (urlMatch?.[1]) {
@@ -145,7 +147,9 @@ export function resolveUpdateFeedConfig(options?: {
   allowLocalDevLoopback?: boolean;
 }): GenericUpdateFeedOptions {
   const scopeChannel: HostReleaseChannel = options?.channel ?? 'stable';
-  const feedChannel = normalizeUpdateChannel(scopeChannel);
+  const pilotPath = scopeChannel === 'stable' && typeof __OPENMOTION_PILOT__ !== 'undefined'
+    ? __OPENMOTION_PILOT__ : '';
+  const feedChannel = pilotPath ? 'pilot' : normalizeUpdateChannel(scopeChannel);
   const allowLocalDevLoopback = Boolean(options?.allowLocalDevLoopback);
   const rawOverride = options?.feedUrl?.trim();
 
@@ -165,7 +169,7 @@ export function resolveUpdateFeedConfig(options?: {
     };
   }
 
-  const defaultUrl = `${DEFAULT_UPDATE_BASE_URL.replace(/\/+$/, '')}/${feedChannel}`;
+  const defaultUrl = `${DEFAULT_UPDATE_BASE_URL.replace(/\/+$/, '')}/${pilotPath || feedChannel}`;
   if (!isUrlInAllowedDomainScope(defaultUrl, { channel: scopeChannel, allowLocalDevLoopback })) {
     throw new Error(
       `Default update feed URL is outside allowed domain scope for channel "${scopeChannel}": ${defaultUrl}`,
@@ -415,6 +419,8 @@ export class DesktopUpdaterController {
       updater.autoInstallOnAppQuit = this.isPackaged ? this.autoInstallOnAppQuit : false;
       updater.allowPrerelease = this.feedConfig.channel === 'test';
       updater.channel = this.feedConfig.channel;
+      // electron-updater enables downgrades in its channel setter.
+      updater.allowDowngrade = false;
       updater.setFeedURL({
         provider: 'generic',
         url: this.feedConfig.url,

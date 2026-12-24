@@ -2,7 +2,7 @@
   "name": "@openmotion/desktop",
   "productName": "OpenDesign",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "OpenDesign cloud-first Electron desktop shell for macOS and Windows.",
   "type": "module",
   "main": "dist/main.mjs",
@@ -21,7 +21,7 @@
     "pack:mac:arm64": "npm run build && electron-builder --mac --arm64 --publish never",
     "pack:mac:x64": "npm run build && electron-builder --mac --x64 --publish never",
     "pack:mac:local": "npm run build && CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac --arm64 --publish never",
-    "pack:win:x64": "npm run build && electron-builder --win --x64 --publish never"
+    "pack:win:x64": "npm run build && node scripts/pack-windows.cjs --win --x64 --publish never"
   },
   "dependencies": {
     "electron-updater": "6.6.2"

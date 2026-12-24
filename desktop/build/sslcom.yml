@@ -1,0 +1,5 @@
+forceCodeSigning: true
+win:
+  signtoolOptions:
+    sign: scripts/sign-sslcom.cjs
+    signingHashAlgorithms: [sha256]

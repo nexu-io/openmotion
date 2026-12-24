@@ -1,0 +1,99 @@
+name: Desktop coexistence verification
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            target: win:x64
+          - os: macos-26
+            target: mac:arm64
+          - os: macos-15-intel
+            target: mac:x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      OM_SKIP_NOTARIZE: '1'
+      OPENMOTION_RELEASE_CHANNEL: pilot
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.11.1'
+      - run: npm --prefix desktop ci --no-audit --no-fund
+      - name: Build unsigned pilot and local upgrade
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./desktop/package.json").version')
+          next=$(node -p 'require("./desktop/package.json").version.replace(/[0-9]+$/, n => Number(n)+1)')
+          extra=()
+          if [[ "$TARGET" == mac:* ]]; then extra+=(-c.mac.sign=scripts/sign-verification.cjs); fi
+          if [[ "$TARGET" == win:* ]]; then extra+=(-c.win.target=nsis); fi
+          for dir in candidate upgrade; do
+            npm --prefix desktop run "pack:$TARGET" -- "${extra[@]}" \
+              -c.extraMetadata.version="$version" -c.extraMetadata.openmotionChannel=stable \
+              -c.directories.output="$dir" -c.publish.provider=generic -c.publish.channel=pilot \
+              -c.publish.url="https://releases.open-design.ai/open-motion/desktop/$(cat desktop/pilot-path.txt)"
+            version="$next"
+          done
+          echo 'Verification only. macOS ad hoc, Windows unsigned. No Developer ID, notarization or Authenticode.' >> "$GITHUB_STEP_SUMMARY"
+          for dir in candidate upgrade; do
+            (
+              cd "desktop/$dir"
+              if compgen -G "*Portable*" >/dev/null; then exit 1; fi
+              for file in *.dmg *Setup*.exe *.zip; do
+                if [[ -f "$file" ]]; then
+                  python -c 'import hashlib, sys; print(hashlib.file_digest(open(sys.argv[1], "rb"), "sha256").hexdigest(), " ", sys.argv[1], sep="")' "$file"
+                fi
+              done | tee SHA256SUMS.txt
+              cat SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
+            )
+          done
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: unsigned-${{ matrix.os }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            desktop/candidate/*Setup*.exe
+            desktop/candidate/*.dmg
+            desktop/candidate/*.zip
+            desktop/candidate/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: unsigned-upgrade-${{ matrix.os }}
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            desktop/upgrade/*Setup*.exe
+            desktop/upgrade/*.dmg
+            desktop/upgrade/*.zip
+            desktop/upgrade/SHA256SUMS.txt
+      - name: Exercise side-by-side installation
+        run: python desktop/scripts/coinstall.py "${{ matrix.target }}"
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: evidence-${{ matrix.os }}
+          path: desktop/evidence/
+          retention-days: 7
