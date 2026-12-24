@@ -13,6 +13,7 @@ import {
   type PlatformModelGateway,
 } from '../services/model-gateway.ts';
 import { buildOpenDesignPreviewModels } from '../../shared/opendesign-preview-catalog.ts';
+import { jsonBodyLimit } from './body-limits.ts';
 
 const VALID_DEFAULT_MODEL_REGEX = /^(?:opendesign:)?[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 
@@ -57,6 +58,8 @@ function handleRouteError(c: { json: (body: unknown, status?: 400 | 401 | 402 | 
  */
 export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
+
+  app.use('*', jsonBodyLimit());
 
   const loadWorkspaceDefaults = async (workspaceId: string): Promise<WorkspaceDefaultModels> => {
     const ws = await deps.authStore.findWorkspaceById(workspaceId);
