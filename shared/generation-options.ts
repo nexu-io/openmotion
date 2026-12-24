@@ -14,9 +14,10 @@ const number = (key: string, label: string, value?: number, min?: number, max?: 
 const toggle = (key: string, label: string, value = false): GenerationOption => ({ key, label, kind: 'boolean', default: value });
 const text = (key: string, label: string, required = false): GenerationOption => ({ key, label, kind: 'text', required });
 
-/** OpenDesign speech voices that produced audio through the media API on 2026-11-16; the first is the default.
- * Other voice IDs pass through unchecked: the media API publishes no voice list. Seed TTS 2.0 accepts only its
- * 2.0 (`*_uranus_bigtts`) speakers; 1.0 speakers fail upstream with a resource mismatch. */
+/** OpenDesign speech voices verified through the media API; the first is the default.
+ * The live catalogue's voice schema enum publishes these IDs; other voice IDs pass through unchecked.
+ * Seed TTS 2.0 accepts only its 2.0 (`*_uranus_bigtts`) speakers; 1.0 speakers fail upstream with a
+ * resource mismatch. */
 const cloudSpeechVoices: Record<string, { value: string; label: string; previewUrl?: string }[]> = {
   'byteplus-tts-2': [{ value: 'zh_female_vv_uranus_bigtts', label: 'Vivi · Chinese female' }],
   'elevenlabs-v3': [
@@ -26,6 +27,7 @@ const cloudSpeechVoices: Record<string, { value: string; label: string; previewU
     ['pNInz6obpgDQGcFmaJgB', 'Adam · Male', 'https://storage.googleapis.com/eleven-public-prod/premade/voices/pNInz6obpgDQGcFmaJgB/d6905d7a-dd26-4187-bfff-1bd3a5ea7cac.mp3'],
     ['nPczCjzI2devNBz1zQrb', 'Brian · Male', 'https://storage.googleapis.com/eleven-public-prod/premade/voices/nPczCjzI2devNBz1zQrb/2dd3e72c-4fd3-42f1-93ea-abc5d4e5aa1d.mp3'],
     ['pFZP5JQG7iQjIQuC4Bku', 'Lily · Female', 'https://storage.googleapis.com/eleven-public-prod/premade/voices/pFZP5JQG7iQjIQuC4Bku/89b68b35-b3dd-4348-a84a-a3c13a3c2b30.mp3'],
+    ['ErXwobaYiN019PkySvjV', 'Antoni · Male', 'https://storage.googleapis.com/eleven-public-prod/premade/voices/ErXwobaYiN019PkySvjV/2d5ab2a3-4578-470f-b797-6331e46a7d55.mp3'],
   ].map(([value, label, previewUrl]) => ({ value, label, previewUrl })),
 };
 const knownVoiceLabels = new Map<string, string>(
@@ -130,12 +132,13 @@ export function sanitizeSpeechVoiceParameters(
   return rest;
 }
 
-/** These Cloud models derive first-frame video geometry from the input image. */
+/** These Cloud models derive video geometry from the input image: their live schema requires
+ * `ratio: "adaptive"` (or omitted) when `images` includes a first_frame or last_frame. */
 export function usesInputImageRatio(model: Model, hasInputImage: boolean, parameters: Record<string, unknown> = {}): boolean {
   const images = { ...model.defaults, ...parameters }.images;
-  const firstFrame = Array.isArray(images) && images.some(image => image && typeof image === 'object' && image.role === 'first_frame');
-  return (hasInputImage || firstFrame) && model.modality === 'video' && ['opendesign', 'account'].includes(model.provider)
-    && ['wan-2.7', 'doubao-seedance-2-5-260628', 'doubao-seedance-2-5-flash-261115'].includes(model.modelId);
+  const frameImage = Array.isArray(images) && images.some(image => image && typeof image === 'object' && (image.role === 'first_frame' || image.role === 'last_frame'));
+  return (hasInputImage || frameImage) && model.modality === 'video' && ['opendesign', 'account'].includes(model.provider)
+    && ['wan-2.7', 'doubao-seedance-2-5-260628', 'doubao-seedance-2-5-flash-261115', 'doubao-seedance-2-6-261215', 'kling-4.5-preview'].includes(model.modelId);
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -275,8 +278,15 @@ function sortResolutions(values: string[]): string[] {
     .map(item => item.value);
 }
 
-const seedance25Models = new Set(['doubao-seedance-2-5-260628', 'doubao-seedance-2-5-flash-261115']);
-const alwaysOnVideoAudioModels = new Set(['wan-2.7']);
+/** OpenDesign video models whose live schema publishes `generate_audio` (boolean) but whose
+ * `/api/v1/media/models` row may omit `capabilities.audio`; default the toggle on. */
+const defaultAudioOnVideoModels: Record<string, true> = {
+  'doubao-seedance-2-5-260628': true, 'doubao-seedance-2-5-flash-261115': true,
+  'doubao-seedance-2-6-261215': true,
+};
+/** OpenDesign video models whose native audio has no off switch: wan-2.7 publishes no audio field,
+ * and magi-2 publishes `generate_audio` as `enum: [true]` with default true. */
+const alwaysOnVideoAudioModels: Record<string, true> = { 'wan-2.7': true, 'magi-2': true };
 
 function parseAudioBoolean(value: string): boolean | undefined {
   const normalized = value.trim().toLowerCase();
@@ -294,19 +304,19 @@ function publishedAudioToggle(model: Model): { default: boolean } | undefined {
       return { default: def ?? true };
     }
   }
-  if (seedance25Models.has(model.modelId)) return { default: true };
+  if (Object.hasOwn(defaultAudioOnVideoModels, model.modelId)) return { default: true };
   return undefined;
 }
 
 /** Whether an OpenDesign Cloud/account video model permanently generates native audio with no toggle. */
 export function videoAudioAlwaysOn(model: Model): boolean {
-  return isOpenDesignMedia(model) && model.modality === 'video' && alwaysOnVideoAudioModels.has(model.modelId);
+  return isOpenDesignMedia(model) && model.modality === 'video' && Object.hasOwn(alwaysOnVideoAudioModels, model.modelId);
 }
 
 /** Whether an OpenDesign Cloud/account video model enables native audio when `generate_audio` is omitted. */
 export function defaultVideoAudioEnabled(model: Model): boolean {
   return isOpenDesignMedia(model) && model.modality === 'video'
-    && (publishedAudioToggle(model)?.default === true || alwaysOnVideoAudioModels.has(model.modelId));
+    && (publishedAudioToggle(model)?.default === true || Object.hasOwn(alwaysOnVideoAudioModels, model.modelId));
 }
 
 const qualityChoiceOrder = ['low', 'medium', 'high'] as const;
@@ -416,7 +426,7 @@ export function generationOptions(model: Model, hasInputImage = false): Generati
     if (audio) videoFields.push(toggle('generate_audio', 'Generate audio', audio.default));
     if (videoFields.length) fields = videoFields;
   }
-  // Speech models without checked voices keep a free voice ID: the API publishes no voice list.
+  // Speech models without checked voices keep a free voice ID: the media models list publishes no voice list.
   // Eleven v3 has no speed control: ElevenLabs does not apply speed to v3, and 0.8x/1.2x produced the same duration.
   if (cloudSpeech(model)) { const voices = checkedVoices(model); fields = [voices ? { key: 'voice', label: 'Speech voice', kind: 'choice', choices: voices, default: voices[0].value, allowCustom: true } : text('voice', 'Voice ID', true)]; }
   // ElevenLabs documents up to 600 s, but the media gateway gives each music request 360 s, and

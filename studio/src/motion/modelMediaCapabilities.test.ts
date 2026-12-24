@@ -74,6 +74,22 @@ describe('modelMediaCapabilities', () => {
     expect(modelMediaCapabilities(video, zh)).toEqual(['图生视频', '原生音频', '4–10s', '最高 1080p']);
   });
 
+  it('reports native audio for OpenDesign fallback video models without live capabilities', () => {
+    const video = (modelId: string): DirectoryModel => ({
+      id: `opendesign:${modelId}`,
+      provider: 'opendesign',
+      modelId,
+      label: modelId,
+      kind: 'video',
+      mode: 'text-to-video',
+      enabled: true,
+      source: 'builtin',
+    });
+    expect(modelMediaCapabilities(video('doubao-seedance-2-6-261215'), en)).toEqual(['Native audio']);
+    expect(modelMediaCapabilities(video('magi-2'), en)).toEqual(['Native audio']);
+    expect(modelMediaCapabilities(video('kling-4.5-preview'), en)).toEqual([]);
+  });
+
   it('distinguishes speech vs music audio models and includes duration ranges when published', () => {
     const speech: DirectoryModel = {
       id: 'account:byteplus-tts-2',
@@ -162,6 +178,9 @@ describe('modelMediaCapabilities', () => {
     // Explicit user/builtin labels and unknown future models remain untouched.
     expect(modelDisplayLabel({ id: 'opendesign:gpt-image-2.6-sunburst', provider: 'opendesign', modelId: 'gpt-image-2.6-sunburst', label: 'My Poster Model', kind: 'image', enabled: true, source: 'live' })).toBe('My Poster Model');
     expect(modelDisplayLabel({ id: 'account:brand-new-image', provider: 'account', modelId: 'brand-new-image', label: 'brand-new-image', kind: 'image', enabled: true, source: 'live' })).toBe('brand-new-image');
+    expect(modelDisplayLabel({ id: 'opendesign:elevenlabs-v3', provider: 'opendesign', modelId: 'elevenlabs-v3', label: 'elevenlabs-v3', kind: 'audio', enabled: true, source: 'builtin' })).toBe('ElevenLabs V3');
+    expect(modelDisplayLabel({ id: 'opendesign:byteplus-tts-2', provider: 'opendesign', modelId: 'byteplus-tts-2', label: 'byteplus-tts-2', kind: 'audio', enabled: true, source: 'builtin' })).toBe('BytePlus Seed Speech');
+    expect(modelDisplayLabel({ id: 'opendesign:elevenlabs-music-v2', provider: 'opendesign', modelId: 'elevenlabs-music-v2', label: 'elevenlabs-music-v2', kind: 'audio', enabled: true, source: 'builtin' })).toBe('ElevenLabs Music V2');
   });
 
   it('shows inline model IDs only on BYOK/API providers when the ID adds non-redundant endpoint info', () => {

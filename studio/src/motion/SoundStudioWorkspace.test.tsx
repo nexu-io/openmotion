@@ -589,7 +589,7 @@ describe('SoundStudioWorkspace', () => {
       expect(kokoroAudio?.getAttribute('src')).toBe('blob:test-audio/mp4');
       expect(host.querySelector('.om-sound-voice-card[data-selected="true"] .om-sound-voice-select')?.textContent).toContain('Heart');
 
-      // 2. ElevenLabs voice cards expose all 6 official previews, cache repeat auditions, and keep the main Player Dock intact.
+      // 2. ElevenLabs voice cards expose all 7 official previews, cache repeat auditions, and keep the main Player Dock intact.
       const staleBackendEleven: Model = {
         ...elevenSpeech,
         generationOptions: {
@@ -604,7 +604,8 @@ describe('SoundStudioWorkspace', () => {
       const elevenStudio = makeStudio('speech', staleBackendEleven.id, ['account'], [staleBackendEleven, byteplusSpeech, kokoroSpeech]);
       await renderSound(elevenStudio, { assets: [existingSpeechAsset] });
       expect(host.querySelector('.om-sound-voice-model-badge')).toBeNull();
-      expect(host.querySelectorAll('.om-sound-voice-preview')).toHaveLength(6);
+      expect(host.querySelectorAll('.om-sound-voice-preview')).toHaveLength(7);
+      expect(host.querySelector('button[aria-label="Preview Antoni"]')).not.toBeNull();
       // Start a library track so bottom Player Dock is visible, then audition a voice -> dock stays open!
       const rowPlay = host.querySelector<HTMLButtonElement>('.om-sound-track-row .om-sound-row-play')!;
       await act(async () => { rowPlay.click(); });
@@ -824,7 +825,7 @@ describe('SoundStudioWorkspace', () => {
     expect(generatedRow.querySelector('.om-sound-row-title')?.textContent).toBe('Today is a good day');
     // Voice chip resolves model default voice even for legacy empty-parameter records.
     expect(generatedRow.querySelector('.om-sound-voice-chip')?.textContent).toBe('Rachel');
-    expect(generatedRow.querySelector('.om-sound-row-source')?.textContent).toBe('Eleven v3');
+    expect(generatedRow.querySelector('.om-sound-row-source')?.textContent).toBe('ElevenLabs V3');
     // Raw byte counts belong in details, not cluttered into list rows; day group avoids repeating date.
     const generatedDesc = generatedRow.querySelector('.om-sound-row-desc')?.textContent ?? '';
     const uploadedDesc = uploadedRow.querySelector('.om-sound-row-desc')?.textContent ?? '';
@@ -883,7 +884,7 @@ describe('SoundStudioWorkspace', () => {
     expect(genRow.querySelector('.om-sound-row-spinner')).not.toBeNull();
     expect(genRow.querySelector('.om-sound-wave-generating')).not.toBeNull();
     expect(genRow.textContent).toContain('Rachel');
-    expect(genRow.textContent).toContain('Eleven v3');
+    expect(genRow.textContent).toContain('ElevenLabs V3');
     expect(host.querySelectorAll('.om-sound-day-group').length).toBeGreaterThanOrEqual(1);
 
     // Cancel action calls onCancelJob.
