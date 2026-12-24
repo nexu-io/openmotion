@@ -94,11 +94,14 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
       const modality = c.req.query('modality');
       const query = c.req.query('query')?.trim().toLowerCase() ?? '';
 
+      const ctx = gatewayCallContextFromAuth(auth, { signal: c.req.raw.signal });
+      const catalog = loadMediaCatalogWithBilling(deps.gateway, ctx, {
+        refresh,
+        skipBilling: deps.gateway.mode !== 'opendesign',
+      });
+      void catalog.billing.catch(() => null);
       const [models, defaults] = await Promise.all([
-        deps.gateway.listMediaModels(
-          gatewayCallContextFromAuth(auth, { signal: c.req.raw.signal }),
-          { refresh },
-        ),
+        catalog.models,
         loadWorkspaceDefaults(auth.workspaceId),
       ]);
 

@@ -102,6 +102,7 @@ async function createCatalogUpgradeFixture(initialPlan: CatalogPlan = 'free') {
   };
   const key = modelCatalogCacheKey(ctx);
   assert.equal(key, 'om:gateway:models:catalog-workspace:catalog-app-user');
+  const defaults = await authStore.updateWorkspaceDefaultModels(ctx.workspaceId, { video: 'opendesign:happywan' });
 
   const controls = {
     plan: initialPlan,
@@ -110,11 +111,13 @@ async function createCatalogUpgradeFixture(initialPlan: CatalogPlan = 'free') {
     beforeDelete: undefined as ((key: string) => Promise<void>) | undefined,
   };
   const redisEntries = new Map<string, { value: string; ttl: number }>();
+  const reads: string[] = [];
   const deletes: string[] = [];
   const writes: string[] = [];
   const requests = { billing: 0, models: 0, snapshot: 0 };
   const cache = createRedisAuthCache({
     async get(key) {
+      reads.push(key);
       return redisEntries.get(key)?.value ?? null;
     },
     async set(key, value, mode, ttl) {
@@ -190,7 +193,7 @@ async function createCatalogUpgradeFixture(initialPlan: CatalogPlan = 'free') {
     return response.json() as Promise<T>;
   }
 
-  async function callMediaTool<T>(action: 'inspect' | 'models'): Promise<T> {
+  async function callMediaTool<T>(action: 'inspect' | 'models', args: Record<string, unknown> = {}): Promise<T> {
     const pat = await createPat(authStore, {
       workspaceId: tenant.workspace.id,
       userId: tenant.user.id,
@@ -210,12 +213,13 @@ async function createCatalogUpgradeFixture(initialPlan: CatalogPlan = 'free') {
         jsonrpc: '2.0',
         id: 1,
         method: 'tools/call',
-        params: { name: 'openmotion_media_use', arguments: { action } },
+        params: { name: 'openmotion_media_use', arguments: { ...args, action } },
       }),
     });
     assert.equal(response.status, 200);
     const body = await response.text();
     if (action === 'inspect') assert.doesNotMatch(body, /balanceUsd|223\.41/);
+    if (action === 'models') assert.doesNotMatch(body, privateCatalogData);
     const rpc = JSON.parse(body) as {
       id: number;
       result?: { isError?: boolean; structuredContent: T };
@@ -262,12 +266,13 @@ async function createCatalogUpgradeFixture(initialPlan: CatalogPlan = 'free') {
   }
 
   return {
-    ctx, key, redisEntries, requests, writes, deletes, controls, gateway, gatewayOptions, getJson, callMediaTool,
+    ctx, key, defaults, redisEntries, requests, reads, writes, deletes, controls, gateway, gatewayOptions, getJson, callMediaTool,
     assertCachedCatalog, assertCatalogCalls, loadCatalog, primeCatalog,
   };
 }
 
 type CatalogResponse = { models: Model[] };
+const privateCatalogData = /"[^"\\]*(?:billing|balance|credits|entitlement)[^"\\]*"\s*:|223\.41/i;
 type AccountCatalogResponse = {
   authenticated: boolean;
   user: { appUserId: string; planTier: string };
@@ -464,13 +469,18 @@ describe('OPEND-7596 model catalog cache', () => {
     const saved = fixture.redisEntries.get(fixture.key);
     assert.ok(saved);
     assert.equal(saved.ttl, 300);
-    assert.deepEqual(JSON.parse(saved.value).models, models);
+    assert.deepEqual(JSON.parse(saved.value), { version: 2, models });
     assert.deepEqual(fixture.redisEntries.get(otherKey), previous);
     assert.deepEqual(fixture.writes, [fixture.key, fixture.key]);
     assert.deepEqual(fixture.deletes, [fixture.key]);
-    assert.deepEqual(modelIds((await fixture.getJson<CatalogResponse>('/motion-api/models')).models), catalogIds('plus'));
+    // The unpaired read wrote no billing metadata. HTTP refreshes that entry and MCP reuses it.
+    const http = await fixture.getJson<CatalogResponse>('/motion-api/models');
+    fixture.assertCachedCatalog('plus', http.models);
+    fixture.assertCatalogCalls({ models: 3, billing: 3 });
     assert.deepEqual(modelIds((await fixture.callMediaTool<CatalogResponse>('models')).models), catalogIds('plus'));
-    fixture.assertCatalogCalls({ models: 2, billing: 2 });
+    fixture.assertCatalogCalls({ models: 3, billing: 4 });
+    assert.deepEqual(fixture.writes, [fixture.key, fixture.key, fixture.key]);
+    assert.deepEqual(fixture.deletes, [fixture.key, fixture.key]);
   });
 
   const cachedModel = {
@@ -603,6 +613,140 @@ describe('OPEND-7596 model catalog cache', () => {
     assert.deepEqual(fixture.writes, [fixture.key, fixture.key]);
     assert.deepEqual(fixture.deletes, [fixture.key]);
   });
+});
+
+describe('OPEND-7596 authenticated model list entry points', () => {
+  type CatalogFixture = Awaited<ReturnType<typeof createCatalogUpgradeFixture>>;
+
+  for (const entry of ['GET /motion-api/models', 'MCP models'] as const) {
+    async function listModels(
+      fixture: CatalogFixture,
+      args: Record<string, string | number | boolean> = {},
+      expectedTotal?: number,
+    ) {
+      if (entry === 'GET /motion-api/models') {
+        const params = new URLSearchParams(Object.entries(args).map(([name, value]) => [name, String(value)]));
+        const body = await fixture.getJson<CatalogResponse>(`/motion-api/models?${params}`);
+        assert.deepEqual(body, {
+          provider: 'opendesign', mode: 'opendesign', defaults: fixture.defaults, models: body.models,
+        });
+        assert.doesNotMatch(JSON.stringify(body), privateCatalogData);
+        return body.models;
+      }
+      const body = await fixture.callMediaTool<CatalogResponse>('models', args);
+      assert.deepEqual(body, {
+        provider: 'opendesign', total: expectedTotal ?? body.models.length,
+        offset: args.offset ?? 0, limit: args.limit ?? 100, models: body.models,
+      });
+      return body.models;
+    }
+
+    for (const plan of ['free', 'go'] as const) {
+      it(`${entry} replaces a cached ${plan} catalog on the first request after upgrading to Plus`, async () => {
+        const fixture = await createCatalogUpgradeFixture(plan);
+        // Prime through the same public entry point, before the upstream plan changes.
+        const previous = await listModels(fixture);
+        fixture.assertCachedCatalog(plan, previous);
+        fixture.assertCatalogCalls({ models: 1, billing: 1 });
+        assert.deepEqual(fixture.reads, [fixture.key]);
+        assert.deepEqual(fixture.writes, [fixture.key]);
+        assert.deepEqual(fixture.deletes, []);
+
+        fixture.controls.plan = 'plus';
+        const upgraded = await listModels(fixture);
+        fixture.assertCachedCatalog('plus', upgraded);
+        fixture.assertCatalogCalls({ models: 2, billing: 2 });
+        assert.equal(fixture.requests.snapshot, 0);
+        assert.deepEqual(fixture.reads, [fixture.key, fixture.key]);
+        assert.deepEqual(fixture.writes, [fixture.key, fixture.key]);
+        assert.deepEqual(fixture.deletes, [fixture.key]);
+      });
+    }
+
+    it(`${entry} filters cached models and only reloads the same plan on explicit refresh`, async () => {
+      const fixture = await createCatalogUpgradeFixture('plus');
+      const [happywan, seedance] = await listModels(fixture);
+      const saved = fixture.redisEntries.get(fixture.key);
+      assert.deepEqual(modelIds([happywan, seedance]), catalogIds('plus'));
+      fixture.controls.modelsResponse = () => Response.json({
+        models: [{ model: 'happywan', kind: 'video', label: 'Updated Video Label' }],
+      });
+
+      assert.deepEqual(await listModels(fixture, { modality: 'image' }), []);
+      assert.deepEqual(await listModels(fixture, { modality: 'video', query: '  HAPPYwAn  ' }), [happywan]);
+      assert.deepEqual(await listModels(fixture, { query: 'absent-model' }), []);
+      let cacheReads = 4;
+      if (entry === 'MCP models') {
+        assert.deepEqual(await listModels(fixture, { mode: 'text-to-image' }), []);
+        assert.deepEqual(await listModels(fixture, { mode: 'text-to-video', limit: 1 }, 2), [happywan]);
+        assert.deepEqual(await listModels(fixture, { mode: 'text-to-video', offset: 1, limit: 1 }, 2), [seedance]);
+        cacheReads += 3;
+      }
+      fixture.assertCatalogCalls({ models: 1, billing: cacheReads });
+      assert.deepEqual(fixture.reads, Array(cacheReads).fill(fixture.key));
+      assert.deepEqual(fixture.writes, [fixture.key]);
+      assert.deepEqual(fixture.deletes, []);
+      assert.deepEqual(fixture.redisEntries.get(fixture.key), saved);
+
+      const refreshed = [{ ...happywan, label: 'Updated Video Label' }];
+      assert.deepEqual(await listModels(fixture, { refresh: true, query: 'UPDATED VIDEO' }), refreshed);
+      fixture.assertCatalogCalls({ models: 2, billing: cacheReads + 1 });
+      assert.deepEqual(fixture.reads, Array(cacheReads).fill(fixture.key));
+      assert.deepEqual(fixture.writes, [fixture.key, fixture.key]);
+      assert.deepEqual(fixture.deletes, []);
+      assert.deepEqual(fixture.redisEntries.get(fixture.key), {
+        ttl: 300, value: JSON.stringify({ version: 2, models: refreshed, plan: 'plus', mediaEntitlement: 'included' }),
+      });
+    });
+
+    for (const failure of ['upstream 503', 'rejected billing promise'] as const) {
+      for (const warm of [false, true]) {
+        it(`${entry} handles ${failure} with a ${warm ? 'warm' : 'cold'} cache without an unhandled rejection`, async (t) => {
+          const fixture = await createCatalogUpgradeFixture('plus');
+          const previous = warm ? await listModels(fixture) : undefined;
+          const saved = fixture.redisEntries.get(fixture.key);
+          if (warm) {
+            fixture.assertCachedCatalog('plus', previous);
+            fixture.controls.plan = 'free'; // A spurious reload would return the Free catalog.
+          }
+          fixture.controls.billingResponse = () => Response.json({}, { status: 503 });
+          if (failure === 'rejected billing promise') {
+            const getBillingSummary = fixture.gateway.getBillingSummary.bind(fixture.gateway);
+            t.mock.method(fixture.gateway, 'getBillingSummary', async (...args: Parameters<typeof getBillingSummary>) => {
+              const billing = await getBillingSummary(...args);
+              assert.equal(billing.errorStatus, 503);
+              throw new Error('Billing summary rejected');
+            });
+          }
+
+          const unhandledRejections: unknown[] = [];
+          const onUnhandledRejection = (reason: unknown) => unhandledRejections.push(reason);
+          process.on('unhandledRejection', onUnhandledRejection);
+          try {
+            const models = await listModels(fixture);
+            await setImmediate();
+            assert.deepEqual(unhandledRejections, []);
+            assert.deepEqual(modelIds(models), catalogIds('plus'));
+            assert.ok(models.every((model) => model.source === 'live'));
+            fixture.assertCatalogCalls({ models: 1, billing: warm ? 2 : 1 });
+            assert.deepEqual(fixture.reads, Array(warm ? 2 : 1).fill(fixture.key));
+            assert.deepEqual(fixture.writes, [fixture.key]);
+            assert.deepEqual(fixture.deletes, []);
+            if (warm) {
+              assert.deepEqual(models, previous);
+              assert.deepEqual(fixture.redisEntries.get(fixture.key), saved);
+            } else {
+              const cached = fixture.redisEntries.get(fixture.key);
+              assert.equal(cached?.ttl, 300);
+              assert.deepEqual(JSON.parse(cached.value), { version: 2, models });
+            }
+          } finally {
+            process.off('unhandledRejection', onUnhandledRejection);
+          }
+        });
+      }
+    }
+  }
 });
 
 describe('MockModelGateway Deterministic Valid PNG/MP4/WAV Generation', () => {

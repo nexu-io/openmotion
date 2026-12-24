@@ -881,10 +881,12 @@ export class McpToolDispatcher {
       if (!this.ports.gateway) {
         throw new CloudError('SERVICE_UNAVAILABLE', 'Model gateway is not wired', { status: 503, applied: false });
       }
-      const models = await this.ports.gateway.listMediaModels(
-        gatewayCallContextFromAuth(auth),
-        { refresh: args.refresh === true },
-      );
+      const catalog = loadMediaCatalogWithBilling(this.ports.gateway, gatewayCallContextFromAuth(auth), {
+        refresh: args.refresh === true,
+        skipBilling: this.ports.gateway.mode !== 'opendesign',
+      });
+      void catalog.billing.catch(() => null);
+      const models = await catalog.models;
       const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : '';
       const modality = typeof args.modality === 'string' ? args.modality : undefined;
       const mode = typeof args.mode === 'string' ? args.mode : undefined;
