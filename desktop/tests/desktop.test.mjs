@@ -388,6 +388,21 @@ test('buildContextMenuTemplate builds native macOS context menus and rejects uns
     { platform: 'darwin', locale: 'en-US' },
   );
   assert.deepEqual(unsafeLink, []);
+
+  // Truncating a native menu label must not split a surrogate pair.
+  const emojiMenu = buildContextMenuTemplate(
+    {
+      isEditable: false,
+      selectionText: '😀'.repeat(25),
+      linkURL: '',
+      misspelledWord: '',
+      dictionarySuggestions: [],
+      editFlags: { canUndo: false, canRedo: false, canCut: false, canCopy: false, canPaste: false, canDelete: false, canSelectAll: false, canEditRichly: false },
+    },
+    { platform: 'darwin', locale: 'en-US', onLookUpSelection: () => {} },
+  );
+  const emojiLabel = emojiMenu.find(item => typeof item.label === 'string' && item.label.startsWith('Look Up'))?.label;
+  assert.equal(emojiLabel, `Look Up “${'😀'.repeat(23)}…”`);
 });
 
 test('DesktopUpdaterController transitions cleanly and runs beforeQuit hook before quitAndInstall', async () => {
