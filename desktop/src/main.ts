@@ -2752,7 +2752,7 @@ async function promptQuitWithConfirmation(): Promise<void> {
       }
       quitConfirmed = true;
       shuttingDown = true;
-      app.quit();
+      setImmediate(() => app.quit());
     }
   } finally {
     quitPromptOpen = false;
