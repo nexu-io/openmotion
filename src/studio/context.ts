@@ -8,6 +8,7 @@ import {
   type WorkspaceRole,
 } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
+import { createLogger } from '../infra/logger.ts';
 import type { RenderWorkerHealth } from '../contracts/events.ts';
 import type {
   MediaIngestJobName,
@@ -136,12 +137,16 @@ export function extractWildcardPath(url: string, marker: string): string {
   }
 }
 
+const studioErrorLog = createLogger({ bindings: { service: 'studio-router' } });
+
 export function handleStudioError(c: Context, error: unknown): Response {
   if (isCloudError(error)) {
     return c.json(error.toJSON(), error.status as 400);
   }
-  const message = error instanceof Error ? error.message : 'Internal studio error';
-  return c.json({ code: 'INTERNAL_ERROR', error: message }, 500);
+  // Same contract as the API-level onError: keep the diagnostic server-side and return an opaque
+  // body. The request path is deliberately not logged; it can carry project filenames.
+  studioErrorLog.error('Unhandled studio route error', { error, method: c.req.method });
+  return c.json({ code: 'INTERNAL_ERROR', error: 'Internal studio error' }, 500);
 }
 
 /** Older clients omit these headers and use the service's default file or command label. */
