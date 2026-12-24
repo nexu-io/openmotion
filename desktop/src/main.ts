@@ -1240,9 +1240,6 @@ async function performUpdateInstall(): Promise<{ ok: boolean; error?: string }> 
     wakeLockManager.releaseAll();
     progressCoordinator.clearAll();
     authHandoff.cancelLogin();
-    logger.markSessionEnded('install-update');
-    sessionTracker.end();
-    analytics.end();
   });
   if (!result.ok) {
     quitConfirmed = false;
