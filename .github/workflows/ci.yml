@@ -153,6 +153,9 @@ jobs:
           name: ui-metrics
           path: dist/ui-metrics/
           if-no-files-found: error
+      - name: Check desktop security boundaries and recovery
+        if: steps.scope.outputs.full == 'true'
+        run: node --experimental-strip-types --test tests/desktop-security-audit.test.ts
       - name: Check capture failure classification and bounded recovery
         if: steps.scope.outputs.full == 'true'
         run: node --test tests/capture-retry.test.ts
