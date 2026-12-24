@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createInlineFeedback } from "../../../../packages/design-system/inline-feedback.ts";
 
 export type ProjectSummary = {
   id: string;
@@ -18,7 +19,6 @@ type ManagerProps = {
 };
 type KeepOneDialog = { targets: ProjectSummary[]; keepId: string };
 type LifecycleAction = "trash" | "restore" | "delete";
-type Notice = { kind: "error" | "status"; text: string };
 
 function newRequestId(action: string): string {
   const token = typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -87,12 +87,19 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
   const [busyText, setBusyText] = useState("");
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [renaming, setRenaming] = useState<{ project: ProjectSummary; title: string; expectedTitle: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProjectSummary[] | null>(null);
   const [keepOne, setKeepOne] = useState<KeepOneDialog | null>(null);
   const [trashLast, setTrashLast] = useState<ProjectSummary[] | null>(null);
   const selectAll = useRef<HTMLInputElement>(null);
+  const manager = useRef<HTMLDivElement>(null);
+  const feedback = useRef<ReturnType<typeof createInlineFeedback> | undefined>(undefined);
+  useEffect(() => {
+    feedback.current = createInlineFeedback(manager.current!);
+    return () => feedback.current?.destroy();
+  }, []);
+  const notify = (text: string) => feedback.current?.show(text);
+  const clearNotice = () => feedback.current?.clear();
   const active = projects.filter((project) => !project.trashedAt);
   const trashed = projects.filter((project) => project.trashedAt);
   const catalog = tab === "trash" ? trashed : active;
@@ -138,7 +145,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     setTab(next);
     setQuery("");
     setSelected(new Set());
-    setNotice(null);
+    clearNotice();
   }
 
   function toggle(ids: string[], checked: boolean) {
@@ -153,13 +160,13 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     if (busy) return;
     setBusy(true);
     setBusyText("Loading project title…");
-    setNotice(null);
+    clearNotice();
     try {
       const info = await manageProject({ action: "info", projectId: project.id });
       const title = typeof info.title === "string" ? info.title : project.title;
       setRenaming({ project, title, expectedTitle: title });
     } catch (error) {
-      setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
+      notify("Project action failed: " + errorMessage(error));
     } finally { setBusy(false); setBusyText(""); }
   }
 
@@ -168,12 +175,12 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     if (!renaming || busy) return;
     const title = renaming.title.trim();
     if (!title || title.length > 100 || /[\x00-\x1f]/.test(title)) {
-      setNotice({ kind: "error", text: "Use a project name with 1–100 characters." });
+      notify("Use a project name with 1–100 characters.");
       return;
     }
     setBusy(true);
     setBusyText("Renaming project…");
-    setNotice(null);
+    clearNotice();
     try {
       await manageProject({
         action: "rename",
@@ -184,9 +191,9 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
       });
       setRenaming(null);
       await reload();
-      setNotice({ kind: "status", text: "Project renamed" });
+      notify("Project renamed");
     } catch (error) {
-      setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
+      notify("Project action failed: " + errorMessage(error));
     } finally { setBusy(false); setBusyText(""); }
   }
 
@@ -194,7 +201,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     if (busy) return;
     setBusy(true);
     setBusyText("Duplicating project…");
-    setNotice(null);
+    clearNotice();
     try {
       await manageProject({
         action: "duplicate",
@@ -203,9 +210,9 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
         title: (project.title + " (copy)").slice(0, 100),
       });
       await reload();
-      setNotice({ kind: "status", text: "Project duplicated" });
+      notify("Project duplicated");
     } catch (error) {
-      setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
+      notify("Project action failed: " + errorMessage(error));
     } finally { setBusy(false); setBusyText(""); }
   }
 
@@ -214,11 +221,11 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     if (action === "trash" && targets.length === active.length) {
       if (active.length > 1) {
         const keepId = active.find((project) => project.id === currentProjectId)?.id ?? active[0].id;
-        setNotice(null);
+        clearNotice();
         setKeepOne({ targets, keepId });
         return;
       }
-      setNotice(null);
+      clearNotice();
       setTrashLast(targets);
       return;
     }
@@ -230,7 +237,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     const targets = trashLast;
     setTrashLast(null);
     setBusy(true);
-    setNotice(null);
+    clearNotice();
     try {
       setBusyText("Creating a blank replacement project…");
       await createReplacementProject(targets[0].id);
@@ -239,10 +246,10 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
       setSelected(new Set());
       setBusyText("Refreshing project list…");
       await reload();
-      setNotice({ kind: "status", text: "Project moved to Trash. A new blank project is ready." });
+      notify("Project moved to Trash. A new blank project is ready.");
     } catch (error) {
       await reload();
-      setNotice({ kind: "error", text: "Project action failed: " + errorMessage(error) });
+      notify("Project action failed: " + errorMessage(error));
     } finally {
       setBusy(false);
       setBusyText("");
@@ -252,7 +259,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   async function performLifecycle(action: LifecycleAction, targets: ProjectSummary[]) {
     setBusy(true);
     setBusyText(`${action === "trash" ? "Moving" : action === "restore" ? "Restoring" : "Deleting"} 1 of ${targets.length}…`);
-    setNotice(null);
+    clearNotice();
     const completed = new Set<string>();
     const failed = new Set<string>();
     let failure = "";
@@ -274,16 +281,16 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
         await reload();
       }
       if (failed.size) {
-        setNotice({ kind: "error", text: completed.size
+        notify(completed.size
           ? `Updated ${completed.size}; ${failed.size} failed: ${failure}`
-          : `Project action failed: ${failure}` });
+          : `Project action failed: ${failure}`);
       } else {
         const message = action === "trash"
           ? (completed.size > 1 ? `Projects moved to Trash: ${completed.size}` : "Project moved to Trash")
           : action === "restore"
             ? (completed.size > 1 ? `Projects restored: ${completed.size}` : "Project restored")
             : (completed.size > 1 ? `Projects permanently deleted: ${completed.size}` : "Project permanently deleted");
-        setNotice({ kind: "status", text: message });
+        notify(message);
       }
     } finally {
       setBusy(false);
@@ -292,7 +299,7 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   }
 
   return (
-    <div className="omd-manager-backdrop">
+    <div className="omd-manager-backdrop" ref={manager}>
       <section className="omd-manager" role="dialog" aria-modal="true" aria-labelledby="omd-project-manager-title">
         <header className="omd-manager-head">
           <div>
@@ -329,7 +336,6 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
             </div>
           </div>
           {busyText && <div className="omd-manager-progress" role="status" aria-live="polite"><span className="omd-manager-spinner" aria-hidden="true" /><span>{busyText}</span></div>}
-          {notice && <div className={"omd-manager-notice " + (notice.kind === "error" ? "is-error" : "is-status")} role={notice.kind === "error" ? "alert" : "status"}>{notice.text}</div>}
           <div className="omd-manager-list" aria-label={tab === "trash" ? "Trash" : "Project list"} aria-busy={loading || busy}>
             {visible.length === 0 ? (
               <p className="omd-manager-empty">{loading ? "Loading projects…" : query ? "No matching projects" : tab === "trash" ? "Trash is empty" : "Create a project with your Agent to start editing."}</p>

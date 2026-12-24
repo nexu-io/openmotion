@@ -670,18 +670,6 @@
   gap: 6px;
   margin-left: auto;
 }
-.omd-manager-notice {
-  margin: 0 26px 12px;
-  padding: 10px 12px;
-  border-radius: var(--motion-radius-md);
-  background: var(--motion-inset);
-  color: var(--motion-muted);
-  font-size: var(--motion-text-sm);
-}
-.omd-manager-notice.is-error {
-  background: var(--motion-danger-soft);
-  color: var(--motion-danger);
-}
 .omd-manager-progress {
   display: flex;
   align-items: center;
@@ -818,5 +806,5 @@ button.omd-manager-name:hover:not(:disabled) { text-decoration: underline; }
   .omd-manager-row { grid-template-columns: auto minmax(0, 1fr); }
   .omd-manager-row-actions { grid-column: 2; justify-content: flex-start; }
   .omd-manager-head, .omd-manager-tabs, .omd-manager-toolbar, .omd-manager-foot { padding-left: 16px; padding-right: 16px; }
-  .omd-manager-search, .omd-manager-notice { margin-left: 16px; margin-right: 16px; }
+  .omd-manager-search { margin-left: 16px; margin-right: 16px; }
 }

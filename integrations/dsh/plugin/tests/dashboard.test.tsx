@@ -178,6 +178,11 @@ it("opens a project manager and moves a selected project to Trash", async () => 
   expect(document.querySelector('input[aria-label="Select Beta"]')).toBeNull();
   expect(document.body.textContent).toContain("Project moved to Trash");
   expect(buttonByLabel("Move selected projects to Trash").disabled).toBe(true);
+  const toast = document.querySelector<HTMLElement>(".motion-inline-toast");
+  expect(toast?.textContent).toBe("Project moved to Trash");
+  expect(toast?.hidden).toBe(false);
+  expect(toast?.getAttribute("role")).toBe("status");
+  expect(document.querySelector(".omd-manager")?.textContent).not.toContain("Project moved to Trash");
 });
 
 it("restores a selected project from Trash and updates the tab counts", async () => {
