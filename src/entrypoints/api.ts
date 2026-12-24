@@ -3402,12 +3402,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
       exports: exportsService,
       authStore,
       cloudTracking,
+      logger,
     }),
   );
-  app.route('/', createSessionsRouter({ workspace, catalog, exports: exportsService, cloudTracking }));
-  app.route('/', createArchivesRouter({ archives }));
-  app.route(httpPaths.assetsMount, createAssetRoutes({ assetService: assets }));
-  app.route('/motion-api', createExportRoutes({ exportService: exportsService }));
+  app.route('/', createSessionsRouter({ workspace, catalog, exports: exportsService, cloudTracking, logger }));
+  app.route('/', createArchivesRouter({ archives, logger }));
+  app.route(httpPaths.assetsMount, createAssetRoutes({ assetService: assets, logger }));
+  app.route('/motion-api', createExportRoutes({ exportService: exportsService, logger }));
   app.route(
     '/motion-api/models',
     createModelRoutes({ gateway, authStore, mediaJobs, consoleUrl: config.OPENDESIGN_CONSOLE_URL }),

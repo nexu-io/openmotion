@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
+import type { Logger } from '../infra/logger.ts';
 import type { ProjectArchiveService } from '../services/project-archive-service.ts';
 import { assertAuthAccess } from '../studio/context.ts';
 import { PRESIGNED_REDIRECT_HEADERS, buildContentDisposition } from '../studio/etag.ts';
@@ -12,6 +13,7 @@ import type { ProductRouteVariables } from './projects.ts';
 export interface ArchivesRouterDeps {
   readonly archives: ProjectArchiveService;
   readonly resolveAuth?: (c: Context<{ Variables: ProductRouteVariables }>) => AuthContext | Promise<AuthContext>;
+  readonly logger?: Logger;
 }
 
 const READ_REQ = { scope: 'projects:read' } as const;
@@ -41,10 +43,8 @@ export function createArchivesRouter(deps: ArchivesRouterDeps): Hono<{ Variables
     if (isCloudError(err)) {
       return c.json(err.toJSON(), err.status as 400);
     }
-    return c.json(
-      { code: 'INTERNAL_ERROR', error: err instanceof Error ? err.message : 'Internal server error' },
-      500,
-    );
+    deps.logger?.error('Unhandled archive route error', { error: err, path: c.req.path });
+    return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
   });
 
   // POST /motion-api/project-archives/export — Export workspace projects to S3 ZIP archive.
