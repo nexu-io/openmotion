@@ -242,7 +242,9 @@ jobs:
             --cache-from "type=gha,scope=openmotion-api" \
             --output "type=local,dest=${SOURCEMAP_DIR}" \
             .
-          npx --yes @sentry/cli@^2 sourcemaps upload \
+          # Pin the CLI exactly: this step runs with SENTRY_AUTH_TOKEN in scope, so a floating
+          # major range would let a retagged or compromised 2.x release execute here.
+          npx --yes @sentry/cli@2.58.6 sourcemaps upload \
             --org "${SENTRY_ORG}" \
             --project "${SENTRY_WEB_PROJECT}" \
             --release "openmotion@${SHA_SHORT::12}" \
