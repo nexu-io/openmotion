@@ -120,8 +120,8 @@ export async function sweepUnreferencedBlobs(
     try {
       await deps.storage.deleteObject(blobKey);
       const [thumbsCount, derivedCount] = await Promise.all([
-        deps.storage.deletePrefix(thumbPrefix),
-        deps.storage.deletePrefix(derivedPrefix),
+        deps.storage.deletePrefix(blob.workspaceId, thumbPrefix),
+        deps.storage.deletePrefix(blob.workspaceId, derivedPrefix),
       ]);
       thumbnailsDeleted += thumbsCount;
       derivedDeleted += derivedCount;
