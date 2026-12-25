@@ -419,7 +419,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     if (this.cache && !options.refresh) {
       const cached = parseModelCatalog(await this.cache.get(cacheKey));
       if (cached) {
-        if (!isModelCatalogStaleForBilling(cached, await options.billing)) return cached.models;
+        if (!isModelCatalogStaleForBilling(cached, options.billing)) return cached.models;
         // Retire the stale entry even if the subsequent upstream read fails.
         await this.cache.del?.(cacheKey).catch(() => {});
       }
@@ -491,7 +491,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         const entry: CachedModelCatalog = {
           version: 2,
           models: liveModels,
-          ...catalogBillingMeta(await options.billing),
+          ...catalogBillingMeta(options.billing),
         };
         await this.cache.set(cacheKey, JSON.stringify(entry), MODEL_CACHE_TTL_SEC);
       } else {

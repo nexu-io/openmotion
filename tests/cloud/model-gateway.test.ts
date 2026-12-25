@@ -365,7 +365,7 @@ describe('OPEND-7596 model catalog cache', () => {
   });
 
   for (const refresh of [false, true]) {
-    it(`fetches billing and models concurrently on ${refresh ? 'explicit refresh' : 'a cold miss'}`, async () => {
+    it(`reads the catalog after billing on ${refresh ? 'explicit refresh' : 'a cold miss'}`, async () => {
       const fixture = await createCatalogUpgradeFixture();
       if (refresh) await fixture.primeCatalog();
       const previous = fixture.redisEntries.get(fixture.key);
@@ -376,7 +376,7 @@ describe('OPEND-7596 model catalog cache', () => {
       const pending = fixture.getJson<CatalogResponse>(`/motion-api/models/catalog${refresh ? '?refresh=true' : ''}`);
       try {
         await setImmediate();
-        fixture.assertCatalogCalls({ models: initialCalls + 1, billing: initialCalls + 1 });
+        fixture.assertCatalogCalls({ models: initialCalls, billing: initialCalls + 1 });
         assert.deepEqual(fixture.redisEntries.get(fixture.key), previous);
         assert.equal(fixture.writes.length, initialCalls);
       } finally {
@@ -642,6 +642,43 @@ describe('OPEND-7596 authenticated model list entry points', () => {
     }
 
     for (const plan of ['free', 'go'] as const) {
+      it(`${entry} returns Plus when billing crosses a cold ${plan}-to-Plus catalog request`, async () => {
+        const fixture = await createCatalogUpgradeFixture(plan);
+        const pendingBilling = Promise.withResolvers<Response>();
+        fixture.controls.billingResponse = () => pendingBilling.promise;
+        const crossing = listModels(fixture);
+        try {
+          // Drain runnable work while the billing reply is held. An eager catalog read sees the old plan.
+          await setImmediate();
+          assert.equal(fixture.requests.billing, 1);
+          assert.equal(fixture.redisEntries.has(fixture.key), false);
+        } finally {
+          fixture.controls.plan = 'plus';
+          fixture.controls.billingResponse = undefined;
+          pendingBilling.resolve(Response.json({
+            membershipTier: 'plus',
+            subscriptionEntitlementStatus: 'active',
+            totalAvailableCreditsUsd: '223.41',
+          }));
+        }
+
+        const crossingModels = await crossing;
+        const saved = fixture.redisEntries.get(fixture.key);
+        const firstAfterUpgrade = await listModels(fixture);
+        assert.deepEqual({
+          crossing: modelIds(crossingModels),
+          firstAfterUpgrade: modelIds(firstAfterUpgrade),
+        }, {
+          crossing: catalogIds('plus'),
+          firstAfterUpgrade: catalogIds('plus'),
+        });
+        fixture.assertCachedCatalog('plus', firstAfterUpgrade);
+        assert.deepEqual(fixture.redisEntries.get(fixture.key), saved);
+        fixture.assertCatalogCalls({ models: 1, billing: 2 });
+        assert.deepEqual(fixture.writes, [fixture.key]);
+        assert.deepEqual(fixture.deletes, []);
+      });
+
       it(`${entry} replaces a cached ${plan} catalog on the first request after upgrading to Plus`, async () => {
         const fixture = await createCatalogUpgradeFixture(plan);
         // Prime through the same public entry point, before the upstream plan changes.

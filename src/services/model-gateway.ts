@@ -100,8 +100,8 @@ export interface GatewayBillingSummary {
 
 export interface MediaModelListOptions {
   refresh?: boolean;
-  /** A shared in-flight summary lets a cache miss start fetching models immediately. */
-  billing?: GatewayBillingSummary | null | Promise<GatewayBillingSummary | null>;
+  /** The billing snapshot observed before reading the model catalog. */
+  billing?: GatewayBillingSummary | null;
 }
 
 export interface BillingSummaryOptions {
@@ -166,7 +166,11 @@ export function loadMediaCatalogWithBilling(
   const billing = !skipBilling && gateway.getBillingSummary
     ? gateway.getBillingSummary(ctx, { refresh, includeQuota, loadingCatalog: true })
     : Promise.resolve(null);
-  const models = gateway.listMediaModels(ctx, { refresh, billing: billing.catch(() => null) });
+  // A catalog read started before billing settles can return pre-upgrade models
+  // and cache them with post-upgrade billing, hiding the change on later reads.
+  const models = billing.catch(() => null).then((summary) =>
+    gateway.listMediaModels(ctx, { refresh, billing: summary }),
+  );
   return { models, billing };
 }
 
