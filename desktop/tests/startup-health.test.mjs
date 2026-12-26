@@ -71,7 +71,7 @@ test('probeConnectivity tells an offline machine from an unreachable Studio', as
 test('the retry page shows the reference that the shell reported the failure under', () => {
   const retryHtml = readFileSync(path.join(desktopRoot, 'src', 'retry.html'), 'utf8');
   assert.match(retryHtml, /params\.get\('incident'\)/);
-  assert.match(retryHtml, /'Ref: ' \+ info\.incident\.trim\(\)/);
+  assert.match(retryHtml, /\(isZh \? '参考：' : 'Ref: '\) \+ info\.incident\.trim\(\)/);
 
   const main = readFileSync(path.join(desktopRoot, 'src', 'main.ts'), 'utf8');
   const showRetryPage = main.slice(main.indexOf('async function showRetryPage('), main.indexOf('async function loadStudioIntoMainWindow('));

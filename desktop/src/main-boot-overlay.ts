@@ -6,6 +6,7 @@ export type BootOverlayControllerDeps = {
   distDir: string;
   getMainWindow: () => BrowserWindow | null;
   getCurrentTheme: () => 'light' | 'dark';
+  getEffectiveAppLocale: () => string;
   isShuttingDown: () => boolean;
 };
 
@@ -137,7 +138,11 @@ export function createBootOverlayController(
 
     void view.webContents
       .loadFile(path.join(deps.distDir, 'splash.html'), {
-        query: { theme: currentTheme, embedded: '1' },
+        query: {
+          theme: currentTheme,
+          embedded: '1',
+          locale: deps.getEffectiveAppLocale(),
+        },
       })
       .catch(() => {
         teardownImmediate();
