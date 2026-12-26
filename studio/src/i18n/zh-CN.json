@@ -1840,7 +1840,9 @@
   "Close window": "关闭窗口",
   "Enter four finite numbers": "请输入四个有效数字",
   "Speed change limited to the available gap": "变速幅度受限于可用间隙",
-  "The second shot was shortened to 2 seconds, and the subtitles were changed to \\\"Leave now.\\\"": "把第二个镜头缩短到 2 秒，字幕改成「即刻出发」。",
   "Templates, assets, and layers are saved in the same OpenMotion workspace.": "模板、素材和图层保存在同一个 OpenMotion 工作区。",
-  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent 创作工作区"
+  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent 创作工作区",
+  "Restore window": "还原窗口",
+  "Maximize window": "最大化窗口",
+  "Y values must be between {min} and {max}": "Y 值必须在 {min} 到 {max} 之间"
 }

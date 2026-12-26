@@ -1900,7 +1900,9 @@
   "Close window": "Закрыть окно",
   "Enter four finite numbers": "Введите четыре конечных числа",
   "Speed change limited to the available gap": "Изменение скорости ограничено доступным промежутком",
-  "The second shot was shortened to 2 seconds, and the subtitles were changed to \\\"Leave now.\\\"": "Второй кадр сокращён до 2 секунд, а субтитры изменены на «В путь».",
   "Templates, assets, and layers are saved in the same OpenMotion workspace.": "Шаблоны, материалы и слои сохраняются в одном рабочем пространстве OpenMotion.",
-  "OpenMotion · Agent authoring workspace": "OpenMotion · рабочее пространство для создания с Agent"
+  "OpenMotion · Agent authoring workspace": "OpenMotion · рабочее пространство для создания с Agent",
+  "Restore window": "Восстановить окно",
+  "Maximize window": "Развернуть окно",
+  "Y values must be between {min} and {max}": "Значения Y должны быть от {min} до {max}"
 }

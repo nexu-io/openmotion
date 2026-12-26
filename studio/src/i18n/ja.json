@@ -1840,7 +1840,9 @@
   "Close window": "ウィンドウを閉じる",
   "Enter four finite numbers": "有限の数値を 4 つ入力してください",
   "Speed change limited to the available gap": "速度変更は利用可能な間隔までに制限されました",
-  "The second shot was shortened to 2 seconds, and the subtitles were changed to \\\"Leave now.\\\"": "2 つ目のショットを 2 秒に短縮し、字幕を「すぐ出発」に変更しました。",
   "Templates, assets, and layers are saved in the same OpenMotion workspace.": "テンプレート、素材、レイヤーは同じ OpenMotion ワークスペースに保存されます。",
-  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent 制作ワークスペース"
+  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent 制作ワークスペース",
+  "Restore window": "ウィンドウを元に戻す",
+  "Maximize window": "ウィンドウを最大化",
+  "Y values must be between {min} and {max}": "Y の値は {min} から {max} の範囲で入力してください"
 }

@@ -11,6 +11,7 @@ import { buildPatchTarget } from "../../hooks/timelineEditingHelpers";
 import type { DomEditSelection } from "./domEditingTypes";
 import { parseClipSpeedSource, planClipSpeedTiming, type SpeedTimingPlan } from './clipSpeedTiming';
 import { useStudioShellContextOptional } from '../../contexts/StudioContext';
+import { useI18n } from '../../i18n/I18n';
 import { useRef } from 'react';
 import { parseTimelineFromDOM } from '../../player/lib/timelineDOM';
 import { bumpDomEditCommitMapVersion } from '../../hooks/domEditCommitRunner';
@@ -70,6 +71,7 @@ export function useLinkedSpeedCommit(
 ): LinkedSpeedCommit | null {
   const elements = usePlayerStore((s) => s.elements);
   const shell = useStudioShellContextOptional();
+  const { t } = useI18n();
   const rateVersions = useRef(new Map<string, symbol>());
   if (!commit) return null;
   const partners = linkedPartnerTargets(selection, elements);
@@ -107,7 +109,7 @@ export function useLinkedSpeedCommit(
           return plan.apply(html);
         },
       }); } finally { latest.release(); }
-      if (ok && plan?.limited) shell?.showToast('Speed change limited to the available gap', 'info');
+      if (ok && plan?.limited) shell?.showToast(t('Speed change limited to the available gap'), 'info');
       return ok;
     },
     commitAttribute: (attr, valueFor, label) => {

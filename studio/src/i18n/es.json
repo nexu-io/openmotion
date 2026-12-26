@@ -1876,7 +1876,9 @@
   "Close window": "Cerrar ventana",
   "Enter four finite numbers": "Introduce cuatro números finitos",
   "Speed change limited to the available gap": "El cambio de velocidad se limitó al hueco disponible",
-  "The second shot was shortened to 2 seconds, and the subtitles were changed to \\\"Leave now.\\\"": "El segundo plano se acortó a 2 segundos y los subtítulos se cambiaron a «Salir ya».",
   "Templates, assets, and layers are saved in the same OpenMotion workspace.": "Las plantillas, los recursos y las capas se guardan en el mismo espacio de trabajo de OpenMotion.",
-  "OpenMotion · Agent authoring workspace": "OpenMotion · Espacio de trabajo de creación con Agent"
+  "OpenMotion · Agent authoring workspace": "OpenMotion · Espacio de trabajo de creación con Agent",
+  "Restore window": "Restaurar ventana",
+  "Maximize window": "Maximizar ventana",
+  "Y values must be between {min} and {max}": "Los valores Y deben estar entre {min} y {max}"
 }

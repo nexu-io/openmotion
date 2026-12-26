@@ -1840,7 +1840,9 @@
   "Close window": "Pencereyi kapat",
   "Enter four finite numbers": "Dört sonlu sayı girin",
   "Speed change limited to the available gap": "Hız değişikliği kullanılabilir boşlukla sınırlandı",
-  "The second shot was shortened to 2 seconds, and the subtitles were changed to \\\"Leave now.\\\"": "İkinci çekim 2 saniyeye kısaltıldı ve altyazılar \"Şimdi yola çık\" olarak değiştirildi.",
   "Templates, assets, and layers are saved in the same OpenMotion workspace.": "Şablonlar, varlıklar ve katmanlar aynı OpenMotion çalışma alanında kaydedilir.",
-  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent yazarlık çalışma alanı"
+  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent yazarlık çalışma alanı",
+  "Restore window": "Pencereyi geri yükle",
+  "Maximize window": "Pencereyi büyüt",
+  "Y values must be between {min} and {max}": "Y değerleri {min} ile {max} arasında olmalıdır"
 }

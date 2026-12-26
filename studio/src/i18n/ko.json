@@ -1840,7 +1840,9 @@
   "Close window": "창 닫기",
   "Enter four finite numbers": "유한한 숫자 4개를 입력하세요",
   "Speed change limited to the available gap": "속도 변경은 사용 가능한 간격으로 제한되었습니다",
-  "The second shot was shortened to 2 seconds, and the subtitles were changed to \\\"Leave now.\\\"": "두 번째 장면을 2초로 줄이고 자막을 \"지금 출발\"로 바꿨습니다.",
   "Templates, assets, and layers are saved in the same OpenMotion workspace.": "템플릿, 에셋, 레이어는 같은 OpenMotion 워크스페이스에 저장됩니다.",
-  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent 제작 워크스페이스"
+  "OpenMotion · Agent authoring workspace": "OpenMotion · Agent 제작 워크스페이스",
+  "Restore window": "창 복원",
+  "Maximize window": "창 최대화",
+  "Y values must be between {min} and {max}": "Y 값은 {min}에서 {max} 사이여야 합니다"
 }
