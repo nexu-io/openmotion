@@ -482,21 +482,57 @@
   .omd-heading h1 {
     font-size: var(--motion-text-section);
   }
+  /* Keep every entry reachable on narrow screens: wrap instead of hiding the
+     only Agent chat / standalone links. */
+  .omd-top {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 8px;
+    padding: 10px 16px;
+  }
   .omd-top-right {
-    display: none;
+    flex-wrap: wrap;
+    gap: 8px;
   }
   .omd-external {
-    display: none;
+    margin-left: 0;
+    white-space: nowrap;
+  }
+  .omd-nav {
+    overflow: auto;
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 10px 16px;
+  }
+  .omd-main {
+    padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  .omd-section-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .omd-list-actions {
+    flex-wrap: wrap;
+  }
+  .omd-compose-bottom {
+    flex-wrap: wrap;
   }
   .omd-compose-bottom > span {
-    display: none;
+    display: block;
+  }
+  .omd-notice {
+    margin: 12px 16px 0;
+  }
+  .omd-inline-bar {
+    padding: 10px 16px;
+    flex-wrap: wrap;
+  }
+  .omd-inline-external {
+    margin-left: 0;
   }
   .omd-project-grid,
   .omd-template-grid {
     grid-template-columns: 1fr;
-  }
-  .omd-nav {
-    overflow: auto;
   }
   .omd-foot {
     flex-direction: column;
@@ -807,4 +843,102 @@ button.omd-manager-name:hover:not(:disabled) { text-decoration: underline; }
   .omd-manager-row-actions { grid-column: 2; justify-content: flex-start; }
   .omd-manager-head, .omd-manager-tabs, .omd-manager-toolbar, .omd-manager-foot { padding-left: 16px; padding-right: 16px; }
   .omd-manager-search { margin-left: 16px; margin-right: 16px; }
+}
+
+/* Main-panel Studio fallback when a host has no right sidebar (Go/headless). */
+.omd-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 32px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-inset);
+  color: var(--motion-strong);
+  font-size: var(--motion-text-sm);
+}
+.omd-inline-studio {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.omd-inline-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--motion-border-subtle);
+  background: var(--motion-panel);
+}
+.omd-inline-note {
+  flex: 1 1 220px;
+  min-width: 0;
+  color: var(--motion-dim);
+  font-size: var(--motion-text-xs);
+}
+.omd-inline-external {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.omd-inline-studio > iframe {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+.omd-studio-action {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.omd-studio-action-error {
+  color: var(--motion-danger);
+  font-size: var(--motion-text-xs);
+}
+
+/* Keyboard focus for custom workspace controls. */
+[data-motion-ui] :where(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--motion-selected);
+  outline-offset: 2px;
+}
+
+/* DSH Go surface: safe areas and 44px touch targets.
+   data-dsh-app-layout is the phone/drawer layout; data-dsh-go-island is the
+   whole-page WebView island. Desktop DSH has neither attribute, so its pixels
+   are untouched. The same touch sizes also apply on coarse-pointer devices. */
+:root[data-dsh-app-layout] .omd-main,
+:root[data-dsh-go-island] .omd-main {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+:root[data-dsh-app-layout] .omd-embedded,
+:root[data-dsh-go-island] .omd-embedded {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+:root[data-dsh-app-layout] .omd-manager-backdrop,
+:root[data-dsh-go-island] .omd-manager-backdrop {
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+}
+:root[data-dsh-app-layout] [data-motion-ui] :where(button, input, select, textarea),
+:root[data-dsh-go-island] [data-motion-ui] :where(button, input, select, textarea) {
+  min-height: 44px;
+}
+@media (pointer: coarse) {
+  [data-motion-ui] :where(button, input, select, textarea) {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-motion-ui] *,
+  [data-motion-ui] *::before,
+  [data-motion-ui] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

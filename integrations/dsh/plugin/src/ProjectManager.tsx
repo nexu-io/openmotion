@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createInlineFeedback } from "../../../../packages/design-system/inline-feedback.ts";
+import type { UiT } from "./i18n";
+import { useUiT } from "./uiLocale";
 
 export type ProjectSummary = {
   id: string;
@@ -27,11 +29,11 @@ function newRequestId(action: string): string {
   return "dsh-" + action + "-" + token;
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Project action failed";
+function errorMessage(error: unknown, t: UiT): string {
+  return error instanceof Error ? error.message : t("manager.errorFallback");
 }
 
-async function manageProject(input: Record<string, unknown>): Promise<Record<string, unknown>> {
+async function manageProject(input: Record<string, unknown>, fallbackMessage: string): Promise<Record<string, unknown>> {
   const response = await fetch("/openmotion-dsh/data/motion-api/phase1/call", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -43,13 +45,13 @@ async function manageProject(input: Record<string, unknown>): Promise<Record<str
     if (value && typeof value === "object") payload = value as Record<string, unknown>;
   } catch {}
   if (!response.ok) {
-    const message = typeof payload?.error === "string" ? payload.error : "Project action failed";
+    const message = typeof payload?.error === "string" ? payload.error : fallbackMessage;
     throw new Error(message);
   }
   return payload ?? {};
 }
 
-async function createReplacementProject(expectedProjectId: string): Promise<void> {
+async function createReplacementProject(expectedProjectId: string, t: UiT): Promise<void> {
   const statusResponse = await fetch("/openmotion-dsh/data/motion-api/project/status", { cache: "no-store" });
   let status: Record<string, unknown> | null = null;
   try {
@@ -57,17 +59,17 @@ async function createReplacementProject(expectedProjectId: string): Promise<void
     if (value && typeof value === "object") status = value as Record<string, unknown>;
   } catch {}
   if (!statusResponse.ok) {
-    throw new Error(typeof status?.error === "string" ? status.error : "Project action failed");
+    throw new Error(typeof status?.error === "string" ? status.error : t("manager.errorFallback"));
   }
-  if (typeof status?.revision !== "string") throw new Error("Could not read the current project state");
-  if (status.projectId !== expectedProjectId) throw new Error("The active project changed. Refresh and try again.");
+  if (typeof status?.revision !== "string") throw new Error(t("manager.errorReadState"));
+  if (status.projectId !== expectedProjectId) throw new Error(t("manager.errorProjectChanged"));
   const response = await fetch("/openmotion-dsh/data/motion-api/projects", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       expectedRevision: status.revision,
       expectedProjectId,
-      title: "New project",
+      title: t("manager.newProjectTitle"),
       requestId: newRequestId("new-project"),
     }),
   });
@@ -77,11 +79,12 @@ async function createReplacementProject(expectedProjectId: string): Promise<void
     if (value && typeof value === "object") payload = value as Record<string, unknown>;
   } catch {}
   if (!response.ok) {
-    throw new Error(typeof payload?.error === "string" ? payload.error : "Could not create a replacement project");
+    throw new Error(typeof payload?.error === "string" ? payload.error : t("manager.errorCreateReplacement"));
   }
 }
 
 export function ProjectManager({ projects, loading, currentProjectId, onClose, onOpen, reload }: ManagerProps) {
+  const t = useUiT();
   const [tab, setTab] = useState<"projects" | "trash">("projects");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -159,14 +162,14 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
   async function beginRename(project: ProjectSummary) {
     if (busy) return;
     setBusy(true);
-    setBusyText("Loading project title…");
+    setBusyText(t("manager.busyLoadingTitle"));
     clearNotice();
     try {
-      const info = await manageProject({ action: "info", projectId: project.id });
+      const info = await manageProject({ action: "info", projectId: project.id }, t("manager.errorFallback"));
       const title = typeof info.title === "string" ? info.title : project.title;
       setRenaming({ project, title, expectedTitle: title });
     } catch (error) {
-      notify("Project action failed: " + errorMessage(error));
+      notify(t("manager.actionFailed", { reason: errorMessage(error, t) }));
     } finally { setBusy(false); setBusyText(""); }
   }
 
@@ -175,11 +178,11 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     if (!renaming || busy) return;
     const title = renaming.title.trim();
     if (!title || title.length > 100 || /[\x00-\x1f]/.test(title)) {
-      notify("Use a project name with 1–100 characters.");
+      notify(t("manager.invalidName"));
       return;
     }
     setBusy(true);
-    setBusyText("Renaming project…");
+    setBusyText(t("manager.busyRenaming"));
     clearNotice();
     try {
       await manageProject({
@@ -188,31 +191,31 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
         title,
         expectedTitle: renaming.expectedTitle,
         requestId: newRequestId("rename"),
-      });
+      }, t("manager.errorFallback"));
       setRenaming(null);
       await reload();
-      notify("Project renamed");
+      notify(t("manager.notifyRenamed"));
     } catch (error) {
-      notify("Project action failed: " + errorMessage(error));
+      notify(t("manager.actionFailed", { reason: errorMessage(error, t) }));
     } finally { setBusy(false); setBusyText(""); }
   }
 
   async function duplicate(project: ProjectSummary) {
     if (busy) return;
     setBusy(true);
-    setBusyText("Duplicating project…");
+    setBusyText(t("manager.busyDuplicating"));
     clearNotice();
     try {
       await manageProject({
         action: "duplicate",
         projectId: project.id,
         requestId: newRequestId("duplicate"),
-        title: (project.title + " (copy)").slice(0, 100),
-      });
+        title: (project.title + t("manager.copySuffix")).slice(0, 100),
+      }, t("manager.errorFallback"));
       await reload();
-      notify("Project duplicated");
+      notify(t("manager.notifyDuplicated"));
     } catch (error) {
-      notify("Project action failed: " + errorMessage(error));
+      notify(t("manager.actionFailed", { reason: errorMessage(error, t) }));
     } finally { setBusy(false); setBusyText(""); }
   }
 
@@ -239,17 +242,17 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
     setBusy(true);
     clearNotice();
     try {
-      setBusyText("Creating a blank replacement project…");
-      await createReplacementProject(targets[0].id);
-      setBusyText("Moving the last active project to Trash…");
-      await manageProject({ action: "trash", projectId: targets[0].id, requestId: newRequestId("trash") });
+      setBusyText(t("manager.busyCreatingReplacement"));
+      await createReplacementProject(targets[0].id, t);
+      setBusyText(t("manager.busyTrashingLast"));
+      await manageProject({ action: "trash", projectId: targets[0].id, requestId: newRequestId("trash") }, t("manager.errorFallback"));
       setSelected(new Set());
-      setBusyText("Refreshing project list…");
+      setBusyText(t("manager.busyRefreshing"));
       await reload();
-      notify("Project moved to Trash. A new blank project is ready.");
+      notify(t("manager.notifyTrashLast"));
     } catch (error) {
       await reload();
-      notify("Project action failed: " + errorMessage(error));
+      notify(t("manager.actionFailed", { reason: errorMessage(error, t) }));
     } finally {
       setBusy(false);
       setBusyText("");
@@ -258,38 +261,44 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
 
   async function performLifecycle(action: LifecycleAction, targets: ProjectSummary[]) {
     setBusy(true);
-    setBusyText(`${action === "trash" ? "Moving" : action === "restore" ? "Restoring" : "Deleting"} 1 of ${targets.length}…`);
+    const progress = (done: number) =>
+      action === "trash"
+        ? t("manager.busyMoving", { done, total: targets.length })
+        : action === "restore"
+          ? t("manager.busyRestoring", { done, total: targets.length })
+          : t("manager.busyDeleting", { done, total: targets.length });
+    setBusyText(progress(1));
     clearNotice();
     const completed = new Set<string>();
     const failed = new Set<string>();
     let failure = "";
     try {
       for (let index = 0; index < targets.length; index++) {
-        setBusyText(`${action === "trash" ? "Moving" : action === "restore" ? "Restoring" : "Deleting"} ${index + 1} of ${targets.length}…`);
+        setBusyText(progress(index + 1));
         const target = targets[index];
         try {
-          await manageProject({ action, projectId: target.id, requestId: newRequestId(action) });
+          await manageProject({ action, projectId: target.id, requestId: newRequestId(action) }, t("manager.errorFallback"));
           completed.add(target.id);
         } catch (error) {
           failed.add(target.id);
-          if (!failure) failure = errorMessage(error);
+          if (!failure) failure = errorMessage(error, t);
         }
       }
       if (completed.size) {
         setSelected(new Set(failed));
-        setBusyText("Refreshing project list…");
+        setBusyText(t("manager.busyRefreshing"));
         await reload();
       }
       if (failed.size) {
         notify(completed.size
-          ? `Updated ${completed.size}; ${failed.size} failed: ${failure}`
-          : `Project action failed: ${failure}`);
+          ? t("manager.notifyPartial", { done: completed.size, failed: failed.size, reason: failure })
+          : t("manager.actionFailed", { reason: failure }));
       } else {
         const message = action === "trash"
-          ? (completed.size > 1 ? `Projects moved to Trash: ${completed.size}` : "Project moved to Trash")
+          ? (completed.size > 1 ? t("manager.notifyTrashMany", { count: completed.size }) : t("manager.notifyTrashOne"))
           : action === "restore"
-            ? (completed.size > 1 ? `Projects restored: ${completed.size}` : "Project restored")
-            : (completed.size > 1 ? `Projects permanently deleted: ${completed.size}` : "Project permanently deleted");
+            ? (completed.size > 1 ? t("manager.notifyRestoreMany", { count: completed.size }) : t("manager.notifyRestoreOne"))
+            : (completed.size > 1 ? t("manager.notifyDeleteMany", { count: completed.size }) : t("manager.notifyDeleteOne"));
         notify(message);
       }
     } finally {
@@ -303,45 +312,45 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
       <section className="omd-manager" role="dialog" aria-modal="true" aria-labelledby="omd-project-manager-title">
         <header className="omd-manager-head">
           <div>
-            <p className="omd-manager-kicker">OpenMotion / Projects</p>
-            <h2 id="omd-project-manager-title">All projects</h2>
-            <p className="omd-manager-hint">Select project checkboxes to move, restore or delete several at once.</p>
+            <p className="omd-manager-kicker">{t("manager.kicker")}</p>
+            <h2 id="omd-project-manager-title">{t("manager.title")}</h2>
+            <p className="omd-manager-hint">{t("manager.hint")}</p>
           </div>
-          <button type="button" className="ui-button ui-button--ghost ui-button--sm" onClick={onClose} disabled={busy} aria-label="Close project manager">Close</button>
+          <button type="button" className="ui-button ui-button--ghost ui-button--sm" onClick={onClose} disabled={busy} aria-label={t("manager.closeAria")}>{t("manager.close")}</button>
         </header>
-        <div className="omd-manager-tabs" role="tablist" aria-label="Project status">
-          <button type="button" role="tab" id="omd-projects-tab" aria-selected={tab === "projects"} aria-controls="omd-manager-panel" className={"omd-manager-tab" + (tab === "projects" ? " is-active" : "")} onClick={() => chooseTab("projects")}>Projects <span>{active.length}</span></button>
-          <button type="button" role="tab" id="omd-trash-tab" aria-selected={tab === "trash"} aria-controls="omd-manager-panel" className={"omd-manager-tab" + (tab === "trash" ? " is-active" : "")} onClick={() => chooseTab("trash")}>Trash <span>{trashed.length}</span></button>
+        <div className="omd-manager-tabs" role="tablist" aria-label={t("manager.tabsAria")}>
+          <button type="button" role="tab" id="omd-projects-tab" aria-selected={tab === "projects"} aria-controls="omd-manager-panel" className={"omd-manager-tab" + (tab === "projects" ? " is-active" : "")} onClick={() => chooseTab("projects")}>{t("manager.tab.projects")} <span>{active.length}</span></button>
+          <button type="button" role="tab" id="omd-trash-tab" aria-selected={tab === "trash"} aria-controls="omd-manager-panel" className={"omd-manager-tab" + (tab === "trash" ? " is-active" : "")} onClick={() => chooseTab("trash")}>{t("manager.tab.trash")} <span>{trashed.length}</span></button>
         </div>
         <div id="omd-manager-panel" role="tabpanel" aria-labelledby={tab === "trash" ? "omd-trash-tab" : "omd-projects-tab"}>
           <label className="omd-manager-search">
-            <span className="omd-sr">Search all projects</span>
-            <input type="search" aria-label="Search all projects" placeholder="Search projects…" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
+            <span className="omd-sr">{t("manager.searchAria")}</span>
+            <input type="search" aria-label={t("manager.searchAria")} placeholder={t("manager.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} autoFocus />
           </label>
           <div className="omd-manager-toolbar">
             <label className="omd-manager-selectall">
-              <input ref={selectAll} type="checkbox" aria-label="Select visible projects" checked={allVisibleSelected} disabled={busy || !visible.length} onChange={(event) => toggle(visible.map((project) => project.id), event.target.checked)} />
-              <span>{selectedCount ? `${selectedCount} selected` : "Select all"}</span>
+              <input ref={selectAll} type="checkbox" aria-label={t("manager.selectVisibleAria")} checked={allVisibleSelected} disabled={busy || !visible.length} onChange={(event) => toggle(visible.map((project) => project.id), event.target.checked)} />
+              <span>{selectedCount ? t("manager.selectedCount", { count: selectedCount }) : t("manager.selectAll")}</span>
             </label>
-            {selected.size > 0 && <button type="button" className="ui-button ui-button--accent ui-button--sm omd-manager-clear" disabled={busy} onClick={() => setSelected(new Set())}>Clear project selection</button>}
+            {selected.size > 0 && <button type="button" className="ui-button ui-button--accent ui-button--sm omd-manager-clear" disabled={busy} onClick={() => setSelected(new Set())}>{t("manager.clearSelection")}</button>}
             <div className="omd-manager-actions">
               {tab === "projects" ? (
-                <button type="button" className="ui-button ui-button--danger ui-button--sm omd-manager-bulk" aria-label="Move selected projects to Trash" disabled={busy || !selectedCount} onClick={() => void runLifecycle("trash", selectedProjects)}>{selectedCount > 1 ? `Move ${selectedCount} to trash` : "Move to trash"}</button>
+                <button type="button" className="ui-button ui-button--danger ui-button--sm omd-manager-bulk" aria-label={t("manager.moveSelectedAria")} disabled={busy || !selectedCount} onClick={() => void runLifecycle("trash", selectedProjects)}>{selectedCount > 1 ? t("manager.moveN", { count: selectedCount }) : t("manager.moveToTrash")}</button>
               ) : (
                 <>
-                  <button type="button" className="ui-button ui-button--sm omd-manager-bulk" aria-label="Restore selected projects" disabled={busy || !selectedCount} onClick={() => void runLifecycle("restore", selectedProjects)}>{selectedCount > 1 ? `Restore ${selectedCount}` : "Restore"}</button>
-                  <button type="button" className="ui-button ui-button--danger ui-button--sm" aria-label="Delete selected projects permanently" disabled={busy || !selectedCount} onClick={() => setConfirmDelete(selectedProjects)}>Delete permanently</button>
+                  <button type="button" className="ui-button ui-button--sm omd-manager-bulk" aria-label={t("manager.restoreSelectedAria")} disabled={busy || !selectedCount} onClick={() => void runLifecycle("restore", selectedProjects)}>{selectedCount > 1 ? t("manager.restoreN", { count: selectedCount }) : t("manager.restore")}</button>
+                  <button type="button" className="ui-button ui-button--danger ui-button--sm" aria-label={t("manager.deleteSelectedAria")} disabled={busy || !selectedCount} onClick={() => setConfirmDelete(selectedProjects)}>{t("manager.deletePermanent")}</button>
                 </>
               )}
             </div>
           </div>
           {busyText && <div className="omd-manager-progress" role="status" aria-live="polite"><span className="omd-manager-spinner" aria-hidden="true" /><span>{busyText}</span></div>}
-          <div className="omd-manager-list" aria-label={tab === "trash" ? "Trash" : "Project list"} aria-busy={loading || busy}>
+          <div className="omd-manager-list" aria-label={tab === "trash" ? t("manager.listAriaTrash") : t("manager.listAria")} aria-busy={loading || busy}>
             {visible.length === 0 ? (
-              <p className="omd-manager-empty">{loading ? "Loading projects…" : query ? "No matching projects" : tab === "trash" ? "Trash is empty" : "Create a project with your Agent to start editing."}</p>
+              <p className="omd-manager-empty">{loading ? t("manager.emptyLoading") : query ? t("manager.emptySearch") : tab === "trash" ? t("manager.emptyTrash") : t("manager.emptyProjects")}</p>
             ) : visible.map((project) => (
               <div className="omd-manager-row" key={project.id}>
-                <input type="checkbox" aria-label={`Select ${project.title}`} checked={selected.has(project.id)} disabled={busy} onChange={(event) => toggle([project.id], event.target.checked)} />
+                <input type="checkbox" aria-label={t("manager.selectItemAria", { title: project.title })} checked={selected.has(project.id)} disabled={busy} onChange={(event) => toggle([project.id], event.target.checked)} />
                 {tab === "projects" ? (
                   <button type="button" className="omd-manager-name" title={project.title} disabled={busy} onClick={() => { onClose(); onOpen(project.id); }}>{project.title}</button>
                 ) : (
@@ -350,14 +359,14 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
                 <div className="omd-manager-row-actions">
                   {tab === "projects" ? (
                     <>
-                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={`Rename ${project.title}`} onClick={() => void beginRename(project)}>Rename</button>
-                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={`Duplicate ${project.title}`} onClick={() => void duplicate(project)}>Duplicate</button>
-                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={`Move ${project.title} to Trash`} onClick={() => void runLifecycle("trash", [project])}>Move to trash</button>
+                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={t("manager.renameAria", { title: project.title })} onClick={() => void beginRename(project)}>{t("manager.rename")}</button>
+                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={t("manager.duplicateAria", { title: project.title })} onClick={() => void duplicate(project)}>{t("manager.duplicate")}</button>
+                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={t("manager.trashItemAria", { title: project.title })} onClick={() => void runLifecycle("trash", [project])}>{t("manager.moveToTrash")}</button>
                     </>
                   ) : (
                     <>
-                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={`Restore ${project.title}`} onClick={() => void runLifecycle("restore", [project])}>Restore</button>
-                      <button type="button" className="ui-button ui-button--danger ui-button--sm" disabled={busy} aria-label={`Delete ${project.title} permanently`} onClick={() => setConfirmDelete([project])}>Delete permanently</button>
+                      <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} aria-label={t("manager.restoreItemAria", { title: project.title })} onClick={() => void runLifecycle("restore", [project])}>{t("manager.restore")}</button>
+                      <button type="button" className="ui-button ui-button--danger ui-button--sm" disabled={busy} aria-label={t("manager.deleteItemAria", { title: project.title })} onClick={() => setConfirmDelete([project])}>{t("manager.deletePermanent")}</button>
                     </>
                   )}
                 </div>
@@ -365,21 +374,21 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
             ))}
           </div>
           <footer className="omd-manager-foot">
-            <span>{tab === "trash" ? "Projects in Trash can be restored. Permanent deletion cannot be undone." : "Changes apply to your local OpenMotion workspace."}</span>
-            <button type="button" className="ui-button ui-button--ghost ui-button--sm" onClick={onClose} disabled={busy}>Done</button>
+            <span>{tab === "trash" ? t("manager.footerTrash") : t("manager.footerProjects")}</span>
+            <button type="button" className="ui-button ui-button--ghost ui-button--sm" onClick={onClose} disabled={busy}>{t("manager.done")}</button>
           </footer>
         </div>
       </section>
       {renaming && (
         <div className="omd-manager-subdialog-backdrop">
           <form className="omd-manager-subdialog" role="dialog" aria-modal="true" aria-labelledby="omd-rename-title" onSubmit={submitRename}>
-            <h3 id="omd-rename-title">Rename project</h3>
-            <label>Project name
+            <h3 id="omd-rename-title">{t("manager.renameTitle")}</h3>
+            <label>{t("manager.projectName")}
               <input autoFocus maxLength={100} value={renaming.title} disabled={busy} onChange={(event) => setRenaming({ ...renaming, title: event.target.value })} />
             </label>
             <div className="omd-manager-subdialog-actions">
-              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setRenaming(null)}>Cancel</button>
-              <button type="submit" className="ui-button ui-button--primary ui-button--sm" disabled={busy || !renaming.title.trim()}>{busy ? "Saving…" : "Save"}</button>
+              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setRenaming(null)}>{t("manager.cancel")}</button>
+              <button type="submit" className="ui-button ui-button--primary ui-button--sm" disabled={busy || !renaming.title.trim()}>{busy ? t("manager.saving") : t("manager.save")}</button>
             </div>
           </form>
         </div>
@@ -387,12 +396,12 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
       {trashLast && (
         <div className="omd-manager-subdialog-backdrop">
           <section className="omd-manager-subdialog" role="dialog" aria-modal="true" aria-labelledby="omd-trash-last-title">
-            <h3 id="omd-trash-last-title">Move the last active project to Trash?</h3>
-            <p>OpenMotion needs at least one active project. It will create a new blank project first, then move “{trashLast[0].title}” to Trash.</p>
-            <p className="omd-manager-hint">You can permanently delete the old project from Trash afterward.</p>
+            <h3 id="omd-trash-last-title">{t("manager.trashLastTitle")}</h3>
+            <p>{t("manager.trashLastBody", { title: trashLast[0].title })}</p>
+            <p className="omd-manager-hint">{t("manager.trashLastHint")}</p>
             <div className="omd-manager-subdialog-actions">
-              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setTrashLast(null)}>Cancel</button>
-              <button type="button" className="ui-button ui-button--primary ui-button--sm" disabled={busy} onClick={() => void trashLastActive()}>Create blank project and move to Trash</button>
+              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setTrashLast(null)}>{t("manager.cancel")}</button>
+              <button type="button" className="ui-button ui-button--primary ui-button--sm" disabled={busy} onClick={() => void trashLastActive()}>{t("manager.trashLastConfirm")}</button>
             </div>
           </section>
         </div>
@@ -400,21 +409,21 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
       {keepOne && (
         <div className="omd-manager-subdialog-backdrop">
           <section className="omd-manager-subdialog" role="dialog" aria-modal="true" aria-labelledby="omd-keep-one-title">
-            <h3 id="omd-keep-one-title">Leave one project active</h3>
-            <p>OpenMotion needs at least one project outside Trash. Choose the project to keep:</p>
-            <label>Project to keep
+            <h3 id="omd-keep-one-title">{t("manager.keepOneTitle")}</h3>
+            <p>{t("manager.keepOneBody")}</p>
+            <label>{t("manager.keepOneLabel")}
               <select value={keepOne.keepId} disabled={busy} onChange={(event) => setKeepOne({ ...keepOne, keepId: event.target.value })}>
                 {active.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
               </select>
             </label>
-            <p className="omd-manager-hint">The other selected {keepOne.targets.length - 1 === 1 ? "project" : "projects"} will move to Trash.</p>
+            <p className="omd-manager-hint">{t("manager.keepOneHint", { count: keepOne.targets.length - 1 })}</p>
             <div className="omd-manager-subdialog-actions">
-              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setKeepOne(null)}>Cancel</button>
+              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setKeepOne(null)}>{t("manager.cancel")}</button>
               <button type="button" className="ui-button ui-button--primary ui-button--sm" disabled={busy} onClick={() => {
                 const targets = keepOne.targets.filter((project) => project.id !== keepOne.keepId);
                 setKeepOne(null);
                 void runLifecycle("trash", targets);
-              }}>{`Move ${keepOne.targets.length - 1} ${keepOne.targets.length - 1 === 1 ? "project" : "projects"} to Trash`}</button>
+              }}>{t("manager.keepOneConfirm", { count: keepOne.targets.length - 1 })}</button>
             </div>
           </section>
         </div>
@@ -422,14 +431,14 @@ export function ProjectManager({ projects, loading, currentProjectId, onClose, o
       {confirmDelete && (
         <div className="omd-manager-subdialog-backdrop">
           <section className="omd-manager-subdialog" role="alertdialog" aria-modal="true" aria-labelledby="omd-delete-title" aria-describedby="omd-delete-description">
-            <h3 id="omd-delete-title">Delete permanently?</h3>
+            <h3 id="omd-delete-title">{t("manager.deleteTitle")}</h3>
             <p id="omd-delete-description">{confirmDelete.length === 1
-              ? `This permanently deletes “${confirmDelete[0].title}” and its local files.`
-              : `This permanently deletes ${confirmDelete.length} selected projects and their local files.`}</p>
-            <p className="omd-manager-hint">This cannot be undone.</p>
+              ? t("manager.deleteBodyOne", { title: confirmDelete[0].title })
+              : t("manager.deleteBodyMany", { count: confirmDelete.length })}</p>
+            <p className="omd-manager-hint">{t("manager.deleteHint")}</p>
             <div className="omd-manager-subdialog-actions">
-              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setConfirmDelete(null)}>Cancel</button>
-              <button type="button" className="ui-button ui-button--danger ui-button--sm" disabled={busy} onClick={() => { const targets = confirmDelete; setConfirmDelete(null); void runLifecycle("delete", targets); }}>Delete permanently</button>
+              <button type="button" className="ui-button ui-button--ghost ui-button--sm" disabled={busy} onClick={() => setConfirmDelete(null)}>{t("manager.cancel")}</button>
+              <button type="button" className="ui-button ui-button--danger ui-button--sm" disabled={busy} onClick={() => { const targets = confirmDelete; setConfirmDelete(null); void runLifecycle("delete", targets); }}>{t("manager.deleteConfirm")}</button>
             </div>
           </section>
         </div>

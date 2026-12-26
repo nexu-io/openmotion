@@ -7,14 +7,21 @@ import { useDashboardList } from "./useDashboardList";
 import { OPENMOTION_TEMPLATE_ACTION } from "./templateRecommendationAction";
 import { TemplateRecommendationCard } from "./TemplateRecommendationCard";
 import { ProjectManager, type ProjectSummary } from "./ProjectManager";
+import { UI_LOCALE_NAMESPACE, UI_MESSAGES } from "./i18n";
+import { attachHostLocale, tNow, useUiLanguage, useUiT } from "./uiLocale";
+import { installDshGoSurfaceSignal, dshGoSurfaceEnabled } from "./surface";
+import {
+  consumeMainView,
+  hasMainViewListener,
+  requestMainView,
+  subscribeMainView,
+  type MainViewRequest,
+  type OpenProjectResult,
+} from "./mainView";
+
 const selectedKey = "openmotion-dsh-project";
 type Page = "home" | "templates" | "brands" | "assets";
-const pageNames: Record<Page, string> = {
-  home: "Workspace",
-  templates: "Templates",
-  brands: "Brand Kits",
-  assets: "Assets",
-};
+
 function libraryUrl(page: Page, templateId: string | null): string {
   if (page === "templates")
     return (
@@ -68,11 +75,59 @@ const Mark = () => (
   />
 );
 
+function serviceOf(ctx: any, name: string): any {
+  try {
+    const value = ctx?.[name];
+    if (value !== undefined) return value;
+  } catch { /* service access can throw before injection in older hosts */ }
+  try {
+    return typeof ctx?.get === "function" ? ctx.get(name) : undefined;
+  } catch { return undefined; }
+}
+
+function selectMainPanel(ctx: any): boolean {
+  const layout = serviceOf(ctx, "layout");
+  if (!layout || typeof layout.selectPanel !== "function") return false;
+  try {
+    layout.selectPanel("openmotion");
+    return true;
+  } catch (error) {
+    console.error("[openmotion-dsh] main panel switch failed", error);
+    return false;
+  }
+}
+
+function openInMain(ctx: any, request: MainViewRequest): boolean {
+  requestMainView(request);
+  return selectMainPanel(ctx) || hasMainViewListener();
+}
+
+function openStandalone(url: string): boolean {
+  try {
+    if (typeof window !== "undefined" && typeof window.open === "function") {
+      window.open(url, "_blank", "noopener,noreferrer");
+      return true;
+    }
+  } catch (error) {
+    console.error("[openmotion-dsh] standalone window failed", error);
+  }
+  return false;
+}
+
+function standaloneStudioUrl(projectId: string): string {
+  return studio + "/?hostChrome=1#project/" + encodeURIComponent(projectId);
+}
+
+function standaloneLibraryUrl(): string {
+  return studio + "/?hostChrome=1&templates=1";
+}
+
 export function registerTemplateRecommendationBody(ctx: any): void {
   if (!ctx.actionCards?.register) return;
   ctx.effect(() => ctx.locale?.register("openmotionTemplateRecommendations", {
     en: {},
     zh: {},
+    "zh-hant": {},
     ja: {},
     ko: {},
     fr: {},
@@ -80,6 +135,7 @@ export function registerTemplateRecommendationBody(ctx: any): void {
     de: {},
     ru: {},
     pt: {},
+    it: {},
   }));
   ctx.effect(() => ctx.actionCards.register({
     action: OPENMOTION_TEMPLATE_ACTION,
@@ -95,9 +151,22 @@ export function registerTemplateRecommendationBody(ctx: any): void {
         const cardId = props.proposal.cardId;
         const key = cardId ? "omd-onboarding:" + cardId : undefined;
         if (!key || localStorage.getItem(key) !== "requested") {
-          ctx.sidebarRight.openTab("openmotion-studio", { params: { page: "templates" } });
-          const sessionId = ctx.sidebarRight.mounted?.getSnapshot();
-          if (sessionId) localStorage.setItem("omd-session-page:" + sessionId, "templates");
+          const sidebarRight = serviceOf(ctx, "sidebarRight");
+          let opened = false;
+          if (sidebarRight && typeof sidebarRight.openTab === "function") {
+            try {
+              sidebarRight.openTab("openmotion-studio", { params: { page: "templates" } });
+              const sessionId = sidebarRight.mounted && typeof sidebarRight.mounted.getSnapshot === "function"
+                ? sidebarRight.mounted.getSnapshot()
+                : undefined;
+              if (sessionId) localStorage.setItem("omd-session-page:" + sessionId, "templates");
+              opened = true;
+            } catch (error) {
+              console.error("[openmotion-dsh] template library tab failed", error);
+            }
+          }
+          if (!opened) opened = openInMain(ctx, { kind: "templates" });
+          if (!opened) opened = openStandalone(standaloneLibraryUrl());
           if (key) localStorage.setItem(key, "requested");
         }
         return () => window.removeEventListener("openmotion:library-ready", ready);
@@ -107,16 +176,19 @@ export function registerTemplateRecommendationBody(ctx: any): void {
     },
   }), "openmotion-dsh: template recommendation body");
 }
+
 export function Dashboard({
   begin,
   openConversation,
   openProject,
 }: {
-  begin: (prompt: string) => void;
-  openConversation: () => void;
-  openProject: (id: string) => void;
+  begin: (prompt: string) => boolean | void;
+  openConversation: () => boolean | void;
+  openProject: (id: string) => OpenProjectResult | void;
 }) {
   const theme = useHostTheme();
+  const t = useUiT();
+  const language = useUiLanguage();
   const [page, setPage] = useState<Page>("home"),
     [templateId, setTemplateId] = useState<string | null>(null),
     [project, setProject] = useState(
@@ -124,18 +196,52 @@ export function Dashboard({
     );
   const [prompt, setPrompt] = useState("");
   const [managerOpen, setManagerOpen] = useState(false);
+  const [inlineStudio, setInlineStudio] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const pageNames: Record<Page, string> = {
+    home: t("page.workspace"),
+    templates: t("page.templates"),
+    brands: t("page.brands"),
+    assets: t("page.assets"),
+  };
+  const catalogUrl =
+    "/openmotion-dsh/data/api/template-catalog?limit=6&locale=" +
+    encodeURIComponent(language) +
+    "&covered=true";
   const { items: projects, loading: projectsLoading, error: projectsError, reload: loadProjects } = useDashboardList<Project>(
-    "/openmotion-dsh/data/motion-api/projects", "projects", "Could not load projects", "trashedProjects",
+    "/openmotion-dsh/data/motion-api/projects", "projects", t("error.projects"), "trashedProjects",
   );
   const { items: templates, loading: templatesLoading, error: templatesError, reload: loadTemplates } = useDashboardList<Template>(
-    "/openmotion-dsh/data/api/template-catalog?limit=6&locale=en&covered=true", "items", "Could not load templates",
+    catalogUrl, "items", t("error.templates"),
   );
+  useEffect(() => {
+    const applyRequest = () => {
+      const request = consumeMainView();
+      if (!request) return;
+      if (request.kind === "studio") {
+        setPage("home");
+        setInlineStudio(request.projectId);
+      } else {
+        setTemplateId(null);
+        setInlineStudio(null);
+        setPage("templates");
+      }
+    };
+    applyRequest();
+    return subscribeMainView(applyRequest);
+  }, []);
   const choose = (id: string) => {
     localStorage.setItem(selectedKey, id);
     setProject(id);
-    openProject(id);
+    setNotice(null);
+    const result = openProject(id);
+    if (result === "inline") {
+      setPage("home");
+      setInlineStudio(id);
+    } else if (result === "unavailable") {
+      setNotice(t("notice.studioUnavailable"));
+    }
   };
-  const current = projects.find((p) => p.id === project && !p.trashedAt);
   useEffect(() => {
     if (projectsLoading) return;
     const active = projects.filter((p) => !p.trashedAt);
@@ -144,10 +250,15 @@ export function Dashboard({
     setProject(fallback);
     localStorage.setItem(selectedKey, fallback);
   }, [projects, projectsLoading, project]);
-  const start = (text = prompt) =>
-    begin(
-      `${text || "Help me create a short product video. Ask me about the product, audience and style first."}\n\nOpenMotion project: ${current?.title || project} (${project}). Use OpenMotion tools to read the latest project before editing. Confirm the brief with me before creating a new project.`,
-    );
+  const start = (text = prompt) => {
+    const brief = text || t("prompt.default");
+    const full =
+      brief + "\n\n" + t("prompt.context", { title: current?.title || project, id: project });
+    const started = begin(full);
+    if (started === false) setNotice(t("notice.agentUnavailable"));
+    return started;
+  };
+  const current = projects.find((p) => p.id === project && !p.trashedAt);
   return (
     <section className="omd" data-motion-ui data-theme={theme}>
       <header className="omd-top">
@@ -155,41 +266,58 @@ export function Dashboard({
           <Mark />
           <strong>OpenMotion</strong>
           <span>/</span>
-          <span>{pageNames[page]}</span>
+          <span>{inlineStudio ? t("nav.studio") : pageNames[page]}</span>
         </div>
         <div className="omd-top-right">
           <span className="ui-badge ui-badge--accent">
-            <i className="omd-dot" /> Local workspace
+            <i className="omd-dot" /> {t("top.local")}
           </span>
           <button
             className="ui-button ui-button--ghost ui-button--sm"
-            onClick={openConversation}
+            onClick={() => {
+              const result = openConversation();
+              if (result === false) setNotice(t("notice.agentUnavailable"));
+            }}
           >
-            Agent chat <Icon name="arrow" size={14} />
+            {t("top.agentChat")} <Icon name="arrow" size={14} />
           </button>
         </div>
       </header>
-      <nav className="omd-nav" aria-label="OpenMotion workspace">
+      {notice && (
+        <div className="omd-notice" role="alert">
+          <span>{notice}</span>
+          <button
+            type="button"
+            className="ui-button ui-button--ghost ui-button--sm"
+            aria-label={t("common.dismiss")}
+            onClick={() => setNotice(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      <nav className="omd-nav" aria-label={t("nav.aria")}>
         {[
-          ["home", "Overview"],
-          ["studio", "Studio"],
-          ["templates", "Templates"],
-          ["brands", "Brand Kits"],
-          ["assets", "Assets"],
+          ["home", t("nav.overview")],
+          ["studio", t("nav.studio")],
+          ["templates", t("nav.templates")],
+          ["brands", t("nav.brands")],
+          ["assets", t("nav.assets")],
         ].map(([id, label]) => (
           <button
             key={id}
-            aria-current={page === id ? "page" : undefined}
+            aria-current={(inlineStudio && id === "studio") || page === id ? "page" : undefined}
             className={
               "ui-button ui-button--ghost " +
-              (page === id ? "omd-nav-active" : "")
+              ((inlineStudio && id === "studio") || page === id ? "omd-nav-active" : "")
             }
             onClick={() => {
               if (id === "studio") {
-                openProject(project);
+                choose(project);
                 return;
               }
               setTemplateId(null);
+              setInlineStudio(null);
               setPage(id as Page);
             }}
           >
@@ -202,30 +330,56 @@ export function Dashboard({
           target="_blank"
           rel="noreferrer"
         >
-          Open standalone ↗
+          {t("top.standalone")}
         </a>
       </nav>
-      {page !== "home" ? (
+      {inlineStudio ? (
+        <div className="omd-embedded omd-inline-studio">
+          <div className="omd-inline-bar">
+            <button
+              type="button"
+              className="ui-button ui-button--ghost ui-button--sm"
+              onClick={() => setInlineStudio(null)}
+            >
+              ← {t("studio.back")}
+            </button>
+            <span className="omd-inline-note">{t("studio.inlineNotice")}</span>
+            <a
+              className="omd-external omd-inline-external"
+              href={standaloneStudioUrl(inlineStudio)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("studio.openStandalone")} ↗
+            </a>
+          </div>
+          <iframe
+            title={t("studio.frameTitle")}
+            src={studio + "/?embed=1&hostChrome=1#project/" + encodeURIComponent(inlineStudio)}
+            allow="clipboard-write; fullscreen"
+          />
+        </div>
+      ) : page !== "home" ? (
         <div className="omd-embedded">
           <iframe
-            title={"OpenMotion " + page}
+            title={t("embed.frameTitle", { page: pageNames[page] })}
             key={page}
             src={libraryUrl(page, templateId)}
             allow="clipboard-write; fullscreen"
+            onLoad={() => {
+              if (page === "templates") window.dispatchEvent(new Event("openmotion:library-ready"));
+            }}
           />
         </div>
       ) : (
         <main className="omd-main">
-          <div className="omd-kicker">YOUR IDEAS. IN MOTION.</div>
+          <div className="omd-kicker">{t("home.kicker")}</div>
           <div className="omd-heading">
             <div>
-              <h1>What will you bring to life?</h1>
-              <p>
-                Start with an idea. Shape it with your agent. Make it yours in
-                Studio.
-              </p>
+              <h1>{t("home.title")}</h1>
+              <p>{t("home.subtitle")}</p>
             </div>
-            <span className="omd-version">OPENMOTION / DSH</span>
+            <span className="omd-version">{t("home.version")}</span>
           </div>
           <form
             className="omd-compose"
@@ -235,27 +389,23 @@ export function Dashboard({
             }}
           >
             <label className="omd-sr" htmlFor="omd-prompt">
-              Describe your video
+              {t("compose.label")}
             </label>
             <textarea
               id="omd-prompt"
-              placeholder="A launch video for your next big thing…"
+              placeholder={t("compose.placeholder")}
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
             />
             <div className="omd-compose-bottom">
-              <span>Idea → Agent → Editable video</span>
+              <span>{t("compose.flow")}</span>
               <button className="ui-button ui-button--primary" type="submit">
-                Create with agent <Icon name="arrow" size={16} />
+                {t("compose.submit")} <Icon name="arrow" size={16} />
               </button>
             </div>
           </form>
           <div className="omd-quick">
-            {[
-              "Create a product launch",
-              "Recreate a reference video",
-              "Adapt a template",
-            ].map((s) => (
+            {[t("quick.product"), t("quick.reference"), t("quick.template")].map((s) => (
               <button
                 className="ui-button ui-button--ghost ui-button--sm"
                 key={s}
@@ -265,23 +415,23 @@ export function Dashboard({
               </button>
             ))}
           </div>
-          <section className="omd-section" aria-label="Projects" aria-busy={projectsLoading}>
+          <section className="omd-section" aria-label={t("projects.aria")} aria-busy={projectsLoading}>
             <div className="omd-section-head">
-              <h2>Pick up where you left off</h2>
+              <h2>{t("projects.heading")}</h2>
               <div className="omd-list-actions">
                 <button
                   className="ui-button ui-button--ghost ui-button--sm"
                   aria-haspopup="dialog"
                   onClick={() => setManagerOpen(true)}
                 >
-                  Manage projects
+                  {t("projects.manage")}
                 </button>
                 <button
                   className="ui-button ui-button--ghost ui-button--sm"
                   onClick={loadProjects}
                   disabled={projectsLoading}
                 >
-                  {projectsLoading ? "Loading…" : "Refresh"}
+                  {projectsLoading ? t("common.loading") : t("projects.refresh")}
                 </button>
               </div>
             </div>
@@ -289,13 +439,13 @@ export function Dashboard({
               <div className="omd-error" role="alert">
                 {projectsError}{" "}
                 <button className="ui-button ui-button--sm" onClick={loadProjects}>
-                  Retry
+                  {t("error.retry")}
                 </button>
               </div>
             )}
             <div className="omd-project-grid">
               {projectsLoading && projects.length === 0 && <>
-                <span className="omd-sr" role="status">Loading projects…</span>
+                <span className="omd-sr" role="status">{t("status.loadingProjects")}</span>
                 {Array.from({ length: 2 }, (_, index) => <div className="omd-project" aria-hidden="true" key={index}>
                   <div className="omd-project-art ui-skeleton" />
                   <div className="omd-project-meta"><span className="ui-skeleton omd-placeholder-line" /></div>
@@ -311,11 +461,7 @@ export function Dashboard({
                   >
                     <div className="omd-project-art">
                       <Mark />
-                      <span>
-                        Make something
-                        <br />
-                        <em>move.</em>
-                      </span>
+                      <span>{t("projects.art")}</span>
                       <span className="omd-project-play">
                         <Icon />
                       </span>
@@ -323,7 +469,7 @@ export function Dashboard({
                     <div className="omd-project-meta">
                       <div>
                         <strong>{p.title}</strong>
-                        <small>Local project · Open in Studio</small>
+                        <small>{t("projects.local")}</small>
                       </div>
                       <Icon name="arrow" size={16} />
                     </div>
@@ -331,67 +477,66 @@ export function Dashboard({
                 ))}
               <button
                 className="omd-new"
-                onClick={() => start("Help me plan a new video project.")}
+                onClick={() => start(t("prompt.newProject"))}
               >
                 <Icon name="plus" size={24} />
-                <strong>A fresh start</strong>
-                <small>Bring an idea to your agent</small>
+                <strong>{t("projects.newTitle")}</strong>
+                <small>{t("projects.newSubtitle")}</small>
               </button>
             </div>
           </section>
-          <section className="omd-section" aria-label="Templates" aria-busy={templatesLoading}>
+          <section className="omd-section" aria-label={t("templates.aria")} aria-busy={templatesLoading}>
             <div className="omd-section-head">
               <div>
-                <h2>A little inspiration goes a long way</h2>
-                <p>
-                  Motion references and editable templates, ready to explore.
-                </p>
+                <h2>{t("templates.heading")}</h2>
+                <p>{t("templates.subtitle")}</p>
               </div>
               <div className="omd-list-actions">
                 <button className="ui-button ui-button--ghost ui-button--sm" onClick={loadTemplates} disabled={templatesLoading}>
-                  {templatesLoading ? "Loading…" : "Refresh templates"}
+                  {templatesLoading ? t("common.loading") : t("templates.refresh")}
                 </button>
-                <button className="ui-button ui-button--ghost ui-button--sm" onClick={() => setPage("templates")}>
-                  Explore library <Icon name="arrow" size={14} />
+                <button className="ui-button ui-button--ghost ui-button--sm" onClick={() => { setInlineStudio(null); setPage("templates"); }}>
+                  {t("templates.explore")} <Icon name="arrow" size={14} />
                 </button>
               </div>
             </div>
             {templatesError && <div className="omd-error" role="alert">
               {templatesError}{" "}
-              <button className="ui-button ui-button--sm" onClick={loadTemplates}>Retry</button>
+              <button className="ui-button ui-button--sm" onClick={loadTemplates}>{t("error.retry")}</button>
             </div>}
             <div className="omd-template-grid">
               {templatesLoading && templates.length === 0 && <>
-                <span className="omd-sr" role="status">Loading templates…</span>
+                <span className="omd-sr" role="status">{t("status.loadingTemplates")}</span>
                 {Array.from({ length: 6 }, (_, index) => <div className="omd-template" aria-hidden="true" key={index}>
                   <div className="omd-template-art ui-skeleton" />
                   <div className="omd-template-meta"><span className="ui-skeleton omd-placeholder-line" /></div>
                 </div>)}
               </>}
-              {templates.map((t) => (
+              {templates.map((tpl) => (
                 <button
                   className="omd-template"
-                  key={t.id}
+                  key={tpl.id}
                   onClick={() => {
-                    setTemplateId(t.id);
+                    setTemplateId(tpl.id);
+                    setInlineStudio(null);
                     setPage("templates");
                   }}
                 >
                   <div className="omd-template-art">
-                    <img src={studioAssetUrl(t.posterUrl)} alt="" loading="eager" />
-                    {t.duration != null && Number.isFinite(t.duration) && <span className="omd-duration">
-                      {Math.round(t.duration)}s
+                    <img src={studioAssetUrl(tpl.posterUrl)} alt="" loading="eager" />
+                    {tpl.duration != null && Number.isFinite(tpl.duration) && <span className="omd-duration">
+                      {Math.round(tpl.duration)}s
                     </span>}
                     <span className="omd-template-play">
                       <Icon size={22} />
                     </span>
                   </div>
                   <div className="omd-template-meta">
-                    <strong>{t.title}</strong>
+                    <strong>{tpl.title}</strong>
                     <span>
-                      {t.hasHtmlProject
-                        ? "Editable template"
-                        : "Motion reference"}
+                      {tpl.hasHtmlProject
+                        ? t("templates.editable")
+                        : t("templates.reference")}
                     </span>
                   </div>
                 </button>
@@ -399,8 +544,8 @@ export function Dashboard({
             </div>
           </section>
           <footer className="omd-foot">
-            <span>One workspace. Your agent and your Studio.</span>
-            <span>Projects are stored locally</span>
+            <span>{t("footer.left")}</span>
+            <span>{t("footer.right")}</span>
           </footer>
         </main>
       )}
@@ -457,12 +602,26 @@ export const inject = [
   "locale",
 ];
 export async function apply(ctx: any) {
+  installDshGoSurfaceSignal();
   const response = await fetch("/openmotion-dsh/status");
   if (!response.ok)
     throw new Error(
       "OpenMotion host connection is unavailable. Restart DSH and inspect its log.",
     );
   configureStudio((await response.json()).studioUrl);
+  const localeService = serviceOf(ctx, "locale");
+  let disposeDictionaries: unknown;
+  try {
+    if (localeService && typeof localeService.register === "function") {
+      disposeDictionaries = localeService.register(UI_LOCALE_NAMESPACE, UI_MESSAGES);
+    }
+  } catch (error) {
+    console.warn("[openmotion-dsh] locale dictionaries could not be registered", error);
+  }
+  if (typeof disposeDictionaries === "function" || (disposeDictionaries && typeof (disposeDictionaries as { dispose?: unknown }).dispose === "function")) {
+    ctx.effect(() => disposeDictionaries, "openmotion-dsh: locale dictionaries");
+  }
+  ctx.effect(() => attachHostLocale(localeService), "openmotion-dsh: host locale");
   registerTemplateRecommendationBody(ctx);
   // DSH's Web shell restricts style-src, so install CSS as inline style
   // elements instead of external stylesheet links; @import and relative
@@ -480,40 +639,126 @@ export async function apply(ctx: any) {
     return style;
   });
   ctx.effect(() => () => nodes.forEach((node) => node.remove()));
-  const begin = (prompt: string) =>
-    ctx.uiWorkspace.startSession(undefined, {
-      prompt,
-      whenDraftExists: "keep",
-    });
-  const openConversation = () => ctx.layout.selectPanel(null);
-  let cancelPendingOpen: (() => void) | undefined;
-  ctx.effect(() => () => cancelPendingOpen?.());
-  function openProject(projectId: string): void {
-    cancelPendingOpen?.();
-    openConversation();
-    const mounted = ctx.sidebarRight.mounted;
-    function openWhenMounted(): boolean {
-      const sessionId = mounted.getSnapshot();
-      if (!sessionId) return false;
-      cancelPendingOpen?.();
-      cancelPendingOpen = undefined;
-      // The selection is published before React adopts the session's tab store.
-      requestAnimationFrame(() => {
-        if (mounted.getSnapshot() !== sessionId) return;
-        localStorage.setItem("omd-session:" + sessionId, projectId);
-        localStorage.removeItem("omd-session-page:" + sessionId);
-        ctx.sidebarRight.openTab("openmotion-studio", { params: { projectId } });
+  const begin = (prompt: string): boolean => {
+    const uiWorkspace = serviceOf(ctx, "uiWorkspace");
+    if (!uiWorkspace || typeof uiWorkspace.startSession !== "function") return false;
+    try {
+      uiWorkspace.startSession(undefined, {
+        prompt,
+        whenDraftExists: "keep",
       });
       return true;
+    } catch (error) {
+      console.error("[openmotion-dsh] could not start an agent session", error);
+      return false;
     }
-    // A fresh DSH profile has no session seat yet. Wait for its native blank
-    // session instead of losing the tab-open request before that seat mounts.
-    requestAnimationFrame(() => {
-      if (openWhenMounted()) return;
-      cancelPendingOpen = mounted.subscribe(openWhenMounted);
-      ctx.uiWorkspace.startSession();
-    });
+  };
+  const openConversation = (): boolean => {
+    const layout = serviceOf(ctx, "layout");
+    if (!layout || typeof layout.selectPanel !== "function") return false;
+    try {
+      layout.selectPanel(null);
+      return true;
+    } catch (error) {
+      console.error("[openmotion-dsh] could not switch to the conversation", error);
+      return false;
+    }
+  };
+
+  /** Open Studio in the right sidebar when available; never wait forever. */
+  function openProject(projectId: string): OpenProjectResult {
+    const go = dshGoSurfaceEnabled();
+    const sidebarRight = serviceOf(ctx, "sidebarRight");
+    if (!go && sidebarRight && typeof sidebarRight.openTab === "function") {
+      const mounted = sidebarRight.mounted;
+      const uiWorkspace = serviceOf(ctx, "uiWorkspace");
+      try {
+        const layout = serviceOf(ctx, "layout");
+        if (layout && typeof layout.selectPanel === "function") layout.selectPanel(null);
+      } catch (error) {
+        console.error("[openmotion-dsh] could not return to the conversation", error);
+      }
+      const openTab = (sessionId: string | undefined): boolean => {
+        try {
+          if (sessionId !== undefined) localStorage.setItem("omd-session:" + sessionId, projectId);
+          sidebarRight.openTab("openmotion-studio", { params: { projectId } });
+          return true;
+        } catch (error) {
+          console.error("[openmotion-dsh] right sidebar tab failed", error);
+          return false;
+        }
+      };
+      const hasMounted = mounted && typeof mounted.getSnapshot === "function";
+      const sessionId = hasMounted ? mounted.getSnapshot() : undefined;
+      if (sessionId !== undefined && openTab(sessionId)) return "sidebar";
+      // A fresh profile has no session seat yet. Wait for the host to create
+      // one, but bound the wait so a Go/headless host without session seats
+      // falls back to the main panel instead of hanging the button forever.
+      if (hasMounted && typeof mounted.subscribe === "function" && uiWorkspace && typeof uiWorkspace.startSession === "function") {
+        let settled = false;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let unsubscribe: (() => void) | undefined;
+        const detach = () => {
+          if (timer !== undefined) clearTimeout(timer);
+          timer = undefined;
+          try { if (typeof unsubscribe === "function") unsubscribe(); } catch { /* already gone */ }
+          unsubscribe = undefined;
+        };
+        const fallbackInline = () => {
+          if (settled) return;
+          settled = true;
+          detach();
+          openInMain(ctx, { kind: "studio", projectId });
+        };
+        try {
+          unsubscribe = mounted.subscribe(() => {
+            if (settled) return;
+            try {
+              const currentSession = mounted.getSnapshot();
+              if (currentSession === undefined) return;
+              if (openTab(currentSession)) { settled = true; detach(); }
+            } catch (error) {
+              console.error("[openmotion-dsh] session wait failed", error);
+              fallbackInline();
+            }
+          });
+          timer = setTimeout(fallbackInline, 1500);
+          uiWorkspace.startSession();
+          return "sidebar";
+        } catch (error) {
+          console.error("[openmotion-dsh] could not start a session for Studio", error);
+          fallbackInline();
+        }
+      }
+    }
+    if (openInMain(ctx, { kind: "studio", projectId })) return "inline";
+    if (openStandalone(standaloneStudioUrl(projectId))) return "window";
+    return "unavailable";
   }
+
+  function openStudioFromSession(sessionId: string): OpenProjectResult {
+    const key = "omd-session:" + sessionId;
+    const project = localStorage.getItem(key) || localStorage.getItem(selectedKey) || "project";
+    localStorage.setItem(key, project);
+    const templatesPage = localStorage.getItem("omd-session-page:" + sessionId) === "templates";
+    const go = dshGoSurfaceEnabled();
+    const sidebarRight = serviceOf(ctx, "sidebarRight");
+    if (!go && sidebarRight && typeof sidebarRight.openTab === "function") {
+      try {
+        sidebarRight.openTab(
+          "openmotion-studio",
+          templatesPage ? { params: { page: "templates" } } : { params: { projectId: project } },
+        );
+        return "sidebar";
+      } catch (error) {
+        console.error("[openmotion-dsh] right sidebar tab failed", error);
+      }
+    }
+    if (openInMain(ctx, templatesPage ? { kind: "templates" } : { kind: "studio", projectId: project })) return "inline";
+    if (openStandalone(templatesPage ? standaloneLibraryUrl() : standaloneStudioUrl(project))) return "window";
+    return "unavailable";
+  }
+
   ctx.slots.inject("main", () =>
     ctx.slots.register(
       {
@@ -535,46 +780,44 @@ export async function apply(ctx: any) {
       () => <Mark />,
     ),
   );
-  ctx.effect(() =>
-    ctx.sidebarRightTabs.register({
-      id: "openmotion.studio",
-      kind: "openmotion-studio",
-      title: () => "OpenMotion",
-      guide: [
-        {
-          id: "studio",
-          order: -20,
-          title: () => "OpenMotion",
-          description: () => "Edit and preview your video project",
-        },
-      ],
-    }),
-  );
+  const sidebarRightTabs = serviceOf(ctx, "sidebarRightTabs");
+  if (sidebarRightTabs && typeof sidebarRightTabs.register === "function") {
+    ctx.effect(() =>
+      sidebarRightTabs.register({
+        id: "openmotion.studio",
+        kind: "openmotion-studio",
+        title: () => "OpenMotion",
+        guide: [
+          {
+            id: "studio",
+            order: -20,
+            title: () => "OpenMotion",
+            description: () => tNow("tabs.description"),
+          },
+        ],
+      }),
+    );
+  }
   registerEditingWorkspace(ctx);
   const studioActions = (sessionId: string) => ({
-    openStudio: () => {
-      const key = "omd-session:" + sessionId;
-      const project =
-        localStorage.getItem(key) ||
-        localStorage.getItem(selectedKey) ||
-        "project";
-      localStorage.setItem(key, project);
-      ctx.sidebarRight.openTab("openmotion-studio", {
-        params: localStorage.getItem("omd-session-page:" + sessionId) === "templates" ? { page: "templates" } : { projectId: project },
-      });
-    },
+    openStudio: () => openStudioFromSession(sessionId),
   });
-  const StudioAction = ({ openStudio }: { openStudio: () => void }) => (
-    <span data-motion-ui data-theme={useHostTheme()}>
-      <button
-        className="ui-button ui-button--ghost ui-button--sm"
-        onClick={openStudio}
-        title="Open current OpenMotion project"
-      >
-        <Icon size={15} /> OpenMotion
-      </button>
-    </span>
-  );
+  const StudioAction = ({ openStudio }: { openStudio: () => OpenProjectResult }) => {
+    const t = useUiT();
+    const [failed, setFailed] = useState(false);
+    return (
+      <span data-motion-ui data-theme={useHostTheme()} className="omd-studio-action">
+        <button
+          className="ui-button ui-button--ghost ui-button--sm"
+          onClick={() => setFailed(openStudio() === "unavailable")}
+          title={t("top.openStudioTitle")}
+        >
+          <Icon size={15} /> OpenMotion
+        </button>
+        {failed && <span className="omd-studio-action-error" role="alert">{t("notice.studioUnavailable")}</span>}
+      </span>
+    );
+  };
   for (const slot of ["conversation.session.header.actions"])
     ctx.slots.inject(slot, () =>
       ctx.slots.register(
