@@ -725,11 +725,14 @@ function cancelDesktopSignIn(): Record<string, unknown> {
   return authHandoff.cancelLogin(canceledProbe) as unknown as Record<string, unknown>;
 }
 
-function formatConfirmationDetail(request: HostConfirmationRequest): string {
+function formatConfirmationDetail(request: HostConfirmationRequest, locale: string): string {
+  const zh = locale.toLowerCase().startsWith('zh');
   const lines = [
-    `Feature: ${request.featureTitle} (v${request.featureVersion})`,
+    zh
+      ? `功能：${request.featureTitle}（v${request.featureVersion}）`
+      : `Feature: ${request.featureTitle} (v${request.featureVersion})`,
     '',
-    'This action will perform the following operations on your computer:',
+    zh ? '此操作将在你的电脑上执行以下动作：' : 'This action will perform the following operations on your computer:',
   ];
   for (const fact of request.facts) {
     lines.push(`• ${fact.label}: ${fact.value}`);
@@ -738,16 +741,18 @@ function formatConfirmationDetail(request: HostConfirmationRequest): string {
 }
 
 async function confirmFeatureWithDialog(request: HostConfirmationRequest): Promise<boolean> {
+  const locale = getEffectiveAppLocale();
+  const zh = locale.toLowerCase().startsWith('zh');
   const parent =
     mainWindow && !mainWindow.isDestroyed()
       ? mainWindow
       : BrowserWindow.getFocusedWindow() ?? undefined;
   const options = {
     type: 'question' as const,
-    title: 'Confirm Local Action',
-    message: `Allow ${request.featureTitle}?`,
-    detail: formatConfirmationDetail(request),
-    buttons: ['Cancel', 'Allow'],
+    title: zh ? '确认本地操作' : 'Confirm Local Action',
+    message: zh ? `允许 ${request.featureTitle}？` : `Allow ${request.featureTitle}?`,
+    detail: formatConfirmationDetail(request, locale),
+    buttons: zh ? ['取消', '允许'] : ['Cancel', 'Allow'],
     defaultId: 1,
     cancelId: 0,
     noLink: true,
@@ -1328,9 +1333,9 @@ async function exportLogsWithDialog(): Promise<DesktopDiagnosticExportResult> {
     const defaultName = `openmotion-diagnostics-${stamp}.zip`;
     const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
     const saveOptions = {
-      title: 'Export OpenDesign Diagnostic Logs',
+      title: isZhAppLocale() ? '导出 OpenDesign 诊断日志' : 'Export OpenDesign Diagnostic Logs',
       defaultPath: path.join(app.getPath('downloads'), defaultName),
-      filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
+      filters: [{ name: isZhAppLocale() ? 'ZIP 压缩包' : 'ZIP Archive', extensions: ['zip'] }],
     };
     const picked = parent
       ? await dialog.showSaveDialog(parent, saveOptions)
@@ -1365,6 +1370,7 @@ const bootOverlay = createBootOverlayController({
   distDir,
   getMainWindow: () => mainWindow,
   getCurrentTheme: () => currentTheme,
+  getEffectiveAppLocale,
   isShuttingDown: () => shuttingDown,
 });
 
@@ -1728,9 +1734,12 @@ async function loadStudioIntoMainWindow(targetPath?: string): Promise<void> {
       return;
     }
     logger.error('main', 'Failed to load cloud Studio URL', { error: message });
+    const zh = isZhAppLocale();
     await showRetryPage({
       code: 'LOAD_FAILED',
-      message: 'Could not reach OpenDesign Cloud. Check your network connection and try again.',
+      message: zh
+        ? '无法连接 OpenDesign Cloud，请检查网络连接后重试。'
+        : 'Could not reach OpenDesign Cloud. Check your network connection and try again.',
       detail: message,
     });
   }
@@ -2098,10 +2107,13 @@ function createMainWindow(): BrowserWindow {
     if (validatedURL.startsWith('file://')) return;
     inWindowAuthFallbackActive = false;
     logger.error('main', 'Cloud Studio load failed', { errorCode, errorDescription, validatedURL });
+    const zh = isZhAppLocale();
     void showRetryPage({
       code: `NET_${errorCode}`,
       targetUrl: validatedURL,
-      message: 'OpenDesign Cloud could not be reached. Check your connection and try again.',
+      message: zh
+        ? '无法连接 OpenDesign Cloud，请检查网络连接后重试。'
+        : 'OpenDesign Cloud could not be reached. Check your connection and try again.',
       detail: `${errorDescription} (${validatedURL})`,
     });
   });

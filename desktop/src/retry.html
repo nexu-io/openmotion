@@ -322,10 +322,10 @@
   </head>
   <body>
     <div class="rt-drag-bar">
-      <div class="rt-window-controls" id="retry-window-controls" role="group" aria-label="Window controls" hidden>
-        <button type="button" class="rt-win-btn" data-action="minimize" aria-label="Minimize window">&#x2212;</button>
-        <button type="button" class="rt-win-btn" data-action="toggleMaximize" aria-label="Maximize window">&#x25A1;</button>
-        <button type="button" class="rt-win-btn" data-action="close" aria-label="Close window">&#x00D7;</button>
+      <div class="rt-window-controls" id="retry-window-controls" role="group" aria-label="Window controls" data-i18n-aria-label="Window controls" hidden>
+        <button type="button" class="rt-win-btn" data-action="minimize" aria-label="Minimize window" data-i18n-aria-label="Minimize window">&#x2212;</button>
+        <button type="button" class="rt-win-btn" data-action="toggleMaximize" aria-label="Maximize window" data-i18n-aria-label="Maximize window">&#x25A1;</button>
+        <button type="button" class="rt-win-btn" data-action="close" aria-label="Close window" data-i18n-aria-label="Close window">&#x00D7;</button>
       </div>
     </div>
 
@@ -393,24 +393,24 @@
       </svg>
 
       <section class="rt-card" aria-labelledby="retry-title">
-        <span class="rt-badge" id="retry-badge">Offline or unreachable</span>
-        <h1 class="rt-title" id="retry-title">Unable to load OpenDesign</h1>
-        <p class="rt-message" id="retry-message">
+        <span class="rt-badge" id="retry-badge" data-i18n="Offline or unreachable">Offline or unreachable</span>
+        <h1 class="rt-title" id="retry-title" data-i18n="Unable to load OpenDesign">Unable to load OpenDesign</h1>
+        <p class="rt-message" id="retry-message" data-i18n="Check your internet connection or network proxy, then try reconnecting to OpenDesign Studio.">
           Check your internet connection or network proxy, then try reconnecting to OpenDesign Studio.
         </p>
         <p class="rt-detail" id="retry-detail" hidden></p>
 
         <div class="rt-actions">
-          <button type="button" class="rt-btn rt-btn-primary" id="retry-btn">
+          <button type="button" class="rt-btn rt-btn-primary" id="retry-btn" data-i18n="Retry">
             Retry
           </button>
-          <button type="button" class="rt-btn" id="switch-env-btn" hidden>
+          <button type="button" class="rt-btn" id="switch-env-btn" hidden data-i18n="Switch environment">
             Switch environment
           </button>
-          <button type="button" class="rt-btn" id="reset-env-btn" hidden>
+          <button type="button" class="rt-btn" id="reset-env-btn" hidden data-i18n="Reset to default Test">
             Reset to default Test
           </button>
-          <button type="button" class="rt-btn" id="export-diagnostics-btn">
+          <button type="button" class="rt-btn" id="export-diagnostics-btn" data-i18n="Export diagnostics">
             Export diagnostics
           </button>
         </div>
@@ -453,14 +453,47 @@
         let toastTimer = null;
 
         const isZh = (params.get('locale') || navigator.language || '').toLowerCase().startsWith('zh');
+        const COPY = isZh
+          ? {
+              'Window controls': '窗口控制',
+              'Minimize window': '最小化窗口',
+              'Maximize window': '最大化窗口',
+              'Close window': '关闭窗口',
+              'Offline or unreachable': '离线或无法访问',
+              'Unable to load OpenDesign': '无法加载 OpenDesign',
+              'Check your internet connection or network proxy, then try reconnecting to OpenDesign Studio.': '请检查网络连接或代理设置，然后重新连接 OpenDesign Studio。',
+              'Retry': '重试',
+              'Switch environment': '切换测试环境',
+              'Reset to default Test': '恢复默认 Test 环境',
+              'Export diagnostics': '导出诊断信息',
+              'Retrying…': '正在重试…',
+              'Could not reconnect yet.': '暂时无法重新连接。',
+              'Retry failed. Please try again.': '重试失败，请再试一次。',
+              'Connection restored. Reconnecting…': '网络已恢复，正在重新连接…',
+              'Diagnostics exported.': '诊断信息已导出。',
+              'Diagnostics export canceled.': '已取消导出诊断信息。',
+              'Could not export diagnostics.': '无法导出诊断信息。',
+              'Diagnostics export is unavailable in this window.': '此窗口无法导出诊断信息。',
+              'Could not open environment switcher.': '无法打开环境切换器。',
+              'Could not reset environment.': '无法重置环境。',
+            }
+          : {};
+        const text = key => COPY[key] || key;
+        document.documentElement.lang = isZh ? 'zh-CN' : 'en';
+        document.title = isZh ? 'OpenDesign — 连接不可用' : 'OpenDesign — Connection Unavailable';
+        document.querySelectorAll('[data-i18n]').forEach(node => {
+          node.textContent = text(node.getAttribute('data-i18n'));
+        });
+        document.querySelectorAll('[data-i18n-aria-label]').forEach(node => {
+          node.setAttribute('aria-label', text(node.getAttribute('data-i18n-aria-label')));
+        });
         if (switchEnvBtn && params.get('canSwitchEnv') === '1') {
           switchEnvBtn.hidden = false;
-          if (isZh) switchEnvBtn.textContent = '切换测试环境';
           switchEnvBtn.addEventListener('click', async () => {
             try {
               const res = await window.__OPENMOTION_LOCAL_PAGE__?.openEnvironmentSwitcher?.();
               if (res && res.ok === false) {
-                showToast(res.error?.message || (isZh ? '无法打开环境切换器。' : 'Could not open environment switcher.'));
+                showToast(res.error?.message || text('Could not open environment switcher.'));
               }
             } catch (error) {
               showToast(error instanceof Error ? error.message : String(error));
@@ -469,13 +502,12 @@
         }
         if (resetEnvBtn && params.get('canResetEnv') === '1') {
           resetEnvBtn.hidden = false;
-          if (isZh) resetEnvBtn.textContent = '恢复默认 Test 环境';
           resetEnvBtn.addEventListener('click', async () => {
             resetEnvBtn.disabled = true;
             try {
               const res = await window.__OPENMOTION_LOCAL_PAGE__?.resetEnvironment?.();
               if (res && res.ok === false) {
-                showToast(res.error?.message || (isZh ? '无法重置环境。' : 'Could not reset environment.'));
+                showToast(res.error?.message || text('Could not reset environment.'));
                 resetEnvBtn.disabled = false;
               }
             } catch (error) {
@@ -495,9 +527,9 @@
         }
         window.__setDesktopTheme = setTheme;
 
-        function showToast(text) {
+        function showToast(message) {
           if (!toastEl) return;
-          toastEl.textContent = String(text || '');
+          toastEl.textContent = String(message || '');
           toastEl.dataset.visible = 'true';
           if (toastTimer) clearTimeout(toastTimer);
           toastTimer = setTimeout(() => {
@@ -522,10 +554,10 @@
           if (detailEl) {
             const parts = [];
             if (typeof info.code === 'string' && info.code.trim()) {
-              parts.push('Error: ' + info.code.trim());
+              parts.push((isZh ? '错误：' : 'Error: ') + info.code.trim());
             }
             if (typeof info.incident === 'string' && info.incident.trim()) {
-              parts.push('Ref: ' + info.incident.trim());
+              parts.push((isZh ? '参考：' : 'Ref: ') + info.incident.trim());
             }
             if (typeof info.detail === 'string' && info.detail.trim()) {
               parts.push(info.detail.trim());
@@ -564,18 +596,18 @@
           retryInFlight = true;
           if (retryBtn) {
             retryBtn.disabled = true;
-            retryBtn.textContent = 'Retrying…';
+            retryBtn.textContent = text('Retrying…');
           }
           try {
             if (window.__OPENMOTION_LOCAL_PAGE__?.retryStartup) {
               const result = await window.__OPENMOTION_LOCAL_PAGE__.retryStartup();
               if (result && result.ok === false) {
-                showToast(result.error?.message || 'Could not reconnect yet.');
+                showToast(result.error?.message || text('Could not reconnect yet.'));
               }
             } else if (window.__OPENMOTION_HOST__?.invoke) {
               const result = await window.__OPENMOTION_HOST__.invoke('window', 'retryStartup');
               if (result && result.ok === false) {
-                showToast(result.error?.message || 'Could not reconnect yet.');
+                showToast(result.error?.message || text('Could not reconnect yet.'));
               }
             } else if (window.__OPENMOTION_DESKTOP__?.retryDesktopStartup) {
               await window.__OPENMOTION_DESKTOP__.retryDesktopStartup();
@@ -583,12 +615,12 @@
               window.location.reload();
             }
           } catch (error) {
-            showToast(error instanceof Error ? error.message : 'Retry failed. Please try again.');
+            showToast(error instanceof Error ? error.message : text('Retry failed. Please try again.'));
           } finally {
             retryInFlight = false;
             if (retryBtn) {
               retryBtn.disabled = false;
-              retryBtn.textContent = 'Retry';
+              retryBtn.textContent = text('Retry');
             }
           }
         }
@@ -607,7 +639,7 @@
             activeErrorCode.startsWith('NET_') ||
             activeErrorCode === 'LOAD_FAILED';
           if (!isNetworkError || retryInFlight) return;
-          showToast('Connection restored. Reconnecting…');
+          showToast(text('Connection restored. Reconnecting…'));
           if (onlineRetryTimer) clearTimeout(onlineRetryTimer);
           onlineRetryTimer = setTimeout(() => {
             onlineRetryTimer = null;
@@ -623,45 +655,45 @@
               if (result && result.ok) {
                 const payload = result.data || {};
                 if (payload.ok) {
-                  showToast('Diagnostics exported.');
+                  showToast(text('Diagnostics exported.'));
                 } else if (payload.canceled) {
-                  showToast('Diagnostics export canceled.');
+                  showToast(text('Diagnostics export canceled.'));
                 } else {
-                  showToast(payload.error || 'Could not export diagnostics.');
+                  showToast(payload.error || text('Could not export diagnostics.'));
                 }
               } else if (result && result.error?.code === 'USER_DENIED') {
-                showToast('Diagnostics export canceled.');
+                showToast(text('Diagnostics export canceled.'));
               } else {
-                showToast(result?.error?.message || 'Could not export diagnostics.');
+                showToast(result?.error?.message || text('Could not export diagnostics.'));
               }
             } else if (window.__OPENMOTION_HOST__?.invoke) {
               const result = await window.__OPENMOTION_HOST__.invoke('diagnostics', 'exportBundle');
               if (result && result.ok) {
                 const payload = result.data || {};
                 if (payload.ok) {
-                  showToast('Diagnostics exported.');
+                  showToast(text('Diagnostics exported.'));
                 } else if (payload.canceled) {
-                  showToast('Diagnostics export canceled.');
+                  showToast(text('Diagnostics export canceled.'));
                 } else {
-                  showToast(payload.error || 'Could not export diagnostics.');
+                  showToast(payload.error || text('Could not export diagnostics.'));
                 }
               } else if (result && result.error?.code === 'USER_DENIED') {
-                showToast('Diagnostics export canceled.');
+                showToast(text('Diagnostics export canceled.'));
               } else {
-                showToast(result?.error?.message || 'Could not export diagnostics.');
+                showToast(result?.error?.message || text('Could not export diagnostics.'));
               }
             } else if (window.__OPENMOTION_DESKTOP__?.exportDesktopLogs) {
               const result = await window.__OPENMOTION_DESKTOP__.exportDesktopLogs();
               if (result?.ok) {
-                showToast('Diagnostics exported.');
+                showToast(text('Diagnostics exported.'));
               } else if (!result?.canceled) {
-                showToast(result?.error || 'Could not export diagnostics.');
+                showToast(result?.error || text('Could not export diagnostics.'));
               }
             } else {
-              showToast('Diagnostics export is unavailable in this window.');
+              showToast(text('Diagnostics export is unavailable in this window.'));
             }
           } catch (error) {
-            showToast(error instanceof Error ? error.message : 'Could not export diagnostics.');
+            showToast(error instanceof Error ? error.message : text('Could not export diagnostics.'));
           } finally {
             exportBtn.disabled = false;
           }

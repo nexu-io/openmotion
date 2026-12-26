@@ -459,7 +459,7 @@
   </head>
   <body data-mode="booting">
     <div class="om-drag-bar">
-      <button type="button" class="om-close-btn" id="close-splash-btn" aria-label="Close window">&times;</button>
+      <button type="button" class="om-close-btn" id="close-splash-btn" aria-label="Close window" data-i18n-aria-label="Close window">&times;</button>
     </div>
 
     <main class="om-stage" role="status" aria-live="polite">
@@ -469,11 +469,11 @@
       </div>
 
       <!-- Integrated OpenDesign Sign-In Panel -->
-      <section class="om-panel om-panel-signin" id="view-signin" aria-label="Sign in to OpenDesign">
+      <section class="om-panel om-panel-signin" id="view-signin" aria-label="Sign in to OpenDesign" data-i18n-aria-label="Sign in to OpenDesign">
         <div class="om-panel-head">
           <div>
-            <h1 class="om-panel-title" id="signin-title">Sign in to OpenDesign</h1>
-            <p class="om-panel-sub" id="signin-subtitle">
+            <h1 class="om-panel-title" id="signin-title" data-i18n="Sign in to OpenDesign">Sign in to OpenDesign</h1>
+            <p class="om-panel-sub" id="signin-subtitle" data-i18n="Connect your account for cloud AI models, live web deployment, and MCP sharing.">
               Connect your account for cloud AI models, live web deployment, and MCP sharing.
             </p>
           </div>
@@ -482,8 +482,8 @@
 
         <div class="om-auth-pending" id="signin-pending-box" data-visible="false">
           <div>
-            <strong id="signin-pending-label">Complete sign-in in your browser…</strong>
-            <div class="om-panel-sub" style="margin-top: 2px;">Waiting for OAuth confirmation</div>
+            <strong id="signin-pending-label" data-i18n="Complete sign-in in your browser…">Complete sign-in in your browser…</strong>
+            <div class="om-panel-sub" style="margin-top: 2px;" data-i18n="Waiting for OAuth confirmation">Waiting for OAuth confirmation</div>
           </div>
           <span class="om-auth-code" id="signin-user-code" hidden></span>
         </div>
@@ -491,30 +491,30 @@
         <p class="om-signin-error" id="signin-error" data-visible="false"></p>
 
         <div class="om-btn-row">
-          <button type="button" class="om-btn om-btn-primary" id="signin-start-btn">
+          <button type="button" class="om-btn om-btn-primary" id="signin-start-btn" data-i18n="Sign in with OpenDesign">
             Sign in with OpenDesign
           </button>
-          <a class="om-btn" id="signin-browser-link" href="#" target="_blank" rel="noreferrer" hidden>
+          <a class="om-btn" id="signin-browser-link" href="#" target="_blank" rel="noreferrer" hidden data-i18n="Open browser">
             Open browser
           </a>
-          <button type="button" class="om-btn" id="signin-cancel-btn" hidden>
+          <button type="button" class="om-btn" id="signin-cancel-btn" hidden data-i18n="Cancel">
             Cancel
           </button>
-          <button type="button" class="om-btn" id="continue-local-btn">
+          <button type="button" class="om-btn" id="continue-local-btn" data-i18n="Continue locally">
             Continue locally
           </button>
         </div>
       </section>
 
       <!-- Startup Recovery Panel -->
-      <section class="om-panel om-panel-error" id="error-panel" aria-label="Startup error">
-        <h1 class="om-panel-title">Could not start OpenDesign</h1>
-        <p class="om-error-detail" id="error-detail">OpenDesign Cloud could not be reached.</p>
+      <section class="om-panel om-panel-error" id="error-panel" aria-label="Startup error" data-i18n-aria-label="Startup error">
+        <h1 class="om-panel-title" data-i18n="Could not start OpenDesign">Could not start OpenDesign</h1>
+        <p class="om-error-detail" id="error-detail" data-i18n="OpenDesign Cloud could not be reached.">OpenDesign Cloud could not be reached.</p>
         <div class="om-btn-row">
-          <button type="button" class="om-btn om-btn-primary" id="retry-btn">
+          <button type="button" class="om-btn om-btn-primary" id="retry-btn" data-i18n="Retry startup">
             Retry startup
           </button>
-          <button type="button" class="om-btn" id="export-logs-btn">
+          <button type="button" class="om-btn" id="export-logs-btn" data-i18n="Export logs">
             Export logs
           </button>
         </div>
@@ -526,13 +526,52 @@
         <div class="boot-progress-fill" id="boot-progress-fill" data-indeterminate="true" data-pct="0"></div>
       </div>
       <div class="boot-stage" id="boot-stage">
-        <span class="boot-stage-step" id="boot-stage-step"></span><span id="boot-stage-text">Connecting to OpenDesign Cloud</span><span class="boot-dots" aria-hidden="true"><span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></span>
+        <span class="boot-stage-step" id="boot-stage-step"></span><span id="boot-stage-text" data-i18n="Connecting to OpenDesign Cloud">Connecting to OpenDesign Cloud</span><span class="boot-dots" aria-hidden="true"><span class="dot">.</span><span class="dot">.</span><span class="dot">.</span></span>
       </div>
     </div>
 
     <script>
       (function () {
         const params = new URLSearchParams(window.location.search);
+        const locale = (params.get('locale') || navigator.language || '').toLowerCase();
+        const zh = locale.startsWith('zh');
+        const COPY = zh
+          ? {
+              'Close window': '关闭窗口',
+              'Sign in to OpenDesign': '登录 OpenDesign',
+              'Connect your account for cloud AI models, live web deployment, and MCP sharing.': '连接你的账号，使用云端 AI 模型、在线网页部署和 MCP 分享。',
+              'Complete sign-in in your browser…': '请在浏览器中完成登录…',
+              'Waiting for OAuth confirmation': '等待 OAuth 确认',
+              'Sign in with OpenDesign': '使用 OpenDesign 登录',
+              'Open browser': '打开浏览器',
+              'Cancel': '取消',
+              'Continue locally': '本地继续',
+              'Startup error': '启动出错',
+              'Could not start OpenDesign': '无法启动 OpenDesign',
+              'OpenDesign Cloud could not be reached.': '无法连接 OpenDesign Cloud。',
+              'Retry startup': '重试启动',
+              'Export logs': '导出日志',
+              'Connecting to OpenDesign Cloud': '正在连接 OpenDesign Cloud',
+              'OpenDesign sign-in expired': 'OpenDesign 登录已过期',
+              'Authorizing OpenDesign…': '正在授权 OpenDesign…',
+              'Authorized — syncing your workspace…': '已授权，正在同步工作区…',
+              'Sign in again': '重新登录',
+              'Opening OpenDesign Studio': '正在打开 OpenDesign Studio',
+              'Welcome back, {who}': '欢迎回来，{who}',
+              'Opening browser…': '正在打开浏览器…',
+            }
+          : {};
+        const text = (key, values) => {
+          const template = COPY[key] || key;
+          return template.replace(/\{(\w+)\}/g, (match, name) => (values && values[name] !== undefined ? String(values[name]) : match));
+        };
+        document.documentElement.lang = zh ? 'zh-CN' : 'en';
+        document.querySelectorAll('[data-i18n]').forEach(node => {
+          node.textContent = text(node.getAttribute('data-i18n'));
+        });
+        document.querySelectorAll('[data-i18n-aria-label]').forEach(node => {
+          node.setAttribute('aria-label', text(node.getAttribute('data-i18n-aria-label')));
+        });
         if (params.get('embedded') === '1') {
           document.documentElement.setAttribute('data-embedded', 'true');
         }
@@ -911,17 +950,17 @@
 
           if (titleEl) {
             titleEl.textContent = isExpired
-              ? 'OpenDesign sign-in expired'
+              ? text('OpenDesign sign-in expired')
               : isAuth
-                ? 'Authorizing OpenDesign…'
-                : 'Sign in to OpenDesign';
+                ? text('Authorizing OpenDesign…')
+                : text('Sign in to OpenDesign');
           }
 
           if (pendingBox) pendingBox.dataset.visible = isAuth ? 'true' : 'false';
           if (pendingLabel) {
             pendingLabel.textContent = account.syncing
-              ? 'Authorized — syncing your workspace…'
-              : 'Complete sign-in in your browser…';
+              ? text('Authorized — syncing your workspace…')
+              : text('Complete sign-in in your browser…');
           }
 
           if (codeEl) {
@@ -936,7 +975,7 @@
           if (startBtn) {
             startBtn.hidden = isAuth;
             startBtn.disabled = false;
-            startBtn.textContent = isExpired ? 'Sign in again' : 'Sign in with OpenDesign';
+            startBtn.textContent = isExpired ? text('Sign in again') : text('Sign in with OpenDesign');
           }
           if (cancelBtn) cancelBtn.hidden = !isAuth || Boolean(account.syncing);
           if (browserLink) {
@@ -968,7 +1007,7 @@
                   window.__updateDesktopSplash({
                     step: 'ready',
                     mode: 'welcome',
-                    status: 'Opening OpenDesign Studio',
+                    status: text('Opening OpenDesign Studio'),
                     account: {
                       state: 'signed-in',
                       name: updated.user?.name,
@@ -1023,10 +1062,10 @@
             stepEl.textContent = mode === 'booting' && progress.step === 'ready' ? '' : (meta.index + '/' + meta.total);
           }
           if (textEl) {
-            let cleanLabel = String(progress.status || 'Connecting to OpenDesign Cloud').replace(/[.…]+$/, '');
+            let cleanLabel = String(progress.status || text('Connecting to OpenDesign Cloud')).replace(/[.…]+$/, '');
             if (mode === 'welcome' && progress.account) {
               const who = progress.account.name || progress.account.email || '';
-              if (who) cleanLabel = 'Welcome back, ' + who;
+              if (who) cleanLabel = text('Welcome back, {who}', { who });
             }
             textEl.textContent = cleanLabel;
           }
@@ -1034,7 +1073,9 @@
           if (mode === 'signin') {
             const pill = document.getElementById('signin-agents-pill');
             if (pill && typeof progress.agentsCount === 'number' && progress.agentsCount > 0) {
-              pill.textContent = progress.agentsCount + ' local AI agent' + (progress.agentsCount === 1 ? '' : 's') + ' ready';
+              pill.textContent = zh
+                ? text('{count} 个本地 AI 智能体已就绪', { count: progress.agentsCount })
+                : progress.agentsCount + ' local AI agent' + (progress.agentsCount === 1 ? '' : 's') + ' ready';
               pill.hidden = false;
             }
             renderAccountState(progress.account || { state: 'signed-out' });
@@ -1060,7 +1101,7 @@
           window.__updateDesktopSplash({
             step: 'ready',
             mode: 'booting',
-            status: 'Connecting to OpenDesign Cloud',
+            status: text('Connecting to OpenDesign Cloud'),
           });
           const localPage = window.__OPENMOTION_LOCAL_PAGE__;
           const api = desktop();
@@ -1096,7 +1137,7 @@
           if (!api?.splashStartSignIn) return;
           if (btn) {
             btn.disabled = true;
-            btn.textContent = 'Opening browser…';
+            btn.textContent = text('Opening browser…');
           }
           try {
             const account = await api.splashStartSignIn();

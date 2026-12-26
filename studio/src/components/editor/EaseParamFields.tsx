@@ -65,7 +65,7 @@ export function EaseBezierField({
     }
     const [x1, y1, x2, y2] = nums as [number, number, number, number];
     if (y1 < BEZIER_Y_MIN || y1 > BEZIER_Y_MAX || y2 < BEZIER_Y_MIN || y2 > BEZIER_Y_MAX) {
-      setError(`Y values must be between ${BEZIER_Y_MIN} and ${BEZIER_Y_MAX}`);
+      setError(t("Y values must be between {min} and {max}", { min: BEZIER_Y_MIN, max: BEZIER_Y_MAX }));
       return;
     }
     const cx = (v: number) => Math.max(0, Math.min(1, v));
