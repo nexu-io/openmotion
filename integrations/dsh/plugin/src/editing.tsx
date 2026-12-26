@@ -1,6 +1,7 @@
 import React from "react";
 import { useHostTheme } from "./theme";
 import { studio } from "./studio";
+import { useUiT } from "./uiLocale";
 
 type StudioProps = {
   useTabInfo: () => { tab: { visible: boolean; navigation: { params?: { projectId?: string; page?: string } } } };
@@ -9,6 +10,7 @@ type StudioProps = {
 
 // The host owns tab chrome, resizing, fullscreen, visibility and the composer.
 export function StudioWorkspace({ useTabInfo, sessionId }: StudioProps): React.JSX.Element | null {
+  const t = useUiT();
   const { tab } = useTabInfo();
   const theme = useHostTheme();
   const params = tab.navigation.params;
@@ -17,7 +19,7 @@ export function StudioWorkspace({ useTabInfo, sessionId }: StudioProps): React.J
   const url = templates ? studio + "/?embed=1&templates=1"
     : studio + "/?embed=1&hostChrome=1#project/" + encodeURIComponent(params?.projectId || "project");
   return <section className="omd-studio-seat" data-motion-ui data-theme={theme}>
-    <iframe title={templates ? "OpenMotion Templates" : "OpenMotion Studio"} src={url}
+    <iframe title={templates ? t("editing.templatesTitle") : t("editing.studioTitle")} src={url}
       onLoad={() => { if (templates) window.dispatchEvent(new Event("openmotion:library-ready")); }}
       allow="clipboard-write; fullscreen" />
   </section>;

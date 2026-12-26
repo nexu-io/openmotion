@@ -8,9 +8,15 @@ function fixture() {
   const ctx = {
     effect: (run: () => unknown) => run(),
     skills: { registerProvider: (provider: unknown) => { providers.push(provider); return () => {}; } },
-    actionCards: { register: (kind: unknown) => { registered.push(kind); return () => {}; }, record: (_agent: unknown, decision: unknown) => decisions.push(decision) },
+    actionCards: {
+      register: (kind: unknown) => { registered.push(kind); return () => {}; },
+      record: (_agent: unknown, decision: unknown) => decisions.push(decision),
+      skillProvider: (candidate: { provider: string }, get: unknown) => () => ({
+        name: candidate.provider, list: () => Promise.resolve([candidate]), get,
+      }),
+    },
   };
-  registerOpenMotionTemplateCards(ctx);
+  registerOpenMotionTemplateCards(ctx, (message: any) => message);
   const agent = { followup: (message: unknown) => follows.push(message) };
   return { ctx, kind: registered[0], provider: providers[0](), decisions, follows, agent };
 }
@@ -23,6 +29,10 @@ test("DSH onboarding requires three distinct cards and preserves request languag
   assert.match(definition.content, /installation onboarding/);
   assert.match(definition.content, /exactly the three prepared IDs\/order/);
   assert.match(definition.content, /details.onboarding=true/);
+  assert.match(definition.content, /action-card/);
+  assert.match(definition.content, /Do not call a propose_action tool/);
+  assert.equal(kind.skill, undefined);
+  assert.equal(kind.invitation, undefined);
   assert(definition.content.includes("\n\n") && !definition.content.includes("\\n\\n"));
   assert.equal(await provider.get({ name: "unrelated" }), undefined);
   const details = { templates, onboarding: true, language: "zh", libraryOpened: true };
@@ -35,10 +45,11 @@ test("DSH onboarding requires three distinct cards and preserves request languag
 
 test("card preview and selection keep exact IDs and never request automatic project creation", async () => {
   const { kind, decisions, follows, agent } = fixture();
-  const proposal = { callId: "call-1", details: { templates } };
+  const proposal = { cardId: "card-1", details: { templates } };
   const preview = await kind.act(agent, proposal, "preview", { templateId: "two" });
   assert.equal(preview.status, "settled");
   assert.equal(decisions[0].phase, "preview-requested");
+  assert.equal(decisions[0].cardId, "card-1");
   assert.match(follows[0].content[0].text, /templateId=two/);
   assert.match(follows[0].content[0].text, /Do not create a project/);
   const selected = await kind.act(agent, proposal, "use", { templateId: "three" });
@@ -90,7 +101,7 @@ test("cloud onboarding DSH card presentation matches detailsSchema with video me
     },
   ];
   const dsh = buildDshCardPresentation(cloudTemplates, "zh");
-  assert.equal(dsh.tool, "propose_action");
+  assert.equal(dsh.fence, "action-card");
   assert.equal(dsh.skill, "openmotion-template-recommendations");
   const parsed = detailsSchema.parse(dsh.arguments.details);
   assert.equal(parsed.onboarding, true);
