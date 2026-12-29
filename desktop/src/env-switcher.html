@@ -544,17 +544,24 @@
         const kbdEscEl = document.getElementById('ev-kbd-esc');
 
         if (zh) {
+          document.documentElement.lang = 'zh-CN';
           document.title = '切换测试环境';
           titleEl.textContent = '切换测试环境';
           urlInput.placeholder = '粘贴 Orbit 泳道地址，或输入 http://127.0.0.1:4173…';
           submitLabel.textContent = '切换';
           presetsLabelEl.textContent = '快捷环境';
+          presetsEl.setAttribute('aria-label', '快捷环境');
           recentLabelEl.textContent = '最近使用';
+          recentEl.setAttribute('aria-label', '最近使用');
           hintEl.textContent = '不同泳道与本地端口会自动隔离登录态与缓存；正式版不包含环境切换能力。';
           resetBtn.textContent = '恢复默认';
           kbdNavEl.textContent = '选择';
           kbdEnterEl.textContent = '切换';
           kbdEscEl.textContent = '关闭';
+        } else {
+          document.documentElement.lang = 'en';
+          presetsEl.setAttribute('aria-label', 'Environments');
+          recentEl.setAttribute('aria-label', 'Recent environments');
         }
 
         const ICONS = {

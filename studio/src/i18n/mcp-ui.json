@@ -582,7 +582,19 @@
     "Restart to install update": "重启以安装更新",
     "Download update": "下载更新",
     "No newer update was found yet.": "暂未发现更新版本。",
-    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "所有客户端均通过 OAuth 2.1 或工作空间个人访问令牌连接到同一个 Streamable HTTP /mcp 端点。"
+    "Every client connects to the same Streamable HTTP /mcp endpoint using OAuth 2.1 or a workspace Personal Access Token.": "所有客户端均通过 OAuth 2.1 或工作空间个人访问令牌连接到同一个 Streamable HTTP /mcp 端点。",
+    "Editable project": "可编辑工程",
+    "Agent client": "Agent 客户端",
+    "Remote connection unavailable": "暂不支持远程连接",
+    "ChatGPT cloud cannot connect to this local workspace. Choose a local Agent above.": "ChatGPT 云端无法连接这个本地工作区，请在上方选择本地 Agent。",
+    "Manual setup": "手动配置",
+    "Manage providers": "管理供应商",
+    "Documentation": "文档",
+    "Skill": "Skill",
+    "Brand Kit": "品牌套件",
+    "Connect {client} to this existing OpenMotion Docker deployment.\nRead and install the primary Skill in the host Agent: {skill}\nRead the GitHub README: {readme}\nFollow the container connection guide: {guide}\nUse the manual configuration from {config}; it runs docker exec in the existing container.\nPreserve this container and its workspace; do not install a second host runtime. Paths returned by tools are container paths. Mount host media into the container before importing it.\nReload the actual Agent connection, discover its OpenMotion tools and call openmotion_get_project to verify the data directory. Configuration alone does not prove connection.": "将 {client} 连接到现有的 OpenMotion Docker 部署。\n在主 Agent 中读取并安装主 Skill：{skill}\n阅读 GitHub README：{readme}\n按照容器连接指南操作：{guide}\n使用 {config} 中的手动配置；它会通过 docker exec 连接现有容器。\n保留此容器及其工作区，不要安装第二个宿主运行时。工具返回的路径是容器内路径。导入前先将宿主媒体挂载到容器中。\n重新加载 Agent 连接，发现 OpenMotion 工具并调用 openmotion_get_project 验证数据目录。仅完成配置并不能证明连接成功。",
+    "Help me install and connect OpenMotion in {client}.\nRead the primary OpenMotion Skill: {skill}\nRead the GitHub README: {readme}\nFollow the installation guide: {guide}\n\n1. Check for an existing installation and connection first. Reuse its workspace; preserve projects, credentials and other MCP settings.\n2. Install only if missing. If the existing service is stopped, start it following its guide and use the actual startup URL, never a guessed port.\n3. Discover OpenMotion tools in this Agent and call openmotion_get_project to verify the workspace. Configuration alone does not prove connection; report any blocker.": "帮我安装并连接 {client} 中的 OpenMotion。\n阅读 OpenMotion 主 Skill：{skill}\n阅读 GitHub README：{readme}\n按照安装指南操作：{guide}\n\n1. 先检查是否已有安装和连接，复用其工作区，保留项目、凭据和其他 MCP 设置。\n2. 仅在缺失时安装。若现有服务已停止，按其指南启动，并使用实际启动 URL，不要猜测端口。\n3. 在此 Agent 中发现 OpenMotion 工具，并调用 openmotion_get_project 验证工作区。仅完成配置并不能证明连接成功；如遇阻碍请报告。",
+    "Complete onboarding in this same turn: prepare the shared welcome and video cards (exactly three), then open the template library and present them. Use the same three recommendations as text only when card presentation is unsupported or fails. Do not send internal instructions as another user message. Wait for my creative brief before creating or changing a project.": "在本轮内完成新手引导：准备共用的欢迎信息和视频卡片（正好三张），然后打开模板库并展示它们。只有在不支持卡片展示或展示失败时，才用纯文本给出同样的三条推荐。不要把内部说明作为另一条用户消息发送。在收到我的创作需求之前，不要创建或修改项目。"
   },
   "ja": {
     "Run the command in your local terminal, then reload the Agent connection.": "ローカル端末でコマンドを実行し、Agent の接続を再読み込みしてください。",

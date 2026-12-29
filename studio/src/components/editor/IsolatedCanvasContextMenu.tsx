@@ -2,6 +2,7 @@ import { projectPreviewAdapter } from "../../player/lib/projectPreviewAdapter";
 import { useEffect, useState } from "react";
 import { useDomEditActionsContext } from "../../contexts/DomEditContext";
 import { useStudioShellContext } from "../../contexts/StudioContext";
+import { useI18n } from "../../i18n/I18n";
 import type { PreviewAdapter } from "../../player/lib/previewAdapter";
 import { useLayerReorderTimelineMirror } from "../nle/useCanvasZOrderTimelineMirror";
 import { runZLaneGesture } from "../nle/zLaneGesture";
@@ -15,6 +16,7 @@ export interface CanvasMenuPick { adapter: PreviewAdapter; x: number; y: number;
 
 export function IsolatedCanvasContextMenu({ pick, close }: { pick: CanvasMenuPick; close: () => void }) {
   const { previewIframeRef, projectId, writeBlockedReason, showToast, activeCompPath } = useStudioShellContext();
+  const { t } = useI18n();
   const { commitDomEditPatchBatches, handleDomEditElementDelete } = useDomEditActionsContext();
   const isMasterView = !activeCompPath || activeCompPath === "index.html";
   const mirror = useLayerReorderTimelineMirror();
@@ -55,7 +57,7 @@ export function IsolatedCanvasContextMenu({ pick, close }: { pick: CanvasMenuPic
         commitZ: linkedLanes => stillCurrent() ? commitDomEditPatchBatches(plan.batches, { label: "Reorder layers", coalesceKey, ...(linkedLanes && { linkedLanes }) }) :
           Promise.resolve({ durable: false, changed: false, allMatched: false }),
         mirror: commitTogether => mirror({ selectionKey: plan.selectionKey, desiredOrderKeys: plan.desiredOrderKeys, coalesceKey }, commitTogether),
-      }).catch(() => showToast("Could not reorder layers", "error"));
+      }).catch(() => showToast(t("Could not reorder layers"), "error"));
     };
   }
   return <CanvasContextMenu x={pick.screenX} y={pick.screenY} selection={selection} onClose={close}
