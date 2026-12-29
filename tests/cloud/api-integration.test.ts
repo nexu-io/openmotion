@@ -1369,6 +1369,129 @@ describe('Cloud media generation and library save', () => {
     });
     assert.equal(retry2.status, 200);
   });
+
+  it('marks savePending=true and allows retry_save without resubmitting when output download fails after upstream success', async (t) => {
+    const { app, db, gateway, config, pgClient, storage, eventBus } = createApiFixture();
+    const submitTask = t.mock.method(gateway, 'submitTask');
+    const origPollTask = gateway.pollTask.bind(gateway);
+    const origDownloadOutput = gateway.downloadOutput.bind(gateway);
+
+    let savedInlineBytes: Buffer | undefined;
+    t.mock.method(gateway, 'pollTask', async (ctx: Parameters<typeof gateway.pollTask>[0], input: { modality: 'image' | 'video' | 'audio'; remoteTaskId: string }) => {
+      const res = await origPollTask(ctx, input);
+      savedInlineBytes = res.outputs?.[0]?.inlineBytes;
+      return {
+        ...res,
+        outputs: [{ downloadUrl: 'https://cdn.example.test/generated.png', mimeType: 'image/png' }],
+      };
+    });
+    let downloadAttempts = 0;
+    t.mock.method(gateway, 'downloadOutput', async (ctx: Parameters<typeof gateway.downloadOutput>[0], output: Parameters<typeof gateway.downloadOutput>[1]) => {
+      downloadAttempts += 1;
+      if (downloadAttempts === 1) {
+        throw new Error('Injected upstream download timeout');
+      }
+      return origDownloadOutput(ctx, { ...output, inlineBytes: savedInlineBytes });
+    });
+
+    const worker = {
+      db, storage, eventBus, gateway, logger: SILENT_LOGGER, workerId: 'media-test',
+      generateThumbnailBuffer: async () => null,
+    };
+
+    const submitted = await app.request('/motion-api/models/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        modality: 'image', model: 'opendesign:mock-image-1', prompt: 'Ocean sunrise',
+        requestId: 'generate-download-failure-1',
+      }),
+    });
+    assert.equal(submitted.status, 202);
+    const { job: { id: jobId } } = await submitted.json();
+    const payload = { jobId, workspaceId: config.DEV_WORKSPACE_ID };
+
+    await assert.rejects(
+      processMediaGenerateJob(worker, 'generate_media', payload),
+      /Injected upstream download timeout/,
+    );
+
+    const failedStatus = await app.request(`/motion-api/models/jobs/${jobId}`);
+    assert.equal(failedStatus.status, 200);
+    const { job: failedJob } = await failedStatus.json();
+    assert.equal(failedJob.state, 'failed');
+    assert.equal(failedJob.savePending, true);
+    assert.equal(failedJob.failureStage, 'saving');
+    assert.equal(pgClient.rows('assets').length, 0);
+
+    const retry = await app.request('/motion-api/phase1/call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'openmotion_assets_use',
+        arguments: { action: 'retry_save', jobId, requestId: 'retry-download-save-1' },
+      }),
+    });
+    assert.equal(retry.status, 200);
+
+    const recovered = await processMediaGenerateJob(worker, 'retry_save_generation', payload);
+    assert.equal(recovered.state, 'completed');
+    assert.equal(submitTask.mock.callCount(), 1);
+    assert.equal(pgClient.rows('assets').length, 1);
+  });
+
+  it('marks savePending=true and allows retry_save without resubmitting when thumbnail upload fails before CAS write', async (t) => {
+    const { app, db, gateway, config, pgClient, storage, eventBus } = createApiFixture();
+    const submitTask = t.mock.method(gateway, 'submitTask');
+    t.mock.method(storage, 'putObject', async () => {
+      throw new Error('Injected thumbnail S3 failure');
+    }, { times: 1 });
+
+    const worker = {
+      db, storage, eventBus, gateway, logger: SILENT_LOGGER, workerId: 'media-test',
+      generateThumbnailBuffer: async () => Buffer.from('fake-jpeg-thumb'),
+    };
+
+    const submitted = await app.request('/motion-api/models/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        modality: 'image', model: 'opendesign:mock-image-1', prompt: 'Mountain peak',
+        requestId: 'generate-thumb-failure-1',
+      }),
+    });
+    assert.equal(submitted.status, 202);
+    const { job: { id: jobId } } = await submitted.json();
+    const payload = { jobId, workspaceId: config.DEV_WORKSPACE_ID };
+
+    await assert.rejects(
+      processMediaGenerateJob(worker, 'generate_media', payload),
+      /Injected thumbnail S3 failure/,
+    );
+
+    const failedStatus = await app.request(`/motion-api/models/jobs/${jobId}`);
+    assert.equal(failedStatus.status, 200);
+    const { job: failedJob } = await failedStatus.json();
+    assert.equal(failedJob.state, 'failed');
+    assert.equal(failedJob.savePending, true);
+    assert.equal(failedJob.failureStage, 'saving');
+    assert.equal(pgClient.rows('assets').length, 0);
+
+    const retry = await app.request('/motion-api/phase1/call', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'openmotion_assets_use',
+        arguments: { action: 'retry_save', jobId, requestId: 'retry-thumb-save-1' },
+      }),
+    });
+    assert.equal(retry.status, 200);
+
+    const recovered = await processMediaGenerateJob(worker, 'retry_save_generation', payload);
+    assert.equal(recovered.state, 'completed');
+    assert.equal(submitTask.mock.callCount(), 1);
+    assert.equal(pgClient.rows('assets').length, 1);
+  });
 });
 
 it('logs registered project read/write routes without recording request paths or query strings', async () => {

@@ -659,6 +659,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
     if (outputs.length === 0) {
       throw new CloudError('STORAGE_ERROR', 'Upstream generation completed without media outputs', { status: 502 });
     }
+    // The upstream paid task succeeded with downloadable outputs; any failure while downloading,
+    // generating/uploading thumbnails, writing CAS blobs, or committing PG is a save-stage failure
+    // recoverable via `retry_save` without re-submitting or double-billing.
+    savePending = true;
     // 4. Download outputs into ephemeral /tmp, probe, normalize SDR PNG, generate thumbnails, upload to CAS BEFORE PG tx.
     await mkdir(workDir, { recursive: true, mode: 0o700 });
     await publishProgress('running', 'downloading', 85);
@@ -716,7 +720,6 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       });
     }
 
-    savePending = true;
     await publishProgress('running', 'saving', 92);
 
     // Upload-Before-Reference invariant: put every output blob to S3 CAS BEFORE PG transaction.
