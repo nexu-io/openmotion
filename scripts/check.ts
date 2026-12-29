@@ -9,6 +9,7 @@ import { checkDesign } from './design-check.ts';
 import { checkI18n } from './check-i18n.ts';
 import { checkLayout } from './check-layout.ts';
 import { checkRouting } from './check-routing.ts';
+import { checkTodoOnlySuites } from './check-todo-only-suites.ts';
 import { getWorkflow, markdownAnchors, workflowLinkAnchors, workflowRegistry, phase1WorkflowNames } from '../shared/workflow.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -104,6 +105,7 @@ export async function check() {
   await checkRouting();
   await checkDesign();
   await checkLayout();
-  console.log('Plugin manifest, marketplace, skill, i18n, routing, layout and TypeScript syntax checks passed.');
+  await checkTodoOnlySuites();
+  console.log('Plugin manifest, marketplace, skill, i18n, routing, layout, todo-only suite and TypeScript syntax checks passed.');
 }
 if (isMain(import.meta.url)) await check();
