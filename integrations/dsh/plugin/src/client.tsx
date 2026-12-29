@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { registerEditingWorkspace } from "./editing";
 import { studio, configureStudio, studioAssetUrl } from "./studio";
 import { useDashboardList } from "./useDashboardList";
+import { fetchHostStatus } from "./hostStatus";
 import { OPENMOTION_TEMPLATE_ACTION } from "./templateRecommendationAction";
 import { TemplateRecommendationCard } from "./TemplateRecommendationCard";
 const selectedKey = "openmotion-dsh-project";
@@ -398,12 +399,7 @@ export const inject = [
   "locale",
 ];
 export async function apply(ctx: any) {
-  const response = await fetch("/openmotion-dsh/status");
-  if (!response.ok)
-    throw new Error(
-      "OpenMotion host connection is unavailable. Restart DSH and inspect its log.",
-    );
-  configureStudio((await response.json()).studioUrl);
+  configureStudio((await fetchHostStatus()).studioUrl);
   registerTemplateRecommendationBody(ctx);
   const links = [
     "/openmotion-dsh/design-system/ui.css",
