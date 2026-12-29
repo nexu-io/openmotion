@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, shell } from 'electron';
 import path from 'node:path';
+import { defaultDownloadPath } from './download-paths.ts';
 import type { DesktopPreferencesStore } from './prefs.ts';
 import type { DesktopUpdaterController } from './updater.ts';
 import {
@@ -44,7 +45,7 @@ export function createSessionDownloadController(deps: SessionDownloadControllerD
           app.getPath('downloads'),
         );
         item.setSaveDialogOptions({
-          defaultPath: path.join(preferredDir, filename),
+          defaultPath: defaultDownloadPath(preferredDir, filename),
         });
       } catch {
         // Ignore save dialog option errors on restricted environments.
