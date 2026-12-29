@@ -171,9 +171,12 @@ export class CloudEditHistory {
     const previous = this.edges.get(parent.versionId);
     const partial = receipt.changedPaths.some(path => !Object.hasOwn(delta, path));
     const group = receipt.coalesced && previous?.seq === receipt.historySeq && same(previous.to, parent) ? previous : null;
-    const files = partial || (receipt.coalesced && !group) ? null : group ? combine(group.files, delta) : delta;
+    const files = partial || (receipt.coalesced && !group) ? {} : group ? combine(group.files, delta) : delta;
     this.edges.delete(to.versionId);
-    if (!files || !Object.keys(files).length) return;
+    if (!Object.keys(files).length) {
+      this.edges.set(to.versionId, { from: group?.from ?? parent, to, files: {}, seq: receipt.historySeq, id: receipt.id, intentId, undoGroup });
+      return;
+    }
     const edge = { from: group?.from ?? parent, to, files, seq: receipt.historySeq, id: receipt.id, intentId, undoGroup };
     if (pending && matchesProjection(pending, edge)) edge.id = pending.id;
     this.edges.set(to.versionId, edge);
