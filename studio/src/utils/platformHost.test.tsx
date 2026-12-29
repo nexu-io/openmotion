@@ -300,6 +300,27 @@ describe('platformHost universal bridge', () => {
     if (!atom.ok) expect(atom.error.code).toBe('UNSUPPORTED');
   });
 
+  it('delegates non-http desktop links such as mailto to the host bridge', async () => {
+    const mock = createMockBridge();
+    window.__OPENMOTION_HOST__ = mock.bridge;
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    await openExternalUrl('mailto:support@open-design.ai');
+    expect(mock.invokeMock).toHaveBeenCalledWith(HOST_CAPABILITIES.WINDOW, 'openExternal', {
+      url: 'mailto:support@open-design.ai',
+    });
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it('ignores non-http(s) external URLs in the web fallback', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    await openExternalUrl('javascript:alert(1)');
+    await openExternalUrl('data:text/html,<script>alert(1)</script>');
+    await openExternalUrl('file:///etc/passwd');
+    expect(openSpy).not.toHaveBeenCalled();
+    await openExternalUrl('https://open-design.ai/docs');
+    expect(openSpy).toHaveBeenCalledWith('https://open-design.ai/docs', '_blank', 'noopener,noreferrer');
+  });
+
   it('supports useDesktopChrome and useDesktopUpdateState purely through invoke and subscribe', async () => {
     const chromeState: DesktopChromeInsets = {
       platform: 'win32',
