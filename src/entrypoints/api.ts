@@ -350,7 +350,17 @@ const STATIC_MIME_TYPES: Readonly<Record<string, string>> = {
   '.md': 'text/markdown; charset=utf-8',
 };
 
-const ACTIVE_JOB_STATES = ['queued', 'running', 'cancelling'] as const;
+/**
+ * Global body limit for all JSON API routes (10 MiB). Prevents unbounded body reads
+ * before per-route validation runs. Archive import keeps its own 500 MB limit and is
+ * excluded below so multipart ZIP imports are not accidentally capped at 10 MiB.
+ */
+const GLOBAL_BODY_LIMIT = 10 * 1024 * 1024; // 10 MiB
+const GLOBAL_BODY_LIMIT_EXCLUDED_PATHS: Record<string, true> = {
+  '/motion-api/project-archives/import': true,
+};
+
+ const ACTIVE_JOB_STATES = ['queued', 'running', 'cancelling'] as const;
 
 export type ApiQueuesPort = StudioQueuesPort &
   Pick<QueueService, 'enqueueMediaIngest' | 'enqueueMediaGenerate' | 'enqueueRenderExport' | 'renderExport'>;
@@ -2581,6 +2591,16 @@ export function createApiApp(deps: CreateApiAppDeps): {
       ...(auth?.clientId ? { clientId: auth.clientId } : {}),
     });
     return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
+  });
+  // Global body limit for all JSON API routes (10 MiB). Excludes archive import, which
+  // keeps its own 500 MB multipart limit. This prevents unbounded body reads before
+  // per-route validation runs on POST/PUT/PATCH/DELETE routes.
+  app.use('*', async (c, next) => {
+    if (GLOBAL_BODY_LIMIT_EXCLUDED_PATHS[c.req.path] === true) {
+      await next();
+      return;
+    }
+    return bodyLimit({ maxSize: GLOBAL_BODY_LIMIT })(c, next);
   });
 
   // Observe the final Hono response, including auth failures and unmatched routes.
