@@ -1,0 +1,16 @@
+# OpenMotion workspace bundle patch: mounts the workspace plugin as a profile layer.
+#
+# The row id is what a profile's own cordis.patch.yml overrides to supply the
+# per-installation paths, because neither can be published with the package:
+#
+#   - id: openmotion-workspace
+#     config:
+#       root: /absolute/path/to/openmotion
+#       dataDirectory: /absolute/path/to/openmotion-data
+#
+# `root` must be the built OpenMotion checkout; `node` is optional and defaults
+# to the Node executable of the running DSH runtime. The source installer writes
+# this override for the profile it installs into.
+- insert:
+    - id: openmotion-workspace
+      name: 'openmotion-dsh'

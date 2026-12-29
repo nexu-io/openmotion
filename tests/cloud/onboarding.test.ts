@@ -205,7 +205,7 @@ describe('Cloud install guide and stateless onboarding endpoints', () => {
         arguments: { templateIds: string[]; language: string; onboarding: boolean };
       };
       dshCardPresentation: {
-        tool: string;
+        fence: string;
         skill: string;
         arguments: {
           action: string;
@@ -254,7 +254,7 @@ describe('Cloud install guide and stateless onboarding endpoints', () => {
     }
     assert.equal(prep.cardPresentation.tool, 'openmotion_show_template_recommendations');
     assert.deepEqual(prep.cardPresentation.arguments.templateIds, prep.templateIds);
-    assert.equal(prep.dshCardPresentation.tool, 'propose_action');
+    assert.equal(prep.dshCardPresentation.fence, 'action-card');
     assert.equal(prep.dshCardPresentation.skill, 'openmotion-template-recommendations');
     assert.equal(prep.dshCardPresentation.arguments.action, 'openmotion_template_recommendation');
     assert.equal(prep.dshCardPresentation.arguments.details.onboarding, true);

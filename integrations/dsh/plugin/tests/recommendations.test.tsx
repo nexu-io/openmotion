@@ -93,7 +93,7 @@ it("does not reopen the library over a user's later editor when an old installat
   registerTemplateRecommendationBody({ effect: (run: () => unknown) => run(), locale: { register: vi.fn() },
     actionCards: { register: (registration: any) => { Body = registration.Body; return () => {}; } }, sidebarRight: { openTab } });
   const container = document.createElement('div'); document.body.append(container); root = createRoot(container);
-  await act(async () => root!.render(React.createElement(Body!, { proposal: { callId: 'previous-call', details }, act: vi.fn() })));
+  await act(async () => root!.render(React.createElement(Body!, { proposal: { cardId: 'previous-call', details }, act: vi.fn() })));
   expect(openTab).not.toHaveBeenCalled();
   localStorage.removeItem('omd-onboarding:previous-call');
 });

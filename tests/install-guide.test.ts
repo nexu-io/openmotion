@@ -240,8 +240,10 @@ test('local/DSH onboarding defaults to the archived local contract and keeps rel
   });
   assert.equal(prepared.instructions, localContract);
   assert(!prepared.instructions.includes('/api/onboarding/prepare'));
-  assert.equal(prepared.cardPresentation.tool, 'propose_action');
+  assert.equal(prepared.cardPresentation.fence, 'action-card');
   assert.equal(prepared.cardPresentation.skill, 'openmotion-template-recommendations');
+  assert.equal('tool' in prepared.cardPresentation, false);
+  assert.match(prepared.cardPresentation.instructions, /fenced action-card block/);
   assert.ok(
     prepared.inlinePresentation && ['prepared', 'unavailable'].includes(prepared.inlinePresentation.status),
     'Inline onboarding either prepares built assets or degrades cleanly when build outputs are absent',
