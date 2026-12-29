@@ -111,7 +111,8 @@ async function prepareSteps(queue: Queue, steps: Step[]) {
     let plan;
     try { plan = await intent.prepare(drafts); }
     catch (error) {
-      if (steps.length) break; // A dependency may become available after the prefix is confirmed.
+      // A failed prepare must always drop the intent from the queue; otherwise it blocks
+      // every subsequent flush (head-of-line stall). Steps already prepared still ship.
       queue.waiting.shift();
       intent.reject(error);
       continue;
