@@ -10,6 +10,14 @@ The editor’s upload menu offers local upload and library import. A library imp
 
 Discover configured providers with `openmotion_media_use` inspect/reference/models, then use `openmotion_assets_use` to generate with a full model ID, poll the original job, inspect an exact asset/version, and import only the selected version into an explicit project before composing. Standalone assets require no carrier project. When only the compatible `openmotion_assets` name is discovered, use its actions and inspect adopted local files with available media tools; it has no read action. Existing project-direct media_use jobs retain their original Tool/projectId/jobId and must not be re-generated or imported a second time. Follow the single [generation boundary](../skills/openmotion-production/references/materials.md#generation-boundary).
 
+## PixelDojo project imports
+
+For an existing Cloud project, the optional [PixelDojo helper](../scripts/pixeldojo/README.md)
+generates an image or short video from the command line and prepares an
+`openmotion_import_assets` call. The key stays local. Generation uses
+PixelDojo credits. Import adds a project file, and timeline placement
+remains a separate step.
+
 ## Storage and jobs
 
 The installation data directory owns `asset-library/records`, immutable media in `files/<assetId>/<versionId>/`, import request receipts, staging and conversations. Files are private user data and never belong in the checkout or package. Uploads accept at most 500 MB of decodable media. Local imports snapshot regular files without following the final symlink, validate the snapshot and hash the saved bytes before committing metadata under the workspace lock. Stable upload request IDs match content and options, rather than temporary browser-upload paths. A reserved asset identity makes an interrupted metadata commit recoverable without duplicating an asset.
