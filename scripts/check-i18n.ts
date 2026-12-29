@@ -13,21 +13,41 @@ import {
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 /**
- * Legacy multi-locale UI JSON files that predate the strict 10-locale
- * completeness requirement. Any new `*-ui.json` file must provide all 10
- * non-English locales with identical key sets; remove files from this list
- * once their remaining translations are backfilled.
+ * Legacy multi-locale UI JSON files that predate the strict 10-locale completeness rule, with the
+ * exact key count each locale ships today. The count is a ratchet, not a permanent exemption:
+ * losing translated keys fails the check, and backfilling translations requires lowering the
+ * recorded number in the same change so progress stays visible in review. Remove a file from this
+ * map once every locale matches its zh-CN key set.
  */
-const LEGACY_PARTIAL_UI_FILES = new Set<string>([
-  'studio/src/i18n/assets-ui.json',
-  'studio/src/i18n/brand-kit-ui.json',
-  'studio/src/i18n/design-ui.json',
-  'studio/src/i18n/mcp-ui.json',
-  'studio/src/i18n/platform-export-ui.json',
-  'studio/src/i18n/settings-ui.json',
-  'studio/src/i18n/template-ui.json',
-  'studio/src/i18n/transcript-ui.json',
-]);
+const LEGACY_PARTIAL_UI_KEY_FLOOR: Record<string, Record<string, number>> = {
+  'studio/src/i18n/assets-ui.json': { 'zh-CN': 366, ja: 53, ko: 53, de: 53, fr: 53, ru: 53, es: 53, 'pt-BR': 53, it: 53, tr: 53 },
+  'studio/src/i18n/brand-kit-ui.json': { 'zh-CN': 185, ja: 41, ko: 5, de: 5, fr: 5, ru: 5, es: 5, 'pt-BR': 5, it: 5, tr: 5 },
+  'studio/src/i18n/design-ui.json': { 'zh-CN': 90, ja: 77, ko: 77, de: 77, fr: 77, ru: 77, es: 77, 'pt-BR': 77, it: 77, tr: 77 },
+  'studio/src/i18n/mcp-ui.json': { 'zh-CN': 583, ja: 400, ko: 400, de: 400, fr: 400, ru: 400, es: 400, 'pt-BR': 400, it: 400, tr: 400 },
+  'studio/src/i18n/platform-export-ui.json': { 'zh-CN': 60, ja: 38, ko: 38, de: 38, fr: 38, ru: 38, es: 38, 'pt-BR': 38, it: 38, tr: 38 },
+  'studio/src/i18n/settings-ui.json': { 'zh-CN': 535, ja: 304, ko: 199, de: 199, fr: 199, ru: 199, es: 199, 'pt-BR': 199, it: 199, tr: 199 },
+  'studio/src/i18n/template-ui.json': { 'zh-CN': 210, ja: 129, ko: 129, de: 129, fr: 129, ru: 129, es: 129, 'pt-BR': 129, it: 129, tr: 129 },
+  'studio/src/i18n/transcript-ui.json': { 'zh-CN': 346, ja: 5, ko: 5, de: 5, fr: 5, ru: 5, es: 5, 'pt-BR': 5, it: 5, tr: 5 },
+};
+
+/** Compare a legacy partial file against its recorded floor instead of skipping it entirely. */
+export function assertLegacyPartialKeyFloor(file: string, floor: Record<string, number>, data: Record<string, Record<string, Message>>) {
+  for (const [locale, expected] of Object.entries(floor)) {
+    const actual = Object.keys(data[locale] ?? {}).length;
+    if (actual < expected) {
+      assert.fail(
+        `${file} [${locale}] lost ${expected - actual} translated keys (floor ${expected}, actual ${actual}). ` +
+        `Missing keys fall back to English; restore them or, for a deliberate removal, lower the floor for ${locale}.`,
+      );
+    }
+    if (actual > expected) {
+      assert.fail(
+        `${file} [${locale}] now ships ${actual} keys. Raise its floor in scripts/check-i18n.ts from ${expected} to ${actual} ` +
+        'so the added translations are recorded rather than silently available to be dropped again.',
+      );
+    }
+  }
+}
 
 /**
  * Legacy zh-CN keys whose values already differed across multiple `*-ui.json`
@@ -131,6 +151,13 @@ export async function checkI18n(): Promise<void> {
   // 3. Validate all extension sources, placeholder parity, 10-locale ratchet, and cross-file conflicts
   const zhKeyOrigins = new Map<string, Map<string, string>>();
 
+  for (const file of Object.keys(LEGACY_PARTIAL_UI_KEY_FLOOR)) {
+    assert.ok(
+      registeredPaths.has(file),
+      `The legacy partial key floor lists "${file}", which is not a registered i18n source.`,
+    );
+  }
+
   for (const source of I18N_EXTENSION_SOURCES) {
     if (source.kind === 'per-locale-dir') continue;
 
@@ -157,8 +184,10 @@ export async function checkI18n(): Promise<void> {
       validateEntries(file, locale, data[locale]);
     }
 
-    const isLegacyPartial = LEGACY_PARTIAL_UI_FILES.has(file);
-    if (!isLegacyPartial) {
+    const floor = LEGACY_PARTIAL_UI_KEY_FLOOR[file];
+    if (floor) {
+      assertLegacyPartialKeyFloor(file, floor, data);
+    } else {
       for (const locale of NON_ENGLISH_LOCALES) {
         assert.ok(Object.hasOwn(data, locale), `${file} is missing required locale "${locale}"`);
       }
