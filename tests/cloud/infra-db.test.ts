@@ -236,6 +236,35 @@ describe('S3 Tenant-Scoped Keyspace, Dual Clients & CORS Spec', () => {
     }
   });
 
+  it('rejects presignPut keys outside the caller workspace', async () => {
+    const storage = new StorageService({
+      bucket: 'openmotion',
+      region: 'us-east-1',
+      endpoint: 'http://s3:9000',
+      publicEndpoint: 'http://127.0.0.1:9000',
+      accessKeyId: 'minioadmin',
+      secretAccessKey: 'minioadmin',
+      forcePathStyle: true,
+    });
+    try {
+      await assert.rejects(
+        () =>
+          storage.presignPut(workspaceBlobKey(WID_B, SHA_A), {
+            workspaceId: WID_A,
+            contentType: 'application/octet-stream',
+          }),
+        { code: 'WORKSPACE_FORBIDDEN' },
+      );
+      const signed = await storage.presignPut(workspaceBlobKey(WID_A, SHA_A), {
+        workspaceId: WID_A,
+        contentType: 'application/octet-stream',
+      });
+      assert.ok(signed.startsWith('http://127.0.0.1:9000/openmotion/workspaces/'));
+    } finally {
+      storage.close();
+    }
+  });
+
   it('freezes canonical S3 CORS headers required by mediabunny and Studio playback', () => {
     assert.deepEqual([...S3_CANONICAL_CORS_SPEC.AllowedMethods], ['GET', 'HEAD', 'PUT']);
     assert.deepEqual([...S3_CANONICAL_CORS_SPEC.AllowedHeaders], [

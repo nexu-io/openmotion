@@ -918,6 +918,7 @@ export class CloudImportAssetsService {
       });
 
       const uploadUrl = await this.deps.storage.presignPut(s3StagingKey, {
+        workspaceId: auth.workspaceId,
         contentType: file.mimeType,
         contentLength: file.bytes,
         expiresInSec: ttlSec,
@@ -926,6 +927,7 @@ export class CloudImportAssetsService {
       let licenseUpload: PrepareUploadTicketResult['licenseUpload'];
       if (licenseS3StagingKey && licenseBytes !== null) {
         const licenseUploadUrl = await this.deps.storage.presignPut(licenseS3StagingKey, {
+          workspaceId: auth.workspaceId,
           contentType: 'text/plain; charset=utf-8',
           contentLength: licenseBytes,
           expiresInSec: ttlSec,
