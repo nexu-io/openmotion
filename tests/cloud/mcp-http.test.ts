@@ -21,6 +21,7 @@ import {
 import { PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';
 import type { StoragePort } from '../../src/contracts/storage.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
+import { createLogger } from '../../src/infra/logger.ts';
 import { mcpEventsChannel, RateLimiter } from '../../src/infra/redis.ts';
 import { Redis } from 'ioredis';
 import {
@@ -1107,6 +1108,148 @@ describe('3-Way Cloud openmotion_import_assets & Streamable HTTP Config Contract
     };
     assert.equal(isIntegrationInfo(stdioInfo), true);
     assert.equal(supportsChatgptCloud(stdioInfo), false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Unexpected tool failures must not echo internal error text to MCP clients
+// ---------------------------------------------------------------------------
+
+describe('MCP tool failures stay opaque to the caller', () => {
+  it('redacts an unexpected tool exception while keeping the stable error code', async () => {
+    const config = makeMcpConfig({});
+    const authStore = new InMemoryAuthStore();
+    const tenant = authStore.seedWorkspace({ displayName: 'Error Redaction' });
+    const pat = await createPat(
+      authStore,
+      {
+        workspaceId: tenant.workspace.id,
+        userId: tenant.user.id,
+        role: 'owner',
+        scopes: [...PAT_SCOPES],
+        authMode: 'oidc',
+        authMethod: 'session_cookie',
+      },
+      { name: 'Redaction PAT' },
+    );
+
+    // A driver/filesystem error that would otherwise reach the client verbatim.
+    const internalPath = '/srv/openmotion/data/templates-cache.json';
+    const dispatcher = new McpToolDispatcher(config, {
+      gateway: new MockModelGateway(),
+      catalog: {
+        listTemplates: () => {
+          throw new Error(`ENOENT: no such file or directory, open '${internalPath}'`);
+        },
+        getTemplate: async () => ({}),
+        listSkills: async () => ({}),
+        getSkill: async () => ({}),
+      },
+    });
+    const app = createMcpHttpRoutes({
+      config,
+      dispatcher,
+      sessionStore: new InMemoryMcpSessionStore(),
+      auth: { config, store: authStore },
+    });
+
+    const res = await rpcPost(
+      app,
+      {
+        jsonrpc: '2.0',
+        id: 900,
+        method: 'tools/call',
+        params: { name: 'openmotion_list_templates', arguments: {} },
+      },
+      { Authorization: `Bearer ${pat.token}` },
+    );
+    assert.equal(res.status, 200);
+
+    const raw = await res.text();
+    assert.ok(!raw.includes(internalPath), 'internal path must never reach the MCP client');
+
+    const body = JSON.parse(raw) as {
+      result: {
+        isError: boolean;
+        content: Array<{ type: string; text: string }>;
+        structuredContent: { error: { code: string; status: number; message: string } };
+      };
+    };
+    assert.equal(body.result.isError, true);
+    assert.equal(body.result.structuredContent.error.code, 'ENOENT');
+    assert.equal(body.result.structuredContent.error.status, 500);
+    assert.equal(body.result.structuredContent.error.message, 'Tool execution failed');
+    assert.equal(body.result.content[0]?.text, 'Tool execution failed');
+  });
+
+  it('keeps the caught error object in the server log so name, code and stack stay diagnosable', async () => {
+    const config = makeMcpConfig({});
+    const authStore = new InMemoryAuthStore();
+    const tenant = authStore.seedWorkspace({ displayName: 'Error Logging' });
+    const pat = await createPat(
+      authStore,
+      {
+        workspaceId: tenant.workspace.id,
+        userId: tenant.user.id,
+        role: 'owner',
+        scopes: [...PAT_SCOPES],
+        authMode: 'oidc',
+        authMethod: 'session_cookie',
+      },
+      { name: 'Logging PAT' },
+    );
+
+    const internalPath = '/srv/openmotion/data/templates-cache.json';
+    const lines: string[] = [];
+    const dispatcher = new McpToolDispatcher(
+      config,
+      {
+        gateway: new MockModelGateway(),
+        catalog: {
+          listTemplates: () => {
+            throw Object.assign(
+              new Error(`ENOENT: no such file or directory, open '${internalPath}'`),
+              { code: 'ENOENT' },
+            );
+          },
+          getTemplate: async () => ({}),
+          listSkills: async () => ({}),
+          getSkill: async () => ({}),
+        },
+      },
+      { logger: createLogger({ level: 'warn', sink: (_level, line) => lines.push(line) }) },
+    );
+    const app = createMcpHttpRoutes({
+      config,
+      dispatcher,
+      sessionStore: new InMemoryMcpSessionStore(),
+      auth: { config, store: authStore },
+    });
+
+    const res = await rpcPost(
+      app,
+      {
+        jsonrpc: '2.0',
+        id: 901,
+        method: 'tools/call',
+        params: { name: 'openmotion_list_templates', arguments: {} },
+      },
+      { Authorization: `Bearer ${pat.token}` },
+    );
+    assert.equal(res.status, 200);
+
+    const record = lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((entry) => entry.msg === 'MCP tool call failed with an unexpected error');
+    assert.ok(record, 'expected the dispatcher to log the unexpected failure');
+    assert.equal(record.tool, 'openmotion_list_templates');
+
+    // The logger keeps the error object, so operators still see the class, the driver code and the stack.
+    const logged = record.error as { name?: string; code?: string; message?: string; stack?: string };
+    assert.equal(logged.name, 'Error');
+    assert.equal(logged.code, 'ENOENT');
+    assert.equal(logged.message, `ENOENT: no such file or directory, open '${internalPath}'`);
+    assert.equal(typeof logged.stack, 'string');
   });
 });
 

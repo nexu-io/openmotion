@@ -27,6 +27,7 @@ import {
   isCloudError,
 } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
+import type { Logger } from '../infra/logger.ts';
 import {
   GatewayError,
   buildGatewayStatus,
@@ -166,7 +167,11 @@ function handleStaticDesignCatalog(args: Record<string, unknown>): Record<string
   });
 }
 
-function formatErrorResult(error: unknown): McpToolCallResponse {
+function formatErrorResult(
+  error: unknown,
+  logger?: Logger,
+  context?: { readonly tool?: string; readonly callId?: string },
+): McpToolCallResponse {
   if (error instanceof ToolInputError) {
     const payload = {
       error: {
@@ -222,9 +227,20 @@ function formatErrorResult(error: unknown): McpToolCallResponse {
     };
   }
 
-  const message = error instanceof Error ? error.message : 'Tool execution failed';
+  // Unexpected failures (driver, storage, filesystem, bundler) carry host paths, bucket names and
+  // schema details in their message. Keep the stable error code for callers, log the detail
+  // server-side, and never echo the raw text to the client — the HTTP API redacts the same class
+  // of error the same way. The caught object goes to the logger as-is so its name, code and stack
+  // survive `redactValue`; only the client-facing text is derived from the message.
+  const rawMessage = error instanceof Error ? error.message : 'Tool execution failed';
+  logger?.warn('MCP tool call failed with an unexpected error', {
+    ...(context?.tool ? { tool: context.tool } : {}),
+    ...(context?.callId ? { callId: context.callId } : {}),
+    error,
+  });
+  const message = 'Tool execution failed';
   const rawCode =
-    (error as { code?: string })?.code ?? /^([A-Z][A-Z0-9_]+):?/.exec(message)?.[1] ?? 'TOOL_FAILED';
+    (error as { code?: string })?.code ?? /^([A-Z][A-Z0-9_]+):?/.exec(rawMessage)?.[1] ?? 'TOOL_FAILED';
   const payload = {
     error: {
       code: rawCode,
@@ -244,16 +260,18 @@ export class McpToolDispatcher {
   private readonly config: AppConfig;
   private readonly ports: McpDomainPorts;
   private readonly cloudTracking?: CloudTrackingHandle;
+  private readonly logger?: Logger;
   private readonly phase1ByName: Map<string, { name: string; inputSchema: unknown }>;
 
   constructor(
     config: AppConfig,
     ports: McpDomainPorts,
-    options?: { readonly cloudTracking?: CloudTrackingHandle },
+    options?: { readonly cloudTracking?: CloudTrackingHandle; readonly logger?: Logger },
   ) {
     this.config = config;
     this.ports = ports;
     this.cloudTracking = options?.cloudTracking;
+    this.logger = options?.logger;
     // Listed tools plus hidden compatibility aliases (dispatchable, never in tools/list).
     this.phase1ByName = new Map<string, { name: string; inputSchema: unknown }>(
       [...cloudPhase1Tools(config.APP_PUBLIC_ORIGIN), ...legacyGameCatalogTools].map(tool => [tool.name, tool]),
@@ -502,7 +520,7 @@ export class McpToolDispatcher {
           }),
         );
       }
-      return formatErrorResult(error);
+      return formatErrorResult(error, this.logger, { tool: name, callId });
     }
   }
 
