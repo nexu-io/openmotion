@@ -16,6 +16,7 @@ import type {
 import type { Database } from '../../src/db/client.ts';
 import * as schema from '../../src/db/schema/index.ts';
 import { AssetNamesService } from '../../src/services/asset-names-service.ts';
+import { ExportService } from '../../src/services/export-service.ts';
 import { buildProjectZip, ProjectArchiveService } from '../../src/services/project-archive-service.ts';
 import {
   ProjectFilesService,
@@ -1365,6 +1366,35 @@ describe('Cloud Optimistic Locking, Idempotency & CAS Refcounts', () => {
       targetVersionId: created.versionId,
     });
     assert.equal(restoreAfterUndo.versionNumber, 7);
+  });
+
+  it('freezes an export after Undo without reusing the version number kept for Redo', async () => {
+    const h = createHarness();
+    const { projectId } = await h.workspace.createProject(h.authA, { title: 'Undo Export' });
+    const { content } = (await h.files.readTextFile(h.authA, projectId, 'index.html'))!;
+    const edited = await h.files.commitChanges(h.authA, {
+      projectId,
+      ops: [{ op: 'upsert_text', path: 'index.html', content: content.replace('Undo Export', 'Edited') }],
+    });
+    const undone = await h.history.step(h.authA, projectId, 'back');
+    assert.equal(undone.versionNumber, edited.versionNumber - 1);
+
+    // A save without its own version, such as a freeze frame, leaves live files that the export must freeze.
+    await h.files.commitChanges(h.authA, {
+      projectId, skipVersion: true,
+      ops: [{ op: 'upsert_binary', path: 'assets/freeze.png', data: Buffer.from([1, 2, 3, 4]), mimeType: 'image/png' }],
+    });
+    const exports = new ExportService({
+      db: h.db, storage: h.storage, eventBus: h.eventBus,
+      queues: { enqueueRenderExport: async () => ({}) as never, renderExport: { getJob: async () => null } as never },
+    });
+    const started = await exports.startExport(h.authA, projectId);
+
+    const project = await h.workspace.getProject(h.authA, projectId);
+    assert.equal(project.currentVersionId, started.snapshotVersionId);
+    assert.equal(project.currentVersionNumber, edited.versionNumber + 1);
+    const redone = await h.history.step(h.authA, projectId, 'forward');
+    assert.equal(redone.versionId, edited.versionId);
   });
 
   it('maintains exact workspace_blobs ref_count across edits and decrements ALL live + version refs in sorted sha256 order on permanent delete', async () => {

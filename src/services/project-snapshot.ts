@@ -56,30 +56,37 @@ export interface CommitProjectVersionAndHistoryResult {
 }
 
 /**
+ * Allocate the next version number under the caller's locked project row.
+ *
+ * After Undo, `projects.current_version_number` points back to an earlier snapshot while higher
+ * `project_versions.version_number` rows remain for Redo; allocating strictly above `MAX(...)`
+ * prevents `uq_project_versions_number` collisions.
+ */
+async function allocateProjectVersionNumber(
+  tx: DbTransaction, workspaceId: string, projectId: string, currentVersionNumber: number,
+): Promise<number> {
+  const maxVerRow = await tx
+    .select({ maxVer: sql<number>`COALESCE(MAX(${projectVersions.versionNumber}), 0)` })
+    .from(projectVersions)
+    .where(and(eq(projectVersions.workspaceId, workspaceId), eq(projectVersions.projectId, projectId)));
+  return Math.max(currentVersionNumber, Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
+}
+
+/**
  * Allocate the next project version and history sequence under the caller's locked project row,
  * insert the version snapshot row, run caller-local manifest/refcount work, prune undone redo
  * entries, insert the history entry, and advance the project's head pointers.
  *
- * After Undo, `projects.current_version_number` points back to an earlier snapshot while higher
- * `project_versions.version_number` rows remain for Redo; allocating strictly above `MAX(...)`
- * prevents `uq_project_versions_number` / `uq_project_history_seq` collisions.
+ * The history sequence is allocated above `MAX(...)` too, which prevents `uq_project_history_seq` collisions.
  */
 export async function commitProjectVersionAndHistory(
   tx: DbTransaction,
   input: CommitProjectVersionAndHistoryInput,
 ): Promise<CommitProjectVersionAndHistoryResult> {
   const now = input.now ?? new Date();
-  const maxVerRow = await tx
-    .select({ maxVer: sql<number>`COALESCE(MAX(${projectVersions.versionNumber}), 0)` })
-    .from(projectVersions)
-    .where(
-      and(
-        eq(projectVersions.workspaceId, input.workspaceId),
-        eq(projectVersions.projectId, input.projectId),
-      ),
-    );
-  const nextVersionNumber =
-    Math.max(Number(input.currentVersionNumber ?? 0), Number(maxVerRow[0]?.maxVer ?? 0)) + 1;
+  const nextVersionNumber = await allocateProjectVersionNumber(
+    tx, input.workspaceId, input.projectId, Number(input.currentVersionNumber ?? 0),
+  );
 
   const maxSeqRow = await tx
     .select({ maxSeq: sql<number>`COALESCE(MAX(${projectHistoryEntries.seq}), 0)` })
@@ -187,7 +194,7 @@ export async function freezeProjectSnapshot(
 ): Promise<string> {
   const id = randomUUID();
   const projectId = project.id, workspaceId = project.workspaceId;
-  const versionNumber = project.currentVersionNumber + 1;
+  const versionNumber = await allocateProjectVersionNumber(tx, workspaceId, projectId, project.currentVersionNumber);
   const now = new Date();
   await tx.insert(projectVersions).values(asInsert(projectVersions, {
     id, workspaceId, projectId, versionNumber, revision: project.revision, source: 'studio', summary, createdAt: now,
