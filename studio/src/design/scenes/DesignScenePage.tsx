@@ -403,7 +403,7 @@ export function DesignScenePage({
                 />
               </div>
               <nav aria-label={t('Scenes')}>
-                <DesignSceneTabs activeTab={scene} showProjects={false} onSelectDesignScene={next => {
+                <DesignSceneTabs activeTab={scene} onSelectDesignScene={next => {
                   if (next === scene) return;
                   reportCreativeClick('creative_studio', 'studio_bar', 'scene_tab', { studio: 'design', scene: next });
                   onSelectDesignScene(next);
