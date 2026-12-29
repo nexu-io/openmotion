@@ -1,16 +1,16 @@
 ---
 name: openmotion-media
 description: >-
-  Generate, poll and inspect individual image, video, speech or music assets through
+  Generate, poll and inspect individual image, video, speech, music or sound-effect assets through
   openmotion_assets_use after openmotion_media_use discovery (configured Atlas Cloud, fal.ai, WaveSpeedAI or OpenDesign Cloud BYOK
   providers, or a signed-in OpenDesign account), either when delegated by an OpenMotion film workflow or for a standalone
-  asset-generation request. Native-only tasks with no new speech or music stay outside generation unless explicitly requested. Not a whole-film entry point: creating, recreating, templating, editing or exporting a whole video
+  asset-generation request. Native-only tasks with no new speech, music or sound effects stay outside generation unless explicitly requested. Not a whole-film entry point: creating, recreating, templating, editing or exporting a whole video
   belongs to the OpenMotion video entries.
 ---
 
 # OpenMotion Media Generation
 
-Produce verified image, video, speech or music assets that fulfill a specific creative or standalone purpose, returning pinned asset/version identities, provider/model/job identities, measured technical specifications and honest quality observations; import only the selected versions into a film project.
+Produce verified image, video, speech, music or sound-effect assets that fulfill a specific creative or standalone purpose, returning pinned asset/version identities, provider/model/job identities, measured technical specifications and honest quality observations; import only the selected versions into a film project. OpenMotion's media tools cover image, video and audio assets (speech, music and, where a provider supports it, sound effects). In the OpenDesign catalogue, `audio_sound_effects`, `audio_generations`, `3d_generations` and `world_generations` are live kinds, but OpenMotion's Cloud adapter currently supports only `audio_speech` and `audio_music` among audio kinds and no 3D or world generation.
 
 Apply the [shared material policy](../openmotion-production/references/materials.md#tool-selection-and-discovery): choose sources by content need, prefer OpenMotion for matching available capabilities, and use external tools for capability gaps. Inside a film task, retain the asset's creative role, use the [shared edit workflow](../openmotion-production/references/edit.md) for revisions to existing project state, and follow the [runtime adapter](../openmotion-production/references/production.md) when continuing project edits.
 
