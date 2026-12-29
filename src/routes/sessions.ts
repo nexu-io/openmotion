@@ -2,6 +2,7 @@ import { Hono, type Context } from 'hono';
 import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
+import type { Logger } from '../infra/logger.ts';
 import type { CatalogPort } from '../services/catalog-service.ts';
 import type { ExportService } from '../services/export-service.ts';
 import { createOrCloneProject, formatProjectCreationHttpResponse } from '../services/project-creation.ts';
@@ -16,6 +17,7 @@ export interface SessionsRouterDeps {
   readonly exports?: Pick<ExportService, 'listProjectExports'>;
   readonly cloudTracking?: Pick<CloudTrackingHandle, 'trackProjectCreateResult'>;
   readonly resolveAuth?: (c: Context<{ Variables: ProductRouteVariables }>) => AuthContext | Promise<AuthContext>;
+  readonly logger?: Logger;
 }
 
 async function resolveSessionExportJob(
@@ -61,10 +63,8 @@ export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables
     if (isCloudError(err)) {
       return c.json(err.toJSON(), err.status as 400);
     }
-    return c.json(
-      { code: 'INTERNAL_ERROR', error: err instanceof Error ? err.message : 'Internal server error' },
-      500,
-    );
+    deps.logger?.error('Unhandled session route error', { error: err, path: c.req.path });
+    return c.json({ code: 'INTERNAL_ERROR', error: 'Internal server error' }, 500);
   });
 
   // GET /motion-api/modes — Supported creation modes & artifact viewers.
