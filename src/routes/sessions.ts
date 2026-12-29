@@ -1,4 +1,5 @@
 import { Hono, type Context } from 'hono';
+import { readJsonObject } from './json-body.ts';
 import type { AuthContext, PatScope, WorkspaceRole } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
@@ -85,7 +86,7 @@ export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables
   // POST /motion-api/sessions — Create a creative session.
   app.post('/motion-api/sessions', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       id?: string;
       title?: string;
       mode?: string;
@@ -128,7 +129,7 @@ export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables
   // PATCH /motion-api/sessions/:id — Rename session.
   app.patch('/motion-api/sessions/:id', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as { title?: string };
+    const body = (await readJsonObject(c)) as { title?: string };
     const renamed = await deps.workspace.renameSession(auth, c.req.param('id'), body.title ?? '');
     const catalog = await deps.workspace.getCatalog(auth);
     return c.json({ ...renamed, ...catalog });
@@ -137,7 +138,7 @@ export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables
   // POST /motion-api/sessions/:id/open — Activate session and its active artifact.
   app.post('/motion-api/sessions/:id/open', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
-    const body = (await c.req.json().catch(() => ({}))) as { projectId?: string };
+    const body = (await readJsonObject(c)) as { projectId?: string };
     if (c.req.query('view') === 'editor') {
       assertAuthAccess(auth, READ_REQ);
       return c.json(await deps.workspace.openSessionForEditor(auth, c.req.param('id'), body.projectId, c.req.query('projectId')));
@@ -173,7 +174,7 @@ export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables
   app.post('/motion-api/sessions/:id/messages', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
     const sessionId = c.req.param('id');
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       id?: string;
       role?: 'user' | 'assistant';
       content?: string;
@@ -191,7 +192,7 @@ export function createSessionsRouter(deps: SessionsRouterDeps): Hono<{ Variables
   app.post('/motion-api/sessions/:id/artifacts', async (c) => {
     const auth = await requireAuth(c, deps, WRITE_REQ);
     const sessionId = c.req.param('id');
-    const body = (await c.req.json().catch(() => ({}))) as {
+    const body = (await readJsonObject(c)) as {
       title?: string;
       templateId?: string;
       projectType?: string;
