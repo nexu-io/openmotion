@@ -6,7 +6,7 @@ import { CANVAS_DIMENSIONS } from '@hyperframes/parsers';
 
 function renderStageLabel(stage: string | undefined, t: Translate, locale: string): string {
   if (!stage) return t("Rendering");
-  if (locale === "en") return stage;
+  // Use t() for all locales; English keys fall back to the message itself.
   const frames = /^(Capturing frame|Encoding frame) (\d+\/\d+)(?: \(\d+ workers?\))?$/.exec(stage);
   if (frames) return `${t(frames[1])} ${frames[2]}`;
   const browsers = /^Starting browsers \((\d+\/\d+) ready\)$/.exec(stage);
