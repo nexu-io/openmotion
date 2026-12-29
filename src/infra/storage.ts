@@ -558,7 +558,8 @@ export class StorageService implements StoragePort {
     );
   }
 
-  async deletePrefix(prefix: string): Promise<number> {
+  async deletePrefix(workspaceId: string, prefix: string): Promise<number> {
+    assertTenantScopedKey(workspaceId, prefix);
     const segments = prefix.split('/').filter(Boolean);
     if (
       !prefix ||
