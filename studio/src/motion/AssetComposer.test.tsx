@@ -156,7 +156,7 @@ const cloudVideo = (modelId = 'wan-2.7'): Model => ({
     choices: ['16:9', '9:16', 'adaptive'].map(value => ({ value, label: value })) }] },
 });
 
-it.each(['wan-2.7', 'doubao-seedance-2-5-260628'])('shows first-frame geometry and excludes inherited ratio when submitting %s', async modelId => {
+it.each(['wan-2.7', 'doubao-seedance-2-5-260628', 'doubao-seedance-2-6-261215', 'kling-4.5-preview'])('shows first-frame geometry and excludes inherited ratio when submitting %s', async modelId => {
   const selected = cloudVideo(modelId);
   loadGateway.mockResolvedValue(cloudState([selected])); generate.mockResolvedValue({ job: { id: 'i2v-job' } });
   await act(async () => root.render(<AssetComposer {...props} draft={{ modality: 'video', model: selected.id, prompt: 'Walk forward', references: firstFrame }} />));

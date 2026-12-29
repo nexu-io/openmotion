@@ -5,6 +5,15 @@ import { Hono } from 'hono';
 import sharp from 'sharp';
 import { mediaType } from '../../gateway/network.ts';
 import {
+  defaultVideoAudioEnabled,
+  generationOptions,
+  knownSpeechVoiceName,
+  usesInputImageRatio,
+  videoAudioAlwaysOn,
+} from '../../shared/generation-options.ts';
+import { openDesignModelLabel } from '../../shared/opendesign-models.ts';
+import type { Model as SharedModel } from '../../shared/gateway.ts';
+import {
   InMemoryAuthStore,
   SESSION_COOKIE_NAME,
   createAuthMiddleware,
@@ -1323,5 +1332,52 @@ describe('Hono Routes: /motion-api/models/* & /motion-api/account/*', () => {
     assert.equal(isModelRunnableOnProvider(liveMagi, statusBody.providers), true);
     assert.equal(isModelRunnableOnProvider(previewSeedance, statusBody.providers), false);
     assert.equal(isModelRunnableOnProvider(previewImage, statusBody.providers), false);
+  });
+});
+
+describe('OpenDesign fallback model constants', () => {
+  it('matches live catalog rules for Seedance 2.6, Kling 4.5 Preview, Magi-2 and ElevenLabs V3', () => {
+    const video = (modelId: string): SharedModel => ({
+      id: `opendesign:${modelId}`,
+      provider: 'opendesign',
+      modelId,
+      label: modelId,
+      modality: 'video',
+      mode: 'text-to-video',
+      source: 'builtin',
+    });
+
+    for (const modelId of ['doubao-seedance-2-6-261215', 'kling-4.5-preview']) {
+      const model = video(modelId);
+      assert.equal(usesInputImageRatio(model, false), false);
+      assert.equal(usesInputImageRatio(model, true), true);
+      assert.equal(usesInputImageRatio(model, false, { images: [{ role: 'last_frame', asset_id: 'asset' }] }), true);
+    }
+
+    assert.equal(generationOptions(video('doubao-seedance-2-6-261215'))?.fields.find((f) => f.key === 'generate_audio')?.default, true);
+    assert.equal(defaultVideoAudioEnabled(video('doubao-seedance-2-6-261215')), true);
+    assert.equal(videoAudioAlwaysOn(video('doubao-seedance-2-6-261215')), false);
+    assert.equal(videoAudioAlwaysOn(video('magi-2')), true);
+    assert.equal(defaultVideoAudioEnabled(video('magi-2')), true);
+    assert.equal(generationOptions(video('magi-2'))?.fields?.some((f) => f.key === 'generate_audio') ?? false, false);
+    assert.equal(generationOptions(video('kling-4.5-preview'))?.fields?.some((f) => f.key === 'generate_audio') ?? false, false);
+
+    const eleven: SharedModel = {
+      id: 'opendesign:elevenlabs-v3',
+      provider: 'opendesign',
+      modelId: 'elevenlabs-v3',
+      label: 'ElevenLabs V3',
+      modality: 'audio',
+      mode: 'text-to-speech',
+      source: 'builtin',
+    };
+    const voices = generationOptions(eleven)?.fields.find((f) => f.key === 'voice')?.choices?.map((c) => c.value) ?? [];
+    assert.equal(voices.length, 7);
+    assert.ok(voices.includes('ErXwobaYiN019PkySvjV'));
+    assert.equal(knownSpeechVoiceName('ErXwobaYiN019PkySvjV'), 'Antoni');
+
+    assert.equal(openDesignModelLabel('elevenlabs-v3'), 'ElevenLabs V3');
+    assert.equal(openDesignModelLabel('byteplus-tts-2'), 'BytePlus Seed Speech');
+    assert.equal(openDesignModelLabel('elevenlabs-music-v2'), 'ElevenLabs Music V2');
   });
 });

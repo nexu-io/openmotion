@@ -50,8 +50,8 @@ it.each(['/templates', '/?templates=1&embed=1'])('lets a guest open and navigate
 it.each([
   ['/create/text-to-image', 'GPT Image', 'Quality'],
   ['/create/text-to-video', 'Seedance', 'Resolution'],
-  ['/audio/music', 'Eleven Music', 'Duration'],
-  ['/audio/speech', 'Eleven v3', 'Voice'],
+  ['/audio/music', 'ElevenLabs Music', 'Duration'],
+  ['/audio/speech', 'ElevenLabs V3', 'Voice'],
 ])('shows a public model preview and sign-in action at %s', async (path, model, parameter) => {
   history.replaceState(null, '', path);
   const requests: string[] = [];
