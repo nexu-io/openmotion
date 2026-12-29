@@ -11,7 +11,7 @@ regexes = ['''^phc_u5dHWkwdqN626opkbbjDKk7xNzxR2UsJbdQqx3DncbjU$''']
 description = "Owner-approved public OpenMotion Feishu invitation, limited to the product READMEs, the shared community link and its bundled Studio asset"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = ['''(^|/)(README\.md|README\.zh-CN\.md|docs/README\.(zh-CN|ja)\.md)$''', '''(^|/)studio/src/motion/CommunityLink\.tsx$''', '''(^|/)studio/build/editor-assets/[^/]+\.js$''']
+paths = ['''(^|/)(README\.md|README\.zh-CN\.md|docs/README\.(zh-CN|ja|ar)\.md)$''', '''(^|/)studio/src/motion/CommunityLink\.tsx$''', '''(^|/)studio/build/editor-assets/[^/]+\.js$''']
 regexTarget = "secret"
 regexes = ['''^693u7bdb-f9f2-42b3-8622-03c0ce94e9c2$''']
 
