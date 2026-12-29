@@ -7,7 +7,8 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { Tooltip } from '../components/ui/Tooltip';
 import { WorkingIndicator } from './AssetCreationVisuals';
 import { formatElapsed, modelDisplayLabel } from './generationLabels';
-import { formatGenerationJobError, jobBillingAction } from './jobErrors';
+import { formatJobFailure, jobBillingAction } from './jobErrors';
+import { useDeploymentGatewayMode } from './deploymentGatewayMode';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 
 function useElapsedLabel(startedAt: number, active: boolean): string {
@@ -57,7 +58,8 @@ export function AssetGenerationPlaceholder({
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
   const openBilling = onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
-  const billingAction = jobBillingAction(job);
+  const gatewayMode = useDeploymentGatewayMode();
+  const billingAction = jobBillingAction(job, gatewayMode);
   const working = job.state === 'queued' || job.state === 'running';
   const done = job.state === 'completed';
   const saving = job.phase === 'downloading' || job.phase === 'saving';
@@ -95,7 +97,7 @@ export function AssetGenerationPlaceholder({
                 ? t('Generation failed')
                 : t('Generation stopped');
 
-  const errorText = formatGenerationJobError(job.error, t);
+  const errorText = formatJobFailure(job, t, gatewayMode);
   const modelName = modelDisplayLabel(models, job.model.id, job.model.label);
 
   const retrySave = async () => {

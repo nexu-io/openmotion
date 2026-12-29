@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { buildSubscriptionUrl, subscriptionEntryId } from './accountOffer';
 import { markExternalCheckoutPending } from './entitlementModalBus';
+import type { GatewayMode } from './gatewayClient';
 import * as tracking from './pageTracking';
 
 export function ProviderSetupNotice({ message, children }: {
@@ -25,7 +26,7 @@ export function isUnifiedCloudGateway(providers: readonly ProviderState[] | unde
 }
 
 export function isCloudEmptyCatalog(
-  gateway: { status: GatewayStatus; models: Model[]; mode?: 'opendesign' | 'mock' } | undefined,
+  gateway: { status: GatewayStatus; models: Model[]; mode?: GatewayMode } | undefined,
   compatibleCount: number,
 ): boolean {
   if (!gateway || compatibleCount > 0) return false;
@@ -38,6 +39,7 @@ export function CloudEmptyModelsNotice({
   consoleUrl,
   boxed = false,
   mediaIncluded = false,
+  gatewayMode,
   syncing = false,
   onSyncModels,
   onOpenSubscription,
@@ -45,15 +47,20 @@ export function CloudEmptyModelsNotice({
   consoleUrl?: string;
   boxed?: boolean;
   mediaIncluded?: boolean;
+  /** Self-hosted OpenRouter deployments bill the deployment key, so they never show OpenDesign plan links. */
+  gatewayMode?: GatewayMode;
   syncing?: boolean;
   onSyncModels?: () => void;
   onOpenSubscription: () => void;
 }) {
   const { t } = useI18n();
+  const openRouter = gatewayMode === 'openrouter';
   const message = t(
-    mediaIncluded
-      ? 'No media models available yet. Check your OpenDesign plan or sync models in Settings.'
-      : 'Your OpenDesign workspace currently has no available image, video or audio models. Upgrade to Plus to unlock multimodal generation, then sync models.',
+    openRouter
+      ? 'No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.'
+      : mediaIncluded
+        ? 'No media models available yet. Check your OpenDesign plan or sync models in Settings.'
+        : 'Your OpenDesign workspace currently has no available image, video or audio models. Upgrade to Plus to unlock multimodal generation, then sync models.',
   );
   const openUpgrade = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.detail === 0 && event.button === 0) {
@@ -63,14 +70,15 @@ export function CloudEmptyModelsNotice({
     markExternalCheckoutPending('studio_free_gate', entryId);
     tracking.reportSettingsClick('provider_detail', 'view_plans', entryId ? { entry_id: entryId } : {});
   };
-  const actions = <>
+  const syncButton = onSyncModels && (
+    <Button type="button" variant="ghost" className="om-button h-auto" data-primary disabled={syncing} onClick={onSyncModels}>
+      <RemixIcon name={syncing ? 'loader-4-line' : 'refresh-line'} size={15} className={syncing ? 'animate-spin motion-reduce:animate-none' : undefined} />
+      {t('Sync models')}
+    </Button>
+  );
+  const actions = openRouter ? syncButton : <>
     {mediaIncluded ? (
-      onSyncModels && (
-        <Button type="button" variant="ghost" className="om-button h-auto" data-primary disabled={syncing} onClick={onSyncModels}>
-          <RemixIcon name={syncing ? 'loader-4-line' : 'refresh-line'} size={15} className={syncing ? 'animate-spin motion-reduce:animate-none' : undefined} />
-          {t('Sync models')}
-        </Button>
-      )
+      syncButton
     ) : (
       <a
         className="om-button"

@@ -534,7 +534,14 @@
     "Go to console": "前往控制台",
     "Remaining": "剩余",
     "{plan} plan": "{plan} 套餐",
-    "Plan quota": "套餐额度"
+    "Plan quota": "套餐额度",
+    "OpenRouter Model Gateway": "OpenRouter 模型网关",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "自托管媒体生成 · 使用部署配置的 OPENROUTER_API_KEY",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "当前暂无可用的 OpenRouter 媒体模型。请检查部署配置的 OPENROUTER_API_KEY，然后同步模型。",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "自托管 OpenRouter 网关（部署配置的 OPENROUTER_API_KEY）",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "当前没有可用的 OpenRouter 媒体模型。请检查 OPENROUTER_API_KEY 或同步模型。",
+    "Deployment OpenRouter key": "部署 OpenRouter 密钥",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "媒体生成费用计入部署配置的 OPENROUTER_API_KEY 所属的 OpenRouter 账户，不消耗 OpenDesign 额度。"
   },
   "ja": {
     "owner": "所有者",
@@ -840,7 +847,14 @@
     "Subscription & usage": "サブスクリプションと使用量",
     "Free plan": "無料プラン",
     "{plan} plan": "{plan} プラン",
-    "Plan quota": "プラン枠"
+    "Plan quota": "プラン枠",
+    "OpenRouter Model Gateway": "OpenRouter モデルゲートウェイ",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "セルフホストのメディア生成 · デプロイ環境の OPENROUTER_API_KEY を使用",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "利用可能な OpenRouter メディアモデルがまだありません。デプロイ環境の OPENROUTER_API_KEY を確認してから、モデルを同期してください。",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "セルフホスト OpenRouter ゲートウェイ（デプロイ環境の OPENROUTER_API_KEY）",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "現在利用可能な OpenRouter メディアモデルはありません。OPENROUTER_API_KEY を確認するか、モデルを同期してください。",
+    "Deployment OpenRouter key": "デプロイ環境の OpenRouter キー",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "メディア生成の料金は OpenRouter 上のデプロイ環境の OPENROUTER_API_KEY に請求され、OpenDesign クレジットは消費されません。"
   },
   "ko": {
     "owner": "소유자",
@@ -1041,7 +1055,14 @@
     "Subscription & usage": "구독 및 사용량",
     "Free plan": "무료 플랜",
     "{plan} plan": "{plan} 플랜",
-    "Plan quota": "플랜 사용량"
+    "Plan quota": "플랜 사용량",
+    "OpenRouter Model Gateway": "OpenRouter 모델 게이트웨이",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "셀프 호스팅 미디어 생성 · 배포 환경의 OPENROUTER_API_KEY 사용",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "사용 가능한 OpenRouter 미디어 모델이 아직 없습니다. 배포 환경의 OPENROUTER_API_KEY를 확인한 뒤 모델을 동기화하세요.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "셀프 호스팅 OpenRouter 게이트웨이(배포 환경의 OPENROUTER_API_KEY)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "현재 사용 가능한 OpenRouter 미디어 모델이 없습니다. OPENROUTER_API_KEY를 확인하거나 모델을 동기화하세요.",
+    "Deployment OpenRouter key": "배포 환경 OpenRouter 키",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "미디어 생성 비용은 OpenDesign 크레딧이 아닌 OpenRouter의 배포 환경 OPENROUTER_API_KEY로 청구됩니다."
   },
   "de": {
     "owner": "Inhaber",
@@ -1242,7 +1263,14 @@
     "Subscription & usage": "Abo & Nutzung",
     "Free plan": "Kostenloser Plan",
     "{plan} plan": "{plan}-Plan",
-    "Plan quota": "Plankontingent"
+    "Plan quota": "Plankontingent",
+    "OpenRouter Model Gateway": "OpenRouter-Modell-Gateway",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Selbst gehostete Mediengenerierung · Nutzt den OPENROUTER_API_KEY des Deployments",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Noch keine OpenRouter-Medienmodelle verfügbar. Prüfe den OPENROUTER_API_KEY des Deployments und synchronisiere dann die Modelle.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Selbst gehostetes OpenRouter-Gateway (OPENROUTER_API_KEY des Deployments)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "Derzeit sind keine OpenRouter-Medienmodelle verfügbar. Prüfe OPENROUTER_API_KEY oder synchronisiere die Modelle.",
+    "Deployment OpenRouter key": "OpenRouter-Schlüssel des Deployments",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "Mediengenerierung wird über den OPENROUTER_API_KEY des Deployments bei OpenRouter abgerechnet, nicht über OpenDesign-Credits."
   },
   "fr": {
     "owner": "Propriétaire",
@@ -1443,7 +1471,14 @@
     "Subscription & usage": "Abonnement et utilisation",
     "Free plan": "Forfait gratuit",
     "{plan} plan": "Forfait {plan}",
-    "Plan quota": "Quota du forfait"
+    "Plan quota": "Quota du forfait",
+    "OpenRouter Model Gateway": "Passerelle de modèles OpenRouter",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Génération média auto-hébergée · Utilise la clé OPENROUTER_API_KEY du déploiement",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Aucun modèle média OpenRouter disponible pour le moment. Vérifiez la clé OPENROUTER_API_KEY du déploiement, puis synchronisez les modèles.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Passerelle OpenRouter auto-hébergée (clé OPENROUTER_API_KEY du déploiement)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "Aucun modèle média OpenRouter n’est actuellement disponible. Vérifiez OPENROUTER_API_KEY ou synchronisez les modèles.",
+    "Deployment OpenRouter key": "Clé OpenRouter du déploiement",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "La génération média est facturée sur la clé OPENROUTER_API_KEY du déploiement chez OpenRouter, et non en crédits OpenDesign."
   },
   "ru": {
     "owner": "Владелец",
@@ -1644,7 +1679,14 @@
     "Subscription & usage": "Подписка и использование",
     "Free plan": "Бесплатный тариф",
     "{plan} plan": "Тариф {plan}",
-    "Plan quota": "Лимит тарифа"
+    "Plan quota": "Лимит тарифа",
+    "OpenRouter Model Gateway": "Шлюз моделей OpenRouter",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Самостоятельно размещённая генерация медиа · Используется OPENROUTER_API_KEY развёртывания",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Медиамодели OpenRouter пока недоступны. Проверьте OPENROUTER_API_KEY развёртывания, затем синхронизируйте модели.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Самостоятельно размещённый шлюз OpenRouter (OPENROUTER_API_KEY развёртывания)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "Сейчас нет доступных медиамоделей OpenRouter. Проверьте OPENROUTER_API_KEY или синхронизируйте модели.",
+    "Deployment OpenRouter key": "Ключ OpenRouter развёртывания",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "Генерация медиа оплачивается по ключу OPENROUTER_API_KEY развёртывания в OpenRouter, а не кредитами OpenDesign."
   },
   "es": {
     "owner": "Propietario",
@@ -1845,7 +1887,14 @@
     "Subscription & usage": "Suscripción y uso",
     "Free plan": "Plan gratuito",
     "{plan} plan": "Plan {plan}",
-    "Plan quota": "Cuota del plan"
+    "Plan quota": "Cuota del plan",
+    "OpenRouter Model Gateway": "Pasarela de modelos OpenRouter",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Generación multimedia autohospedada · Usa la clave OPENROUTER_API_KEY del despliegue",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Aún no hay modelos multimedia de OpenRouter disponibles. Comprueba la clave OPENROUTER_API_KEY del despliegue y luego sincroniza los modelos.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Pasarela OpenRouter autohospedada (clave OPENROUTER_API_KEY del despliegue)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "No hay modelos multimedia de OpenRouter disponibles en este momento. Comprueba OPENROUTER_API_KEY o sincroniza los modelos.",
+    "Deployment OpenRouter key": "Clave OpenRouter del despliegue",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "La generación multimedia se factura a la clave OPENROUTER_API_KEY del despliegue en OpenRouter, no a créditos de OpenDesign."
   },
   "pt-BR": {
     "owner": "Proprietário",
@@ -2046,7 +2095,14 @@
     "Subscription & usage": "Assinatura e uso",
     "Free plan": "Plano gratuito",
     "{plan} plan": "Plano {plan}",
-    "Plan quota": "Cota do plano"
+    "Plan quota": "Cota do plano",
+    "OpenRouter Model Gateway": "Gateway de modelos OpenRouter",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Geração de mídia self-hosted · Usa a chave OPENROUTER_API_KEY da implantação",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Ainda não há modelos de mídia do OpenRouter disponíveis. Verifique a chave OPENROUTER_API_KEY da implantação e depois sincronize os modelos.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Gateway OpenRouter self-hosted (chave OPENROUTER_API_KEY da implantação)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "Nenhum modelo de mídia do OpenRouter está disponível no momento. Verifique OPENROUTER_API_KEY ou sincronize os modelos.",
+    "Deployment OpenRouter key": "Chave OpenRouter da implantação",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "A geração de mídia é cobrada na chave OPENROUTER_API_KEY da implantação no OpenRouter, não em créditos OpenDesign."
   },
   "it": {
     "owner": "Proprietario",
@@ -2247,7 +2303,14 @@
     "Subscription & usage": "Abbonamento e utilizzo",
     "Free plan": "Piano gratuito",
     "{plan} plan": "Piano {plan}",
-    "Plan quota": "Quota del piano"
+    "Plan quota": "Quota del piano",
+    "OpenRouter Model Gateway": "Gateway modelli OpenRouter",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Generazione media self-hosted · Usa la chiave OPENROUTER_API_KEY del deployment",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Nessun modello multimediale OpenRouter ancora disponibile. Controlla la chiave OPENROUTER_API_KEY del deployment, poi sincronizza i modelli.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Gateway OpenRouter self-hosted (chiave OPENROUTER_API_KEY del deployment)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "Al momento non sono disponibili modelli multimediali OpenRouter. Controlla OPENROUTER_API_KEY o sincronizza i modelli.",
+    "Deployment OpenRouter key": "Chiave OpenRouter del deployment",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "La generazione media viene addebitata alla chiave OPENROUTER_API_KEY del deployment su OpenRouter, non ai crediti OpenDesign."
   },
   "tr": {
     "owner": "Sahip",
@@ -2448,6 +2511,13 @@
     "Subscription & usage": "Abonelik ve kullanım",
     "Free plan": "Ücretsiz plan",
     "{plan} plan": "{plan} planı",
-    "Plan quota": "Plan kotası"
+    "Plan quota": "Plan kotası",
+    "OpenRouter Model Gateway": "OpenRouter Model Ağ Geçidi",
+    "Self-hosted media generation · Uses the deployment OPENROUTER_API_KEY": "Kendi kendine barındırılan medya üretimi · Dağıtımın OPENROUTER_API_KEY anahtarını kullanır",
+    "No OpenRouter media models are available yet. Check the deployment OPENROUTER_API_KEY, then sync models.": "Henüz kullanılabilir OpenRouter medya modeli yok. Dağıtımın OPENROUTER_API_KEY anahtarını kontrol edin, ardından modelleri eşitleyin.",
+    "Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)": "Kendi kendine barındırılan OpenRouter ağ geçidi (dağıtımın OPENROUTER_API_KEY anahtarı)",
+    "No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.": "Şu anda kullanılabilir OpenRouter medya modeli yok. OPENROUTER_API_KEY anahtarını kontrol edin veya modelleri eşitleyin.",
+    "Deployment OpenRouter key": "Dağıtımın OpenRouter anahtarı",
+    "Media generation is billed to the deployment OPENROUTER_API_KEY on OpenRouter, not to OpenDesign credits.": "Medya üretimi OpenDesign kredilerine değil, OpenRouter üzerindeki dağıtımın OPENROUTER_API_KEY anahtarına faturalandırılır."
   }
 }

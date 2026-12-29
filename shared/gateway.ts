@@ -116,6 +116,13 @@ function confirmedRemoteTerminal(job: GenerationJob): boolean {
     : undefined;
   return Boolean(err && typeof err === 'object' && !Array.isArray(err) && (err as { outcomeUnknown?: unknown }).outcomeUnknown === false);
 }
+/**
+ * MODEL_GATEWAY_MODE=openrouter credit failure. The adapter returns it and Studio shows it in place of OpenDesign
+ * top-up actions, because the deployment's OpenRouter key, not an OpenDesign balance, pays for generation.
+ */
+export const OPENROUTER_CREDIT_ERROR_MESSAGE =
+  "The deployment's OpenRouter credits or key limit are too low for this request. Ask the deployment operator to add OpenRouter credits or raise the key limit, then try again.";
+
 /** Shared resume limitation reused across MCP tool descriptions, integration guides and the Studio handbook. */
 export const CLOUD_RESUME_LIMITATION =
   'Cancelled jobs, confirmed remote failures and failed Cloud audio tasks cannot resume.';

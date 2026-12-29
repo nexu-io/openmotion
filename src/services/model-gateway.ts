@@ -4,9 +4,12 @@ import type { WorkspaceDefaultModels } from '../db/schema/auth.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { MockModelGateway, type MockModelGatewayOptions } from './mock-model-adapter.ts';
 import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from './opendesign-adapter.ts';
+import { OpenRouterModelGateway, type OpenRouterGatewayOptions } from './openrouter-adapter.ts';
 
 export interface GatewayCallContext {
   readonly workspaceId: string;
+  /** Worker claim identity used to pin local results during a save attempt. */
+  readonly retentionToken?: string;
   readonly externalWorkspaceId?: string | null;
   readonly externalUserId?: string | null;
   readonly appUserId?: string | null;
@@ -112,18 +115,33 @@ export interface TranscriptSegment {
 
 export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
-  readonly mode: 'opendesign' | 'mock';
+  readonly mode: 'opendesign' | 'mock' | 'openrouter';
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
   uploadReference(
     ctx: GatewayCallContext,
     input: { bytes: Buffer; mimeType: string; idempotencyKey: string },
   ): Promise<{ remoteAssetId: string }>;
+  /** Discard locally staged references owned by a finished worker attempt. */
+  releaseReferences?(ctx: Pick<GatewayCallContext, 'workspaceId' | 'retentionToken'>, remoteAssetIds: readonly string[]): void;
   submitTask(ctx: GatewayCallContext, input: GatewaySubmitInput): Promise<{ remoteTaskId: string }>;
   pollTask(
     ctx: GatewayCallContext,
     input: { modality: Modality; remoteTaskId: string },
   ): Promise<GatewayTaskPollResult>;
+  /** Pin an existing worker-local result for this job before a DB claim or poll. */
+  pinTaskResult?(
+    ctx: Pick<GatewayCallContext, 'workspaceId' | 'retentionToken'>,
+    target: { jobId: string; remoteTaskId?: string },
+  ): string | undefined;
+  /** Keep an uncommitted worker-local result temporarily available for save retries. */
+  retainTaskResult?(
+    ctx: Pick<GatewayCallContext, 'workspaceId' | 'retentionToken'>,
+    remoteTaskId: string,
+    target?: { jobId: string },
+  ): void;
+  /** Release a worker-local result after completion or cancellation is committed. */
+  releaseTaskResult?(ctx: Pick<GatewayCallContext, 'workspaceId' | 'retentionToken'>, remoteTaskId: string): void;
   downloadOutput(
     ctx: GatewayCallContext,
     output: GatewayTaskOutput,
@@ -243,6 +261,7 @@ export function buildGatewayPollError(input: {
 
 export interface CreateGatewayOptions {
   opendesign?: Partial<OpenDesignGatewayOptions>;
+  openrouter?: Partial<OpenRouterGatewayOptions>;
   mock?: MockModelGatewayOptions;
 }
 
@@ -256,11 +275,39 @@ export function createPlatformModelGateway(
     | 'OPENDESIGN_ASR_URL'
     | 'OPENDESIGN_BILLING_SYNC_ENABLED'
   > &
-    Partial<Pick<AppConfig, 'OPENDESIGN_INTERNAL_API_TOKEN'>>,
+    Partial<
+      Pick<
+        AppConfig,
+        | 'OPENDESIGN_INTERNAL_API_TOKEN'
+        | 'OPENROUTER_API_KEY'
+        | 'OPENROUTER_API_URL'
+        | 'OPENROUTER_HTTP_REFERER'
+        | 'OPENROUTER_APP_TITLE'
+        | 'MEDIA_CONCURRENCY'
+      >
+    >,
   options: CreateGatewayOptions = {},
 ): PlatformModelGateway {
   if (config.MODEL_GATEWAY_MODE === 'mock') {
     return new MockModelGateway(options.mock);
+  }
+  if (config.MODEL_GATEWAY_MODE === 'openrouter') {
+    const apiKey = config.OPENROUTER_API_KEY;
+    if (!apiKey) {
+      throw new GatewayError(
+        'unauthorized',
+        'MODEL_GATEWAY_MODE=openrouter requires OPENROUTER_API_KEY',
+        { status: 500 },
+      );
+    }
+    return new OpenRouterModelGateway({
+      apiUrl: config.OPENROUTER_API_URL ?? 'https://openrouter.ai/api/v1',
+      apiKey,
+      httpReferer: config.OPENROUTER_HTTP_REFERER,
+      appTitle: config.OPENROUTER_APP_TITLE,
+      workerConcurrency: config.MEDIA_CONCURRENCY,
+      ...options.openrouter,
+    });
   }
   const internalToken = config.OPENDESIGN_INTERNAL_API_TOKEN ?? config.OPENDESIGN_S2S_API_KEY;
   if (!internalToken) {
@@ -285,6 +332,7 @@ export function buildGatewayStatus(
   models: readonly Model[],
   defaultModels: WorkspaceDefaultModels,
   billing?: GatewayBillingSummary | null,
+  mode?: 'opendesign' | 'mock' | 'openrouter',
 ): GatewayStatus {
   const modalities: readonly Modality[] = ['image', 'video', 'audio'];
   const capabilities = modalities.map((modality) => {
@@ -308,17 +356,21 @@ export function buildGatewayStatus(
   }
 
   const reason =
-    models.length > 0
-      ? 'Unified OpenDesign platform gateway'
-      : billing?.mediaEntitlement === 'not-included'
-        ? 'Your current OpenDesign plan does not include multimodal media models. Upgrade to Plus or higher.'
-        : 'No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.';
+    mode === 'openrouter'
+      ? models.length > 0
+        ? 'Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)'
+        : 'No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.'
+      : models.length > 0
+        ? 'Unified OpenDesign platform gateway'
+        : billing?.mediaEntitlement === 'not-included'
+          ? 'Your current OpenDesign plan does not include multimodal media models. Upgrade to Plus or higher.'
+          : 'No media models are currently available for this OpenDesign workspace. Upgrade your plan or sync models.';
 
   return {
     providers: [
       {
         id: 'opendesign',
-        label: 'OpenDesign',
+        label: mode === 'openrouter' ? 'OpenRouter (Gateway)' : 'OpenDesign',
         enabled: true,
         configured: true,
         available: models.length > 0,

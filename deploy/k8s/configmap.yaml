@@ -70,6 +70,12 @@ data:
   OPENDESIGN_BILLING_SYNC_ENABLED: "true"
   ALLOW_DOH_FAKEIP_FALLBACK: "false"
 
+  # Optional OpenRouter media gateway (used only when MODEL_GATEWAY_MODE=openrouter;
+  # OPENROUTER_API_KEY lives in openmotion-secrets). Attribution headers sent to OpenRouter.
+  OPENROUTER_API_URL: "https://openrouter.ai/api/v1"
+  OPENROUTER_HTTP_REFERER: "https://github.com/nexu-io/openmotion"
+  OPENROUTER_APP_TITLE: "OpenMotion"
+
   # Worker concurrency, history coalescing & CAS GC tuning (7-day Mark-and-Sweep grace)
   MEDIA_CONCURRENCY: "20"
   RENDER_CONCURRENCY: "1"

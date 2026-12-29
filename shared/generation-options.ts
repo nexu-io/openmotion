@@ -52,8 +52,16 @@ export function defaultSpeechVoiceId(modelId?: string): string | undefined {
   return undefined;
 }
 const cloudSpeech = (model: Model) => ['opendesign', 'account'].includes(model.provider) && model.mode === 'text-to-speech';
+function publishedSpeechVoices(model: Model): { value: string; label: string; previewUrl?: string }[] | undefined {
+  const raw = model.nativeOptions?.voices;
+  if (!Array.isArray(raw)) return undefined;
+  const voices = [...new Set(raw.filter((v): v is string => typeof v === 'string').map((v) => v.trim()).filter(Boolean))];
+  return voices.length > 0 ? voices.map((value) => ({ value, label: value })) : undefined;
+}
 // Own keys only: a model ID such as `constructor` must not resolve to an Object prototype member.
-const checkedVoices = (model: Model) => Object.hasOwn(cloudSpeechVoices, model.modelId) ? cloudSpeechVoices[model.modelId] : undefined;
+const checkedVoices = (model: Model) =>
+  (Object.hasOwn(cloudSpeechVoices, model.modelId) ? cloudSpeechVoices[model.modelId] : undefined) ??
+  publishedSpeechVoices(model);
 /** Parameters a request starts from: the model's saved defaults, and for OpenDesign speech its first checked voice.
  * The voice stays out of `model.defaults`, so Settings never shows or saves it as a user override. */
 export function modelDefaults(model: Model): Record<string, unknown> {

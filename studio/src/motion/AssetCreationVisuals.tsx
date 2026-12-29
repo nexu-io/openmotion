@@ -8,7 +8,8 @@ import { useI18n } from '../i18n/I18n';
 import { isInsufficientBalanceError } from './AccountSettings';
 import { isCloudWebMode } from './entitlementModalBus';
 import { InsufficientBalanceFailureGate } from './EntitlementTouchpointCards';
-import { formatGenerationJobError, jobBillingAction } from './jobErrors';
+import { formatJobFailure, isOpenRouterCreditFailure, jobBillingAction } from './jobErrors';
+import { useDeploymentGatewayMode } from './deploymentGatewayMode';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 
 export const creationKinds = [
@@ -26,7 +27,9 @@ export function AssetGenerationCard({ job, onCancel, onView, onRetrySave, onResu
   const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
   const openBilling = onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
-  const billingAction = jobBillingAction(job);
+  const gatewayMode = useDeploymentGatewayMode();
+  const billingAction = jobBillingAction(job, gatewayMode);
+  const openRouterCredit = isOpenRouterCreditFailure(job, gatewayMode);
   const working = job.state === 'queued' || job.state === 'running', done = job.state === 'completed';
   const saving = job.phase === 'downloading' || job.phase === 'saving';
   const [retrying, setRetrying] = useState(false);
@@ -39,7 +42,7 @@ export function AssetGenerationCard({ job, onCancel, onView, onRetrySave, onResu
   const result = job.libraryAssets?.[0];
   const [failedPreview, setFailedPreview] = useState<string>();
   const preview = result && assetMediaUrl(result.assetId, result.versionId);
-  const error = formatGenerationJobError(job.error, t);
+  const error = formatJobFailure(job, t, gatewayMode);
   return <section className="om-creation-job" data-tone={job.modality} data-state={job.state} aria-label={t('Generation activity')} aria-busy={working}>
     <div className="om-creation-job-row">
       <div className="om-creation-job-thumbnail" aria-hidden="true">
@@ -57,7 +60,7 @@ export function AssetGenerationCard({ job, onCancel, onView, onRetrySave, onResu
     {job.savePending && !working && <p className="om-muted">{t('Retry saving without generating again.')}</p>}
     {accountImage && job.download && !done && <p className="om-muted" role="status">{t('Downloaded')}: {(job.download.receivedBytes / 1024 / 1024).toFixed(1)} / {(job.download.totalBytes / 1024 / 1024).toFixed(1)} MB</p>}
     {accountImage && (resumable || working && job.remoteId) && <p className="om-muted">{t('Download the original task image. Draft changes apply only to your next generation.')}</p>}
-    {job.state === 'failed' && (job.model.provider === 'account' || job.model.provider === 'opendesign' || isCloudWebMode()) && isInsufficientBalanceError(job.error) && (
+    {job.state === 'failed' && gatewayMode !== 'openrouter' && (job.model.provider === 'account' || job.model.provider === 'opendesign' || isCloudWebMode()) && isInsufficientBalanceError(job.error) && (
       <InsufficientBalanceFailureGate
         attribution={{
           modelId: job.model.modelId ?? job.model.id,
@@ -67,6 +70,8 @@ export function AssetGenerationCard({ job, onCancel, onView, onRetrySave, onResu
         }}
       />
     )}
-    {error && <details className="om-creation-job-error"><summary>{t('Failure details')}</summary><p>{error}</p></details>}
+    {openRouterCredit && error
+      ? <p className="om-muted" role="status" data-openrouter-credit="true">{error}</p>
+      : error && <details className="om-creation-job-error"><summary>{t('Failure details')}</summary><p>{error}</p></details>}
   </section>;
 }

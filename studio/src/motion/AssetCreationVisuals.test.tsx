@@ -5,6 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GenerationJob } from '../../../shared/gateway';
 import { AssetGenerationCard } from './AssetCreationVisuals';
 import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
+import { publishDeploymentGatewayMode } from './deploymentGatewayMode';
+import { OPENROUTER_CREDIT_ERROR_MESSAGE } from '../../../shared/gateway';
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ t: (text: string) => text }) }));
 let root: Root, container: HTMLDivElement;
 const cancel = vi.fn(), view = vi.fn();
@@ -241,5 +243,33 @@ it('passes the native modelId (not composite catalogue id) to the insufficient-b
     });
   } finally {
     unsubscribe();
+  }
+});
+it('names the deployment OpenRouter key instead of offering an OpenDesign top-up for a 402 in openrouter mode', async () => {
+  const openBilling = vi.fn();
+  const creditJob: GenerationJob = {
+    ...initial,
+    model: { ...initial.model, id: 'opendesign:google/gemini-image', provider: 'opendesign', modelId: 'google/gemini-image' },
+    state: 'failed',
+    remoteTerminal: true,
+    errorCode: 'insufficient_balance',
+    error: 'OpenRouter request failed (402): insufficient credits',
+    result: { error: { code: 'insufficient_balance', outcomeUnknown: false } },
+  };
+  publishDeploymentGatewayMode('openrouter');
+  try {
+    await act(async () => root.render(<AssetGenerationPlaceholder job={creditJob} onCancel={cancel} onView={view} onOpenBilling={openBilling} />));
+    expect(container.textContent).toContain(OPENROUTER_CREDIT_ERROR_MESSAGE);
+    expect(container.textContent).not.toContain('Top up balance');
+    expect(container.textContent).not.toContain('Manage subscription');
+
+    await act(async () => root.render(<AssetGenerationCard job={creditJob} onCancel={cancel} onView={view} onOpenBilling={openBilling} />));
+    expect(container.querySelector('[data-openrouter-credit="true"]')?.textContent).toBe(OPENROUTER_CREDIT_ERROR_MESSAGE);
+    expect(container.textContent).not.toContain('Top up balance');
+    expect(container.textContent).not.toContain('Not enough credits to generate');
+    expect(container.textContent).not.toContain('OpenDesign');
+    expect(openBilling).not.toHaveBeenCalled();
+  } finally {
+    publishDeploymentGatewayMode(undefined);
   }
 });

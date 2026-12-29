@@ -17,6 +17,7 @@ import { studioDestination } from './creativeStudios';
 import { CreativeWorkspace, type StudioCreation } from './CreativeWorkspace';
 import { clearPersistedStudioDraft } from './authRecoveryStore';
 import { useMediaCatalog } from './useMediaCatalog';
+import { publishDeploymentGatewayMode } from './deploymentGatewayMode';
 import { SoundSceneTabs } from './SoundSceneTabs';
 import { SoundStudioWorkspace } from './SoundStudioWorkspace';
 import {
@@ -1366,6 +1367,88 @@ describe('SoundStudioWorkspace', () => {
     expect(topUpBtn).toBeTruthy();
     await act(async () => { topUpBtn.click(); });
     expect(chromeMocks.openSubscriptionSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the deployment OpenRouter credit copy without Top up balance for an openrouter 402', async () => {
+    const soundStudio = findMediaStudio('sound')!;
+    const speechModel = {
+      id: 'opendesign:openai/gpt-4o-mini-tts',
+      provider: 'opendesign',
+      modelId: 'openai/gpt-4o-mini-tts',
+      label: 'GPT-4o mini TTS',
+      modality: 'audio' as const,
+      mode: 'text-to-speech',
+      source: 'live' as const,
+    };
+    const openRouterStudio: StudioCreation = {
+      destination: studioDestination(soundStudio, 'speech', null),
+      soundTab: 'speech',
+      catalog: {
+        catalog: {
+          models: [speechModel],
+          status: {
+            providers: [{
+              id: 'opendesign',
+              label: 'OpenRouter (Gateway)',
+              enabled: true,
+              configured: true,
+              available: true,
+              credentialSource: 'environment',
+              verification: 'verified',
+              reason: 'Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)',
+              mediaEntitlement: 'included',
+              plan: 'Deployment OpenRouter key',
+            }],
+            agents: [],
+            routes: { audio: speechModel.id },
+            capabilities: [],
+          },
+          mode: 'openrouter',
+        },
+        failed: false,
+        retry: vi.fn(),
+      },
+      chooseModel: vi.fn(),
+      remember: vi.fn(),
+    };
+    const runningJob: GenerationJob = {
+      id: 'job-sound-openrouter-1',
+      state: 'running',
+      phase: 'generating',
+      modality: 'audio',
+      prompt: 'Read the launch announcement',
+      model: speechModel,
+      parameters: {},
+      requestHash: 'hash-or-1',
+      assets: [],
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    const failedCreditJob: GenerationJob = {
+      ...runningJob,
+      state: 'failed',
+      phase: 'failed',
+      remoteTerminal: true,
+      errorCode: 'insufficient_balance',
+      error: "The deployment's OpenRouter credits or key limit are too low for this request. Ask the deployment operator to add OpenRouter credits or raise the key limit, then try again.",
+      result: { error: { code: 'insufficient_balance', outcomeUnknown: false } },
+      updatedAt: Date.now() + 2000,
+    };
+
+    publishDeploymentGatewayMode('openrouter');
+    try {
+      chromeMocks.openSubscriptionSettings.mockClear();
+      const { updateState } = await renderSound(openRouterStudio, { assets: [], jobs: [runningJob] });
+      await updateState({ jobs: [failedCreditJob] });
+      const failedRow = host.querySelector('.om-sound-failed-row')!;
+      expect(failedRow).not.toBeNull();
+      expect(failedRow.querySelector('.om-sound-row-title')?.textContent).toContain('Ask the deployment operator to add OpenRouter credits');
+      expect(failedRow.textContent).not.toContain('Top up balance');
+      expect(failedRow.textContent).not.toContain('Manage subscription');
+      expect(chromeMocks.openSubscriptionSettings).not.toHaveBeenCalled();
+    } finally {
+      publishDeploymentGatewayMode(undefined);
+    }
   });
 
   it('hides Custom voice ID in Cloud P1 mode for speech models, sanitizes recreated custom voices, and restores when re-enabled', async () => {

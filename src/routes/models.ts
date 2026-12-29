@@ -173,7 +173,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
       if (!auth) {
         const models = await loadPublicModels(c.req.raw.signal);
         return c.json({
-          ...buildGatewayStatus(models, {}, null),
+          ...buildGatewayStatus(models, {}, null, deps.gateway.mode),
           ...(deps.consoleUrl ? { consoleUrl: deps.consoleUrl } : {}),
         });
       }
@@ -197,7 +197,7 @@ export function createModelRoutes(deps: ModelRoutesDeps): Hono<AuthEnv> {
           }
         : null;
       return c.json({
-        ...buildGatewayStatus(models, defaults, redactedBilling),
+        ...buildGatewayStatus(models, defaults, redactedBilling, deps.gateway.mode),
         ...(deps.consoleUrl ? { consoleUrl: deps.consoleUrl } : {}),
       });
     } catch (error) {

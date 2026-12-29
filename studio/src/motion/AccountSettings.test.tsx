@@ -300,6 +300,35 @@ it('explains that account models still work when the plan and balance cannot be 
   expect(page.textContent).toContain('暂时无法读取订阅和余额。账户模型不受影响，可以照常使用。');
 });
 
+it('shows the deployment OpenRouter key on Subscription & usage without OpenDesign billing links', async () => {
+  const summary = {
+    authenticated: true,
+    authMode: 'oidc',
+    user: { id: 'u1', email: 'ada@example.test' },
+    billing: { plan: 'Deployment OpenRouter key', mediaEntitlement: 'included', unavailable: false },
+    modelGateway: { provider: 'opendesign', mode: 'openrouter', availableModelCount: 0 },
+  };
+  const page = await open(summary, 'en', 'subscription');
+  const card = page.querySelector('[data-gateway-billing="openrouter"]');
+  expect(card?.textContent).toContain('Deployment OpenRouter key');
+  expect(card?.textContent).toContain('OPENROUTER_API_KEY');
+  expect(page.querySelector('.om-plan-usage')).toBeNull();
+  expect(page.querySelector('[data-guide="upgrade"]')).toBeNull();
+  for (const label of ['Go to console', 'Upgrade', 'Top up', 'Manage subscription', 'Upgrade to Plus']) {
+    expect([...page.querySelectorAll('a, button')].some(item => item.textContent?.trim() === label), label).toBe(false);
+  }
+  expect(page.querySelector('a[href*="open-design.ai"]')).toBeNull();
+
+  act(() => root?.unmount());
+  root = undefined;
+  document.body.innerHTML = '';
+  resetAccountSummaryCacheForTest();
+  const account = await open(summary, 'en', 'account');
+  expect(account.querySelector('[data-account-plan]')?.textContent).toBe('Deployment OpenRouter key');
+  expect(account.textContent).toContain('Self-hosted OpenRouter gateway (deployment OPENROUTER_API_KEY)');
+  expect(account.textContent).not.toContain('routes through the OpenDesign platform gateway');
+});
+
 it('passes a fresh subscription entry on ordinary and middle clicks without account credentials', async () => {
   const page = await open({ state: 'signed-in', user: { email: 'ada@example.test' }, plan: 'plus', balance: '12.00' }, 'en', 'subscription');
   const link = page.querySelector<HTMLAnchorElement>('.om-plan-usage-console')!;

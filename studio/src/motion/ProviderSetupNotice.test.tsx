@@ -10,7 +10,7 @@ vi.mock('./tracking', async importOriginal => ({
   ...await importOriginal<typeof import('./tracking')>(),
   trackMotion: vi.fn(async (event: string, properties: Record<string, unknown>) => { sent.push({ event, properties }); return 'queued'; }),
 }));
-const { CloudEmptyModelsNotice } = await import('./ProviderSetupNotice');
+const { CloudEmptyModelsNotice, isCloudEmptyCatalog } = await import('./ProviderSetupNotice');
 const { I18nProvider } = await import('../i18n/I18n');
 const { consumeExternalCheckoutPending } = await import('./entitlementModalBus');
 await (await import('./reporting')).loadReportingTransport();
@@ -59,6 +59,87 @@ it('shows Sync models instead of Upgrade to Plus when the workspace plan already
   const syncButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('同步模型'))!;
   await act(async () => syncButton.click());
   expect(onSyncModels).toHaveBeenCalledOnce();
+});
+
+it('points self-hosted OpenRouter deployments at the deployment key instead of OpenDesign plan links', async () => {
+  const onSyncModels = vi.fn();
+  const onOpenSubscription = vi.fn();
+  const container = document.body.appendChild(document.createElement('div'));
+  root = createRoot(container);
+  await act(async () => root!.render(
+    <I18nProvider initialLocale="en">
+      <CloudEmptyModelsNotice
+        consoleUrl="https://open-design.ai/cloud"
+        mediaIncluded
+        gatewayMode="openrouter"
+        onSyncModels={onSyncModels}
+        onOpenSubscription={onOpenSubscription}
+      />
+    </I18nProvider>,
+  ));
+  expect(container.textContent).toContain('OPENROUTER_API_KEY');
+  expect(container.textContent).not.toContain('OpenDesign');
+  expect(container.textContent).not.toContain('Upgrade to Plus');
+  expect(container.textContent).not.toContain('Check account & plan');
+  expect(container.querySelector('a')).toBeNull();
+  const syncButton = [...container.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Sync models'))!;
+  await act(async () => syncButton.click());
+  expect(onSyncModels).toHaveBeenCalledOnce();
+  expect(onOpenSubscription).not.toHaveBeenCalled();
+});
+
+it('keeps the OpenRouter gateway mode from the /models fallback when the catalog request rejects', async () => {
+  const { useMediaCatalog } = await import('./useMediaCatalog');
+  const requestedUrls: string[] = [];
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    requestedUrls.push(url);
+    if (url.includes('/models/catalog')) return Response.json({ error: 'upstream unavailable' }, { status: 503 });
+    if (url.includes('/models/status')) {
+      return Response.json({
+        providers: [{
+          id: 'opendesign',
+          label: 'OpenRouter (Gateway)',
+          enabled: true,
+          configured: true,
+          available: false,
+          credentialSource: 'environment',
+          mediaEntitlement: 'included',
+          reason: 'No OpenRouter media models are currently available. Check OPENROUTER_API_KEY or sync models.',
+        }],
+        agents: [],
+        routes: {},
+        capabilities: [],
+      });
+    }
+    if (url.includes('/motion-api/models?')) return Response.json({ provider: 'opendesign', mode: 'openrouter', defaults: {}, models: [] });
+    return Response.json({});
+  });
+
+  function Harness() {
+    const { catalog } = useMediaCatalog(true);
+    if (!catalog) return null;
+    return <div data-mode={catalog.mode ?? ''}>
+      {isCloudEmptyCatalog(catalog, 0) && (
+        <CloudEmptyModelsNotice consoleUrl="https://open-design.ai/cloud" mediaIncluded gatewayMode={catalog.mode} onSyncModels={() => {}} onOpenSubscription={() => {}} />
+      )}
+    </div>;
+  }
+
+  try {
+    const container = document.body.appendChild(document.createElement('div'));
+    root = createRoot(container);
+    await act(async () => root!.render(<I18nProvider initialLocale="en"><Harness /></I18nProvider>));
+    expect(requestedUrls.some(url => url.includes('/models/catalog'))).toBe(true);
+    expect(requestedUrls.some(url => url.includes('/motion-api/models?offset=0'))).toBe(true);
+    expect(container.querySelector('[data-mode]')?.getAttribute('data-mode')).toBe('openrouter');
+    const notice = container.querySelector('[data-empty-models="true"]');
+    expect(notice?.textContent).toContain('OPENROUTER_API_KEY');
+    expect(notice?.textContent).not.toContain('OpenDesign');
+    expect(notice?.querySelector('a')).toBeNull();
+  } finally {
+    fetchSpy.mockRestore();
+  }
 });
 
 it('reloads useMediaCatalog with ?refresh=true on motion:account-changed when switching from Free to Plus', async () => {
