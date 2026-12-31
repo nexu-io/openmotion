@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import type { AuthContext } from '../contracts/auth.ts';
-import { CloudError } from '../contracts/errors.ts';
+import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { Database } from '../db/client.ts';
 import { asUpdate } from '../db/helpers.ts';
 import { projects } from '../db/schema/projects.ts';
@@ -16,7 +16,9 @@ import {
 import {
   loadProjectOrThrow,
   normalizeSafeProjectPath,
+  type FilePrecondition,
   type ProjectFilesService,
+  type ReadTextFileResult,
 } from './project-files-service.ts';
 
 export type FontMetadataEntry = NonNullable<ProjectAssetName['font']> & { path: string };
@@ -67,6 +69,27 @@ function parseProjectLanguage(raw: string | null): string | null {
     // Ignore malformed manifest.
   }
   return null;
+}
+
+/** Each conflict means another writer saved, so this only bounds how many overlapping writers can queue. */
+const MAX_METADATA_ATTEMPTS = 20;
+
+/** Commits only if the file is still the one the new content was built from. */
+function unchangedSince(path: string, read: ReadTextFileResult | null): FilePrecondition {
+  return read ? { path, ifMatch: read.version } : { path, ifNoneMatch: '*' };
+}
+
+/** Rebuild and commit again when another writer saved a metadata file after `commit` read it. */
+async function retryOnFileChange<T>(commit: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await commit();
+    } catch (error) {
+      const fileChanged =
+        isCloudError(error) && error.code === 'VERSION_CONFLICT' && error.details?.code === 'VERSION_MISMATCH';
+      if (!fileChanged || attempt >= MAX_METADATA_ATTEMPTS) throw error;
+    }
+  }
 }
 
 function readStoredAllocations(raw: Record<string, unknown> | null | undefined): AssetNameAllocations {
@@ -230,71 +253,77 @@ export class AssetNamesService {
       };
     });
 
-    const motionAssetsRaw = (await this.files.readTextFile(ctx, projectId, 'motion-assets.json'))?.content ?? null;
-    const manifest = parseMotionAssets(motionAssetsRaw);
-    const byPath = new Map<string, ProjectAssetName & Record<string, unknown>>();
-    for (const item of manifest.assets ?? []) {
-      if (item && typeof item.path === 'string') {
-        byPath.set(item.path, { ...item });
-      }
-    }
-
-    for (const update of updates) {
-      const existing = byPath.get(update.path) ?? { path: update.path };
-      byPath.set(update.path, {
-        ...existing,
-        path: update.path,
-        name: update.name,
-        nameSource: update.nameSource,
-      });
-    }
-
-    const nextManifest: MotionAssetsManifest = {
-      ...manifest,
-      assets: [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path)),
-    };
-
-    const ops: Array<{ op: 'upsert_text'; path: string; content: string; mimeType: string }> = [
-      {
-        op: 'upsert_text',
-        path: 'motion-assets.json',
-        content: JSON.stringify(nextManifest, null, 2) + '\n',
-        mimeType: 'application/json; charset=utf-8',
-      },
-    ];
-
-    if (validatedLanguage !== undefined) {
-      const motionProjectRaw = (await this.files.readTextFile(ctx, projectId, 'motion-project.json'))?.content ?? null;
-      let motionProject: Record<string, unknown> = {};
-      if (motionProjectRaw) {
-        try {
-          const parsed = JSON.parse(motionProjectRaw);
-          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-            motionProject = parsed as Record<string, unknown>;
-          }
-        } catch {
-          motionProject = {};
+    const committed = await retryOnFileChange(async () => {
+      const motionAssetsFile = await this.files.readTextFile(ctx, projectId, 'motion-assets.json');
+      const manifest = parseMotionAssets(motionAssetsFile?.content ?? null);
+      const byPath = new Map<string, ProjectAssetName & Record<string, unknown>>();
+      for (const item of manifest.assets ?? []) {
+        if (item && typeof item.path === 'string') {
+          byPath.set(item.path, { ...item });
         }
       }
-      motionProject.namingLanguage = validatedLanguage;
-      ops.push({
-        op: 'upsert_text',
-        path: 'motion-project.json',
-        content: JSON.stringify(motionProject, null, 2) + '\n',
-        mimeType: 'application/json; charset=utf-8',
-      });
-    }
 
-    const committed = await this.files.commitChanges(ctx, {
-      projectId: project.id,
-      ops,
-      expectedRevision: input.expectedRevision,
-      requestId: input.requestId,
-      idempotencyScope: 'project:asset-names',
-      source: 'studio',
-      summary: 'Updated asset display names',
-      writeToken: input.writeToken,
-      projectUpdates: validatedLanguage !== undefined ? { namingLanguage: validatedLanguage } : undefined,
+      for (const update of updates) {
+        const existing = byPath.get(update.path) ?? { path: update.path };
+        byPath.set(update.path, {
+          ...existing,
+          path: update.path,
+          name: update.name,
+          nameSource: update.nameSource,
+        });
+      }
+
+      const nextManifest: MotionAssetsManifest = {
+        ...manifest,
+        assets: [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path)),
+      };
+
+      const ops: Array<{ op: 'upsert_text'; path: string; content: string; mimeType: string }> = [
+        {
+          op: 'upsert_text',
+          path: 'motion-assets.json',
+          content: JSON.stringify(nextManifest, null, 2) + '\n',
+          mimeType: 'application/json; charset=utf-8',
+        },
+      ];
+
+      const filePreconditions = [unchangedSince('motion-assets.json', motionAssetsFile)];
+
+      if (validatedLanguage !== undefined) {
+        const motionProjectFile = await this.files.readTextFile(ctx, projectId, 'motion-project.json');
+        filePreconditions.push(unchangedSince('motion-project.json', motionProjectFile));
+        let motionProject: Record<string, unknown> = {};
+        if (motionProjectFile?.content) {
+          try {
+            const parsed = JSON.parse(motionProjectFile.content);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              motionProject = parsed as Record<string, unknown>;
+            }
+          } catch {
+            motionProject = {};
+          }
+        }
+        motionProject.namingLanguage = validatedLanguage;
+        ops.push({
+          op: 'upsert_text',
+          path: 'motion-project.json',
+          content: JSON.stringify(motionProject, null, 2) + '\n',
+          mimeType: 'application/json; charset=utf-8',
+        });
+      }
+
+      return this.files.commitChanges(ctx, {
+        projectId: project.id,
+        ops,
+        filePreconditions,
+        expectedRevision: input.expectedRevision,
+        requestId: input.requestId,
+        idempotencyScope: 'project:asset-names',
+        source: 'studio',
+        summary: 'Updated asset display names',
+        writeToken: input.writeToken,
+        projectUpdates: validatedLanguage !== undefined ? { namingLanguage: validatedLanguage } : undefined,
+      });
     });
 
     const refreshed = await this.readAssetNames(ctx, projectId);
@@ -339,24 +368,27 @@ export class AssetNamesService {
         .where(and(eq(projects.id, project.id), eq(projects.workspaceId, ctx.workspaceId)));
     }
 
-    const motionAssetsRaw = (await this.files.readTextFile(ctx, projectId, 'motion-assets.json'))?.content ?? null;
-    if (!motionAssetsRaw) return;
-    const manifest = parseMotionAssets(motionAssetsRaw);
-    const filtered = (manifest.assets ?? []).filter((item) => !deletedSet.has(item.path));
-    if (filtered.length !== (manifest.assets ?? []).length) {
-      await this.files.commitChanges(ctx, {
-        projectId: project.id,
-        ops: [
-          {
-            op: 'upsert_text',
-            path: 'motion-assets.json',
-            content: JSON.stringify({ ...manifest, assets: filtered }, null, 2) + '\n',
-            mimeType: 'application/json; charset=utf-8',
-          },
-        ],
-        skipVersion: true,
-        summary: 'Cleaned deleted asset metadata',
-      });
-    }
+    await retryOnFileChange(async () => {
+      const motionAssetsFile = await this.files.readTextFile(ctx, projectId, 'motion-assets.json');
+      if (!motionAssetsFile?.content) return;
+      const manifest = parseMotionAssets(motionAssetsFile.content);
+      const filtered = (manifest.assets ?? []).filter((item) => !deletedSet.has(item.path));
+      if (filtered.length !== (manifest.assets ?? []).length) {
+        await this.files.commitChanges(ctx, {
+          projectId: project.id,
+          ops: [
+            {
+              op: 'upsert_text',
+              path: 'motion-assets.json',
+              content: JSON.stringify({ ...manifest, assets: filtered }, null, 2) + '\n',
+              mimeType: 'application/json; charset=utf-8',
+            },
+          ],
+          filePreconditions: [unchangedSince('motion-assets.json', motionAssetsFile)],
+          skipVersion: true,
+          summary: 'Cleaned deleted asset metadata',
+        });
+      }
+    });
   }
 }
