@@ -1,5 +1,10 @@
 # 公开变更记录
 
+## 2027-01-02 · Add a standalone product launch video Library Skill
+
+- Add [Product Launch Video](../../library/skills/product-launch-video/README.md): brief or approved screenshots to a locally rendered storyboard, timing cues and MP4. The fictional Quietdesk example runs after local Python/FFmpeg setup without a video API key.
+- Keep the original MIT and OFL license notices. The large font is fetched explicitly from a hash-pinned source during setup instead of staging a large Git binary. The Library entry changes no runtime, MCP registry, Studio, installer, or distribution list.
+
 ## 2026-11-25 · Keep hosted project file reads current
 
 - A second Studio can read the latest saved source through a private, revalidated API response even when the filename has a cacheable asset extension.
